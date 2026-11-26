@@ -1,6 +1,3 @@
-//! Sessions in prw, part 1 end to end: `prw host` starts a session in a host of its own, `prw attach` opens it in a
-//! terminal (the test's own, a pty with a vt100 screen), `prw send`, `prw screen` and `prw sessions` reach it. The
-//! program in the session is the testkit's fake tty.
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::Path;
@@ -14,7 +11,6 @@ use testkit::Sandbox;
 
 const PRW: &str = env!("CARGO_BIN_EXE_prw");
 
-/// A terminal for the test: runs a program in a pty and keeps what it draws in a vt100 screen.
 struct Term {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
@@ -90,7 +86,6 @@ impl Term {
         wait(|| self.text().contains(word))
     }
 
-    /// Closing the window: the pty goes away with the program in it.
     fn close(mut self) {
         let _ = self.child.kill();
     }
@@ -123,7 +118,6 @@ fn attached(s: &Sandbox, id: &str) -> Option<bool> {
         .as_bool()
 }
 
-/// Ends the session's program when a failing test leaves it behind.
 struct Cleanup<'a>(&'a Sandbox);
 
 impl Drop for Cleanup<'_> {
@@ -156,7 +150,6 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     assert_eq!(started.code, 0, "{}", started.err);
     let _cleanup = Cleanup(&s);
 
-    // The host outlives the prw that started it and is listed with what it was started for.
     let listed = sessions(&s);
     assert_eq!(listed["version"], 1);
     let session = &listed["sessions"][0];
@@ -167,7 +160,6 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     assert_eq!(session["attached"], false);
     assert!(session["since"].as_str().unwrap().ends_with('Z'));
 
-    // Its socket opens for your user only, and the process list names it.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -180,22 +172,18 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
             .output()
             .unwrap();
         assert!(
-            // Linux cuts the name to 15 letters.
             String::from_utf8_lossy(&name.stdout).contains("pr-watch-sessio"),
             "the process is named PR Watch Session"
         );
     }
 
-    // Attaching shows the screen at once, and typing reaches the program.
     let mut term = Term::open(&s, &["attach", "t1"]);
     assert!(term.sees("ready"), "the screen at attach: {}", term.text());
     assert_eq!(attached(&s, "t1"), Some(true));
     term.type_in("hello\r");
     assert!(term.sees("got: hello"), "typed in: {}", term.text());
 
-    // A resize of the window reaches the program.
     term.resize(100, 30);
-    // Under load the resize can reach the program after a first ask, so ask again until it answers the new size.
     let resized = wait(|| {
         term.type_in("size\r");
         std::thread::sleep(Duration::from_millis(300));
@@ -203,11 +191,9 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     });
     assert!(resized, "resized: {}", term.text());
 
-    // Closing the window detaches; the program goes on.
     term.close();
     assert!(wait(|| attached(&s, "t1") == Some(false)), "detached");
 
-    // A message is typed in once and the screen shows it.
     let sent = s.prw(&["send", "t1", "from prw"]);
     assert_eq!(sent.code, 0, "{}", sent.err);
     let seen = wait(|| s.prw(&["screen", "t1"]).out.contains("got: from prw"));
@@ -215,7 +201,6 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     let lines = std::fs::read_to_string(&log).unwrap();
     assert_eq!(lines.matches("from prw").count(), 1, "sent once: {lines}");
 
-    // The screen as lines, and attaching again shows what happened while nobody watched.
     let screen = s.prw(&["screen", "t1", "--json"]).json();
     assert_eq!(screen["version"], 1);
     let all: Vec<&str> = screen["lines"]
@@ -228,16 +213,12 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     let mut again = Term::open(&s, &["attach", "t1"]);
     assert!(again.sees("got: from prw"), "{}", again.text());
 
-    // The program ends: the attach ends and the session is gone from the list.
     again.type_in("quit\r");
     assert!(wait(|| attached(&s, "t1").is_none()), "the session ended");
     assert!(sessions(&s)["sessions"].as_array().unwrap().is_empty());
 }
 
 mod sessions_end_and_flow {
-    //! Part 2 of "Sessions and the self-check in Rust", end to end with the clock set by `PRW_NOW`: a fix session no
-    //! record knows ends once its ticket is closed, its PR is merged and it is an hour old; a key that stays in a state
-    //! past its limit is a Health problem (`late`); an old state folder is named in Errors until it is gone.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -269,7 +250,6 @@ mod sessions_end_and_flow {
         assert_eq!(w.run(&[], "", &args).code, 0);
     }
 
-    /// The story and its subtask PRJ-2 in `status`, both yours.
     fn family(status: (&str, &str)) -> [Value; 2] {
         [
             issue(
@@ -299,10 +279,8 @@ mod sessions_end_and_flow {
         stray(&w, T0);
         check(&w, T0);
         github(&w, &[(121, "PRJ-2", "merged")]);
-        // Ticket closed and PR merged, but only half an hour old: it stays.
         check(&w, "2026-11-02T09:30:00Z");
         assert!(running(&w), "a young session stays");
-        // An hour old: ended, and the check says so.
         let report = check(&w, "2026-11-02T10:05:00Z");
         assert!(
             report.to_string().contains("the session on PRJ-2 ended"),
@@ -346,14 +324,12 @@ mod sessions_end_and_flow {
                 .find(|one| one["rule"] == "late")
                 .cloned()
         };
-        // Behind main may last 25 minutes.
         assert!(late(&health(&s, "2026-11-02T09:10:00Z")).is_none());
         let found = late(&health(&s, "2026-11-02T09:30:00Z")).expect("late");
         assert_eq!(
         found["line"],
         "pr orders#182 in Behind main since 09:00 UTC: 30 min, limit 25 min, owner app · app · late"
     );
-        // A day later it is no longer looked at.
         assert!(late(&health(&s, "2026-11-03T10:00:00Z")).is_none());
     }
 
@@ -404,7 +380,6 @@ mod sessions_end_and_flow {
                 .any(|one| one["rule"] == "late")
         };
         assert!(late("2026-11-02T09:30:00Z"), "no session beats");
-        // the session watch wrote a beat at 09:25
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let at = prw_core::clock::parse("2026-11-02T09:25:00Z").unwrap();
         db.execute(
@@ -445,7 +420,6 @@ mod sessions_end_and_flow {
             )
         );
         assert_eq!(record["fixHint"], format!("rm -rf '{}'", folder.display()));
-        // Gone: the record works again at the next look (15 minutes on).
         std::fs::remove_dir_all(&old).unwrap();
         let after = errors("2026-11-02T09:30:00Z");
         assert!(
@@ -460,9 +434,6 @@ mod sessions_end_and_flow {
 }
 
 mod session_docker_images {
-    //! A session's end removes the Docker images its builds left without a name, with the fake docker: unnamed images no
-    //! container uses go, named ones and used ones stay; Docker missing or failing changes nothing; one log line names
-    //! the count and the room.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -473,11 +444,9 @@ mod session_docker_images {
         session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
-    /// Starts a session, ends it, and waits until `prw sessions` (run with `env`) has seen it end.
     fn session_ends(w: &World, env: &[(&str, &str)]) {
         let folder = w.folder("orders-121");
         let at = folder.to_str().unwrap();
-        // the host keeps the env it was started with: its own end prunes with it
         let (args, log) = (w.log("prune-args"), w.log("prune"));
         let mut all = common::tag_env(&args, &log).to_vec();
         all.extend_from_slice(env);
@@ -488,7 +457,6 @@ mod session_docker_images {
         words.extend_from_slice(&flags);
         assert_eq!(w.run(&all, "", &words).code, 0);
         w.run(&all, "", &["send", the_id(), "quit"]);
-        // `sessions tell` ends the records whose host is gone (it refuses once none holds the PR)
         let gone = || {
             let run = w.run(&all, "", &["sessions", "tell", "orders#121", "hi"]);
             run.err.contains("no session holds")
@@ -585,7 +553,6 @@ mod session_docker_images {
     fn no_docker_on_the_path_ends_the_session_all_the_same() {
         let w = World::new(CONFIG);
         w.s.remove("docker");
-        // the real PATH follows the sandbox's bin: a Docker the Mac has must not answer for the missing one
         let bin = w.s.bin();
         session_ends(&w, &[("PATH", bin.to_str().unwrap())]);
         assert!(!actions(&w).contains("docker:"), "{}", actions(&w));
@@ -593,9 +560,6 @@ mod session_docker_images {
 }
 
 mod session_events {
-    //! Sessions in prw, part 4 end to end: a session's hooks (`prw event`) move its state in pr-watch.db, a done closes
-    //! it, a new finding resumes it with Claude's own id, a crash restarts it once, an idle one ends. The program in the
-    //! host is the testkit's fake tty, installed as `claude`.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -630,7 +594,6 @@ mod session_events {
         w.start(tag, "fix", &flags)
     }
 
-    /// The program of the session ends, as when Claude exits.
     fn program_ends(w: &World) {
         w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
@@ -780,7 +743,6 @@ mod session_events {
             .to_string();
         w.plant_log(&claude, &[]);
 
-        // Its Notification and Stop show as its state, with the line the card shows.
         assert_eq!(w.event("a", the_id(), "approval", "").code, 0);
         assert_eq!(w.session(the_id()).unwrap()["state"], "waits_for_approval");
         let stop = r#"{"last_assistant_message": "Staged two fixes.\nThe tests pass."}"#;
@@ -799,7 +761,6 @@ mod session_events {
             "a word it does not know"
         );
 
-        // The launch carries the hooks.
         let args = &w.launched("a")["args"];
         let settings: Value =
             serde_json::from_str(flag(args.as_array().unwrap(), "--settings")).unwrap();
@@ -825,14 +786,12 @@ mod session_events {
             notes.contains("idle_prompt") && notes.contains(&format!("event {} idle", the_id()))
         );
 
-        // Its owner's done closes it: the host ends and the record is ended.
         *w.now.borrow_mut() = T1.into();
         done(&w, the_id(), T1);
         assert_eq!(w.event("a", the_id(), "stop", stop).code, 0);
         assert!(wait(|| w.sessions().is_empty()), "closed");
         assert_eq!(w.state_of(the_id()), "ended");
 
-        // A new finding resumes it, with Claude's own id, in a new host.
         *w.now.borrow_mut() = T2.into();
         let again = fix(&w, "b", "A new finding: the name is wrong.");
         assert_eq!(
@@ -846,11 +805,9 @@ mod session_events {
         assert_eq!(args.last().unwrap(), "A new finding: the name is wrong.");
         assert_eq!(w.session(the_id()).unwrap()["claude"], claude.as_str());
         assert_eq!(w.sheet().len(), 1, "one record for the session");
-        // The done before the resume is not this run's done.
         assert_eq!(w.event("b", the_id(), "stop", stop).code, 0);
         assert_eq!(w.session(the_id()).unwrap()["state"], "idle");
 
-        // A SessionEnd with no done starts it again once, then it is Stopped.
         program_ends(&w);
         assert_eq!(w.event("c", the_id(), "end", "").code, 0);
         assert!(wait(|| w.session(the_id()).is_some()), "started again");
@@ -863,7 +820,6 @@ mod session_events {
         assert!(w.sessions().is_empty(), "not started a second time");
     }
 
-    /// The owner reports its done: a row of `dones`, as `prw state done` writes it.
     fn done(w: &World, job: &str, at: &str) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
@@ -880,7 +836,6 @@ mod session_events {
         fix(&w, "a", "");
         assert_eq!(w.event("a", the_id(), "stop", "").code, 0);
 
-        // Not yet: another job starts and both run.
         *w.now.borrow_mut() = "2026-11-02T10:20:00Z".into();
         let folder = w.folder("orders-9");
         let flags = [
@@ -894,7 +849,6 @@ mod session_events {
         assert_eq!(w.start("b", "fix", &flags)["result"], "started");
         assert_eq!(w.sessions().len(), 2);
 
-        // Past its time the idle one ends; the working one stays.
         *w.now.borrow_mut() = LATE.into();
         assert_eq!(
             w.event("b", session_id(Kind::Fix, "", "orders", "9"), "tool", "")
@@ -922,10 +876,6 @@ mod session_events {
 }
 
 mod session_now {
-    //! A session's own line (`prw now`), its Stop hook, and the self-check's rules about them, end to end: a session
-    //! says what it does and what it waits for; a turn that ends with a background run and no line is sent back once; a
-    //! session that waits on PR Watch for over 30 minutes is a problem, and so is an error over an hour old that is
-    //! still seen. The clock is `PRW_NOW`.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -941,7 +891,6 @@ mod session_now {
         session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
-    /// A session of `kind` on orders #121 (ticket PRJ-1), in its folder; its id.
     fn start(w: &World, kind: &str) -> String {
         let folder = w.folder("orders-121");
         let flags = [
@@ -965,7 +914,6 @@ mod session_now {
         *w.now.borrow_mut() = now.into();
     }
 
-    /// A transcript whose latest turn began at T0 and started a run in the background.
     fn transcript(w: &World) -> String {
         let path = w.s.home().join("transcript.jsonl");
         let user = json!({"type": "user", "timestamp": T0, "message": {"content": "go on"}});
@@ -985,7 +933,6 @@ mod session_now {
         w.run(&[("PR_WATCH_BACKGROUND", the_id())], "", &all)
     }
 
-    /// A chat's session with a thread of the given (who, kind) messages; its id.
     fn chat_with(w: &World, thread: &[(&str, &str)]) -> String {
         let folder = w.folder("chat-0a1b2c3d");
         let flags = ["--ticket", "0a1b2c3d", "--folder", folder.to_str().unwrap()];
@@ -1039,7 +986,6 @@ mod session_now {
         at(&w, T0);
         fix(&w);
 
-        // A wait names what and who together; no words, or half a wait, is a wrong call.
         assert_eq!(
             now(&w, &["PRJ-1", "Running the tests", "--waits", "the build"]).code,
             2
@@ -1048,7 +994,6 @@ mod session_now {
         let outside = w.run(&[], "", &["now", "PRJ-1", "x"]);
         assert_eq!(outside.code, 1, "a call from outside a session of PR Watch");
 
-        // The turn began at T0, runs a test in the background and sets no line: sent back, state unchanged.
         let path = transcript(&w);
         let hook = json!({"transcript_path": path, "session_id": "c1"}).to_string();
         let sent_back = w.event("a", the_id(), "stop", &hook);
@@ -1060,11 +1005,9 @@ mod session_now {
         );
         assert_ne!(w.session(the_id()).unwrap()["state"], "idle");
 
-        // Sent back already (stop_hook_active): the turn ends.
         let active = json!({"transcript_path": path, "stop_hook_active": true}).to_string();
         assert_eq!(w.event("a", the_id(), "stop", &active).code, 0);
 
-        // The session says what it waits for; the next stop lets the turn end.
         at(&w, T1);
         let said = now(
             &w,
@@ -1094,7 +1037,6 @@ mod session_now {
         assert_eq!(w.event("a", the_id(), "stop", &hook).code, 0);
         assert_eq!(w.session(the_id()).unwrap()["state"], "idle");
 
-        // The line shows on the session's card; by its PR a new line replaces the old; --clear drops it.
         assert_eq!(now(&w, &["orders", "121", "Back at it"]).code, 0);
         let line = w.session(the_id()).unwrap();
         assert_eq!(
@@ -1115,7 +1057,6 @@ mod session_now {
             assert_eq!(asked.code, 2, "{kind}: {}", asked.err);
             assert!(asked.err.contains("Say what you wait for"), "{}", asked.err);
 
-            // The word it is asked to run is one of its table.
             let folder = w.folder("orders-121");
             let (folder, limits) = (
                 folder.to_str().unwrap(),
@@ -1157,7 +1098,6 @@ mod session_now {
         at(&w, T0);
         fix(&w);
 
-        // Waiting on someone else is no problem, however long.
         now(
             &w,
             &[
@@ -1229,9 +1169,6 @@ mod session_now {
 }
 
 pub(crate) mod session_page {
-    //! Sessions in prw, part 4 end to end, on the page and in the sessions you open: prw serve lists the sessions and
-    //! opens a session's terminal in the page (its keys reach the program), and `prw session-start` is the hook of a
-    //! Claude you open yourself. The program in the host is the testkit's fake tty, installed as `claude`.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1282,7 +1219,6 @@ pub(crate) mod session_page {
         ];
         assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
 
-        // An event while prw serve is down is kept; serve takes it at its start.
         assert_eq!(w.event("a", the_id(), "approval", "").code, 0);
         let (args, log) = (w.log("page-args"), w.log("page"));
         let env = [
@@ -1300,7 +1236,6 @@ pub(crate) mod session_page {
             (Some("orders"), Some(121))
         );
         assert_eq!(mine["rogue"], "");
-        // the window draws the words the sheet gives: its name, what it is now, and the tone of its dot
         assert_eq!(mine["name"], "orders #121 · fix session");
         assert_eq!(mine["tone"], "blue");
         assert!(
@@ -1310,7 +1245,6 @@ pub(crate) mod session_page {
             "{mine}"
         );
 
-        // The terminal streams the host's screen at once; keys and the window's size reach the program.
         let open = json!({"repo": "orders", "pr": 121, "cols": 100, "rows": 30});
         let mut term = server.stream("/api/terminal/open", &open);
         assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
@@ -1333,7 +1267,6 @@ pub(crate) mod session_page {
         input("size\r");
         assert!(term.sees("size 120x40", 5), "resized: {}", term.text());
 
-        // Closing the terminal detaches; the program goes on. A closed terminal takes no more keys.
         let close = server.api("POST", "/api/terminal/close", &json!({"id": id}));
         assert_eq!(close.json()["ok"], true);
         assert!(wait(|| w
@@ -1341,7 +1274,6 @@ pub(crate) mod session_page {
             .is_some_and(|one| one["attached"] == false)));
         assert_eq!(input("late\r").code, 404);
 
-        // A host no record knows is rogue; End it ends it. A host with a live record is never called rogue.
         assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
         assert_ne!(one(&server, "rogue1").unwrap()["rogue"], "");
         let rogue = one(&server, "rogue1").unwrap();
@@ -1359,7 +1291,6 @@ pub(crate) mod session_page {
         assert_eq!(action(&server, "end-rogue", "rogue1"), 200);
         assert!(wait(|| one(&server, "rogue1").is_none()), "ended");
 
-        // The Claude log as Markdown.
         w.plant_turns(the_id());
         let export = json!({"repo": "orders", "pr": 121, "session": the_id()});
         let exported = server.api("POST", "/api/terminal/export", &export);
@@ -1370,10 +1301,9 @@ pub(crate) mod session_page {
             "{text}"
         );
 
-        // A session whose host ended is resumed first.
         w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()));
-        assert_eq!(w.event("a", the_id(), "end", "").code, 0); // started again by the hook
+        assert_eq!(w.event("a", the_id(), "end", "").code, 0);
         w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()));
         assert_eq!(w.event("a", the_id(), "end", "").code, 0);
@@ -1468,7 +1398,6 @@ pub(crate) mod session_page {
             json!({"mine": true, "draft": true, "reviews": []}),
         );
 
-        // In a clone of a watched repo, it lists the PRs whose move is yours; anywhere else, nothing.
         let said = hook(&w, "SessionStart", "s1", &mine, &["--watched-only"]);
         assert!(
             said.contains("orders#12") && said.contains("Draft"),
@@ -1478,7 +1407,6 @@ pub(crate) mod session_page {
             hook(&w, "SessionStart", "s1", &elsewhere, &["--watched-only"]),
             ""
         );
-        // A session PR Watch started needs none of it.
         let run = w.run(
             &[(
                 "PR_WATCH_BACKGROUND",
@@ -1489,7 +1417,6 @@ pub(crate) mod session_page {
         );
         assert_eq!(run.out, "");
 
-        // At each prompt: the open findings of the PR on this branch, once per head.
         picture(
             &w,
             "orders#13",
@@ -1531,7 +1458,6 @@ pub(crate) mod session_page {
         );
         assert_eq!(hook(&w, "UserPromptSubmit", "s1", &elsewhere, &[]), "");
 
-        // Setting it up writes the hook into the settings of Claude, once.
         for _ in 0..2 {
             assert_eq!(w.s.prw(&["session-start", "--install"]).code, 0);
         }
@@ -1571,8 +1497,6 @@ pub(crate) mod session_page {
 }
 
 mod session_screen {
-    //! The window watches a session: `prw serve` answers a session's screen as rows of runs. The program in the host is the
-    //! testkit's fake tty.
     use crate::common::server::Server;
     use crate::common::wait;
 
@@ -1587,7 +1511,6 @@ mod session_screen {
         assert_eq!(started.code, 0, "{}", started.err);
     }
 
-    /// Ends the session's program when a failing test leaves it behind.
     struct Cleanup<'a>(&'a Sandbox);
 
     impl Drop for Cleanup<'_> {
@@ -1596,7 +1519,6 @@ mod session_screen {
         }
     }
 
-    /// The window's screen, as rows of runs, once it shows `word`.
     fn runs_with(server: &Server, id: &str, word: &str) -> serde_json::Value {
         let path = format!("/api/sessions/screen?id={id}&t={}", server.token);
         let mut last = String::new();
@@ -1627,7 +1549,6 @@ mod session_screen {
             "{answer}"
         );
         assert_eq!(first["fg"], "text", "{answer}");
-        // text is text, never markup
         s.prw(&["send", ID, "<b>&</b>"]);
         let typed = runs_with(&server, ID, "got: ");
         assert!(typed.to_string().contains("got: <b>&</b>"), "{typed}");
@@ -1678,7 +1599,6 @@ mod session_screen {
     fn a_session_nothing_knows_has_no_screen() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
         let server = Server::start(&s, &[]);
-        // an id that is not a session's name never reaches the sockets
         let path = |id: &str| format!("/api/sessions/screen?id={id}&t={}", server.token);
         let window = server.get(&path("nobody"));
         assert_eq!(window.code, 404, "{}", window.body);
@@ -1692,8 +1612,6 @@ mod session_screen {
 }
 
 mod session_skills {
-    //! The session-only skills (pr-check, pr-conflict, pr-fix, pr-implement) load only in the sessions PR Watch starts: a
-    //! session of a kind that uses one gets the plugin folder of them on its command line, a review gets none.
     use crate::common;
 
     use common::{World, CONFIG};
@@ -1713,7 +1631,6 @@ mod session_skills {
         let at = folder.to_str().unwrap();
         let plugin = w.s.state().join("session-skills");
 
-        // not installed yet: the launch fails loud and starts no session
         std::fs::remove_dir_all(&plugin).unwrap();
         let run = w.run(
             &[],
@@ -1759,13 +1676,6 @@ mod session_skills {
 }
 
 mod session_surface {
-    //! The command surface running sessions call. An update installs while sessions work, and they go on calling the new
-    //! `prw`; so a word or a flag a session was told to use never goes away and never changes its form unnoticed.
-    //! `shapes/session_surface.txt` records, one line each, every word `prw guard words <kind>` lists for a kind (with the
-    //! flags its text names) and every `prw ...` form the shipped prompts and skills name. A line whose word is gone, or
-    //! whose word or flag no longer parses, fails the test. A new word is fine: add it to the fixture with
-    //! `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Taking one away is a decision: edit the
-    //! fixture by hand, and the sessions that still call it get the answer "not a word of prw".
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -1780,7 +1690,6 @@ mod session_surface {
     const FIXTURE: &str = "tests/testsuite/shapes/session_surface.txt";
     const SOURCES: &str = "prompts and skills";
 
-    /// One line of the fixture: where it was named, the words after `prw`, the flags they carry.
     #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
     struct Entry {
         source: String,
@@ -1825,7 +1734,6 @@ mod session_surface {
         found
     }
 
-    /// Every word of every kind's table, with the flags its text names.
     fn tables(s: &Sandbox) -> Vec<Entry> {
         let mut found = Vec::new();
         for kind in KINDS {
@@ -1851,7 +1759,6 @@ mod session_surface {
         found
     }
 
-    /// The `prw ...` forms in the backticks of `text`: up to two plain words, and every flag of the form.
     fn forms_in(text: &str) -> Vec<Entry> {
         let joined = text
             .split("\\\n")
@@ -1898,7 +1805,6 @@ mod session_surface {
         }
     }
 
-    /// The forms the shipped skills and the prompts built in the Rust sources name.
     fn named(s: &Sandbox) -> Vec<Entry> {
         let (mut skills, mut sources) = (Vec::new(), Vec::new());
         files(&root().join("skills-prw"), "md", &mut skills);
@@ -1915,7 +1821,6 @@ mod session_surface {
                 .join("\n");
             found.extend(forms_in(&code));
         }
-        // a form in a message about something else (`prw serve`) is no word a session was told to call
         found.retain(|entry| s.prw(&[entry.words[0].as_str(), "--help"]).code == 0);
         found
     }
@@ -1928,7 +1833,6 @@ mod session_surface {
         all
     }
 
-    /// What a word needs after it for the guard to judge it as a session would call it.
     fn operand(words: &[String]) -> &'static str {
         match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
             ["jira", ..] => " PRJ-1",
@@ -1938,7 +1842,6 @@ mod session_surface {
         }
     }
 
-    /// What no longer holds of `entries`: the line, and why.
     fn broken(s: &Sandbox, entries: &[Entry]) -> Vec<String> {
         let work = s.home().join("work");
         fs::create_dir_all(&work).expect("a worktree");
@@ -1990,7 +1893,6 @@ delete its line from tests/testsuite/shapes/session_surface.txt and say so in th
     fn session_surface_keeps_every_word_and_flag_a_running_session_may_call() {
         let s = Sandbox::new(PRW);
         if std::env::var("PRW_SURFACE_WRITE").is_ok() {
-            // only a form that holds now is recorded: one that does not (a skill naming a flag prw lacks) is a bug to fix
             let holds: Vec<Entry> = current(&s)
                 .into_iter()
                 .filter(|entry| broken(&s, std::slice::from_ref(entry)).is_empty())
@@ -2040,9 +1942,6 @@ delete its line from tests/testsuite/shapes/session_surface.txt and say so in th
 }
 
 mod session_ticket_folder {
-    //! A session on a ticket (plan or build) gets the ticket's `$WORK` folder with `--add-dir`: Claude Code refuses a
-    //! command on a path outside the session's folders in don't-ask mode, and the first step lists `$WORK`. A launch with
-    //! no ticket gets none. A plan or build prompt also says a refused command is one command, not a shut shell.
     use crate::common;
 
     use common::{World, CONFIG};
@@ -2077,7 +1976,6 @@ mod session_ticket_folder {
             w.start(kind, kind, &flags);
             assert_eq!(add_dirs(&w, kind), [work.display().to_string()], "{kind}");
             assert!(work.is_dir(), "{kind}: the folder is made at launch");
-            // Claude Code asks "Adding a new directory" for each `--add-dir` folder, so it is trusted too.
             let json = std::fs::read_to_string(w.s.home().join(".claude.json")).unwrap();
             let json: serde_json::Value = serde_json::from_str(&json).unwrap();
             let real = work.canonicalize().unwrap();
@@ -2105,9 +2003,6 @@ mod session_ticket_folder {
 }
 
 mod session_tool_words {
-    //! What a card says a session does right now, end to end: a tool call is shown as the old app's short words ("editing
-    //! OutboxPurgeJob.java", "reading the code", "running tests"), never as a path or a command, and a live line that is
-    //! too long for a row is cut. `prw` runs as a program with the fake claude; the hook is the one Claude Code runs.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2129,7 +2024,6 @@ mod session_tool_words {
         assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
     }
 
-    /// The words the card shows for the call `tool` with `input`.
     fn shown(w: &World, tool: &str, input: Value) -> String {
         let hook = json!({"tool_name": tool, "tool_input": input}).to_string();
         let run = w.event("a", the_id(), "tool", &hook);
@@ -2145,7 +2039,6 @@ mod session_tool_words {
         let w = World::new(CONFIG);
         fix(&w);
         let cases = [
-            // each row of the old table, one case: the first row that holds speaks
             (
                 "Bash",
                 json!({"command": "python3 bin/buildwait.py --limit 600"}),
@@ -2194,7 +2087,6 @@ mod session_tool_words {
                 json!({"prompt": "Find where the card is drawn"}),
                 "waiting for a helper: Find where the card is drawn",
             ),
-            // the parts of a command line, and the variables set before a command
             (
                 "Bash",
                 json!({"command": "echo go && A=1 B=x mvn -q test"}),
@@ -2206,7 +2098,6 @@ mod session_tool_words {
                 "running tests",
             ),
             ("Edit", json!({}), "editing a file"),
-            // the call's own description comes first; a call no row knows shows nothing, not its command or its path
             (
                 "Bash",
                 json!({"command": "cargo test", "description": "Run the tests"}),
@@ -2230,7 +2121,6 @@ mod session_tool_words {
         let said = json!({"last_assistant_message": long}).to_string();
         assert_eq!(w.event("a", the_id(), "stop", &said).code, 0);
         shown(&w, "Bash", json!({"command": "ls", "description": long}));
-        // the card of the PR: a live line for the session working on it
         w.run(
             &[],
             &json!({"pictures": [{"key": "orders#121", "mine": true, "head": "h1", "base": "main",
@@ -2248,7 +2138,6 @@ mod session_tool_words {
                 "{field}: {text}"
             );
         }
-        // a line that fits stays whole
         shown(&w, "Edit", json!({"file_path": JAVA}));
         let state = server.api("GET", "/api/status", &json!({})).json();
         assert_eq!(
@@ -2260,8 +2149,6 @@ mod session_tool_words {
 }
 
 mod session_watch {
-    //! The words of the judge PR Watch wakes for a stuck session (`prw watch`), end to end with the fake claude: `log` prints
-    //! the watch log and the last calls, `note` leaves the session and says why in the log, `close` ends it.
     use crate::common;
 
     use common::reviewsworld::{card, check, github, serve, status, CONFIG, T1};
@@ -2305,7 +2192,6 @@ mod session_watch {
         assert_ne!(again.code, 0, "an ended session is no one to look at");
     }
 
-    /// A build resumes its plan's conversation: the file holds the plan's calls, made before the build's start.
     #[test]
     fn the_watch_log_lists_only_the_calls_since_the_start() {
         let w = World::new(CONFIG);
@@ -2349,8 +2235,6 @@ mod session_watch {
         assert_eq!(names, ["watch"]);
     }
 
-    /// The newest line shows grey under the session's row on its card (dashboard/ui/minemove/minemove.js reads `watch` of
-    /// the card's live line) and all its lines in the Sessions sheet (dashboard/ui/sessions/sessions.js reads `watchlog`).
     #[test]
     fn the_card_and_the_sessions_sheet_carry_the_watch_log() {
         let w = World::new(CONFIG);
@@ -2379,9 +2263,6 @@ mod session_watch {
 }
 
 mod jobs {
-    //! Sessions in prw, part 3 end to end: `prw sessions start` starts a session for an owner's job, in a host, with its
-    //! kind's prompt, model, guard and environment; one record per session in pr-watch.db keeps who owns it. The program
-    //! in the host is the testkit's fake tty, installed as `claude`; the fake docker answers the current context.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2397,7 +2278,6 @@ mod jobs {
         let folder = w.folder("orders-121");
         let at = folder.to_str().unwrap();
 
-        // A fix job on #121: one session in a host, named by its job, its record naming the PR.
         let fix = w.start(
             "fix121",
             "fix",
@@ -2419,8 +2299,6 @@ mod jobs {
         let claude_id = listed["claude"].as_str().unwrap();
         assert_eq!(claude_id.len(), 36, "Claude's own session id");
 
-        // Its program: the kind's model and effort, its prompt with the kind's words, the guard as PreToolUse, the
-        // attribution off, in its folder, with the current docker context.
         let launched = w.launched("fix121");
         let args = launched["args"].as_array().unwrap();
         assert_eq!(flag(args, "--session-id"), claude_id);
@@ -2464,12 +2342,10 @@ mod jobs {
             session_id(Kind::Fix, "PRJ-1", "orders", "121")
         );
 
-        // The folder is trusted, so no dialog waits.
         let claude_json = std::fs::read_to_string(w.s.home().join(".claude.json")).unwrap();
         let claude_json: Value = serde_json::from_str(&claude_json).unwrap();
         assert_eq!(claude_json["projects"][at]["hasTrustDialogAccepted"], true);
 
-        // A second job on the same PR starts none.
         let again = w.start(
             "check121",
             "check",
@@ -2479,7 +2355,6 @@ mod jobs {
         assert_eq!(again["id"], session_id(Kind::Fix, "PRJ-1", "orders", "121"));
         assert_eq!(w.sessions().len(), 1);
 
-        // A message for #121 reaches the session whose record holds #121, not the one of #120.
         let other = w.folder("orders-120");
         let first = w.start(
             "fix120",
@@ -2514,7 +2389,6 @@ mod jobs {
         let nobody = w.s.prw(&["sessions", "tell", "orders#999", "hello"]);
         assert_eq!(nobody.code, 1);
 
-        // A subtask's start leaves its story's record as it is; a second start on the story starts none.
         let story = w.start(
             "plan10",
             "plan",
@@ -2550,7 +2424,6 @@ mod jobs {
 
     #[test]
     fn no_number_of_live_sessions_holds_a_job_back() {
-        // an old config that still says `max_sessions` limits nothing
         let w = World::new(&CONFIG.replacen('{', r#"{"max_sessions": 2,"#, 1));
         let at = w.folder("any");
         let at = at.to_str().unwrap();
@@ -2567,13 +2440,6 @@ mod jobs {
 }
 
 mod word_checks_first {
-    //! A word of a ticket's session, of a review session or of the judge is parsed in prw-core, and its owner still runs
-    //! its own checks first: the db opens, a ticket you are on stops `step`, a review word names a repo it does not
-    //! watch, a PR that is none and a missing session, and the judge looks only at its own session. Only then comes the
-    //! line of a wrong shape. A word of the review's plan is a review word, and says its line last too. The working
-    //! hours, the reference repos and the ticket board have no check of their own, so they say it at once. A word of a
-    //! chat's session checks that its chat is open and its own, and a Ticket chat is asked about a word of the draft, before
-    //! the line of a wrong shape. `prw` runs as a program.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2610,7 +2476,6 @@ mod word_checks_first {
             assert_eq!(run.code, 3, "{words:?}: {}", run.err);
             assert!(!run.err.contains("usage:"), "{words:?}: {}", run.err);
         }
-        // a word with no ticket to check says its line at once
         let run = s.prw(&["step"]);
         assert_eq!(run.code, 2, "{}", run.err);
     }
@@ -2779,7 +2644,6 @@ mod word_checks_first {
             assert_eq!(run.code, 2, "{words:?}: {}", run.err);
             assert!(run.err.contains(line), "{words:?}: {}", run.err);
         }
-        // a time that is none is refused by the settings, not a wrong shape
         let run = s.prw(&["auto-review-hours", "on", "19:00"]);
         assert_eq!(run.code, 1, "{}", run.err);
     }
@@ -2791,7 +2655,6 @@ mod word_checks_first {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
         for (words, line) in [
-            // a call in a count of words its word does not take says its line at once
             (
                 &["chat"][..],
                 "usage: prw chat <id> say|ask|changed|working",
@@ -2801,7 +2664,6 @@ mod word_checks_first {
                 "usage: prw chat <id> say|ask|changed|working",
             ),
             (&["ticket-draft", "0a1b2c3d"], DRAFT_USAGE),
-            // a chat that is not open is said before a kind that is no tool and before a word in a wrong shape
             (
                 &["chat", "0a1b2c3d", "plan", "the plan"],
                 "chat 0a1b2c3d is not open",
@@ -2877,7 +2739,6 @@ mod word_checks_first {
             (drafts, &["ticket-draft", &new, "set"], DRAFT_USAGE),
             (drafts, &["ticket-draft", &new, "create"], DRAFT_USAGE),
             (drafts, &["ticket-draft", &new, "body"], BODY),
-            // a session that is not the chat's own is refused before the line of a wrong shape
             (
                 other,
                 &["sessions", &own, "stop"],
@@ -2967,7 +2828,6 @@ mod sessions_error_words {
 }
 
 mod session_row {
-    //! The plain tests of `session_row` that `chrome.rs` held: no browser runs here.
     use crate::common;
     use crate::common::session_id;
     use common::server::Server;
@@ -3024,7 +2884,6 @@ mod session_row {
         let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
         let export = |session: &str| server.api("POST", "/api/terminal/export", &ask(session));
 
-        // the review's row: its own id picks the review, though the fix is newer on the same PR
         let exported = export(review_id());
         assert_eq!(exported.code, 200, "{}", exported.body);
         let path = exported.json()["path"].as_str().unwrap().to_string();
@@ -3047,8 +2906,6 @@ mod session_row {
             term.head
         );
 
-        // the Claude id (a PR card's closed-session Export, the terminal panel's Export) finds that exact record too, though
-        // the fix is newer on the same PR
         let by_claude = export(&claude);
         assert_eq!(by_claude.code, 200, "{}", by_claude.body);
         let path = by_claude.json()["path"].as_str().unwrap().to_string();

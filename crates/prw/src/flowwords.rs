@@ -1,5 +1,3 @@
-//! The words of a PR's flow: `prw state pictures | done | job | change | item | items`. The call is parsed in
-//! prw-core (`Flow`); here they print the answer; what they do is in prw-pr.
 use std::io::Read;
 
 use prw_core::action::{Flow, Parsed};
@@ -23,7 +21,6 @@ pub struct FlowWords<'a> {
 }
 
 impl FlowWords<'_> {
-    /// Do one word of a PR's flow. A call in a wrong shape says its line once the db is open.
     pub fn run(&self, said: Parsed<Flow>) -> Reply {
         let args = self.args;
         let mut conn = self.app.open()?;

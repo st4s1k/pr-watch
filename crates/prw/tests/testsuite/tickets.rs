@@ -1,7 +1,4 @@
-//! The tickets of prw, settled by running prw with the fake gh and the fake Jira: the Ticket chat and its answers, what
-//! a start gives its session, the order of a story's subtasks with the questions for others, and a story's PRs.
 mod chat {
-    //! The Ticket chat and the answers to a ticket's question.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -24,7 +21,6 @@ mod chat {
         w.s.prw(&["screen", id]).out
     }
 
-    /// PRJ-2121 started: its plan session runs and has asked a question.
     fn asking() -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
@@ -61,7 +57,6 @@ mod chat {
             file.display()
         );
         assert_eq!(std::fs::read_to_string(&file).unwrap(), long.trim());
-        // the message names the file instead of carrying the answer
         assert!(
             wait(|| screen(&w, session_name()).contains("answer.md")),
             "the session is not told where it is: {}",
@@ -70,7 +65,6 @@ mod chat {
         server.stop();
     }
 
-    /// Your answer to the open question of PRJ-2121, as the card sends it.
     fn answer_card(w: &World, server: &Server, text: &str) {
         let version = stage(w, "PRJ-2121")["version"].clone();
         let sent = post(
@@ -81,7 +75,6 @@ mod chat {
         assert_eq!(sent["ok"], true, "{sent}");
     }
 
-    /// The groups' read of PRJ-2121: what My PRs draws its card from.
     fn groups(server: &Server) -> serde_json::Value {
         server
             .api("GET", "/api/tickets/groups?keys=PRJ-2121", &json!({}))
@@ -101,7 +94,6 @@ mod chat {
         server.stop();
     }
 
-    /// May pass at once: the server already closes the question; this guards the card's address.
     #[test]
     fn an_answer_through_the_cards_address_closes_its_question() {
         let (_w, server, _jira) = asking();
@@ -229,7 +221,6 @@ mod chat {
         server.stop();
     }
 
-    /// A story started (its first subtask's session runs), that session (named) asking under its subtask PRJ-2's key.
     fn story_asking() -> (World, Server, String) {
         let mine = [
             issue(
@@ -304,8 +295,6 @@ mod chat {
     }
 }
 mod start {
-    //! What a start gives its session (instructions and skills), the row menu "Start in my session", a ticket that left
-    //! its sprint and when a session ends after its PR.
     use crate::common;
 
     use common::jiraworld::{base, issue, page, start, SEARCH};
@@ -330,7 +319,6 @@ mod start {
         work.join("skills.md").display().to_string()
     }
 
-    /// The first prompt of PRJ-2121's plan session, started with these `tickets` settings.
     fn first_prompt(settings: Value) -> String {
         let (w, _jira) = setup_with(
             &[ticket("PRJ-2121", "Add the void flag to orders")],
@@ -439,7 +427,6 @@ mod start {
         server.stop();
     }
 
-    /// One in-sprint task; Jira's answer for the issue itself has these `fields`.
     fn jira_with_issue(fields: Value) -> FakeJira {
         let mine = [issue(
             "PRJ-2",
@@ -479,7 +466,7 @@ mod start {
         "customfield_10020": [{"id": 42, "name": "Sprint 42", "state": "closed"}]}));
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let _remote = gitworld::remote(&w.s);
-        github(&w, &[]); // no PR, no branch on origin names the ticket
+        github(&w, &[]);
         check(&w, T0);
         let server = serve(&w, "t");
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
@@ -495,9 +482,7 @@ mod start {
         server.stop();
     }
 
-    /// PRJ-2 with its PR open and its build session running; `settings` are the Tickets settings.
     fn running_at_pr(settings: Value) -> (World, FakeJira, String) {
-        // Jira shows it In Progress, as the start left it: a To Do status on a done ticket is a reopen
         let moving = issue(
             "PRJ-2",
             "Add the thing",
@@ -545,8 +530,6 @@ mod start {
     }
 }
 mod stories {
-    //! Where a story's PRs stand and its map, and the key put under "Waiting on" for the session whose ask for a ticket
-    //! was made.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -638,8 +621,6 @@ mod stories {
     }
 }
 mod subtasks {
-    //! The order and the turn of a story's subtasks, the questions for others with their copy texts and their list, and
-    //! the point "Waits for a decision" on a PR's card.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -730,15 +711,12 @@ mod subtasks {
         one
     }
 
-    /// A subtask of the story whose title names the repo, so Plan by itself can start it.
     fn part(key: &str) -> Value {
         let mut one = sub(key, ("To Do", "new"), "PRJ-1");
         one["fields"]["summary"] = json!(format!("Part {key} of orders"));
         one
     }
 
-    /// Plan by itself on, PRJ-3 linked to its sibling PRJ-4 by `link`: the states of PRJ-3 and PRJ-4 after the first
-    /// check, then PRJ-3's once PRJ-4's PR is open.
     fn planned_with(link: fn(Value, &str) -> Value) -> ((String, String), String) {
         let mine = [story(), link(part("PRJ-3"), "PRJ-4"), part("PRJ-4")];
         let (w, _jira) = setup_with(&mine, json!({"auto_plan": true, "at_once": 1}), None);
@@ -774,7 +752,6 @@ mod subtasks {
         assert_eq!(then, "plan", "PRJ-4's PR is open: PRJ-3 starts");
     }
 
-    /// A ticket started, its plan session asking a question for the architect, in the old parts.
     fn asked() -> (World, Server, FakeJira) {
         asked_with(
             json!({"title": "Nullable flag", "why": "The ticket does not say.", "case": "An old order has no flag.",
@@ -784,7 +761,6 @@ mod subtasks {
         )
     }
 
-    /// The same question about a column's length, its parts full of code names.
     fn asked_about_code() -> (World, Server, FakeJira) {
         asked_with(
             json!({"title": "How long is market_type_code?", "why": "The ticket does not say.",
@@ -796,7 +772,6 @@ mod subtasks {
         )
     }
 
-    /// A ticket started, its plan session asking the architect the question `one`.
     fn asked_with(one: Value) -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
@@ -977,8 +952,6 @@ My pick is b, it matches `order_legs`.";
 }
 
 mod tickets_assignee {
-    //! My tickets reads the assignee, end to end through the check's Jira read against the fake Jira: the search asks for
-    //! `assignee`, your issue (the accountId of `/myself`) is yours, another's shows their name, an unassigned one Nobody.
     use crate::common;
 
     use common::ticketworld::{check, jira_of, row, ticket, world, T0};
@@ -1031,11 +1004,6 @@ mod tickets_assignee {
 }
 
 mod tickets_auto {
-    //! Tickets that start and build by themselves, end to end: `prw` run as a program in the sandbox with the fake Jira, the
-    //! fake gh, the fake claude and a real git remote. Plan by itself starts the To Do tickets of an active sprint inside the
-    //! working hours, as many as Sessions at once allows, never one an open "is blocked by" link holds; Build by itself
-    //! builds a ready plan inside the working hours; the card's Fully automatic switch sets Auto-fix and Auto-push of the
-    //! ticket's PRs, those open now and those that come.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1084,12 +1052,9 @@ mod tickets_auto {
             Some(json!({"on": true, "from": "08:00", "to": "19:00"})),
         );
 
-        // outside the working hours nothing starts
         check_with(&w, NIGHT, "auto");
         assert_eq!(state_of(&w, "PRJ-10"), "");
 
-        // inside: the first To Do ticket in Jira's rank starts; the second waits for room; the blocked one and the one
-        // already in progress are left alone
         check_with(&w, IN, "auto");
         assert_eq!(state_of(&w, "PRJ-10"), "read");
         assert!(
@@ -1103,7 +1068,6 @@ mod tickets_auto {
         check_with(&w, "2026-11-02T09:02:00Z", "auto");
         assert_eq!(state_of(&w, "PRJ-11"), "", "no room: Sessions at once is 1");
 
-        // its PR is open: the session no longer counts, the next one starts
         let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "auto");
         for word in ["plan", "planned", "build", "test", "pr"] {
             let words = ["step", "PRJ-10", word];
@@ -1112,7 +1076,6 @@ mod tickets_auto {
                 continue;
             }
             if word == "pr" {
-                // `step pr` is refused with no PR open: the PR itself is not this test's business
                 let run = w.run(
                     &[],
                     "",
@@ -1136,7 +1099,6 @@ mod tickets_auto {
         assert_eq!(state_of(&w, "PRJ-12"), "", "an open link still blocks it");
     }
 
-    /// Build it as you press it, for the walk above.
     fn post_build(w: &common::World) -> Value {
         let run = w.run(
             &[],
@@ -1213,7 +1175,6 @@ mod tickets_auto {
             "no session of PR Watch's is on it: {refused}"
         );
 
-        // started with Fully automatic off: its PR comes with both switches off
         let started = post(
             &server,
             "/api/tickets/start",
@@ -1225,7 +1186,6 @@ mod tickets_auto {
         assert_eq!(on("orders#167", "auto_fix"), Some(0));
         assert_eq!(on("orders#167", "auto_push"), Some(0));
 
-        // the card's switch turns them on for its open PRs, and off again
         let flipped = post(
             &server,
             "/api/tickets/auto",
@@ -1270,11 +1230,10 @@ mod tickets_auto {
             None,
         );
         let server = serve(&w, "top");
-        // PRJ-10 follows the switch (on); PRJ-11 is set off by hand in Start's dialog; PRJ-12 follows too
         for body in [
             json!({"key": "PRJ-10"}),
             json!({"key": "PRJ-11", "full": false}),
-            json!({"key": "PRJ-12", "full": true}), // like the switch: it follows
+            json!({"key": "PRJ-12", "full": true}),
         ] {
             let started = post(&server, "/api/tickets/start", &body);
             assert_eq!(started["ok"], true, "{started}");
@@ -1294,7 +1253,6 @@ mod tickets_auto {
             }
         }
 
-        // the top switch off, then on: only the tickets that follow it (PRJ-10, PRJ-12) and their open PRs change
         for (top, at, want) in [
             (false, "2026-11-02T09:02:00Z", 0),
             (true, "2026-11-02T09:03:00Z", 1),
@@ -1338,7 +1296,6 @@ mod tickets_auto {
         )
     }
 
-    /// What origin says of the branches that name `key`.
     fn branches(key: &str, names: &[&str]) -> Value {
         let nodes: Vec<Value> = names.iter().map(|name| json!({"name": name})).collect();
         answer(
@@ -1360,7 +1317,6 @@ mod tickets_auto {
             json!({}),
             None,
         );
-        // PRJ-22 has a PR of yours; PRJ-21 a branch on origin that names it (PRJ-23's is "PRJ-230": another ticket's)
         open_prs_with(
             &w.s,
             &[(22, node(22, "me", "PRJ-22 Do the thing", json!({})))],
@@ -1381,7 +1337,6 @@ mod tickets_auto {
             common::wait(|| common::ticketworld::sent(&w, "idle", "Ticket PRJ-20").len() == 1),
             "its plan session heard the ticket"
         );
-        // a second check starts nothing twice
         check_with(&w, "2026-11-02T09:03:00Z", "idle");
         assert_eq!(
             common::ticketworld::sent(&w, "idle", "Ticket PRJ-20").len(),
@@ -1434,8 +1389,6 @@ mod tickets_auto {
 }
 
 mod tickets_branch_errors {
-    //! A repo whose branches on origin cannot be read is in the Errors panel, with the repo named, until a later check
-    //! reads it; the branches it had are kept meanwhile.
     use crate::common;
 
     use common::ghworld::{answer, open_prs_with};
@@ -1510,9 +1463,6 @@ mod tickets_branch_errors {
 }
 
 mod tickets_choose {
-    //! A ticket's card, end to end: the question dialog Claude Code opens in the session's window (read from its transcript)
-    //! is answered by a click on a choice, which presses the keys a person would; and a question that names a draft lists
-    //! the draft on the card, cut to its file name.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1556,7 +1506,6 @@ mod tickets_choose {
         let log = folder.join(format!("{claude}.jsonl"));
         let typed = || std::fs::read_to_string(w.log("choose")).unwrap_or_default();
 
-        // no dialog open: the card has none, and a click is refused
         assert_eq!(row(&w, KEY)["card"]["dialog"], json!(null));
         let none = post(
             &server,
@@ -1565,7 +1514,6 @@ mod tickets_choose {
         );
         assert_eq!(none["ok"], false, "{none}");
 
-        // the dialog opens: the card holds its question and choices
         std::fs::write(&log, asking("toolu_1", false) + "\n").unwrap();
         let dialog = row(&w, KEY)["card"]["dialog"].clone();
         assert_eq!(dialog["id"], "toolu_1", "{dialog}");
@@ -1574,7 +1522,6 @@ mod tickets_choose {
         assert_eq!((&dialog["n"], &dialog["of"]), (&json!(0), &json!(1)));
         assert_eq!(dialog["multi"], false);
 
-        // refused, and nothing is pressed: another dialog, a choice that is not there, a choice that is no number
         for body in [
             choice("toolu_9", 0, json!(1)),
             choice("toolu_1", 3, json!(1)),
@@ -1586,7 +1533,6 @@ mod tickets_choose {
         }
         assert!(typed().is_empty(), "{:?}", typed());
 
-        // the second choice: Down, then Enter
         let sent = post(
             &server,
             "/api/tickets/choose",
@@ -1598,7 +1544,6 @@ mod tickets_choose {
             "{:?}",
             typed()
         );
-        // answered in the window at once: the same click again is refused until the dialog is answered there
         assert_eq!(row(&w, KEY)["card"]["dialog"], json!(null));
         let again = post(
             &server,
@@ -1607,7 +1552,6 @@ mod tickets_choose {
         );
         assert_eq!(again["ok"], false, "{again}");
 
-        // a dialog of several choices is answered in its window
         let lines = [
             asking("toolu_1", false),
             answered("toolu_1"),
@@ -1649,13 +1593,11 @@ mod tickets_choose {
         question["text"],
         "I wrote jira-comment-PRJ-2121.md for the other team and read notes.md and README.md: post it?"
     );
-        // the comment's draft and the ticket's own notes; a README of a repo is none
         assert_eq!(
             question["drafts"],
             json!([{"key": KEY, "name": "jira-comment-PRJ-2121.md"}, {"key": KEY, "name": "notes.md"}])
         );
 
-        // a question with no draft has no list
         let plain = say(
             &w,
             (the_id(), "drafts"),
@@ -1681,7 +1623,6 @@ mod tickets_choose {
         assert_eq!(started["ok"], true, "{started}");
         let draft = json!({"key": KEY, "name": "jira-comment-ABC-9.md"});
 
-        // one question with a recommended answer is a round: the draft by its name, never its path
         let folder = w.s.state().join("tickets").join(KEY);
         let text = format!("Post {}?", folder.join("jira-comment-ABC-9.md").display());
         let asked = say(
@@ -1699,7 +1640,6 @@ mod tickets_choose {
         assert_eq!(question["round"][0]["text"], "Post jira-comment-ABC-9.md?");
         assert_eq!(question["round"][0]["drafts"], json!([draft]));
 
-        // a round of two questions lists each draft once, under the first question that names it
         let gone = say(
             &w,
             (the_id(), "rounddrafts"),
@@ -1729,8 +1669,6 @@ mod tickets_choose {
 }
 
 mod tickets_done_from_any_step {
-    //! A ticket goes to Done when Jira shows a Done status, from any step (dev/specs/ticket-states.md, state 12): a
-    //! working step, a waiting step, Not yours and a parked row, each from a check's picture. Nothing is written to Jira.
     use crate::common;
 
     use common::jiraworld::issue;
@@ -1745,7 +1683,6 @@ mod tickets_done_from_any_step {
         issue(key, "A story", "Story", status, Some("active"))
     }
 
-    /// `key` walks `events`, each by the word that may say it.
     fn walk(w: &World, key: &str, events: &[&str]) {
         for event in events {
             let by = match *event {
@@ -1816,16 +1753,12 @@ mod tickets_done_from_any_step {
             assert_eq!(step_of(&w, key), "done", "{key}");
         }
         assert_eq!(kept(&w, "PRJ-4")["parked"], false, "a move clears the mark");
-        // Jira is not Done: it does not end. Its plan step has no session, so the read at its limit stops it.
         assert_eq!(step_of(&w, "PRJ-6"), "stopped", "Jira is not Done");
         assert_eq!(jira.writes().len(), before, "nothing is written to Jira");
     }
 }
 
 mod tickets_ended {
-    //! A ticket whose session ended with no Stop of yours (dev/specs/ticket-states.md, side state Ended), end to end with
-    //! the fake Jira and claude: the check starts the session again once (Plan on); after a second end the row says "Its
-    //! session ended", goes amber with one record in Errors, and offers Resume, which takes the same conversation up again.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1846,12 +1779,10 @@ mod tickets_ended {
         json!({"label": "Resume", "act": "start", "primary": false})
     }
 
-    /// A ticket started by hand (Plan is on, so the check may start sessions again), planning.
     fn planning() -> (common::World, common::server::Server, FakeJira) {
         planning_with(&[])
     }
 
-    /// `planning`, its server and the programs it starts with `more` in their environment.
     fn planning_with(more: &[(&str, &str)]) -> (common::World, common::server::Server, FakeJira) {
         let (w, jira) = setup_with(
             &[ticket(KEY, "Add the void flag to orders")],
@@ -1870,7 +1801,6 @@ mod tickets_ended {
         (w, server, jira)
     }
 
-    /// The program of the session quits and its host is gone; no word of it reaches prw.
     fn vanishes(w: &common::World) {
         w.s.prw(&["send", the_id().0, "quit"]);
         assert!(wait(|| w
@@ -1898,7 +1828,6 @@ mod tickets_ended {
             .to_string();
 
         w.plant_log(&claude, &[]);
-        // the first end: the check starts it again, with the same conversation, and the row says nothing is wrong
         vanishes(&w);
         check_with(&w, AT, the_id().1);
         assert!(
@@ -1913,7 +1842,6 @@ mod tickets_ended {
         assert_eq!(row(&w, KEY)["now"], Value::Null);
         assert_eq!(row(&w, KEY)["button"], Value::Null);
 
-        // the second end: no third start; the row says it, amber, with Resume; one record, however many checks
         vanishes(&w);
         check_with(&w, LATER, the_id().1);
         check_with(&w, "2026-11-02T09:11:00Z", the_id().1);
@@ -1926,7 +1854,6 @@ mod tickets_ended {
         assert_eq!(errors(&w).len(), 1, "{:?}", errors(&w));
         assert_eq!(errors(&w)[0]["count"], 1);
 
-        // Resume takes the same conversation up again; the record clears at the next check
         let pressed = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(pressed["ok"], true, "{pressed}");
         assert!(wait(|| w.state_of(the_id().0) == "working"), "resumed");
@@ -1943,7 +1870,6 @@ mod tickets_ended {
 
     #[test]
     fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
-        // its server on the tests' clock too, and a dialog holds every start before its first prompt
         let (w, server, _jira) = planning_with(&[
             ("FAKE_TTY_HELD", the_id().0),
             ("PRW_NOW", common::ticketworld::T0),
@@ -1958,7 +1884,6 @@ mod tickets_ended {
             .unwrap()
             .to_string();
         w.plant_log(&claude, &[]);
-        // a check at `now`, whose own start is held by a dialog too
         let held_check = |now: &str| {
             *w.now.borrow_mut() = now.into();
             let (args, log) = (w.log(&format!("{}-args", the_id().1)), w.log(the_id().1));
@@ -1971,7 +1896,6 @@ mod tickets_ended {
             assert_eq!(run.code, 0, "{}", run.err);
         };
 
-        // 11 awake minutes in Starting: closed, then started again with its own first prompt, not `GO_ON`
         held_check("2026-11-02T09:11:00Z");
         assert_eq!(w.state_of(the_id().0), "starting", "held again");
         let again = w.launches(the_id().1, 2).remove(1);
@@ -1981,7 +1905,6 @@ mod tickets_ended {
         assert!(heard.contains("The ticket's folder ("), "{heard}");
         assert!(!heard.contains("Go on where you stopped."), "{heard}");
 
-        // 11 minutes after that start: closed again, and the second end is yours
         held_check("2026-11-02T09:22:00Z");
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert_eq!(w.state_of(the_id().0), "ended", "not started a third time");
@@ -2039,7 +1962,6 @@ mod tickets_ended {
 
     #[test]
     fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
-        // the end word started it again (the hook, once); the second left it ended, as PRJ-1849 on 2026-11-05
         let (w, server, _jira) = planning();
         for _ in 0..2 {
             vanishes(&w);
@@ -2053,20 +1975,16 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// PR Watch's own idle close is no end "without your Stop" (PRJ-2110 on 2026-11-11): the closed program says its end
-    /// word, as claude's hook does, and that spends no start; the ticket goes on asking you, with no record.
     #[cfg(unix)]
     #[test]
     fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start_and_no_record()
     {
-        // its server on the tests' clock too: the session began at 09:00, not today
         let (w, server, _jira) = planning_with(&[
             ("FAKE_TTY_END_WORD", common::PRW),
             ("PRW_NOW", common::ticketworld::T0),
         ]);
         assert_eq!(say(&w, the_id(), &["ask", KEY, "Which flag?"]).code, 0);
         assert_eq!(w.event(the_id().1, the_id().0, "stop", "").code, 0);
-        // 31 minutes idle: the check closes it, and its end word comes while it closes
         check_with(&w, "2026-11-02T09:31:00Z", the_id().1);
         assert_eq!(w.state_of(the_id().0), "ended", "closed: idle too long");
         let said = std::fs::read_to_string(w.log(the_id().1)).unwrap_or_default();
@@ -2086,8 +2004,6 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// The watch alone says what an idle session with its step open becomes (`prw serve`'s watch): the check no longer
-    /// closes it at 30 minutes before the watch told it and looked.
     #[cfg(unix)]
     #[test]
     fn an_idle_planning_session_with_its_step_open_is_not_closed_at_30_minutes() {
@@ -2103,7 +2019,6 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// Ended is a side state of states 4 to 10: a ticket Jira shows in testing, or one whose PR merged, stays quiet.
     #[test]
     fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
         use common::jiraworld::issue;
@@ -2165,9 +2080,6 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// PRJ-1934 on 2026-11-06: its PR merged on 2026-10-27, before this store began, so no picture of it is kept and
-    /// `Pr::by_ticket` knows none. Jira's "Verified on Dev" is all the row has: delivered, so no words and no button. A
-    /// ticket in Pending, as PRJ-1849, whose session ended, still gets both.
     #[test]
     fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
         use common::jiraworld::issue;
@@ -2218,7 +2130,6 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// PRJ-1934 on 2026-11-06: its PR merged days ago and its picture is gone, so the ticket looked undelivered.
     #[test]
     fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() {
         let (w, server, _jira) = planning();
@@ -2250,14 +2161,12 @@ mod tickets_ended {
         };
         assert_eq!(running(&server), true, "its session is alive");
 
-        // the session ends twice with no Stop: Resume is on the row, so the map must not say it runs
         vanishes(&w);
         check_with(&w, AT, the_id().1);
         assert!(
             wait(|| w.state_of(the_id().0) == "working"),
             "started again"
         );
-        // the start is not instant: quitting before it registered would leave the new session alive after "ending"
         w.launches(the_id().1, 2);
         assert!(wait(|| w
             .sessions()
@@ -2291,10 +2200,6 @@ mod tickets_ended {
 }
 
 mod tickets_finish {
-    //! The end of a ticket's work, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh and the
-    //! fake claude. The merge brings the build session back with the word to finish the delivery (once, and only with
-    //! Finish in Jira on), a teammate's comment brings it back with the comment (once per comment, never your own), and
-    //! `prw step <KEY> pr` asks Jira first: a ticket that left you or is Done stops the session with exit 3.
     use crate::common;
 
     use common::jiraworld::{base, issue, page, start, SEARCH};
@@ -2317,7 +2222,6 @@ mod tickets_finish {
         )]
     }
 
-    /// The usual Jira world of one task, and these routes more (each listed again is the next answer).
     fn jira_with(extra: &[(&str, String)]) -> FakeJira {
         let mine = one_task();
         let mut routes = base(&mine);
@@ -2348,7 +2252,6 @@ mod tickets_finish {
         }
     }
 
-    /// A ticket at pr with its build session ended, as the check leaves it.
     fn at_pr(w: &World) -> String {
         github(w, &[(167, "PRJ-2", "open")]);
         walk(w, &["plan", "written", "build_it", "test", "pr_opened"]);
@@ -2362,7 +2265,6 @@ mod tickets_finish {
         id
     }
 
-    /// The program of session `id` quits twice (a program that ends with no done is started again once): it is over.
     fn end(w: &World, id: &str) {
         for _ in 0..2 {
             w.s.prw(&["send", id, "quit"]);
@@ -2375,7 +2277,6 @@ mod tickets_finish {
         assert_eq!(w.state_of(id), "ended");
     }
 
-    /// How many lines the build session `at_pr` started (tag `b`) was typed with this word.
     fn heard(w: &World, word: &str) -> usize {
         let log = std::fs::read_to_string(w.log("b")).unwrap_or_default();
         log.lines().filter(|line| line.contains(word)).count()
@@ -2392,7 +2293,6 @@ mod tickets_finish {
         assert!(common::wait(|| heard(&w, "PRJ-2's PR #167 merged") == 1));
         assert!(heard(&w, "After the merge") == 1 && heard(&w, "step PRJ-2 done") == 1);
 
-        // the same picture again tells nothing more, and the session's word ends it
         check_with(&w, "2026-11-02T09:03:00Z", "fin");
         assert_eq!(heard(&w, "PRJ-2's PR #167 merged"), 1);
         assert_eq!(say(&w, ("x", "fin"), &["step", "PRJ-2", "done"]).code, 0);
@@ -2418,7 +2318,6 @@ mod tickets_finish {
         assert_eq!(done.code, 0, "{}", done.err);
         assert!(done.out.contains("your own task"), "{}", done.out);
         assert_eq!(kept(&w, "PRJ-2")["state"], "moving_jira");
-        // the next check moves the ticket in Jira and the step is done
         check_with(&w, "2026-11-02T09:05:00Z", "hand");
         assert_eq!(kept(&w, "PRJ-2")["state"], "done");
         let row = row(&w, "PRJ-2");
@@ -2427,7 +2326,6 @@ mod tickets_finish {
             row["stage"]["text"],
             "Your own task · walk the void flow in staging"
         );
-        // it still reminds after four hours
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         *w.now.borrow_mut() = "2026-11-02T14:00:00Z".into();
@@ -2471,7 +2369,6 @@ mod tickets_finish {
             common::wait(|| w.state_of(&id) != "ended"),
             "told, so it runs"
         );
-        // only the delivery's errors: the fake gh has no answer for the reviewers lookup
         let errors = |w: &World| {
             let all = w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
             let ours: Vec<Value> = all
@@ -2542,7 +2439,6 @@ mod tickets_finish {
             "content": [{"type": "text", "text": text}]}]}})
     }
 
-    /// The Jira world of a teammate's comment (id 9) and your own (id 8) that arrive at the second check.
     fn commented() -> FakeJira {
         let none = json!({"comments": [], "total": 0}).to_string();
         let theirs = json!({"comments": [comment("9", "Ana", "Please check the null case"),
@@ -2567,7 +2463,6 @@ mod tickets_finish {
         assert_eq!(heard(&w, "Please check the null case"), 1);
         assert_eq!(heard(&w, "The status comment"), 0);
 
-        // the same comment again tells nothing more
         check_with(&w, "2026-11-02T09:03:00Z", "back");
         assert_eq!(heard(&w, "teammate commented"), 1);
     }
@@ -2587,7 +2482,6 @@ mod tickets_finish {
         assert!(!told.contains("The status comment"), "{told}");
         assert_eq!(w.session(&id).unwrap()["claude"], claude);
 
-        // the same comment again tells nothing more
         check_with(&w, "2026-11-02T09:03:00Z", "back");
         assert_eq!(sent(&w, "back", "teammate").len(), 1);
     }
@@ -2608,7 +2502,6 @@ mod tickets_finish {
         let w = world(&jira);
         check(&w, T0);
         walk(&w, &TO_TEST);
-        // its PR is open, so only Jira can stop the word
         github(&w, &[(167, "PRJ-2", "open")]);
         check(&w, "2026-11-02T09:01:00Z");
         let session = ("s", "word");
@@ -2624,10 +2517,6 @@ mod tickets_finish {
 }
 
 mod tickets_first_pr {
-    //! A ticket's first PR, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh, the fake claude
-    //! and a real git remote. The build session stages its change in the ticket's folder and says `prw pr-staged`: PR Watch
-    //! makes the branch named after the key from the plan's base, commits with the session's message file, pushes the
-    //! branch and opens the PR ready for review (never a draft). A second word opens no second PR, and My PRs shows the PR.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2658,8 +2547,6 @@ mod tickets_first_pr {
         let server = serve(&w, "first");
         let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(started["ok"], true, "{started}");
-        // the start made the folder and the session: the server's own checks must not touch the folder or the store while
-        // the test stages and says its words (a lock held under load failed the word)
         server.stop();
         let me = (the_id(), "first");
         for word in ["plan", "planned"] {
@@ -2672,7 +2559,6 @@ mod tickets_first_pr {
         );
         assert_eq!(built.code, 0, "{}", built.err);
 
-        // the plan names the base; the session stages its change and writes its texts
         let work = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
@@ -2709,7 +2595,6 @@ mod tickets_first_pr {
             say(&w, me, &args)
         };
 
-        // only after the tests: the step is Building, not Testing
         w.s.world(
             &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
         );
@@ -2719,7 +2604,6 @@ mod tickets_first_pr {
         assert!(creates(&w).is_empty());
         assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
 
-        // the word: one branch named after the key, one commit with the message file, one PR, ready for review
         let opened = said("Add the void flag");
         assert_eq!(opened.code, 0, "{}", opened.err);
         assert!(opened.out.contains(URL), "{}", opened.out);
@@ -2746,13 +2630,11 @@ mod tickets_first_pr {
         );
         assert_eq!(at("--body-file"), body.to_str().unwrap());
         assert!(!made[0].iter().any(|arg| arg.contains("draft")), "{made:?}");
-        // the ticket's folder lets go of the branch for the PR's own fix session
         assert_eq!(
             git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
             "HEAD"
         );
 
-        // a second word opens no second PR and pushes nothing new, before the check has shown the PR as well
         w.s.world(
             &json!({"answers": [
                 answer(&["pr", "list"], &[], format!("{URL}\n")),
@@ -2766,7 +2648,6 @@ mod tickets_first_pr {
         assert_eq!(creates(&w).len(), 1);
         assert_eq!(remote.commits_over(&w.s, "main", KEY), 1);
 
-        // My PRs shows it at the next check
         let pr: Value = node(
             167,
             "me",
@@ -2794,7 +2675,6 @@ mod tickets_first_pr {
             post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
             true
         );
-        // the server's own checks must not touch the folder or the store while the test says its words
         server.stop();
         let me = (the_id(), "bare");
         for word in ["plan", "planned"] {
@@ -2836,13 +2716,11 @@ mod tickets_first_pr {
         assert_eq!(kept(&w, KEY)["state"], "test");
     }
 
-    /// A started ticket whose session said its steps up to test, with a change staged in its folder and the texts written.
     fn at_test(name: &str) -> (common::World, (std::path::PathBuf, std::path::PathBuf)) {
         let (w, _remote, texts) = at_test_on(name, "main");
         (w, texts)
     }
 
-    /// `at_test` with the plan naming `base`, and the remote.
     fn at_test_on(
         name: &str,
         base: &str,
@@ -2886,7 +2764,6 @@ mod tickets_first_pr {
     #[test]
     fn a_ticket_on_pr_with_no_pr_open_gets_its_pr_from_the_staged_word() {
         let (w, (message, body)) = at_test("lost");
-        // the step word of 2026-11-09: said before any PR existed, it left the ticket on pr with nothing open
         let lost = w.run(
             &[],
             "",
@@ -2954,8 +2831,6 @@ mod tickets_first_pr {
         w.s.state().join("checkouts/tickets/orders-PRJ-10")
     }
 
-    /// A started ticket at Plan ready whose plan names `base`; `before` changes the folder, then Build it is clicked.
-    /// The click's answer and the remote.
     fn built_on(
         name: &str,
         base: &str,
@@ -3031,8 +2906,6 @@ mod tickets_first_pr {
 
     const AUTO_AT: &str = "2026-11-02T09:01:00Z";
 
-    /// A ticket at Plan ready whose plan names `base`, Build by itself on; `prep` runs on the world first. The check that
-    /// starts its build is not made yet.
     fn planned_for_auto(
         name: &str,
         base: &str,
@@ -3063,7 +2936,6 @@ mod tickets_first_pr {
         (w, remote, (server, jira))
     }
 
-    /// How many times the build session heard `needle` under `tag`: as its first words or as a line sent to it.
     fn heard(w: &common::World, tag: &str, needle: &str) -> usize {
         let log = std::fs::read_to_string(w.log(tag)).unwrap_or_default();
         common::ticketworld::sent(w, tag, needle).len() + log.matches(needle).count()
@@ -3118,15 +2990,11 @@ mod tickets_first_pr {
         session_id(Kind::Build, "PRJ-10", "orders", "")
     }
 
-    /// The check that starts the build, then the fake claude's prompt hook: it lands a moment after the start, so a hook
-    /// the test sends before it would be overwritten and the session would look mid-turn.
     fn build_started(w: &common::World, tag: &str) {
         check_with(w, AUTO_AT, tag);
         assert!(common::wait(|| w.state_of(build_id()) == "working"));
     }
 
-    /// Ten lines in big.txt on main, the build started on it, an edit staged in the folder (line 1, or line 10 when
-    /// `mine_on_10`); main then changes line 10. The check that follows is made under `name`.
     fn base_moved_under_an_edit(
         name: &str,
         mine_on_10: bool,
@@ -3139,7 +3007,6 @@ mod tickets_first_pr {
         base_moved_under_an_edit_and(name, mine_on_10, hook, |_, _| {})
     }
 
-    /// `base_moved_under_an_edit`, with `also` changing the folder before main moves again.
     fn base_moved_under_an_edit_and(
         name: &str,
         mine_on_10: bool,
@@ -3221,7 +3088,6 @@ mod tickets_first_pr {
         assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         assert_eq!(heard(&w, "running", "Your folder moved"), 0);
 
-        // the run's result starts a later turn, which ends with no run going
         let result = json!({"type": "user", "message": {"content": "the run ended"}});
         w.plant_log(&claude, &[run, result]);
         assert_eq!(w.event("running", build_id(), "stop", "{}").code, 0);
@@ -3352,7 +3218,6 @@ mod tickets_first_pr {
         build_started(&w, "squashed");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
         assert_eq!(w.event("squashed", build_id(), "stop", "{}").code, 0);
-        // the base merged as one new commit on main: the branch's head is not behind it
         remote.main_moves(&w.s, "squash.txt", "the branch, squashed\n");
         std::fs::write(
             w.s.state().join("tickets").join(KEY).join("plan.md"),
@@ -3426,7 +3291,6 @@ mod tickets_first_pr {
             ]})
             .to_string(),
         );
-        // the folder's head is main, the change is staged, the plan names the other base
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         let opened = say(
             &w,
@@ -3454,11 +3318,6 @@ mod tickets_first_pr {
 }
 
 mod tickets_flow {
-    //! A ticket's step kept and moved on events, end to end: `prw` run as a program in the sandbox with the fake Jira, the
-    //! fake gh and the fake claude. Each check sends the ticket's whole picture (its PRs, Jira's status, its subtasks) to
-    //! its step: the last PR merged moves it to finishing and resumes its build session, a Jira Done or all PRs closed
-    //! ends it, a subtask's end starts its sibling once, and a state that waits for you reminds once. The tab's row reads
-    //! the kept step and the ticket's open PR, and a click that read an old version is refused.
     use crate::common;
 
     use common::jiraworld::issue;
@@ -3467,7 +3326,6 @@ mod tickets_flow {
     use common::World;
     use serde_json::{json, Value};
 
-    /// `prw state move step <key> <event>`, by the sender the table lists.
     fn step(w: &World, key: &str, event: &str) {
         let by = if event == "build_it" {
             "you"
@@ -3507,12 +3365,10 @@ mod tickets_flow {
         let id = started["id"].as_str().unwrap().to_string();
         let claude = w.session(&id).unwrap()["claude"].clone();
 
-        // moving to pr leaves the build session running
         check(&w, "2026-11-02T09:01:00Z");
         assert_ne!(w.state_of(&id), "ended", "its PR is open: it runs on");
         assert_eq!(kept(&w, "PRJ-2")["state"], "pr");
 
-        // the PR merged: finishing, and the same conversation is told
         github(&w, &[(167, "PRJ-2", "merged")]);
         check(&w, "2026-11-02T09:02:00Z");
         assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
@@ -3523,7 +3379,6 @@ mod tickets_flow {
             1
         );
 
-        // the same picture again changes nothing
         let version = kept(&w, "PRJ-2")["version"].clone();
         check(&w, "2026-11-02T09:03:00Z");
         assert_eq!(kept(&w, "PRJ-2")["version"], version);
@@ -3576,7 +3431,6 @@ mod tickets_flow {
         walk(&w, "PRJ-2", &TO_PR);
         step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
-        // the sibling's turn has come: it is in plan, once
         assert_eq!(kept(&w, "PRJ-3")["state"], "plan");
         let waits = |w: &World| {
             w.run(&[], "", &["state", "moves", "--json"]).json()["moves"]
@@ -3606,7 +3460,6 @@ mod tickets_flow {
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
-        // PRJ-2 builds and has no PR yet: its sibling's turn comes once that PR is open (tickets/subtasks.rs)
         walk(&w, "PRJ-2", &TO_PR[..3]);
         step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
@@ -3658,7 +3511,6 @@ mod tickets_flow {
         assert!(!text.contains("after-merge waits"), "{text}");
         assert_eq!(kept(&w, "PRJ-2")["state"], "pr", "one PR is still open");
 
-        // a plan session on a ticket whose step is build: the row says Building
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
         github(&w, &[(167, "PRJ-2", "open")]);
@@ -3668,12 +3520,10 @@ mod tickets_flow {
         check(&w, "2026-11-02T09:01:00Z");
         assert_eq!(row(&w, "PRJ-2")["stage"]["text"], "Building · working");
 
-        // every PR merged or closed: only now the after-merge line
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
         github(&w, &[(169, "PRJ-2", "merged"), (172, "PRJ-2", "closed")]);
         walk(&w, "PRJ-2", &TO_PR);
-        // its session is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
         let folder = w.folder("plan").display().to_string();
         w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
         check(&w, "2026-11-02T09:01:00Z");
@@ -3745,7 +3595,6 @@ mod tickets_flow {
             .is_some_and(|at| !at.is_empty()));
     }
 
-    /// A PR of yours in Fixing with Auto-fix off and a finding open waits on you: it reminds after 4 hours, once.
     #[test]
     fn fixing_with_auto_fix_off_reminds_after_four_hours() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
@@ -3781,8 +3630,6 @@ mod tickets_flow {
         assert_eq!(told().len(), 1, "once");
     }
 
-    /// A PR in Quiet never reminds, whoever wrote it. (A teammate's passed before the change, by the skip for it; the
-    /// skip is gone, and Quiet is a wait the table says has no reminder.)
     #[test]
     fn a_pr_moved_to_quiet_never_reminds() {
         let told_for = |author: Option<&str>| {
@@ -3821,8 +3668,6 @@ mod tickets_flow {
         assert!(yours.is_empty(), "{yours:?}");
     }
 
-    /// A PR of yours in Fixing with Auto-fix on, held by your own session of its ticket, reminds after 4 hours; without the
-    /// session it does not (the fix session owns the wait).
     #[test]
     fn fixing_held_by_your_session_reminds_after_four_hours_and_without_it_does_not() {
         let reminds = |holder: bool| {
@@ -3845,7 +3690,6 @@ mod tickets_flow {
             assert_eq!(on.code, 0, "{}", on.err);
             run("2026-11-02T09:01:00Z");
             if holder {
-                // what the fix tick keeps while your session holds the ticket (`replies.rs` block `held_session_told` drives that tick)
                 let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
                 let at = prw_core::clock::parse("2026-11-02T09:01:00Z").unwrap();
                 for (kind, value) in [
@@ -3882,9 +3726,6 @@ mod tickets_flow {
 }
 
 mod tickets_folders {
-    //! The folders a ticket's plan and build sessions work in, end to end: Start launches the plan session, and the guard
-    //! hook it was launched with (run as Claude Code runs it) lets it write the ticket's folder (`$WORK`) and read the
-    //! skills, and nothing else outside its worktree and the temp folder.
     use crate::common::session_id;
     use prw_core::session::Kind;
     use std::io::Write;
@@ -3895,7 +3736,6 @@ mod tickets_folders {
     use crate::common::ticketworld::{post, prompt, serve, setup, ticket};
     use serde_json::{json, Value};
 
-    /// The hook command of the plan session's launch (the `--settings` it got).
     fn hook_of(w: &common::World) -> String {
         let launched = w.launches("work", 1).remove(0);
         let args: Vec<&str> = launched["args"]
@@ -3912,13 +3752,11 @@ mod tickets_folders {
             .to_string()
     }
 
-    /// Whether the hook lets `tool` on `path` run: exit 0, else 2.
     fn allowed(w: &common::World, hook: &str, folder: &str, tool: &str, path: &Path) -> bool {
         let call = json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder});
         let mut child = Command::new("sh")
             .args(["-c", hook])
             .env("HOME", w.s.home())
-            // the temp folder is elsewhere: the sandbox's home is in it, and every session may use it
             .env("TMPDIR", "/var/empty")
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -3937,7 +3775,6 @@ mod tickets_folders {
     #[test]
     fn a_plan_session_writes_its_ticket_folder_and_reads_the_skills_and_nothing_else() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
-        // a skill linked from PR Watch's own folder, as the installed ones are
         let skill = w.s.home().join(".pr-watch/skills/code-style-rules");
         std::fs::create_dir_all(skill.join("tests")).unwrap();
         std::fs::write(skill.join("tests/rules.md"), "rules\n").unwrap();
@@ -3964,13 +3801,11 @@ mod tickets_folders {
         let hook = hook_of(&w);
         let ok = |tool: &str, path: &Path| allowed(&w, &hook, &folder, tool, path);
 
-        // $WORK is writable, the user's own tickets folder and the state folder beside it are not
         assert!(ok("Write", &work.join("plan.md")));
         assert!(!ok("Write", &w.s.home().join("tickets/PRJ-2121/plan.md")));
         assert!(!ok("Write", &w.s.state().join("tickets/PRJ-2122/plan.md")));
         assert!(!ok("Write", &w.s.state().join("config.json")));
 
-        // the skills are readable through their links, never writable; the rest of ~/.claude is not readable
         let rules = skills.join("code-style-rules/tests/rules.md");
         assert!(ok("Read", &rules));
         assert!(!ok("Write", &rules));
@@ -3980,9 +3815,6 @@ mod tickets_folders {
 }
 
 mod tickets_instructions {
-    //! Your instructions and a session's drafts, end to end: `prw serve` in the sandbox. Settings › Claude Code adds, edits and
-    //! removes your files, skills and texts and picks the skill of Start in my session, each change a line in the settings
-    //! log and the list after it in the answer; a session's draft is read from its ticket's folder alone.
     use crate::common;
 
     use common::server::Server;
@@ -4012,7 +3844,6 @@ mod tickets_instructions {
         std::fs::write(&rules, "Be kind\n").unwrap();
         let server = serve(&w, "instructions");
 
-        // a text: its file is named for its first words, the list comes back with it
         let (code, said) = change(
             &server,
             "add",
@@ -4032,7 +3863,6 @@ mod tickets_instructions {
             "Use AssertJ, never Hamcrest\n"
         );
 
-        // a file and a skill, the file for one repo; the ids go up
         let path = rules.to_string_lossy().to_string();
         let (_, said) = change(
             &server,
@@ -4047,7 +3877,6 @@ mod tickets_instructions {
         );
         assert_eq!(said["items"][2]["id"], 3, "{said}");
 
-        // what cannot be kept is refused in Settings' words, and nothing is written
         let refused = [
             (
                 json!({"kind": "file", "where": "", "value": "rules.md"}),
@@ -4081,7 +3910,6 @@ mod tickets_instructions {
         let listed = server.get(&format!("{LIST}?t={}", server.token)).json();
         assert_eq!(listed["items"].as_array().unwrap().len(), 3, "{listed}");
 
-        // an edit changes the repo and the words, never the kind; the text's file is rewritten
         let (_, said) = change(
             &server,
             "edit",
@@ -4106,13 +3934,11 @@ mod tickets_instructions {
             "That instruction is gone already: Settings shows the list again"
         );
 
-        // a remove takes the text's file with it
         let (_, said) = change(&server, "remove", &json!({"id": 1}));
         assert_eq!(said["items"].as_array().unwrap().len(), 2, "{said}");
         assert!(!kept.exists(), "the text's file goes with it");
         assert_eq!(said["items"][0]["id"], 2);
 
-        // Start in my session: a skill that is installed, shown in the list
         let (code, said) = change(&server, "mine", &json!({"skill": "no-such"}));
         assert_eq!(code, 400);
         assert_eq!(said["message"], "No installed skill named no-such");
@@ -4131,7 +3957,6 @@ mod tickets_instructions {
         let (_, said) = change(&server, "mine", &json!({"skill": ""}));
         assert_eq!(said["mine"]["skill"], "", "{said}");
 
-        // each change is a line in the settings log
         let log = std::fs::read_to_string(state.join("logs/settings.log")).unwrap();
         for line in [
             "config changed: your instructions: text use-assertj-never-hamcrest (Every repo) added",
@@ -4186,11 +4011,6 @@ mod tickets_instructions {
 }
 
 mod tickets_jira {
-    //! My tickets and Jira moves, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh. A
-    //! check reads the sprint's tickets and their statuses; Its PR opens moves a ticket by two transitions to Pending; a
-    //! status no path reaches moves nothing and the row says why; "Can QA test it: No" moves to Closed at the merge; Ask
-    //! me puts a question on the row and Move moves it; a failed move is one line in Errors, tried again at the next
-    //! check; and the fake Jira saw no other write.
     use crate::common;
 
     use common::ghworld::{commit_checks, node, open_prs, open_prs_with};
@@ -4224,7 +4044,6 @@ mod tickets_jira {
     .to_string()
     }
 
-    /// A status comment in the shape the skill writes: a "Status" heading, then a "For QA" heading with `under` as paragraphs.
     fn skill_status_comment(under: &[&str]) -> String {
         let block = |kind: &str, text: &str| json!({"type": kind, "content": [{"type": "text", "text": text}]});
         let mut content = vec![block("heading", "Status"), block("paragraph", "Done.")];
@@ -4240,7 +4059,6 @@ mod tickets_jira {
         json!({"start": {"status": "—", "how": "auto"}, "pr": one(pr), "merge": one(merge), "story": one(story)})
     }
 
-    /// GitHub: your PR 167 for PRJ-2, open or merged.
     fn pr(s: &Sandbox, merged: bool) {
         open_prs(
             s,
@@ -4256,7 +4074,6 @@ mod tickets_jira {
         );
     }
 
-    /// PRJ-2's session plans before anyone has a PR on it: the rule keeps a plan session off a ticket someone is on.
     fn session_planned(s: &Sandbox) {
         for (event, by) in [("plan", "session:t"), ("written", "session:t")] {
             let run = s.prw(&["state", "move", "step", "PRJ-2", event, "--by", by]);
@@ -4264,7 +4081,6 @@ mod tickets_jira {
         }
     }
 
-    /// PRJ-2's session reports its PR: the step walks to "pr", as the session's own `step` words do.
     fn session_opened_pr(s: &Sandbox) {
         for (event, by) in [
             ("build_it", "you"),
@@ -4276,7 +4092,6 @@ mod tickets_jira {
         }
     }
 
-    /// PRJ-2's kept step word, "" before any step.
     fn step_of(s: &Sandbox) -> String {
         let list = s.prw(&["state", "list", "step", "--json"]).json();
         list["states"]
@@ -4289,8 +4104,6 @@ mod tickets_jira {
             })
     }
 
-    /// PRJ-2 walked to Moving in Jira by the words each step takes, from the step it is on: its plan, build and PR by
-    /// its session, its last merge by the check, its delivery by its session.
     fn at_moving(s: &Sandbox) {
         const WALK: [(&str, &str, &str); 7] = [
             ("", "plan", "session:t"),
@@ -4309,7 +4122,6 @@ mod tickets_jira {
         }
     }
 
-    /// GitHub: your PR 167 for PRJ-2 merged, and PRJ-2 at Moving in Jira.
     fn merged(s: &Sandbox) {
         at_moving(s);
         pr(s, true);
@@ -4428,7 +4240,6 @@ mod tickets_jira {
                 SEARCH.into(),
                 page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
             ),
-            // the next check reads the same two pages, PRJ-2 now at Pending
             (SEARCH.into(), page(&pending)),
             (SEARCH.into(), page(&[])),
             (
@@ -4467,7 +4278,6 @@ mod tickets_jira {
 
         let done = check(&s);
         assert_eq!(done["jira"]["state"], "done", "{done}");
-        // two transitions, one after the other, and no other write
         assert_eq!(
             sent(&jira),
             [
@@ -4481,7 +4291,6 @@ mod tickets_jira {
                 ),
             ]
         );
-        // My tickets lists the sprint's tickets with their statuses
         let shown = tab(&s);
         reads(&shown, "tickets");
         assert_eq!(shown["groups"][0]["title"], "Sprint 42");
@@ -4492,10 +4301,8 @@ mod tickets_jira {
         );
         assert_eq!(row(&shown, "PRJ-3")["status"], "Done");
         assert_eq!(row(&shown, "PRJ-2")["points"], "3 pts");
-        // the point is final: the next check moves nothing more
         check(&s);
         assert_eq!(jira.writes().len(), 2);
-        // the same through the page's addresses
         let server = Server::start(&s, &[]);
         reads(
             &server.api("GET", "/api/tickets", &json!({})).json(),
@@ -4628,7 +4435,6 @@ mod tickets_jira {
                 ),
             ]);
             let jira = start(&routes);
-            // the PR opened before: only the story point of its merge is wanted here
             let s = sandbox(
                 &jira,
                 moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
@@ -4700,7 +4506,6 @@ mod tickets_jira {
         }
     }
 
-    /// A Task under an epic is a lone ticket, not a subtask of a story: its own comment says No, so it goes to Closed.
     #[test]
     fn a_task_under_an_epic_is_a_lone_ticket_and_can_qa_test_it_no_closes_it() {
         for how in ["auto", "ask"] {
@@ -4804,7 +4609,6 @@ mod tickets_jira {
             pr(&s, false);
             session_opened_pr(&s);
             check(&s);
-            // Ask me: a question on the row, and nothing sent until you press
             let shown = tab(&s);
             let asked = &row(&shown, "PRJ-2")["jira"];
             assert_eq!(asked["ask"]["point"], "pr", "{shown:#}");
@@ -4860,7 +4664,6 @@ mod tickets_jira {
                 "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("21", "Pend", "Pending", "indeterminate")]),
             ),
-            // no route for the POST: Jira answers 404
         ]);
         let jira = start(&routes);
         let s = sandbox(
@@ -4888,8 +4691,6 @@ mod tickets_jira {
         assert_eq!(again.len(), 1, "still one line: {again:?}");
     }
 
-    /// The open lines in Errors about PRJ-2's move. Another line (a slow machine can make a check report its own) is not
-    /// this test's to count.
     fn move_lines(s: &Sandbox) -> Vec<String> {
         s.prw(&["errors", "--json"]).json()["errors"]
             .as_array()
@@ -4915,7 +4716,6 @@ mod tickets_jira {
         assert!(jira.seen().is_empty());
     }
 
-    /// PRJ-2, a Task in sprint 42 at `status`, with a merged PR and the story point asked; the read says `read` (a status).
     fn story_world(
         read: &[(&str, &str)],
         live: (&str, &str),
@@ -4927,7 +4727,6 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// `story_world` before PRJ-2 has any step: a ticket PR Watch's session never worked.
     fn story_world_bare(
         read: &[(&str, &str)],
         live: (&str, &str),
@@ -4996,17 +4795,14 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// The lone PRJ-2 at Pending, its story row `how` ("ask" or "auto") and QA's note saying Yes, its PR 167 open.
     fn held_world(how: &str) -> (FakeJira, Sandbox) {
         held_world_of(how, false)
     }
 
-    /// `held_world`, the Task PRJ-2 a subtask of the story PRJ-1 (also yours) when `subtask`: the story point is then PRJ-1's.
     fn held_world_of(how: &str, subtask: bool) -> (FakeJira, Sandbox) {
         held_world_noted(how, subtask, &[status_comment("Yes")])
     }
 
-    /// `held_world_of` with the story's status comments `notes`: each check reads the next (the last repeats).
     fn held_world_noted(how: &str, subtask: bool, notes: &[String]) -> (FakeJira, Sandbox) {
         let target = if subtask { "PRJ-1" } else { "PRJ-2" };
         let mine = || {
@@ -5031,7 +4827,6 @@ mod tickets_jira {
             mine
         };
         let mut routes = base(&mine());
-        // one more read of the sprint for each later check
         for _ in 0..3 {
             routes.extend([(SEARCH.into(), page(&mine())), (SEARCH.into(), page(&[]))]);
         }
@@ -5069,13 +4864,11 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// GitHub: PR 167 merged at commit m167, whose check runs on main are `runs` (conclusions; "" for one that goes).
     fn merged_with_run(s: &Sandbox, conclusion: &str) {
         merged_pr(s, conclusion);
         at_moving(s);
     }
 
-    /// `merged_with_run` for a ticket with no step: only the GitHub side.
     fn merged_pr(s: &Sandbox, conclusion: &str) {
         let runs = if conclusion == "none" {
             json!([])
@@ -5148,7 +4941,6 @@ mod tickets_jira {
 
     const NO_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
 
-    /// A status comment with no For QA heading at all.
     fn comment_without_for_qa() -> String {
         json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Me"},
         "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Status\nDone."}]}]}}]})
@@ -5159,7 +4951,6 @@ mod tickets_jira {
         json!({"total": 0, "comments": []}).to_string()
     }
 
-    /// The row of PRJ-2 asks for the QA note: the words, the note mark and the link, and nothing was sent.
     fn asks_for_the_note(jira: &FakeJira, s: &Sandbox, link: &str, why: &str) {
         let shown = tab(s);
         let said = &row(&shown, "PRJ-2")["jira"];
@@ -5390,8 +5181,6 @@ mod tickets_jira {
         }
     }
 
-    /// API-5717's shape: a lone Task under an epic, merged, main's run not done. Its row stands at Moving in Jira with the
-    /// wait on it, not at Done; the move comes with the green run, and the step ends with it.
     #[test]
     fn a_lone_task_waits_at_moving_in_jira_for_mains_run_then_moves_and_is_done() {
         let (jira, s) = held_world("auto");
@@ -5475,7 +5264,6 @@ mod tickets_jira {
         }
     }
 
-    /// The maintainer moved the ticket past the story row's status by hand: nothing is sent, and the step goes on to Done.
     #[test]
     fn a_hand_move_ahead_is_left_alone_and_the_step_goes_to_done() {
         let ahead = ("Verified on Dev", "indeterminate");
@@ -5486,7 +5274,6 @@ mod tickets_jira {
         assert_eq!(step_of(&s), "done");
     }
 
-    /// A failed Jira call at Moving in Jira is one line in Errors and the step stays, tried again at the next check.
     #[test]
     fn a_failed_move_keeps_the_step_at_moving_in_jira_and_records_an_error() {
         let mine = [issue(
@@ -5513,7 +5300,6 @@ mod tickets_jira {
                 "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
             ),
-            // no route for the POST: Jira answers 404
         ]);
         routes.extend(board());
         let jira = start(&routes);
@@ -5536,8 +5322,6 @@ mod tickets_jira {
         assert_eq!(move_lines(&s).len(), 1, "still one line");
     }
 
-    /// The last subtask of a story of yours: its merge row moves it to Closed (Jira's done), its story row asks. The step
-    /// ends only by the move or Not now, so it stands at Moving in Jira with the question when Jira says Done next check.
     #[test]
     fn a_subtasks_closed_jira_does_not_end_the_step_while_its_story_row_asks() {
         let child = |status: (&str, &str)| {
@@ -5616,8 +5400,6 @@ mod tickets_jira {
         assert!(shown.contains("Move it to Ready to Test?"), "{shown}");
     }
 
-    /// A subtask under a story of yours, and the routes of a check that reads `child_status` and the story, with the QA
-    /// note "Yes" and each ticket's status read again several times.
     fn subtask_routes(child_status: (&str, &str)) -> Vec<(String, String)> {
         let child = |status: (&str, &str)| {
             let mut one = issue("PRJ-2", "Add the thing", "Sub-task", status, Some("active"));
@@ -5632,7 +5414,6 @@ mod tickets_jira {
             Some("active"),
         );
         let mine = [child(child_status), story];
-        // each check reads the tickets, then the sprint, so two checks read them twice
         let mut routes = base(&mine);
         routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
         for (key, status) in [
@@ -5664,8 +5445,6 @@ mod tickets_jira {
         routes
     }
 
-    /// Not now on the merge row of a subtask's step, when its story row is owed too, leaves the step at Moving in Jira:
-    /// the story row is asked at the next check.
     #[test]
     fn not_now_on_one_of_two_moves_still_asks_the_other() {
         let jira = start(&subtask_routes(("Pending", "indeterminate")));
@@ -5703,8 +5482,6 @@ mod tickets_jira {
         assert!(jira.writes().is_empty(), "nothing is moved unasked");
     }
 
-    /// The last subtask of a story that Jira says Done at its PR (a hand close) goes to Done, and its story's move is
-    /// still asked: the move is owed by the story's last subtask, whatever its step.
     #[test]
     fn a_subtask_done_by_jiras_word_still_owes_its_storys_move() {
         let jira = start(&subtask_routes(("Closed", "done")));
@@ -5734,7 +5511,6 @@ mod tickets_jira {
         assert!(sent(&jira).is_empty(), "the story is not moved unasked");
     }
 
-    /// A subtask of a story that is not yours owes no move, so its step at Moving in Jira ends at once.
     #[test]
     fn a_subtask_of_someone_elses_story_goes_through_moving_in_jira_to_done() {
         let mut child = issue(
@@ -5759,7 +5535,6 @@ mod tickets_jira {
         assert_eq!(step_of(&s), "done");
     }
 
-    /// A PR opened by hand has no step: its merge still moves the ticket in Jira.
     #[test]
     fn a_merged_ticket_with_no_step_is_still_moved() {
         let (jira, s) = story_world_bare(
@@ -5775,7 +5550,6 @@ mod tickets_jira {
         merged_pr(&s, "success");
         assert_eq!(step_of(&s), "", "no step");
         check(&s);
-        // the story row of the sandbox asks: the question stands on the row, and Move sends it
         let shown = tab(&s);
         assert!(row(&shown, "PRJ-2")["jira"]["ask"].is_object(), "{shown:#}");
         assert!(jira.writes().is_empty());
@@ -5809,7 +5583,6 @@ mod tickets_jira {
             row(&tab(&s), "PRJ-2")["jira"]["text"],
             "Main's run build is red on m167abc."
         );
-        // the maintainer moved it by hand: the next read finds it there
         check(&s);
         let shown = tab(&s);
         let said = &row(&shown, "PRJ-2")["jira"];
@@ -5978,13 +5751,10 @@ mod tickets_jira {
 
     const ASK: (&str, &str) = ("Ready to Test", "ask");
 
-    /// A merged PR on PRJ-2, a lone Task (story row) or a subtask of PRJ-1 (merge row), whose rows say `how`; the QA note
-    /// of the Task, or of its story, says `qa`; `full` is the top Fully automatic switch.
     fn full_world(subtask: bool, row: (&str, &str), qa: &str, full: bool) -> (FakeJira, Sandbox) {
         full_world_with(subtask, row, &status_comment(qa), full)
     }
 
-    /// `full_world` with the story's status comments as `note` (a body).
     fn full_world_with(
         subtask: bool,
         row: (&str, &str),
@@ -5994,7 +5764,6 @@ mod tickets_jira {
         full_world_open(subtask, row, note, full, Sub::None)
     }
 
-    /// Whether the Task PRJ-2 has a subtask PRJ-3 still open (no PR yet): never, from the first check, or from the second.
     #[derive(Clone, Copy, PartialEq)]
     enum Sub {
         None,
@@ -6002,7 +5771,6 @@ mod tickets_jira {
         Later,
     }
 
-    /// `full_world_with`, and `sub` says when the Task PRJ-2 gets its open subtask.
     fn full_world_open(
         subtask: bool,
         row: (&str, &str),
@@ -6052,7 +5820,6 @@ mod tickets_jira {
                 ticket_status("Pending", "indeterminate"),
             ),
             (comments.into(), note.to_string()),
-            // a second check reads the same again
             (
                 "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("Pending", "indeterminate"),
@@ -6082,8 +5849,6 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// A merged PR on PRJ-2 (a subtask of PRJ-1, or a lone Task) at In Progress, its QA note `qa`, its merge and story rows
-    /// at Closed and Ready to Test by itself, the hand row `hand`, and `plan_line` (when it is some) written in its plan.
     fn hand_world(
         subtask: bool,
         hand: Option<(&str, &str)>,
@@ -6139,7 +5904,6 @@ mod tickets_jira {
             ("Closed", "auto"),
             (if subtask { "—" } else { "Ready to Test" }, "auto"),
         );
-        // none: the row is not saved, so it reads its default (Pending, by itself)
         if let Some((status, how)) = hand {
             rows["hand"] = json!({"status": status, "how": how});
         }
@@ -6196,7 +5960,6 @@ mod tickets_jira {
 
     #[test]
     fn fully_automatic_moves_a_merged_ticket_with_no_ask_whatever_its_row_says() {
-        // (subtask, QA says, the transition made)
         for (subtask, qa, moved) in [
             (false, "Yes", "41"),
             (true, "Yes", "41"),
@@ -6288,7 +6051,6 @@ mod tickets_jira {
                 .ok();
             let state =
                 kept.map(|text| serde_json::from_str::<Value>(&text).unwrap()["state"].clone());
-            // no way stays while Jira says what it said and the ticket is before the target; else the flag goes and the step ends
             assert_eq!(state, stays.then(|| json!("stuck")), "{at}, board {board}");
             assert_eq!(
                 step_of(&s),
@@ -6299,8 +6061,6 @@ mod tickets_jira {
         }
     }
 
-    /// PRJ-2, a subtask in To Do, under PRJ-1 at `story`, whose session planned; the start row says `start`. Two checks read
-    /// the same sprint.
     fn start_world(story: (&str, &str), to: &str) -> (FakeJira, Sandbox) {
         let mut mine = vec![
             issue(
@@ -6314,7 +6074,6 @@ mod tickets_jira {
         ];
         mine[0]["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
         let mut routes = base(&mine);
-        // the next check reads both in progress: the moves were made
         let moved: Vec<Value> = mine
             .iter()
             .cloned()
@@ -6390,9 +6149,6 @@ mod tickets_jira {
 }
 
 mod tickets_last_list {
-    //! My tickets shows the last list at once, end to end over the server: a kept read answers with its time (and
-    //! "checking" while a check runs), the next read updates it in place, no kept read says so, and a failed read keeps the
-    //! list and says it failed with its time. A search answered with no list of issues is a failed read too.
     use crate::common;
 
     use common::ghworld::open_prs;
@@ -6406,7 +6162,6 @@ mod tickets_last_list {
 
     const FIRST: &str = "2026-10-30T03:17:00Z";
 
-    /// A Jira whose first check lists `first` and every later one `then`.
     fn jira_of(first: &[Value], then: &[Value]) -> FakeJira {
         let mut routes = base(first);
         for _ in 0..4 {
@@ -6415,7 +6170,6 @@ mod tickets_last_list {
         start(&routes)
     }
 
-    /// A sandbox whose first check read `first` at FIRST, its server running.
     fn kept_world(jira: &FakeJira) -> (World, Server) {
         let w = world(jira);
         open_prs(&w.s, &[]);
@@ -6426,7 +6180,6 @@ mod tickets_last_list {
         (w, server)
     }
 
-    /// The check's steps as the loop keeps them: started a minute ago, ended or not.
     fn check_steps(w: &World, ended: bool) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let now = clock::now();
@@ -6456,7 +6209,6 @@ mod tickets_last_list {
             .collect()
     }
 
-    /// "as of HH:MM" for `secs`, as the page shows a read's time.
     fn as_of(secs: i64) -> String {
         let minutes = clock::local_minutes(secs);
         format!("as of {:02}:{:02}", minutes / 60, minutes % 60)
@@ -6553,7 +6305,6 @@ mod tickets_last_list {
         server.stop();
     }
 
-    /// The kept read's time as the database holds it, set to `secs` ago when given.
     fn kept_at(w: &World, ago: Option<i64>) -> String {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let sql = "SELECT value FROM serve WHERE name = 'tickets-read'";
@@ -6619,11 +6370,6 @@ mod tickets_last_list {
 }
 
 mod tickets_my_session {
-    //! Start in my session and who is on a ticket, end to end: `prw serve` in the sandbox with the fake Jira, gh and claude.
-    //! A skill picked in Settings gives a row the ⋯ menu "Start in my session" (a story's or a ticket's own, never a
-    //! subtask's nor a Done ticket's); the press opens your own session on the ticket in your folder of its repo, with the
-    //! skill's first prompt and a claim, and the menu then offers Open terminal. A teammate's PR or a branch on origin that
-    //! names a ticket hides its Start and the row says who is on it; a press on Start is refused.
     use crate::common;
 
     use common::ghworld::{answer, node, open_prs_with};
@@ -6656,7 +6402,6 @@ mod tickets_my_session {
         std::fs::create_dir_all(w.s.home().join("Workspace/orders")).unwrap();
         let server = serve(&w, "mine");
 
-        // no skill picked: no menu, and the press says where to pick
         assert_eq!(row(&w, "PRJ-1")["menu"], json!([]));
         let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(refused["ok"], false, "{refused}");
@@ -6677,10 +6422,9 @@ mod tickets_my_session {
         assert_eq!(row(&w, "PRJ-51")["menu"], json!([]), "never a subtask");
         assert_eq!(row(&w, "PRJ-6")["menu"], json!([]), "never a Done ticket");
 
-        // a ticket PR Watch's own session is on: Stop it first
         let begun = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
         assert_eq!(begun["ok"], true, "{begun}");
-        w.launches("mine", 1); // its plan session is up before the next one opens
+        w.launches("mine", 1);
         assert_eq!(row(&w, "PRJ-2")["menu"], json!([]));
         let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-2"}));
         assert_eq!(
@@ -6688,7 +6432,6 @@ mod tickets_my_session {
             "PR Watch's session is on PRJ-2: Stop it on its card first"
         );
 
-        // the press: your session opens in your folder, with the skill's prompt, and the ticket is claimed
         let opened = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(opened["ok"], true, "{opened}");
         let prompt =
@@ -6716,7 +6459,6 @@ mod tickets_my_session {
             json!({"act": "unclaim", "label": "Give back", "primary": false, "title": "PR Watch plans it again."}),
             "the claim can be given back"
         );
-        // Open terminal on the row reaches that session
         let open = json!({"ticket": "PRJ-1", "mine": true, "cols": 100, "rows": 30});
         let term = server.stream("/api/terminal/open", &open);
         assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
@@ -6799,9 +6541,6 @@ mod tickets_my_session {
 }
 
 mod tickets_on_it {
-    //! "Someone is already on it" (dev/specs/ticket-states.md, decision 3) at every way into Starting, end to end: a
-    //! subtask whose sibling is done goes to Not yours when a PR of yours already names it (and to Planning, with a brief
-    //! that says so, when none does), and Resume and an unclaim refuse with the line saying what was found.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -6819,13 +6558,11 @@ mod tickets_on_it {
 
     const LATER: &str = "2026-11-02T09:05:00Z";
 
-    /// How many programs the sessions of `tag` started.
     fn starts(w: &World, tag: &str) -> usize {
         std::fs::read_to_string(w.log(&format!("{tag}-args")))
             .map_or(0, |text| text.matches('\n').count())
     }
 
-    /// How many plan sessions `tag` started (the review of the open PR is no plan).
     fn plans(w: &World, tag: &str) -> usize {
         std::fs::read_to_string(w.log(&format!("{tag}-args")))
             .map_or(0, |text| text.matches("\"--name\",\"plan-").count())
@@ -6841,7 +6578,6 @@ mod tickets_on_it {
             .collect()
     }
 
-    /// PRJ-2 is done, PRJ-3 waits for it, and these PRs exist.
     fn siblings(prs: &[(u32, &str, &str)]) -> (World, FakeJira, gitworld::Remote) {
         let mine = [
             issue(
@@ -6945,8 +6681,6 @@ mod tickets_on_it {
         server.stop();
     }
 
-    /// The check's read at a limit stops a step no session was ever on; Resume then has no session to go on and starts
-    /// a plan session of its own.
     #[test]
     fn resume_on_a_stopped_ticket_no_session_was_ever_on_starts_a_plan_session() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
@@ -7016,8 +6750,6 @@ mod tickets_on_it {
         server.stop();
     }
 
-    /// PRJ-2121 read at 09:00 with a plan session of its own that `sql` changes in its record (none: no session ever
-    /// was), and the check two hours on, past every limit of a step.
     fn late_after(sql: Option<&str>) -> World {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let moved = w.run(
@@ -7049,7 +6781,6 @@ mod tickets_on_it {
         w
     }
 
-    /// The watch sessions that look at PRJ-2121.
     fn watches(w: &World) -> Vec<Value> {
         w.sessions()
             .into_iter()
@@ -7200,12 +6931,10 @@ mod tickets_on_it {
         server.stop();
     }
 
-    /// `prw state move step <key> <event> --by <by>`.
     fn step_move(w: &World, key: &str, event: &str, by: &str) -> testkit::Run {
         w.run(&[], "", &["state", "move", "step", key, event, "--by", by])
     }
 
-    /// A started ticket gone to Not yours by a claim: the PR Watch's session on it ends there.
     fn claimed_ticket(w: &World, tag: &str) {
         let server = serve(w, tag);
         assert_eq!(
@@ -7220,7 +6949,6 @@ mod tickets_on_it {
     fn a_ticket_with_a_pr_is_not_moved_into_plan_by_any_sender_and_the_same_ticket_with_none_is() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         claimed_ticket(&w, "door");
-        // no PR names it: back on it goes to Planning, and a claim takes it out again
         assert_eq!(step_move(&w, "PRJ-2121", "back_on_it", "you").code, 0);
         assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
         assert_eq!(step_move(&w, "PRJ-2121", "claimed", "you").code, 0);
@@ -7300,7 +7028,6 @@ mod tickets_on_it {
             "{said}"
         );
         assert_eq!(kept(&w, "PRJ-2121")["parked"], true);
-        // park by hand: lifted by any move that works
         assert_eq!(step_move(&w, "PRJ-2121", "stop", "you").code, 1);
         let norow = step_move(&w, "PRJ-2121", "build_it", "you");
         assert!(norow.err.contains("not a next step"), "{}", norow.err);
@@ -7311,7 +7038,6 @@ mod tickets_on_it {
 }
 
 mod tickets_on_prs {
-    //! A ticket row whose session runs links to its card on My PRs (`onPrs`); a row nothing runs on has no link.
     use crate::common;
 
     use common::ticketworld::{check, github, post, row, serve, setup, sub, ticket};
@@ -7339,14 +7065,12 @@ mod tickets_on_prs {
         server.stop();
     }
 
-    /// `t` filed under `parent` in Jira, as a Task, Story or Sub-task, the parent's own row not in the list.
     fn under(mut t: Value, kind: &str, parent: &str) -> Value {
         t["fields"]["issuetype"] = json!({"name": kind, "subtask": kind == "Sub-task"});
         t["fields"]["parent"] = json!({"key": parent, "fields": {"summary": "The epic"}});
         t
     }
 
-    /// The `onPrs` of the row of `key` once a session runs on it, and the story the groups give the same key.
     fn link_and_story(tickets: &[Value], key: &str) -> (Value, Value) {
         let (w, _jira) = setup(tickets);
         let server = serve(&w, "onprsstory");
@@ -7416,8 +7140,6 @@ mod tickets_on_prs {
         let (w, _jira) = setup(&[ticket("PRJ-3003", "Add the void flag")]);
         github(&w, &[(167, "PRJ-3003", "open")]);
         check(&w, "2026-11-02T09:00:00Z");
-        // The server runs on the real clock: its daily step would archive the check's log of that earlier day, and
-        // under load that could land after the refusal's line. Archive it first, so the step finds nothing to move.
         assert_eq!(w.s.prw_with(&[], "", &["logs", "rotate"]).code, 0);
         let server = serve(&w, "refused");
 
@@ -7438,11 +7160,6 @@ mod tickets_on_prs {
 }
 
 mod tickets_others {
-    //! A ticket's questions for others and its decisions, end to end over the server: a question its session left with
-    //! `prw question` is listed on the tab, your answer (a text and the link to where it was decided) goes to the session,
-    //! is kept with the question and becomes a decision of the story; an agreement you add yourself is a decision too.
-    //! An answer with no link, or none, or a question that is not there, is refused and tells nothing. A session of yours
-    //! keeps a decision with `prw decision`, with no link; `ticketside.js` then draws it with no ↗.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -7475,7 +7192,6 @@ mod tickets_others {
         );
         assert_eq!(asked.code, 0, "{}", asked.err);
 
-        // the tab lists it, newest first
         let tab = server
             .get(&format!("/api/tickets?t={}", server.token))
             .json();
@@ -7484,7 +7200,6 @@ mod tickets_others {
         assert_eq!(tab["questions"][0]["for"], "ann");
         assert_eq!(tab["questions"][0]["answer"], json!(null));
 
-        // refused: no link, no text, no such question, and nothing is told
         for body in [
             json!({"key": "PRJ-2121", "id": "q1", "text": "No, it is not", "link": ""}),
             json!({"key": "PRJ-2121", "id": "q1", "text": "  ", "link": LINK}),
@@ -7496,7 +7211,6 @@ mod tickets_others {
         let typed = || std::fs::read_to_string(w.log("others")).unwrap_or_default();
         assert!(!typed().contains("answered question"), "nothing was told");
 
-        // the answer: the session hears it with its link, the question keeps it, the story has the decision
         let sent_ok = post(
             &server,
             "/api/tickets/question",
@@ -7519,7 +7233,6 @@ mod tickets_others {
         assert_eq!(decided[0]["link"], LINK);
         assert_eq!(decided[0]["question"], "PRJ-2121/q1");
 
-        // an agreement of your own: text and link, newest first
         let added = post(
             &server,
             "/api/tickets/decision",
@@ -7553,7 +7266,6 @@ mod tickets_others {
         assert_eq!(decided[0]["link"], "");
         assert_eq!(decided.as_array().unwrap().len(), 1);
 
-        // a link that is given is kept with the decision, and a bad one is refused
         let link = "https://example.test/thread/1";
         let linked = w.s.prw(&["decision", "PRJ-2121", "second", "--link", link]);
         assert_eq!(linked.code, 0, "{}", linked.err);
@@ -7567,7 +7279,6 @@ mod tickets_others {
             0
         );
 
-        // a text must say something
         assert_ne!(w.s.prw(&["decision", "PRJ-2121", "  "]).code, 0);
         let tab = server
             .get(&format!("/api/tickets?t={}", server.token))
@@ -7579,8 +7290,6 @@ mod tickets_others {
 }
 
 mod tickets_own {
-    //! A plan or build session hands a ticket with nothing to code back with `prw yield <KEY> "<why>"`: the claim is marked
-    //! as an own task, the step is Not yours, the session ends, Start and the check leave it, and a story is refused.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -7732,7 +7441,6 @@ mod tickets_own {
         server.stop();
     }
 
-    /// The claim note kept on `key`, as stored.
     fn claim_note(w: &World, key: &str) -> Option<String> {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -7743,8 +7451,6 @@ mod tickets_own {
         .ok()
     }
 
-    /// PRJ-2121 started and at Not yours under a claim (an own task with `own`, else a plain claim), then PR 138 of
-    /// yours opens on it. The fake Jira lives as long as it is held.
     fn claimed_with_a_pr(tag: &str, own: bool) -> (World, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, tag);
@@ -7803,10 +7509,6 @@ mod tickets_own {
 }
 
 mod tickets_page_answers {
-    //! The page's two answers keep the old app's shape, end to end: the ticket's card says where it is and whose move it is
-    //! (`say`, `owner`, `tone`: `ticketsubs.js` prints "owner say"), and the groups answer is a map by key
-    //! (`groupskeep.js` runs `Object.assign({}, got.tickets)` on it) whose `running` is true while a plan or build
-    //! session lives.
     use crate::common;
 
     use common::server::Server;
@@ -7838,14 +7540,12 @@ mod tickets_page_answers {
         assert_eq!(run.code, 0, "{event}: {}", run.err);
     }
 
-    /// The card's three words now: (owner, say, tone).
     fn said(w: &World) -> (String, String, String) {
         let card = row(w, KEY)["card"].clone();
         let text = |field: &str| card[field].as_str().unwrap_or("<missing>").to_string();
         (text("owner"), text("say"), text("tone"))
     }
 
-    /// A slow start still says "its plan session is starting."; the card settles once the session is up.
     fn wait_until_started(w: &World) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         while said(w).1.ends_with("session is starting.") && std::time::Instant::now() < deadline {
@@ -7944,7 +7644,6 @@ mod tickets_page_answers {
         let (w, _jira) = setup(&[ticket(KEY, "Add the void flag to orders")]);
         let server = serve(&w, "page-groups");
 
-        // before any session: a map, the key found, not running
         let before = groups(&server, KEY);
         assert!(before["tickets"].is_object(), "{before}");
         assert_eq!(before["tickets"][KEY]["running"], false);
@@ -7954,7 +7653,6 @@ mod tickets_page_answers {
             post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
             true
         );
-        // what groupsKeep.next does: Object.assign({}, got.tickets), then a PR looks its group up by key
         let got = groups(&server, &format!("{KEY},PRJ-6999"));
         let found = got["tickets"].as_object().expect("a map by key");
         let group = &found[KEY];
@@ -7963,7 +7661,6 @@ mod tickets_page_answers {
         assert_eq!(group["card"]["stop"], true);
         assert_eq!(group["card"]["owner"], NOT_YOU);
         assert_eq!(group["listed"], true);
-        // a key the read does not have keeps its key and link alone
         assert_eq!(found["PRJ-6999"]["listed"], false);
         assert_eq!(found["PRJ-6999"]["running"], false);
         assert_eq!(found["PRJ-6999"]["story"], "PRJ-6999");
@@ -7982,7 +7679,6 @@ mod tickets_page_answers {
         wait_until_started(w);
     }
 
-    /// KEY's step from its start to Build, with a plan on disk.
     fn to_build(w: &World) {
         step(w, "plan");
         std::fs::write(
@@ -8060,10 +7756,6 @@ mod tickets_page_answers {
 }
 
 mod tickets_parts {
-    //! A ticket's parts, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh, the fake claude and a
-    //! real git remote. The plan names a change in a second watched repo (`Also in:`): PR Watch's own session starts there,
-    //! once, beside the ticket's session, is told Build it when the ticket builds, opens its PR with `prw pr-staged
-    //! <KEY>@<repo>`, and ends once that PR is open; the plan's `Merges first:` holds the part's PR until the ticket's merges.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -8102,7 +7794,6 @@ mod tickets_parts {
     #[test]
     fn a_plans_other_repo_gets_a_session_that_builds_its_part_and_its_pr_merges_after_the_first() {
         let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
-        // ops has the same remote as orders in this sandbox
         let config = w.s.home().join(".gitconfig");
         let mut text = std::fs::read_to_string(&config).unwrap();
         text.push_str(&format!(
@@ -8127,7 +7818,6 @@ mod tickets_parts {
     .unwrap();
         std::fs::write(work.join("notes-ops.md"), "Base: main, nothing else\n").unwrap();
 
-        // the plan is ready: the part starts in ops, once, with its own folder and its change in the first prompt
         check_with(&w, "2026-11-02T09:05:00Z", "part");
         let mine = parts(&w);
         assert_eq!(mine.len(), 1, "{:?}", w.sheet());
@@ -8153,7 +7843,6 @@ mod tickets_parts {
         assert_eq!(parts(&w).len(), 1, "a second check starts no second part");
         assert_eq!(w.launches("part", 1).len(), 1);
 
-        // Build it on the ticket: the part is told at the next check, not before
         let log = |name: &str| std::fs::read_to_string(w.log(name)).unwrap_or_default();
         assert!(!log("part").contains("Build it"));
         let version = stage(&w, KEY)["version"].clone();
@@ -8165,10 +7854,8 @@ mod tickets_parts {
         assert_eq!(built["ok"], true, "{built}");
         check_with(&w, "2026-11-02T09:07:00Z", "part");
         assert!(wait(|| log("part").contains("Build it")), "{}", log("part"));
-        // main is the part's base and its folder is on it: no base line comes with Build it
         assert!(!log("part").contains("Your folder"), "{}", log("part"));
 
-        // the part stages its change in ops and says its word: one branch, one commit, one PR, ready for review
         let folder = w.s.state().join("checkouts/tickets/ops-PRJ-10");
         std::fs::write(folder.join("ops.txt"), "the ops side\n").unwrap();
         git(&w.s, &folder, &["add", "ops.txt"]);
@@ -8210,7 +7897,6 @@ mod tickets_parts {
         assert_eq!(remote.commits_over(&w.s, "main", KEY), 1);
         assert_eq!(remote.file_of(&w.s, KEY, "ops.txt"), "the ops side");
 
-        // both PRs are known at the next check: the part's session ends, and the ops PR waits for the orders PR
         let (theirs, ours) = (
             node(167, "me", "PRJ-10 The orders side", json!({})),
             node(168, "me", "[PRJ-10] Add the ops side", json!({})),
@@ -8239,7 +7925,6 @@ mod tickets_parts {
         assert_eq!(again.code, 0, "{}", again.err);
         assert!(again.out.contains("no second PR"), "{}", again.out);
         assert_eq!(creates(&w).len(), 1);
-        // the merge line shows only while Merge is on
         let mut config: Value = serde_json::from_str(
             &std::fs::read_to_string(w.s.state().join("config.json")).unwrap(),
         )
@@ -8293,7 +7978,6 @@ mod tickets_parts {
             w.sheet()
         );
 
-        // Build it, then Stop on the ticket: its part ends at the next check
         let built = post(
             &server,
             "/api/tickets/build",
@@ -8309,7 +7993,6 @@ mod tickets_parts {
         check_with(&w, "2026-11-02T09:06:00Z", "part");
         assert!(wait(|| w.state_of(part_id()) == "ended"), "{:?}", w.sheet());
 
-        // Resume: the story's session goes on and the part's conversation is taken up again, under its own id
         let resumed = post(
             &server,
             "/api/tickets/resume",
@@ -8330,9 +8013,6 @@ mod tickets_parts {
 }
 
 mod tickets_plan_card {
-    //! The ticket's card shows the lines of the plan its session wrote in `$WORK/plan.md`, end to end: the repo the plan
-    //! names and why, what else it needs, the tests not run here, and each criterion with its status; before the plan is
-    //! written the card says "No plan yet.".
     use crate::common;
 
     use common::ticketworld::{post, row, serve, setup, ticket};
@@ -8347,7 +8027,6 @@ mod tickets_plan_card {
             true
         );
 
-        // no plan yet: the repo the start picked, and the reason for the empty list
         let card = row(&w, "PRJ-2121")["card"].clone();
         assert_eq!(card["repo"]["name"], "orders");
         assert_eq!(card["criteria"], json!([]));
@@ -8382,10 +8061,6 @@ mod tickets_plan_card {
 }
 
 mod tickets_round {
-    //! A ticket session's round of questions, end to end: `prw ask` takes several questions, each with a recommended answer
-    //! and a why; My tickets shows them one by one; the presses of Accept, Write your own and Accept all are kept on the
-    //! ticket; the last answer sends the whole round to the session as one message. A refused send keeps the last answer
-    //! unkept, so the next press sends again. The send is an irreversible act: its own test.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -8449,7 +8124,6 @@ mod tickets_round {
         assert_eq!(shown["round"][1]["recommended"], "");
         assert_eq!(shown["round"][1]["said"], "");
 
-        // refused: no such question, nothing to accept on the second, empty words; nothing is kept
         for bad in [
             json!([{"n": 5, "accept": true}]),
             json!([{"n": 1, "accept": true}]),
@@ -8460,7 +8134,6 @@ mod tickets_round {
         }
         assert_eq!(card(&w)["left"], 2);
 
-        // accept one: kept, so a reload shows it; the session hears nothing yet
         let one = mark(&server, json!([{"n": 0, "accept": true}]));
         assert_eq!(one["ok"], true, "{one}");
         let shown = card(&w);
@@ -8476,13 +8149,11 @@ mod tickets_round {
         let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
         assert!(!typed().contains("round of questions"), "told too early");
 
-        // a mark can be cleared and set again
         let cleared = mark(&server, json!([{"n": 0, "clear": true}]));
         assert_eq!(cleared["ok"], true, "{cleared}");
         assert_eq!(card(&w)["round"][0]["said"], "");
         mark(&server, json!([{"n": 0, "accept": true}]));
 
-        // write the other: the round goes as one message
         let last = mark(&server, json!([{"n": 1, "text": "In the orders table"}]));
         assert_eq!(last["ok"], true, "{last}");
         assert!(common::wait(|| typed().contains("round of questions")));
@@ -8583,7 +8254,6 @@ mod tickets_round {
             "{told}"
         );
 
-        // taken back: the round is gone and a press finds nothing
         round(&w, &[]);
         let gone = say(
             &w,
@@ -8595,7 +8265,6 @@ mod tickets_round {
         let late = mark(&server, json!([{"n": 0, "accept": true}]));
         assert_eq!(late["ok"], false, "{late}");
 
-        // one plain question has no round
         assert_eq!(say(&w, the_id(), &["ask", "PRJ-3001", "Plain?"]).code, 0);
         let plain = card(&w);
         assert_eq!(plain["text"], "Plain?");
@@ -8623,7 +8292,6 @@ mod tickets_round {
 
     #[test]
     fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
-        // no session runs on the ticket: the round cannot be told
         let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
         round(&w, &[]);
@@ -8648,11 +8316,6 @@ mod tickets_round {
 }
 
 mod tickets_start_button {
-    //! The row's Start and Resume, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh and the
-    //! fake claude. A To Do or In Progress ticket of yours that nothing is on shows Start; one with a PR in any state, a
-    //! step or a Done status shows none; a story with subtasks shows the one Start and its subtasks none; a stopped one
-    //! shows Resume. An In Progress ticket with a branch
-    //! on origin that names its key is refused at the press, and nothing moves.
     use crate::common;
 
     use common::ghworld::{answer, open_prs_with};
@@ -8706,7 +8369,6 @@ mod tickets_start_button {
         );
         assert_eq!(row(&w, "PRJ-6")["button"], Value::Null, "Done");
 
-        // started: no button while it runs; stopped: Resume
         let server = serve(&w, "button");
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-1"}));
         assert_eq!(started["ok"], true, "{started}");
@@ -8765,9 +8427,6 @@ mod tickets_start_button {
 }
 
 mod tickets_story_card {
-    //! A story's card says each thing once (the maintainer's My tickets, 2026-11-07): a subtask keeps its own button and the
-    //! story has none; the PR line counts a PR whose kept state is merged although its picture is stale. `prw` runs as a
-    //! program with the fake Jira, gh and claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -8787,8 +8446,6 @@ mod tickets_story_card {
         session_id(Kind::Plan, "PRJ-24", "", "")
     }
 
-    /// A story with one subtask whose plan session ended twice with no Stop of yours: the subtask's row says "Its session
-    /// ended" and offers Resume (a story's subtask whose session ended twice).
     fn ended_subtask() -> (World, Server) {
         let (w, _jira) = setup_with(
             &[
@@ -8810,7 +8467,6 @@ mod tickets_story_card {
         assert_eq!(started["ok"], true, "{started}");
         w.launches(TAG, 1);
         assert_eq!(say(&w, (the_id(), TAG), &["step", SUB, "plan"]).code, 0);
-        // the end word twice (the hook started it again once): left ended
         for _ in 0..2 {
             w.s.prw(&["send", the_id(), "quit"]);
             assert!(wait(|| w
@@ -8842,8 +8498,6 @@ mod tickets_story_card {
         server.stop();
     }
 
-    /// The PRs of PRJ-2 and PRJ-3 open; then the kept state of a PR is moved to merged as PR Watch's own merge leaves it:
-    /// the picture still says open (a stored row: picture merged false, state merged by check).
     #[test]
     fn a_pr_whose_kept_state_is_merged_counts_as_merged_in_the_storys_line() {
         let family = [
@@ -8885,9 +8539,6 @@ mod tickets_story_card {
 }
 
 mod tickets_story_start {
-    //! Start on the story row (`ticketsubs.js`, `ticketcard.js`), end to end with the fake Jira: one press on a story of a
-    //! future sprint starts its first subtask and lines up the next, and no sprint call is made. The subtask rows show
-    //! their place in the order. Stop on the story ends the chain: no later subtask starts when the first PR opens.
     use crate::common;
 
     use common::gitworld;
@@ -8910,7 +8561,6 @@ mod tickets_story_start {
         ("POST /rest/agile/1.0/sprint/43/issue", ""),
     ];
 
-    /// The story PRJ-11 of a future sprint with the subtasks PRJ-12 and PRJ-13, read.
     fn world() -> (World, testkit::FakeJira) {
         let story = issue(
             "PRJ-11",
@@ -9067,9 +8717,6 @@ mod tickets_story_start {
 }
 
 mod tickets_testing {
-    //! A ticket in testing stays yours, end to end with the fake Jira: with Settings › Tickets' Testing statuses named,
-    //! the search also asks for tickets you had that sit in a testing status now (by its words, "test" or "QA", or Settings'
-    //! names that Jira has a status of), and such a ticket a tester has is still on your tab, not grey as theirs.
     use crate::common;
 
     use common::ticketworld::{check, jira_with, row, ticket, world_of};
@@ -9149,8 +8796,6 @@ mod tickets_testing {
 }
 
 mod tickets_unsent {
-    //! Your answer to a ticket's question that did not reach its session stays in the card's box, and the question stays
-    //! open; the next Send tells the session. The send is an irreversible act: its own test.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -9187,7 +8832,6 @@ mod tickets_unsent {
         );
         assert_eq!(question(&w)["unsent"], Value::Null);
 
-        // its window is gone: the answer cannot be told
         let pid = w.session(the_id().0).unwrap()["pid"].as_u64().unwrap();
         let killed = std::process::Command::new("kill")
             .args(["-9", &pid.to_string()])
@@ -9214,9 +8858,6 @@ mod tickets_unsent {
 }
 
 mod tickets_waiting {
-    //! What a ticket's row says while it waits for PR Watch, end to end with the fake Jira, gh and claude: "Queued · 1st"
-    //! and on, in the order Plan by itself takes the tickets, while its switch is on; "Builds by itself · waiting since
-    //! HH:MM" on a ready plan while Build by itself is on. With the switches off the rows say neither.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -9250,11 +8891,9 @@ mod tickets_waiting {
         ];
         let (w, jira) = setup_with(&tickets, json!({"auto_plan": false}), hours());
 
-        // Plan by itself off: no row is queued
         check_with(&w, IN, "queue");
         assert_eq!(row(&w, "PRJ-11")["now"], Value::Null);
 
-        // on, one session at a time: the first starts, the others stand in line; the blocked one is not in it
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 1}), hours());
         check_with(&w, IN, "queue");
         assert_eq!(row(&w, "PRJ-10")["stage"]["state"], "read", "it started");
@@ -9289,7 +8928,7 @@ mod tickets_waiting {
         for word in ["plan", "planned"] {
             assert_eq!(say(&w, id, &["step", "PRJ-10", word]).code, 0);
         }
-        check_with(&w, NIGHT, "waiting"); // outside the hours: the plan waits
+        check_with(&w, NIGHT, "waiting");
         let text = stage(&w, "PRJ-10")["text"].as_str().unwrap().to_string();
         let since = text
             .strip_prefix("Builds by itself · waiting since ")
@@ -9308,10 +8947,6 @@ mod tickets_waiting {
 }
 
 mod tickets_work {
-    //! Ticket work, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake claude and a real git
-    //! remote. Start picks the repo and makes a checkout of its own, the plan session speaks with `prw step | ask | unask |
-    //! question | decided | repo`, Build it goes on in the same conversation, Stop ends it and Resume brings it back with
-    //! the same id, and a reply to "Move to <repo>?" moves only on a yes or a repo's name.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -9345,14 +8980,12 @@ mod tickets_work {
         std::fs::write(rules.join("ops-only.md"), "Ops only\n").unwrap();
         let server = serve(&w, "work");
 
-        // your instructions are listed as they are
         let listed = server
             .get(&format!("/api/tickets/instructions?t={}", server.token))
             .json();
         assert_eq!(listed["items"][0]["text"], "Use AssertJ\n");
         assert_eq!(listed["repos"], json!(["ops", "orders"]));
 
-        // Start: orders, not ops; a checkout of its own; the plan session hears the ticket and your rules for that repo
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "work");
@@ -9381,7 +9014,6 @@ mod tickets_work {
         let claude = session["claude"].clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
 
-        // a second Start is refused
         let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(again["ok"], false);
         assert!(
@@ -9389,7 +9021,6 @@ mod tickets_work {
             "{again}"
         );
 
-        // the session's words show on its row
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
         assert_eq!(stage(&w, "PRJ-2121")["text"], "Planning · working");
         let wrong = say(&w, id, &["step", "PRJ-2121", "build"]);
@@ -9446,7 +9077,6 @@ mod tickets_work {
         );
         assert_eq!(say(&w, id, &["decided", "PRJ-2121", "q9", "x"]).code, 2);
 
-        // Build it with an old version is refused; with the right one the same conversation builds
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "planned"]).code, 0);
         let version = stage(&w, "PRJ-2121")["version"].clone();
         let old = post(
@@ -9485,7 +9115,6 @@ mod tickets_work {
         assert_eq!(flag(args, "--name"), build_id());
         assert!(args.last().unwrap().as_str().unwrap().contains("Build it"));
 
-        // Stop ends the session; Resume brings it back with the same id and memory
         let version = stage(&w, "PRJ-2121")["version"].clone();
         let stopped = post(
             &server,
@@ -9569,7 +9198,7 @@ mod tickets_work {
             .as_str()
             .unwrap()
             .contains("orders-PRJ-7"));
-        w.launches("move", 2); // the session starts again there
+        w.launches("move", 2);
         server.stop();
     }
 
@@ -9594,7 +9223,6 @@ mod tickets_work {
             moved.out.trim(),
             "Moved to orders: its session starts there."
         );
-        // a helper outlives the session: it closes the host and starts the conversation again in the new folder
         w.launches("repo", 2);
         assert_eq!(stage(&w, "PRJ-8")["repo"], "orders");
         assert!(say(&w, id, &["repo", "PRJ-8", "orders"])
@@ -9631,7 +9259,6 @@ mod tickets_work {
             .collect();
         assert_eq!((by(held, old.0), by(moved, old.0)), (1, 1), "{rows:?}");
 
-        // refused moves rename nothing
         assert_eq!(say(&w, old, &["repo", "PRJ-8", "nowhere"]).code, 2);
         assert!(w.session(old.0).is_some(), "a repo not watched");
 
@@ -9725,7 +9352,6 @@ mod tickets_work {
             w.run(&[("PR_WATCH_BY", "the board"), a, b, c], "", &[word, key])
         };
 
-        // a claim before any start: Start keeps off it; the first claim stays
         let claimed = ctl("claim-ticket", "PRJ-8");
         assert_eq!(claimed.code, 0, "{}", claimed.err);
         assert!(claimed.out.contains("PRJ-8: claimed."), "{}", claimed.out);
@@ -9741,7 +9367,6 @@ mod tickets_work {
             .contains("nobody claimed it"));
         assert_eq!(ctl("claim-ticket", "nonsense").code, 2, "no Jira key");
 
-        // a claim on a ticket at work: Not yours, its session ends, its words are refused with exit 3
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "claim");
@@ -9765,7 +9390,6 @@ mod tickets_work {
             "it is yours in Jira, but you are on it"
         );
 
-        // let go: the plan, and the same conversation goes on
         assert!(ctl("unclaim-ticket", "PRJ-2121").out.contains("let go"));
         assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
         assert!(wait(|| w.state_of(id.0) == "working"));
@@ -9874,7 +9498,6 @@ mod tickets_work {
         assert_eq!(of_it(&w), 1, "once");
     }
 
-    /// The program of session `id` quits twice (a program that ends with no done is started again once): it is over.
     fn quit(w: &common::World, id: (&str, &str)) {
         for _ in 0..2 {
             w.s.prw(&["send", id.0, "quit"]);
@@ -9884,7 +9507,6 @@ mod tickets_work {
         assert_eq!(w.state_of(id.0), "ended");
     }
 
-    /// PRJ-2121 started in orders and walked to a PR that is open: (its session's id, its checkout), the session ended.
     fn to_pr(
         w: &common::World,
         server: &common::server::Server,
@@ -9896,7 +9518,6 @@ mod tickets_work {
         assert_eq!(say(w, id, &["step", "PRJ-2121", "plan"]).code, 0);
         assert_eq!(say(w, id, &["step", "PRJ-2121", "planned"]).code, 0);
         let build = (build_id(), "gone");
-        // the ticket's version can move while the stage settles: a refused build is asked again with the new one
         assert!(wait(|| {
             let version = stage(w, "PRJ-2121")["version"].clone();
             let asked = post(
@@ -9908,7 +9529,6 @@ mod tickets_work {
         }));
         assert!(wait(|| w.state_of(build.0) == "working"));
         assert_eq!(say(w, build, &["step", "PRJ-2121", "test"]).code, 0);
-        // `step pr` is said once the PR is open, as the session does after `pr-staged`
         github(w, &[(167, "PRJ-2121", "open")]);
         check(w, LATER);
         assert_eq!(say(w, build, &["step", "PRJ-2121", "pr"]).code, 0);
@@ -9924,7 +9544,6 @@ mod tickets_work {
         let (_id, folder) = to_pr(&w, &server);
         assert!(folder.join(".git").exists(), "a PR is open: it stays");
 
-        // closed: the ticket is over, but a change of yours is in the folder: it stays
         github(&w, &[(167, "PRJ-2121", "closed")]);
         std::fs::write(folder.join("mine.txt"), "not pushed\n").unwrap();
         check(&w, "2026-11-02T09:06:00Z");
@@ -9932,7 +9551,6 @@ mod tickets_work {
         check(&w, "2026-11-02T09:07:00Z");
         assert!(folder.join("mine.txt").is_file(), "a change is in it");
 
-        // clean: it goes, and the ticket keeps its repo
         std::fs::remove_file(folder.join("mine.txt")).unwrap();
         check(&w, "2026-11-02T09:08:00Z");
         assert!(!folder.exists(), "removed");
@@ -9954,7 +9572,6 @@ mod tickets_work {
         server.stop();
     }
 
-    /// A ticket whose title names no repo and whose text uses these code names.
     fn naming(key: &str, names: &str) -> Value {
         let mut one = ticket(key, "Retry the void");
         one["fields"]["description"] = json!({"type": "doc", "version": 1, "content": [{"type": "paragraph",
@@ -9962,7 +9579,6 @@ mod tickets_work {
         one
     }
 
-    /// GitHub's code search: `repo` holds `name`.
     fn code_in(repo: &str, name: &str) -> Value {
         json!({"args": ["search", "code"], "has": [name, repo], "stdout": r#"[{"path": "a/B.java"}]"#})
     }
@@ -9985,7 +9601,6 @@ mod tickets_work {
         );
         let server = serve(&w, "code");
 
-        // two names of orders, none of ops: orders
         let one = post(&server, "/api/tickets/start", &json!({"key": "PRJ-31"}));
         assert_eq!(one["ok"], true, "{one}");
         let first = prompt(&w, "code", 0);
@@ -9998,7 +9613,6 @@ mod tickets_work {
             "{first}"
         );
 
-        // one name in each repo: a tie is no pick, the session names the repo
         let two = post(&server, "/api/tickets/start", &json!({"key": "PRJ-32"}));
         assert_eq!(two["ok"], true, "{two}");
         let second = prompt(&w, "code", 1);
@@ -10006,8 +9620,6 @@ mod tickets_work {
         server.stop();
     }
 
-    /// A session cannot fetch (the guard refuses it), so Resume fetches origin in the ticket's folder first: a session
-    /// taken up days later reads today's main.
     #[test]
     fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         let (w, _jira, remote) =
@@ -10048,9 +9660,6 @@ mod tickets_work {
 }
 
 mod ticket_type {
-    //! A ticket is a type: `Ticket` holds its key and the row of its step, and its actions are methods. A ticket built
-    //! from a stored row gives back the same key, step and version; a click pinned to another version is refused; no file
-    //! outside the tickets crate names a step or reads the step table by a free function.
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -10188,8 +9797,6 @@ mod ticket_type {
 }
 
 mod claim_leaves_done {
-    //! A claim on a story reaches only its subtasks at work: one in Build goes to Not yours, one that is Done stays as it
-    //! is, with no refused move and no park.
     use crate::common;
 
     use common::jiraworld::issue;
@@ -10251,9 +9858,6 @@ mod claim_leaves_done {
 }
 
 pub(crate) mod claimed_ticket {
-    //! A PR of a claimed ticket gets no Auto-rebase, conflict, fix or check session: your own session is on it. So does a
-    //! PR whose ticket a session you opened yourself is on (named for it, or on the PR's branch), while it runs. A PR
-    //! whose ticket is not claimed, or whose claim was let go, or whose session ended, gets them as before.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -10327,7 +9931,7 @@ pub(crate) mod claimed_ticket {
         let main = common::ghworld::main_checks("success");
         ctl(&w.s, "claim-ticket");
         red(&w, &remote, vec![main.clone()]);
-        check(&w); // the red check runs again
+        check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "check_failing");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
@@ -10375,8 +9979,6 @@ pub(crate) mod claimed_ticket {
         assert!(w.session(fix_id()).is_some(), "it starts again");
     }
 
-    /// A session of yours that runs (this test's own process) in `folder`, as Claude Code lists it. Removing the file is the
-    /// session ending.
     pub(crate) fn yours(w: &World, name: &str, folder: &Path) -> PathBuf {
         let listed = w.s.home().join(".claude/sessions");
         std::fs::create_dir_all(&listed).unwrap();
@@ -10387,7 +9989,6 @@ pub(crate) mod claimed_ticket {
         file
     }
 
-    /// A clone of the watched repo on `branch`, as a folder of yours is.
     pub(crate) fn clone_on(w: &World, branch: &str) -> PathBuf {
         let folder = w.folder("mine-orders");
         let git = |args: &[&str]| {
@@ -10404,7 +10005,6 @@ pub(crate) mod claimed_ticket {
             );
         };
         git(&["init", "-q", "-b", branch]);
-        // no ".git": the world turns that address into its own remote, and the folder would name another repo
         git(&["remote", "add", "origin", "https://github.com/acme/orders"]);
         folder
     }
@@ -10455,7 +10055,6 @@ pub(crate) mod claimed_ticket {
 
     const T30: &str = "2026-11-02T10:30:00Z";
 
-    /// The PR's card as the page reads it at `now`.
     fn card(w: &World, now: &str) -> serde_json::Value {
         let server = Server::start(&w.s, &[("PRW_NOW", now)]);
         let said = server.api("GET", "/api/status", &json!({}));
@@ -10466,8 +10065,6 @@ pub(crate) mod claimed_ticket {
             .unwrap()
     }
 
-    /// A PR Behind main that PR Watch has seen, with Auto-rebase off so that nothing rebases it before it is claimed:
-    /// a claim needs the PR known. Turn Auto-rebase on afterwards with `w.s.config(ON)`.
     fn seen_behind() -> (World, common::gitworld::Remote) {
         let w = World::new(OFF);
         let remote = remote(&w.s);
@@ -10668,7 +10265,6 @@ pub(crate) mod claimed_ticket {
         check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
-        // your session rebased it: the branch has main under it; the job never ran and never ends
         let level = remote.updated_by_hand(&w.s);
         open_prs(&w.s, &[mine(167, (&level, BRANCH, "main"), "clean")]);
         check(&w);
@@ -10713,9 +10309,8 @@ pub(crate) mod claimed_ticket {
         assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
     }
 
-    /// The kept read of your tickets: ORD-5 is a subtask of a story titled "UPL-018: ...", as the ticket board reads it.
     pub(crate) fn story_read(w: &World) {
-        w.s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
+        w.s.prw(&["state", "list", "pr", "--json"]);
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});
         db.execute(
@@ -10785,7 +10380,6 @@ pub(crate) mod claimed_ticket {
         assert!(w.session(conflict_session()).is_some(), "it starts again");
     }
 
-    /// A session file that a message can reach (it has a socket), with the status `status`.
     fn reachable(file: &Path, status: &str) {
         let mut one: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
@@ -10794,7 +10388,6 @@ pub(crate) mod claimed_ticket {
         std::fs::write(file, one.to_string()).unwrap();
     }
 
-    /// `check --once` at `now` where the messenger's run answers SENT; every text it was asked to send so far, oldest first.
     fn check_sending(w: &World, now: &str) -> Vec<String> {
         *w.now.borrow_mut() = now.into();
         let answer = w.log("messenger-answer");
@@ -10860,7 +10453,6 @@ pub(crate) mod claimed_ticket {
         reachable(&file, "idle");
         check_sending(&w, T0);
         assert_eq!(check_sending(&w, T0).len(), 1, "told in the first stay");
-        // a new stay: the PR was Behind main again 10 minutes later (a rebase and a fall in between are not worth the harness)
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let moved = db
             .execute(
@@ -10915,7 +10507,7 @@ pub(crate) mod claimed_ticket {
         let main = common::ghworld::main_checks("success");
         let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
         red(&w, &remote, vec![main.clone()]);
-        check(&w); // the red check runs again
+        check(&w);
         check(&w);
         assert_eq!(
             kept(&w.s, "orders#167")["state"],
@@ -11004,11 +10596,6 @@ pub(crate) mod claimed_ticket {
 }
 
 mod leftovers_story {
-    //! The old `storystatus` and `storyfooter` (dev/specs/rust-parity.md): a ticket's own session shows its PRs' state in
-    //! a status line at the bottom of its window and hears it under every message, written by code, no Claude turn. Each
-    //! check writes `<ticket folder>/prs-status.txt`, one line per PR of the ticket; the session's launch settings name a
-    //! status line and a prompt hook that print it (`prw event <id> status|prompt`). `prw` runs as a program with the
-    //! fake gh and Jira. The old files' tests: tests/test_storystatus.py, tests/test_storyfooter.py.
     use crate::common::ghworld::{answer, node, open_prs_with};
     use crate::common::server::Server;
     use crate::common::session_id;
@@ -11027,7 +10614,6 @@ mod leftovers_story {
         format!("2026-11-02T09:{minute:02}:00Z")
     }
 
-    /// GitHub's world: these PRs of yours are named for the ticket; `(number, branch, base, open threads, merged)`.
     fn github(w: &World, prs: &[(u32, &str, &str, usize, bool)]) {
         let nodes: Vec<(u32, Value)> = prs
         .iter()
@@ -11081,7 +10667,6 @@ mod leftovers_story {
             "#167 2 findings\n#168 waits on #167\n#169 nothing open\n"
         );
 
-        // #169 merged, #167 has one thread left
         github(
             &w,
             &[
@@ -11105,7 +10690,6 @@ mod leftovers_story {
         check_with(&w, &at(1), "story");
         assert_eq!(file(&w), "#167 nothing open\n");
 
-        // the private review keeps f3 open and posts no thread: self-end counts it, so the line does
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT INTO items (pr, item, kind) VALUES ('orders#167', 'f3', 'finding')",
@@ -11135,7 +10719,6 @@ mod leftovers_story {
             ],
         );
         check_with(&w, &at(1), "story");
-        // #167 closed with no merge, #168 merged, #999 listed before and unknown to PR Watch
         let path = w.s.state().join("tickets").join(KEY).join("prs-status.txt");
         let before = std::fs::read_to_string(&path).unwrap();
         std::fs::write(&path, before + "#999 nothing open\n").unwrap();
@@ -11195,7 +10778,6 @@ mod leftovers_story {
             "{settings}"
         );
 
-        // no check yet: no file, nothing added
         assert_eq!(w.event("story", the_id().0, "prompt", "").out, "");
         assert_eq!(w.event("story", the_id().0, "status", "").out, "");
 
@@ -11217,7 +10799,6 @@ mod leftovers_story {
         let (w, server) = started();
         github(&w, &[(167, "feature/a", "main", 1, false)]);
         check_with(&w, &at(0), "story");
-        // the watch's message (`prw watch tell`, the judge's word, goes the same way)
         let told = w.run(
             &[],
             "",
@@ -11246,10 +10827,6 @@ mod leftovers_story {
 }
 
 mod act_triage_assign {
-    //! The act of assigning a story's subtasks to you (a Jira write), end to end with the fake Jira and the fake claude:
-    //! the check asks one `claude -p` turn which unassigned subtasks of an untouched story are yours, and assigns "you" with
-    //! one PUT after a look that Jira still has nobody on it. A subtask with an assignee gets no turn and no write; a
-    //! story with a PR gets none; the answer is asked once; a failed write is in Errors and tried again.
     use crate::common;
 
     use common::jiraworld::{base, issue, page, start, SEARCH};
@@ -11282,7 +10859,6 @@ mod act_triage_assign {
         )
     }
 
-    /// A Jira whose story has these subtasks (Jira's family page) and these routes more.
     fn jira(family: &[Value], more: &[(&str, &str)]) -> FakeJira {
         let mine = [story()];
         let mut routes = base(&[])[..3].to_vec();
@@ -11313,7 +10889,6 @@ mod act_triage_assign {
         w
     }
 
-    /// A check where the fake claude answers a one-off turn with `said`; the check's own answer.
     fn check(w: &World, said: &str) -> Value {
         let (answer, args) = (w.log("answer"), w.log("turns"));
         std::fs::write(&answer, said).unwrap();
@@ -11329,12 +10904,10 @@ mod act_triage_assign {
         run.json()
     }
 
-    /// What Errors holds.
     fn errors(w: &World) -> String {
         w.s.prw(&["errors", "--json"]).json()["errors"].to_string()
     }
 
-    /// What a check saw, for a failed assertion: its Jira step, Jira's requests and Errors.
     fn saw(w: &World, jira: &FakeJira, check: &Value) -> String {
         let asked: Vec<String> = jira
             .seen()
@@ -11349,7 +10922,6 @@ mod act_triage_assign {
         )
     }
 
-    /// The prompts of the one-off turns so far.
     fn turns(w: &World) -> Vec<String> {
         let text = std::fs::read_to_string(w.log("turns")).unwrap_or_default();
         text.lines()
@@ -11591,10 +11163,6 @@ mod tickets_error_words {
 }
 
 mod tickets_reopen {
-    //! A ticket Jira reopened after its PR merged, end to end: the check moves a done ticket whose Jira status left the
-    //! delivered categories back to Plan, where its row shows Start and no session starts by itself. Its fix PR opens on
-    //! the `-fix` branch. In its own Ticket chat, on your ask,
-    //! `prw ticket-reopen` moves a done ticket to Reopened in Jira and `prw ticket-start` starts its fix session.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -11612,7 +11180,6 @@ mod tickets_reopen {
     const CLOSED: (&str, &str) = ("Closed", "done");
     const REOPENED: (&str, &str) = ("Reopened", "new");
     const MORE: &str = "2026-11-02T09:02:00Z";
-    /// The fake GitHub gives PR #167, the one that merged, the head branch `feature/x-167`.
     const FIX_BRANCH: &str = "feature/x-167-fix";
 
     fn story(status: (&str, &str)) -> Value {
@@ -11623,13 +11190,10 @@ mod tickets_reopen {
         session_id(Kind::Plan, KEY, "orders", "")
     }
 
-    /// A Jira that shows PRJ-2 as `first` at the first check and as `then` at every check after it; it answers the ticket's
-    /// status and offers Closed to Reopened.
     fn jira_going(first: (&str, &str), then: (&str, &str)) -> FakeJira {
         jira_steps(&[first], then)
     }
 
-    /// A Jira that shows PRJ-2 as each of `firsts` at the checks in turn, then as `then` at every check after them.
     fn jira_steps(firsts: &[(&str, &str)], then: (&str, &str)) -> FakeJira {
         let (first, after) = (firsts[0], story(then));
         let mut routes = base(&[]);
@@ -11665,7 +11229,6 @@ mod tickets_reopen {
         start(&routes)
     }
 
-    /// PRJ-2 with a merged PR #167 at the step PR.
     fn merged(jira: &FakeJira) -> (World, gitworld::Remote) {
         let w = world_of(jira, &[("acme/orders", "orders")]);
         let remote = gitworld::remote(&w.s);
@@ -11837,7 +11400,6 @@ mod tickets_reopen {
             w.run(&[], "", &["state", "move", "step", KEY, event, "--by", by])
         };
         assert_eq!(step("written", "session:t").code, 0);
-        // the merged PR is no one on the ticket: the plan takes changes, a stopped fix resumes
         let changes = step("changes", "session:t");
         assert_eq!(changes.code, 0, "{}", changes.err);
         assert_eq!(step("stop", "you").code, 0);
@@ -11953,7 +11515,6 @@ mod tickets_reopen {
         assert!(wait(|| w.session(mine).is_some()));
         server.stop();
 
-        // an open PR of yours is on it: refused, and the ticket stays done
         github(&w, &[(167, KEY, "merged"), (168, KEY, "open")]);
         check(&w, "2026-11-02T09:03:00Z");
         let refused = say(&w, (mine, "chat"), &["ticket-start", KEY]);
@@ -11967,12 +11528,10 @@ mod tickets_reopen {
         assert_eq!(kept(&w, KEY)["state"], "plan");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         assert_eq!(work_branch(&w), FIX_BRANCH);
-        // Jira still says Closed: the next check leaves the fix at Plan
         check(&w, "2026-11-02T09:05:00Z");
         assert_eq!(kept(&w, KEY)["state"], "plan");
     }
 
-    /// PRJ-2 in Plan with no PR of yours at all, as a ticket Jira closed (Won't Do) leaves it.
     fn bare(jira: &FakeJira) -> (World, gitworld::Remote) {
         let w = world_of(jira, &[("acme/orders", "orders")]);
         let remote = gitworld::remote(&w.s);
@@ -12020,9 +11579,6 @@ mod tickets_reopen {
 }
 
 mod tickets_new_comment {
-    //! A new Jira comment by someone else on a ticket of yours, end to end: the row turns amber with the comment's link
-    //! (open and done tickets alike) until you answer, press the link or open the ticket's Chat; a ticket's comments are
-    //! read only when its `updated` moved; the row reminds once after the hours; no check starts a session for it.
     use crate::common;
     use common::chatworld::{open, serve_at, thread};
     use common::jiraworld::{base, issue, page, start, SEARCH};
@@ -12040,7 +11596,6 @@ mod tickets_new_comment {
     const AT_0930: &str = "2026-11-02T09:30:00.000+0000";
     const AT_1015: &str = "2026-11-02T10:15:00.000+0000";
 
-    /// `key` of yours, open (or Closed), whose Jira `updated` is `updated`.
     fn ticket(key: &str, closed: bool, updated: &str) -> Value {
         let status = if closed {
             ("Closed", "done")
@@ -12074,8 +11629,6 @@ mod tickets_new_comment {
         comment(id, ("me-id", "Me"), at, doc("Fixed, thanks"))
     }
 
-    /// A Jira that shows `pages` at the checks in turn (the last one at every check after), and answers each key's
-    /// comments with the lists in turn.
     fn jira(pages: &[Vec<Value>], comments: &[(&str, Vec<Value>)]) -> FakeJira {
         let mut routes = base(&[]);
         routes.retain(|(route, _)| route != SEARCH);
@@ -12098,7 +11651,6 @@ mod tickets_new_comment {
         w
     }
 
-    /// The Jira world of one open ticket whose `updated` moves with each of `updates` and whose comments are `lists`.
     fn one_ticket(updates: &[&str], lists: Vec<Vec<Value>>) -> FakeJira {
         let pages: Vec<Vec<Value>> = updates
             .iter()
@@ -12115,7 +11667,6 @@ mod tickets_new_comment {
             .count()
     }
 
-    /// The row's comment line, apart from its `now` line.
     fn now_of(w: &World, key: &str) -> Value {
         row(w, key)["comment"].clone()
     }
@@ -12330,7 +11881,6 @@ mod tickets_new_comment {
         assert_eq!(states["states"][0]["state"], "seen", "{states}");
     }
 
-    /// A check at `now` whose notices go to `notes`.
     fn check_noting(w: &World, now: &str, notes: &str) {
         *w.now.borrow_mut() = now.into();
         let run = w.run(&[("PRW_NOTIFY_LOG", notes)], "", &["check", "--once"]);
@@ -12454,8 +12004,6 @@ mod tickets_new_comment {
 }
 
 mod tickets_merged_lines {
-    //! A subtask's last PR merging takes the lines that name it off its story's Waiting on and Not changed, in one edit
-    //! PR Watch makes itself, once; the table, Status and every other line stay.
     use crate::common;
 
     use common::ghworld::{node, open_prs};
@@ -12477,7 +12025,6 @@ mod tickets_merged_lines {
         json!({"type": "bulletList", "content": items.iter().map(item).collect::<Vec<_>>()})
     }
 
-    /// The story's status comment: Waiting on and Not changed hold `waiting` and `kept`.
     fn content(waiting: &[&str], kept: &[&str]) -> Vec<Value> {
         let table = json!({"type": "table", "content": [{"type": "tableRow", "content": [
             {"type": "tableCell", "content": [block("paragraph", "PRJ-2 orders #167")]}]}]});
@@ -12529,12 +12076,10 @@ mod tickets_merged_lines {
         found
     }
 
-    /// The world: the status comment answers `notes` in turn (the last repeats), the write answers `puts`.
     fn world(notes: &[String], puts: &[&str], finish: bool) -> (FakeJira, Sandbox) {
         world_with(notes, puts, finish, &[])
     }
 
-    /// `family`: the subtasks of someone else that the family search finds.
     fn world_with(
         notes: &[String],
         puts: &[&str],
@@ -12567,7 +12112,6 @@ mod tickets_merged_lines {
         (jira, s)
     }
 
-    /// GitHub: PRJ-2's PR 167, PRJ-3's PR 168 and PRJ-2's second PR 169, each open or merged.
     fn prs(s: &Sandbox, states: &[(u32, &str, bool)]) {
         let nodes: Vec<(u32, Value)> = states
             .iter()
@@ -12584,7 +12128,6 @@ mod tickets_merged_lines {
         open_prs(s, &nodes);
     }
 
-    /// Two checks, as the app sees a merge: PRJ-2's PR open (and PRJ-3's), then PRJ-2's merged.
     fn merge_of_prj_2(s: &Sandbox, others: &[(u32, &str, bool)]) {
         let mut open = vec![(167, "PRJ-2", false)];
         open.extend_from_slice(others);

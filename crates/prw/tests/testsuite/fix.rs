@@ -1,9 +1,4 @@
 pub(crate) mod pr_fix {
-    //! What prw does to a PR, part 2 end to end: Auto-fix and the fix session's words. `prw` runs as a program with real
-    //! git on a temp bare remote, the fake gh and the fake claude. One scenario: findings and teammates' comments on a PR
-    //! with Auto-fix on start one fix session at once (a claim holds it back), the session's words move its
-    //! items and end its job, the replies it drafts are posted after the push (or by the card's Post, once), the card's
-    //! presses reach your session, and a comment after the merge reaches it marked as merged.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -22,7 +17,6 @@ pub(crate) mod pr_fix {
     pub(crate) const T20: &str = "2026-11-02T10:20:00Z";
     pub(crate) const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
-    /// Private review is off: the push of this world's fixes does not wait for a review to read them.
     const NO_REVIEW: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"mine": {"on": false}, "models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
     pub(crate) fn fix_id() -> &'static str {
@@ -35,7 +29,6 @@ pub(crate) mod pr_fix {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
     }
 
-    /// GitHub's world: PR 167 with a finding of yours and two comments of teammates, as `extra` changes it.
     pub(crate) fn github(w: &World, remote: &Remote, extra: Value) {
         let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [
         thread("PRRT_me", "me", 1, "rename it"), thread("t-1", "ann", 1, "why?"), thread("t-2", "bob", 2, "and this?")]}});
@@ -69,7 +62,6 @@ pub(crate) mod pr_fix {
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    /// `prw <words>` at `now`, with the session files of the tag `fix` on.
     pub(crate) fn prw(w: &World, now: &str, words: &[&str]) -> Run {
         *w.now.borrow_mut() = now.into();
         let (args, log) = (w.log("fix-args"), w.log("fix"));
@@ -134,7 +126,6 @@ pub(crate) mod pr_fix {
             .to_string()
     }
 
-    /// A world with Auto-fix on for PR 167, which has a teammate's comment open and no session of yours.
     fn auto_world() -> (World, Remote) {
         let w = World::new(CONFIG);
         common::auto_on(&w.s, "orders#167");
@@ -204,7 +195,6 @@ pub(crate) mod pr_fix {
             assert_eq!(run.code, 0, "{}", run.err);
         };
 
-        // findings and comments make Fixing; Auto-fix starts the fix session at once, and a claim holds it back
         check(T0);
         let at = kept(&w.s, "orders#167");
         assert_eq!(at["state"], "fixing");
@@ -257,7 +247,6 @@ pub(crate) mod pr_fix {
         check(T20);
         assert_eq!(w.sessions().len(), 1, "one fix session, not one per check");
 
-        // its words: open lists, ack reads, reply and comment answer, change and change-done, not-mine closes
         let open = prw(&w, T20, &["open", "orders", "167"]);
         assert_eq!(open.code, 0, "{}", open.err);
         for told in ["f1", "f2", "t-1", "t-2"] {
@@ -376,7 +365,6 @@ pub(crate) mod pr_fix {
             &["change", "orders", "167", "use the new name"],
         ));
         assert_eq!(state_of(&w, "h1"), "open");
-        // --finding names an open finding, else refused with the old words; it says the change is that finding's fix
         for (finding, said) in [
             ("f9", "no open finding f9; its open findings: f1, f3"),
             ("f2", "no open finding f2; its open findings: f1, f3"),
@@ -517,7 +505,6 @@ pub(crate) mod pr_fix {
         one_line(&prw(&w, T20, &["post-replies", "orders", "167"]));
         assert!(posts(&w).is_empty(), "nothing is posted before the push");
 
-        // a word outside the fix table is refused by the guard; the words of the table pass
         let limits = json!({"kind": "fix", "folders": [folder], "jira_keys": []}).to_string();
         let hook = |command: &str| {
             let call =
@@ -535,9 +522,7 @@ pub(crate) mod pr_fix {
         }
         assert_eq!(hook("prw merge orders 167").code, 2);
 
-        // the card's Post posts a draft once; the push then posts the rest, and not that one twice
         let server = Server::start(&w.s, &[("PRW_NOW", T20)]);
-        // the card lists the handed changes: h2 keeps its why (a link), its finding and who handed it; h1 has no why
         let status = server.api("GET", "/api/status", &json!({})).json();
         let handed = status["myPrs"][0]["handed"].as_array().unwrap().clone();
         let row = |id: &str| {
@@ -597,7 +582,6 @@ pub(crate) mod pr_fix {
         assert_eq!(state_of(&w, "h3"), "done", "the push leaves it done");
         assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
 
-        // the card's presses: Send reaches the fix session that holds the PR (never the ticket's), Auto-fix is the PR's switch
         let plan = w.start(
             "plan5",
             "plan",
@@ -653,7 +637,6 @@ pub(crate) mod pr_fix {
         assert_eq!(unknown.json()["ok"], false);
         server.stop();
 
-        // a comment after the merge, the session that holds the PR is told, marked as merged, once; the ticket's session never
         github(
             &w,
             &remote,
@@ -684,7 +667,6 @@ pub(crate) mod pr_fix {
     "auto_rebase": {"on": true},
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 
-    /// A PR in Fixing that is behind main is rebased once its fix session has ended, never under one that runs.
     #[test]
     fn a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended() {
         let w = World::new(REBASING);
@@ -700,7 +682,6 @@ pub(crate) mod pr_fix {
         check(T10);
         let session = w.session(fix_id()).expect("one fix session");
 
-        // main moves while the session runs: the PR is behind, and nothing is rebased under the session
         remote.main_moves(&w.s, "c.txt", "from main\n");
         github(
             &w,
@@ -711,7 +692,6 @@ pub(crate) mod pr_fix {
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
         assert_eq!(remote.branch_head(&w.s), remote.head);
 
-        // the session ends: the next check rebases the PR, one commit over the new main
         let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
         assert_eq!(quit.code, 0, "{}", quit.err);
         assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
@@ -721,8 +701,6 @@ pub(crate) mod pr_fix {
         assert_eq!(remote.file(&w.s, "c.txt"), "from main");
     }
 
-    /// A PR in Fixing with no item open and nothing staged ends its fix job as "nothing to fix" once its fix session is
-    /// idle or gone, never under one that works.
     #[test]
     fn a_pr_in_fixing_with_nothing_open_is_freed_once_its_fix_session_is_idle_or_gone() {
         for ends in ["idle", "quit"] {
@@ -740,12 +718,10 @@ pub(crate) mod pr_fix {
             let session = w.session(fix_id()).expect("one fix session");
             let id = session["id"].as_str().unwrap();
 
-            // the comments are answered on GitHub, nothing is open: the session still works, the PR stays in Fixing
             github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
             check(T20);
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
 
-            // the session goes idle or quits: the job ends and the PR leaves Fixing
             let run = if ends == "idle" {
                 w.s.prw(&["event", id, "idle"])
             } else {
@@ -760,8 +736,6 @@ pub(crate) mod pr_fix {
         }
     }
 
-    /// With Auto-fix off (global on, the PR's own switch never set), a PR of yours in Fixing whose findings are all
-    /// answered leaves Fixing at the next check, and no fix session starts.
     #[test]
     fn a_pr_of_yours_in_fixing_with_auto_fix_off_leaves_fixing_once_nothing_is_open() {
         let w = World::new(CONFIG);
@@ -786,7 +760,6 @@ pub(crate) mod pr_fix {
         assert!(log.contains("nothing to fix"), "{log}");
     }
 
-    /// A skip because Auto-fix is off leaves one line in actions.log, not one at each check.
     #[test]
     fn fixing_with_auto_fix_off_logs_its_skip_once() {
         let w = World::new(CONFIG);
@@ -809,8 +782,6 @@ pub(crate) mod pr_fix {
         );
     }
 
-    /// A PR of yours met for the first time has Auto-fix and Auto-push off: no fix session starts, however long it waits,
-    /// and its card shows both off. Turned on by hand, the fix session starts.
     #[test]
     fn a_pr_met_for_the_first_time_starts_with_auto_fix_and_auto_push_off() {
         let w = World::new(CONFIG);
@@ -838,7 +809,6 @@ pub(crate) mod pr_fix {
         );
     }
 
-    /// A change closed with `--no-code` goes Agreed then Done by the `edited` move, so the log never reads as a fix.
     #[test]
     fn a_change_closed_with_no_code_goes_agreed_then_done_never_fixed() {
         let w = World::new(NO_REVIEW);
@@ -908,7 +878,6 @@ pub(crate) mod pr_fix {
                 );
             }
         }
-        // other staged code is pushed without the change asking for anything
         let folder = checkout(&w);
         std::fs::write(std::path::Path::new(&folder).join("fix.txt"), "the fix\n").unwrap();
         git(&w.s, std::path::Path::new(&folder), &["add", "fix.txt"]);
@@ -920,9 +889,6 @@ pub(crate) mod pr_fix {
 }
 
 mod pr_fix_description {
-    //! Findings about a PR's description, end to end: the finished review session is told nothing and does not hold the
-    //! fix session back; the fix session is told the text of each finding, asks PR Watch to edit the description
-    //! with `prw pr-edit` (never `--base`; `gh pr edit` is refused), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -962,7 +928,6 @@ mod pr_fix_description {
     );
     }
 
-    /// `prw <words>` at `now`, the session files of `tag` on.
     fn prw(w: &World, tag: &str, now: &str, words: &[&str]) -> Run {
         *w.now.borrow_mut() = now.into();
         let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
@@ -1006,7 +971,6 @@ mod pr_fix_description {
         w.s.prw_with(&[], &call.to_string(), &["guard", &limits])
     }
 
-    /// A private review of PR 167 at `head` ends with `found`: the PR is in Fixing, the review session open and idle.
     fn reviewed(w: &World, head: &str, found: &Value) {
         *w.now.borrow_mut() = T2.into();
         let server = Server::start(&w.s, &[("PRW_NOW", T2), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -1044,7 +1008,6 @@ mod pr_fix_description {
         github(&w, &remote.head);
         ok(&prw(&w, "rev", T0, &["check", "--once"]));
 
-        // a private review ends with two findings about the description; its session stays open and idle
         let found = json!([
             {"where": "description", "title": "Say what changes", "problem": "The description names no change.",
              "fix": "Add one line of what changes for the user.", "severity": "minor"},
@@ -1053,7 +1016,6 @@ mod pr_fix_description {
         ]);
         reviewed(&w, &remote.head, &found);
 
-        // the fix session starts at the check that reads them, although the review session lives; it is told nothing
         ok(&prw(&w, "fix", T11, &["check", "--once"]));
         assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
         assert!(
@@ -1090,7 +1052,6 @@ mod pr_fix_description {
             assert!(open.out.contains(told), "{told}: {}", open.out);
         }
 
-        // nothing edited yet: the mark is refused; the body edit is allowed, `--base` is not
         let say = |id: &str| {
             prw(
                 &w,
@@ -1120,7 +1081,6 @@ mod pr_fix_description {
             assert_eq!(hook(&w, &folder, banned).code, 2, "{banned}");
         }
 
-        // PR Watch makes the edit the session asks for, and it closes both findings, with no push
         std::fs::write(w.s.home().join("body.md"), "new\n").unwrap();
         let body = w.s.home().join("body.md").display().to_string();
         ok(&w.run(
@@ -1141,7 +1101,6 @@ mod pr_fix_description {
 
     const BOARD: &str = "UPL-018-orders";
 
-    /// PR 167 in Fixing with one finding about its description, and ORD-5 read as a subtask of the story "UPL-018".
     fn one_description_finding() -> World {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -1156,7 +1115,6 @@ mod pr_fix_description {
         w
     }
 
-    /// `prw pr-edit orders#167 <flags>` from a shell with no `PR_WATCH_BACKGROUND`, as a session of yours says it.
     fn your_edit(w: &World, flags: &[&str]) -> Run {
         let mut words = vec!["pr-edit", "orders#167"];
         words.extend_from_slice(flags);
@@ -1218,9 +1176,6 @@ mod pr_fix_description {
 }
 
 mod fix_beside_ticket {
-    //! A fix session does not work beside the ticket's own session. While your session holds the ticket, Throw away and Keep
-    //! clean the copy and move the PR on but start no fix session (it starts once the hold goes; the card's start word
-    //! still starts one), a fix session that runs hears no new item, and `prw not-mine` hands a comment back by its id.
     use crate::common;
 
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
@@ -1231,7 +1186,6 @@ mod fix_beside_ticket {
     use common::{wait, World};
     use serde_json::{json, Value};
 
-    /// The first check after the presses sees the hold; a day after them the limit has passed.
     const SOON: &str = "2026-11-02T10:11:00Z";
     const LATER: &str = "2026-12-01T10:00:00Z";
     const HELD: &str = "ORD-5 void flag";
@@ -1252,7 +1206,6 @@ mod fix_beside_ticket {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
     }
 
-    /// A PR Behind main with a finding (the item f1) open: the fix job that holds it ended, and main moved on.
     fn behind() -> World {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -1377,7 +1330,7 @@ mod fix_beside_ticket {
     fn keep_under_your_session_keeps_the_changes_and_starts_the_fix_session_once_it_ends() {
         let (w, _, folder) = dirty();
         let held = yours(&w, HELD, &w.folder("elsewhere"));
-        check(&w); // the picture knows the teammate's push; the hold keeps the session away
+        check(&w);
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         let server = Server::start(&w.s, &[]);
         let said = press(&server, "keep");
@@ -1606,7 +1559,6 @@ mod fix_beside_ticket {
             "{before}"
         );
 
-        // your session takes the ticket: the comments are its round now
         let held = yours(&w, HELD, &w.folder("elsewhere"));
         let after = card(&server);
         for label in ["c1", "c2"] {
@@ -1623,8 +1575,6 @@ mod fix_beside_ticket {
 }
 
 pub(crate) mod fix_start_fails {
-    //! A fix start that fails is counted per PR: the third failure puts the PR in Your call with the reason; a start that
-    //! works clears the count. `prw` as a program with real git on a temp remote, a dirty checkout and the fake claude.
     use crate::common;
 
     use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
@@ -1636,7 +1586,6 @@ pub(crate) mod fix_start_fails {
 
     const COUNT: &str = "note:fixfails:%";
 
-    /// A PR in Fixing whose checkout has unsaved changes behind the head: no fix session can start in it.
     pub(crate) fn dirty() -> (World, Remote, PathBuf) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -1752,10 +1701,6 @@ pub(crate) mod fix_start_fails {
 }
 
 mod fix_start_stopped_rebase {
-    //! A rebase stopped in a PR's folder is not leftover files for a session's start: the checkout gives it up, unless a
-    //! live session works there, and the session starts at the pushed head. A PR that sits in Your call because a fix
-    //! start met one leaves it at the next check, with no press. Real leftover files still wait for Keep or Set aside.
-    //! `prw` as a program with real git on a temp remote, the fake gh and the fake claude.
     use crate::common;
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
     use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0};
@@ -1771,7 +1716,6 @@ mod fix_start_stopped_rebase {
     const UNSAVED: &str = "Unsaved changes";
     const T40: &str = "2026-11-02T10:40:00Z";
 
-    /// A rebase of the folder's head stopped there on b.txt, on a commit made beside it: two commits that clash.
     fn stop_a_rebase_in(w: &World, folder: &Path) {
         let head = git(&w.s, folder, &["rev-parse", "HEAD"]);
         git(&w.s, folder, &["checkout", "-q", "--detach", "HEAD~1"]);
@@ -1790,8 +1734,6 @@ mod fix_start_stopped_rebase {
         assert!(rebasing(&w.s));
     }
 
-    /// acme-orders#167 in Fixing with Auto-fix on: its folder holds a rebase stopped from the head before the one pushed
-    /// now, which is not behind its base. The pushed head comes with it.
     fn stopped_from_an_older_head() -> (World, Remote, PathBuf, String) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -1867,7 +1809,6 @@ mod fix_start_stopped_rebase {
     #[test]
     fn the_checkout_every_start_asks_for_gives_a_stopped_rebase_up() {
         let (w, _, folder, pushed) = stopped_from_an_older_head();
-        // the check reads the pushed head; Auto-fix is off for the PR, so no session starts
         assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "off"]).code, 0);
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         assert!(w.session(fix_id()).is_none());
@@ -1904,7 +1845,6 @@ mod fix_start_stopped_rebase {
         assert!(!why.contains(UNSAVED), "{why}");
     }
 
-    /// The PR in Your call after 3 fix starts that met leftover files in its folder, which is behind the pushed head.
     fn in_your_call() -> (World, PathBuf) {
         let (w, _, folder) = dirty();
         for _ in 0..3 {
@@ -1929,7 +1869,6 @@ mod fix_start_stopped_rebase {
         assert!(!rebasing(&w.s), "the stopped rebase is given up");
         assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
 
-        // a second check moves nothing, and the fix session starts once
         check(&w);
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
         for _ in 0..2 {
@@ -1970,9 +1909,6 @@ mod fix_start_stopped_rebase {
 }
 
 mod fix_threads {
-    //! A fix session settles its PR's threads itself: `prw threads <repo> <pr>` lists them with their ids and
-    //! `prw resolve <repo> <thread id>` resolves one, the same reads and writes as a review session's, with no review
-    //! session. The pr-fix skill and the guard's fix words name both; PR Watch itself never resolves a thread.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2048,8 +1984,6 @@ mod fix_threads {
 }
 
 mod fixing_yours {
-    //! A PR of yours in Fixing: with its Auto-fix off you own it, so it is never parked at 70 minutes; with Auto-fix on the
-    //! fix session owns it and nothing parks at 70 minutes either: the check reads the PR again (the replies tests). `prw` runs as a program in the sandbox with the fake gh.
     use crate::common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -2107,8 +2041,6 @@ mod fixing_yours {
 }
 
 mod settled {
-    //! `prw settled` closes each item of a fix session with one of four outcomes, `prw your-call` hands a comment over, and
-    //! the old words answer one line that names the new word and change nothing.
     use crate::common::fixworld::{at, item_state, told, B};
     use crate::common::World;
     use serde_json::Value;
@@ -2117,7 +2049,6 @@ mod settled {
         at(w, B, words)
     }
 
-    /// A world with f1 and a second finding f2.
     fn with_f2() -> World {
         let w = told();
         let job = crate::common::gitworld::kept(&w.s, "orders#167")["job"]
@@ -2376,9 +2307,6 @@ mod settled {
 }
 
 mod handed_closed {
-    //! A handed change that moves the branch ("... onto <sha>") needs no answer once a newer change is handed or the PR's
-    //! head is the commit it names: the card shows it closed, "replaced by h3" or "done in <sha>", and it no longer holds
-    //! the PR in Fixing. `prw` runs as a program with the fake gh (spec dev/specs/rust-parity.md, the `handed` rows).
     use crate::common;
     use crate::common::fixworld::{at, my_card, thread, told_on, B};
 
@@ -2389,7 +2317,6 @@ mod handed_closed {
     const HEAD: &str = "abc1234def5678";
     const T2: &str = "2026-11-02T10:02:00Z";
 
-    /// GitHub's world: PR 167 of yours at a head that is a commit id, with a finding of yours open.
     fn github(w: &World) {
         let fields = json!({"headRefOid": HEAD, "reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it")]}});
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
@@ -2407,7 +2334,6 @@ mod handed_closed {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// The `closed` words of a handed change on the card; null while it is open.
     fn closed(card: &Value, id: &str) -> Value {
         card["handed"]
             .as_array()
@@ -2437,7 +2363,6 @@ mod handed_closed {
             "the head is not there yet"
         );
 
-        // the check reads the head: it is the commit h4 names
         at(&w, T2, &["check", "--once"]);
         let card = my_card(&w, T2);
         assert_eq!(closed(&card, "h4"), "done in abc1234", "{}", card["handed"]);
@@ -2450,7 +2375,6 @@ mod handed_closed {
 }
 
 mod late_fix_lines {
-    //! A Late moves row names the real fix of its state, says when checks are Manual, and says when the key is parked.
     use std::collections::HashSet;
 
     use crate::common::PRW;
@@ -2491,7 +2415,6 @@ mod late_fix_lines {
         );
     }
 
-    /// The Late row of `key` in `prw health --json`: its `checks` entry.
     fn late(s: &Sandbox, now: &str, key: &str) -> Value {
         let found = s.prw_at(now, &["health", "--json"]).json();
         let id = format!("late:{key}");
@@ -2562,7 +2485,6 @@ mod late_fix_lines {
         assert!(!ids.iter().any(|id| id == "late:pr:orders#182"), "{ids:?}");
     }
 
-    /// Orders #`number` in Your call since `at`: a check saw it open, a finding, then the app called you.
     fn your_call(s: &Sandbox, number: u32, at: &str) {
         let key = format!("orders#{number}");
         for (event, by) in [
@@ -2660,7 +2582,6 @@ mod late_fix_lines {
         }
     }
 
-    /// A move out of Fixing the table has no row for: the door refuses it and parks the key at `at`.
     fn refused_park(s: &Sandbox, at: &str) {
         let run = s.prw_at(
             at,
@@ -2682,7 +2603,6 @@ mod late_fix_lines {
         let s = sandbox(120);
         fixing_pr(&s, "2026-11-08T09:00:00Z");
         auto_fix_on(&s, "orders#182");
-        // 75 minutes in Fixing, a move with no row parks it at 10:15.
         refused_park(&s, "2026-11-08T10:15:00Z");
         let row = late(&s, "2026-11-08T10:30:00Z", "pr:orders#182");
         let text = row["text"].as_str().unwrap();
@@ -2690,7 +2610,6 @@ mod late_fix_lines {
             text.ends_with("owner fix session, parked 10:15 UTC · app · late"),
             "{text}"
         );
-        // An unparked key says nothing of it.
         let other = sandbox(120);
         fixing_pr(&other, "2026-11-08T09:00:00Z");
         auto_fix_on(&other, "orders#182");
@@ -2725,15 +2644,12 @@ mod late_fix_lines {
 }
 
 mod leftovers_pull {
-    //! The old `pullnote` (dev/specs/rust-parity.md): after PR Watch pushed a PR's fixes, a Claude of yours on the PR's
-    //! branch whose checkout lacks that push hears once, at its prompt, to pull. `prw` runs as a program.
     use crate::common::World;
     use crate::sessions::session_page::{clone_of, git, hook, picture, CONFIG, T0};
     use serde_json::json;
 
     const SHA: &str = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 
-    /// A note of `prw serve`'s table, as the app keeps it.
     fn note(w: &World, name: &str, value: &str) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
@@ -2743,7 +2659,6 @@ mod leftovers_pull {
         .unwrap();
     }
 
-    /// PR Watch's push of the PR, as the push keeps it: its head, the items, the session that held the PR.
     fn pushed(w: &World, sha: &str, own: &str) {
         let value = json!({"sha": sha, "ids": ["f1"], "own": own}).to_string();
         note(w, "note:pushed:orders#13", &value);
@@ -2761,7 +2676,6 @@ mod leftovers_pull {
         let facts = |head: &str| json!({"mine": true, "branch": "feat-x", "title": "Rename it", "head": head});
         picture(&w, "orders#13", facts(SHA));
 
-        // Nothing pushed by PR Watch's own session yet: nothing to say.
         assert_eq!(prompt(&w, "s1", &mine), "");
         pushed(&w, SHA, "fix-orders#13-1");
         let told = prompt(&w, "s1", &mine);
@@ -2776,12 +2690,10 @@ mod leftovers_pull {
             "another session hears it"
         );
 
-        // The session that held the PR for the push hears nothing; nor one you stopped telling the PR's work.
         assert_eq!(prompt(&w, "fix-orders#13-1", &mine), "");
         note(&w, "note:tellstopped:orders#13", "s3");
         assert_eq!(prompt(&w, "s3", &mine), "");
 
-        // A later push moves the PR's head on: nobody hears of the old one.
         picture(
             &w,
             "orders#13",
@@ -2789,7 +2701,6 @@ mod leftovers_pull {
         );
         assert_eq!(prompt(&w, "s4", &mine), "");
 
-        // A checkout that has the push (a commit of its own, pushed as it is) is not behind.
         let folder = std::path::Path::new(&mine);
         git(
             folder,

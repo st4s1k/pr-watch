@@ -1,4 +1,3 @@
-//! The world of the private review tests: your PR 167 on a temp remote, the review session and what it writes.
 #![allow(dead_code)]
 use super::session_id;
 use prw_core::session::Kind;
@@ -20,12 +19,10 @@ pub fn review_id() -> &'static str {
     session_id(Kind::Review, "ORD-5", "orders", "167")
 }
 
-/// GitHub's world: your PR 167 at `head`, called `title`.
 pub fn github(w: &World, head: &str, title: &str) {
     github_with(w, head, title, json!({}));
 }
 
-/// The same world with `more` added to the PR's fields, as `{"isDraft": true}`.
 pub fn github_with(w: &World, head: &str, title: &str, more: Value) {
     let mut fields = json!({"headRefOid": head, "headRefName": BRANCH});
     for (name, value) in more.as_object().expect("more") {
@@ -57,7 +54,6 @@ pub fn check(w: &World, now: &str) {
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
-/// `prw serve` at `now` with the files of the fake claude named `pb`.
 pub fn serve(w: &World, now: &str) -> Server {
     let (args, log) = (w.log("pb-args"), w.log("pb"));
     let mut env = tag_env(&args, &log).to_vec();
@@ -65,7 +61,6 @@ pub fn serve(w: &World, now: &str) -> Server {
     Server::start(&w.s, &env)
 }
 
-/// The first card of your PRs, as the page reads it at `now`.
 pub fn card(w: &World, now: &str) -> Value {
     let server = serve(w, now);
     let found = server.api("GET", "/api/status", &json!({})).json()["myPrs"][0].clone();
@@ -73,7 +68,6 @@ pub fn card(w: &World, now: &str) -> Value {
     found
 }
 
-/// Review now, then the session's `self-start`: its words and the file it names.
 pub fn begin(w: &World, now: &str) -> (String, String) {
     let server = serve(w, now);
     let said = server
@@ -96,7 +90,6 @@ pub fn begin(w: &World, now: &str) -> (String, String) {
     (start.out, file)
 }
 
-/// The session writes `file` (head, a summary, `more` added) and ends the pass with it.
 pub fn finish(w: &World, file: &str, head: &str, more: Value) -> Run {
     let mut text = json!({"head": head, "summary": "done", "findings": []});
     for (name, value) in more.as_object().expect("more") {

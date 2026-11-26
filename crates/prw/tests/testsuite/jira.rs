@@ -1,9 +1,4 @@
 mod jira_time {
-    //! Time on Jira subtasks, end to end: `prw` runs as a program in the sandbox with the fake Jira, the fake gh and the
-    //! fake `claude`. A session's worked time (its Claude log's gaps of 15 minutes or less) is logged on its subtask when
-    //! the session ends, and up to now before the move to Pending; a fix session's time is split over the tickets of the
-    //! PRs it pushed; a story gets none; a failed worklog is one line in Errors and is tried again; a move Jira refuses
-    //! with a 400 names the fields it needs.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -24,7 +19,6 @@ mod jira_time {
         json!({"type": "assistant", "timestamp": format!("2026-11-04T{at}:00.000Z"), "message": {"content": "x"}})
     }
 
-    /// Claude's log of the session `id` with an entry at each of these times (hours:minutes).
     fn log_at(w: &World, id: &str, times: &[&str]) {
         let claude = w.session(id).unwrap()["claude"]
             .as_str()
@@ -36,7 +30,6 @@ mod jira_time {
 
     fn ends(w: &World, id: &str) {
         assert_eq!(w.s.prw(&["send", id, "quit"]).code, 0);
-        // any call that looks for a PR's session reaps the records whose host is gone
         let reaped = || {
             w.s.prw(&["sessions", "tell", "orders#0", "x"]);
             w.state_of(id) == "ended"
@@ -44,7 +37,6 @@ mod jira_time {
         assert!(wait(reaped), "{id} ended");
     }
 
-    /// The worklogs the fake Jira got: (ticket, seconds, started).
     fn logged(jira: &FakeJira) -> Vec<(String, i64, String)> {
         jira.writes()
             .iter()
@@ -67,7 +59,6 @@ mod jira_time {
         )
     }
 
-    /// A world with a subtask PRJ-2 of yours; `more` are its extra Jira routes.
     fn world(more: &[(String, String)], pending: bool) -> (World, FakeJira) {
         let mine = [
             issue(
@@ -79,7 +70,6 @@ mod jira_time {
             ),
             sub("PRJ-2", ("To Do", "new"), "PRJ-1"),
         ];
-        // every ticket that takes a worklog also lists its worklogs (empty unless the test says so): the post reads first
         let lists: Vec<(String, String)> = more
             .iter()
             .filter_map(|(route, _)| route.strip_suffix("/worklog")?.strip_prefix("POST "))
@@ -130,7 +120,6 @@ mod jira_time {
             .to_string()
     }
 
-    /// The session reports its PR: PRJ-2's step walks to "pr", as its own `step` words do.
     fn reported_pr(w: &World) {
         for (event, by) in [
             ("plan", "session:b"),
@@ -183,7 +172,6 @@ mod jira_time {
         );
         let id = start(&w, "b", "build", "PRJ-2", None);
         assert_eq!(id, build_id());
-        // 10:00 to 10:05 and 10:30 to 10:40 count; the 25 minutes between are a wait
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
         assert_eq!(
@@ -229,8 +217,6 @@ mod jira_time {
         assert!(logged(&jira).is_empty(), "no parent: a story");
     }
 
-    /// The routes of PRJ-2's move to Pending (two transitions), and a world that makes it; `worklogs` are the answers to
-    /// its worklog posts.
     fn pending_world(worklogs: &[&str]) -> (World, FakeJira, common::gitworld::Remote) {
         let transitions = |id: &str, name: &str, to: &str| {
             json!({"transitions": [{"id": id, "name": name, "to": {"name": to, "statusCategory": {"key": "indeterminate"}}}]}).to_string()
@@ -255,7 +241,6 @@ mod jira_time {
                 "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
-            // how the path to Pending is learned: another ticket of the project that stands in progress
             (
                 SEARCH.into(),
                 page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
@@ -296,7 +281,6 @@ mod jira_time {
         );
         assert_eq!(logged(&jira).len(), 1);
 
-        // a check with no new time posts nothing; the end logs only what came after the mark
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40", "10:46"]);
         ends(&w, &id);
         assert_eq!(
@@ -394,7 +378,6 @@ mod jira_time {
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         reported_pr(&w);
         github(&w, &[(167, "PRJ-2")]);
-        // the check's worklog fails: one line in Errors, and the move still goes
         let done = check(&w, "2026-11-04T10:41:00Z");
         assert_eq!(done["jira"]["state"], "done", "{done}");
         assert!(
@@ -403,7 +386,6 @@ mod jira_time {
             errors(&w)
         );
         assert_eq!(logged(&jira).len(), 1, "one attempt at the check");
-        // the mark did not move: the end posts the whole time
         ends(&w, &id);
         assert_eq!(logged(&jira).len(), 2, "the failed post and the retry");
         assert_eq!(logged(&jira).last().unwrap().1, 900);
@@ -448,7 +430,6 @@ mod jira_time {
 
     #[test]
     fn time_jira_already_has_is_not_posted_again_when_the_mark_was_lost() {
-        // the post went through, then the mark was not kept (a kill, a failed write): Jira lists the worklog already
         let there = json!({"worklogs": [{"id": "5", "started": "2026-11-04T10:00:00.000+0000",
         "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
             "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
@@ -470,7 +451,6 @@ mod jira_time {
             logged(&jira).is_empty(),
             "the time is there: nothing posted"
         );
-        // the mark was written, so the next sheet reads and posts nothing either
         w.sheet();
         assert!(logged(&jira).is_empty());
         let marks: String = db(&w)
@@ -507,10 +487,6 @@ mod jira_time {
 }
 
 mod jira_words {
-    //! The jira-ticket skill's words as `prw jira ...`, run as a program against the fake Jira and the fake gh: fetch, root,
-    //! sync (ours and an outside team's), text, render, description get and put, transition, changes, attachments, comment
-    //! (the State column read from GitHub, update, reply, dry run, the kept (key, id) row), create, and login. With no
-    //! login each says to run `prw jira login`.
     use crate::common;
 
     use common::ghworld::answer;
@@ -649,7 +625,6 @@ mod jira_words {
         assert!(std::fs::read_to_string(&file)
             .unwrap()
             .contains("<key id=\"1\">PRJ-2</key>"));
-        // a sub-task's root is its story; a story's is itself (its epic is no work root)
         let roots = s.prw(&["jira", "root", "PRJ-2", "PRJ-1"]).out;
         let lines: Vec<&str> = roots.lines().collect();
         assert!(
@@ -660,7 +635,6 @@ mod jira_words {
             lines[1].contains("PRJ-1") && lines[1].contains("-> PRJ-1"),
             "{roots}"
         );
-        // sync files the story and its subtasks under <service>/<EPIC>/<ROOT>/
         let said = s.prw(&["jira", "sync", "PRJ-2", "orders"]);
         assert_eq!(said.code, 0, "{}", said.err);
         let dir = s.home().join("tickets/orders/PRJ-100/PRJ-1");
@@ -675,7 +649,6 @@ mod jira_words {
             .home()
             .join("tickets/orders/PRJ-100/PRJ-100.xml")
             .is_file());
-        // render prints an export as plain text
         let shown = s
             .prw(&[
                 "jira",
@@ -694,7 +667,6 @@ mod jira_words {
             shown.contains("COMMENTS (1)") && shown.contains("A comment"),
             "{shown}"
         );
-        // an outside team's service goes under _external/ (on a fresh tickets folder: a folder that exists is reused)
         std::fs::remove_dir_all(s.home().join("tickets")).unwrap();
         assert_eq!(s.prw(&["jira", "sync", "PRJ-2", "billing"]).code, 0);
         assert!(s
@@ -954,7 +926,6 @@ mod jira_words {
         let file = s.home().join("status.md");
         std::fs::write(&file, STATUS).unwrap();
         let path = file.to_str().unwrap();
-        // a dry run prints the document and posts nothing
         let dry = s.prw(&["jira", "comment", "PRJ-1", path, "--dry-run"]);
         assert_eq!(dry.code, 0, "{}", dry.err);
         assert_eq!(
@@ -962,7 +933,6 @@ mod jira_words {
             "doc"
         );
         assert!(jira.seen().is_empty(), "a dry run asks Jira nothing");
-        // a post: the document in Atlassian format, every State cell from GitHub
         let posted = s.prw(&["jira", "comment", "PRJ-1", path]);
         assert_eq!(posted.code, 0, "{}", posted.err);
         assert!(
@@ -1001,7 +971,6 @@ mod jira_words {
             table.contains("Closed") && !table.contains("Open"),
             "{table}"
         );
-        // an update edits that comment and sends no second post
         assert_eq!(
             s.prw(&["jira", "comment", "PRJ-1", path, "--update", "77"])
                 .code,
@@ -1013,7 +982,6 @@ mod jira_words {
             (writes[1].method.as_str(), writes[1].path.as_str()),
             ("PUT", "/rest/api/3/issue/PRJ-1/comment/77")
         );
-        // a reply threads under the first comment of the target's thread
         assert_eq!(
             s.prw(&["jira", "comment", "PRJ-1", path, "--reply-to", "77"])
                 .code,
@@ -1024,7 +992,6 @@ mod jira_words {
             serde_json::from_str::<Value>(&last.body).unwrap()["parentId"],
             70
         );
-        // each comment posted or edited is kept as a (key, id) row
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let kept: i64 = db
             .query_row(
@@ -1101,7 +1068,6 @@ mod jira_words {
         );
     }
 
-    /// A create under a story: `parent_assignee` is the story's assignee account, the user being "me-1".
     fn create_under_a_story(
         parent_assignee: &str,
         sibling_labels: &[&str],
@@ -1198,7 +1164,6 @@ mod jira_words {
         format!("<customfield><customfieldname>Team</customfieldname><customfieldvalues>{team}</customfieldvalues></customfield>")
     }
 
-    /// A story under an epic, with the given Teams, and a sandbox whose one repo is `acme/acme-orders` (short name `orders`).
     fn filing_world(story_team: &str, epic_team: &str) -> (FakeJira, Sandbox) {
         let world = vec![
             (
@@ -1330,10 +1295,6 @@ mod jira_words {
 }
 
 mod act_jira_comment {
-    //! The act of a Jira comment, on its own: `prw` run as a program with the fake Jira logging every request. One
-    //! `prw jira comment` sends one comment (one POST, the document in Atlassian format); `--update` edits that comment
-    //! and sends no second; `--dry-run` sends nothing; and a session's comment on a key outside its ticket's family is
-    //! refused by the guard before anything is sent.
     use crate::common;
 
     use common::PRW;
@@ -1424,7 +1385,6 @@ mod act_jira_comment {
         );
         assert_eq!(writes[1].path, "/rest/api/3/issue/PRJ-1/comment/77");
 
-        // a plan session on PRJ-1 may comment there, and the guard refuses PRJ-9 before anything is sent
         let limits =
             json!({"kind": "plan", "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
         let ask = |command: &str| {
@@ -1493,8 +1453,6 @@ mod act_jira_comment {
 
     const ANN: &str = r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#;
 
-    /// A fake Jira with no comment on PRJ-1 yet, plus `routes` (the people Jira's user search answers), and a note file
-    /// holding `text`.
     fn mention_world(text: &str, routes: &[(&str, &str)]) -> (FakeJira, Sandbox, String) {
         let mut all = vec![
             ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
@@ -1516,7 +1474,6 @@ mod act_jira_comment {
         (jira, s, path)
     }
 
-    /// The inline parts of the first paragraph of the one comment sent.
     fn sent_parts(jira: &FakeJira) -> Vec<Value> {
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one comment");
@@ -1706,9 +1663,6 @@ mod act_jira_comment {
 }
 
 mod act_jira_create {
-    //! The act of creating a Jira ticket, on its own: `prw` run as a program with the fake Jira logging every request.
-    //! The draft's edits, the preview and the chat's words send nothing; your press of Create sends one create, with the
-    //! body converted for Jira; a ticket that looks the same sends nothing until you answer "Create anyway?".
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1728,7 +1682,6 @@ mod act_jira_create {
         let session = session_id(Kind::Chat, &id, "", "");
         let run = |words: &[&str]| say(&w, (session, "act"), words);
 
-        // the edits, the card and the preview send nothing
         for words in [
             vec![
                 "ticket-draft",
@@ -1761,7 +1714,6 @@ mod act_jira_create {
         assert_eq!(draft["looksLike"], "PRJ-2121", "{draft}");
         assert_eq!(jira.writes().len(), before, "{:?}", jira.writes());
 
-        // a ticket that looks the same: nothing is sent until you answer
         let version = draft["version"].clone();
         let held = post(
             &server,
@@ -1780,7 +1732,6 @@ mod act_jira_create {
             "a likely duplicate sends nothing"
         );
 
-        // your answer sends one create with the converted body, and a second press sends nothing more
         let made = post(
             &server,
             "/api/newticket/create",
@@ -1807,8 +1758,6 @@ mod act_jira_create {
 }
 
 mod act_jira_create_once {
-    //! `prw jira create` twice with the same summary under the same parent makes one issue: it searches for yours of
-    //! the last 10 minutes first, and says "Already there" with that key. Another parent is another issue.
     use crate::common;
 
     use common::PRW;
@@ -1889,10 +1838,6 @@ mod act_jira_create_once {
 }
 
 mod act_jira_foreign {
-    //! The Jira guard the old app kept round a story that is not yours: a subtask of yours under a story someone else has
-    //! is never moved by PR Watch (the old `family.foreign()`). `prw` run as a program with the fake Jira logging every
-    //! write and the fake gh. Parity check of 2026-11-03 (dev/specs/rust-parity.md); a guard Rust lacks is an ignored test
-    //! that names the item which builds it.
     use crate::common;
 
     use common::ghworld::{node, open_prs};
@@ -1960,10 +1905,6 @@ mod act_jira_foreign {
 }
 
 mod act_jira_move {
-    //! The act of a Jira move by hand, on its own: `prw jira transition <KEY> <id>` sends that one transition and nothing
-    //! else; listing the moves sends none; and a session may move only its ticket's family. The moves PR Watch makes by
-    //! itself (By itself, Ask me, no path, a failed call) are tests/tickets_jira.rs's, each with the fake Jira logging
-    //! every write.
     use crate::common;
 
     use common::PRW;
@@ -1996,7 +1937,6 @@ mod act_jira_move {
             json!({"transition": {"id": "31"}})
         );
 
-        // the guard: a move with an id only on the session's family; listing any ticket is a read
         let limits =
             json!({"kind": "build", "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
         let ask = |command: &str| {
@@ -2015,10 +1955,6 @@ mod act_jira_move {
 }
 
 mod act_jira_qa {
-    //! The act of the QA note, on its own: `prw` run as a program with the fake Jira logging every request. One
-    //! `prw jira qa <KEY> <file>` edits the For QA part of the story's status comment in place (one PUT, the other parts
-    //! kept as they are, no second comment); `--dry-run` sends nothing; a story with no status comment gets nothing; and a
-    //! session's note on a key outside its ticket's family is refused by the guard before anything is sent.
     use crate::common;
 
     use common::PRW;
@@ -2175,9 +2111,8 @@ mod act_jira_qa {
         assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-6/comment/91");
     }
 
-    /// Keeps the tickets' read with `rows`.
     fn keep_read(s: &Sandbox, rows: &[Value]) {
-        s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
+        s.prw(&["state", "list", "pr", "--json"]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let read = json!({"rows": rows, "family": []});
         db.execute(
@@ -2187,7 +2122,6 @@ mod act_jira_qa {
         .unwrap();
     }
 
-    /// A story PRJ-1 with subtasks PRJ-2 (merged) and PRJ-3 (merged only when `third_merged`): its kept read and PRs.
     fn story_of_two(s: &Sandbox, third_merged: bool) {
         let row = |key: &str, title: &str, sub: bool| {
             let mut one =
@@ -2280,7 +2214,7 @@ mod act_jira_qa {
                 json!({"key": "PRJ-1", "title": "The story", "category": "In Progress", "mine": true}),
                 row("PRJ-2", true),
                 row("PRJ-3", true),
-                row("PRJ-4", false), // a DevOps subtask: no PR, never merges
+                row("PRJ-4", false),
             ],
         );
         let run = s.prw(&["jira", "qa", "PRJ-3", &path]);
@@ -2348,10 +2282,6 @@ mod act_jira_qa {
 }
 
 mod act_jira_worklog {
-    //! The act of a worklog by hand, on its own: `prw jira worklog <KEY> <time> [--comment] [--started] [--dry-run]` posts
-    //! one worklog (seconds, start, comment) and nothing else; `--dry-run` prints the request and sends nothing; a time
-    //! in the wrong shape is refused in plain words before anything is sent; and the guard keeps the word from every
-    //! session: only prw logs time.
     use crate::common;
 
     use common::PRW;
@@ -2447,7 +2377,6 @@ mod act_jira_worklog {
         json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]})
     }
 
-    /// A fake Jira whose worklog list answers empty first, then holds `there` (a worklog's start and words).
     fn world_with_a_worklog_after_the_first_post(
         started: &str,
         words: &str,
@@ -2480,7 +2409,6 @@ mod act_jira_worklog {
 
     #[test]
     fn a_worklog_run_twice_reaches_jira_once_and_the_repeat_says_already_there() {
-        // Jira shows the start in its own zone: 10:00 at +0100 is 09:00 at +0000
         let (jira, s) = world_with_a_worklog_after_the_first_post(
             "2026-11-04T10:00:00.000+0100",
             "Corrected by hand",
@@ -2552,8 +2480,6 @@ mod act_jira_worklog {
 }
 
 mod act_jira_writes {
-    //! The acts of a new issue and a description change, on their own: `prw jira create` and `prw jira description put`
-    //! each send one write, none with `--dry-run`, and none from any session: the guard refuses them to every kind.
     use crate::common;
 
     use common::PRW;
@@ -2619,7 +2545,6 @@ mod act_jira_writes {
             ("POST", "PUT")
         );
 
-        // no session of any kind may run either
         for kind in KINDS {
             let limits =
                 json!({"kind": kind, "folders": [s.home()], "jira_keys": ["PRJ-1", "PRJ-5"]})
@@ -2641,8 +2566,6 @@ mod act_jira_writes {
 }
 
 mod act_jira_row {
-    //! `prw jira row <story> <PR> <file>` changes one PR's row of the status comment's Pull requests table in place:
-    //! the other row and a smart link stay byte for byte; a PR with no row gets one at the end; no status comment is refused.
     use crate::common;
 
     use common::PRW;
@@ -2883,8 +2806,6 @@ mod act_jira_row {
 }
 
 mod act_jira_line {
-    //! `prw jira line <story> "<section>" <old-line-match> <file>` changes the one line under the heading that holds the
-    //! words; the rest of the comment stays byte for byte; no line or two lines that hold them are refused, nothing sent.
     use crate::common;
 
     use common::PRW;

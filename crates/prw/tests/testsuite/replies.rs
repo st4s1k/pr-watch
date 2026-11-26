@@ -1,8 +1,4 @@
 mod act_hide_notes {
-    //! PR Watch hides its own older notes on your PRs as outdated. A note carries a hidden line naming its kind (rebase,
-    //! progress, lock); at each check only the newest of a kind stays shown, and when the PR merges all of them go. An
-    //! unmarked comment is never hidden (an old rebase note is known by the start of its words), and one already hidden is
-    //! not asked again. `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{answer, mine, node, open_prs_with};
@@ -29,7 +25,6 @@ mod act_hide_notes {
         )
     }
 
-    /// What the fake gh was asked to fold away, by node id.
     fn hidden(s: &Sandbox) -> Vec<String> {
         s.gh_calls()
             .iter()
@@ -97,7 +92,6 @@ mod act_hide_notes {
             ],
             false,
         );
-        // progress: IC_1 goes, IC_3 stays; lock: IC_2 goes, IC_6 stays; the old rebase notes: IC_7 goes, IC_8 stays
         assert_eq!(hidden(&s), ["IC_1", "IC_2", "IC_7"]);
     }
 
@@ -192,9 +186,6 @@ mod act_hide_notes {
 }
 
 mod act_post_reply {
-    //! The act of a GitHub post, on its own: `prw` run as a program with real git and the fake gh logging every call. Each
-    //! reply the fix session wrote is posted once, in its thread, after the push, as a comment and never as a review with
-    //! a verdict, also on a PR whose rule says Comments only.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -268,7 +259,6 @@ mod act_post_reply {
                     && !call.contains("REQUEST_CHANGES")),
             "a reply is a comment, never a review: {calls:?}"
         );
-        // a later check with nothing new posts nothing again
         let again = s.prw(&["check", "--once"]);
         assert_eq!(again.code, 0, "{}", again.err);
         assert_eq!(posts(&s).len(), 2);
@@ -354,9 +344,6 @@ mod act_post_reply {
 }
 
 mod held_session_told {
-    //! A session of yours that holds a PR is told each new comment once, by the messenger (a `claude -p` run to the
-    //! session's socket), with the words to answer. With no ack, reply or not-mine in 10 minutes PR Watch's fix session
-    //! takes the PR, never while your session waits at a prompt. The card says who holds it, since when, and when it was told.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -379,14 +366,12 @@ mod held_session_told {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
     }
 
-    /// The same thread with GitHub's id on its comment, so the thread's mark is `<id>@<comment>`.
     fn thread_with_comment(id: &str, comment: u64, body: &str) -> Value {
         let mut one = thread(id, body);
         one["comments"]["nodes"][0]["databaseId"] = json!(comment);
         one
     }
 
-    /// Your session of the ticket, as Claude Code lists it with `status` ("idle", "busy" or "waiting").
     fn holder(w: &World, status: &str) -> PathBuf {
         let listed = w.s.home().join(".claude/sessions");
         std::fs::create_dir_all(&listed).unwrap();
@@ -398,7 +383,6 @@ mod held_session_told {
         file
     }
 
-    /// `prw <words>` at `now`; the messenger's run answers SENT.
     fn at(w: &World, now: &str, words: &[&str]) -> Run {
         let answer = w.log("messenger-answer");
         std::fs::write(&answer, "SENT\n").unwrap();
@@ -414,7 +398,6 @@ mod held_session_told {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// PR 167 in Fixing with Auto-fix on, your session holding the ticket; the comments t-1 "why?" and t-2 "and this?".
     fn held(status: &str) -> (World, Remote, PathBuf) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -426,7 +409,6 @@ mod held_session_told {
         (w, remote, file)
     }
 
-    /// The texts the messenger was asked to send, oldest first.
     fn sent(w: &World) -> Vec<String> {
         std::fs::read_to_string(w.log("fix-args"))
             .unwrap_or_default()
@@ -477,7 +459,6 @@ mod held_session_told {
         assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
     }
 
-    /// The words your session says on a PR after the fix session took it.
     const YOURS: [&[&str]; 4] = [
         &["ack", "orders", "167", "t-1"],
         &[
@@ -535,12 +516,10 @@ mod held_session_told {
         check(&w, T10);
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         holder(&w, "idle");
-        // the ten minutes run from the telling, which waits for the prompt to be answered
         check(&w, T10);
         assert_eq!(sent(&w).len(), 1, "told once it is free");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         check(&w, T20);
-        // the session starts in a host of its own: under load its record shows a moment after the check
         assert!(
             common::wait(|| w.session(fix_id()).is_some()),
             "it takes the PR ten minutes after the telling"
@@ -557,7 +536,6 @@ mod held_session_told {
         check(&w, T10);
         check(&w, T20);
         assert!(common::wait(|| w.session(fix_id()).is_some()));
-        // the log holds the messenger's runs (`-p`) too: the session's start is the other one
         let starts: Vec<Value> = std::fs::read_to_string(w.log("fix-args"))
             .unwrap()
             .lines()
@@ -632,7 +610,6 @@ mod held_session_told {
         assert!(sent(&w).is_empty(), "{:?}", sent(&w));
     }
 
-    /// The PR leaves Fixing at `T9` and the check at `back` puts it in Fixing again, with Auto-fix on: a new stay.
     fn new_stay(w: &World, back: &str) {
         for (event, by) in [("your_call", "app"), ("review_again", "you")] {
             let moved = prw(
@@ -652,13 +629,11 @@ mod held_session_told {
         check(&w, T0);
         assert_eq!(sent(&w).len(), 1);
         new_stay(&w, S0);
-        // the first check reads the PR back into Fixing, the next one acts on it
         check(&w, S0);
         check(&w, S0);
         let told = sent(&w);
         assert_eq!(told.len(), 2, "{told:?}");
         assert!(told[1].contains("why?"), "{}", told[1]);
-        // at a prompt it is not taken from: the card keeps naming it
         holder(&w, "waiting");
         check(&w, S80);
         check(&w, S80);
@@ -790,7 +765,6 @@ mod held_session_told {
             == 1
     }
 
-    /// What the read of the PR's stay found, none while it was not read.
     fn reread(w: &World) -> Option<String> {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -840,7 +814,6 @@ mod held_session_told {
         assert!(late(&w, T80), "the flow alarm");
     }
 
-    /// How many moves the door kept for PR 167.
     fn moves(w: &World) -> i64 {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -900,7 +873,6 @@ mod held_session_told {
         assert_eq!((reread(&w), moves(&w)), (read, moved));
     }
 
-    /// The state PR 167 is kept in.
     fn state_of(w: &World) -> String {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -911,7 +883,6 @@ mod held_session_told {
         .unwrap()
     }
 
-    /// The version PR 167 is kept at.
     fn version_of(w: &World) -> i64 {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -941,7 +912,6 @@ mod held_session_told {
         );
         assert_eq!(sent.code, 0, "{}", sent.err);
         assert_eq!(state_of(&w), "pushing");
-        // A fix session's done waits for the fix job of the state the read will move the PR to.
         let job = format!("fix-orders#167-{}", version_of(&w) + 1);
         let waits = prw(
             &w,
@@ -993,8 +963,6 @@ mod held_session_told {
 
     const BOARD: &str = "UPL-018-orders";
 
-    /// PR 167 in Fixing with Auto-fix on, ORD-5 claimed as an own task by its plan session, and the session the ticket
-    /// board named for its story ("UPL-018: Upload") running.
     fn claimed() -> World {
         let (w, _, file) = held("idle");
         story_read(&w);
@@ -1073,7 +1041,6 @@ mod held_session_told {
 }
 
 mod open_shows_draft {
-    //! `prw open` shows a teammate's comment with the reply drafted for it under it, until the push posts that reply.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -1135,9 +1102,6 @@ mod open_shows_draft {
 }
 
 mod post_not_changed {
-    //! A "not changed" reply goes up at the check when Post every reply is on and no push is due, so the thread counts as
-    //! answered and a PR in Fixing with nothing else open leaves it. With the switch off it waits for the card's Post; a
-    //! thread that has a reply of yours on GitHub gets nothing.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1151,7 +1115,6 @@ mod post_not_changed {
     "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 
-    /// Thread t-1 of ann, answered by `last` when there is one.
     fn threads(last: Option<&str>) -> Value {
         let comment = |by: &str, at: &str| {
             json!({"author": {"login": by, "name": by}, "body": "why?", "createdAt": at,
@@ -1178,7 +1141,6 @@ mod post_not_changed {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// A PR in Fixing whose only open thread has a written "not changed" reply, nothing staged.
     fn written(config: &str) -> (World, Remote) {
         let w = World::new(config);
         common::auto_on(&w.s, "orders#167");
@@ -1210,9 +1172,7 @@ mod post_not_changed {
         let (w, remote) = written(CONFIG);
         check(&w, T9);
         assert_eq!(posts(&w), 1, "{:?}", w.s.gh_calls());
-        // GitHub has the reply now: the thread is answered, nothing is open, the PR leaves Fixing
         github(&w, &remote, threads(Some("me")));
-        // The fix session that started at the first check has said its piece and waits
         let idle = prw(
             &w,
             T9,
@@ -1273,8 +1233,6 @@ mod post_not_changed {
 }
 
 mod reply_answered {
-    //! A due reply whose thread GitHub shows as answered by you is dropped, not kept for ever: the next reply of the PR
-    //! posts. `prw` as a program with real git on a temp remote and the fake gh.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -1326,7 +1284,6 @@ mod reply_answered {
         assert_eq!(posted.len(), 1, "{posted:?}");
         assert!(posted[0].contains("thread=t-2"), "{posted:?}");
 
-        // nothing stays due: a later check tries nothing again
         let _ = s.prw(&["check", "--once"]);
         assert_eq!(posts(&s).len(), 1, "{:?}", posts(&s));
         let late = s.prw(&["reply", "orders", "167", "t-1", "--drop"]);
@@ -1336,9 +1293,6 @@ mod reply_answered {
 }
 
 mod reply_drop {
-    //! `prw reply <repo> <pr> <id> --drop` takes back the reply drafted for a teammate's comment: the push posts nothing
-    //! for it and `prw open` no longer shows it. A comment with no draft is told so and nothing changes; a posted reply
-    //! stays.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -1381,7 +1335,6 @@ mod reply_drop {
         assert_eq!(open.matches("Your drafted reply").count(), 1, "{open}");
         assert!(open.contains("Fixed: moved it."), "{open}");
 
-        // no draft on it now: told so, and the other draft stays
         let none = s.prw(&["reply", "orders", "167", "t-1", "--drop"]);
         assert_eq!(
             (none.code, none.err.lines().count()),
@@ -1405,7 +1358,6 @@ mod reply_drop {
         assert_eq!(posted.len(), 1, "{posted:?}");
         assert!(posted[0].contains("thread=t-2"), "{posted:?}");
 
-        // posted: it stays
         let late = s.prw(&["reply", "orders", "167", "t-2", "--drop"]);
         assert_eq!(late.code, 1, "{}", late.out);
         assert!(late.err.contains("posted"), "{}", late.err);
@@ -1413,8 +1365,6 @@ mod reply_drop {
 }
 
 mod reply_in_old_thread {
-    //! A teammate's reply in a thread we answered is shown with who and when, told once, waits for a read before a reply
-    //! is drafted, and lapses an old word; `prw not-mine` takes a comment's id.
     use crate::common;
 
     use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
@@ -1430,7 +1380,6 @@ mod reply_in_old_thread {
         "url": format!("https://github.com/acme/orders/pull/167#c{id}"), "createdAt": at})
     }
 
-    /// Thread `t-1` with the comments `says`, oldest first.
     fn thread(says: Vec<Value>) -> Value {
         json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
         "comments": {"nodes": [says[0].clone()]}, "last": {"nodes": says}})
@@ -1448,7 +1397,6 @@ mod reply_in_old_thread {
             .count()
     }
 
-    /// A start can fail and only be logged; the watcher checks again at each interval, up to three times. So does this.
     fn fix_session_runs_after_checks(w: &World) -> bool {
         (0..3).any(|_| {
             then_check(w, T10);
@@ -1581,9 +1529,6 @@ mod reply_in_old_thread {
 }
 
 mod teammates_closed {
-    //! A teammate's comment you closed here is closed: the card's Mark (Done or Not relevant) and a posted "not changed"
-    //! reply take it out of the card, its count and the PR's state, also for a review's own text that only comments (GitHub
-    //! can neither resolve it nor take a reply under it). `prw` runs as a program with the fake gh.
     use crate::common;
 
     use crate::fix::pr_fix::{prw, T0, T10, T9};
@@ -1595,11 +1540,9 @@ mod teammates_closed {
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "review_level": "full",
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    /// A review's own text as GitHub numbers it (the base64 of `017:PullRequestReview7001`).
     const REVIEW: &str = "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3NzAwMQ==";
     const TEXT: &str = "Please add a test for the empty case before this merges.";
 
-    /// Your PR #167 with ann's review text in state COMMENTED, the only thing that waits.
     fn world() -> World {
         let w = World::new(CONFIG);
         let review = json!({"id": REVIEW, "state": "COMMENTED", "body": TEXT,
@@ -1673,7 +1616,6 @@ mod teammates_closed {
         server.stop();
     }
 
-    /// With Auto-fix on, the checks of a PR in Fixing: nothing is open any more, so it leaves Fixing.
     fn settle_in_fixing(w: &World) {
         common::auto_on(&w.s, "orders#167");
         for now in [T0, T9, T10] {
@@ -1683,7 +1625,6 @@ mod teammates_closed {
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
     }
 
-    /// Your session said "not changed" on the review text with a reply; `posted`: the reply went up (the stored row says so).
     fn not_changed(w: &World, posted: bool) {
         let said = w.s.prw(&[
             "settled",
@@ -1733,9 +1674,6 @@ mod teammates_closed {
 }
 
 mod teammates_comments {
-    //! A teammate's say on your PR that is on no line (a comment in the conversation, a review's own text) shows as a
-    //! comment like a line thread; your reply in the conversation answers only the comment it names; an approving
-    //! review's note your session settled with "not changed" is muted. `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{node, open_prs};
@@ -1869,9 +1807,6 @@ mod teammates_comments {
 }
 
 mod teammates_post {
-    //! The act of a reply to a teammate's comment, on its own: the thread is read again right before the post, and nothing
-    //! goes when a reply of yours is there or a newer comment is; a reply in the conversation names its comment. `prw` runs
-    //! as a program with real git and the fake gh logging every call.
     use crate::common;
 
     use common::ghworld::answer;
@@ -1892,7 +1827,6 @@ mod teammates_post {
         "createdAt": at, "body": body, "author": {"login": by, "__typename": "User"}})
     }
 
-    /// GitHub's world: the thread read again gives these comments, the conversation gives these.
     fn world(s: &Sandbox, line: Vec<Value>, conversation: Vec<Value>) {
         s.world(
             &json!({"answers": [
@@ -1921,7 +1855,6 @@ mod teammates_post {
             .collect()
     }
 
-    /// A reply to `thread` kept, a push of a staged fix to carry it.
     fn pushed(s: &Sandbox, thread: &str, extra: Value) {
         s.config(CONFIG);
         let remote = remote(s);
@@ -2028,9 +1961,6 @@ mod teammates_post {
 }
 
 mod waiting_reply_ends {
-    //! A reply that waits ends when its thread is gone, or resolved, or its PR is merged; one behind a newer teammate
-    //! comment holds only itself; a failure on the network stops the loop. A push note GitHub did not take stays kept and
-    //! the next check posts it. `prw` runs as a program with real git and the fake gh logging every call.
     use crate::common;
 
     use common::ghworld::answer;
@@ -2046,7 +1976,6 @@ mod waiting_reply_ends {
     const THREADS: [&str; 3] = ["t-1", "t-2", "t-3"];
     const POST: &str = "addPullRequestReviewThreadReply";
 
-    /// What the read of `thread` just before its post gives.
     fn read(thread: &str, node: Value) -> Value {
         answer(
             &["api", "graphql"],
@@ -2060,7 +1989,6 @@ mod waiting_reply_ends {
         {"createdAt": OLD, "author": {"login": "ann"}}]}})
     }
 
-    /// The world: the first thread reads as `first`, the other two are quiet; every post is taken unless `post_first`.
     fn world(s: &Sandbox, first: Value, post_first: Option<Value>) {
         let mut answers = vec![
             read("t-1", first),
@@ -2077,7 +2005,6 @@ mod waiting_reply_ends {
         picture(head, json!({"threads": THREADS.map(say)}))
     }
 
-    /// Three replies written for PR 167 and a fix staged and pushed, which makes them due.
     fn pushed(s: &Sandbox) {
         s.config(CONFIG);
         let remote = remote(s);
@@ -2193,7 +2120,6 @@ mod waiting_reply_ends {
         assert_eq!(rows(&s, "t-1") + rows(&s, "t-2") + rows(&s, "t-3"), 3);
     }
 
-    /// PR 167 with a reply written, fixes staged (Auto-push off) with a push note, and an old posted reply.
     fn unsent(s: &Sandbox) -> String {
         s.config(CONFIG);
         let remote = remote(s);
@@ -2247,7 +2173,6 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
         send(&s, vec![picture(&head, json!({"merged": true}))]);
-        // rows an older build left behind
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 1)", []).unwrap();
         db.execute(
@@ -2300,7 +2225,6 @@ mod waiting_reply_ends {
             .count()
     }
 
-    /// A push that lands with a note, GitHub taking the note's comment only after `refused` calls of it.
     fn note_pushed(s: &Sandbox, take_it: bool) -> String {
         s.config(CONFIG);
         let remote = remote(s);
@@ -2403,8 +2327,6 @@ mod waiting_reply_ends {
 }
 
 mod waiting_word {
-    //! `prw waiting <repo> <pr>` lists what a PR still has to post or push, one line each, and writes nothing; `prw
-    //! post-replies` says why it posted nothing. `prw` runs as a program with real git and the fake gh.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};

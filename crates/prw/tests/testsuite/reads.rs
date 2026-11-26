@@ -1,6 +1,4 @@
 mod read_pr_head {
-    //! `prw read pr` for a review: a file that exists only on the PR's head is read at that head (PR Watch fetches it), and
-    //! a diff longer than a page says where it was cut and how to read the rest.
     use crate::common;
 
     use common::chatworld::{jira_with_create, story};
@@ -41,7 +39,6 @@ mod read_pr_head {
         let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
-        // GitHub keeps every PR's head at refs/pull/<n>/head, merged or not; b.txt is on the PR only
         git(
             &w.s,
             &remote.teammate,
@@ -59,7 +56,6 @@ mod read_pr_head {
         .to_string(),
     );
 
-        // main has no b.txt; the PR's head has it
         let on_main = w.s.prw(&["read", "code", "orders", "show", "b.txt"]);
         assert_ne!(on_main.code, 0, "{}", on_main.out);
         let file = w.s.prw(&["read", "pr", "orders", "190", "file", "b.txt"]);
@@ -76,7 +72,6 @@ mod read_pr_head {
             2
         );
 
-        // the PR read says how much was cut and the word for the rest
         let pr = w.s.prw(&["read", "pr", "orders", "190"]);
         assert_eq!(pr.code, 0, "{}", pr.err);
         assert!(
@@ -87,7 +82,6 @@ mod read_pr_head {
             "{}",
             pr.out
         );
-        // the next page goes on from line 401 to the end and says it is the end
         let second = w.s.prw(&["read", "pr", "orders", "190", "diff", "401"]);
         assert_eq!(second.code, 0, "{}", second.err);
         assert!(second.out.starts_with("+line 401\n"), "{}", second.out);
@@ -97,7 +91,6 @@ mod read_pr_head {
             "{}",
             second.out
         );
-        // a start past the end or not a number is refused
         assert_eq!(
             w.s.prw(&["read", "pr", "orders", "190", "diff", "801"])
                 .code,
@@ -149,9 +142,6 @@ mod read_pr_head {
 }
 
 mod read_repo_name {
-    //! A session reads the full name of every watched repo, in the form `gh -R` takes: the first line of `prw read log`
-    //! and of `prw read code`. A review of one repo guessed another's name and read the wrong repo (2026-11-11). The
-    //! guard's refusal of a `gh` read names that word to the kinds that hold it.
     use crate::common;
 
     use common::gitworld::remote;
@@ -160,7 +150,6 @@ mod read_repo_name {
     use serde_json::json;
     use testkit::Sandbox;
 
-    /// A sandbox watching orders and ledger on `host`; both clone from the one temp remote.
     fn watching(host: &str) -> Sandbox {
         let s = Sandbox::new(PRW);
         let repos = json!([{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/ledger", "name": "ledger"}]);
@@ -217,7 +206,6 @@ mod read_repo_name {
         );
     }
 
-    /// Passed before the fix too: `read` already refused an unlisted repo with the watched names.
     #[test]
     fn a_repo_settings_do_not_list_is_a_usage_error_naming_the_watched_repos() {
         let s = watching("github.com");
@@ -256,9 +244,6 @@ mod read_repo_name {
 }
 
 mod read_usage {
-    //! `prw read` with wrong arguments answers a usage line of the reads the calling session's kind may run: a review
-    //! session never sees `list`, a read only a chat may run (the guard refused it: "prw read takes refs, code, pr, prs,
-    //! log, job"). `prw` runs as a program; the session is a row of the database.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -266,9 +251,7 @@ mod read_usage {
     use common::PRW;
     use testkit::Sandbox;
 
-    /// The usage line `prw read pr` (a wrong call) answers the session `id` of `kind`.
     fn usage(s: &Sandbox, id: &str, kind: &str) -> String {
-        // the first command makes the database
         let run = s.prw(&["state", "list", "pr", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
@@ -325,7 +308,6 @@ mod read_usage {
             "{line}"
         );
         assert!(!line.contains("refs ..."), "{line}");
-        // every refs call names its refs word: `ls`, `show`, `grep`, `diff`, `permalink` alone are no reads
         for call in [
             "refs ls ",
             "refs show ",
@@ -343,8 +325,6 @@ mod read_usage {
 }
 
 mod read_job {
-    //! `prw read job <repo> <job-id> <file>` saves a CI job's log to the named file and prints its path and line count, so
-    //! a review reads a log too big to print in parts.
     use crate::common;
 
     use common::chatworld::{jira_with_create, story};
@@ -383,7 +363,6 @@ mod read_job {
 }
 
 mod libfile_pom {
-    //! `prw libfile` reads and greps a `.pom` in Maven's cache; the other plain files there stay refused.
     use crate::common::PRW;
     use testkit::Sandbox;
 

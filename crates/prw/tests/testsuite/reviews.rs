@@ -1,9 +1,4 @@
-//! The reviews of prw: passes on others' PRs, the private review of your own PR, the threads of your PR, the review
-//! fields on the cards, and review news. Settled by running prw with the fake gh and the fake claude.
-
 mod cards {
-    //! Parity check, part 2, the reviews group, part d: what the page reads of the review fields on the cards (Part D of
-    //! dev/specs/rust-parity.md): `prw serve` is run and the status field is read; the test shows what the field holds.
     use crate::common;
     use crate::common::fixworld::{at, my_card, told, B};
     use crate::common::privateworld as private;
@@ -162,7 +157,6 @@ mod cards {
             paused.is_string(),
             "the pass is paused by the drop: {paused}"
         );
-        // GitHub answers again: the next check lets it go on first, in its own session.
         github(&w);
         check(&w, T1_5);
         let goes_on = card(&status(&server), 201)["background"].clone();
@@ -203,8 +197,6 @@ mod cards {
     }
 }
 mod news {
-    //! Review news, end to end (dev/specs/rust-parity.md): what others say or do after your pass began is news once. A pass
-    //! that read the PR is for the next word only; the pass for news is not refused as a duplicate of the head.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -220,7 +212,6 @@ mod news {
         session_id(Kind::Review, "", "orders", "201")
     }
 
-    /// GitHub's world: PR 201 of ann, as `extra` changes it, and what a pass on it reads and posts.
     fn world(w: &World, extra: Value) {
         let prs = [(201, node(201, "ann", "Fix a thing", extra))];
         let mut answers = vec![
@@ -239,7 +230,6 @@ mod news {
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    /// The state of PR 201 in prw's table.
     fn state(w: &World) -> String {
         let list = w.s.prw(&["state", "list", "pr", "--json"]).json();
         let row = list["states"]
@@ -272,7 +262,6 @@ mod news {
         )
     }
 
-    /// The pass on 201 as its session runs it: start, then end at the head with a comment verdict.
     fn run_pass(w: &World, now: &str) {
         start_pass(w, now);
         end_pass(w, now);
@@ -315,7 +304,6 @@ mod news {
         std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
     }
 
-    /// `n` comments of ann, one minute apart from 10:01.
     fn many(n: usize) -> Value {
         let nodes: Vec<Value> = (0..n)
             .map(|i| json!({"id": format!("c{i}"), "url": format!("https://github.com/acme/orders/pull/201#c{i}"),
@@ -325,7 +313,6 @@ mod news {
         json!({"comments": {"nodes": nodes}})
     }
 
-    /// A thread `by` opened and resolved, as GitHub lists it.
     fn resolved_thread(by: &str) -> Value {
         json!({"reviewThreads": {"nodes": [{"id": "t1", "isResolved": true, "resolvedBy": {"login": by},
             "isOutdated": false, "path": "src/a.rs", "line": 4,
@@ -352,7 +339,6 @@ mod news {
         assert_eq!(state(&w), "waits_for_github", "once per resolved thread");
     }
 
-    /// Guard: an approval with no text is no news.
     #[test]
     fn a_bare_approval_after_the_pass_queues_nothing() {
         let w = World::new(CONFIG);
@@ -368,7 +354,6 @@ mod news {
         assert_eq!(state(&w), "waits_for_github");
     }
 
-    /// A first pass that read the PR, then ann's words: the next check queues a pass for them.
     fn news_queued(w: &World, words: Value) {
         world(w, json!({}));
         check(w, T1);
@@ -391,7 +376,6 @@ mod news {
             "the head is reviewed, nothing came since"
         );
 
-        // ann answers at 10:03: news for the next pass
         world(&w, said("2026-11-02T10:03:00Z"));
         check(&w, T1_5);
         assert_eq!(state(&w), "in_review", "a pass for what came since");
@@ -400,10 +384,8 @@ mod news {
             words.contains("It is for what came since your review of h201: ann"),
             "{words}"
         );
-        // it takes the head its earlier pass reviewed, without --full
         run_pass(&w, T1_5);
 
-        // the same word is not news again: it came before this pass began (10:05)
         check(&w, T1_10);
         assert_eq!(state(&w), "waits_for_github", "once per news line");
     }
@@ -414,7 +396,6 @@ mod news {
         world(&w, json!({}));
         check(&w, T1);
         start_pass(&w, T1);
-        // ann answers at 10:03, while the pass runs; the pass ends at 10:05 without having read it
         world(&w, said("2026-11-02T10:03:00Z"));
         end_pass(&w, T1_5);
         check(&w, T1_10);
@@ -460,12 +441,10 @@ mod news {
         );
     }
 
-    /// PR 201 of ann at the remote's `head`, a branch of the temp remote.
     fn world_at(w: &World, head: &str) {
         world_at_with(w, head, "MERGEABLE");
     }
 
-    /// `world_at`, with GitHub's `mergeable` answer for the PR.
     fn world_at_with(w: &World, head: &str, mergeable: &str) {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "mergeable": mergeable});
         let prs = [(201, node(201, "ann", "Fix a thing", fields))];
@@ -490,8 +469,6 @@ mod news {
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    /// A pass read the PR at its first head; a teammate then rebased the branch (b.txt amended when `amend`); the second
-    /// pass's start words.
     fn after_a_rebase(amend: Option<&str>) -> String {
         let w = World::new(CONFIG);
         let r = remote(&w.s);
@@ -507,8 +484,6 @@ mod news {
         start_pass(&w, T1_5)
     }
 
-    /// Guard (green before its commit): a pass ended on the old head, which then conflicted with main; the teammate's
-    /// rebase clears the conflict and pushes a new head: a pass queues for it.
     #[test]
     fn a_rebase_that_clears_a_conflict_starts_a_pass() {
         let w = World::new(CONFIG);
@@ -552,9 +527,6 @@ mod news {
     }
 }
 mod passes {
-    //! Parity check, part 2 (dev/specs/rust-parity.md): the unsure lines of the reviews group, settled by running prw. This
-    //! file: the review passes of other people's PRs (queue, holds, news, limits, tools). One small test per behaviour of
-    //! the old app; a test that fails is ignored and names the item that un-ignores it.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -576,7 +548,6 @@ mod passes {
         ));
         check(&w, T1);
         assert!(running(&w).is_empty(), "Automatic review is off");
-        // the switch goes on: the same PR, with no new event, is taken at the next check
         w.s.config(CONFIG);
         check(&w, T1_5);
         assert_eq!(
@@ -618,7 +589,6 @@ mod passes {
         reviewed_pr(&w, json!({}));
         check(&w, T1);
         assert!(running(&w).is_empty(), "no pass for a reviewed head");
-        // as the old app reads it: no pass of its own ended here (it keeps a mark per PR), so the PR is still new to it
         assert_eq!(
             turn_of_205(&w),
             "me",
@@ -676,7 +646,6 @@ mod passes {
         );
     }
 
-    /// The permission rules a review session is started with (its `--settings`).
     fn allowed(w: &World) -> Vec<String> {
         let args = w.launched("rev")["args"].clone();
         let settings = common::flag(args.as_array().unwrap(), "--settings");
@@ -722,7 +691,6 @@ mod passes {
         github(&w);
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
-        // the session's screen shows Claude Code's own answer
         w.s.prw(&[
             "send",
             session_id(Kind::Review, "", "orders", "201"),
@@ -743,9 +711,6 @@ mod passes {
     }
 }
 mod private {
-    //! Parity check, part 2, the reviews group, part b: the private review of your own PR (what its session writes and is
-    //! told, when it goes out of date, who hears its report). `prw` runs as a program with real git on a temp remote, the
-    //! fake gh and the fake claude.
     use crate::common;
 
     use common::gitworld::TITLE;
@@ -907,8 +872,6 @@ mod private {
     }
 }
 mod threads {
-    //! Parity check, part 2, the reviews group, part c: the threads of your PR (who is told, who answers, the rounds of a
-    //! debate), sessions and the network. `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
 
     use common::fixworld::*;
@@ -1054,9 +1017,6 @@ mod threads {
 }
 
 mod reviews_background_off {
-    //! With `auto_review.background` off no review session starts by itself, as the old app did, end to end: `prw` runs as a
-    //! program with the fake gh and the fake claude. The check queues the passes and starts none; a press on Review now
-    //! still starts one.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1101,8 +1061,6 @@ mod reviews_background_off {
 }
 
 mod reviews_ended_head_reviewed {
-    //! A head whose pass already ended counts as reviewed, end to end: `prw` run as a program with the fake gh. A pass
-    //! that posted nothing leaves another's PR in Waits for GitHub over every later check; a new head is read again.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1177,7 +1135,6 @@ mod reviews_ended_head_reviewed {
             "no state change: {after}"
         );
 
-        // a new head is read again
         open_prs(
             &w.s,
             &[(
@@ -1215,7 +1172,6 @@ mod reviews_ended_head_reviewed {
         );
         assert_ne!(end.code, 0, "{}", end.out);
         assert!(end.err.contains("read h201, not hpushed"), "{}", end.err);
-        // the head it read still ends the pass
         as_session(
             &w,
             &["review", "limit", "orders", "201", "checked nothing more"],
@@ -1238,9 +1194,6 @@ mod reviews_ended_head_reviewed {
 }
 
 mod reviews_first_look {
-    //! A repo's first look starts no review, end to end: `prw check --once` runs as a program with the fake gh and the fake
-    //! claude. A repo added with open PRs of others starts and queues no pass; each card says "from the next push (repo
-    //! just added)"; a push to one of them (a new head) is read by the rules as ever, and the others keep waiting.
     use crate::common;
 
     use common::ghworld::{answer, node, world_for};
@@ -1248,7 +1201,6 @@ mod reviews_first_look {
     use common::World;
     use serde_json::{json, Value};
 
-    /// GitHub's world: PRs 201 and 202 of others; `head` is 201's.
     fn github(w: &World, head: &str) {
         let pr =
             |number: u32, by: &str, extra: Value| (number, node(number, by, "Fix a thing", extra));
@@ -1289,7 +1241,6 @@ mod reviews_first_look {
         w.s.first_look();
         github(&w, "h201");
 
-        // the first check: no session, nothing in line, and the cards say why
         check(&w, T1);
         assert_eq!(reviews(&w), 0);
         for key in ["orders#201", "orders#202"] {
@@ -1298,11 +1249,9 @@ mod reviews_first_look {
             assert_eq!(card["notStarted"], "from the next push (repo just added)");
         }
 
-        // nothing new on the second check: still waiting
         check(&w, T1_5);
         assert_eq!(reviews(&w), 0);
 
-        // a push to 201: it follows the rules now; 202 still waits
         github(&w, "h201b");
         check(&w, "2026-11-02T10:10:00Z");
         assert_eq!(reviews(&w), 1);
@@ -1315,9 +1264,6 @@ mod reviews_first_look {
 }
 
 mod reviews_fold_old {
-    //! A new review pass folds our older reviews on the PR away as outdated, right after its own lock is up: the earlier
-    //! locks and our earlier change requests that carry the AI footer and are dismissed or no longer counted. The new lock,
-    //! approvals, finding reviews, a review with no footer and a person's review stay. `prw` runs with the fake gh.
     use crate::common;
 
     use common::ghworld::answer;
@@ -1341,7 +1287,6 @@ mod reviews_fold_old {
         "isMinimized": hidden, "author": {"login": by}})
     }
 
-    /// A world where the new lock goes up (as 9001) when `lock` says so, and GitHub lists `reviews`.
     fn world(lock: bool, reviews: Vec<Value>) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
@@ -1424,7 +1369,6 @@ mod reviews_fold_old {
             ],
         );
         start(&s);
-        // 101 has no footer, 102 is a person's, 103 is folded already, 9001 is the new lock
         assert_eq!(hidden(&s), ["PRR_100"]);
     }
 
@@ -1437,9 +1381,6 @@ mod reviews_fold_old {
 }
 
 mod reviews_hung_pass {
-    //! A pass that hangs ends by itself, end to end: `prw` run as a program with the fake gh and the fake claude. A pass
-    //! whose session went idle, or that ran past `auto_review.session_minutes`, ends and frees its worker. The first stop at
-    //! the time limit tries the pass once more; a second one, or a Stop you press, does not.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1486,16 +1427,12 @@ mod reviews_hung_pass {
             "the session is idle: {}",
             w.state_of(the_id())
         );
-        // the watch told it and looked: it is left to the pass's own end
         watch_looked(&w, the_id());
         check(&w, MIN_5);
         assert_eq!(pass_state(&w), "ended");
-        // the next PR in line has the worker
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
     }
 
-    /// The watch alone says what an idle session with work open becomes (`prw serve`'s watch, not a timer): until it
-    /// told and looked, its pass is not ended idle, however long the session sits.
     #[test]
     fn a_running_pass_whose_idle_session_may_still_hear_is_not_ended() {
         let w = World::new(&config());
@@ -1529,28 +1466,24 @@ mod reviews_hung_pass {
         check(&w, T1);
         assert_eq!(pass_state(&w), "running");
         check(&w, MIN_31);
-        // the first stop at the limit: tried once more, but last in line; 202 has the worker
         assert_eq!(pass_state(&w), "queued", "tried once more");
         let server = serve(&w, MIN_31);
         let queued = card(&status(&server), 201)["queued"].clone();
         server.stop();
         assert_eq!(queued["retried"], true, "{queued}");
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
-        // 202 and 204 are done with: the retry gets its turn
         for number in ["202", "204"] {
             let stop = prw(&w, MIN_31, &["review-stop", "orders", number]);
             assert_eq!(stop.code, 0, "{}", stop.err);
         }
         check(&w, MIN_31);
         assert_eq!(pass_state(&w), "running", "the retry runs");
-        // the second stop at the limit: ended, no third try
         check(&w, MIN_62);
         assert_eq!(pass_state(&w), "ended");
         check(&w, "2026-11-02T11:10:00Z");
         assert_eq!(pass_state(&w), "ended", "no automatic third try");
     }
 
-    /// A running pass has one number: Health's Late line and the end both come at `auto_review.session_minutes`.
     #[test]
     fn a_running_pass_is_late_and_ended_at_the_settings_minutes() {
         let twenty = config().replace(
@@ -1560,7 +1493,6 @@ mod reviews_hung_pass {
         let w = World::new(&twenty);
         github(&w);
         check(&w, T1);
-        // wait for the session to leave Starting, or End::reap closes it after 10 minutes at 10:19
         prompted(&w, the_id());
         let late = |now: &str| {
             let found = prw(&w, now, &["health", "--json"]).json();
@@ -1608,10 +1540,6 @@ mod reviews_hung_pass {
 }
 
 mod reviews_idle_holds {
-    //! An idle session of another kind whose job has ended no longer holds a PR from its review: the review closes it, as
-    //! it does an older review, and starts. A working one, one that waits for an approval, one that waits for an answer
-    //! and one with a terminal open still hold it, and the queued card names the holder and when it was last heard.
-    //! `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1736,12 +1664,10 @@ mod reviews_idle_holds {
         assert_eq!(held["state"], "working");
         assert_eq!(held["at"], T1, "when it was last heard");
 
-        // a hold is no fault: queued past 10 minutes, the pass makes no record in Errors
         check(&w, "2026-11-02T10:16:00Z");
         let errors = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
         assert!(!errors.contains("review-start:"), "{errors}");
 
-        // it stops: the next check closes it and starts the review, and the card's line is gone
         *w.now.borrow_mut() = T1_17.into();
         assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
         check(&w, T1_17);
@@ -1759,7 +1685,6 @@ mod reviews_idle_holds {
         assert!(!review_live(&w));
         assert_eq!(queued(&w, T1_5)["blockedBy"]["state"], "waits_for_approval");
 
-        // idle, but it said it waits for the maintainer
         assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
         *w.now.borrow_mut() = T1_5.into();
         let said = w.run(
@@ -1788,10 +1713,6 @@ mod reviews_idle_holds {
 }
 
 mod reviews_lock_note {
-    //! The review's note on the PR, end to end: `prw` runs as a program with the fake gh. The lock says its result in
-    //! words, the time in UTC and the reader's own zone, the stepper, what the review checked and the open list of the six
-    //! steps, while it runs and once it ended. The finished note is compared with `shapes/review_note_2026_10_29.md`
-    //! (DECISIONS: the review lock shows its six steps as rows).
     use crate::common;
 
     use common::ghworld::{answer, no_threads};
@@ -1823,7 +1744,6 @@ mod reviews_lock_note {
         s
     }
 
-    /// A `prw review` word of session `s1`, at 2026-10-29 15:09 UTC in a zone two hours ahead.
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
         let env = [
             ("PR_WATCH_BACKGROUND", "s1"),
@@ -1840,7 +1760,6 @@ mod reviews_lock_note {
         run.out.trim().to_string()
     }
 
-    /// The last body written to the lock (review 9001) and the body of the first call that created it.
     fn bodies(s: &Sandbox) -> Vec<String> {
         s.gh_calls()
             .iter()
@@ -2216,7 +2135,6 @@ mod reviews_lock_note {
 
     const GREEN: &str = "#2da44e";
 
-    /// A pass at step 3 whose lock body is the last one written after `end` ran.
     fn ended_early(end: &[&str]) -> String {
         let s = sandbox();
         ok(&prw(&s, &["start-pass", "orders", "301"]));
@@ -2262,8 +2180,6 @@ mod reviews_lock_note {
 }
 
 mod reviews_one_row {
-    //! A PR has one row: rows under a repo's old long name (`acme/orders#202`) end at the next check, so one PR is never
-    //! reviewed twice. `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
 
     use common::reviewsworld::{check, github, CONFIG, T1, T1_10, T1_5};
@@ -2277,7 +2193,6 @@ mod reviews_one_row {
         Connection::open(w.s.state().join("pr-watch.db")).unwrap()
     }
 
-    /// The old name's row: a copy of the short one's state and picture, its queued pass, a mark.
     fn seed_old_row(w: &World) {
         let db = db(w);
         db.execute("INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job) SELECT tbl, ?2, state, version, since, \"by\", why, owner_job FROM states WHERE tbl = 'pr' AND key = ?1", [SHORT, OLD]).unwrap();
@@ -2330,7 +2245,6 @@ mod reviews_one_row {
             ),
             0
         );
-        // its mark went to the short row, which had none
         assert_eq!(
             count(
                 &w,
@@ -2386,16 +2300,6 @@ mod reviews_one_row {
 }
 
 mod reviews_out_of_date {
-    //! Reviews in prw: the private review of your own PR goes out of date as before. `prw` runs as a program with real git
-    //! on a temp bare remote, the fake gh, the fake claude and a fake Jira. Two scenarios: (1) the review's session reads
-    //! the ticket; a check that finds it unchanged marks nothing; once the ticket is edited in Jira the next check says
-    //! "ORD-5 edited" on the card and the head is not reviewed any more; the recheck is told what changed and, when it
-    //! ends, the mark is gone; (2) the review's session reads a file in a reference repo; when that file changes on the
-    //! reference repo, the next check says "architecture changed" on the card and un-reviews the head; the recheck is told
-    //! the `prw read refs diff` command and, when it ends, the mark is gone; (3) the title or the description alone is
-    //! edited at the head that was reviewed: the card says "title or description edited" and the next pass is a short pass
-    //! on the text, which keeps the code's findings and refuses a finding with a file; (4) with the private review of your
-    //! PRs on, an edit of the text or the ticket on a PR already reviewed starts its pass at the next check.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2425,7 +2329,6 @@ mod reviews_out_of_date {
         .to_string()
     }
 
-    /// A Jira whose ticket ORD-5 is called `summary` and has `comments` comments.
     fn jira(summary: &str, comments: u32) -> FakeJira {
         let one = |n: u32| json!({"id": format!("c{n}"), "updated": "2026-11-02T09:00:00.000+0000", "body": "hello"});
         let list: Vec<Value> = (0..comments).map(one).collect();
@@ -2445,7 +2348,6 @@ mod reviews_out_of_date {
         github_text(w, head, (TITLE, ""));
     }
 
-    /// The same PR with `title` and `body` as its text.
     fn github_text(w: &World, head: &str, (title, body): (&str, &str)) {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "body": body});
         w.s.world(
@@ -2491,13 +2393,10 @@ mod reviews_out_of_date {
         found
     }
 
-    /// Review now, the session's start and its end with no findings; returns the start's words.
     fn review(w: &World, head: &str, now: &'static str) -> String {
         review_with(w, head, now, &json!([]), None)
     }
 
-    /// Review now and the session's start; its end writes `findings`. With `refused` the end is run once with those
-    /// findings first and must refuse them, naming that word; returns the start's words.
     fn review_with(
         w: &World,
         head: &str,
@@ -2557,7 +2456,6 @@ mod reviews_out_of_date {
         let before = jira("Add the thing", 0);
         w.s.config(&config(&before.url));
 
-        // the review reads the ticket; a check that finds it as it was marks nothing
         check(&w, T0);
         let first = review(&w, &remote.head, T1);
         assert!(!first.contains("changed since"), "{first}");
@@ -2567,7 +2465,6 @@ mod reviews_out_of_date {
         assert_eq!(card_now["current"], true);
         assert_eq!(state(&w), "waits_for_github");
 
-        // a new comment of PR Watch's own kind is not a change; an edit of the title is
         let after = jira("Add the thing, with a flag", 0);
         w.s.config(&config(&after.url));
         check(&w, T3);
@@ -2578,7 +2475,6 @@ mod reviews_out_of_date {
             "the head is not reviewed any more"
         );
         check(&w, T4);
-        // Private review is off: nothing starts by itself, the PR waits for Review now
         assert_eq!(state(&w), "waits_for_github");
         assert_eq!(
             card(&w, T4)["changedSince"],
@@ -2586,7 +2482,6 @@ mod reviews_out_of_date {
             "one mark, kept until the recheck"
         );
 
-        // the recheck is told what changed, takes a new print and drops the mark
         let again = review(&w, &remote.head, T5);
         assert!(
             again.contains("ticket: changed since the last review (ORD-5 edited)"),
@@ -2615,7 +2510,6 @@ mod reviews_out_of_date {
         let first = review_with(&w, &remote.head, T1, &json!([finding]), None);
         assert!(first.contains("the first private review"), "{first}");
 
-        // the ticket is edited: the mark takes the reviewed head away
         let after = jira("Add the thing, with a flag", 0);
         w.s.config(&config(&after.url));
         check(&w, T3);
@@ -2753,10 +2647,7 @@ mod reviews_out_of_date {
         });
     }
 
-    /// The scenario both kinds of reference folder share: the review reads `docs/adr.md` of `name`, a change to another
-    /// file marks nothing, `change` of `docs/adr.md` marks the review out of date and the short pass names only that file.
     fn goes_out_of_date(w: &World, remote_head: &str, name: &str, change: &dyn Fn(&str, &str)) {
-        // the review syncs and reads docs/adr.md, and leaves one finding
         check(w, T0);
         let (args, log) = (w.log("ood-args"), w.log("ood"));
         let mut env = tag_env(&args, &log).to_vec();
@@ -2798,7 +2689,6 @@ mod reviews_out_of_date {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
-        // an unchanged repo or a change to another file marks nothing
         check(w, T2);
         assert_eq!(card(w, T2)["changedSince"], Value::Null);
         change("docs/other.md", "Other changed\n");
@@ -2807,7 +2697,6 @@ mod reviews_out_of_date {
         assert_eq!(card(w, T2)["current"], true);
         assert_eq!(state(w), "waits_for_github");
 
-        // a change to docs/adr.md marks the review out of date
         change("docs/adr.md", "Status: accepted\n");
         check(w, T3);
         let card_now = card(w, T3);
@@ -2818,7 +2707,6 @@ mod reviews_out_of_date {
         );
         assert_eq!(card_now["current"], false);
         check(w, T4);
-        // Private review is off: nothing starts by itself, the PR waits for Review now
         assert_eq!(state(w), "waits_for_github");
         assert_eq!(
             card(w, T4)["changedSince"],
@@ -2826,7 +2714,6 @@ mod reviews_out_of_date {
             "one mark, kept until the short pass"
         );
 
-        // the short pass checks only the changed file and drops the mark
         let again = review(w, remote_head, T5);
         assert!(
             again.contains(&format!(
@@ -2881,7 +2768,6 @@ mod reviews_out_of_date {
             (TITLE, "Adds the thing. Tests: none yet."),
         );
 
-        // the first review reads the code and leaves one finding about it and one about the description
         check(&w, T0);
         let code = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
         let text = json!({"where": "description", "title": "Claims tests", "problem": "p", "fix": "f", "severity": "minor"});
@@ -2891,7 +2777,6 @@ mod reviews_out_of_date {
         assert_eq!(card(&w, T2)["changedSince"], Value::Null);
         assert_eq!(card(&w, T2)["current"], true);
 
-        // the same text read again marks nothing; the description edited does, and the head is no longer reviewed
         github_text(
             &w,
             &remote.head,
@@ -2911,7 +2796,6 @@ mod reviews_out_of_date {
             "one mark, kept"
         );
 
-        // the short pass prints the new text and the code's finding for reference, and refuses a finding with a file
         let fixed = json!({"where": "description", "title": "Tests named", "problem": "p", "fix": "f", "severity": "minor"});
         let again = review_with(
             &w,
@@ -2947,12 +2831,10 @@ mod reviews_out_of_date {
             "the text finding the edit fixed is gone: {kept:?}"
         );
 
-        // the new text is the print: the next check marks nothing
         check(&w, T5);
         assert_eq!(card(&w, T5)["changedSince"], Value::Null);
     }
 
-    /// The world of `config`, with the private review of your PRs on: a pass starts by itself.
     fn config_mine(site: &str) -> String {
         json!({"me": "me", "check_interval": 0, "jira_site": site,
         "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -2960,7 +2842,6 @@ mod reviews_out_of_date {
     .to_string()
     }
 
-    /// The pass that starts by itself reviews the head and finds nothing; its session quits and the PR waits for GitHub.
     fn reviewed_by_itself(w: &World, head: &str) {
         check(w, T0);
         check(w, T1);
@@ -2988,8 +2869,6 @@ mod reviews_out_of_date {
         assert!(w.sessions().is_empty(), "the head is reviewed: no pass");
     }
 
-    /// A PR of yours at Waits for GitHub, its head already reviewed: an edit of the description queues the short pass on
-    /// the text at the next check, though the head did not move.
     #[test]
     fn a_text_edit_on_a_reviewed_pr_of_yours_gets_a_pass_at_the_next_check() {
         let w = World::new(&config_mine("http://unused.test"));
@@ -3018,8 +2897,6 @@ mod reviews_out_of_date {
         );
     }
 
-    /// The same for an edit of the ticket in Jira: the next check starts the pass. Refs are left out: a reference repo
-    /// needs a world of its own, and the mark is read in the same line of `discover` as the ticket's.
     #[test]
     fn a_ticket_edit_on_a_reviewed_pr_of_yours_gets_a_pass_at_the_next_check() {
         let w = World::new(&config_mine("http://unused.test"));
@@ -3043,9 +2920,6 @@ mod reviews_out_of_date {
 }
 
 mod reviews_pass_moves_pr {
-    //! A review that ended moves its PR on, end to end: `prw` run as a program with the fake gh and the fake claude. A pass
-    //! for a teammate's PR ends done with its comments posted: the PR leaves In review (its review job is over) and is
-    //! not parked there.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3124,10 +2998,6 @@ mod reviews_pass_moves_pr {
 }
 
 mod reviews_paused_stays {
-    //! A review you paused keeps its session, end to end: `prw` runs as a program with the fake gh and the fake claude,
-    //! the clock is `PRW_NOW`. Its session is idle with no terminal on it, far past `stay_open_minutes`: it is still
-    //! live, the pass is Paused, and Resume types "continue" into it. A paused pass whose host died is dropped at the
-    //! next check. (A pass that ended closes its idle session at that time: `reviews_private_closes.rs`.)
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3139,7 +3009,6 @@ mod reviews_paused_stays {
     fn review_id() -> &'static str {
         session_id(Kind::Review, "", "orders", "201")
     }
-    /// 45 minutes after the pause, past the 30 of `stay_open_minutes`, and five hours after it.
     const T1_45: &str = "2026-11-02T10:45:00Z";
     const T1_300: &str = "2026-11-02T15:00:00Z";
 
@@ -3161,8 +3030,6 @@ mod reviews_paused_stays {
         .unwrap()
     }
 
-    /// A world with workers to spare, the pass of PR 201 paused at T1 and its session idle, as Claude's hook says a
-    /// minute after the Esc.
     fn paused() -> World {
         let w = World::new(
             &CONFIG
@@ -3267,8 +3134,6 @@ mod reviews_paused_stays {
 }
 
 mod reviews_plan_limit {
-    //! The Claude plan's limit, end to end: `prw` run as a program with the fake gh and the fake claude. A pass that met it
-    //! says so once in Errors, holds every start (also Review now) until the reset and goes on after it.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3279,7 +3144,6 @@ mod reviews_plan_limit {
     const LIMIT: &str = "You've hit your session limit · resets 9pm (Europe/Chisinau)";
     const AFTER_RESET: &str = "2026-11-02T21:30:00Z";
 
-    /// The Errors lines of the plan's limit, as `prw errors --all --json` lists them.
     fn lines(w: &World) -> Vec<serde_json::Value> {
         w.s.prw(&["errors", "--all", "--json"]).json()["errors"]
             .as_array()
@@ -3305,18 +3169,15 @@ mod reviews_plan_limit {
             "201"
         )) == "ended"));
 
-        // the next check reads the same answer nowhere: one line, not two
         check(&w, T1_5);
         let said = lines(&w);
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(said[0]["recoveredAt"].is_null(), "{said:?}");
 
-        // Review now waits for the reset too
         let asked = prw(&w, T1_5, &["review-now", "orders", "201"]);
         assert_eq!(asked.code, 0, "{}", asked.err);
         assert!(asked.out.contains("held by plan"), "{}", asked.out);
 
-        // at the reset the hold goes and the line is marked recovered
         check(&w, AFTER_RESET);
         assert!(!lines(&w)[0]["recoveredAt"].is_null(), "{:?}", lines(&w));
     }
@@ -3340,7 +3201,6 @@ mod reviews_plan_limit {
             "201"
         )) == "ended"));
 
-        // no plan line in Errors, and Review now is not held by the plan
         check(&w, T1_5);
         assert!(lines(&w).is_empty(), "{:?}", lines(&w));
         let asked = prw(&w, T1_5, &["review-now", "orders", "201"]);
@@ -3349,12 +3209,6 @@ mod reviews_plan_limit {
 }
 
 mod reviews_private {
-    //! Reviews in prw, part 3 end to end: the private review of your own PR. `prw` runs as a program with real git on a
-    //! temp bare remote, the fake gh and the fake claude. One scenario: with Private review off only Review now starts a
-    //! review of your PR, its session reads the earlier findings and writes its own, which show on the card and are kept
-    //! as items; your marks move them; the staged fixes of the fix session are read before the push (a "fixes staged"
-    //! word handed after its push asks the review nothing); with Private review on a new head starts one by itself; and
-    //! the fake gh sees no write at all.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3381,7 +3235,6 @@ mod reviews_private {
     const F1: &str = "orders-167-f1";
     const F2: &str = "orders-167-f2";
 
-    /// GitHub's world: your PR 167 at `head`; nothing else, and nothing posted.
     fn github(w: &World, head: &str) {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
@@ -3401,7 +3254,6 @@ mod reviews_private {
         w.run(&env, "", words)
     }
 
-    /// A word of the review session, as its Claude runs it.
     fn session(w: &World, words: &[&str]) -> Run {
         w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
     }
@@ -3468,7 +3320,6 @@ mod reviews_private {
         Server::start(&w.s, &env)
     }
 
-    /// The writes the fake gh saw: a POST, a body, a delete or a GraphQL mutation.
     fn writes(w: &World) -> Vec<String> {
         w.s.gh_calls()
             .iter()
@@ -3482,7 +3333,6 @@ mod reviews_private {
             .collect()
     }
 
-    /// The findings file the session's start named.
     fn file_of(start: &Run) -> String {
         let line = start
             .out
@@ -3498,7 +3348,6 @@ mod reviews_private {
         std::fs::write(file, text.to_string()).unwrap();
     }
 
-    /// The session ends by itself once its review is done; its record is ended before the next check.
     fn session_ends(w: &World) {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
@@ -3534,7 +3383,6 @@ mod reviews_private {
     fn a_review_the_watch_cannot_ask_for_sends_the_pr_to_your_call_with_the_reason() {
         let w = World::new(&CONFIG.replace("\"on\": true,", "\"on\": true, \"max_lines\": 5,"));
         let remote = remote(&w.s);
-        // a teammate's open comment keeps the PR in Fixing, where no fix session runs
         let comment = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
             "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": "why?",
             "url": "https://github.com/acme/orders/pull/167#t-1", "createdAt": "2026-11-02T09:00:00Z"}]}});
@@ -3568,13 +3416,11 @@ mod reviews_private {
         let remote = remote(&w.s);
         github(&w, &remote.head);
 
-        // Private review off: your PR waits In review and no session starts by itself
         check(&w, T0);
         check(&w, T1);
         assert_eq!(state(&w), "in_review");
         assert!(w.sessions().is_empty(), "Private review is off");
 
-        // Review now starts the private review, at once
         let server = serve(&w, T2);
         let (code, said) = press(&server, "review-mine");
         assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
@@ -3595,14 +3441,12 @@ mod reviews_private {
             prompt.contains("not a git repo") && prompt.contains("prw read code"),
             "{prompt}"
         );
-        // a file only the PR has, and the pages of a long diff
         assert!(
             prompt.contains("`prw read pr orders 167 file <path>`")
                 && prompt.contains("`prw read pr orders 167 diff <line>`"),
             "{prompt}"
         );
 
-        // its words: self-start names the head and the file; self-end keeps the findings as items
         let start = session(&w, &["review", "self-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
         assert!(
@@ -3654,7 +3498,6 @@ mod reviews_private {
         assert_eq!(shown[0]["mark"], "");
         assert_eq!(status(&server)["current"], true, "the head is reviewed");
 
-        // the pass is kept as a run for the picker: private, its findings counted, the steps a private review skips said
         let runs = server
             .api("GET", "/api/runs?repo=orders&pr=167", &json!({}))
             .json();
@@ -3680,7 +3523,6 @@ mod reviews_private {
             "a private review: no lock on GitHub"
         );
 
-        // your marks, as the page sends them: not relevant, open again, a pick of a fix, done; a wrong one is refused
         let (_, said) = mark(&server, F2, "not relevant");
         assert_eq!(said["ok"], true, "{said}");
         assert_eq!(findings(&server)[1]["mark"], "not relevant");
@@ -3715,7 +3557,6 @@ mod reviews_private {
         assert_eq!((code, &said["ok"]), (400, &json!(false)), "{said}");
         server.stop();
 
-        // the stop of the session ends its pass; the head is reviewed, so nothing starts by itself again
         session_ends(&w);
         check(&w, T3);
         assert!(
@@ -3724,7 +3565,6 @@ mod reviews_private {
             w.state_of(review_id())
         );
 
-        // the fix session fixes in its folder and stages; with Auto-push off the fixes wait: Review now reads them first
         one_line(&prw(&w, T3, &["switch", "orders#167", "auto_push", "off"]));
         let folder = stage(&w.s, "fix.txt", "fixed it\n");
         let folder = folder.to_str().unwrap();
@@ -3773,7 +3613,6 @@ mod reviews_private {
         server.stop();
         session_ends(&w);
 
-        // Private review on, Auto-push on: the push carries the fixes, and the new head starts a review by itself
         one_line(&prw(&w, T5, &["mine-review-on"]));
         one_line(&prw(&w, T5, &["switch", "orders#167", "auto_push", "on"]));
         check(&w, T5);
@@ -3792,7 +3631,6 @@ mod reviews_private {
         server.stop();
         assert_eq!(state(&w), "in_review", "Review now starts a review by hand");
 
-        // a "fixes staged" word handed after its push asks the review nothing
         let late = refused(&prw(&w, T6, &["fixes-staged", "orders", "167"]));
         assert!(late.contains("167"), "{late}");
         let start = session(&w, &["review", "self-start", "orders", "167"]);
@@ -3835,7 +3673,6 @@ mod reviews_private {
         );
         session_ends(&w);
 
-        // the thread with the fix session that holds the PR: Send reaches it, Stop telling holds it back, Tell again lifts that
         let fix = w.start(
             "fix5",
             "fix",
@@ -3862,7 +3699,6 @@ mod reviews_private {
         assert_eq!(send()["ok"], true);
         server.stop();
 
-        // the whole way, GitHub saw no write
         assert!(writes(&w).is_empty(), "{:?}", writes(&w));
     }
 
@@ -3909,7 +3745,6 @@ mod reviews_private {
         session_ends(&w);
         assert_eq!(state(&w), "fixing", "findings make Fixing");
 
-        // the fix session works the PR: Review now queues the pass and the PR stays Fixing, owned by that session
         let folder = w.folder("fix");
         let fix = w.start(
             "fix",
@@ -3945,7 +3780,6 @@ mod reviews_private {
             .expect("the card");
         assert!(card["queued"].is_object(), "its pass is queued: {card}");
 
-        // the fix session closes: the review really starts, and only then the PR is In review
         w.s.prw(&["send", &holder, "quit"]);
         assert!(
             wait(|| w.session(&holder).is_none()),
@@ -3959,10 +3793,6 @@ mod reviews_private {
 }
 
 mod reviews_private_closes {
-    //! A private review with nothing left to answer gives its place back, end to end: `prw` runs as a program with the
-    //! fake gh and the fake claude, the clock is `PRW_NOW`. A clean pass closes within a minute; one with findings is open
-    //! at 29 minutes and closes at the last mark at once; a later message starts its time again; an open terminal holds
-    //! it. Each close puts its reason in the action log.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3983,7 +3813,6 @@ mod reviews_private_closes {
     }
     const PRW: &str = env!("CARGO_BIN_EXE_prw");
 
-    /// Minute `min` of the test's day as the clock says it (it starts at 10:00).
     fn at(min: i64) -> &'static str {
         let text = format!("2026-11-02T{:02}:{:02}:00Z", 10 + min / 60, min % 60);
         Box::leak(text.into_boxed_str())
@@ -4030,7 +3859,6 @@ mod reviews_private_closes {
         assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
     }
 
-    /// One private pass at minute `min`: Review now, then the session's start and its end with `found`.
     fn pass(w: &World, head: &str, min: i64, found: Value) -> String {
         check(w, min);
         let server = serve(w, min);
@@ -4085,7 +3913,6 @@ mod reviews_private_closes {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// Your own terminal on the session: `prw attach` in a pty.
     fn attach(w: &World) -> Box<dyn Child + Send + Sync> {
         let pair = native_pty_system()
             .openpty(PtySize {
@@ -4105,7 +3932,6 @@ mod reviews_private_closes {
             }
         }
         let mut child = pair.slave.spawn_command(command).unwrap();
-        // the screen is drawn to a reader nobody looks at, but someone must read it
         let mut reader = pair.master.try_clone_reader().unwrap();
         let drawn = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let keep = drawn.clone();
@@ -4136,14 +3962,12 @@ mod reviews_private_closes {
         github(&w, &remote.head);
         let head = remote.head.clone();
 
-        // no fix session takes the place a review gives back
         check(&w, 0);
         assert_eq!(
             prw(&w, at(0), &["switch", "orders#167", "auto_fix", "off"]).code,
             0
         );
 
-        // a clean pass: its session is gone within a minute, with its reason in the action log
         pass(&w, &head, 0, json!([]));
         assert!(alive(&w), "the pass ended, the check has not run yet");
         check(&w, 1);
@@ -4154,7 +3978,6 @@ mod reviews_private_closes {
             actions(&w)
         );
 
-        // two findings: open at 29 minutes; the last mark on the card closes it at once
         pass(
             &w,
             &head,
@@ -4171,7 +3994,6 @@ mod reviews_private_closes {
         server.stop();
         assert!(gone(&w), "the last mark closes it at once");
 
-        // a finding left open: a later message of your session starts the time again, then it closes
         pass(&w, &head, 40, json!([finding("Check it", "")]));
         stop(&w, 40);
         *w.now.borrow_mut() = at(60).into();
@@ -4183,7 +4005,6 @@ mod reviews_private_closes {
         check(&w, 92);
         assert!(gone(&w), "closed at stay_open_minutes");
 
-        // an open terminal holds it, however long
         pass(
             &w,
             &head,
@@ -4210,7 +4031,6 @@ mod reviews_private_closes {
         );
     }
 
-    /// A check moved the PR to Fixing while the private review ran: self-end still loads the findings file.
     #[test]
     fn a_private_review_ends_when_its_pr_moved_to_fixing_meanwhile() {
         let w = World::new(CONFIG);
@@ -4252,8 +4072,6 @@ mod reviews_private_closes {
         assert!(end.out.contains("1 open finding"), "{}", end.out);
     }
 
-    /// `self-end` ends the pass as `end-pass` does, whatever its session does after: the pass is Ended, the card leaves
-    /// Reviewing, and the next check queues nothing for that head.
     #[test]
     fn a_private_review_pass_ends_with_self_end_while_its_session_is_open() {
         let w = World::new(CONFIG);
@@ -4289,7 +4107,6 @@ mod reviews_private_closes {
         assert!(alive(&w), "the session stays as it is");
     }
 
-    /// A finding settled as agreed before a pass, and not found by that pass, is fixed: the pass ends with none open.
     #[test]
     fn a_later_pass_that_finds_nothing_closes_an_agreed_finding() {
         let w = World::new(CONFIG);
@@ -4328,7 +4145,6 @@ mod reviews_private_closes {
         assert_eq!(state, "done");
     }
 
-    /// A pass found f1, it was agreed, and the session fixed it in its worktree: f1 is "fixed locally".
     fn fixed_locally(w: &World, head: &str) {
         pass(w, head, 0, json!([finding("Rename it", "")]));
         let settled = w.run(
@@ -4375,7 +4191,6 @@ mod reviews_private_closes {
         .unwrap()
     }
 
-    /// A finding fixed locally that a later pass no longer names, with nothing staged, is fixed: someone pushed it.
     #[test]
     fn a_later_pass_that_finds_nothing_closes_a_finding_fixed_locally_with_nothing_staged() {
         let w = World::new(CONFIG);
@@ -4406,7 +4221,6 @@ mod reviews_private_closes {
         assert_eq!(state_of_f1(&w), "fixed_locally");
     }
 
-    /// A session still starting, so the sweep of dead hosts leaves it be.
     fn live_session(w: &World, kind: &str) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
@@ -4450,8 +4264,6 @@ mod reviews_private_closes {
             .collect()
     }
 
-    /// A finding the review drops as "not a problem" is a wrong one: one line with its text, the PR and the head. A finding
-    /// that stands adds none, and a verdict refused a second time adds none.
     #[test]
     fn a_finding_that_ends_wrong_adds_one_line_and_one_that_stands_adds_none() {
         let w = World::new(CONFIG);
@@ -4488,14 +4300,6 @@ mod reviews_private_closes {
 }
 
 mod reviews_private_ticket_reads {
-    //! My tickets in prw, part 8, end to end: what the private review of your PR reads of its ticket. `prw` runs as a
-    //! program with the fake gh, the fake claude and a fake Jira. Two scenarios: (1) the review's start names your rules of
-    //! the repo the ticket's session worked in (never a rule for another repo) and the story's decisions with their whole
-    //! text, and a decision added after the review makes it out of date; (2) a review's "against" verdict is asked of the
-    //! architect on the ticket once, blocks the card, and the architect's answer is a decision that settles the old one,
-    //! which the next review no longer reads. Then a subtask's PR, whose decisions are its story's: (3) a read of Jira that
-    //! comes back empty, or without the story, marks no decision change; (4) a new decision marks the review, and its pass
-    //! is a recheck at the same head that keeps the criteria and the findings.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -4521,7 +4325,6 @@ mod reviews_private_ticket_reads {
     const T1: &str = "2026-11-02T09:05:00Z";
     const T2: &str = "2026-11-02T09:10:00Z";
 
-    /// Your rules: one for every repo, one for ops only.
     fn rules(w: &common::World) {
         let dir = w.s.state().join("instructions");
         std::fs::create_dir_all(&dir).unwrap();
@@ -4539,12 +4342,10 @@ mod reviews_private_ticket_reads {
         std::fs::write(dir.join("ops-only.md"), "Ops runs a canary first\n").unwrap();
     }
 
-    /// Review now, the session's start and its end with these verdicts on the decisions; returns the start's words.
     fn round(w: &common::World, server: &common::server::Server, verdicts: Value) -> String {
         round_of(w, server, review_id(), json!({"decisions": verdicts}))
     }
 
-    /// The same for the review session `id`, whose findings file holds `more` too.
     fn round_of(
         w: &common::World,
         server: &common::server::Server,
@@ -4584,7 +4385,6 @@ mod reviews_private_ticket_reads {
         start.out
     }
 
-    /// The ticket ORD-5 started in orders, and your PR 167 of it open.
     fn world() -> (common::World, common::server::Server) {
         let (w, _jira, _remote) = setup_with_remote(&[ticket("ORD-5", "Add the thing to orders")]);
         rules(&w);
@@ -4622,7 +4422,6 @@ mod reviews_private_ticket_reads {
     ) {
         let (w, server) = world();
 
-        // no decision yet: the rules of every repo are read, one for another repo is not, there is no decisions block
         let first = round(&w, &server, json!([]));
         assert!(
             first.contains("ticket's rules:")
@@ -4632,7 +4431,6 @@ mod reviews_private_ticket_reads {
         assert!(!first.contains("Ops runs a canary first"), "{first}");
         assert!(!first.contains("the story's decisions:"), "{first}");
 
-        // a decision of the story: read with its date, link and whole text
         decide(&server, FLAG);
         let second = round(&w, &server, json!([{"id": "d1", "verdict": "agree"}]));
         assert!(second.contains("the story's decisions:"), "{second}");
@@ -4652,7 +4450,6 @@ mod reviews_private_ticket_reads {
             card(&server)
         );
 
-        // one added after the review is read: the review is out of date until the next one
         decide(&server, "Tenants opt in");
         check(&w, T2);
         let now = card(&server);
@@ -4674,7 +4471,6 @@ mod reviews_private_ticket_reads {
         let against = json!([{"id": "d1", "verdict": "against",
         "says": "The architecture removed the flag. Tenants all share it.", "link": ADR}]);
 
-        // an agree asks nobody; an against asks the architect, on the ticket, and holds the merge
         round(&w, &server, json!([{"id": "d1", "verdict": "agree"}]));
         assert!(questions(&server).is_empty());
         round(&w, &server, against.clone());
@@ -4695,11 +4491,9 @@ mod reviews_private_ticket_reads {
         let points = card(&server)["review"].to_string() + &card(&server)["ready"].to_string();
         assert!(points.contains("Waits for a decision"), "{points}");
 
-        // the same verdict again asks nothing more
         round(&w, &server, against.clone());
         assert_eq!(questions(&server).len(), 1);
 
-        // the architect's answer is a decision that settles d1: the next review reads it alone
         let answered = post(
             &server,
             "/api/tickets/question",
@@ -4729,7 +4523,6 @@ mod reviews_private_ticket_reads {
         sub("ORD-6", ("In Progress", "indeterminate"), "ORD-5")
     }
 
-    /// A Jira whose read of your tickets answers `mine` and `family`, at every check.
     fn jira_reading(mine: &[Value], family: &[Value]) -> FakeJira {
         let mut routes = base(&[]);
         routes.extend([
@@ -4747,7 +4540,6 @@ mod reviews_private_ticket_reads {
         common::gitworld::Remote,
     );
 
-    /// Your PR 167 of the subtask ORD-6, whose story ORD-5 has the decision d1: reviewed, with one criterion and one finding.
     fn subtask_world() -> SubtaskWorld {
         let jira = jira_reading(&[story(), part()], &[part()]);
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
@@ -4771,7 +4563,6 @@ mod reviews_private_ticket_reads {
         (w, server, jira, remote)
     }
 
-    /// One check reads `mine` and `family` from Jira, the next reads the tickets as before: nothing marks the review.
     fn nothing_is_marked_by_a_read_of(mine: &[Value], family: &[Value]) -> common::World {
         let (w, server, jira, _remote) = subtask_world();
         let odd = jira_reading(mine, family);
@@ -4797,7 +4588,6 @@ mod reviews_private_ticket_reads {
             said.to_string().contains("Jira answered with no tickets"),
             "the read failed: {said}"
         );
-        // the tab shows a read only under the site it came from
         save_tickets(&w, &jira, json!({}), None);
         assert_eq!(row(&w, "ORD-6")["key"], "ORD-6", "the tickets are kept");
         server.stop();
@@ -4838,12 +4628,6 @@ mod reviews_private_ticket_reads {
 }
 
 mod reviews_queue {
-    //! Reviews in prw, part 1 end to end: when passes start and in what order. `prw` runs as a program with the fake gh and
-    //! the fake claude. One scenario: a PR with a head not reviewed starts one pass inside the working hours and none
-    //! outside; one over the size limit says why; with one worker at once the second PR waits, in the automatic order or
-    //! yours; Stop frees the worker and is no try; the daily limit and the hours hold a pass, the one that ends last is
-    //! named on the card; Review now starts at any hour; the page's presses (Pause, Resume, the busy question, how many at
-    //! once, Stop) do the same.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -4882,7 +4666,6 @@ mod reviews_queue {
         found.unwrap_or_else(|| panic!("no card {key}"))
     }
 
-    /// The ids of the review sessions that run.
     fn running(w: &World) -> Vec<String> {
         let mut ids: Vec<String> = w
             .sessions()
@@ -4909,7 +4692,6 @@ mod reviews_queue {
         let w = World::new(CONFIG);
         github(&w);
 
-        // inside the hours the smallest PR starts; the next waits; the one over the limit says why
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         assert_eq!(card(&w, "orders#201")["background"]["phase"], "reviewing");
@@ -4924,7 +4706,6 @@ mod reviews_queue {
         let over = refused(&prw(&w, T1, &["review-now", "orders", "203"]));
         assert!(over.contains("500") && over.contains("100"), "{over}");
 
-        // your order wins; back to the automatic one
         one_line(&prw(&w, T1, &["queue-order", "orders#204", "orders#202"]));
         assert_eq!(card(&w, "orders#204")["queued"]["place"], 1);
         assert_eq!(card(&w, "orders#202")["queued"]["place"], 2);
@@ -4936,7 +4717,6 @@ mod reviews_queue {
         assert_eq!(card(&w, "orders#202")["queued"]["place"], 1);
         one_line(&prw(&w, T1, &["queue-order", "orders#204", "orders#202"]));
 
-        // Stop ends the pass and frees its worker; the stopped head does not start again by itself
         one_line(&prw(&w, T1, &["review-stop", "orders", "201"]));
         assert_eq!(
             w.state_of(session_id(Kind::Review, "", "orders", "201")),
@@ -4950,14 +4730,12 @@ mod reviews_queue {
             "yours first, 201 not again"
         );
 
-        // the daily limit holds the third pass
         check(&w, T1_10);
         let held = &card(&w, "orders#202")["queued"]["held"];
         assert_eq!(held["reason"], "limit");
         assert_eq!(held["until"], "2026-11-03T00:00:00Z");
         one_line(&prw(&w, T1_10, &["review-stop", "orders", "204"]));
 
-        // outside the hours two holds end at different times; the one that ends last is named
         check(&w, T2);
         assert!(running(&w).is_empty(), "20:00 is outside the hours");
         let queued = &card(&w, "orders#202")["queued"];
@@ -4971,7 +4749,6 @@ mod reviews_queue {
             .collect();
         assert_eq!(reasons, ["hours", "limit"]);
 
-        // a new day resets the limit; the hours still hold; Review now ignores the hours
         check(&w, T3);
         assert!(running(&w).is_empty());
         let queued = &card(&w, "orders#202")["queued"];
@@ -4980,7 +4757,6 @@ mod reviews_queue {
         one_line(&prw(&w, T3, &["review-now", "orders", "202"]));
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
 
-        // the page's presses
         let (args, log) = (w.log("rev-args"), w.log("rev"));
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T3), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -5002,7 +4778,6 @@ mod reviews_queue {
             "a pause is a reviewing pass that is paused"
         );
         assert!(paused["background"]["paused"].is_string(), "{paused}");
-        // Review now on a paused pass is refused: the line is also given without the PR's name, for its card
         let (code, again) = press(&server, with("review-now", json!({})));
         assert_eq!((code, &again["ok"]), (400, &json!(false)), "{again}");
         assert_eq!(
@@ -5014,7 +4789,6 @@ mod reviews_queue {
         assert_eq!((code, &resumed["ok"]), (200, &json!(true)), "{resumed}");
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
 
-        // a higher number asks first; a yes keeps it; a lower one asks nothing
         let (_, ask) = press(
             &server,
             json!({"action": "at-once", "queue": "prs", "n": 2}),
@@ -5034,13 +4808,11 @@ mod reviews_queue {
         assert_eq!(lower["ok"], true, "{lower}");
         assert_eq!(at_once(&w), json!(1));
 
-        // the busy question: a PR sent to the front of a full queue asks how; Pause frees the worker and starts it
         let (code, busy) = press(
             &server,
             json!({"action": "review-now", "repo": "orders", "pr": 204}),
         );
         assert_eq!((code, &busy["ok"]), (200, &json!(true)), "{busy}");
-        // the fields the page reads (dashboard/ui/busyask/busyask.js): the title and sub, and each answer's title and text
         let asked = &busy["busy"];
         assert_eq!(asked["title"], "The PR-review worker is busy", "{busy}");
         assert_eq!(asked["sub"], "Start orders #204 now?", "{busy}");
@@ -5074,7 +4846,6 @@ mod reviews_queue {
         assert!(card(&w, "orders#202")["background"]["paused"].is_string());
         assert_eq!(card(&w, "orders#204")["background"]["phase"], "reviewing");
 
-        // Stop from the page; the paused pass goes on first at the next free worker
         let (_, stopped) = press(
             &server,
             json!({"action": "review-stop", "repo": "orders", "pr": 204}),
@@ -5089,7 +4860,6 @@ mod reviews_queue {
         assert_eq!((code, &order["ok"]), (400, &json!(false)), "{order}");
         server.stop();
 
-        // Review now also runs on a PR reviewed at its head with nothing new since, and counts toward the day's limit
         refused(&prw(&w, T3, &["review-now", "orders", "205"]));
         w.s.config(&CONFIG.replace("\"max_per_day\": 2", "\"max_per_day\": 5"));
         one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
@@ -5138,7 +4908,6 @@ mod reviews_queue {
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
-        // 4 workers: two reviews and the fix session hold three, one is free: no question
         let (code, said) = press(
             &server,
             json!({"action": "review-now", "repo": "orders", "pr": 202}),
@@ -5158,8 +4927,6 @@ mod reviews_queue {
 }
 
 mod reviews_queue_lines {
-    //! The lines the queue and the running review show, end to end: `prw` run as a program with the fake gh and the fake claude.
-    //! A PR that waited long for a worker says since when; a running pass says when its time limit would stop it.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -5188,17 +4955,13 @@ mod reviews_queue_lines {
         let waiting = &card(&state, 202)["queued"];
         assert_eq!(waiting["waitingSince"], "2026-11-02T10:00:00Z", "{waiting}");
         assert_eq!(waiting["waitsForWorker"], true, "{waiting}");
-        // 30 minutes after it began (the time limit's default)
         let running = &card(&state, 201)["background"];
         assert_eq!(running["endsAt"], "2026-11-02T10:30:00Z", "{running}");
-        // a PR that did not wait long says nothing of it
         assert!(card(&state, 204)["queued"]["retried"].is_null());
     }
 }
 
 mod reviews_quiet_teammate_pr {
-    //! A teammate's PR that no rule reviews waits quietly, end to end: `prw` run as a program with the fake gh. With Auto
-    //! review off, no pass is queued, so the PR stays in Waits for GitHub (never In review, never parked).
     use crate::common;
 
     use common::reviewsworld::{check, github, CONFIG, T1};
@@ -5225,9 +4988,6 @@ mod reviews_quiet_teammate_pr {
 }
 
 mod reviews_quiet_wait {
-    //! The wait for the author, end to end: `prw` run as a program with the fake gh. A pass for a PR where some of your threads
-    //! wait for an answer waits while the author works (`auto_review.quiet_minutes`); a PR with none, a pass you asked for
-    //! and 0 minutes wait for nothing. The queue note says until when, and since when a PR waited its turn.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -5239,8 +4999,6 @@ mod reviews_quiet_wait {
 
     use crate::common::reviewsworld::{card, running, serve, status};
 
-    /// GitHub's world: PR 206 of eve, reviewed by you at an older head with one thread of yours, last answered by
-    /// `last` (you: nobody answered; eve: she did).
     fn world(w: &World, last: &str) {
         let thread = json!({"id": "PRRT_1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
         "comments": {"nodes": [{"author": {"login": "me", "name": "me"}, "body": "rename it",
@@ -5286,7 +5044,6 @@ mod reviews_quiet_wait {
             "5 minutes after the push"
         );
         assert_eq!(note["pushes"], false, "{note}");
-        // quiet for the 5 minutes: it starts
         check(&w, T1_5);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "206")]);
     }
@@ -5329,10 +5086,6 @@ mod reviews_quiet_wait {
 }
 
 mod reviews_second_pass_words {
-    //! A review pass is always a new session, which hears what to do: the head, a new pass (`prw review start-pass`) and `--full` for
-    //! Review now, so a Not reviewed PR or a head reviewed before is no refusal. Automatic review queues another person's
-    //! PR only when the level that wins for it is Full review or Comments only; a repo's switch off counts as Only when
-    //! you ask, the lowest rule. `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -5349,7 +5102,6 @@ mod reviews_second_pass_words {
         )
     }
 
-    /// 201 by ann, 202 by bob, 204 by dee (not reviewed yet), 205 by eve (reviewed by you at its head).
     fn github(w: &World) {
         let plain = |number: u32, by: &str| (number, node(number, by, "Fix a thing", json!({})));
         let prs = [
@@ -5412,7 +5164,6 @@ mod reviews_second_pass_words {
         ids
     }
 
-    /// The last word of a launch: the prompt a session is typed.
     fn prompt(launch: &Value) -> String {
         launch["args"]
             .as_array()
@@ -5446,7 +5197,6 @@ mod reviews_second_pass_words {
             1,
         );
 
-        // the first pass: a new session, the opening line and the words, without --full
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         let first = prompt(&w.launches("rev", 1)[0]);
@@ -5459,7 +5209,6 @@ mod reviews_second_pass_words {
         let run = start_pass(&w, "201", false);
         assert_eq!(run.code, 0, "{}", run.err);
 
-        // Stop, then Review now: a new session under a new id, with the whole first prompt and --full; the old one stays
         let first_launch = w.launches("rev", 1).remove(0);
         let first_claude = common::flag(first_launch["args"].as_array().unwrap(), "--session-id");
         let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
@@ -5508,7 +5257,6 @@ mod reviews_second_pass_words {
         check(&w, T1);
         assert!(running(&w).is_empty(), "nothing by itself");
 
-        // Not reviewed: only Review now reviews it, as Comments only
         let now = prw(&w, T1, &["review-now", "orders", "201"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 1)[0]);
@@ -5528,7 +5276,6 @@ mod reviews_second_pass_words {
         assert!(run.out.contains("review level: none"), "{}", run.out);
         assert!(run.out.contains("Comments only"), "{}", run.out);
 
-        // a head reviewed before
         let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
         assert_eq!(stop.code, 0, "{}", stop.err);
         let now = prw(&w, T1, &["review-now", "orders", "205"]);
@@ -5544,7 +5291,6 @@ mod reviews_second_pass_words {
 
     #[test]
     fn automatic_review_queues_only_what_the_winning_level_starts() {
-        // a repo's switch off: nothing is queued, no session starts
         let w = world(r#", "auto_review": false}]}"#, 4);
         check(&w, T1);
         assert!(running(&w).is_empty());
@@ -5558,7 +5304,6 @@ mod reviews_second_pass_words {
             "{cards}"
         );
 
-        // the switch on, a rule Not reviewed for bob and Only when you ask for dee: only ann (and eve's reviewed head waits)
         let w = world(
             r#"}], "rules": [{"author": "bob", "review_level": "none"}, {"author": "dee", "review_level": "ask"}]}"#,
             4,
@@ -5566,7 +5311,6 @@ mod reviews_second_pass_words {
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
 
-        // a rule Full review over the switched-off repo queues its PRs
         let w = world(
             r#", "auto_review": false}], "rules": [{"author": "bob", "review_level": "full"}]}"#,
             4,
@@ -5577,7 +5321,6 @@ mod reviews_second_pass_words {
 
     #[test]
     fn a_not_reviewed_pr_never_starts_without_review_now() {
-        // a pass queued before the PR became Not reviewed is dropped when a worker frees up, never started without --full
         let w = world(r#"}]}"#, 1);
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
@@ -5592,7 +5335,6 @@ mod reviews_second_pass_words {
             "queued Not reviewed passes are dropped, not started without --full"
         );
 
-        // a check queues no pass for a Not reviewed PR; Review now starts it with --full
         check(&w, T1);
         assert!(running(&w).is_empty());
         let now = prw(&w, T1, &["review-now", "orders", "202"]);
@@ -5606,11 +5348,6 @@ mod reviews_second_pass_words {
 }
 
 mod reviews_stale_picture_after_pass {
-    //! A pass of your own PR that ends after a stale picture sent the PR to Behind main leaves it nowhere to stay, end to
-    //! end: `prw` run as a program with the fake gh. The pass ended "nothing" at head H, GitHub still said behind main,
-    //! the rebase is done "rebased" and the head is still H, which was reviewed: the PR does not go back to In review, and
-    //! when it did (a pass queued meanwhile) the next check finds the head reviewed, no pass queued and no pass running,
-    //! so the PR leaves In review (never parks there).
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -5627,7 +5364,6 @@ mod reviews_stale_picture_after_pass {
     }
     const NOW: &str = "2026-11-02T10:00:00Z";
 
-    /// GitHub's world: your PR 167 at head h1, and GitHub still says it is behind main.
     fn github(w: &World) {
         let fields = json!({"headRefOid": "h1", "headRefName": BRANCH, "baseRefName": "main",
         "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"});
@@ -5677,7 +5413,6 @@ mod reviews_stale_picture_after_pass {
         prw(&w, &["check", "--once"]);
         assert_eq!(row(&w)["state"], "behind_main");
 
-        // the rebase is done, the head is the same; the kept picture still says behind main
         let rebase = job(&w);
         prw(
             &w,
@@ -5685,7 +5420,6 @@ mod reviews_stale_picture_after_pass {
         );
         assert_eq!(row(&w)["state"], "in_review");
 
-        // a pass of the head, ended with nothing
         prw(&w, &["review-mine", "orders", "167"]);
         let start = w.run(
             &[("PR_WATCH_BACKGROUND", review_id())],
@@ -5709,13 +5443,11 @@ mod reviews_stale_picture_after_pass {
         assert_eq!(end.code, 0, "{}", end.err);
         assert_eq!(row(&w)["state"], "behind_main", "the stale picture wins");
 
-        // the second rebase changes nothing
         let again = job(&w);
         prw(
             &w,
             &["state", "done", "orders#167", "rebased", "--job", &again],
         );
-        // the head is the one the pass read: a rebase that moved nothing sends the PR nowhere to wait for a pass
         assert_ne!(row(&w)["state"], "behind_main");
 
         prw(&w, &["check", "--once"]);
@@ -5727,9 +5459,6 @@ mod reviews_stale_picture_after_pass {
 }
 
 mod reviews_start_fault {
-    //! A queued pass that nothing holds and whose session cannot start (here: `pr-watch-session` is not next to `prw`)
-    //! makes one record in Errors once it has been queued 10 minutes, not at each check. `prw` runs as a program with the
-    //! fake gh.
     use crate::common::reviewsworld::{check, github, CONFIG, T1, T1_5};
     use crate::common::World;
     use serde_json::Value;
@@ -5774,11 +5503,6 @@ mod reviews_start_fault {
 }
 
 mod reviews_words {
-    //! Reviews in prw, part 2 end to end: the review session's words. `prw` runs as a program with the fake gh. A pass
-    //! claims a PR and locks it, refreshes the lock, posts its findings and ends: the verdict and the triage note go up,
-    //! the lock is dismissed with its final body, the head is marked and the claim is released. A failed post is exit 1 and
-    //! one line, marks nothing and still frees the claim; a lock left on is taken off at the next tidy; end-pass answers
-    //! before its posting is done.
     use crate::common;
 
     use common::ghworld::answer;
@@ -5826,7 +5550,6 @@ mod reviews_words {
         s.world(&json!({ "answers": answers }).to_string());
     }
 
-    /// GitHub's answer for a thread whose first comment `login` wrote.
     fn starter(login: &str) -> String {
         json!({"data": {"node": {"comments": {"nodes": [{"author": {"login": login}}]}}}})
             .to_string()
@@ -5840,7 +5563,6 @@ mod reviews_words {
         s.gh_calls().iter().map(|call| call.join(" ")).collect()
     }
 
-    /// The calls that wrote to GitHub: a POST or an edit, a dismissal, a delete or a GraphQL mutation.
     fn writes(s: &Sandbox) -> Vec<String> {
         calls(s)
             .into_iter()
@@ -5857,7 +5579,6 @@ mod reviews_words {
         list.iter().filter(|call| call.contains(text)).collect()
     }
 
-    /// The body one call carried: the text after `body=` up to the call's next flag.
     fn body_of(call: &str) -> String {
         let at = call.find("body=").expect("a body");
         let rest = &call[at + 5..];
@@ -5900,8 +5621,6 @@ mod reviews_words {
         file.to_str().unwrap().to_string()
     }
 
-    /// A thread another reviewer began is not the session's to close (errors record 1f4c381a90c9): refused, saying
-    /// whose it is, and no resolve goes to GitHub.
     #[test]
     fn resolve_refuses_a_thread_another_reviewer_began() {
         let s = Sandbox::new(PRW);
@@ -5913,8 +5632,6 @@ mod reviews_words {
         assert!(with(&calls(&s), "resolveReviewThread").is_empty());
     }
 
-    /// The threads are read from GitHub on every call, never kept: a reply posted after one read shows in the next.
-    /// This passed before the item (the read already was live); it pins that, and the three-reply thread.
     #[test]
     fn a_reply_posted_after_the_last_threads_read_shows_in_the_next_read() {
         let s = Sandbox::new(PRW);
@@ -5957,7 +5674,6 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
 
-        // the claim and the lock: one change request, "Reviewing · step 1 of 6", the fold of how it works, one footer
         let start = prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
         let said = start.out.clone();
         assert_eq!(start.code, 0, "{}", start.err);
@@ -5984,7 +5700,6 @@ mod reviews_words {
             "{body}"
         );
 
-        // a second session cannot take the same PR
         let second = prw(&s, "s2", &["review", "start-pass", "orders", "301"]);
         assert!(refused(&second).contains("s1"), "{}", second.err);
         assert_eq!(
@@ -5993,7 +5708,6 @@ mod reviews_words {
             "no second lock"
         );
 
-        // the heartbeat edits the lock's body: the step, still one footer
         one_line(&prw(
             &s,
             "s1",
@@ -6010,7 +5724,6 @@ mod reviews_words {
         ));
         let beat = calls(&s);
         let edits = with(&beat, "reviews/9001 -X PUT");
-        // the start edited the lock once at once (step 1), the heartbeat is the second edit
         assert_eq!(edits.len(), 2, "{beat:?}");
         let body = body_of(edits[1]);
         assert!(
@@ -6019,7 +5732,6 @@ mod reviews_words {
         );
         assert_eq!(footers(&body), 1, "{body}");
 
-        // the threads, a resolve and a hide
         let threads = prw(&s, "s1", &["review", "threads", "orders", "301"]);
         assert_eq!(threads.code, 0, "{}", threads.err);
         assert!(
@@ -6041,7 +5753,6 @@ mod reviews_words {
         one_line(&prw(&s, "s1", &["review", "resolve", "orders", "t-1"]));
         one_line(&prw(&s, "s1", &["review", "hide", "orders", "301", "9002"]));
 
-        // the findings go up as one comments review, each comment with the long footer
         one_line(&prw(
             &s,
             "s1",
@@ -6053,7 +5764,6 @@ mod reviews_words {
         assert_eq!(review[0].matches(LONG).count(), 2, "{}", review[0]);
         assert_eq!(footers(review[0]), 2, "{}", review[0]);
 
-        // the end: final body, dismissal, then the note, in this order; marked and released
         let before = writes(&s).len();
         let file = note(&s, "Nothing outstanding.");
         prw(
@@ -6088,7 +5798,6 @@ mod reviews_words {
             after[1].contains("reviews/9001/dismissals") && after[1].contains("event=DISMISS"),
             "{after:?}"
         );
-        // one post: a COMMENT review whose body is the framed triage text, and no separate note
         let reviews: Vec<&&String> = after
             .iter()
             .filter(|call| call.contains("event=COMMENT"))
@@ -6116,7 +5825,6 @@ mod reviews_words {
             "{everything:?}"
         );
 
-        // the head is marked: no new pass for it; the claim is free: a pass on a new head can take it
         let again = prw(&s, "s3", &["review", "start-pass", "orders", "301"]);
         assert!(refused(&again).contains("reviewed"), "{}", again.err);
         one_line(&prw(
@@ -6126,7 +5834,6 @@ mod reviews_words {
         ));
         one_line(&prw(&s, "s3", &["review", "release", "orders", "301"]));
 
-        // the next pass's triage replaces the last one: the review that carried it is hidden after the new one is up
         let second_note = note(&s, "One thing is open.");
         world(
             &s,
@@ -6198,7 +5905,6 @@ mod reviews_words {
                 "review", "claim", "orders", "301", "--head", "h301", "--full",
             ],
         ));
-        // a pass with no verdict posts the triage note as before
         let first = note(&s, "Nothing outstanding.");
         one_line(&prw(
             &s,
@@ -6224,7 +5930,6 @@ mod reviews_words {
         let calls1 = calls(&s);
         assert_eq!(with(&calls1, "issues/301/comments").len(), 1, "{calls1:?}");
         assert!(with(&calls1, "event=COMMENT").is_empty(), "{calls1:?}");
-        // the next pass ends with a comment verdict: one review, and the note is deleted
         one_line(&prw(
             &s,
             "s2",
@@ -6255,7 +5960,6 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
-        // GitHub refuses the final body
         let mut refusing = vec![
             json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "", "stderr": "422 Could not edit", "code": 1}),
         ];
@@ -6294,17 +5998,14 @@ mod reviews_words {
             "{seen:?}"
         );
 
-        // marks nothing, and the claim stays with s1 (it can end again): another session cannot take it
         let other = prw(
             &s,
             "s2",
             &["review", "claim", "orders", "301", "--head", "h301"],
         );
         assert!(refused(&other).contains("s1"), "the claim stays with s1");
-        // s1 gives it up: GitHub still refuses the lock's final body, so the lock stays for the tidy
         refused(&prw(&s, "s1", &["review", "release", "orders", "301"]));
 
-        // GitHub is back: the next tidy takes the lock off with its final body
         world(&s, vec![]);
         let before = writes(&s).len();
         one_line(&prw(&s, "s9", &["review", "tidy"]));
@@ -6324,7 +6025,6 @@ mod reviews_words {
         );
     }
 
-    /// The lock review as the list of the PR's reviews shows it, left by `me` at `h301`.
     fn lock_in_the_list(id: u64) -> Value {
         answer(
             &["api", &format!("{REVIEWS}?per_page=100")],
@@ -6339,7 +6039,6 @@ mod reviews_words {
         )
     }
 
-    /// A pass whose lock post takes longer than gh may: the start says no, and the lock may have landed.
     fn start_whose_lock_post_times_out(s: &Sandbox) {
         s.config(CONFIG);
         world(
@@ -6378,7 +6077,6 @@ mod reviews_words {
     fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dismissed() {
         let s = Sandbox::new(PRW);
         start_whose_lock_post_times_out(&s);
-        // the post never landed: the list holds no lock of ours
         world(
             &s,
             vec![answer(
@@ -6390,7 +6088,6 @@ mod reviews_words {
         let before = writes(&s).len();
         one_line(&prw(&s, "s9", &["review", "tidy"]));
         assert_eq!(writes(&s).len(), before, "nothing is written to GitHub");
-        // the record is gone: a second tidy has nothing to read
         let reads = calls(&s).len();
         one_line(&prw(&s, "s9", &["review", "tidy"]));
         assert_eq!(calls(&s).len(), reads, "no record is left to look for");
@@ -6407,7 +6104,6 @@ mod reviews_words {
             "s1",
             &["review", "limit", "orders", "301", "checked nothing more"],
         );
-        // the first poster's verdict POST waits until the test lets it go
         world(
             &s,
             vec![
@@ -6435,7 +6131,6 @@ mod reviews_words {
         assert!(common::wait(
             || !with(&calls(&s), "event=COMMENT").is_empty()
         ));
-        // a second poster comes while the first posts: it does nothing
         let second = prw(&s, "s1", &["review", "finish", "orders", "301"]);
         assert_eq!(second.code, 0, "{}", second.err);
         std::fs::write(s.root().join("go"), "").unwrap();
@@ -6468,7 +6163,6 @@ mod reviews_words {
             "s1",
             &["review", "limit", "orders", "301", "checked nothing more"],
         );
-        // the approval goes up, the triage note is refused
         world(
             &s,
             vec![
@@ -6492,7 +6186,6 @@ mod reviews_words {
         assert!(refused(&end).contains("422"), "{}{}", end.out, end.err);
         let status = prw(&s, "s3", &["review", "status", "orders", "301"]).out;
         assert!(!status.contains("reviewed h301"), "{status}");
-        // GitHub is back and the session ends again: no second lock-off, and the note and the mark go
         world(&s, vec![]);
         let again = prw(&s, "s1", &words);
         assert_eq!(again.code, 0, "{}", again.err);
@@ -6539,7 +6232,6 @@ mod reviews_words {
             &file,
         ];
         assert!(refused(&prw(&s, "s1", &first)).contains("422"));
-        // the session ends again, now with a comment: its verdict goes up, the approval's receipt does not count
         world(&s, vec![]);
         let second = [
             "review",
@@ -6640,9 +6332,7 @@ mod reviews_words {
             "--note",
             &file,
         ];
-        // the first end's triage is the comment review 9002
         one_line(&prw(&s, "s1", &words));
-        // a person deleted that review by hand (its read says 404); the next triage is 9003
         world(
             &s,
             vec![
@@ -6719,7 +6409,6 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
-        // the posting's first call hangs until the test lets it go, so no clock decides what the status check sees
         world(
             &s,
             vec![json!({
@@ -6751,7 +6440,6 @@ mod reviews_words {
             ],
         );
         assert_eq!(end.code, 0, "{}", end.err);
-        // the answer is in while the posting waits
         assert!(
             !prw(&s, "s3", &["review", "status", "orders", "301"])
                 .out
@@ -6771,11 +6459,6 @@ mod reviews_words {
 }
 
 mod reviews_workers {
-    //! A worker is one PR's whole review flow, end to end: `prw` runs as a program with the fake gh and the fake claude.
-    //! Idle sessions and ticket sessions hold no worker and no count of live sessions holds a review back; a PR whose fix
-    //! session works holds the worker and the queued review of another PR says it waits; a new push closes the PR's older
-    //! review session first, unless a message reached it; the page's presses answer with the state; End session closes a
-    //! finished review's session of a merged PR.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -6792,7 +6475,6 @@ mod reviews_workers {
             .replace("\"max_per_day\": 2", "\"max_per_day\": 9")
     }
 
-    /// GitHub's world: orders 201 (head `head`) and 202 of others; 201 is gone from the open list when `merged`.
     fn github(w: &World, head: &str, merged: bool) {
         let prs = [
             (
@@ -6879,7 +6561,6 @@ mod reviews_workers {
     fn idle_sessions_and_a_ticket_session_hold_no_worker_and_nothing_closes() {
         let w = World::new(&config(1));
         github(&w, "h201", false);
-        // the fix session of one PR, the plan session of a ticket and the review session of another PR: all idle
         let idle = [
             start(&w, "fix", "fix", &["--pr", "202"]),
             start(&w, "plan", "plan", &["--ticket", "PRJ-1934"]),
@@ -6889,7 +6570,6 @@ mod reviews_workers {
             assert_eq!(w.event("idle", id, "stop", "{}").code, 0);
         }
         check(&w, T1);
-        // the review of 201 starts at once; none of the four sessions closes
         let live = ids(&w);
         assert_eq!(live.len(), 4, "{live:?}");
         assert!(
@@ -6921,13 +6601,10 @@ mod reviews_workers {
             json!({"prs": ["orders#202"], "mine": []}),
             "the PR counts once, whatever its sessions"
         );
-        // the old app's words win: a new PR reads "New PR by <name>" while it waits too (the parity run of 2026-11-06)
         assert_eq!(reason(&state, 201), "New PR by Name of ann");
-        // 202 holds the worker already: it needs no other, so its card does not say it waits
         assert_eq!(reason(&state, 202), "New PR by Name of bob");
         assert!(!ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
 
-        // the fix session ends: the worker is free and the review starts at the next check
         w.s.prw(&["send", &fix, "quit"]);
         assert!(wait(|| w.session(&fix).is_none()));
         check(&w, T1_5);
@@ -6984,7 +6661,6 @@ mod reviews_workers {
             0
         );
 
-        // a new push; a message reached the session since its pass ended: it stays and the review waits
         github(&w, "h201b", false);
         let tool = r#"{"tool_name": "Read", "tool_input": {}}"#;
         *w.now.borrow_mut() = T1_5.into();
@@ -7012,7 +6688,6 @@ mod reviews_workers {
             "working"
         );
 
-        // idle again: the next check closes it and starts the new review
         *w.now.borrow_mut() = T1_10.into();
         assert_eq!(
             w.event(
@@ -7051,7 +6726,6 @@ mod reviews_workers {
 
     #[test]
     fn a_review_session_just_started_for_the_pass_is_not_closed_as_replaced_by_it() {
-        // a second start of the same pass finds the first one's session still starting: it holds the PR, nothing closes
         let w = World::new(&config(2));
         github(&w, "h201", false);
         let first = start(&w, "first", "review", &["--pr", "201"]);
@@ -7112,7 +6786,6 @@ mod reviews_workers {
             .code,
             0
         );
-        // the PR merged: it is not open any more
         github(&w, "h201", true);
         let _ = prw(&w, T1_5, &["check", "--once"]);
 
@@ -7133,7 +6806,6 @@ mod reviews_workers {
             "a refusal carries the state too"
         );
 
-        // the plus button keeps the number pressed; the raise asks with its words
         let ask = press(json!({"action": "at-once", "queue": "prs", "n": 2}));
         assert_eq!(ask["ask"]["title"], "Add another PR-review worker?");
         assert_eq!(
@@ -7149,8 +6821,6 @@ mod reviews_workers {
 }
 
 mod review_bands {
-    //! The bands of another's PR that nothing is new on (dev/specs/review-states.md): Approved and a clean Comments-only pass
-    //! are Quiet, a PR a rule leaves out is Not reviewed. `prw` run as a program with the fake gh.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -7168,7 +6838,6 @@ mod review_bands {
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/acme-orders", "name": "acme-orders"}],
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 
-    /// GitHub's world: PR 171 of dana at `head`, as `extra` changes it, and what a pass on it reads and posts.
     fn world(w: &World, head: &str, extra: Value) {
         let mut fields = json!({"headRefOid": head, "additions": 8, "deletions": 0});
         for (name, value) in extra.as_object().expect("extra") {
@@ -7212,7 +6881,6 @@ mod review_bands {
         assert_eq!(run.code, 0, "{}: {}", words.join(" "), run.err);
     }
 
-    /// The pass on 171 as its session runs it: start, then end at `head` with a comment verdict.
     fn run_pass(w: &World, head: &str) {
         as_session(w, &["review", "start-pass", "acme-orders", "171"]);
         as_session(
@@ -7240,7 +6908,6 @@ mod review_bands {
         );
     }
 
-    /// A check at `now`, then the card of 171 as the page reads it, and its Stages map.
     fn read_with_map(w: &World, now: &str) -> (Value, Value) {
         let run = prw(w, now, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -7249,15 +6916,12 @@ mod review_bands {
         (card(&state, 171), map_of(&server, "acme-orders", 171))
     }
 
-    /// A check at `now`, then the card of 171 as the page reads it.
     fn read(w: &World, now: &str) -> Value {
         read_with_map(w, now).0
     }
 
-    /// The world with a pass started and ended at h171, so the head counts as reviewed.
     fn reviewed(w: &World, extra: Value) {
         world(w, "h171", extra);
-        // the check queues nothing (Auto review is off), the pass is the session's own
         let run = prw(w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         run_pass(w, "h171");
@@ -7267,7 +6931,6 @@ mod review_bands {
         json!({"reviews": {"nodes": [review("erin", "APPROVED", "h171")]}})
     }
 
-    /// The config with the Full level, so a comment-verdict pass offers the head for your approval.
     fn full() -> String {
         CONFIG.replace(
             "\"me\": \"me\",",
@@ -7284,12 +6947,10 @@ mod review_bands {
         json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}})
     }
 
-    /// The head's checks: only Stale main, in `state`.
     fn stale(state: &str) -> Value {
         contexts(vec![stale_context(state)])
     }
 
-    /// A red Stale main with a failing required check beside it.
     fn stale_red_and_failing() -> Value {
         contexts(vec![
             stale_context("FAILURE"),
@@ -7298,7 +6959,6 @@ mod review_bands {
         ])
     }
 
-    /// The pass offered h171 to you, then the world answers with `checks`; the card as the page reads it.
     fn offered_then(checks: Value) -> (World, Value) {
         let w = World::new(&full());
         reviewed(&w, json!({}));
@@ -7348,7 +7008,6 @@ mod review_bands {
 
     #[test]
     fn a_failing_check_says_its_own_words_over_the_branch_line() {
-        // Auto review is off after the pass: a failing check would start its own review session
         let w = World::new(&full());
         reviewed(&w, json!({}));
         w.s.config(&full().replace("\"on\": true", "\"on\": false"));
@@ -7374,7 +7033,6 @@ mod review_bands {
         reviewed(&w, approved());
         world(&w, "h172", approved());
         let one = read(&w, T1_5);
-        // Auto review takes the new head at once, so the pass may already run: it is still your turn
         assert_eq!(one["waitingForReview"], true, "{one}");
         assert_ne!(one["turn"], "done", "{one}");
     }
@@ -7484,7 +7142,6 @@ mod review_bands {
         world(&w, "h171", json!({}));
         let run = prw(&w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        // 171 merges: it leaves the open list, and the next check reads it by its number
         let prs = [(
             171,
             node(
@@ -7541,7 +7198,6 @@ mod review_bands {
         assert_eq!(done, ["Queued", "Reviewing now"], "{map}");
     }
 
-    /// The page's press of Move to Quiet and Back to Your turn.
     fn press(server: &common::server::Server, word: &str) -> common::server::Reply {
         server.api(
             "POST",
@@ -7550,7 +7206,6 @@ mod review_bands {
         )
     }
 
-    /// The kept state of 171.
     fn state_of(w: &World) -> String {
         let list = w.s.prw(&["state", "list", "pr", "--json"]).json();
         list["states"]
@@ -7560,7 +7215,6 @@ mod review_bands {
             .unwrap_or_default()
     }
 
-    /// Dana's PR 171 with Auto review off, checked once: it waits on GitHub, in your turn.
     fn waiting() -> World {
         let w = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
         world(&w, "h171", json!({}));
@@ -7627,7 +7281,6 @@ mod review_bands {
         assert_eq!(one["waitingForReview"], true, "{one}");
     }
 
-    /// The page draws the link and the menu from the card's `quiet` field (dashboard/ui/quietmove/quietmove.js).
     #[test]
     fn the_card_offers_the_move_on_a_teammates_pr_only_and_the_way_back_with_no_session() {
         let w = waiting();
@@ -7661,9 +7314,6 @@ mod review_bands {
 }
 
 mod review_wait_no_park {
-    //! A PR In review while its review pass is queued, running or paused is not parked at 10 minutes: it waits on the pass,
-    //! which has its own limits. With the pass ended, no pass, or a private review off, it is not parked either: the check reads it again. `prw` runs as a
-    //! program in the sandbox with the fake gh.
     use crate::common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -7712,8 +7362,6 @@ mod review_wait_no_park {
         json!({"state": state, "parked": parked == 1})
     }
 
-    /// A PR first seen at T0 (it waits), a new head and the pass moved by `moves` at T1 (In review from then, if the pass is
-    /// coming), the pictures again 11 minutes later.
     fn after_11_minutes(moves: &[&str], mine: bool) -> Value {
         let s = sandbox();
         picture(&s, T0, mine, "h1");
@@ -7774,8 +7422,6 @@ mod review_wait_no_park {
 }
 
 mod review_words {
-    //! Review words: what the review says on the debate of a finding and on a report, as `prw` runs with the fake gh and the
-    //! fake claude (ui/mineitems/mineitems.js and ui/mineopen/mineopen.js show a finding's Already there tag). The gaps of the parity check are in `reviews/private` and `reviews/threads`; these are their edges.
     use crate::common;
     use crate::common::fixworld::{at, item_state, told, B};
     use crate::common::privateworld as private;
@@ -7931,7 +7577,6 @@ mod review_words {
         );
     }
 
-    /// Ends a pass with the findings given and answers its end line and the card.
     fn pass_with(findings: Vec<serde_json::Value>) -> (String, serde_json::Value) {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
@@ -7994,8 +7639,6 @@ mod review_words {
         column_of(w, "state", tbl, key)
     }
 
-    /// A recheck whose session settles the debated finding f1 agreed, then ends naming `found`: its end line and world
-    /// (the PR's own move is in `debate_unread`).
     fn recheck_that_agrees(found: Vec<serde_json::Value>) -> (String, common::World) {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
@@ -8036,7 +7679,6 @@ mod review_words {
         (end.out, w)
     }
 
-    /// The review agrees the fix is in the head it reads and leaves the finding out: it is done, and nothing is to fix.
     #[test]
     fn a_finding_agreed_in_a_pass_that_leaves_it_out_is_done() {
         let (out, w) = recheck_that_agrees(vec![]);
@@ -8044,7 +7686,6 @@ mod review_words {
         assert_eq!(state_of(&w, "item", &format!("%{F1}")), "done");
     }
 
-    /// The review agrees with the finding and names it again: the fix is still owed, and the end line says which and why.
     #[test]
     fn a_finding_agreed_in_a_pass_that_names_it_again_stays_open_and_is_named() {
         let again = private::finding("Rename it", json!({"earlier": F1}));
@@ -8058,11 +7699,6 @@ mod review_words {
 }
 
 mod short_passes {
-    //! The short passes on other people's PRs, run against `prw` as a program with the fake gh, the fake claude and real git
-    //! on a temp remote. A PR of someone else in conflict with main gets the conflict pass; one with a failing required
-    //! check gets the failing-check pass. Each is a short session: it prints what it needs, the session writes its file,
-    //! and its end posts ONE comment on the PR (the earlier one deleted). Neither marks a head reviewed, each waits after the
-    //! full reviews, is off with its switch or for a Not reviewed PR, and counts toward the day's limit.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -8079,8 +7715,6 @@ mod short_passes {
     }
     const COMMENTS: &str = "repos/acme/orders/issues/167/comments";
 
-    /// Only when you ask (so no full review starts by itself), one repo; `top` is more of the config's top level (a switch,
-    /// a rule) and `review` more of its Automatic review.
     fn config(top: &str, review: &str) -> String {
         format!(
             r#"{{"me": "me", "check_interval": 0, "review_level": "ask", {top}
@@ -8089,12 +7723,10 @@ mod short_passes {
         )
     }
 
-    /// Bob's PR 167 at the remote's branch head, with `extra` fields; GitHub posts a comment as 7001, then 7002.
     fn github(w: &World, head: &str, extra: &Value, posted: &[&str]) {
         github_with(w, head, extra, posted, Vec::new());
     }
 
-    /// `github`, with `first` answers GitHub gives before the rest (a refusal of the delete, say).
     fn github_with(w: &World, head: &str, extra: &Value, posted: &[&str], first: Vec<Value>) {
         let mut fields = json!({"headRefOid": head, "headRefName": BRANCH});
         for (name, value) in extra.as_object().expect("extra") {
@@ -8148,7 +7780,6 @@ mod short_passes {
             .collect()
     }
 
-    /// The state of the pass of orders#167, and its note of a short pass.
     fn pass(w: &World) -> Option<String> {
         let list = w.s.prw(&["state", "list", "pass", "--json"]).json();
         list["states"]
@@ -8158,7 +7789,6 @@ mod short_passes {
             .map(|one| one["state"].as_str().unwrap_or_default().to_string())
     }
 
-    /// The file the start names, written with `text`.
     fn write_file(start: &Run, text: &str) {
         let file = start
             .out
@@ -8171,7 +7801,6 @@ mod short_passes {
         std::fs::write(file, text).unwrap();
     }
 
-    /// The PR's branch changes `a.txt`'s line and main changes it another way: the two conflict. The branch's head.
     fn conflict(w: &World, remote: &mut Remote) {
         git(&w.s, &remote.teammate, &["checkout", "-q", BRANCH]);
         std::fs::write(remote.teammate.join("a.txt"), "the PR's line\n").unwrap();
@@ -8194,7 +7823,6 @@ mod short_passes {
     const T2: &str = "2026-11-03T10:02:00Z";
     const T3: &str = "2026-11-03T10:03:00Z";
 
-    /// A teammate's PR you moved to Quiet gets no short pass, though it conflicts with main.
     #[test]
     fn a_pr_moved_to_quiet_gets_no_short_pass() {
         let w = World::new(&config("", ""));
@@ -8222,7 +7850,6 @@ mod short_passes {
             &["7001", "7002"],
         );
 
-        // the check puts the pass in line and starts its session; the PR stays where it is
         check(&w, T0);
         assert_eq!(pass(&w).as_deref(), Some("running"));
         let start = session(&w, &["review", "conflict-start", "orders", "167"]);
@@ -8240,7 +7867,6 @@ mod short_passes {
             start.out
         );
 
-        // the file must name a section for each conflicting file; a file without it posts nothing
         write_file(&start, "Nothing here.");
         let bad = session(&w, &["review", "conflict-end", "orders", "167"]);
         assert_eq!(bad.code, 1, "{}", bad.out);
@@ -8258,7 +7884,6 @@ mod short_passes {
         );
         assert!(deleted(&w).is_empty());
 
-        // the session ends: the pass is over and marks no head read; the same conflict starts no other pass
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(&w, T1);
@@ -8297,7 +7922,6 @@ mod short_passes {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
-        // a push to the PR is a new conflict: the second comment goes up, the first comes down
         git(&w.s, &remote.teammate, &["checkout", "-q", BRANCH]);
         std::fs::write(remote.teammate.join("a.txt"), "the PR's line again\n").unwrap();
         git(
@@ -8331,14 +7955,11 @@ mod short_passes {
         assert_eq!(gone.len(), 1, "{gone:?}");
         assert!(gone[0].contains("issues/comments/7001"), "{gone:?}");
 
-        // the pass ends early: nothing more is posted
-        // the pass is over: another end word has no pass to end
         let none = session(&w, &["review", "conflict-end", "orders", "167", "--none"]);
         assert_eq!(none.code, 1, "{}", none.out);
         assert_eq!(posts(&w).len(), 2);
     }
 
-    /// Bob's PR with one failing required check, `test`, at GitHub's run 555.
     fn red() -> Value {
         json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
         {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true,
@@ -8366,7 +7987,6 @@ mod short_passes {
             start.out
         );
 
-        // the file needs a section with a verdict for each check; one without posts nothing
         write_file(&start, "## test\nNo verdict line here.\n");
         let bad = session(&w, &["review", "checks-end", "orders", "167"]);
         assert_eq!(bad.code, 1, "{}", bad.out);
@@ -8385,7 +8005,6 @@ mod short_passes {
         );
         assert!(sent[0].contains("orders::t_cache"), "{sent:?}");
 
-        // the same failure at the same head starts no other pass
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(&w, T1);
@@ -8423,7 +8042,6 @@ mod short_passes {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
-        // a push, still red: the second comment goes up, the first comes down
         remote.head = remote.teammate_pushes(&w.s);
         github(&w, &remote.head, &red(), &["7001", "7002"]);
         check(&w, T1);
@@ -8437,13 +8055,11 @@ mod short_passes {
         assert_eq!(gone.len(), 1, "{gone:?}");
         assert!(gone[0].contains("issues/comments/7001"), "{gone:?}");
 
-        // the pass is over: another end word has no pass to end
         let none = session(&w, &["review", "checks-end", "orders", "167", "--none"]);
         assert_eq!(none.code, 1, "{}", none.out);
         assert_eq!(posts(&w).len(), 2);
     }
 
-    /// Bob's PR with its one required check `test` at `conclusion` ("SUCCESS", or "" while it runs).
     fn checks_at(conclusion: &str) -> Value {
         let status = if conclusion.is_empty() {
             "IN_PROGRESS"
@@ -8455,7 +8071,6 @@ mod short_passes {
          "detailsUrl": "https://github.com/acme/orders/actions/runs/555/job/9", "completedAt": "2026-11-03T09:00:00Z"}]}}}}]}})
     }
 
-    /// The failing-check pass has run on a red PR 167 and left comment 7001; its session is over.
     fn red_pass_left_a_comment(w: &World, remote: &Remote) {
         github(w, &remote.head, &red(), &["7001", "7002"]);
         check(w, T0);
@@ -8519,7 +8134,6 @@ mod short_passes {
         let mut remote = remote(&w.s);
         red_pass_left_a_comment(&w, &remote);
 
-        // a new head: the check runs, then it fails again: the comment stays
         remote.head = remote.teammate_pushes(&w.s);
         github(&w, &remote.head, &checks_at(""), &[]);
         check(&w, T1);
@@ -8561,7 +8175,6 @@ mod short_passes {
             0
         );
 
-        // it is not looked at again
         check(&w, T2);
         assert_eq!(comment_down(&w, "PATCH"), 1);
     }
@@ -8604,7 +8217,6 @@ mod short_passes {
 
     #[test]
     fn a_switch_off_or_a_not_reviewed_author_gets_no_short_pass() {
-        // (the config, what GitHub says of the PR): none of them starts a pass
         let cases = [
             (
                 r#""suggest_conflicts": {"on": false},"#,
@@ -8663,7 +8275,6 @@ mod short_passes {
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
-        // a new push, still in conflict: its pass waits in line, the limit of one a day is used
         git(&w.s, &remote.teammate, &["checkout", "-q", BRANCH]);
         std::fs::write(remote.teammate.join("a.txt"), "the PR's line again\n").unwrap();
         git(&w.s, &remote.teammate, &["commit", "-q", "-am", "again"]);
@@ -8686,7 +8297,6 @@ mod short_passes {
         assert_eq!(waiting["queued"].get("checks"), None, "{waiting}");
     }
 
-    /// The card of orders#167 in /api/status at `now`, and the status's `background` part.
     fn card(w: &World, now: &str) -> (Value, Value) {
         let (args, log) = (w.log("card-args"), w.log("card"));
         let mut env = tag_env(&args, &log).to_vec();
@@ -8705,8 +8315,6 @@ mod short_passes {
         (card, state["background"].clone())
     }
 
-    /// A short pass shows as itself while it works and ends at its end word, also with `--none`: its pass is Ended, the card
-    /// leaves Reviewing now, and the same cause starts nothing again.
     fn ends_at_its_word(w: &World, (kind, start, end): (&str, &[&str], &[&str]), file: &str) {
         check(w, T0);
         assert_eq!(pass(w).as_deref(), Some("running"));
@@ -8721,7 +8329,6 @@ mod short_passes {
         }
         let ended = session(w, end);
         assert_eq!(ended.code, 0, "{}", ended.err);
-        // the session is open and not idle, yet the pass is over
         assert_eq!(w.sessions().len(), 1, "the session stays");
         assert_eq!(pass(w).as_deref(), Some("ended"));
         let (after, background) = card(w, T0);
@@ -8804,16 +8411,12 @@ mod short_passes {
 }
 
 mod debate_review {
-    //! A finding the review has not settled is open work on the card and holds the merge, whatever the fix session said
-    //! (orders#180 f3, 2026-11-06: Debating, yet the card said "Ready to merge · all clear"). `prw` runs as a program with
-    //! the fake gh and the fake claude.
     use crate::common;
 
     use crate::common::fixworld::{at, item_state, mine_github_with, my_card, thread, told_on, B};
     use common::World;
     use serde_json::Value;
 
-    /// PR 167 with one finding f1 of the private review, only a teammate's comment on GitHub, and the review having read the head.
     fn reviewed_with_finding() -> World {
         let w = told_on(|w| mine_github_with(w, vec![thread("t-1", "ann", "why?")]));
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
@@ -8891,9 +8494,6 @@ mod debate_review {
 }
 
 mod debate_unread {
-    //! An answer of your session to a finding wakes the private review (orders#180 f3, 2026-11-06: Debating for 39 minutes
-    //! with no review to answer it). End to end: `prw` runs as a program with real git on a temp remote, the fake gh and
-    //! the fake claude; the clock is `PRW_NOW`.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -8965,7 +8565,6 @@ mod debate_unread {
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
     }
 
-    /// The review of the head found one critical finding f1; the pass is over and the PR is in Fixing.
     fn found_one() -> (World, String) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -9027,7 +8626,6 @@ mod debate_unread {
             w.sessions()
         );
 
-        // its start lines name the finding with the answer and the word to settle it
         let start = ok(session(&w, &["review", "self-start", "orders", "167"]));
         let at = start
             .find("debating:")
@@ -9036,7 +8634,6 @@ mod debate_unread {
         assert!(lines.contains(F1) && lines.contains(ANSWER), "{lines}");
         assert!(lines.contains("prw review settle"), "{lines}");
 
-        // the verdict settles it; the pass leaves it out, so its fix is in the head: done, nothing to fix, no second pass
         ok(session(
             &w,
             &[
@@ -9105,8 +8702,6 @@ mod debate_unread {
 }
 
 mod lock_by_hand {
-    //! A review lock someone dismissed by hand, or whose review or PR is gone, comes off the record at the next
-    //! sweep with no failure; a lock GitHub still shows active is dismissed once. `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{answer, no_threads};
@@ -9118,7 +8713,6 @@ mod lock_by_hand {
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
 
-    /// The world with `first` answered before the rest; the PR is `pr_state`.
     fn world(s: &Sandbox, first: Vec<Value>, pr_state: &str) {
         let mut answers = first;
         answers.extend([
@@ -9176,7 +8770,6 @@ mod lock_by_hand {
             .len()
     }
 
-    /// A pass starts, then the world is `first` and the PR is `pr_state` when it ends: the end's code.
     fn ended_with(first: Vec<Value>, pr_state: &str) -> (Sandbox, i32) {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
@@ -9240,7 +8833,6 @@ mod lock_by_hand {
     fn a_lock_that_is_active_is_dismissed_once() {
         let (s, code) = ended_with(vec![], "open");
         assert_eq!(code, 0);
-        // Under load `end-pass` answers before its posting program has dismissed: wait for it.
         let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
         while dismissals(&s) == 0 && std::time::Instant::now() < until {
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -9250,9 +8842,6 @@ mod lock_by_hand {
 }
 
 mod leftovers_locks {
-    //! A reviewing lock a pass could not take off is tried again at each check, and while GitHub still refuses it is one
-    //! error in Errors ("reviewing lock still on after one more try"), naming the PR; once it is off the error works
-    //! again. `prw` runs as a program with the fake gh. The old file's tests: tests/test_locksleft.py.
     use crate::common;
 
     use common::ghworld::answer;
@@ -9317,7 +8906,6 @@ mod leftovers_locks {
         let started = prw(&s, &["review", "start-pass", "orders", "301"]);
         assert_eq!(started.code, 0, "{}", started.err);
 
-        // the pass ends while GitHub refuses the dismissal: the pass did not end, the lock stays
         world(&s, refusing());
         let note = s.home().join("note.md");
         std::fs::write(&note, "Nothing outstanding.").unwrap();
@@ -9341,14 +8929,12 @@ mod leftovers_locks {
             ],
         );
         assert_eq!(end.code, 1, "{} {}", end.out, end.err);
-        // the claim stays with s1 after a failed end; s1 gives it up and GitHub still refuses, so the lock stays
         assert_eq!(prw(&s, &["review", "release", "orders", "301"]).code, 1);
         assert!(
             open_errors(&s).is_empty(),
             "nothing in Errors before the one more try"
         );
 
-        // the next check tries once more, GitHub still refuses: one error, naming the PR, with the link
         prw(&s, &["review", "tidy"]);
         let errors = open_errors(&s);
         assert_eq!(errors.len(), 1, "{errors:?}");
@@ -9362,11 +8948,9 @@ mod leftovers_locks {
         assert_eq!(errors[0]["repo"], "orders");
         assert_eq!(errors[0]["pr"], 301);
 
-        // and again: still the one error
         prw(&s, &["review", "tidy"]);
         assert_eq!(open_errors(&s).len(), 1);
 
-        // GitHub is back: the lock comes off and the error works again
         world(&s, working());
         let before = dismissals(&s);
         prw(&s, &["review", "tidy"]);
@@ -9378,13 +8962,6 @@ mod leftovers_locks {
 }
 
 mod act_review_post {
-    //! The act of a review or comment post, on its own: `prw` run as a program with the fake gh logging every call. Where a
-    //! PR's rule says Comments only (also when no rule answers) a full pass posts its comments and the closing note, and
-    //! GitHub sees no approval and, once the lock is dismissed, no change request; end-pass refuses an approval or a
-    //! change request there and posts nothing. With Full review and Approve by itself off, no approval is posted until you
-    //! press Approve, and then once, at the head the pass offered. With it on for everyone, as Settings saves it
-    //! (`{"on": true}`), a clear pass approves once at the head; a rule's or a repo's own plain true or false wins over
-    //! it. Each comment is posted once with its one footer.
     use crate::common;
     use prw_core::statedir::StateDir;
 
@@ -9399,8 +8976,6 @@ mod act_review_post {
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const FULL_MANUAL: &str = r#"{"me": "me", "review_level": "full",
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    // Settings saves Approve by itself for everyone as an object, {"on": true}.
-    // A rule's and a repo's own switch is a plain true or false.
     const FULL_AUTO: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const FULL_SAVED_OFF: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": false},
@@ -9418,7 +8993,6 @@ mod act_review_post {
         world_with(s, no_threads());
     }
 
-    /// The PR's review threads as GitHub answers them, `bodies` each opened by `me`.
     fn threads_of_me(bodies: &[&str]) -> Value {
         let nodes: Vec<Value> = bodies
         .iter()
@@ -9440,7 +9014,6 @@ mod act_review_post {
         world_on(s, threads, "main\tmain");
     }
 
-    /// The PR goes into `bases`: its base branch and the repo's default branch, tab apart.
     fn world_on(s: &Sandbox, threads: Value, bases: &str) {
         s.world(
         &json!({"answers": [
@@ -9488,7 +9061,6 @@ mod act_review_post {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// The pass records a limit, then ends: an empty plan cannot end.
     fn end(s: &Sandbox, verdict: &str) -> Run {
         prw(
             s,
@@ -9530,7 +9102,6 @@ mod act_review_post {
             "{}",
             run.err
         );
-        // only the lock is up: no verdict, no note, no dismissal
         let calls = posts(&s);
         assert!(
             !calls
@@ -9538,7 +9109,6 @@ mod act_review_post {
                 .any(|c| c.contains("event=COMMENT") || c.contains("dismissals")),
             "{calls:?}"
         );
-        // the claim is still held: recording and ending again works
         assert_eq!(end(&s, "comment").code, 0);
     }
 
@@ -9597,14 +9167,12 @@ mod act_review_post {
     #[test]
     fn comments_only_posts_comments_and_a_note_and_never_an_approval_or_a_change_request_after_the_lock(
     ) {
-        // the default: no rule answers, so Comments only
         let s = Sandbox::new(PRW);
         s.config(COMMENTS_ONLY);
         world(&s);
         started(&s);
         assert_eq!(findings(&s).code, 0);
 
-        // an approval or a change request is refused, one line, and nothing more is posted
         let before = posts(&s);
         refused(&end(&s, "approve"));
         refused(&end(&s, "request"));
@@ -9633,7 +9201,6 @@ mod act_review_post {
             .position(|call| call.contains("event=DISMISS"))
             .unwrap();
         assert!(lock_at < dismiss_at, "{all:?}");
-        // the findings and the comment review that carries the triage: each once, each with its one footer
         assert_eq!(count(&all, "event=COMMENT"), 2, "{all:?}");
         assert_eq!(
             count(&all, "issues/301/comments"),
@@ -9726,13 +9293,11 @@ mod act_review_post {
         );
     }
 
-    /// A clear full pass ends with `verdict` and a note `text`, under FULL_AUTO: that run, and how many approvals GitHub got.
     fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
         let (run, all) = end_over(verdict, text, no_threads());
         (run, count(&all, "event=APPROVE"))
     }
 
-    /// The same pass over the PR's `threads`: that run, and every post GitHub got.
     fn end_over(verdict: &str, text: &str, threads: Value) -> (Run, Vec<String>) {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
@@ -9762,7 +9327,6 @@ mod act_review_post {
         (run, posts(&s))
     }
 
-    /// Review threads as GitHub answers them: `(id, author, resolved by, anchor number)` each.
     fn threads_json(nodes: &[(&str, &str, Option<&str>, u32)]) -> Value {
         let nodes: Vec<Value> = nodes
             .iter()
@@ -9837,7 +9401,6 @@ mod act_review_post {
         assert!(body.contains("enum or plain String"), "{body}");
     }
 
-    // Green before the change too: it is the pair of the test below, which holds the approval.
     #[test]
     fn a_note_whose_only_ask_is_another_reviewers_approves_at_full_review() {
         let note = "**Other reviewers**\n- [bo asks](https://x/pull/301#pullrequestreview-9) enum or plain String";
@@ -9852,7 +9415,6 @@ mod act_review_post {
         assert_eq!(approvals, 0);
     }
 
-    /// A full pass into `bases` ends with a comment: the lock's words and how many approvals GitHub got.
     fn comment_pass_on(bases: &str) -> (String, usize) {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
@@ -9919,7 +9481,6 @@ mod act_review_post {
         );
     }
 
-    /// A clear full review ends with `approve` under `config`: that run, and how many approvals GitHub got.
     fn approve_under(config: &str) -> (Run, usize) {
         let s = Sandbox::new(PRW);
         s.config(config);

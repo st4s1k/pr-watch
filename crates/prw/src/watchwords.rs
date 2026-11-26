@@ -1,10 +1,3 @@
-//! `prw watch log|note|tell|close|resume <session>` and `prw watch log|note|your-call|unblock|give-up-rebase|review
-//! <key>`: the words of the judge PR Watch wakes for a stuck session or key. It reads the watch log (`log`), then asks
-//! for one move; the app makes it (prw-sessions' `judge` for a session, the rebase and review crates for a key). A
-//! session that is closed here sends its PR or its ticket's step to Your call, where all the crates are in reach, and
-//! the watch parks nothing: a PR goes to Your call through the door, as the app's own move. The call is parsed in
-//! prw-core (`Watch`).
-
 use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -24,11 +17,9 @@ use prw_tickets::STEP_TABLE;
 
 use crate::app::App;
 
-/// The words the judge takes on a key, besides `log`, per table.
 const STEP_WORDS: &str = "log, note and your-call";
 const PR_WORDS: &str = "log, note, your-call, unblock, give-up-rebase and review";
 
-/// The state folder and the connection of one `prw watch` word.
 pub struct WatchWords<'a> {
     app: &'a App,
     state_dir: &'a StateDir,
@@ -36,7 +27,6 @@ pub struct WatchWords<'a> {
 }
 
 impl WatchWords<'_> {
-    /// The words over `app`'s state folder and its database, opened.
     pub fn of(app: &App) -> Result<WatchWords<'_>, Failure> {
         Ok(WatchWords {
             app,
@@ -45,8 +35,6 @@ impl WatchWords<'_> {
         })
     }
 
-    /// Sends what the closed session worked on to Your call: its ticket's step (a plan or build), else its PR (a
-    /// review only reads, its pass ends by itself), with `line` as the why.
     fn your_call(&mut self, session: &Record, line: &str) {
         let target = if session.kind.on_ticket() && !session.key.is_empty() {
             Some((STEP_TABLE, session.key.as_str()))
@@ -62,8 +50,6 @@ impl WatchWords<'_> {
         }
     }
 
-    /// A PR goes to Your call through the door as the app's own move, never parked; a ticket's step is parked, which
-    /// is its Your call.
     fn key_to_your_call(&mut self, table: &str, key: &str, line: &str) -> Reply {
         if table != PR {
             door::ParkedLine {
@@ -86,7 +72,6 @@ impl WatchWords<'_> {
         Ok(format!("{key}: {}\n", sent.why))
     }
 
-    /// A judge looks at the one session or key it was woken for, nobody else's.
     fn judges(&self, id: &str) -> Result<(), Failure> {
         let caller = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
         let judge = prw_sessions::record::Record::get(&self.conn, &caller)
@@ -108,7 +93,6 @@ impl WatchWords<'_> {
         }
     }
 
-    /// The table `id` is a key of, when it is no session: a PR or a ticket's step.
     fn table_of(&self, id: &str) -> Option<&'static str> {
         if Record::get(&self.conn, id).ok().flatten().is_some() {
             return None;
@@ -121,7 +105,6 @@ impl WatchWords<'_> {
         })
     }
 
-    /// A call in a wrong shape says its line once the judge is checked against the session or key it names.
     pub fn run(&mut self, said: Parsed<Watch>) -> Reply {
         let now = clock::now();
         let Watch { id, asks } = said?;
@@ -133,7 +116,6 @@ impl WatchWords<'_> {
         }
     }
 
-    /// One move of the judge on a key.
     fn key_move(&mut self, table: &'static str, key: &str, asks: WatchMove) -> Reply {
         let is_pr = table == PR;
         let done = match asks {
@@ -166,7 +148,6 @@ impl WatchWords<'_> {
         Ok(said)
     }
 
-    /// A note leaves the key as it is: its stay counts as read, so no check reads it again and starts another look.
     fn leave_alone(&mut self, table: &str, key: &str) -> Result<(), Failure> {
         let Some(kept) = door::Kept::read(&self.conn, table, key)? else {
             return Ok(());
@@ -200,7 +181,6 @@ impl WatchWords<'_> {
             pr: &pr,
         }
         .give_up_rebase(&ctx);
-        // the card of a fix start that a stopped rebase blocked leaves Your call now, not at a check that finds no rebase
         let back = said == "given up"
             && (Blocked {
                 state_dir: self.state_dir,
@@ -210,8 +190,6 @@ impl WatchWords<'_> {
         Ok(format!("{key}: {said}{more}\n"))
     }
 
-    /// One more review pass, as Review now asks for it. A pass coming already is the answer; a refusal sends the PR to
-    /// Your call with its words.
     fn review(&mut self, key: &str) -> Reply {
         let pr = Self::pr_key(key)?;
         if Pass::kept(&self.conn, key)?.is_some_and(Pass::is_coming) {
@@ -226,7 +204,6 @@ impl WatchWords<'_> {
         self.key_to_your_call(PR, key, &line)
     }
 
-    /// One move of the judge on a session.
     fn session_move(&mut self, id: &str, asks: WatchMove, now: i64) -> Reply {
         match asks {
             WatchMove::Log => self.judge().log_text(id).map_err(usage),

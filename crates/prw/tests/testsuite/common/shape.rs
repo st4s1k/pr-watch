@@ -1,6 +1,3 @@
-//! The fields a page reads of one address, from `shapes/<name>.json`: dotted paths, `[]` for every element of a list.
-//! A segment ending in `?` may be null: what follows is checked only when it is there. A path ending in `=a|b|c`
-//! also needs its value to be one of those words.
 #![allow(dead_code)]
 use std::path::Path;
 
@@ -34,7 +31,6 @@ fn has(value: &Value, path: &str, words: Option<&str>) -> bool {
     }
 }
 
-/// Every field the page reads of `name` is in `value`.
 pub fn reads(value: &Value, name: &str) {
     for entry in shape(name) {
         let (path, words) = entry

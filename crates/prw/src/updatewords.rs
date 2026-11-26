@@ -1,6 +1,3 @@
-//! The words of the updates: `prw update check | apply | auto | skills | status [--json]`. What each
-//! does is in prw-updates; the page's buttons call the same functions. The call is parsed in prw-core (`Update`).
-
 use prw_core::action::{Parsed, Update};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{self, refused, Args, Reply};

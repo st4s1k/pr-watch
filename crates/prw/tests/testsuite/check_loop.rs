@@ -1,7 +1,3 @@
-//! The check loop inside `prw serve`, part 1 end to end: `prw serve` runs as a program in the testkit's sandbox with
-//! the fake gh, the clock fixed (`PRW_NOW`), time sped up (`PRW_TIME_SCALE=120`: a minute is half a second) and a
-//! stand-in for the notifications (`PRW_NOTIFY_LOG`). One scenario in five worlds: the interval with its events and
-//! steps, Manual with Check now, the hours, GitHub unreachable, and the power.
 use crate::common;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -22,8 +18,6 @@ fn config(extra: &str) -> String {
     format!("{QUIET}{extra}}}")
 }
 
-/// The fake gh's world: PR 167 of orders, with an open thread of each of `threads`' authors; the list of open PRs
-/// answers after `slow_ms`.
 fn world(threads: &[&str], slow_ms: u64) -> String {
     let thread = |by: &str| {
         json!({"id": format!("t-{by}"), "isResolved": false,
@@ -71,7 +65,6 @@ fn log(s: &Sandbox, name: &str) -> Vec<String> {
     lines(s.state().join("logs").join(format!("{name}.log")))
 }
 
-/// How many checks ended: each leaves one summary line in the actions log.
 fn checks(s: &Sandbox) -> usize {
     log(s, "actions")
         .iter()
@@ -98,7 +91,6 @@ fn quiet_for(secs: f64) {
 
 #[test]
 fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
-    // Each world has its own sandbox and server, so they run side by side; a panic in one fails the test.
     let worlds: [fn(); 6] = [
         interval_events_steps_and_the_daily_step,
         manual_and_check_now,
@@ -129,19 +121,15 @@ fn interval_events_steps_and_the_daily_step() {
     .unwrap();
     let server = serve(&s, INSIDE);
 
-    // At once, then every 60 s: three checks in two minutes. The first look at a PR is no news.
     assert!(wait(|| checks(&s) >= 3), "{:?}", log(&s, "actions"));
     assert!(log(&s, "events").is_empty(), "{:?}", log(&s, "events"));
     assert!(notified(&s).is_empty());
 
-    // The daily step ran once at the start: the log of an earlier day is archived.
     assert!(s
         .state()
         .join("logs/archive/old-2026-10-30.log.gz")
         .is_file());
 
-    // The steps of the check, in the order it runs them, each with its seconds and lines.
-    // Read one that has ended: the next check (every half second here) may already have begun and shows "running".
     let mut steps = json!({});
     assert!(wait(|| {
         steps = server.api("GET", "/api/check-steps", &json!({})).json();
@@ -166,7 +154,6 @@ fn interval_events_steps_and_the_daily_step() {
     whole_steps(&steps);
     assert!(steps["last"].is_object(), "the check before is kept");
 
-    // A new comment: one line in events.log and one notification, and no more at the checks after.
     s.world(&world(&["dana"], 0));
     assert!(wait(
         || log(&s, "events").len() == 1 && notified(&s).len() == 1
@@ -182,15 +169,12 @@ fn interval_events_steps_and_the_daily_step() {
     server.stop();
 }
 
-/// Milliseconds into the day of a stamp `2026-11-02T10:00:00.123Z`.
 fn ms(stamp: &Value) -> i64 {
     let at = stamp.as_str().unwrap();
     let number = |from: usize, to: usize| at[from..to].parse::<i64>().unwrap();
     ((number(11, 13) * 60 + number(14, 16)) * 60 + number(17, 19)) * 1000 + number(20, 23)
 }
 
-/// The steps come back whole: a time bar per repo with its calls, each step its own start and seconds (adding up to
-/// no more than the check took), a line for every switch, and a line for every PR.
 fn whole_steps(steps: &Value) {
     let list = steps["steps"].as_array().unwrap();
     let last = list.last().unwrap();
@@ -257,7 +241,6 @@ fn manual_and_check_now() {
     s.world(&world(&[], 0));
     let server = serve(&s, INSIDE);
 
-    // Manual: nothing checks by itself.
     quiet_for(1.0);
     assert_eq!(checks(&s), 0);
     assert!(s.gh_calls().is_empty(), "{:?}", s.gh_calls());
@@ -265,7 +248,6 @@ fn manual_and_check_now() {
     assert_eq!(status["mode"], "manual");
     assert_eq!(status["power"], "on");
 
-    // Check now runs one check and says what it did.
     let first = act(&server, "run");
     assert_eq!(first["ok"], true, "{first}");
     assert_eq!(first["message"], "nothing new");
@@ -275,7 +257,6 @@ fn manual_and_check_now() {
     assert_eq!(second["message"], "orders #167: comment from dana");
     assert_eq!(checks(&s), 2);
 
-    // Pressed during a check, it waits for the next one: two presses, two checks.
     s.world(&world(&["dana"], 1200));
     let (one, two) = std::thread::scope(|scope| {
         let first = scope.spawn(|| act(&server, "run"));
@@ -302,7 +283,6 @@ fn after_hours() {
     s.world(&world(&[], 0));
     let server = serve(&s, OUTSIDE);
     assert!(wait(|| checks(&s) == 1));
-    // Two minutes pass at the fast clock: the hour holds.
     quiet_for(1.5);
     assert_eq!(checks(&s), 1);
     let mode = act(&server, "status")["status"]["watcher"]["mode"].clone();
@@ -334,7 +314,6 @@ fn github_unreachable() {
     let status = act(&server, "status")["status"]["watcher"].clone();
     assert_eq!(status["paused"]["text"], "paused: can't reach GitHub");
 
-    // It answers again: the checks go on by themselves.
     s.world(&world(&[], 0));
     assert!(wait(|| checks(&s) >= 1));
     assert!(wait(|| log(&s, "actions")
@@ -344,8 +323,6 @@ fn github_unreachable() {
     server.stop();
 }
 
-/// Claude Code cannot be used (logged out) and its servers do not answer: the loop pauses, waiting for Claude. Once
-/// they answer, even a real logout is no pause, only the Health line.
 fn claude_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -380,7 +357,6 @@ fn claude_unreachable() {
         "paused: can't reach Claude"
     );
 
-    // Its servers answer (a 404 is an answer): the checks go on, the logout stays Health's own line.
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
     std::thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
@@ -415,7 +391,6 @@ fn shut_down_and_power_on() {
     quiet_for(1.5);
     assert_eq!(checks(&s), ended, "nothing runs while shut down");
 
-    // Also after a restart.
     server.stop();
     let server = serve(&s, INSIDE);
     quiet_for(1.5);
@@ -427,7 +402,6 @@ fn shut_down_and_power_on() {
     let again = s.prw(&["reopen"]);
     assert!(again.out.contains("shut down"), "{}", again.out);
 
-    // Power on checks at once.
     let up = s.prw(&["power-on"]);
     assert_eq!(up.code, 0, "{}", up.err);
     assert!(wait(|| checks(&s) > ended));
@@ -435,8 +409,6 @@ fn shut_down_and_power_on() {
 }
 
 mod errors {
-    //! Parity check, part 2 (dev/specs/rust-parity.md): the unsure lines of the loop group, settled by running prw. One
-    //! small test per behaviour of the old app; a test that fails is ignored and names the item that un-ignores it.
     use crate::common;
 
     use std::time::Duration;
@@ -574,7 +546,6 @@ mod errors {
         use common::ghworld::{mine, open_prs_with, ticket_session};
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        // PR Watch's session worked on the ticket: its PR asks one reviewer
         ticket_session(&s, "ORD-5");
         let reviewer = json!({"author": {"__typename": "User", "login": "ann"}});
         let search = answer(
@@ -632,7 +603,6 @@ mod errors {
         use common::ghworld::open_prs;
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_review": {"on": true}}"#);
-        // a machine without Claude Code: not in the sandbox, and not on the real PATH behind it
         s.remove("claude");
         open_prs(&s, &[]);
         let path = format!("{}:/usr/bin:/bin", s.bin().display());
@@ -645,17 +615,12 @@ mod errors {
                 .any(|one| one["message"].to_string().contains("Claude Code")),
             "{errors:?}"
         );
-        // it is installed: the record closes
         s.install("fake-tty", "claude");
         check_once(&s);
         assert!(open_errors(&s).is_empty(), "works again");
     }
 }
 mod mainred {
-    //! Parity of the old app's mainred (bin/mainred/): main's own CI is read for every repo at each check and kept with the
-    //! repo (`repos[].mainCi`, the dot before its name), and a repo's main going red, and green again, is told once each.
-    //! One scenario through `prw serve` with the fake gh and the stand-in for notifications: green (a first sight tells
-    //! nothing), red, red again, a read that fails, green again.
     use crate::common;
 
     use common::ghworld::{answer, open_prs_with};
@@ -675,7 +640,6 @@ mod mainred {
         "started": "2026-11-02T09:10:00Z", "completed": completed})
     }
 
-    /// The fake gh's world: main's check runs as the read's `--jq` gives them.
     fn main_is(s: &Sandbox, runs: Vec<Value>) {
         let read = answer(
             &[
@@ -714,13 +678,11 @@ mod mainred {
 
     #[test]
     fn main_going_red_and_green_again_is_told_once_each_and_the_dot_follows() {
-        // old app: mainred. Test from the item: fake gh with main green, red, then green.
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         main_is(&s, vec![run("build (ubuntu-latest)", "success", RED_AT)]);
         let server = serve(&s, &[]);
 
-        // The first sight of a repo's main tells nothing, green or red; the dot has it.
         check(&server);
         assert!(notified(&s).is_empty(), "{:?}", notified(&s));
         let green = dot(&server);
@@ -733,7 +695,6 @@ mod mainred {
             "{green}"
         );
 
-        // Main goes red: one notification, the failing check and when, a click opens the check.
         main_is(
             &s,
             vec![
@@ -759,11 +720,9 @@ mod mainred {
             json!([{"name": "build (ubuntu-latest)", "url": DETAILS, "at": RED_AT}])
         );
 
-        // Red again, also while a check runs again: no second notification.
         check(&server);
         assert_eq!(notified(&s).len(), 1);
 
-        // A read that fails keeps the last state and says so; nothing is told.
         main_unread(&s);
         check(&server);
         let kept = dot(&server);
@@ -773,7 +732,6 @@ mod mainred {
         assert!(!kept["failedAt"].is_null(), "{kept}");
         assert_eq!(notified(&s).len(), 1);
 
-        // Green again: one notification that replaces the red one, how long it was red, a click opens main's commits.
         main_is(
             &s,
             vec![run(
@@ -798,14 +756,12 @@ mod mainred {
             "{back}"
         );
 
-        // Green once more: nothing new.
         check(&server);
         assert_eq!(notified(&s).len(), 2);
         server.stop();
     }
 }
 mod page {
-    //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the fields of the page.
     use crate::common;
 
     use common::server::Server;
@@ -897,7 +853,6 @@ mod page {
     }
 }
 mod refs {
-    //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the reference repos, the state folder, updates and skill edits.
     use crate::common;
 
     use common::gitworld::git_in;
@@ -958,7 +913,6 @@ mod refs {
             }
         });
         let (mut open, mut most) = (0, 0);
-        // the git commands of the sync only: the program's own (its version, its remote) are not its
         for line in lines(trace).iter().filter(|line| {
             ["rev-parse", "ls-remote", "fetch"]
                 .iter()
@@ -970,7 +924,6 @@ mod refs {
         assert_eq!(most, 1, "git commands of two syncs ran side by side");
     }
 
-    /// The files under `dir`, relative, with "/" between folders.
     fn files_under(dir: &std::path::Path) -> Vec<String> {
         let mut found = Vec::new();
         let mut todo = vec![dir.to_path_buf()];
@@ -989,13 +942,11 @@ mod refs {
                 }
             }
         }
-        // the plugin folder is the installer's, not a file a run of prw leaves
         found.retain(|file| !file.starts_with("session-skills/"));
         found.sort();
         found
     }
 
-    /// `pattern` with `*` for any run of characters.
     fn wild(pattern: &str, text: &str) -> bool {
         match pattern.split_once('*') {
             None => pattern == text,
@@ -1005,7 +956,6 @@ mod refs {
         }
     }
 
-    /// True when a row of `prw paths` (`<name>` is any text; "a, b" is two paths; a trailing "/" is a folder) names `file`.
     fn listed(row: &str, file: &str) -> bool {
         row.split(", ").any(|path| {
             let (folder, path) = (path.ends_with('/'), path.trim_end_matches('/'));
@@ -1051,7 +1001,6 @@ mod refs {
     }
 
     fn releases(tags: &[&str]) -> String {
-        // an update is a release with its app archive and the archive's checksum attached
         let asset =
             |name: String| json!({"name": name, "browser_download_url": "https://example.test/a"});
         let entry = |tag: &&str| {
@@ -1085,7 +1034,6 @@ mod refs {
             &[
                 ("PRW_RELEASE_DIR", place.as_str()),
                 ("PRW_UPDATE_TICK", "on"),
-                // five minutes of the quick look take 2.5 s
                 ("PRW_TIME_SCALE", "120"),
             ],
         );
@@ -1139,7 +1087,6 @@ mod refs {
             ],
         );
         skill(&seed, "release two\n");
-        // the second release is cut after the split: an index, and a file for each release
         std::fs::create_dir_all(seed.join("changelog")).unwrap();
         std::fs::write(
             seed.join("changelog/v1.1.0.md"),
@@ -1189,7 +1136,6 @@ mod refs {
     }
 }
 mod sessions {
-    //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the sessions, the chat, new tickets and the phone.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1279,7 +1225,6 @@ mod sessions {
             "{path}"
         );
         let md = std::fs::read_to_string(path).unwrap();
-        // the facts, then the turns in order: PR Watch's prompt, Claude (its calls and results are one turn), you
         let order = [
             "# Fix session: orders #121",
             "https://github.com/acme/orders/pull/121",
@@ -1308,7 +1253,6 @@ mod sessions {
             "{md}"
         );
         assert_eq!(md.matches("## Claude").count(), 1, "one turn: {md}");
-        // an earlier export stays; the file is shown on the computer itself
         let shown = w.s.open_calls();
         assert!(
             shown
@@ -1316,7 +1260,6 @@ mod sessions {
                 .any(|call| call["what"] == "reveal" && call["path"] == path),
             "{shown:?}"
         );
-        // a session Claude Code has no log of has nothing to export
         std::fs::remove_dir_all(w.s.home().join(".claude/projects")).unwrap();
         let none = server.api("POST", "/api/terminal/export", &ask);
         assert_eq!(none.code, 404, "{}", none.body);
@@ -1358,7 +1301,6 @@ mod sessions {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "att", T0);
         let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
-        // base64 of "hello log", of "start\nTOKEN=Zx81QpLm92Ab\nend" and of a PNG header with a secret-looking word
         let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"},
         {"name": "server.log", "b64": "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA=="},
         {"name": "shot.png", "b64": "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI="}]);
@@ -1412,7 +1354,6 @@ mod sessions {
         assert_eq!(read(3), b"\x89PNG\r\n\x1a\nTOKEN=Zx81QpLm92Ab");
         let said = sent["messages"].to_string();
         assert!(!said.contains("Cut from what the session reads"), "{said}");
-        // the session is told each file by its name and where it is
         let told = |text: &str| {
             w.log("att").exists()
                 && std::fs::read_to_string(w.log("att"))
@@ -1438,8 +1379,6 @@ mod sessions {
         let folder = w.folder("orders-121");
         let listed = w.s.home().join(".claude/sessions");
         std::fs::create_dir_all(&listed).unwrap();
-        // a live process (this test's own) for the session of yours; PR Watch's own session, a headless run and a process
-        // that is gone are not yours
         let pid = std::process::id();
         let file = |pid: u32, session: &str, name: &str, more: Value| {
             let mut one = json!({"pid": pid, "sessionId": session, "name": name, "cwd": folder,
@@ -1506,7 +1445,6 @@ mod sessions {
         );
     }
 
-    /// A New ticket chat with a complete draft: its id and the draft's version.
     fn drafted(w: &common::World, server: &Server) -> (String, Value) {
         use common::chatworld::{get as read, open_started};
         let id = open_started(server, "Chat", json!({"about": "retry"}));
@@ -1627,8 +1565,6 @@ mod sessions {
 }
 
 mod phone_switch {
-    //! The phone's switch against the server's own follow loop: the loop checks the switch and the network every few
-    //! seconds, from the server's first moment, and a press of the switch lands between two of its steps.
     use crate::common;
 
     use std::fs;
@@ -1639,8 +1575,6 @@ mod phone_switch {
     use serde_json::json;
     use testkit::Sandbox;
 
-    /// On gives a listener and off leaves none, however the press falls among the loop's checks: the loop runs without
-    /// a pause here, so each of the presses meets a check that read the switch before it.
     #[test]
     fn a_press_of_the_phone_switch_holds_against_a_check_that_read_the_switch_before_it() {
         let s = Sandbox::new(PRW);
@@ -1679,8 +1613,6 @@ mod phone_switch {
 }
 
 mod refs_docs_folder {
-    //! A reference folder with no git, read live from disk: a sync records kind docs and a hash of its files that follows
-    //! them (hidden names left out), and `prw read refs ls|show|grep|diff|permalink` read the files as they are now.
     use crate::common;
 
     use std::fs;
@@ -1721,11 +1653,9 @@ mod refs_docs_folder {
         let expected: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(first["sha"], json!(expected));
 
-        // nothing changed, or only a hidden file: the same hash
         fs::write(notes.join(".more"), "x").unwrap();
         s.prw(&["read", "refs", "sync"]);
         assert_eq!(record(&s)["sha"], first["sha"]);
-        // a file changed: another hash
         fs::write(notes.join("guides/onboarding.md"), "start elsewhere\n").unwrap();
         s.prw(&["read", "refs", "sync"]);
         assert_ne!(record(&s)["sha"], first["sha"]);
@@ -1751,7 +1681,6 @@ mod refs_docs_folder {
             s.prw(&["read", "refs", "ls", "team-notes", "guides"]).out,
             "onboarding.md\n"
         );
-        // an edit after the sync counts: the folder is read live
         fs::write(
             notes.join("guides/onboarding.md"),
             "start with the queue, edited\n",
@@ -1784,7 +1713,6 @@ mod refs_docs_folder {
             "{}",
             diff.err
         );
-        // a read stays inside the folder: no climbing out, no hidden file, no link
         std::os::unix::fs::symlink(s.home(), notes.join("out")).unwrap();
         for target in [
             "../team-notes/guides/onboarding.md",

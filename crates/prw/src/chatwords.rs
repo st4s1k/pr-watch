@@ -1,8 +1,3 @@
-//! The words of a chat's session: `prw chat`, `prw sessions <chat> ...`, `prw ticket-draft` and `prw read`. They print
-//! the answer; the work is in prw-chat, prw-newticket and prw-reads. Each is parsed in prw-core (`ChatPost`, `CardTalk`,
-//! `TicketDraft`, `Read`). The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch sets in every
-//! session it starts.
-
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
@@ -18,9 +13,6 @@ use prw_sessions::record::Record;
 
 use crate::app::App;
 
-/// Each read: its form in a kind's `read` word (the guard's table) and how it is called, in the usage's order.
-/// `refs` with its forms in full: a session that may read only the reference repos has no other line to learn them from.
-/// Each form is written with its `refs` word in the line (`refs sync | refs status | refs ls ...`): `ls` alone is no read.
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
 const READS: [(&str, &str); 12] = [
@@ -51,7 +43,6 @@ impl ChatWords<'_> {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
 
-    /// `prw chat <id> say|ask|changed|working "<text>" ...`
     pub fn chat(&self, said: Parsed<ChatPost>) -> Reply {
         let args = self.args;
         let flags = Flags {
@@ -64,7 +55,6 @@ impl ChatWords<'_> {
         ChatWord::new(flags, &Self::session(), clock::now()).run(&mut self.app.open()?, said)
     }
 
-    /// `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`
     pub fn sessions(&self, said: CardTalk) -> Reply {
         let me = Self::session();
         CardWords::new(self.app.state_dir(), &me, clock::now()).run(
@@ -74,7 +64,6 @@ impl ChatWords<'_> {
         )
     }
 
-    /// `prw ticket-draft <chat> set|body|edit|needs|like|show ...`
     pub fn ticket_draft(&self, said: Parsed<TicketDraft>) -> Reply {
         prw_newticket::words::DraftWords::new(
             self.app.state_dir(),
@@ -84,8 +73,6 @@ impl ChatWords<'_> {
         .run(said, &Self::session())
     }
 
-    /// The usage of `prw read` for the calling session's kind: only the reads its kind may run, so the line never points a
-    /// session at a read the guard refuses (a review session tried `list`, a chat's). A terminal sees them all.
     fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
         let forms = kind
             .and_then(|kind| {
@@ -112,7 +99,6 @@ impl ChatWords<'_> {
         }
     }
 
-    /// One address of the page, read from the server that runs.
     fn address(&self, at: &str) -> Reply {
         Address(at).read(|path| prw_serve::Serve::of(self.app.state_dir()).read(path))
     }
@@ -126,8 +112,6 @@ impl ChatWords<'_> {
         }
     }
 
-    /// `prw read <one of READS>`; `read refs` is the settings'. A shape no read takes gets the usage of the calling
-    /// session's kind.
     pub fn read(&self, said: Option<Read>) -> Reply {
         let state_dir = self.app.state_dir();
         let Some(said) = said else {

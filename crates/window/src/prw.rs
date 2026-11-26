@@ -388,6 +388,10 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
+    fn session_keys(&self, _id: String, _keys: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
         std::sync::mpsc::channel().1
     }

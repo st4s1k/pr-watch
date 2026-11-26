@@ -32,7 +32,6 @@ const LOCKED: [(&str, &[&str]); 2] = [
 /// The files that start the check
 static RUST: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
-/// The tests that check the devboard's `src` files: the app's shape guard and the shared UI rule test
 const GUARD: [(&str, &[&str]); 2] = [
     (
         "test",
@@ -150,7 +149,7 @@ impl Cargo<'_> {
     }
 
     pub fn is_devboard_source(path: &str) -> bool {
-        path.starts_with("dev/board-window/src/")
+        path.starts_with("dev/") && path.ends_with(".rs")
     }
 
     /// The count in nextest's Summary line ("925 tests run: 925 passed"); none when it has none

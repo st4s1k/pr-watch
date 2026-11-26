@@ -57,12 +57,11 @@ impl WindowTests {
         }
     }
 
-    /// Whether the commits since main change the window's code or the code-shape baseline: that test counts them too
-    /// (a tools commit broke main on 2026-11-14 with the count one over). No git, or no main: no
     fn shape_changed(tools: &Path) -> bool {
         Check::changed(tools, |path| {
-            path.starts_with("dev/board-window/src/")
+            Cargo::is_devboard_source(path)
                 || path == "crates/prw/tests/testsuite/code_shape.json"
+                || path == "crates/prw/tests/testsuite/code_comments.json"
         })
     }
 

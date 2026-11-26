@@ -17,6 +17,7 @@ const SHELL_HINT: &str =
     "This step was refused for its shell form, the session's own, so nothing is to add.";
 const WRONG_FORM_HINT: &str =
     "This prw word does not take that form, the session's own mistake, so nothing is to add.";
+const USE_INSTEAD_HINT: &str = "This step has a prw command to use instead, so nothing is to add.";
 
 pub(crate) struct Refused<'a> {
     pub(crate) kind: &'a str,
@@ -28,6 +29,7 @@ impl Refused<'_> {
     fn no_gap(&self) -> Option<&'static str> {
         match self.line {
             Error::KeptOff(_) => Some(KEPT_OFF_HINT),
+            Error::NoGap(_) => Some(USE_INSTEAD_HINT),
             Error::Expands => Some(QUOTES_HINT),
             Error::WrongForm(_) => Some(WRONG_FORM_HINT),
             Error::Shell(_) => Some(SHELL_HINT),

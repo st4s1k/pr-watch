@@ -73,6 +73,16 @@ impl BashCall<'_> {
             "pgrep" => reading("pgrep", args).pgrep().map(|()| Pass::Plain),
             "ps" => reading("ps", args).ps().map(|()| Pass::Plain),
             "sed" => {
+                if args.iter().any(|arg| {
+                    arg == "-i"
+                        || arg.starts_with("-i")
+                        || arg == "--in-place"
+                        || arg.starts_with("--in-place=")
+                }) {
+                    return Err(Error::KeptOff(
+                        KeptOff::line("sed -i").expect("sed -i is kept off"),
+                    ));
+                }
                 let files = ReadCall::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
                 reading("sed", files).check().map(|()| Pass::Plain)
             }

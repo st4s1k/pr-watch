@@ -49,7 +49,7 @@ fn main() -> ExitCode {
     }
     match rest.first() {
         Some(limits) if first_is(&raw, Word::Guard) && limits.starts_with('{') => {
-            prw_guard::hook(limits, in_cache_usage)
+            prw_guard::hook(limits, in_cache_usage, in_ref_repo)
         }
         _ => finish(run(&raw)),
     }
@@ -57,6 +57,19 @@ fn main() -> ExitCode {
 
 fn in_cache_usage(path: &str, home: &str, dir: &Path) -> Option<&'static str> {
     prw_libfile::in_a_cache(path, home, dir).then_some(prw_libfile::USAGE)
+}
+
+fn in_ref_repo(path: &Path) -> Option<String> {
+    let state_dir = StateDir::find(None).ok()?;
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    prw_settings::refs::RefRepos::of(&state_dir)
+        .folders()
+        .into_iter()
+        .find_map(|(folder, name)| {
+            let base = std::fs::canonicalize(&folder)
+                .unwrap_or_else(|_| std::path::PathBuf::from(&folder));
+            target.starts_with(&base).then_some(name)
+        })
 }
 
 fn first_is(raw: &[String], word: Word) -> bool {

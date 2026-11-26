@@ -3,6 +3,8 @@ pub enum Error {
     #[error("{0}")]
     Refused(String),
     #[error("{0}")]
+    NoGap(String),
+    #[error("{0}")]
     KeptOff(&'static str),
     #[error("{0}")]
     WrongForm(String),

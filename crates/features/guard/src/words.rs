@@ -43,9 +43,9 @@ impl KindWords {
         rules.extend(reads::READS.iter().map(|read| format!("Bash({read}:*)")));
         rules.extend(reads::CHECKS.iter().map(|check| format!("Bash({check}:*)")));
         rules.extend(
-            ["git diff", "git log", "git show", "git status"]
+            crate::gitcall::READS
                 .iter()
-                .map(|read| format!("Bash({read}:*)")),
+                .map(|sub| format!("Bash(git {sub}:*)")),
         );
         rules.extend(
             spec.git_writes

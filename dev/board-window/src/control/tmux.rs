@@ -1,16 +1,12 @@
-// The tmux sessions of the runners: the real tmux, and the trait a test swaps.
 use std::process::{Command, Stdio};
 
-/// The tmux sessions of the runners: whether one runs, one started detached, one ended
 pub trait Tmux {
     fn has(&self, name: &str) -> bool;
     fn start(&self, name: &str, command: &str);
     fn kill(&self, name: &str);
-    /// Every session that runs, by name
     fn list(&self) -> Vec<String>;
 }
 
-/// The real tmux, with no output
 pub struct RealTmux;
 
 impl RealTmux {
@@ -24,7 +20,6 @@ impl RealTmux {
             .is_ok_and(|s| s.success())
     }
 
-    /// The words of `tmux new-session`: a named dev home goes into the session, as a tmux server that runs does not pass on ours
     pub(crate) fn start_args(name: &str, command: &str, home: Option<String>) -> Vec<String> {
         let mut args: Vec<String> = ["new-session", "-d", "-s", name].map(String::from).to_vec();
         if let Some(home) = home.filter(|home| !home.is_empty()) {
@@ -34,8 +29,6 @@ impl RealTmux {
         args
     }
 
-    /// A session by its exact name: with no "=", tmux takes the start of a name too, and pr-watch-refactor is the start of
-    /// pr-watch-refactor-2
     fn exact(name: &str) -> String {
         format!("={name}")
     }

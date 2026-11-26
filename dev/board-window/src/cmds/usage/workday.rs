@@ -1,7 +1,3 @@
-// Your average work day and usual end of day (twin of usage/workday.ts), for auto (daily): the last 28 whole days before
-// today (this Mac's time), Monday to Friday, the replies that are not the runners' (their own sessions and PR Watch's), in
-// % of the week. Worked out once a day and kept in usage/usage-workday.json ({date, day, weekend, end}), so the gate does not read 4
-// weeks of logs at each look.
 use super::logs::{Logs, Row};
 use super::runners::Runners;
 use super::{World, DAY, HOUR};
@@ -14,11 +10,10 @@ use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-const DAYS: i64 = 28; // the weeks it learns from
-const WORK_DAYS: i64 = 5; // Mon-Fri: weekday() under it; Sat-Sun is the rest
-const DONE: f64 = 0.9; // the day's use is done when this much of it is spent
+const DAYS: i64 = 28;
+const WORK_DAYS: i64 = 5;
+const DONE: f64 = 0.9;
 
-/// The work day and the weekend day (% of the week) and the usual end of day (hours) the gate works with
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Workday {
     pub day: f64,
@@ -27,7 +22,6 @@ pub struct Workday {
 }
 
 impl Workday {
-    /// The date of a moment on this Mac as a day number (days since 1970-01-01)
     fn local_day(ms: i64, tz: &TimeZone) -> i64 {
         let date: Date = Clock::date_of(ms, tz).unwrap_or(Date::constant(1970, 1, 1));
         date.at(0, 0, 0, 0)
@@ -35,19 +29,14 @@ impl Workday {
             .map_or(0, |z| z.timestamp().as_second().div_euclid(86400))
     }
 
-    /// Monday 0 to Sunday 6 of a day number (day 0, 1970-01-01, was a Thursday)
     fn weekday(day: i64) -> i64 {
         (day + 3).rem_euclid(7)
     }
 
-    /// Whether a day number is a work day (Mon-Fri) or, when `weekend`, a weekend day (Sat-Sun)
     fn counts(day: i64, weekend: bool) -> bool {
         (Workday::weekday(day) < WORK_DAYS) != weekend
     }
 
-    /// The average work day (`weekend`: weekend day) in % of the week: the units of `rows` that are not the runners' (`runners`), on
-    /// Mon-Fri (Sat-Sun) of the last 28 days before today, over `per_pct` (units in 1 % of the week), over the days counted from
-    /// the first row's date. None with no rows there or no `per_pct`
     pub fn average(
         rows: &[Row],
         runners: &Runners,
@@ -77,8 +66,6 @@ impl Workday {
         (days > 0).then(|| spent / per_pct / days as f64)
     }
 
-    /// Your usual end of day, in hours: for each Mon-Fri of the last 28 days before today with use of your own, the hour of the
-    /// first reply by which 90 % of that day's units are spent, averaged. None with no such day
     pub fn end_hour(rows: &[Row], runners: &Runners, now: i64, tz: &TimeZone) -> Option<f64> {
         let today = Workday::local_day(now, tz);
         let mut days: BTreeMap<i64, Vec<&Row>> = BTreeMap::new();
@@ -115,9 +102,6 @@ impl Workday {
         (!ends.is_empty()).then(|| ends.iter().sum::<f64>() / ends.len() as f64)
     }
 
-    /// The work day and weekend day (%) and the usual end of day as of today: the file's (`kept`) when it is from today (this Mac's
-    /// date), has a day and a weekend day or none learned (a file without an end gives 18:00), else `compute()`'s; `write` gets
-    /// the file's new content when it has a day, a weekend day or an end
     fn learned(
         today: &str,
         kept: Option<&Value>,
@@ -143,8 +127,6 @@ impl Workday {
         (day, weekend, end.unwrap_or(DAY_END))
     }
 
-    /// Your average work day and weekend day (% of the week) and usual end of day (hours), worked out once a day from the last 28 days' logs
-    /// (usage/usage-workday.json); the default work day and 18:00 before they can be (no calibration, no logs)
     pub fn now(w: &World, now: i64) -> Workday {
         let file = w.usage("usage-workday.json");
         let today = Timestamp::from_millisecond(now)
@@ -169,7 +151,7 @@ impl Workday {
         let (day, weekend, end) = Workday::learned(&today, w.json(&file).as_ref(), compute, |v| {
             w.put(&file, &v)
         });
-        let keep = Gate::default().keep_day; // before they are learned
+        let keep = Gate::default().keep_day;
         Workday {
             day: day.unwrap_or(keep),
             weekend: weekend.unwrap_or(keep),
@@ -177,9 +159,6 @@ impl Workday {
         }
     }
 
-    /// The share of the week kept for your own work, %: workdays `keep_day` a work day left (at most 100), auto (daily) the
-    /// learned work day and weekend day the same way (`keep_day` before they are learned), share `keep`, auto none. `work`: your
-    /// learned days and usual end of day (none: not learned, 18:00)
     pub fn kept(
         g: &Gate,
         mode: Mode,

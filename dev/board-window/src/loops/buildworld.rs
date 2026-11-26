@@ -1,7 +1,3 @@
-// The build loop's world (build.rs), read and written for real (it was runner/ts/buildworld.mjs): git in the clone and the
-// lane's build folder; the queue folder with the groom and the park, all in this process; the ship beside
-// the next build (shipbeside.rs); the replay onto a fixed item (ship/world.rs). A pass's own world is
-// pass.rs, the lane's queue lanequeue.rs, its sessions starts.rs; what this builder holds (its build, its ship) is builders.rs.
 use super::batch::BatchItem;
 use super::build::BuildWorld;
 use super::builders::Builder;
@@ -35,8 +31,6 @@ use crate::ship::{ShipWorld, World as _, MAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The real world of the build loop: a pass's world, the shipping's (git, the queue, the lane), how a ship beside runs, and
-/// what this builder holds
 pub struct Real {
     pass: Pass,
     pub ship: Ship,
@@ -51,7 +45,6 @@ impl HasPass for Real {
 }
 
 impl Real {
-    /// The lanes table's row of a build lane's ship, none for the tools runner
     fn build_lane(
         ship: &Ship,
     ) -> Option<&'static (
@@ -68,14 +61,12 @@ impl Real {
             .filter(|l| BUILD_LANES.contains(&l.0))
     }
 
-    /// The world of this tools folder; LANE (and BUILDER) say the runner
     pub fn at(tools: &Path) -> Real {
         let ship = Ship::at(tools, "");
         let how = How::own(&ship);
         Real::on(ship, how)
     }
 
-    /// The world of that shipping's world (its lane, its work folders), its ships run as `how` says
     pub fn on(ship: Ship, how: How) -> Real {
         let mut pass = Pass::at(&ship.q.tools);
         (
@@ -108,7 +99,6 @@ impl Real {
         self.ship.lane.folder.clone()
     }
 
-    /// The lane's list, as the groom and the turn name it
     fn list(&self) -> &'static str {
         match self.ship.lane.env.as_str() {
             "bugs" => "Bugs",
@@ -125,7 +115,6 @@ impl Real {
         self.ship.q.branch.run(dir, args, "")
     }
 
-    /// What that git printed in the clone, trimmed
     fn out(&self, args: &[&str]) -> String {
         self.git(&self.ship.q.branch.repo, args)
             .stdout
@@ -133,7 +122,6 @@ impl Real {
             .to_string()
     }
 
-    /// What a command of the queue refused, as a queue.log line
     fn refused<T, E: std::fmt::Display>(&mut self, went: Result<T, E>) {
         if let Err(why) = went {
             self.ship.say(&format!("  {why}"));
@@ -187,12 +175,10 @@ impl BuildWorld for Real {
         self.ship.main_head()
     }
 
-    /// The titles of the items added since the last look (queuedir sync first)
     fn new_items(&mut self) -> Vec<String> {
         QueueBy::as_runner(|| LaneQueue(&self.ship).new_items())
     }
 
-    /// The tests runner has no groom: its items are the tests job's
     fn groom(&mut self, added: &[String]) {
         let (scope, list) = ("queues".to_string(), self.list().to_string());
         if self.ship.lane.env != "testfix" {
@@ -290,7 +276,7 @@ impl BuildWorld for Real {
             self.ship.subject(sha)
         } else {
             title.to_string()
-        }; // the first one has no title given: its subject
+        };
         let ship = self.how.start(&self.ship, sha, &title, past);
         self.builder.ship(title, ship);
     }
@@ -433,7 +419,6 @@ impl BuildWorld for Real {
         self.refused(swept);
     }
 
-    /// The item's tests alone (cargo nextest) in the build folder at `sha`; a folder with leftovers is not touched
     fn recheck(&mut self, sha: &str, tests: &[String]) -> Option<Vec<String>> {
         let dev = self.dev_dir();
         if !self
@@ -466,7 +451,7 @@ impl BuildWorld for Real {
             title.to_string(),
             why.to_string(),
         ];
-        let dropped = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words)); // the queue's own line says the runner did it
+        let dropped = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words));
         self.refused(dropped);
     }
 

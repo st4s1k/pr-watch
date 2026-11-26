@@ -1,9 +1,3 @@
-// `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the file's
-// lock. Forms: `<runner> <part> [value]`; `<job> <model|effort|source> <value>`; `keep-logs-days <N>`: the days the dev logs' archive
-// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes; `by-size review <M|L|XL>
-// <model|effort> <value>`: the model or effort of the review after an M, L or XL build (never Sonnet or Haiku). It was
-// runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
-// key stays as it is.
 use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
@@ -15,7 +9,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
+pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
 const PARTS: [&str; 7] = [
     "plan.model",
     "plan.effort",
@@ -36,21 +30,17 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
-/// A runner's or a job's setting, as one type
 pub struct SetSetting;
 
 impl SetSetting {
-    /// A wrong call: the usage
     fn wrong() -> Error {
         Error::Usage(USAGE.to_string())
     }
 
-    /// The text of a known value, or its default
     fn known(got: &Result<String, String>, default: &str) -> Value {
         json!(got.as_deref().unwrap_or(default))
     }
 
-    /// The text of a pick in the file; Order is no key at all
     fn source_text(source: &Result<Source, String>) -> Option<&'static str> {
         match source {
             Ok(Source::Subscription) => Some("subscription"),
@@ -60,7 +50,6 @@ impl SetSetting {
         }
     }
 
-    /// A lane as the file holds it whole: each part checked, a part that is not right its default, Order with no `source` key
     fn lane_json(set: &LaneSet) -> Value {
         let mut lane = json!({
             "plan": {"model": Self::known(&set.plan.model, "opus"), "effort": Self::known(&set.plan.effort, "by-size")},
@@ -73,7 +62,6 @@ impl SetSetting {
         lane
     }
 
-    /// The lane `part` set to `value`, by the rules that were changed() in devboard/hooks/settings.ts
     fn changed(lane: &mut Value, part: &str, value: Option<&str>) {
         match part {
             "workflows" => {
@@ -87,7 +75,7 @@ impl SetSetting {
             }
             "source" => match value {
                 Some("order") => {
-                    lane.as_object_mut().map(|l| l.remove("source")); // Order is no key
+                    lane.as_object_mut().map(|l| l.remove("source"));
                 }
                 Some(v) if SOURCES.contains(&v) => lane["source"] = json!(v),
                 _ => {}
@@ -101,7 +89,6 @@ impl SetSetting {
         }
     }
 
-    /// A part as the words of queue.log have it: on or off for a switch, else the text
     fn shown(lane: &Value, part: &str) -> String {
         let at = part.split('.').try_fold(lane, |o, k| o.get(k));
         match at {
@@ -114,7 +101,6 @@ impl SetSetting {
         }
     }
 
-    /// sessions.json changed by `change` (which gives the words for queue.log), under the lock, written whole
     fn edit(
         tools: &Path,
         change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>,
@@ -128,7 +114,6 @@ impl SetSetting {
         })?
     }
 
-    /// queue.log: the setting's name, what it was and is, and who changed it
     fn tell(tools: &Path, board: bool, said: Option<(String, String, String)>) {
         let Some((name, was, now)) = said.filter(|(_, was, now)| was != now) else {
             return;
@@ -139,7 +124,6 @@ impl SetSetting {
         );
     }
 
-    /// `auto-update <on|off>`: whether the devboard restarts itself on newer code (a missing key is on)
     fn auto_update(tools: &Path, value: &str) -> Result<Option<(String, String, String)>, Error> {
         let on = match value {
             "on" => true,
@@ -193,7 +177,6 @@ impl SetSetting {
         })
     }
 
-    /// bySize as the file holds it whole: the Plan, Build and Review rows, each cell checked, one that is not right its default
     fn by_size_json(rows: &BySize) -> Value {
         let row = |r: &BTreeMap<String, Result<String, String>>,
                    defaults: &[(&str, &str)]|
@@ -222,7 +205,6 @@ impl SetSetting {
         json!({"plan": row(&rows.plan, &BY_SIZE_PLAN), "build": row(&rows.build, &BY_SIZE_BUILD), "review": review})
     }
 
-    /// One cell of the Review row: the model or the effort of the review for that size; a Sonnet or a Haiku is refused, nothing saved
     fn by_size_review(
         tools: &Path,
         size: &str,
@@ -287,13 +269,13 @@ impl SetSetting {
                 .and_then(Value::as_object)
                 .cloned()
                 .unwrap_or_default();
-            let mut now = Value::Object(got.clone()); // every key stays (refactor.builders too); the checked parts go over it
+            let mut now = Value::Object(got.clone());
             let checked = Self::lane_json(&lane(&got, id));
             for (part, value) in checked.as_object().into_iter().flatten() {
                 now[part] = value.clone();
             }
             if checked.get("source").is_none() {
-                now.as_object_mut().map(|l| l.remove("source")); // Order, or a pick that was no source
+                now.as_object_mut().map(|l| l.remove("source"));
             }
             let was = Self::shown(&now, part);
             Self::changed(&mut now, part, value);
@@ -313,7 +295,7 @@ impl SetSetting {
         value: &str,
     ) -> Result<Option<(String, String, String)>, Error> {
         if !JOBS.iter().any(|(k, ..)| *k == key) {
-            return Err(Self::wrong()); // the release cut, the suite and the systems check have no setting
+            return Err(Self::wrong());
         }
         let ok = match part {
             "model" => model_ok(value),
@@ -325,7 +307,7 @@ impl SetSetting {
             return Err(Self::wrong());
         }
         if (part, value) == ("source", "antigravity") {
-            crate::reader::agy::mark_stale(&DevHome::of(tools).join("state")); // its pickers list agy's models: the list is read again now
+            crate::reader::agy::mark_stale(&DevHome::of(tools).join("state"));
         }
         Self::edit(tools, |all| {
             let mut without = all.clone();
@@ -343,7 +325,7 @@ impl SetSetting {
             }).as_object().cloned().unwrap_or_default());
             match Self::source_text(&current.source) {
                 Some(source) => now.insert("source".into(), json!(source)),
-                None => now.remove("source"), // Order is no key
+                None => now.remove("source"),
             };
             let was = Self::shown(&Value::Object(now.clone()), part);
             if (part, value) == ("source", "order") {

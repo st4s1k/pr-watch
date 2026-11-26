@@ -1,6 +1,3 @@
-// A fold's build says it finished part N (`part-built <N> <words>`): one line in queue.log in its lane's style, which the board's
-// In flight row shows as "part N of M". The fold is the item the lane started last: its "start:" line may be in a kept day, so
-// the archive is read too.
 use super::files;
 use super::told::Told;
 use crate::cmds::devhome::DevHome;
@@ -13,12 +10,9 @@ use crate::reader::Kept;
 use crate::ship::lane::Lane;
 use std::path::Path;
 
-/// The part-built line of a queue item, as one type
 pub struct PartBuilt;
 
 impl PartBuilt {
-    /// The line to say for part `n` of the fold these lines started last (`parts`: an item's part files by its title, 0 when the
-    /// lane has no such item), or why nothing is said
     pub fn part_built(
         lines: &[String],
         parts: impl Fn(&str) -> usize,
@@ -49,8 +43,6 @@ impl PartBuilt {
         Ok(format!("  part {part} of {total} built: {}", words.trim()))
     }
 
-    /// `part-built <N> <words>` for the runner of `lane` (LANE: "" is the feature runner) and its `builder` ("2" and up: a build
-    /// lane's other builders), `today` as "2026-11-06": 0 said in queue.log, 1 why not on stderr, 2 a wrong call
     pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str) -> Told {
         let [n, words @ ..] = args else {
             return Self::usage();
@@ -58,7 +50,7 @@ impl PartBuilt {
         if words.is_empty() {
             return Self::usage();
         }
-        let own = Lane::of(lane, builder, "", ""); // builder n's tag and log key, by the one rule
+        let own = Lane::of(lane, builder, "", "");
         let key = if lane.is_empty() { "queue" } else { lane };
         let log = PastLog {
             path: &DevHome::of(&q.tools).join("state/queue.log"),
@@ -93,7 +85,6 @@ impl PartBuilt {
         Told::failed(2, "usage: prw-dev run part-built <N> <words>".into())
     }
 
-    /// The command for the runner this build session belongs to (LANE and BUILDER in its environment)
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let env = |name: &str| std::env::var(name).unwrap_or_default();
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();

@@ -1,4 +1,3 @@
-// The parts `work`, `state` and `memory`: the folders this Mac's runners work in.
 use super::agent::LaunchAgent;
 use super::exclude::Exclude;
 use super::Setup;
@@ -28,13 +27,9 @@ const FOLDERS: [&str; 14] = [
     "test",
 ];
 
-/// The work, state and memory folders, as one type
 pub struct Folders;
 
 impl Folders {
-    /// Spotlight indexed the builds' and tests' files (2026-10-19: disk at 590 MB/s): the folders live in <WORK>.noindex, WORK
-    /// is a link to it. A real WORK folder is moved once, while no runner builds (STOPPED, or a Mac that never ran them).
-    /// False: the part stops here
     fn noindex(s: &Setup) -> bool {
         let real = PathBuf::from(format!("{}.noindex", s.work.display()));
         if s.work.is_symlink() {
@@ -100,7 +95,6 @@ impl Folders {
         false
     }
 
-    /// Something is there: a file, or a folder with something in it
     fn filled(dir: &Path) -> bool {
         !dir.is_dir() || fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some())
     }
@@ -144,7 +138,6 @@ impl Folders {
         }
     }
 
-    /// Whether a file is in the folder, at any depth
     fn holds_file(dir: &Path) -> bool {
         fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
             if e.path().is_dir() {
@@ -155,7 +148,6 @@ impl Folders {
         })
     }
 
-    /// The old inbox folder goes when it holds only empty folders (nothing reads it any more); one with a file stays
     fn old_inbox(s: &Setup) {
         let inbox = s.t.join("inbox");
         if !inbox.is_dir() {
@@ -185,7 +177,6 @@ impl Folders {
                 if !lines.is_empty() {
                     if let Err(e) = GitHooks::install(&s.t) {
                         s.say(format!("the git hooks did not link to the new folder: {e}"));
-                        // git runs no hook till then
                     }
                     LaunchAgent::rewrite(&s.t);
                     return true;
@@ -216,7 +207,7 @@ impl Folders {
         }
         let stopped = DevHome::of(&s.t).join("state/STOPPED");
         if !s.ran_before && !stopped.exists() {
-            let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string(); // this Mac's runner never ran
+            let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
             let _ = fs::write(&stopped, format!("{now} after\nended {now}\n"));
             s.say(
                 "STOPPED: this Mac's runner waits for Start on the dev board (prw-dev run start)",

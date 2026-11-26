@@ -1,28 +1,3 @@
-// `prw-dev run docsweep <verb> ...`: the docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
-// sweep periodically to keep everything up to date, images docs etc"; the item's text: item.rs; the session and its tmux start:
-// sweep.rs). The twin of what runner/ts/tools/docsweep.mjs was.
-//
-//   docsweep begin [<upto>]                     the sweep starts: state/docsweep.json afresh; prints {"from": where the last finished
-//                                               sweep ended, "upto": <upto> (a sha or tag; none: the newest release now)} ("" none); after
-//                                               one that did not finish, its "from" again
-//   docsweep drift <page> <old> <new> <vX.Y.Z>  the session found a page that no longer matches the app: it still says <old>; it is <new>
-//                                               since that release
-//   docsweep picture <page> <picture> <vX.Y.Z>  a picture on <page> that shows an old look (both from the repo root)
-//   docsweep queue [--unfinished]               after the session: one docs item ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per
-//                                               page with its drifts and its pictures to re-shoot in it, through queue-add. A page under
-//                                               dev/ is queued only when DEV_PAGES names it, in the tools lane, its own item. A page a
-//                                               waiting sweep item names (the queue folder, parked items) is left; when a sweep
-//                                               item waits in the queue, the new pages fold into it: it goes out (its files
-//                                               deleted) and the one new item holds both, every Confirmed line kept. --unfinished: the
-//                                               session did not end READY, so the next sweep starts from this one's "from". Prints what it
-//                                               did, in one line for queue.log
-//
-//   docsweep run [<upto>]                       runs the sweep session in this process (sweep.rs), up to <upto> (none: the newest release); a release starts it in tmux (ship/docs.rs)
-//   docsweep start                              starts it now in its own tmux session, none while it runs
-//
-// Pages and pictures are read as they are on PR Watch's origin/main. It changes no page itself. state/docsweep.json: {"at": ISO, "from",
-// "upto", "finished", "drifts": [{page, old, new, version}], "pictures": [{page, picture, version}], "queued": [page], "waiting": [page],
-// "failed": [{page, why}]}.
 pub mod item;
 pub mod sweep;
 
@@ -55,7 +30,6 @@ fn record_of(q: &Queue) -> PathBuf {
     DevHome::of(&q.tools).join("state/docsweep.json")
 }
 
-/// What git in PR Watch's clone printed, when it ended well
 fn git(q: &Queue, args: &[&str]) -> Option<Vec<u8>> {
     let out = Command::new(&q.branch.bin)
         .arg("-C")
@@ -66,13 +40,11 @@ fn git(q: &Queue, args: &[&str]) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
-/// The bytes of `path` on PR Watch's origin/main (the clone's own file when git has none there); none: no file
 fn on_main(q: &Queue, path: &str) -> Option<Vec<u8>> {
     git(q, &["show", &format!("origin/main:{path}")])
         .or_else(|| fs::read(q.branch.repo.join(path)).ok())
 }
 
-/// The newest release tag on PR Watch's main ("" when the clone has none)
 fn newest_release(q: &Queue) -> String {
     let tag = |at: &str| {
         git(q, &["describe", "--tags", "--abbrev=0", at])
@@ -83,8 +55,6 @@ fn newest_release(q: &Queue) -> String {
         .unwrap_or_default()
 }
 
-/// Whether two names (a tag or a sha) are the same commit in PR Watch's clone; none given: no. With `release`, `b` is a release tag:
-/// its commit only adds the CHANGELOG line over the swept commit (a sha, as a release sweep keeps it), so its parent is `a` too
 fn same_commit(q: &Queue, a: &str, b: &str, release: bool) -> bool {
     let commit = |name: &str| {
         git(
@@ -98,7 +68,6 @@ fn same_commit(q: &Queue, a: &str, b: &str, release: bool) -> bool {
     commit(a) == commit(b) || (release && a.len() == 40 && commit(a) == commit(&format!("{b}^")))
 }
 
-/// A path with no ./,no doubled or last slash, and a/../b as b
 fn normpath(path: &str) -> String {
     let rooted = path.starts_with('/');
     let mut parts: Vec<&str> = vec![];
@@ -119,7 +88,6 @@ fn normpath(path: &str) -> String {
     }
 }
 
-/// A page or picture from the repo root, as the session may have written it: ./README.md, /<repo>/README.md
 fn tidy(q: &Queue, path: &str) -> String {
     if !path.starts_with('/') {
         return normpath(path);
@@ -137,7 +105,6 @@ fn tidy(q: &Queue, path: &str) -> String {
     }
 }
 
-/// The pictures `page` shows that are files on main, from the repo root, in the order it shows them
 fn pictures_on(q: &Queue, page: &str) -> Vec<String> {
     let text = String::from_utf8_lossy(&on_main(q, page).unwrap_or_default()).to_string();
     let folder = page.rsplit_once('/').map_or(".", |(folder, _)| folder);
@@ -151,20 +118,17 @@ fn pictures_on(q: &Queue, page: &str) -> Vec<String> {
     found
 }
 
-/// "<width> × <height> px" of a picture on main, or "" when it is no PNG
 fn size_of(q: &Queue, picture: &str) -> String {
     let bytes = on_main(q, picture).unwrap_or_default();
     PngDpi::size(&bytes, "", Some(1)).map_or(String::new(), |(w, h)| format!("{w} × {h} px"))
 }
 
-/// An item that waits: its title, its whole text, and the files that hold it (none for a parked one: it never folds)
 struct Waits {
     title: String,
     text: String,
     files: Vec<PathBuf>,
 }
 
-/// The lane's items that wait: its queue folder, then the ones parked for the maintainer
 fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
     let mut found: Vec<Waits> = vec![];
     for i in q.pairs.in_dir(lane) {
@@ -191,7 +155,6 @@ fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
     found
 }
 
-/// `text` queued in `lane` through queue-add (it takes the queue's lock itself, and asks no fold question); else why not
 fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
     let name = if lane == "app" {
         "docs-sweep".to_string()
@@ -227,7 +190,6 @@ fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
     ))
 }
 
-/// The waiting sweep item `old` goes out, the new one holds it: its files deleted. What each held, to put it back
 fn retire(old: &Waits) -> Vec<(&PathBuf, Vec<u8>)> {
     let held = old
         .files
@@ -240,14 +202,12 @@ fn retire(old: &Waits) -> Vec<(&PathBuf, Vec<u8>)> {
     held
 }
 
-/// The retired item's files written back as they were: the new one did not go in
 fn restore(held: &[(&PathBuf, Vec<u8>)]) {
     for (file, bytes) in held {
         let _ = fs::write(file, bytes);
     }
 }
 
-/// Where the pages of one `queue` call went: queued, left (a sweep item names them already), or not queued with why
 #[derive(Default)]
 struct Went {
     queued: Vec<String>,
@@ -255,7 +215,6 @@ struct Went {
     failed: Vec<(String, String)>,
 }
 
-/// One item for the pages of `lane` that drifted
 fn queue_lane(
     q: &Queue,
     lane: &str,
@@ -267,7 +226,7 @@ fn queue_lane(
 ) {
     let waiting = waiting_items(q, lane);
     let titles: Vec<&str> = waiting.iter().map(|w| w.title.as_str()).collect();
-    let mut fresh: Vec<PageLines> = vec![]; // this sweep's pages
+    let mut fresh: Vec<PageLines> = vec![];
     for page in pages {
         if still_queued(page, &titles) {
             went.waiting.push(page.to_string());
@@ -284,7 +243,7 @@ fn queue_lane(
             picture,
             version: String::new(),
         });
-        let mut pictures: Vec<Picture> = vec![]; // every picture of a page that drifted, once
+        let mut pictures: Vec<Picture> = vec![];
         for p in named
             .iter()
             .filter(|p| p.page == **page)
@@ -305,13 +264,13 @@ fn queue_lane(
     }
     let old = waiting
         .iter()
-        .find(|w| !w.files.is_empty() && is_sweep(&w.title)); // one waits: this sweep's pages fold into it
+        .find(|w| !w.files.is_empty() && is_sweep(&w.title));
     let (kept, extra) = old.map(|o| sweep_pages(&o.text)).unwrap_or_default();
-    let held = old.map(retire).unwrap_or_default(); // first: queue-add counts the place without the old item
+    let held = old.map(retire).unwrap_or_default();
     let all: Vec<PageLines> = kept.into_iter().chain(fresh.iter().cloned()).collect();
     let put = put(q, &item::item(&all, day, &extra), lane);
     if put.is_err() {
-        restore(&held); // the new one did not go in: the old stays
+        restore(&held);
     }
     for (page, _) in fresh {
         match &put {
@@ -321,7 +280,6 @@ fn queue_lane(
     }
 }
 
-/// The record's list `key` as its type; an empty list when it is not one
 fn list<T: serde::de::DeserializeOwned>(record: &Map<String, Value>, key: &str) -> Vec<T> {
     record
         .get(key)
@@ -330,7 +288,6 @@ fn list<T: serde::de::DeserializeOwned>(record: &Map<String, Value>, key: &str) 
         .unwrap_or_default()
 }
 
-/// `queue [--unfinished]`: an item per lane for the pages that drifted, the record closed, what it did in one line
 fn queue(q: &Queue, finished: bool) -> Told {
     let record = object(&record_of(q));
     let (drifts, named): (Vec<Drift>, Vec<Picture>) =
@@ -387,9 +344,8 @@ fn queue(q: &Queue, finished: bool) -> Told {
     }
 }
 
-/// `begin`: the record afresh, from the release the last finished sweep saw
 fn begin(q: &Queue, upto: &str) -> Told {
-    let release = upto.is_empty(); // the newest release, not a named point
+    let release = upto.is_empty();
     let upto = if release {
         newest_release(q)
     } else {
@@ -416,18 +372,17 @@ fn begin(q: &Queue, upto: &str) -> Told {
                 from.clone()
             } else {
                 upto
-            }; // a sha and the tag of it are one point
+            };
             Told::said(format!(
                 "{{\"from\": {}, \"upto\": {}}}\n",
                 json!(from),
                 json!(upto)
-            )) // as Python's json.dumps
+            ))
         }
         Err(why) => Told::failed(1, format!("docsweep begin: {why}")),
     }
 }
 
-/// `entry` added at the end of the record's `kind` list, then `line` printed
 fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     let wrote = update_record(&record_of(q), |r| {
         for k in ["drifts", "pictures"] {
@@ -443,13 +398,11 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     )
 }
 
-/// `run [<upto>]`: the sweep session in this process; it says what it does as it goes
 fn ran(q: &Queue, upto: &str) -> Told {
     sweep::run(q, upto);
     Told::said(String::new())
 }
 
-/// The words after `docsweep` on the queue `q`: the exit status (0 done, 1 a wrong call or a record not written), stdout, stderr
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     match (word(0), args.len()) {
@@ -488,7 +441,6 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
     }
 }
 
-/// `prw-dev run docsweep <verb> ...`: what the call said; its exit status
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     run_on(&Queue::at(tools), args).print()
 }

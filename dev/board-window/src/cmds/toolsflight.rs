@@ -1,23 +1,3 @@
-// `prw-dev run tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]
-// [--failed WHAT] [--to FILE]`: what a tools build is doing now, for the dev board's Dev tools fold
-// (its In flight). Whoever builds a tools item (the tools runner or someone by hand) runs it as each
-// stage begins:
-//
-//   build   the item is being built            check   its tests, the type check, the plugin check
-//   merge   it goes onto main and is pushed (--note says on what it waits: "waits for the layout switch")
-//   live    on main; it waits for the clone to take it, or for the runners' restart (--note says what waits)
-//   done    it is live (the board reloads by itself when its files change)
-//   clear   nothing is in flight any more (the item was parked): the record goes
-//
-// --item names a new item by its title, or the start of it: its full title, size and kind come from the queue folder's item.
-// Without --item the stage moves on for the item already there. --by says who builds it, the board's "built by the tools
-// runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at that stage now (the
-// tools runner's "done" once its restart is over). --link: a web page for the stage, as the note, kept only by the call that
-// names it. --failed: the check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the
-// failure's time (failed.at) for the board, and only the call that names it (the next check call, or another stage, drops it).
-// Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it
-// began (at), so the board says how long each took. Build starts afresh at each part of an item built in parts and again
-// when its build session begins: the times and the pauses of the part before go, so Build never ends before it began.
 use super::files;
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
@@ -27,14 +7,10 @@ use std::path::Path;
 
 pub const STAGES: [&str; 5] = ["build", "check", "merge", "live", "done"];
 pub const USAGE: &str = "tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]";
-/// How the note of a build call starts when its build session begins (the runner's "building", "building again", after
-/// "planning"): Build counts from that call
 const SESSION: &str = "building";
 
-/// An item's title, size and kind
 pub type Found = (String, String, String);
 
-/// What `moved` decides
 #[derive(Debug, PartialEq)]
 pub enum Moved {
     Skip,
@@ -42,7 +18,6 @@ pub enum Moved {
     Record(Map<String, Value>),
 }
 
-/// The value after `name` in the command line (not its last word), else `fallback`
 pub fn arg(args: &[String], name: &str, fallback: &str) -> String {
     let at = args
         .iter()
@@ -59,7 +34,6 @@ fn text(v: Option<&Value>) -> &str {
     v.and_then(Value::as_str).unwrap_or("")
 }
 
-/// Whether a JSON value is more than nothing: not null, false, 0 or ""
 fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) | Some(Value::Bool(false)) => false,
@@ -69,17 +43,14 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// (title, size, kind) of the queue folder's item whose title starts so; (start, "", "") when none does
 pub fn find_item(start: &str, items: &[Found]) -> Found {
     let want = no_dots(start);
-    let whole = items.iter().find(|(t, _, _)| no_dots(t) == want); // the whole title first
+    let whole = items.iter().find(|(t, _, _)| no_dots(t) == want);
     let any = whole.or_else(|| items.iter().find(|(t, _, _)| t.starts_with(want)));
     any.cloned()
         .unwrap_or_else(|| (start.to_string(), String::new(), String::new()))
 }
 
-/// The record after `args` (its stage first), from the one there (`old`, empty for none): `Skip` when --if names another
-/// stage; `Refused` when no item is in flight. `find`: an item named by its start, from the queue folder. `when`: now
 pub fn moved(
     mut old: Map<String, Value>,
     args: &[String],
@@ -126,17 +97,16 @@ pub fn moved(
         .cloned()
         .unwrap_or_default();
     let came = text(old.get("stage")) != stage;
-    // Build starts afresh when a part begins (a move to build, or the item named again) and when its build session does
     let afresh = stage == "build"
         && (came || !item.is_empty() || arg(args, "--note", "").starts_with(SESSION));
     if afresh {
-        at.clear(); // the check, merge, live and done times left are the part before's
-        old.remove("held"); // and so is the time a pause held it
+        at.clear();
+        old.remove("held");
     }
     if came || afresh {
         at.insert(stage.to_string(), when.into());
     } else if !at.contains_key(stage) {
-        let since = old.get("since").filter(|s| truthy(Some(s))).cloned(); // the same stage again: a new note, the same start
+        let since = old.get("since").filter(|s| truthy(Some(s))).cloned();
         at.insert(stage.to_string(), since.unwrap_or_else(|| when.into()));
     }
     let by = old
@@ -164,7 +134,6 @@ pub fn moved(
     Moved::Record(record)
 }
 
-/// What the call prints: the item, its stage, its note
 pub fn flight_line(r: &Map<String, Value>) -> String {
     let note = text(r.get("note"));
     format!(
@@ -179,7 +148,6 @@ pub fn flight_line(r: &Map<String, Value>) -> String {
     )
 }
 
-/// The tools lane's queued items: title, size and kind
 fn queued(tools: &Path) -> Vec<Found> {
     let listed = items::fields_in(
         &mut Kept::default(),
@@ -199,7 +167,6 @@ fn queued(tools: &Path) -> Vec<Found> {
         .collect()
 }
 
-/// A record put whole in `path`: a temp file beside it, then a rename
 fn write(path: &Path, record: &Map<String, Value>) -> Result<(), Error> {
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
     if let Some(folder) = folder {
@@ -217,7 +184,6 @@ fn write(path: &Path, record: &Map<String, Value>) -> Result<(), Error> {
     )
 }
 
-/// `tools-flight <stage> ...`: the record moved; exit 0 done, 1 a wrong stage or no item in flight
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let stage = args.first().map_or("", String::as_str);
     if !STAGES.contains(&stage) && stage != "clear" {

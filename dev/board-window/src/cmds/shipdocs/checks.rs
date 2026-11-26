@@ -1,14 +1,3 @@
-// What ship-docs refuses, each as its own text, or none when the build passes. Pure: the lines, the pictures' words and the
-// writing check's run come from the caller (world.rs).
-// - The hand: a plain control has the arrow, as in a Mac app (DECISIONS.md "PR Watch feels like a Mac app"). On 2026-10-08 a
-//   bug build took out eight `cursor: pointer` rules that four items had shipped, copied from their mockups:
-//   tests/test_native.py finds the hand only after the release.
-// - Real names: PR Watch's tracked files keep none, and a picture's words count (found 2026-10-13: redrawn pictures kept a
-//   teammate's login, and real data in 11 built halves).
-// - The writing: release notes follow the writing-std skill (the maintainer, 2026-10-08: "release notes should use writing-std
-//   skill"). The check is the installed prw's, not the build's own: a change to it reaches ship-docs after a release and an
-//   update. Past sections are not checked.
-// They were runner/ts/handcheck.ts, namecheck.ts and writingcheck.ts.
 use super::diff::Added;
 use super::Ran;
 use crate::pictures::realwords::{RealWords, Shown};
@@ -19,8 +8,8 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static HAND: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)cursor\s*:\s*pointer").expect("a fixed pattern")); // what test_the_hand_is_for_links_only looks for
-const VENDOR: &str = "dashboard/vendor/"; // other people's code
+    LazyLock::new(|| Regex::new(r"(?i)cursor\s*:\s*pointer").expect("a fixed pattern"));
+const VENDOR: &str = "dashboard/vendor/";
 const HAND_RULES: &str = "ship-docs: this build sets the hand cursor (`cursor: pointer`). PR Watch feels like a Mac app: a plain control
 has the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after the release. A link has the hand
 without it. Take these lines out, a mockup's `cursor: pointer` too, then run ship-docs again:
@@ -39,13 +28,11 @@ per sentence, at most 25 words. Write commands, settings, files and versions exa
 
 ";
 
-/// What ship-docs refuses, as one type
 pub struct Refusal;
 
 impl Refusal {
-    /// What ship-docs says when the build adds the hand under dashboard/ (`added`: the lines it adds there), else none
     pub fn hand(mut added: Vec<Added>) -> Option<String> {
-        added.sort(); // by file, then number, then text
+        added.sort();
         let lines: Vec<String> = added
             .iter()
             .filter(|(name, _, text)| !name.starts_with(VENDOR) && HAND.is_match(text))
@@ -54,8 +41,6 @@ impl Refusal {
         (!lines.is_empty()).then(|| format!("{HAND_RULES}{}", lines.join("\n  ")))
     }
 
-    /// What ship-docs says when a picture of the build shows a real word, or cannot be read; else none. `shows`: the real words a
-    /// picture shows, an error when it cannot read them; `tools`: the tools root
     pub fn name(
         pictures: &[String],
         shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>,
@@ -83,8 +68,6 @@ impl Refusal {
         (!told.is_empty()).then(|| told.join("\n\n"))
     }
 
-    /// What ship-docs says when the section breaks the writing check, or none when it passes. `ran`: how the check ran on the
-    /// section, none when prw is not found. Exit 1 is long sentences (prw may also write a line to stderr)
     pub fn writing(ran: Option<&Ran>) -> Option<String> {
         let Some(ran) = ran else {
             return Some(format!("{WRITING_RULES}{CHECK} did not run: prw is not found, so the section cannot be checked."));

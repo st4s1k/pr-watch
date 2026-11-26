@@ -127,7 +127,7 @@ fn builds_words_follow_the_mode() {
     let full = Figures {
         allowed: Some(100.0),
         ..base.clone()
-    }; // the curve at 100 %, not yet free
+    };
     assert_eq!(
         with(Mode::Auto, free),
         ", builds 3.1 % of their 100.0 % (they have no limit until Mon 07:00)"

@@ -1,6 +1,3 @@
-// The two switches of the Sources card: `api-credit on|off` (the flag state/api-key.on and the dollar count in
-// state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on). `used_up`: a session found the credit gone
-// (session/world.rs); the switch stays on, the credit rests an hour (`credit_rests`) and a paid session ending after the rest clears it.
 use super::files::{object, pretty, put_beside};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
@@ -8,11 +5,9 @@ use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
-/// The spend switches, as one type
 pub struct Switches;
 
 impl Switches {
-    /// Whether the call says on (true) or off (false); anything else is no call
     fn on_off(args: &[String]) -> Option<bool> {
         match args.first().map(String::as_str) {
             Some("on") => Some(true),
@@ -21,7 +16,6 @@ impl Switches {
         }
     }
 
-    /// The API credit switch: on puts the flag and starts the count from now (the dollars spent stay, "used up" goes)
     pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on =
             Self::on_off(args).ok_or_else(|| Error::Usage("usage: api-credit on|off".into()))?;
@@ -38,12 +32,10 @@ impl Switches {
         Ok(String::new())
     }
 
-    /// A moment as the record writes it: 2026-10-24T17:00:00.000Z
     fn stamp(at: jiff::Timestamp) -> String {
         at.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
     }
 
-    /// The old record's dollars spent, its sessions that are well formed, and its `since` and `used_up_at` words
     fn old_credit(state: &Path) -> (f64, Vec<Value>, Map<String, Value>) {
         let old = object(&state.join("api-credit.json"));
         let spent = old
@@ -66,8 +58,6 @@ impl Switches {
         (spent, sessions, words)
     }
 
-    /// A keyed session cost `usd` more at `now`: added while the switch is on (a cent kept: 0.1 + 0.2 shows as 0.3); a session
-    /// more than 8 days older than `now` goes. It was `spend` in runner/ts/apicredit.mjs
     pub fn spend(state: &Path, usd: f64, now: jiff::Timestamp) {
         if !state.join("api-key.on").exists() {
             return;
@@ -91,13 +81,11 @@ impl Switches {
             .get("used_up_at")
             .filter(|_| usd == 0.0 || Self::credit_rests(state, now))
         {
-            credit["used_up_at"] = used.clone(); // only a paid session ending after the rest says the credit is back
+            credit["used_up_at"] = used.clone();
         }
         let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
     }
 
-    /// The API credit ran out at `now`: the switch stays on, the record says when (the board's line) and the credit rests an hour
-    /// (`credit_rests`). True for the first to find it (it says so), false when the switch is off or the record has a time already
     pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
         if !state.join("api-key.on").exists() {
             return false;
@@ -108,7 +96,6 @@ impl Switches {
         !words.contains_key("used_up_at")
     }
 
-    /// The credit ran out less than an hour before `now`: it is skipped till then, then tried again
     pub fn credit_rests(state: &Path, now: jiff::Timestamp) -> bool {
         let used = Self::old_credit(state)
             .2
@@ -118,7 +105,6 @@ impl Switches {
         used.is_some_and(|at| now < at + jiff::SignedDuration::from_hours(1))
     }
 
-    /// The Antigravity master switch: on puts the flag, off takes it away; the waits stay
     pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on =
             Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;

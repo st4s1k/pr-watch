@@ -1,14 +1,7 @@
-// The week's falls (state/usage-refill.json): a Fable reset gives points back inside the week, so the week's % goes down
-// while its reset time stays the same. The week never starts again (the maintainer, 2026-11-11: "this reset only resets
-// fable's usage there's no full reset"). The file:
-//   {"week_reset": ISO, "falls": [{"at": ISO, "before": 80.0, "after": 32.0, "estimate": true}]}
-// `estimate` is left out when false: a level worked out from the logs, not read. The old form (one "at", no list) holds
-// no fall.
 use super::week::Reading;
 use super::{World, MINUTE, WEEK};
 use serde_json::{json, Map, Value};
 
-/// One reset: when, and the week's % before and after it
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fall {
     pub at: i64,
@@ -17,11 +10,8 @@ pub struct Fall {
     pub estimate: bool,
 }
 
-/// This week's falls, by their moment
 pub struct Falls(pub Vec<Fall>);
 
-/// A piece of the week between two falls: the week climbs from `base` to `top` in it. `keep`: the share of the use
-/// before it that the fall at its start left (1 for the week's first piece)
 #[derive(Debug, PartialEq)]
 pub struct Span {
     pub from: i64,
@@ -31,15 +21,13 @@ pub struct Span {
     pub keep: f64,
 }
 
-const SAME: i64 = 5 * MINUTE; // the same fall seen again this soon is one fall: two runs may read at once
+const SAME: i64 = 5 * MINUTE;
 
 impl Falls {
-    /// Whether the week fell from `was` to `week`: more than one point down (a live % is whole, and may dip by one)
     fn fell(was: f64, week: f64) -> bool {
         week < was - 1.0
     }
 
-    /// The falls of the week that ends at `week_reset`; none with no file, another week's, or the old form
     pub fn read(w: &World, week_reset: i64) -> Falls {
         let file = w.json(&w.state("usage-refill.json")).unwrap_or(Value::Null);
         if !Reading::same_reset(
@@ -66,7 +54,6 @@ impl Falls {
         Falls(falls)
     }
 
-    /// The file's content for the week whose reset the reading says as `week_reset`
     fn text(&self, week_reset: &Value) -> Value {
         let fall = |f: &Fall| {
             let mut one = json!({"at": World::iso(f.at), "before": f.before, "after": f.after});
@@ -78,8 +65,6 @@ impl Falls {
         json!({"week_reset": week_reset, "falls": self.0.iter().map(fall).collect::<Vec<_>>()})
     }
 
-    /// Keep a fall: the `reading`'s week is more than a point under the `last` real reading's, with the same reset time.
-    /// It joins this week's list (a new week starts a new list), with the level before, which the anchor is about to lose
     pub fn note(w: &World, reading: &Map<String, Value>, last: &Value, now: i64) {
         let (Some(week), Some(was)) = (
             reading.get("week").and_then(Value::as_f64),
@@ -100,7 +85,7 @@ impl Falls {
             .last()
             .is_some_and(|f| f.before == was && f.after == week && now - f.at < SAME)
         {
-            return; // another run kept it a moment ago
+            return;
         }
         falls.0.push(Fall {
             at: now,
@@ -114,18 +99,14 @@ impl Falls {
         );
     }
 
-    /// The points the falls gave back, added up
     pub fn back(&self) -> f64 {
         self.0.iter().map(|f| f.before - f.after).sum()
     }
 
-    /// The falls after `begin`, up to `now`
     pub fn within(&self, begin: i64, now: i64) -> impl Iterator<Item = &Fall> {
         self.0.iter().filter(move |f| begin < f.at && f.at <= now)
     }
 
-    /// The week from `begin` to `now`, cut at each fall: a fall ends its piece at the level before it and starts the next
-    /// at the level after; the last piece ends at `now` with the week at `used`
     pub fn spans(&self, used: f64, begin: i64, now: i64) -> Vec<Span> {
         let (mut spans, mut from, mut base, mut keep) = (vec![], begin, 0.0, 1.0);
         for f in self.within(begin, now) {
@@ -156,7 +137,6 @@ impl Falls {
         spans
     }
 
-    /// The pieces of the week that ends at `week_reset`, from its start to `now`, with the week at `used`
     pub fn week_spans(w: &World, used: f64, week_reset: i64, now: i64) -> Vec<Span> {
         Falls::read(w, week_reset).spans(used, week_reset - WEEK, now)
     }

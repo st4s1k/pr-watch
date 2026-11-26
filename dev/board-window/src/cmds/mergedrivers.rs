@@ -1,15 +1,10 @@
-// Two git merge drivers the runners' replays and parks pick with (`drivers` in ship/world.rs, runner/changelog.attributes),
-// each run as `prw-dev run <name> %O %A %B`, the result written to %A.
 use crate::error::{Error, IoAt};
 use serde_json::{Map, Number, Value};
 use std::fs;
 
-/// The merge drivers, as one type
 pub struct MergeDriver;
 
 impl MergeDriver {
-    /// JSON as Python's json.dumps writes it with indent and sort_keys: keys sorted at every level, every sign past ASCII as
-    /// \uXXXX (the ratchet's file is written by PR Watch's Python tests too: the same bytes)
     pub fn python_json(v: Option<&Value>, indent: usize, level: usize) -> String {
         let ascii = |s: &str| {
             let quoted = serde_json::to_string(s).unwrap_or_default();
@@ -57,12 +52,10 @@ impl MergeDriver {
         }
     }
 
-    /// Python's ==: the same data, a missing key the same as null
     fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
         Self::python_json(a, 0, 0) == Self::python_json(b, 0, 0)
     }
 
-    /// A number as a value: whole ones stay whole
     fn number(whole: Option<i64>, float: f64) -> Value {
         whole.map_or_else(
             || Number::from_f64(float).map_or(Value::Null, Value::Number),
@@ -70,7 +63,6 @@ impl MergeDriver {
         )
     }
 
-    /// Ours + theirs - base of three counts, or the larger of two when there is no base
     fn counts(o: &Number, t: &Number, b: Option<&Number>) -> Value {
         let (of, tf) = (o.as_f64().unwrap_or(0.0), t.as_f64().unwrap_or(0.0));
         match b {
@@ -88,10 +80,6 @@ impl MergeDriver {
         }
     }
 
-    /// ratchet-merge %O %A %B: pr-watch's tests/architecture.json (the ratchet: counts that only go down, raised on purpose
-    /// with --raise) when the two runners' items meet. Each number is a count (lines of a file, bytes, starts), so both
-    /// sides' changes add up: ours + theirs - base; a key one side added or removed follows that side. `b` base, `o` ours,
-    /// `t` theirs
     pub fn ratchet_merge(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
         let dict = |x: Option<&Value>| x.and_then(Value::as_object).cloned().unwrap_or_default();
         if o.is_some_and(Value::is_object) || t.is_some_and(Value::is_object) {
@@ -103,7 +91,7 @@ impl MergeDriver {
             for k in keys {
                 let (base, ours, theirs) = (bd.get(k), od.get(k), td.get(k));
                 if theirs.is_none() && base.is_some() && Self::same(ours, base) {
-                    continue; // theirs removed it, ours left it as it was
+                    continue;
                 }
                 if ours.is_none() && base.is_some() && Self::same(theirs, base) {
                     continue;
@@ -127,19 +115,16 @@ impl MergeDriver {
         }
     }
 
-    /// The line starts of a text, as byte places
     fn line_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
         std::iter::once(0)
             .chain(text.match_indices('\n').map(|(i, _)| i + 1))
             .filter(move |&i| i < text.len())
     }
 
-    /// Where the line "## Unreleased" starts, when a newline follows it
     fn unreleased_head(text: &str) -> Option<usize> {
         Self::line_starts(text).find(|&i| text[i..].starts_with("## Unreleased\n"))
     }
 
-    /// The '### ' sections under '## Unreleased', as (title, text) in order
     fn unreleased(text: &str) -> Vec<(String, String)> {
         let Some(head) = Self::unreleased_head(text) else {
             return Vec::new();
@@ -164,15 +149,12 @@ impl MergeDriver {
             .collect()
     }
 
-    /// changelog-merge %O %A %B: pr-watch's CHANGELOG.md, when a queue item is replayed over a release commit. The result
-    /// (written to %A) is the other side's file (%A: main, with the release) plus the "### " sections the item (%B) added
-    /// under "## Unreleased" (those not in %O, and whose title is not already anywhere in %A), on top of Unreleased.
     pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
         let known: Vec<String> = Self::unreleased(base)
             .into_iter()
             .map(|(title, _)| title)
             .collect();
-        let added: String = Self::unreleased(theirs) // a replay must not add it twice: a title anywhere in ours is skipped
+        let added: String = Self::unreleased(theirs)
             .into_iter()
             .filter(|(title, _)| !known.contains(title) && !ours.lines().any(|l| l == title))
             .map(|(_, body)| body)
@@ -199,8 +181,6 @@ impl MergeDriver {
         ))
     }
 
-    /// `prw-dev run ratchet-merge|changelog-merge %O %A %B`: the merged file written to %A. A failure says `<name>: <why>` on
-    /// stderr and exits 1, which git reads as a conflict
     pub fn main(name: &str, args: &[String]) -> i32 {
         match Self::merge(name, args) {
             Ok(()) => 0,

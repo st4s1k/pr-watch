@@ -1,5 +1,3 @@
-// The pause line's gate (calendar mode; twin of usage/watch.ts): whether builds wait now (worked out again from the week's own
-// course at every look; state/gate-held.json is written by the gate's own answer, gate.rs, `hold` below) and what the gate says of the week against the line.
 use super::falls::Falls;
 use super::lines::Track;
 use super::logs::Row;
@@ -11,21 +9,17 @@ use crate::reader::gateheld::GateHeld;
 use crate::reader::gaterule::Gate;
 use serde_json::json;
 
-/// What the pause line's gate says: the calendar now, in %; the week's last 12 h and where they start; when the line reaches
-/// the use if nothing more is used
 pub struct Pause {
     pub calendar: f64,
-    pub waits: bool, // over the line and not in the last 12 h
+    pub waits: bool,
     pub free: bool,
     pub back: Option<i64>,
     pub opens: i64,
 }
 
 impl Pause {
-    pub const FREE_HOURS: i64 = 12; // no pause in the week's last 12 h: what is left is used
+    pub const FREE_HOURS: i64 = 12;
 
-    /// Where builds go on after a wait, in points above the pace line: the gap under the pause points (5 by default), never
-    /// under the line itself; with the resume switch off the pause line itself
     fn resume_points(g: &Gate, points: f64) -> f64 {
         if !g.resume {
             return points;
@@ -33,7 +27,6 @@ impl Pause {
         (points - g.gap.max(0.0)).max(0.0)
     }
 
-    /// The pause line's numbers with `points` above the calendar
     fn shape(g: &Gate, points: f64) -> Shape {
         Shape {
             points,
@@ -41,9 +34,6 @@ impl Pause {
         }
     }
 
-    /// Whether builds wait now, worked out again at every look from the week's own course (nothing remembered between looks):
-    /// walking it forward, a wait starts where the week is over the pause line and ends where it is at or under the resume line;
-    /// none in the week's last 12 h. When the wait now began; none when builds go on
     fn waited(
         w: &World,
         g: &Gate,
@@ -65,7 +55,7 @@ impl Pause {
         let all: Vec<&Row> = rows.iter().collect();
         let mut since = None;
         for (at, y) in Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now)) {
-            let cal = (at - start) as f64 / span * 100.0; // as of() reads it
+            let cal = (at - start) as f64 / span * 100.0;
             if at >= opens {
                 since = None;
             } else if since.is_none() && y > pause_cal(&sh, cal, 0.0) {
@@ -77,9 +67,6 @@ impl Pause {
         since
     }
 
-    /// What every card of the devboard reads (state/gate-held.json), written only by the gate's own answer (gate.rs): while builds
-    /// wait, since when (kept while the same week holds), the week's reset, when room comes ("" when the gate names no time) and
-    /// when the gate looks again; removed when they go on. `held`: the week's reset and the room time, in ms
     pub fn hold(w: &World, held: Option<(i64, Option<i64>)>, now: i64) {
         let file = w.state("gate-held.json");
         let Some((reset, back)) = held else {
@@ -92,13 +79,11 @@ impl Pause {
         let since = before
             .filter(|b| b.week_reset == World::iso(reset))
             .map_or_else(|| World::iso(now), |b| b.since);
-        let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60)); // a minute after the room's minute
+        let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60));
         let look = GateWait::look_again(at, secs) * 1000;
         w.put(&file, &json!({"since": since, "week_reset": World::iso(reset), "goes_on": back.map_or(String::new(), World::iso), "next_look": World::iso(look)}));
     }
 
-    /// The gate's look at the week for the pause line (calendar mode): the line a build must fit under now, in points above the
-    /// pace line, and how far that line is dropped for the resume line
     pub fn watch(
         w: &World,
         g: &Gate,
@@ -119,9 +104,6 @@ impl Pause {
         )
     }
 
-    /// What the gate does now. The pace line runs from the week's start to its reset, 0 to 100 %; the pause line
-    /// is curve.rs's, from 0, turning into the calendar plus `points`, less `drop` while waiting for the resume line. A build waits
-    /// while the week used plus `need` (what the builds running still spend and its own cost, in %) is over that line
     pub fn of(
         g: &Gate,
         used: f64,

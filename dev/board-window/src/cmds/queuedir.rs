@@ -1,8 +1,3 @@
-// `prw-dev run queuedir <verb> ...`, the queue folder by hand and for the runner (the twin of runner/ts/queuedir.mjs's `run`): the verbs that
-// move an item between the folder's folders, the verbs that make an item from text (replace, replace-part, drop-part, fold) and
-// sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
-// Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
-// (queue.log says why).
 use super::files::with_lock;
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
@@ -12,7 +7,6 @@ use crate::queue::Queue;
 use crate::Error;
 use std::path::Path;
 
-/// The verbs this runs
 pub const VERBS: [&str; 16] = [
     "ensure",
     "sync",
@@ -32,7 +26,6 @@ pub const VERBS: [&str; 16] = [
     "picture-yes",
 ];
 
-/// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-watch-dev/queue/<lane>/<id>.json and ~/.pr-watch-dev/queue/items/<id>.md)
   prw-dev run queuedir ensure                        the worktree there
   prw-dev run queuedir sync                          files written by hand committed, branch pulled and pushed
@@ -59,14 +52,12 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
 <lane>: app, bugs, tests, tools, refactor";
 
-/// How a call ended
 enum Went {
     Pushed,
     NotPushed,
     Refused(String),
 }
 
-/// Where a verb looks for its item, in this order
 fn states(how: &str) -> &'static [&'static str] {
     match how {
         "unpark" => &["parked"],
@@ -79,7 +70,6 @@ fn states(how: &str) -> &'static [&'static str] {
     }
 }
 
-/// A move's result saved: a refused move is said for the board's Errors too, nothing is committed
 fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     match moved {
         Ok(()) if q.branch.save(message) => Went::Pushed,
@@ -91,7 +81,6 @@ fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     }
 }
 
-/// An edit's result saved: a refusal is said on stderr only, nothing is committed
 fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     match done {
         Ok(()) if q.branch.save(message) => Went::Pushed,
@@ -100,13 +89,12 @@ fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     }
 }
 
-/// How many words a verb takes, the verb itself counted
 fn wanted(how: &str, count: usize) -> bool {
     match how {
         "ensure" | "sync" => count == 1,
         "unpark" | "queue-it" | "picture-yes" => count == 3,
         "fold" => count >= 6,
-        "replace" => count == 4 || count == 5, // replace may name its commit
+        "replace" => count == 4 || count == 5,
         "replace-part" | "drop-part" => count == 5,
         _ => count == 4,
     }
@@ -144,7 +132,6 @@ fn go(q: &Queue, args: &[String]) -> Went {
     .unwrap_or_else(|why| Went::Refused(why.to_string()))
 }
 
-/// `fold <lane> <size> <title> <id> <id>...` with the lock held
 fn fold(q: &Queue, lane: &str, size: &str, title: &str, asked: &[String]) -> Went {
     let mut ids = vec![];
     for a in asked {
@@ -161,7 +148,6 @@ fn fold(q: &Queue, lane: &str, size: &str, title: &str, asked: &[String]) -> Wen
     )
 }
 
-/// One verb with the lock held: find the item, change it, commit and push. `last` and `more` are the words after the item's name
 fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str) -> Went {
     let seek = |exact_only: bool| {
         states(how)
@@ -169,12 +155,11 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             .find_map(|s| q.find(lane, start, s, exact_only).map(|n| (*s, n)))
     };
     let Some((state, name)) = seek(true).or_else(|| seek(false)) else {
-        // a whole name or title in any folder beats a start of one
         return Went::Refused(format!("queuedir {how}: no {lane} item '{start}'"));
     };
     let title = q.title_in(lane, &name, state);
     let text = matches!(how, "replace" | "replace-part" | "drop-part");
-    let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty()); // the runner's own replace (it marks a part built) goes
+    let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty());
     if text && state == "queued" && !by_runner && q.is_building(lane, &title) {
         return Went::Refused(format!("queuedir {how}: '{title}' is building now (the last start: line of the {lane} lane names it); change it after the build ends"));
     }
@@ -223,12 +208,12 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                 q,
                 ok(q.done(lane, &name, last)),
                 &format!("done: {title} ({last})"),
-            ); // two commits: the done file first
+            );
             if !matches!(first, Went::Pushed) {
-                return first; // a done commit that did not go: the files stay
+                return first;
             }
-            let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name)); // its spec files, named in its text, read before the text leaves
-            let back = q.shipped(lane, &name, &title); // then gone from the disk, the waiting freed
+            let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name));
+            let back = q.shipped(lane, &name, &title);
             let freed = if back.is_empty() {
                 String::new()
             } else {
@@ -236,7 +221,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             };
             let went = q.branch.save(&format!("shipped: {title}{freed}"));
             if went {
-                Specs(q).drop(&specs, &title); // then the spec files no other item and no file names, deleted from main
+                Specs(q).drop(&specs, &title);
             }
             if went {
                 Went::Pushed
@@ -311,12 +296,10 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
     }
 }
 
-/// The board's press: the words after `queuedir`; the program's words, or why not
 pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     run_on(&Queue::at(tools), args)
 }
 
-/// The same on a queue whose fields the caller filled (the tests set no environment)
 pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
     match go(q, args) {
         Went::Pushed => Ok(String::new()),
@@ -327,7 +310,6 @@ pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
     }
 }
 
-/// `prw-dev run queuedir <verb> ...`: 0 when the change is on origin, else 1
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     match go(&Queue::at(tools), args) {
         Went::Pushed => 0,

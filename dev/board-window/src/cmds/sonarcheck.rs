@@ -1,10 +1,3 @@
-// `prw-dev run sonar-check <worktree>`: a build's SonarQube check before its commit (the maintainer, 2026-10-24: "would be
-// nice to ship releases without sonar issues"; picked "Clean as you code"). The changed code files are scanned alone into
-// a throwaway project, and an issue not open on pr-watch (main) is new. It says one line per new issue and a last line:
-// "Sonar: clean", "Sonar: N new", "Sonar: skipped, <why>" or "Sonar: clean (no code)". It never fails: Docker, the server
-// or the scan down is "skipped", exit 0. The check itself asks a CheckWorld (a made-up one in tests/sonarcheck.rs); `Real`
-// is git, Docker, the server through the sonar CLI, and the scan (`sonar-rescan`, sonarscan.rs) under a time limit. The tests
-// job's look after a run reads the server with `all_issues`, `issues_of` and `scan_error` too (testsjob/world.rs).
 use super::limited;
 use super::sonar::{self, Up};
 use super::sonarscan::{json_from, sonar_cli, sonar_text};
@@ -16,13 +9,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const CODE: [&str; 6] = ["py", "js", "mjs", "ts", "tsx", "html"]; // the files a scan reads
+const CODE: [&str; 6] = ["py", "js", "mjs", "ts", "tsx", "html"];
 const MOST_KEY: usize = 200;
-const SCAN_LIMIT: Duration = Duration::from_secs(180); // a scan that takes longer is skipped
-const PAGE: u64 = 500; // the issues API's largest page
-const MOST_PAGES: u64 = 20; // 10 000 issues: the API's limit
+const SCAN_LIMIT: Duration = Duration::from_secs(180);
+const PAGE: u64 = 500;
+const MOST_PAGES: u64 = 20;
 
-/// One open issue of a project. `quality`: its first reliability or security impact (an issue may have several), "" when none
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Issue {
     pub key: String,
@@ -34,7 +26,6 @@ pub struct Issue {
     pub hash: String,
 }
 
-/// How the scan ended
 #[derive(Debug, PartialEq)]
 pub enum Scan {
     Done,
@@ -42,21 +33,19 @@ pub enum Scan {
     Failed(String),
 }
 
-/// What the check asks of git, Docker and the server
 pub trait CheckWorld {
-    fn changed(&mut self) -> Result<Vec<String>, Error>; // the files the branch changed, deleted ones left out
+    fn changed(&mut self) -> Result<Vec<String>, Error>;
     fn branch(&mut self) -> Result<String, Error>;
     fn docker_up(&mut self) -> bool;
     fn server_up(&mut self) -> bool;
-    fn create(&mut self, key: &str) -> Result<(), Error>; // the throwaway project
+    fn create(&mut self, key: &str) -> Result<(), Error>;
     fn drop(&mut self, key: &str) -> Result<(), Error>;
     fn scan(&mut self, key: &str, files: &[String]) -> Scan;
-    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, Error>; // open in the throwaway project
-    fn main_issues(&mut self) -> Result<Vec<Issue>, Error>; // open on pr-watch
+    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, Error>;
+    fn main_issues(&mut self) -> Result<Vec<Issue>, Error>;
     fn say(&mut self, line: &str);
 }
 
-/// The text with each run of other characters than letters, digits, `_`, `.` and `-` as one `-`
 pub(super) fn dashes(text: &str) -> String {
     Regex::new("[^A-Za-z0-9_.-]+")
         .expect("a fixed pattern")
@@ -64,7 +53,6 @@ pub(super) fn dashes(text: &str) -> String {
         .to_string()
 }
 
-/// The throwaway project of a branch
 pub fn project_key(branch: &str) -> String {
     format!(
         "pr-watch-build-{}",
@@ -81,7 +69,6 @@ fn is_code(file: &str) -> bool {
         .is_some_and(|(_, end)| CODE.contains(&end))
 }
 
-/// The check: says its lines and returns the last
 pub fn sonar_check(w: &mut dyn CheckWorld) -> String {
     let last = checked(w)
         .unwrap_or_else(|why| format!("Sonar: skipped, {}", first_line(&why.to_string())));
@@ -89,7 +76,6 @@ pub fn sonar_check(w: &mut dyn CheckWorld) -> String {
     last
 }
 
-/// The last line, the throwaway project gone on every way out
 fn checked(w: &mut dyn CheckWorld) -> Result<String, Error> {
     let code: Vec<String> = w.changed()?.into_iter().filter(|f| is_code(f)).collect();
     if code.is_empty() {
@@ -102,13 +88,12 @@ fn checked(w: &mut dyn CheckWorld) -> Result<String, Error> {
         return Ok("Sonar: skipped, SonarQube not running".into());
     }
     let key = project_key(&w.branch()?);
-    let _ = w.drop(&key); // a leftover of a killed check: none is fine
+    let _ = w.drop(&key);
     let last = scanned(w, &key, &code);
-    let _ = w.drop(&key); // the next check drops it first
+    let _ = w.drop(&key);
     last
 }
 
-/// The scan of the code files into the project `key`, each new issue said: the last line
 fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String, Error> {
     w.create(key)?;
     match w.scan(key, code) {
@@ -118,7 +103,7 @@ fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String,
             return Ok(format!("Sonar: skipped, scan failed: {}", first_line(&why)))
         }
     }
-    let same = |i: &Issue| (i.rule.clone(), i.file.clone(), i.hash.clone()); // an issue moved to another line is still the same one
+    let same = |i: &Issue| (i.rule.clone(), i.file.clone(), i.hash.clone());
     let seen: HashSet<_> = w.main_issues()?.iter().map(same).collect();
     let fresh: Vec<Issue> = w
         .issues(key)?
@@ -135,7 +120,6 @@ fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String,
     })
 }
 
-/// What a failed scan said: its first ERROR line, else its first plain line (no stack, WARN or INFO line), else none
 pub fn scan_error(text: &str) -> String {
     let fixed = |pattern: &str| Regex::new(pattern).expect("a fixed pattern");
     let (error, stack, note) = (
@@ -156,7 +140,6 @@ pub fn scan_error(text: &str) -> String {
         .map_or(String::new(), |l| l.to_string())
 }
 
-/// How a scan that ended went: the limit or a death by signal is timed out, any other end but 0 failed with its error line
 fn scan_of(ended: &limited::Ended) -> Scan {
     match ended.status {
         _ if ended.timed_out => Scan::TimedOut,
@@ -170,7 +153,6 @@ fn scan_of(ended: &limited::Ended) -> Scan {
     }
 }
 
-/// The issues of the pages of /api/issues/search; the CLI prints a line before the JSON
 pub fn issues_of(pages: &[String]) -> Vec<Issue> {
     let text = |i: &serde_json::Value, key: &str| i[key].as_str().unwrap_or("").to_string();
     let issue = |i: &serde_json::Value| {
@@ -178,7 +160,7 @@ pub fn issues_of(pages: &[String]) -> Vec<Issue> {
         let file = component
             .split_once(':')
             .map_or(component.as_str(), |(_, file)| file)
-            .to_string(); // "<project>:<file>"
+            .to_string();
         let impacts = i["impacts"]
             .as_array()
             .map(Vec::as_slice)
@@ -214,7 +196,6 @@ pub fn issues_of(pages: &[String]) -> Vec<Issue> {
     pages.iter().filter_map(page).flatten().collect()
 }
 
-/// git in `dir`: the lines it printed; a folder that is no repo is an error (git's first line), never a false "clean"
 fn git(dir: &Path, args: &[&str]) -> Result<Vec<String>, Error> {
     let out = Command::new("git")
         .arg("-C")
@@ -241,15 +222,13 @@ fn git(dir: &Path, args: &[&str]) -> Result<Vec<String>, Error> {
     Ok(lines(&out.stdout))
 }
 
-/// The build's folder, Docker and the server for real
 pub struct Real {
     tools: PathBuf,
-    root: PathBuf, // the repo's root, whatever folder was named
+    root: PathBuf,
     sonar: PathBuf,
 }
 
 impl Real {
-    /// The world of the repo that holds `folder`
     pub fn at(tools: &Path, folder: &Path) -> Result<Real, Error> {
         let root = git(folder, &["rev-parse", "--show-toplevel"])?
             .into_iter()
@@ -262,15 +241,12 @@ impl Real {
         })
     }
 
-    /// /api/projects/create or delete (the delete answers with no body)
     fn project(&self, path: &str, key: &str) -> Result<(), Error> {
         let data = serde_json::json!({ "project": key, "name": key }).to_string();
         sonar_text(&self.sonar, "post", path, Some(&data)).map(|_| ())
     }
 }
 
-/// Every open issue of `project`, asked through the sonar CLI at `sonar`: the API's pages of 500, 20 at most. `more`: one more
-/// query ("&impactSoftwareQualities=RELIABILITY,SECURITY"), "" for none
 pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<Issue>, Error> {
     let mut pages = vec![];
     for p in 1..=MOST_PAGES {
@@ -288,7 +264,6 @@ pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<
 }
 
 impl CheckWorld for Real {
-    /// What the build changed, before its commit: against HEAD, the build's own start (main moves under it)
     fn changed(&mut self) -> Result<Vec<String>, Error> {
         let mut files = git(
             &self.root,
@@ -310,7 +285,7 @@ impl CheckWorld for Real {
         sonar::Real.docker_up()
     }
     fn server_up(&mut self) -> bool {
-        sonar::up_now().is_ok() // starts a stopped container
+        sonar::up_now().is_ok()
     }
     fn create(&mut self, key: &str) -> Result<(), Error> {
         self.project("/api/projects/create", key)
@@ -318,7 +293,6 @@ impl CheckWorld for Real {
     fn drop(&mut self, key: &str) -> Result<(), Error> {
         self.project("/api/projects/delete", key)
     }
-    /// `sonar-rescan` of the files by this program, ended with SIGTERM at the limit (it then revokes its token)
     fn scan(&mut self, key: &str, files: &[String]) -> Scan {
         let Ok(program) = std::env::current_exe() else {
             return Scan::Failed("no word".into());
@@ -329,7 +303,6 @@ impl CheckWorld for Real {
             .args(["--only", &files.join(",")]);
         cmd.env("PR_WATCH_TOOLS", &self.tools).stdin(Stdio::null());
         let ended = limited::run(&mut cmd, SCAN_LIMIT, &|| false, &mut |child| {
-            // SAFETY: SIGTERM to the child this call started and still waits for
             unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
         });
         scan_of(&ended)
@@ -345,7 +318,6 @@ impl CheckWorld for Real {
     }
 }
 
-/// `sonar-check <worktree>`: exit 0 whatever the check found, 2 on a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let [folder] = args else {
         eprintln!("usage: prw-dev run sonar-check <worktree>");

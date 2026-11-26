@@ -1,15 +1,8 @@
-// The daily docs sweep's queue item (mod.rs queues it; the session: sweep.rs). One docs item for every page that drifted
-// ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per page with its drifts and its pictures in it. A page with a drift
-// lists every picture it shows, each at its size now, and says none is retaken yet (no picture tool runs). A page under dev/
-// is the tools': swept only when DEV_PAGES names it (the maintainer, 2026-10-27: "A named list"), its item in the tools lane. A page a
-// waiting sweep item names is left; a sweep item that waits in the queue folds into the new one, every Confirmed line kept. Pure: the
-// pages, the pictures and their sizes come in. The twin of what runner/ts/docsitem.ts was.
 use crate::queue::text::title_of_text;
 use regex::Regex;
 use serde::Deserialize;
 use std::sync::LazyLock;
 
-/// A page still says `old`; it is `new` since `version`
 #[derive(Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Drift {
@@ -19,7 +12,6 @@ pub struct Drift {
     pub version: String,
 }
 
-/// A picture on `page` that shows an old look since `version` ("": its page drifted)
 #[derive(Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Picture {
@@ -28,7 +20,6 @@ pub struct Picture {
     pub version: String,
 }
 
-/// A page and its bullet lines
 pub type PageLines = (String, Vec<String>);
 
 pub const CONFIRMED: &str = "Confirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\" (the daily docs sweep queues each page that drifted).";
@@ -36,13 +27,11 @@ const OURS: [&str; 3] = [
     " still says ",
     " no longer matches the app",
     " shows an old look",
-]; // the sweep's own old titles, after the page
-const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter."; // no picture shooter in the Rust app yet
+];
+const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
 const NEW: &str = "Docs sweep: ";
-const MANY: usize = 4; // pages: more is an M
+const MANY: usize = 4;
 
-/// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out. The session's task names
-/// them too (sweep.rs)
 pub const DEV_PAGES: [&str; 4] = [
     "docs/development/dev-tools.md",
     "dev/specs/devboard.md",
@@ -50,12 +39,10 @@ pub const DEV_PAGES: [&str; 4] = [
     "dev/runner/charter.md",
 ];
 
-/// A page the sweep queues a fix for: one outside dev/, or a dev page on the list (the tools' guide sits in docs/development/)
 pub fn swept(page: &str) -> bool {
     !page.starts_with("dev/") || DEV_PAGES.contains(&page)
 }
 
-/// The queue lane of a page's fix: a dev page is the tools', the rest the app's
 pub fn lane_of(page: &str) -> &'static str {
     if page.starts_with("dev/") || DEV_PAGES.contains(&page) {
         "tools"
@@ -64,7 +51,6 @@ pub fn lane_of(page: &str) -> &'static str {
     }
 }
 
-/// Words for a bold title: one line, no star (a "**" would end the bold)
 fn clean(words: &str) -> String {
     words
         .replace('*', "")
@@ -73,7 +59,6 @@ fn clean(words: &str) -> String {
         .join(" ")
 }
 
-/// The picture links a page's text shows, as written (no web link, no anchor or query), in the order it shows them
 pub fn picture_links(text: &str) -> Vec<String> {
     static IMAGE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]*\ssrc=["']([^"']+)"#)
@@ -93,7 +78,6 @@ pub fn picture_links(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// One page's bullet: the page, then each drift and each picture to re-shoot, one level in; `size_of`: a picture's size, "" unknown
 pub fn bullets(
     page: &str,
     drifts: &[&Drift],
@@ -125,7 +109,6 @@ pub fn bullets(
     lines
 }
 
-/// The docs item of the sweep: S · docs, M over 4 pages. `extra`: the Confirmed lines of a waiting item it replaces that are not ours
 pub fn item(pages: &[PageLines], day: &str, extra: &[String]) -> String {
     let names: Vec<&str> = pages.iter().map(|(page, _)| page.as_str()).collect();
     let mut lines = vec![
@@ -154,8 +137,6 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
-/// (each page with its bullet lines, the Confirmed lines that are not ours) of a waiting docs-sweep item's text, in the new form (a
-/// bullet per page, its lines one level in) or the old (one page: its title's first word, every bullet the page's)
 pub fn sweep_pages(text: &str) -> (Vec<PageLines>, Vec<String>) {
     let lines: Vec<String> = text
         .trim()
@@ -189,7 +170,7 @@ pub fn sweep_pages(text: &str) -> (Vec<PageLines>, Vec<String>) {
             .collect();
         return (vec![(page, own)], extra);
     }
-    let base = marks.iter().map(|l| indent(l)).min().unwrap_or(0); // a Queue item's lines sat 3 in
+    let base = marks.iter().map(|l| indent(l)).min().unwrap_or(0);
     let mut pages: Vec<PageLines> = vec![];
     for l in marks {
         if indent(l) == base {
@@ -201,12 +182,10 @@ pub fn sweep_pages(text: &str) -> (Vec<PageLines>, Vec<String>) {
     (pages, extra)
 }
 
-/// Whether a waiting item's title is a sweep's
 pub fn is_sweep(title: &str) -> bool {
     title.starts_with(NEW) || OURS.iter().any(|o| title.contains(o))
 }
 
-/// The pages a waiting sweep item's title names
 pub fn pages_of(title: &str) -> Vec<&str> {
     match title.strip_prefix(NEW) {
         Some(named) => named
@@ -218,14 +197,12 @@ pub fn pages_of(title: &str) -> Vec<&str> {
     }
 }
 
-/// Whether one of the waiting `titles` is a sweep item that names `page`
 pub fn still_queued(page: &str, titles: &[&str]) -> bool {
     titles
         .iter()
         .any(|t| is_sweep(t) && pages_of(t).contains(&page))
 }
 
-/// What the sweep did, in one line for queue.log; `failed`: each page with why it was not queued
 pub fn summary(queued: &[String], waiting: &[String], failed: &[(String, String)]) -> String {
     if queued.is_empty() && waiting.is_empty() && failed.is_empty() {
         return "nothing drifted".to_string();

@@ -1,7 +1,3 @@
-// The week's figure (twin of usage/reading.ts and tenths.ts): the live numbers /usage shows (from Anthropic, kept 5 min
-// in usage-live.json, real.rs), else the last real reading plus what was used since (usage-anchor.json), else the
-// calibration's estimate (usage-calibration.json), less the points this week's falls gave back (falls.rs); the live week's
-// tenths. Times are written as the node run reads them: ISO with the zone +00:00.
 use super::falls::Falls;
 use super::logs::Row;
 use super::real::Real;
@@ -15,20 +11,16 @@ pub struct WeekAt {
     pub now: i64,
 }
 
-const TOP: f64 = 0.9; // held below the next whole %: a live 37 % stays 37.0 to 37.9
+const TOP: f64 = 0.9;
 
-/// A reading of the last real numbers plus what was used since: the week and its reset, the 5 h window (its % now and
-/// its reset) only while that window is open
 struct Anchored {
     week: f64,
     week_reset: i64,
     window: Option<(f64, i64)>,
-    at: i64, // the moment of the last reading
+    at: i64,
 }
 
 impl Anchored {
-    /// When the live numbers cannot be read: the last real reading plus what was used since, in % (units since the reading /
-    /// units per %); none when there is no reading in this week
     fn read(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<Anchored> {
         let a = w.json(&w.usage("usage-anchor.json"))?;
         let a = a.as_object()?;
@@ -39,15 +31,15 @@ impl Anchored {
             _ => {}
         }
         if now >= week_reset {
-            return None; // a new week: the calibration's estimate takes over
+            return None;
         }
         let after = Row::sum(rows, |r| r.at >= at);
-        let week = Reading::with_tenths(w, a, rows, at, Reading::per_pct(cal)); // the reading's tenths, then what came after it
+        let week = Reading::with_tenths(w, a, rows, at, Reading::per_pct(cal));
         let more = if week >= 100.0 {
             0.0
         } else {
             after / Reading::per_pct(cal)?
-        }; // at the limit: the API credit, not the week
+        };
         let window = a
             .get("window_reset")
             .and_then(Value::as_str)
@@ -69,7 +61,6 @@ impl Anchored {
     }
 }
 
-/// Where a reading came from
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {
     Live,
@@ -77,8 +68,6 @@ pub enum Source {
     Estimate,
 }
 
-/// The week as the gate reads it: `used` with its tenths, `week` as /usage shows it (whole when live), its reset, and the
-/// 5 h window: its % and its reset (a live window with no reset open is 0 %, none open; none: the plan has no 5 h window)
 pub struct Reading {
     pub used: f64,
     pub week: f64,
@@ -86,19 +75,16 @@ pub struct Reading {
     pub window: Option<f64>,
     pub window_reset: Option<i64>,
     pub source: Source,
-    pub read_at: Option<i64>, // the last reading's moment; only the anchor has one
-    pub plan: Option<String>, // the plan's type as the login named it at the last live read
-    pub no_window: bool,      // the last live answer listed no 5 h window: the plan has none
+    pub read_at: Option<i64>,
+    pub plan: Option<String>,
+    pub no_window: bool,
 }
 
 impl Reading {
     pub(super) fn same_reset(a: Option<i64>, b: Option<i64>) -> bool {
-        matches!((a, b), (Some(a), Some(b)) if (a - b).abs() < HOUR) // the same weekly reset, give or take its seconds
+        matches!((a, b), (Some(a), Some(b)) if (a - b).abs() < HOUR)
     }
 
-    /// The live `week` with tenths: the whole % plus `units` (what this Mac used since it went up to it) over `per_pct`, to
-    /// one decimal, at most x.9; as it is when it is not whole, with no rise to this whole % seen, or no calibration; and at
-    /// the limit (100 %) it stays 100: what runs after it is on the API credit
     fn finer(week: f64, rose: &Value, units: f64, per_pct: Option<f64>) -> f64 {
         let whole = week.floor();
         let Some(per_pct) = per_pct.filter(|p| *p != 0.0) else {
@@ -111,7 +97,6 @@ impl Reading {
         (((week + units / per_pct).min(whole + TOP)) * 10.0).round() / 10.0
     }
 
-    /// A real reading's week with its tenths: what this Mac used from when its whole % went up to `until`
     fn with_tenths(
         w: &World,
         reading: &Map<String, Value>,
@@ -136,7 +121,6 @@ impl Reading {
         cal["week_per_pct"].as_f64()
     }
 
-    /// The live week's % with tenths, by the calibration; its whole % with no rise seen, no calibration, or no figure in it
     fn live_week(w: &World, real: &Real, now: i64, rows: &[Row]) -> f64 {
         if !real
             .raw
@@ -155,7 +139,6 @@ impl Reading {
         Reading::with_tenths(w, &real.raw, rows, now, Some(per_pct))
     }
 
-    /// The week reset now, from the one /usage gave: the week moves on in whole weeks
     fn week_reset_now(w: &World, cal: &Value, now: i64) -> Option<i64> {
         let mut reset = w.moment(cal["week_reset"].as_str()?)?;
         while reset <= now {
@@ -164,8 +147,6 @@ impl Reading {
         Some(reset)
     }
 
-    /// The 5 h window now by the calibration (reading.ts windows()): the first reply after the last window ended starts the
-    /// next one; none when no reply has come since, or the calibration has no window reset
     fn window_now(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<(i64, i64)> {
         let reset = w.moment(cal["window_reset"].as_str()?)?;
         let (mut start, mut end) = (reset - 5 * HOUR, reset);
@@ -178,8 +159,6 @@ impl Reading {
         Some((start, end))
     }
 
-    /// The plan's type and whether it has no 5 h window, from the last live answer (usage-anchor.json, which every live read
-    /// writes): an old file without the keys gives none and false (unknown keeps today's look)
     fn plan_of(w: &World) -> (Option<String>, bool) {
         let a = w.json(&w.usage("usage-anchor.json")).unwrap_or(Value::Null);
         (
@@ -191,12 +170,9 @@ impl Reading {
         )
     }
 
-    /// The week now: live with its tenths, else the last reading plus what was used since, else the calibration's estimate
-    /// (less the points the week's falls gave back); none with no calibration. `rows`: the last 7 days' replies (enough: the week
-    /// and its last reading are within them)
     pub fn read(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
         let live = Real::live(w, now);
-        let (plan, no_window) = Reading::plan_of(w); // after the live read: it may have just written the anchor
+        let (plan, no_window) = Reading::plan_of(w);
         if let Some(real) = live {
             let window_reset = real
                 .raw
@@ -265,7 +241,6 @@ impl Reading {
         })
     }
 
-    /// [the week's % used, its reset]; none with no calibration
     pub fn week_now(w: &World, now: i64, rows: &[Row]) -> Option<(f64, i64)> {
         Reading::read(w, now, rows).map(|r| (r.used, r.week_reset))
     }

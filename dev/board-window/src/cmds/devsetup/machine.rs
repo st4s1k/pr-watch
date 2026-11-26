@@ -1,5 +1,3 @@
-// The parts `rust`, `sonar` and `check`: what this Mac has installed and logged in. The sudo and the login are the
-// maintainer's: a sudo asks for a password and the login opens a browser (docs/development/dev-tools.md, "SonarQube").
 use super::Setup;
 use crate::cmds::sonar::{Real, Up};
 use crate::cmds::strings::Strings;
@@ -9,11 +7,10 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;
 
-const NEXTEST: &str = "0.9.150"; // the pinned cargo-nextest, a prebuilt binary
-const SWEEP: &str = "0.8.0"; // the pinned cargo-sweep (target-sweep), built by cargo install
-const MACHETE: &str = "0.10.1"; // the pinned cargo-machete (the finder's unused dependencies), built by cargo install
+const NEXTEST: &str = "0.9.150";
+const SWEEP: &str = "0.8.0";
+const MACHETE: &str = "0.10.1";
 
-/// What this Mac has installed and logged in, as one type
 pub struct Machine;
 
 impl Machine {
@@ -24,7 +21,7 @@ impl Machine {
             .or_else(|| Which::on_path("cargo"))
             .unwrap_or_else(|| Setup::home().join(".cargo/bin/cargo"));
         if !Setup::executable(&cargo) {
-            s.say("cargo: none"); // rustup comes first by hand: no program is built without cargo
+            s.say("cargo: none");
             s.need("install rustup (docs/development/dev-tools.md, \"Continue on another Mac\"), then prw-dev run setup rust");
             return;
         }
@@ -67,7 +64,6 @@ impl Machine {
         }
     }
 
-    /// The cargo tool `name` at `version`: kept when its --version says so, else built by `cargo install --locked`
     fn pinned(
         s: &mut Setup,
         cargo: &std::path::Path,
@@ -134,7 +130,6 @@ impl Machine {
         }
     }
 
-    /// The host of a git address: the part between the scheme or `user@` and the first `:` or `/`
     pub fn host_of(address: &str) -> String {
         let steps = [r"^[a-z+]+://([^@/]*@)?", r"^[^@/]*@", r"[:/].*"];
         steps.iter().fold(address.to_string(), |text, step| {

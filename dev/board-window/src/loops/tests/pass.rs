@@ -8,6 +8,6 @@ fn the_room_time_is_the_last_gate_note_after_the_ask() {
         Pass::room_after(log.as_bytes(), before.len() as u64),
         "11:31"
     );
-    assert_eq!(Pass::room_after(before.as_bytes(), before.len() as u64), ""); // the ask left no note
-    assert_eq!(Pass::room_after(before.as_bytes(), 9000), "09:00"); // a log moved at midnight starts over
+    assert_eq!(Pass::room_after(before.as_bytes(), before.len() as u64), "");
+    assert_eq!(Pass::room_after(before.as_bytes(), 9000), "09:00");
 }

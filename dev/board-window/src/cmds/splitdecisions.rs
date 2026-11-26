@@ -1,7 +1,3 @@
-// `prw-dev run split-decisions`: DECISIONS.md split once into decisions/<name>.md, one file per decision, and DECISIONS.md
-// rewritten as the index of that folder (DECISIONS "DECISIONS.md and CHANGELOG.md are entry points ..."). The program reads the
-// file, so no session has to. `problems` is the index check the tools check runs (tests/splitdecisions.rs): every index line
-// links to a file, every file has its line, and the two titles are the same.
 use crate::error::Error;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -44,20 +40,18 @@ static LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").expect("a regex")
 });
 
-/// One decision: its title, its body lines and where it stood
 pub struct Entry {
     pub title: String,
     pub body: String,
     pub section: &'static str,
     pub retired: bool,
     pub slug: String,
-    pub date: String, // empty until `dated` finds it
-    key: String,      // the first 44 characters of its line, for git to find when it was added
-    raw: String,      // its lines as the old file had them, kept when it cannot be split
+    pub date: String,
+    key: String,
+    raw: String,
 }
 
 impl Entry {
-    /// The file: a small header, the title, the body as it was
     pub fn file(&self) -> String {
         let state = if self.retired { "retired" } else { "in force" };
         format!(
@@ -66,7 +60,6 @@ impl Entry {
         )
     }
 
-    /// Its line in the index
     pub fn line(&self) -> String {
         format!(
             "- **[{}](decisions/{}.md)** — {}",
@@ -74,7 +67,6 @@ impl Entry {
         )
     }
 
-    /// The name: the title's first words in kebab case, at most 50 characters, without a "(Retired <date>)" or a "(<date>)"
     fn slug_of(title: &str) -> String {
         let plain = title.replace(['\'', '’'], "");
         let plain = NAME_DATE.replace_all(&plain, "").to_lowercase();
@@ -98,7 +90,6 @@ impl Entry {
         slug
     }
 
-    /// The date in the title's parentheses, else the oldest date the entry names
     fn date_of(title: &str, text: &str) -> Option<String> {
         if let Some(c) = TITLE_DATE.captures(title) {
             return Some(c[1].to_string());
@@ -107,16 +98,12 @@ impl Entry {
     }
 }
 
-/// DECISIONS.md read as its top text and its entries
 pub struct Split {
     pub entries: Vec<Entry>,
-    /// What could not be split, kept as it was for a look: a line that is no entry, an entry with no closing `**`, one with no
-    /// date. The new DECISIONS.md holds them under `## Unsplit`; nothing split stays in it.
     pub unsplit: Vec<String>,
 }
 
 impl Split {
-    /// Every `- **` entry under `## Product` and `## How we build`, in order; a name used twice gets `-2`, `-3`
     pub fn of(text: &str) -> Split {
         let mut raw: Vec<(&'static str, Vec<&str>)> = vec![];
         let (mut section, mut unsplit, mut started, mut top) = ("", vec![], false, true);
@@ -125,7 +112,7 @@ impl Split {
                 "## Product" => (section, top, started) = ("product", false, false),
                 "## How we build" => (section, top, started) = ("how-we-build", false, false),
                 _ if l.starts_with("## ") => {
-                    (section, top, started) = ("", false, false); // a heading of the old file's own: it and its lines stay
+                    (section, top, started) = ("", false, false);
                     unsplit.extend([String::new(), l.to_string()]);
                 }
                 _ if top => {}
@@ -135,7 +122,7 @@ impl Split {
                     raw.push((section, vec![l]));
                 }
                 _ if started => raw.last_mut().map_or((), |(_, lines)| lines.push(l)),
-                _ if !l.trim().is_empty() => unsplit.push(l.to_string()), // text before the section's first entry
+                _ if !l.trim().is_empty() => unsplit.push(l.to_string()),
                 _ => {}
             }
         }
@@ -161,7 +148,7 @@ impl Split {
             if rest[0].is_empty() {
                 rest.remove(0);
             }
-            let date = Entry::date_of(&title, &joined).unwrap_or_default(); // none: `dated` asks git
+            let date = Entry::date_of(&title, &joined).unwrap_or_default();
             let key = lines[0].chars().take(44).collect::<String>();
             let mut slug = Entry::slug_of(&title);
             let base = slug.clone();
@@ -185,7 +172,6 @@ impl Split {
         Split { entries, unsplit }
     }
 
-    /// The date of each entry that names none: the day of the oldest commit that added a line starting as its line does (one pass of git log)
     pub fn dated(&mut self, repo: &Path) -> Result<(), Error> {
         let mut want: HashMap<String, String> = self
             .entries
@@ -243,7 +229,6 @@ impl Split {
         Ok(())
     }
 
-    /// The new DECISIONS.md: its top text, then each section's lines, the retired ones last
     pub fn index(&self) -> String {
         let part = |name: &str, show: &dyn Fn(&Entry) -> bool| {
             let lines: Vec<String> = self
@@ -269,7 +254,6 @@ impl Split {
         format!("{TOP}\n\n{}{left}", parts.join("\n"))
     }
 
-    /// The split of the repo's DECISIONS.md, done once: the files written, then the index
     pub fn run(tools: &Path, _args: &[String]) -> Result<String, Error> {
         let repo = crate::cmds::groomcheck::world::repo_of(tools)
             .ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
@@ -300,7 +284,6 @@ impl Split {
         ))
     }
 
-    /// The index check: what is wrong between DECISIONS.md's lines and the files of decisions/, one line each
     pub fn problems(repo: &Path) -> Vec<String> {
         let index = fs::read_to_string(repo.join("DECISIONS.md")).unwrap_or_default();
         let (mut out, mut listed) = (vec![], HashSet::new());

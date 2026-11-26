@@ -1,5 +1,3 @@
-// The groom's code checks (the queue-groom topic, 2026-11-06): what code can find without a model. Each check gives a
-// flag with fixed words; nothing is dropped. The words are the board's: "Waiting on the side" shows them as they are.
 use super::world::{Entry, Fate, Place, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::overlap::files;
@@ -10,10 +8,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// One thing the check found about an item
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Flag {
-    pub state: String, // the item's lane as the groom names it (queue, bugs, refactor ...)
+    pub state: String,
     pub title: String,
     pub why: String,
 }
@@ -37,7 +34,6 @@ fn same(a: &str) -> String {
         .to_lowercase()
 }
 
-/// A word of a text: letters, digits, `_ . / -`, no closing `.` or `-`
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-')))
         .map(|w| w.trim_end_matches(['.', '-']))
@@ -48,7 +44,6 @@ fn fate<'a>(w: &'a World, id: &str) -> Option<&'a Fate> {
     w.fates.get(id).map(|(_, f)| f)
 }
 
-/// An item's file is not there, or a need names no item or a cut one, or every need is done
 fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
     for c in &e.item.content {
         if !queue.join(c).exists() {
@@ -74,7 +69,6 @@ fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
     }
 }
 
-/// A parked item whose reason names an item that is done
 fn waits(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     let Some(p) = e.item.parked.as_ref().filter(|_| e.place == Place::Parked) else {
         return;
@@ -89,7 +83,6 @@ fn waits(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     }
 }
 
-/// Files the text names that git shows deleted (a folder: none of it is tracked, some of it was deleted)
 fn deleted(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     let mut named = BTreeSet::new();
     for word in words(&e.text) {
@@ -127,7 +120,6 @@ fn deleted(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     }
 }
 
-/// A `DECISIONS "<title>"` in the text that is no decision's title (a shortened one that is part of a title is fine)
 fn quotes(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     if w.decisions.is_empty() {
         return;
@@ -151,7 +143,6 @@ fn quotes(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     }
 }
 
-/// Two items with the same title or the same files; the newer one is flagged. A live item with a done item's title
 fn twins(w: &World, out: &mut Vec<Flag>) {
     let named: Vec<(&Entry, BTreeSet<String>)> = w
         .live
@@ -199,7 +190,6 @@ fn twins(w: &World, out: &mut Vec<Flag>) {
     }
 }
 
-/// Every flag of the live items, sorted and each once
 pub fn all(w: &World, tools: &Path, now: i64) -> Vec<Flag> {
     let queue = DevHome::of(tools).join("queue");
     let mut out = vec![];

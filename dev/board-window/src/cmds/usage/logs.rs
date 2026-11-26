@@ -1,6 +1,3 @@
-// usage's reading of Claude Code's session logs: every reply records its tokens, weighed in
-// units (reader/transcripts.rs units), each reply once (message id + request id). A cache of per-file replies
-// (usage/usage-cache.json, by "<size>:<whole mtime secs>") keeps reruns fast.
 use super::World;
 use crate::reader::transcripts::units;
 use serde_json::{json, Map, Value};
@@ -9,7 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// A reply as the week reads it: its moment (ms), its units and the log it is in
 pub struct Row {
     pub at: i64,
     pub units: f64,
@@ -17,20 +13,17 @@ pub struct Row {
 }
 
 impl Row {
-    /// The units of the rows that `keep` says
     pub fn sum(rows: &[Row], keep: impl Fn(&Row) -> bool) -> f64 {
         rows.iter()
             .filter(|r| keep(r))
             .map(|r| r.units)
             .sum::<f64>()
-            + 0.0 // + 0.0: no rows is 0, not -0
+            + 0.0
     }
 }
 
-/// A reply of one log as the cache keeps it: [ISO time, units, output tokens]
 type Reply = (String, f64, Value);
 
-/// The session logs of this Mac
 pub struct Logs<'a> {
     w: &'a World,
 }
@@ -40,7 +33,6 @@ impl<'a> Logs<'a> {
         Logs { w }
     }
 
-    /// The replies of one log's text, each once
     pub fn replies(text: &str) -> Vec<Reply> {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
@@ -68,7 +60,6 @@ impl<'a> Logs<'a> {
         out
     }
 
-    /// Every `.jsonl` under `dir`, none hidden, folder links followed
     pub(crate) fn under(dir: &Path, found: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
@@ -89,7 +80,6 @@ impl<'a> Logs<'a> {
         }
     }
 
-    /// The leftovers of earlier writes to `path` that died, `<path>.<pid>.tmp` over an hour old (a younger one may be under way)
     fn drop_old_tmp(path: &Path) {
         let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
             return;
@@ -109,7 +99,6 @@ impl<'a> Logs<'a> {
         }
     }
 
-    /// Every reply in the logs written since `since` (ms), a log read again only when its size or mtime changed
     pub fn since(&self, since: i64) -> Vec<Row> {
         let w = self.w;
         let file = w.usage("usage-cache.json");
@@ -142,7 +131,7 @@ impl<'a> Logs<'a> {
                 Some(entry) => entry.clone(),
                 None => match fs::read_to_string(&path) {
                     Ok(text) => json!({"stamp": stamp, "replies": Logs::replies(&text)}),
-                    Err(_) => continue, // gone while read: the next look has it
+                    Err(_) => continue,
                 },
             };
             for r in entry["replies"].as_array().into_iter().flatten() {
@@ -163,8 +152,6 @@ impl<'a> Logs<'a> {
         rows
     }
 
-    /// The replies of these sessions only (`--session`): each one's log and its agents' logs, in any project folder. An id with
-    /// anything but letters, digits and dashes is no id
     pub fn sessions(&self, sids: &[String]) -> Vec<Row> {
         let w = self.w;
         let projects: Vec<PathBuf> = fs::read_dir(w.projects())

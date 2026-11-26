@@ -1,8 +1,3 @@
-// The error watch's and the errors loop's world, read and written for real: PR Watch's public command (prw), the runners' own red
-// errors from the board's read in this process (`Progress::data`, runner.rs), state/.errors-told.json (what was told, when the
-// last batch went), state/errors.json (store.rs), state/health.json, queue-add in this process for an item that came back,
-// queue.log, a Claude session in the clone, one line to the dev chat per decided record. One call at a time: under a lock
-// beside .errors-told.json, the one node's tool took. Twin of runner/ts/tools/errorwatch.mjs and errorsworld.mjs, which are gone.
 use super::runner::RunnerErrors;
 use super::store::{Entry, Store};
 use super::watch::{ErrorWatch, Told, WatchWorld};
@@ -29,11 +24,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-const TAG: &str = "errors: "; // its queue.log lines
-const PRW_LIMIT: Duration = Duration::from_secs(60); // what PR Watch's command has to answer
+const TAG: &str = "errors: ";
+const PRW_LIMIT: Duration = Duration::from_secs(60);
 
-/// The world of one tools folder. `unread`: why PR Watch's errors could not be read, as said last; `out` and `errs`: what a
-/// call printed and what it failed with, for the command to print or the devboard to show
 pub struct Real {
     pub ship: Ship,
     unread: Option<String>,
@@ -41,9 +34,6 @@ pub struct Real {
     pub errs: Vec<String>,
 }
 impl Real {
-    /// The triage session's flags: its lines tagged as the loop's, and no runner's own Pause holds it (the loop is no runner).
-    /// `pauses` stays empty though the triage has its own Pause (`errors`): with it named here, that Pause would end a triage
-    /// that runs, and a job's running session finishes
     pub fn flags() -> Flags {
         Flags {
             tag: Some(TAG.to_string()),
@@ -52,7 +42,6 @@ impl Real {
         }
     }
 
-    /// Whether you hold the triage's next start: the top Pause, or its own (`errors`)
     pub fn held_by_you(paused: &BTreeMap<String, String>) -> bool {
         paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
     }
@@ -63,7 +52,6 @@ impl Real {
             .and_then(|text| serde_json::from_str(&text).ok())
     }
 
-    /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
         Real {
             ship: Ship::at(tools, ""),
@@ -73,7 +61,6 @@ impl Real {
         }
     }
 
-    /// `f` under the error watch's lock; a lock that cannot be made is a failed call
     pub fn locked<T: Default>(&mut self, f: impl FnOnce(&mut Real) -> T) -> T {
         let lock = self.ship.state(".errors-told.json.lock.d");
         match files::with_lock(&lock, || f(self)) {
@@ -90,7 +77,6 @@ impl Real {
         Ship::line_out(&self.ship.q.tools, TAG, line, self.ship.loud);
     }
 
-    /// What a call of the loop failed with goes to queue.log, as the tool's errors did
     fn said_failed(&mut self) {
         for line in std::mem::take(&mut self.errs) {
             self.log(&line);
@@ -103,7 +89,6 @@ impl WatchWorld for Real {
         Zoned::now()
     }
 
-    /// ~/.local/bin/prw when it is there (the runner's tmux may lack that folder on its PATH), within 60 s
     fn ctl(&mut self, args: &[String]) -> (i32, String) {
         let own =
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
@@ -116,7 +101,7 @@ impl WatchWorld for Real {
             Ok(Some(ran)) => ran.status.code().map_or((2, String::new()), |code| {
                 (code, String::from_utf8_lossy(&ran.stdout).to_string())
             }),
-            _ => (2, String::new()), // not installed, too slow
+            _ => (2, String::new()),
         }
     }
 
@@ -133,7 +118,6 @@ impl WatchWorld for Real {
         })
     }
 
-    /// As Python's json.dump wrote it: ", " and ": "
     fn save_told(&mut self, told: &Told) {
         let path = self.ship.state(".errors-told.json");
         let _ = path.parent().map(fs::create_dir_all);
@@ -147,7 +131,6 @@ impl WatchWorld for Real {
         Store::entries_of(&Self::json_in(&self.ship.state("errors.json")).unwrap_or(Value::Null))
     }
 
-    /// The newest 200, put in place whole
     fn save_store(&mut self, entries: &[Entry]) {
         let path = self.ship.state("errors.json");
         let _ = path.parent().map(fs::create_dir_all);
@@ -170,7 +153,6 @@ impl WatchWorld for Real {
         Self::json_in(&self.ship.state("health.json"))
     }
 
-    /// Said in queue.log once while the reason is the same
     fn read_failed(&mut self, why: Option<&str>) {
         if let Some(why) = why.filter(|why| self.unread.as_deref() != Some(why)) {
             self.log(&format!("PR Watch's errors cannot be read: {why}"));
@@ -186,7 +168,6 @@ impl WatchWorld for Real {
         fs::write(path, text).at(path)
     }
 
-    /// In this process, with no fold question
     fn queue_add(&mut self, name: &str, item: &str) -> (i32, String) {
         let told = queueadd::add_on(
             &self.ship.q,
@@ -198,7 +179,6 @@ impl WatchWorld for Real {
         )
     }
 
-    /// The board read in this process; a read that fails closes nothing
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
         let tools = self.ship.q.tools.clone();
         let data =
@@ -228,7 +208,6 @@ impl ErrorsWorld for Real {
         LoopCmd::stopped(&self.ship.q.tools)
     }
 
-    /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
     fn paused(&mut self) -> bool {
         Self::held_by_you(&Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused)
     }
@@ -237,7 +216,6 @@ impl ErrorsWorld for Real {
         LoopCmd::nap(&self.ship.q.tools, seconds);
     }
 
-    /// Green when health.json is younger than 90 s, else it checks now
     fn red(&mut self) -> Option<String> {
         let health = healthcheck::look(&self.ship.q.tools, Some(90.0));
         (!health.green).then(|| healthcheck::health_line(&health))

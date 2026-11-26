@@ -1,25 +1,18 @@
-// The extra usage of the account (Anthropic's answer, part `extra_usage`): what was spent this month and the monthly cap,
-// both in dollars. Each fetch that shows a change is kept in usage/usage-extra.json, so the week chart can draw the line
-// above 100 % (series.rs) and the figures can say it (figures.rs).
 use super::{World, DAY, HOUR};
 use serde_json::{json, Value};
 
-/// The month's extra usage in dollars; the cap is none when the account sets none
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extra {
     pub used: f64,
     pub limit: Option<f64>,
 }
 
-/// A reading: when (ms), what was used, the cap
 pub type Reading = (i64, f64, Option<f64>);
 
 impl Extra {
-    const KEEP: i64 = 35 * DAY; // readings older than this go
-    const SAME: i64 = HOUR; // an unchanged use is read again after this
+    const KEEP: i64 = 35 * DAY;
+    const SAME: i64 = HOUR;
 
-    /// The extra usage the answer says; none when the part is missing, off, or has no spent sum. Anthropic says cents:
-    /// `used_credits` and `monthly_limit` count in 10^`decimal_places`
     pub fn of(answer: &Value) -> Option<Extra> {
         let part = answer
             .get("extra_usage")
@@ -31,12 +24,10 @@ impl Extra {
         })
     }
 
-    /// As kept in the anchor file and read back by `from_kept`
     pub fn to_json(&self) -> Value {
         json!({"used": self.used, "limit": self.limit})
     }
 
-    /// The extra usage a kept {used, limit} says; none for null or no `used`
     pub fn from_kept(v: &Value) -> Option<Extra> {
         Some(Extra {
             used: v["used"].as_f64()?,
@@ -44,12 +35,10 @@ impl Extra {
         })
     }
 
-    /// The last live answer's extra usage (usage-anchor.json), as the plan is read
     pub fn last(w: &World) -> Option<Extra> {
         Extra::from_kept(&w.json(&w.usage("usage-anchor.json"))?["extra"])
     }
 
-    /// The kept readings, oldest first
     pub fn readings(w: &World) -> Vec<Reading> {
         let list = w.json(&w.usage("usage-extra.json")).unwrap_or(Value::Null);
         let at = |r: &Value| {
@@ -64,8 +53,6 @@ impl Extra {
             .unwrap_or_default()
     }
 
-    /// Keep this reading at `now` when the use changed or the last one is over an hour old; drop the ones over 35 days old.
-    /// A fall (the month turned) is kept as read
     pub fn keep(w: &World, now_extra: &Extra, now: i64) {
         let mut all = Extra::readings(w);
         let same = all
@@ -82,9 +69,6 @@ impl Extra {
         w.put(&w.usage("usage-extra.json"), &Value::Array(list));
     }
 
-    /// The line above 100 % from the moment the week was full to `now`, as [moment, y] and the cap: at each reading in
-    /// between, the level before and then 100 + its use as % of the cap; the last level runs to `now`. None with no reading
-    /// there or no cap on the last one
     pub fn course(readings: &[Reading], full: i64, now: i64) -> Option<(Vec<(i64, f64)>, f64)> {
         let inside: Vec<&Reading> = readings
             .iter()

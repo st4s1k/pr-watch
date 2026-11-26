@@ -1,8 +1,3 @@
-// `prw-dev run split-changelog`: CHANGELOG.md split once into changelog/<release>.md, one file per release, and CHANGELOG.md
-// rewritten as the index of that folder (DECISIONS "DECISIONS.md and CHANGELOG.md are entry points to decisions/ and changelog/").
-// The sections from before the first release, "## <date> · <title>", go into one file per date. What cannot be split stays in
-// CHANGELOG.md under `## Unsplit`, for a look. `problems` is the index check the tools check runs (tests/splitchangelog.rs): every
-// index line links to a file, every file has its line, and a file's first heading is its line's.
 use crate::error::Error;
 use regex::Regex;
 use std::collections::HashSet;
@@ -34,24 +29,18 @@ static LINE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("a regex")
 });
 
-/// One file of changelog/: a release's section, or a day's sections from before the first release
 pub struct Entry {
-    /// The file's name without `.md`: `v1.380.0`, or `2026-09-26`
     pub name: String,
     pub date: String,
-    /// The titles on its index line: the `###` titles of a release, the headings' titles of a day
     pub titles: Vec<String>,
-    /// The file's text: its sections as they were, a blank line between two
     pub text: String,
 }
 
 impl Entry {
-    /// The file: the sections as they were, ending in one newline
     pub fn file(&self) -> String {
         format!("{}\n", self.text.trim_end())
     }
 
-    /// Its line in the index
     pub fn line(&self) -> String {
         let titles = if self.titles.is_empty() {
             String::new()
@@ -65,12 +54,9 @@ impl Entry {
     }
 }
 
-/// CHANGELOG.md read as its Unreleased section, its files and what it could not split
 pub struct Split {
-    /// The `## Unreleased` section as it was (heading included); empty when there is none
     pub unreleased: String,
     pub entries: Vec<Entry>,
-    /// Kept as it was, for a look: a section with another heading, or a release named twice
     pub unsplit: Vec<String>,
 }
 
@@ -81,7 +67,7 @@ impl Split {
             match parts.last_mut() {
                 Some(part) if !l.starts_with("## ") => part.push(l),
                 _ if l.starts_with("## ") => parts.push(vec![l]),
-                _ => {} // the top text, written again
+                _ => {}
             }
         }
         let (mut unreleased, mut entries, mut unsplit, mut taken) =
@@ -135,7 +121,6 @@ impl Split {
         }
     }
 
-    /// The new CHANGELOG.md: its top text, the Unreleased section, then a heading for each month and a line for each file
     pub fn index(&self) -> String {
         let mut out = format!("{TOP}\n");
         if !self.unreleased.is_empty() {
@@ -155,7 +140,6 @@ impl Split {
         out
     }
 
-    /// The split of the repo's CHANGELOG.md, done once: the files written, then the index
     pub fn run(tools: &Path, _args: &[String]) -> Result<String, Error> {
         let repo = crate::cmds::groomcheck::world::repo_of(tools)
             .ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
@@ -185,7 +169,6 @@ impl Split {
         ))
     }
 
-    /// The index check: what is wrong between CHANGELOG.md's lines and the files of changelog/, one line each
     pub fn problems(repo: &Path) -> Vec<String> {
         let index = fs::read_to_string(repo.join("CHANGELOG.md")).unwrap_or_default();
         let (mut out, mut listed) = (vec![], HashSet::new());

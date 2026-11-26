@@ -1,9 +1,3 @@
-// `prw-dev run egui-version [--accept]`: says whether the egui skill's references (skills/egui/references/) are for the
-// latest published egui crates (crates.io). With no argument, when the skill loads: one line, current or STALE with what
-// to do. Always exits 0, so the skill always loads; offline, it says so and the references stand. It also says when this
-// repo's Cargo files use an older egui than the references describe. --accept stamps references/VERSIONS with the
-// latest versions, after the references were rewritten for them. Versions compare by minor (0.37), since egui breaks
-// its API per minor.
 use crate::error::Error;
 use crate::program::PROGRAM;
 use regex::Regex;
@@ -14,19 +8,16 @@ use std::process::Command;
 use std::time::Duration;
 
 const CRATES: [&str; 5] = ["egui", "eframe", "egui_extras", "egui_kittest", "egui_plot"];
-const GIT: &str = "/usr/bin/git"; // a fixed path, not a search through PATH
+const GIT: &str = "/usr/bin/git";
 
-/// The egui skill's version check, as one type
 pub struct EguiVersion;
 
 impl EguiVersion {
-    /// "0.37" of "0.37.2" or "v0.37", none when it has no two numbers
     fn minor(version: &str) -> Option<String> {
         let m = Regex::new(r"^\D*(\d+)\.(\d+)").ok()?.captures(version)?;
         Some(format!("{}.{}", &m[1], &m[2]))
     }
 
-    /// Versions in order, 0.9 before 0.10
     fn by_minor(a: &String, b: &String) -> std::cmp::Ordering {
         let num = |v: &String| {
             v.split('.')
@@ -36,7 +27,6 @@ impl EguiVersion {
         num(a).cmp(&num(b))
     }
 
-    /// crate -> latest stable version on crates.io; an error when offline
     fn latest() -> Result<BTreeMap<String, String>, Error> {
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(5))
@@ -62,7 +52,6 @@ impl EguiVersion {
             ))
         };
         std::thread::scope(|s| {
-            // together, so offline it waits 5 s, not 25
             let asked: Vec<_> = CRATES.iter().map(|name| s.spawn(|| one(name))).collect();
             asked
                 .into_iter()
@@ -74,7 +63,6 @@ impl EguiVersion {
         })
     }
 
-    /// crate -> minors this repo's Cargo.lock and Cargo.toml files use, outside target/ folders
     fn used(skill: &Path) -> BTreeMap<String, Vec<String>> {
         let git = |args: &[&str]| {
             Command::new(GIT)
@@ -141,7 +129,6 @@ impl EguiVersion {
         found
     }
 
-    /// The minors the references were stamped for: (crate, minor), in the file's order
     fn stamped(stamp: &Path) -> Vec<(String, String)> {
         let text = fs::read_to_string(stamp).unwrap_or_default();
         text.lines()
@@ -230,7 +217,6 @@ impl EguiVersion {
         Ok(lines.join("\n"))
     }
 
-    /// Never stops the skill from loading: always exit 0
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         match Self::check(tools, args.iter().any(|a| a == "--accept")) {
             Ok(said) => println!("{said}"),

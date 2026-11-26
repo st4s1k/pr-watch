@@ -1,13 +1,3 @@
-// What became of the error records the triage took (state/errors.json): the maintainer, 2026-10-06: "I wanna see errors acked
-// in devboard and the status of their processing, and I want to be able to purge ... those that have been processed".
-// `errorwatch` writes it under its lock (world.rs); the devboard reads it (reader/errors.rs). Twin of runner/ts/errorstore.ts,
-// which is gone.
-//
-// Each entry: the record as taken (id, severity, source, message, detail, link, failingSince, and the PR Watch version it
-// happened on: cameback.rs), when (taken), when it was given back (untaken: the triage did not finish), what the triage decided
-// (outcome: {kind, text, title, at}, for "back" also the fix that did not hold: {fix, fixedIn, commit}; null until then), its
-// lane (a runner's own error: tools) and when the dev chat was told (toldDev). A record that fails again is a new entry.
-// Pure: the entries come in and are changed in place. The values are compared as node compared them.
 use crate::cmds::livestream::{truthy, words};
 use crate::queue::checks::Checks;
 use jiff::Zoned;
@@ -16,11 +6,10 @@ use std::ops::Deref;
 
 pub type Entry = Map<String, Value>;
 
-pub const KINDS: [&str; 6] = ["bug", "already", "back", "network", "known", "other"]; // the triage's; "gone": PR Watch closed it first
-pub const QUEUED: [&str; 2] = ["bug", "back"]; // the kinds that queued an item, followed in queue.log
-pub const KEEP: usize = 200; // entries kept, the newest
+pub const KINDS: [&str; 6] = ["bug", "already", "back", "network", "known", "other"];
+pub const QUEUED: [&str; 2] = ["bug", "back"];
+pub const KEEP: usize = 200;
 
-/// The entries of state/errors.json, oldest first. Read through `Deref` as a slice; changed only by its own methods
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Store(Vec<Entry>);
 
@@ -39,12 +28,10 @@ impl Deref for Store {
 }
 
 impl Store {
-    /// A time as the runners write one, to the second
     pub fn at(now: &Zoned) -> String {
         now.strftime("%Y-%m-%dT%H:%M:%S").to_string()
     }
 
-    /// A value as JavaScript puts it in a text: a text as it is, "null", "undefined" for none, a number or flag as written
     pub fn said(v: Option<&Value>) -> String {
         match v {
             None => "undefined".into(),
@@ -53,7 +40,6 @@ impl Store {
         }
     }
 
-    /// JavaScript's ===: two texts, numbers, flags or nulls that are the same; a list or a record never
     pub fn same(a: &Value, b: &Value) -> bool {
         match (a, b) {
             (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
@@ -62,24 +48,20 @@ impl Store {
         }
     }
 
-    /// The field, null when it is not there (JavaScript's `?? null`)
     pub fn or_null(v: Option<&Value>) -> Value {
         v.cloned().unwrap_or(Value::Null)
     }
 
-    /// The entries kept of a store's JSON: its records, none when it is no list
     pub fn entries_of(found: &Value) -> Vec<Entry> {
         found.as_array().map_or(vec![], |list| {
             list.iter().filter_map(Value::as_object).cloned().collect()
         })
     }
 
-    /// What a save keeps: the newest `KEEP`
     pub fn kept(entries: &[Entry]) -> &[Entry] {
         &entries[entries.len().saturating_sub(KEEP)..]
     }
 
-    /// Since when a record fails: failingSince, else firstSeen
     pub fn since(r: &Entry) -> Value {
         Self::or_null(if truthy(r.get("failingSince")) {
             r.get("failingSince")
@@ -88,7 +70,6 @@ impl Store {
         })
     }
 
-    /// The one line the dev chat hears about a record once the triage decided it: what failed, what became of it
     pub fn dev_line(e: &Entry) -> String {
         let none = Map::new();
         let o = e.get("outcome").and_then(Value::as_object).unwrap_or(&none);
@@ -127,7 +108,6 @@ impl Store {
         )
     }
 
-    /// The records just taken: a new entry each, or the same failure taken again (given back before) made fresh
     pub fn remember(&mut self, records: &[Value], now: &Zoned) {
         for r in records.iter().filter_map(Value::as_object) {
             let id = Self::or_null(r.get("id"));
@@ -154,20 +134,17 @@ impl Store {
         }
     }
 
-    /// The place of record `i`'s newest entry
     pub fn newest(&self, i: &str) -> Option<usize> {
         self.0
             .iter()
             .rposition(|e| e.get("id").and_then(Value::as_str) == Some(i))
     }
 
-    /// Record `i`'s newest entry, to change
     pub fn newest_mut(&mut self, i: &str) -> Option<&mut Entry> {
         let place = self.newest(i)?;
         Some(&mut self.0[place])
     }
 
-    /// The triage's word on record `i` (`more`: a "back"'s fix): false when no entry has that id
     pub fn decide(&mut self, i: &str, kind: &str, text: &str, now: &Zoned, more: Entry) -> bool {
         let Some(e) = self.newest_mut(i) else {
             return false;
@@ -189,7 +166,6 @@ impl Store {
         true
     }
 
-    /// The ids taken and not settled: no outcome, not given back
     pub fn pending(&self) -> Vec<String> {
         let open = self
             .0
@@ -208,8 +184,6 @@ impl Store {
         }
     }
 
-    /// Given back, then closed in PR Watch (recovered, or acknowledged by hand) before a triage took it again: it never comes
-    /// again, so it is settled here. True when one was. `still_open`: the ids of the records open now
     pub fn gone(&mut self, still_open: &[Value], now: &Zoned) -> bool {
         let mut found = false;
         for e in self.0.iter_mut() {
@@ -224,7 +198,6 @@ impl Store {
         found
     }
 
-    /// Records `ids`' decided entries out of the store, on the board's word that they are finished; how many
     pub fn clear_shown(&mut self, ids: &[String]) -> usize {
         let before = self.0.len();
         self.0.retain(|e| {

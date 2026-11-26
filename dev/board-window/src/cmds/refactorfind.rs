@@ -1,12 +1,3 @@
-// The Refactor lane's finder pass, `prw-dev run refactor-find` (the maintainer, 2026-11-08 00:32, "go!" to the rename item that
-// names it): when the Refactor lane holds under 3 items, a short pass reads the measures and fills the lane to 3 (the maintainer,
-// 2026-11-12, "we need a refactoring job that runs on a schedule I think"). Seven measures take turns: long functions and
-// complex functions (clippy), the shape guard's strays, unused dependencies (cargo machete), the slowest tests (the newest
-// nextest log), clippy's pedantic lints by name, the biggest .rs files under crates/. Each item names its gain as a number
-// (lints cleared, seconds saved, lines cut); a measure with no number queues no item. An item changes no behaviour: the tests
-// pass unchanged. The watchdog starts it once a day in a session of its own. Once a week after the measures one model session
-// reads the three worst crates for what counts miss and writes at most 3 items (a bug goes to bugs). The real readers are not
-// tested (no test runs cargo): tests/refactorfind.rs tests the pass and each parse on a made-up world.
 use super::{limited, queueadd};
 use crate::cmds::devhome::DevHome;
 use crate::queue::checks::Checks;
@@ -25,15 +16,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-pub const MOST_ITEMS: usize = 3; // the Refactor lane is filled to 3 items; the next pass finds the rest
-const TOP: usize = 3; // the worst of each kind that a pass looks at
+pub const MOST_ITEMS: usize = 3;
+const TOP: usize = 3;
 const CLIPPY_LIMIT: Duration = Duration::from_secs(600);
 const MACHETE_LIMIT: Duration = Duration::from_secs(120);
-const SHAPE: &str = "crates/prw/tests/testsuite/code_shape.json"; // the shape guard's counts, per crate
+const SHAPE: &str = "crates/prw/tests/testsuite/code_shape.json";
 const LANE: &str = "refactor";
-pub const READ_STAMP: &str = ".finder-read"; // in state/: the second the last model read ended
+pub const READ_STAMP: &str = ".finder-read";
 
-/// What a measure reads
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Lint,
@@ -45,7 +35,6 @@ pub enum Kind {
     Unused,
 }
 
-/// One reading: its kind, what it names (a lint, a check, a file, a function) and its number (0: none)
 #[derive(Clone, PartialEq, Debug)]
 pub struct Measure {
     pub kind: Kind,
@@ -53,38 +42,22 @@ pub struct Measure {
     pub number: u64,
 }
 
-/// What the finder pass needs of the world
 pub trait FinderWorld {
-    /// The Refactor queue's items, built or waiting
     fn queued(&mut self) -> usize;
-    /// The readings now; none when none could be read
     fn measures(&mut self) -> Vec<Measure>;
-    /// The readers that failed in the last `measures`, each with its why; none when all ran
     fn unread(&mut self) -> Vec<String>;
-    /// Whether the finder's own Pause holds (it can be pressed while the measures run)
     fn paused(&mut self) -> bool;
-    /// The seconds since 1970
     fn seconds(&mut self) -> i64;
-    /// The second the last model read ended, 0 when none did
     fn last_read(&mut self) -> i64;
-    /// Keeps the second a model read ended
     fn read_done(&mut self, at: i64);
-    /// DECISIONS.md's text, "" when it cannot be read
     fn decisions(&mut self) -> String;
-    /// The tools folder and the clone the model read works in
     fn places(&mut self) -> (String, String);
-    /// A model session of `task`: its answer text; none when something cut it off
     fn read(&mut self, task: &str) -> Option<String>;
-    /// queue-add of the item `name` with that text, in the `lane`: whether it went in, and what queue-add said
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String);
-    /// "2026-11-08 04:12"
     fn now(&mut self) -> String;
-    /// A queue.log line
     fn say(&mut self, line: &str);
 }
 
-/// What each kind of measure asks for: its name in the item, the title (no number: queue-add refuses a title already queued, so a
-/// number that moved cannot queue the same item twice) and its gain with the number's unit
 fn ask(m: &Measure) -> (&'static str, String, String) {
     let (what, n) = (&m.what, m.number);
     match m.kind {
@@ -126,10 +99,9 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
     }
 }
 
-/// The item of `m`, found at `at` ("2026-11-08 04:12"): its name, its title and its text, S · refactor; none when it has no number
 pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
     if m.number == 0 {
-        return None; // no number, no item
+        return None;
     }
     let (kind, title, gain) = ask(m);
     let text = format!(
@@ -145,8 +117,6 @@ pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
     ))
 }
 
-/// One pass: nothing while the Refactor lane holds 3 items; else the measures with a number, in order, fill the room; a refused
-/// add leaves its room to the next
 pub fn finder_pass(w: &mut dyn FinderWorld) {
     let held = w.queued();
     let room = MOST_ITEMS.saturating_sub(held);
@@ -161,7 +131,7 @@ pub fn finder_pass(w: &mut dyn FinderWorld) {
         w.say(&format!(
             "finder: the Refactor lane holds {held} of {MOST_ITEMS}; could not read: {}",
             unread.join("; ")
-        )); // not "nothing to queue": the read never ran
+        ));
     }
     if items.is_empty() {
         if !unread.is_empty() {
@@ -181,12 +151,10 @@ pub fn finder_pass(w: &mut dyn FinderWorld) {
     model_read(w, &measures);
 }
 
-/// The crate a reading names: a Shape reading is a crate already, an Unused one is a package (prw-core) named by its folder (core); a function, complex function or file lies in the folder
-/// before `/src/`; a slow check or a lint names none
 fn crate_of(m: &Measure) -> Option<String> {
     match m.kind {
         Kind::Shape => Some(m.what.clone()),
-        Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()), // machete names the package (prw-core), the folder is core
+        Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()),
         Kind::Function | Kind::Complex | Kind::File => m
             .what
             .split_once("/src/")?
@@ -198,7 +166,6 @@ fn crate_of(m: &Measure) -> Option<String> {
     }
 }
 
-/// The `TOP` crates the readings (with a number) name most, each with its readings; the same count: the crate seen first
 pub fn worst_crates(measures: &[Measure]) -> Vec<(String, Vec<Measure>)> {
     let mut crates: Vec<(String, Vec<Measure>)> = vec![];
     for m in measures.iter().filter(|m| m.number > 0) {
@@ -208,12 +175,11 @@ pub fn worst_crates(measures: &[Measure]) -> Vec<(String, Vec<Measure>)> {
             None => crates.push((name, vec![m.clone()])),
         }
     }
-    crates.sort_by_key(|c| std::cmp::Reverse(c.1.len())); // a stable sort: the same count keeps the order seen
+    crates.sort_by_key(|c| std::cmp::Reverse(c.1.len()));
     crates.truncate(TOP);
     crates
 }
 
-/// The task of the weekly read: the worst crates with their readings, what to find, and the block each item is written in
 pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -> String {
     let named: String = crates
         .iter()
@@ -240,7 +206,6 @@ pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -
     )
 }
 
-/// The `ITEM <lane> <name>` … `END ITEM` blocks of an answer: (lane, name, text), the text with the lines between, ending in a newline
 pub fn items_of(answer: &str) -> Vec<(String, String, String)> {
     let mut items = vec![];
     let mut open: Option<(String, String, String)> = None;
@@ -262,8 +227,6 @@ pub fn items_of(answer: &str) -> Vec<(String, String, String)> {
     items
 }
 
-/// Once a week, after the fill: one session reads the worst crates and its first `MOST_ITEMS` items are queued, each when it is in
-/// the refactor or bugs lane, names its gain as a number and follows a DECISIONS entry. A read that was cut stamps no week
 pub fn model_read(w: &mut dyn FinderWorld, measures: &[Measure]) {
     let started = w.seconds();
     let crates = worst_crates(measures);
@@ -292,8 +255,6 @@ pub fn model_read(w: &mut dyn FinderWorld, measures: &[Measure]) {
     }
 }
 
-/// Why an item of the model's is not queued: a lane that is no refactor or bugs, no gain as a number, no DECISIONS line, or a
-/// DECISIONS title that is not in `decisions` (queue-add asks no Follows of a refactor or a bug); none when it is fine
 fn refusal(lane: &str, text: &str, decisions: &str) -> Option<String> {
     if !matches!(lane, "refactor" | "bugs") {
         return Some(format!("lane {lane}"));
@@ -311,8 +272,6 @@ fn refusal(lane: &str, text: &str, decisions: &str) -> Option<String> {
 const FUNCTION_LINT: &str = "clippy::too_many_lines";
 const COMPLEX_LINT: &str = "clippy::cognitive_complexity";
 
-/// The lints of clippy's JSON lines counted by name, most first: each `message.code.code` that starts with "clippy::", but the two
-/// that measure one function each (they are `functions_of`). A line that is no JSON is cargo's own
 pub fn lints_of(printed: &str) -> Vec<Measure> {
     let mut count: Vec<(String, u64)> = vec![];
     for line in printed.lines() {
@@ -330,7 +289,7 @@ pub fn lints_of(printed: &str) -> Vec<Measure> {
             None => count.push((code.to_string(), 1)),
         }
     }
-    count.sort_by_key(|c| Reverse(c.1)); // the same count: the one seen first
+    count.sort_by_key(|c| Reverse(c.1));
     count
         .into_iter()
         .take(TOP)
@@ -342,7 +301,6 @@ pub fn lints_of(printed: &str) -> Vec<Measure> {
         .collect()
 }
 
-/// The worst `TOP` of `all`, most first (the same number: the first read); a number of 0 is dropped
 fn worst(mut all: Vec<Measure>) -> Vec<Measure> {
     all.retain(|m| m.number > 0);
     all.sort_by_key(|m| Reverse(m.number));
@@ -350,8 +308,6 @@ fn worst(mut all: Vec<Measure>) -> Vec<Measure> {
     all
 }
 
-/// The long functions (Function) then the complex ones (Complex) of clippy's JSON lines, the worst `TOP` of each: what is the
-/// primary span's `file:line`, the number the first one in the message, "(210/100)"
 pub fn functions_of(printed: &str) -> Vec<Measure> {
     let (mut long, mut complex) = (vec![], vec![]);
     for line in printed.lines() {
@@ -381,7 +337,7 @@ pub fn functions_of(printed: &str) -> Vec<Measure> {
             .and_then(|t| t.split_once('('))
             .map_or(0, |(_, rest)| leading_number(rest));
         let what = match fn_name(span) {
-            Some(name) => format!("{file}::{name}"), // the name stays when code above moves the function
+            Some(name) => format!("{file}::{name}"),
             None => format!("{file}:{at}"),
         };
         list.push(Measure { kind, what, number });
@@ -389,7 +345,6 @@ pub fn functions_of(printed: &str) -> Vec<Measure> {
     [worst(long), worst(complex)].concat()
 }
 
-/// The name of the function a span's first source line shows: the word after `fn `
 fn fn_name(span: &Value) -> Option<&str> {
     let line = span["text"][0]["text"].as_str()?;
     let rest = line.split_once("fn ")?.1.trim_start();
@@ -399,7 +354,6 @@ fn fn_name(span: &Value) -> Option<&str> {
     Some(&rest[..end]).filter(|name| !name.is_empty())
 }
 
-/// The digits a text starts with as a number (0: none)
 fn leading_number(text: &str) -> u64 {
     text.chars()
         .take_while(char::is_ascii_digit)
@@ -408,8 +362,6 @@ fn leading_number(text: &str) -> u64 {
         .unwrap_or(0)
 }
 
-/// The slowest tests of a nextest log: its `PASS [   1.459s] (   1/2057) prw::testsuite a::b` lines; what is the text after the
-/// `(n/m)`, the number the seconds rounded. A setup line (`SETUP PASS`) is not a test
 pub fn slow_of(log: &str) -> Vec<Measure> {
     let all = log.lines().filter_map(|line| {
         let timed = line.trim_start().strip_prefix("PASS [")?;
@@ -424,7 +376,6 @@ pub fn slow_of(log: &str) -> Vec<Measure> {
     worst(all.collect())
 }
 
-/// The crates with the most strays in the shape guard's counts (`{"crate": {"count name": n, ...}, ...}`): the sum of each crate's counts
 pub fn shape_of(json: &str) -> Vec<Measure> {
     let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else {
         return vec![];
@@ -446,8 +397,6 @@ pub fn shape_of(json: &str) -> Vec<Measure> {
     )
 }
 
-/// The crates with the most unused dependencies in cargo machete's output: a line `<crate> -- <path>/Cargo.toml:` starts a crate,
-/// each indented line under it is one dependency
 pub fn unused_of(printed: &str) -> Vec<Measure> {
     let mut crates: Vec<Measure> = vec![];
     let mut in_crate = false;
@@ -472,7 +421,6 @@ pub fn unused_of(printed: &str) -> Vec<Measure> {
     worst(crates)
 }
 
-/// The lists taking turns: the first of each, then the second of each, and so on
 pub fn worst_first(lists: Vec<Vec<Measure>>) -> Vec<Measure> {
     let mut lists: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
     let mut out = vec![];
@@ -485,15 +433,12 @@ pub fn worst_first(lists: Vec<Vec<Measure>>) -> Vec<Measure> {
     }
 }
 
-/// The finder pass's world for real: the Refactor queue's folder, the measures read from the clone, queue-add and queue.log with
-/// LANE's tag (the watchdog starts it with LANE=refactor)
 struct Real {
     w: Ship,
-    unread: Vec<String>, // the readers that failed in this pass, each with its why
+    unread: Vec<String>,
 }
 
 impl Real {
-    /// Clippy's pedantic pass over the clone's workspace (its JSON lines), with the complexity lint on
     fn clippy(&mut self) -> String {
         let mut clippy = Command::new(crate::program::Program::cargo());
         clippy
@@ -512,7 +457,6 @@ impl Real {
         self.ran("clippy", &mut clippy, CLIPPY_LIMIT, &[0])
     }
 
-    /// Runs a reader's command: its log; when it ran past its limit or ended with a status not in `fine`, the reader is `unread`
     fn ran(&mut self, name: &str, cmd: &mut Command, limit: Duration, fine: &[i32]) -> String {
         let ended = limited::run(cmd, limit, &|| false, &mut |child| drop(child.kill()));
         if ended.timed_out {
@@ -534,7 +478,6 @@ impl Real {
         ended.log
     }
 
-    /// The crates' unused dependencies: cargo machete in the clone
     fn unused(&mut self) -> Vec<Measure> {
         let mut machete = Command::new(crate::program::Program::cargo());
         machete
@@ -542,10 +485,8 @@ impl Real {
             .current_dir(&self.w.q.branch.repo)
             .stdin(Stdio::null());
         unused_of(&self.ran("cargo machete", &mut machete, MACHETE_LIMIT, &[0, 1]))
-        // 1: it found some
     }
 
-    /// The slowest tests of the newest cargo log in sessions/ that has a test line
     fn slow(&self) -> Vec<Measure> {
         let Ok(dir) = fs::read_dir(DevHome::of(&self.w.q.tools).join("sessions")) else {
             return vec![];
@@ -558,7 +499,7 @@ impl Real {
             })
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
-        logs.sort_by_key(|l| Reverse(l.0)); // the newest first
+        logs.sort_by_key(|l| Reverse(l.0));
         logs.iter()
             .find_map(|(_, path)| {
                 Some(slow_of(&fs::read_to_string(path).ok()?)).filter(|m| !m.is_empty())
@@ -566,13 +507,12 @@ impl Real {
             .unwrap_or_default()
     }
 
-    /// The biggest .rs files under crates/, by lines
     fn files(&self) -> Vec<Measure> {
         let listed = self.w.git(&["ls-files", "crates/*.rs"]).stdout;
         let lines_of = |what: &str| {
             fs::read_to_string(self.w.q.branch.repo.join(what))
                 .map_or(0, |text| text.lines().count() as u64)
-        }; // gone since ls-files: no number, no item
+        };
         let mut sizes: Vec<Measure> = listed
             .lines()
             .filter(|l| !l.is_empty())
@@ -660,7 +600,7 @@ impl FinderWorld for Real {
         let flags = Flags {
             pauses: Some(String::new()),
             ..Flags::default()
-        }; // no runner's Pause holds a read that runs; the finder's own holds its start (`model_read` looks at it first)
+        };
         read_answer(&SessionCmd::start_as(
             &self.w.q.tools,
             &self.w.q.branch.repo,
@@ -684,7 +624,6 @@ impl FinderWorld for Real {
     }
 }
 
-/// A model read's answer text; none when a limit, the network, the login, the API credit or a Stop cut the session, or it left no answer
 pub fn read_answer(end: &End) -> Option<String> {
     if end.cut_off() || end.stopped || end.answer.is_empty() {
         return None;
@@ -692,7 +631,6 @@ pub fn read_answer(end: &End) -> Option<String> {
     fs::read_to_string(&end.answer).ok()
 }
 
-/// `prw-dev run refactor-find`: one pass. Always 0: what it queued is in queue.log
 pub fn main(tools: &Path) -> i32 {
     finder_pass(&mut Real {
         w: Ship::at(tools, ""),

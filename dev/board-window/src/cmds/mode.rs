@@ -1,6 +1,3 @@
-// `prw-dev run mode [normal|away]`: the dev chat's one mode, in ~/.pr-watch/dev-mode.json (the mode band's buttons and the
-// /mode skill run it). Away: nothing is pushed to the phone (away.rs); a blocker becomes a topic. No word prints the mode and, when away, the notes file. A mode file from before the one away
-// mode (night, remote, backpack) reads as away until the next press (away.rs).
 use super::files::update_record;
 use crate::away::{Away, MODES};
 use crate::cmds::devhome::DevHome;
@@ -9,10 +6,8 @@ use std::path::Path;
 
 pub const USAGE: &str = "usage: mode [normal|away]";
 
-/// Keys the backpack mode left in the file: it paused runners by a hotspot check that is gone
 const BACKPACK_KEYS: [&str; 2] = ["paused", "hotspot_routers"];
 
-/// The dev chat's mode, kept in one file next to the tools folder's notes
 pub struct Mode<'a> {
     tools: &'a Path,
 }
@@ -39,7 +34,6 @@ impl<'a> Mode<'a> {
         }
     }
 
-    /// The mode, and while away the notes file with its line count
     fn show(&self, away: &Away) -> String {
         if away.mode().is_none() {
             return "mode: normal".into();

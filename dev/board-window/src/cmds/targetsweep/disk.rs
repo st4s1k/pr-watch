@@ -1,13 +1,10 @@
-// What target-sweep reads and changes on disk: cargo's fingerprint files and their access times, a folder's size and its
-// newest change, the incremental folders, the folders of a place.
 use std::fs::{self, File, FileTimes};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const MADE_BY_CARGO: [&str; 5] = ["deps", "build", "incremental", ".fingerprint", "examples"]; // never a profile folder
+const MADE_BY_CARGO: [&str; 5] = ["deps", "build", "incremental", ".fingerprint", "examples"];
 
-/// What target-sweep reads and changes on disk, as one type
 pub struct Disk;
 
 impl Disk {
@@ -24,7 +21,6 @@ impl Disk {
         found
     }
 
-    /// The profile folders of a target/: target/debug, target/release and target/<triple>/<profile>
     fn profiles(target: &Path) -> Vec<PathBuf> {
         let mut found = vec![];
         for first in Self::subdirs(target) {
@@ -38,7 +34,6 @@ impl Disk {
         found
     }
 
-    /// Every file in each .fingerprint/<unit>/ folder: cargo reads them on each build that uses the unit
     pub fn fingerprints(target: &Path) -> Vec<PathBuf> {
         let units = Self::profiles(target)
             .into_iter()
@@ -55,8 +50,6 @@ impl Disk {
             .collect()
     }
 
-    /// A file's access time set back before its modified time: this disk moves the access time only on a read while it is
-    /// older than the modified time (measured 2026-11-10; an equal one stays), so the next build's read shows again
     pub fn unread(file: &Path) {
         let Some(before) = fs::metadata(file)
             .and_then(|m| m.modified())
@@ -74,7 +67,6 @@ impl Disk {
         fs::metadata(file).and_then(|m| m.accessed()).ok()
     }
 
-    /// The incremental folders of a target/
     pub fn incremental(target: &Path) -> Vec<PathBuf> {
         Self::profiles(target)
             .into_iter()
@@ -83,7 +75,6 @@ impl Disk {
             .collect()
     }
 
-    /// The bytes a folder takes on disk, links not followed
     pub fn size(path: &Path) -> u64 {
         let Ok(meta) = fs::symlink_metadata(path) else {
             return 0;
@@ -99,7 +90,6 @@ impl Disk {
             .sum()
     }
 
-    /// The newest modified time in a folder, 4 levels down; none when the folder cannot be read
     pub fn newest(dir: &Path) -> Option<SystemTime> {
         Self::newest_below(dir, 4)
     }
@@ -121,12 +111,10 @@ impl Disk {
         Some(newest)
     }
 
-    /// The folders in a place, links left out, in name order
     pub fn folders(place: &Path) -> Vec<PathBuf> {
         Self::subdirs(place)
     }
 
-    /// Bytes as GB with one decimal
     pub fn gb(bytes: u64) -> String {
         format!("{:.1}", bytes as f64 / 1e9)
     }

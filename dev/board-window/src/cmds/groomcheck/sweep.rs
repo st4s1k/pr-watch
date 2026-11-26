@@ -1,6 +1,3 @@
-// When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list on news, once in
-// 24 h, when DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a
-// lane runs short. None of them has a time of day. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::cmds::devhome::DevHome;
@@ -11,12 +8,10 @@ use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
 
-const SHORT: usize = 15; // the most items a daily sweep reads
-const LOW: usize = 3; // a lane with fewer queued items than this may be refilled
-const REFILLS: usize = 2; // the most refill sweeps in a day
+const SHORT: usize = 15;
+const LOW: usize = 3;
+const REFILLS: usize = 2;
 
-/// What the last sweep saw: when (seconds since 1970), the DECISIONS titles, the flags (as `key`), the refills of the
-/// last day and the short lanes it saw (as `short_key`)
 #[derive(Default, Debug)]
 pub struct Seen {
     pub daily: i64,
@@ -44,7 +39,6 @@ impl Sweep {
     }
 }
 
-/// FNV-1a of a text, in hex: the same on every run (a title kept in the state file is this)
 pub fn hash(s: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in s.bytes() {
@@ -57,8 +51,6 @@ pub fn key(f: &Flag) -> String {
     format!("{}|{}|{}", f.state, f.title, f.why)
 }
 
-/// The lanes (not tests) with under 3 queued items while their later or parked holds one, as one word: it changes when
-/// such a lane or its later and parked items change or an item is done. None when no lane is short
 pub fn short_key(w: &World) -> Option<String> {
     let mut parts = vec![];
     for (folder, _) in lanes().filter(|(f, _)| *f != "tests") {
@@ -86,9 +78,6 @@ pub fn short_key(w: &World) -> Option<String> {
     (!parts.is_empty()).then(|| hash(&format!("{}|{done}", parts.join(";"))))
 }
 
-/// The sweep that is due at `now`: a weekly one when none ran for a week (or ever); else a daily one when DECISIONS gained a
-/// title or a flag is new since the last, once in 24 h. Else a refill when a lane is short in a way the last sweep did not
-/// see (`short`, from `short_key`), at most twice in a day. No time of day for any of them
 pub fn due(
     now: i64,
     seen: &Seen,
@@ -117,7 +106,6 @@ fn long_words(s: &str) -> HashSet<String> {
         .collect()
 }
 
-/// The items a daily sweep reads: added since the last sweep, flagged anew, or sharing two long words with a new title
 pub fn short<'a>(
     w: &'a World,
     since: i64,
@@ -141,7 +129,6 @@ pub fn short<'a>(
     out
 }
 
-/// One later or parked item as a line: where it stands, size and kind, age in days, its needs with their fates, why it waits
 fn digest(e: &Entry, w: &World, now: i64) -> String {
     let age = e.item.queued_at().map_or("?".to_string(), |at| {
         format!("{}d", (now - at).max(0) / DAY)
@@ -179,7 +166,6 @@ fn digest(e: &Entry, w: &World, now: i64) -> String {
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Queued items by lane: "queue 3 · bugs 1 · refactor 5 · tools 0 queued"
 fn lane_counts(w: &World) -> String {
     let counts: Vec<String> = lanes()
         .filter(|(f, _)| *f != "tests")
@@ -196,7 +182,6 @@ fn lane_counts(w: &World) -> String {
     format!("{} queued", counts.join(" · "))
 }
 
-/// The sweep's task for the session: the list, what to check, what it may do itself, how to answer
 pub fn prompt(
     tools: &Path,
     w: &World,
@@ -270,12 +255,10 @@ pub fn prompt(
     p
 }
 
-/// The entries of a weekly sweep: every live item but the tests lane's (the tests job's)
 pub fn all_live(w: &World) -> Vec<&Entry> {
     w.live.iter().filter(|e| e.folder != "tests").collect()
 }
 
-/// The flags a sweep can act on: none of the tests lane's, by the same rule as `all_live`
 pub fn actionable(flags: &[Flag]) -> Vec<Flag> {
     let tests: Vec<&str> = lanes()
         .filter(|(f, _)| *f == "tests")
@@ -288,7 +271,6 @@ pub fn actionable(flags: &[Flag]) -> Vec<Flag> {
         .collect()
 }
 
-/// The later and parked items of every lane but tests: what a refill reads, and what a daily sweep adds to its list
 pub fn parked_later(w: &World) -> Vec<&Entry> {
     w.live
         .iter()

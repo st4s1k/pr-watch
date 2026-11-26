@@ -1,7 +1,3 @@
-// What every runner's real world shares (the tools loop's toolsworld.rs and the build loop's buildworld.rs; it was the pass's
-// half of runner/ts/waitsworld.mjs): a pass's world read and written for real. The lane's queue as a loop reads it is
-// lanequeue.rs. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and its key in the holds; its
-// state name is the usage gate's, the turn's and the marks file's. The code stamp is this program's file.
 use super::gate::GateAsk;
 use super::lanequeue::LaneQueue;
 use super::passworld::PassWorld;
@@ -22,15 +18,12 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// A pass's real world: a session's world for the waits (its ship world has the lane), and queue.log's size before the gate's
-/// last ask (its note came after)
 pub struct Pass {
     pub waits: SessionWorld,
     asked: u64,
 }
 
 impl Pass {
-    /// The pass's world of this tools folder; LANE says the runner
     pub fn at(tools: &Path) -> Pass {
         Pass {
             waits: SessionWorld::at(tools, tools, Flags::default()),
@@ -38,14 +31,11 @@ impl Pass {
         }
     }
 
-    /// Returns once a Claude session may start: true; false when the lane's stop came first
     pub fn ready(&mut self) -> bool {
         let lane = self.id();
         Waits::ready(&mut self.waits, &lane, "", "", false, &mut || false)
     }
 
-    /// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left
-    /// none. A log moved at midnight starts over
     pub fn room_after(log: &[u8], asked: u64) -> String {
         static GATE_NOTE: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"^Build waits for room:").expect("a fixed pattern"));
@@ -63,7 +53,6 @@ impl Pass {
             .map_or(String::new(), |c| c[1].to_string())
     }
 
-    /// A program's file as one stamp, its path, time and size: a new build of it is new code
     pub fn stamp_of(program: &Path) -> String {
         let stamp = fs::metadata(program)
             .ok()
@@ -75,12 +64,10 @@ impl Pass {
         DevHome::of(&self.waits.ship.q.tools).join("state")
     }
 
-    /// The lane's id: its queue folder, its stop and its key in the holds
     fn id(&self) -> String {
         self.waits.ship.lane.folder.clone()
     }
 
-    /// The lane's state name: the usage gate's, and its idle mark's (.queue-idle, .bugs-idle, .tools-idle)
     fn name(&self) -> &str {
         Lane::state_of(&self.waits.ship.lane.env)
     }
@@ -102,7 +89,6 @@ impl Pass {
         Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
     }
 
-    /// The gate's ask (gate.rs: the build's cost, the other runners' claims, then `usage --gate`), in this process
     pub fn gate(&mut self) -> bool {
         self.asked = fs::metadata(self.state().join("queue.log")).map_or(0, |log| log.len());
         let (tools, name) = (self.waits.ship.q.tools.clone(), self.name().to_string());
@@ -120,8 +106,6 @@ impl Pass {
         )
     }
 
-    /// The board's Gate box writes gate.json; a new VIP mark ends the wait too, and so does a source that opens (the credit, an
-    /// Antigravity pool, a new order) so the lane runs off the subscription: no wait decided in an earlier pass holds on
     pub fn gate_file(&mut self) -> String {
         let off = LaneStart(&self.waits.ship).off_subscription();
         fs::read_to_string(self.state().join("gate.json")).unwrap_or_default()
@@ -166,12 +150,10 @@ impl Pass {
         self.waits.waiting(why);
     }
 
-    /// This program's own file
     pub fn code(&mut self) -> String {
         std::env::current_exe().map_or(String::new(), |program| Self::stamp_of(&program))
     }
 
-    /// The lane's own tmux session is asked to start again
     pub fn restart_me(&mut self) {
         let tmux = LANES
             .iter()
@@ -181,7 +163,6 @@ impl Pass {
     }
 }
 
-/// A real world that has a pass's: it is a `PassWorld` by it
 pub trait HasPass {
     fn pass(&mut self) -> &mut Pass;
 }

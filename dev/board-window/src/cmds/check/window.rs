@@ -1,7 +1,3 @@
-// The window part of the dev side's check: cargo nextest run and cargo test --doc in board-window/, the full suite (DECISIONS:
-// Rust tests run under nextest everywhere). The runner takes the cargo lock for it; builders run their own tests by name. The
-// tests a failed run names run once more, alone (the maintainer, 2026-11-05): one that passes then is a flake, a line in
-// flaky.log, and the part goes on.
 use super::Check;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
@@ -11,11 +7,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The window's tests part of the check, as one type
 pub struct WindowTests;
 
 impl WindowTests {
-    /// The flaky log: PRW_FLAKY_LOG, else the main checkout's ~/.pr-watch-dev/state/flaky.log (from a worktree too), else the tools folder's
     fn flaky_log(tools: &Path) -> PathBuf {
         if let Some(path) = std::env::var_os("PRW_FLAKY_LOG").filter(|path| !path.is_empty()) {
             return PathBuf::from(path);
@@ -31,7 +25,6 @@ impl WindowTests {
         )
     }
 
-    /// The flaky log's lines for the tests that passed alone, each "<binary>::<test>"
     fn flaky_lines(at: &str, sha: &str, tests: &[String]) -> String {
         tests
             .iter()
@@ -39,7 +32,6 @@ impl WindowTests {
             .collect()
     }
 
-    /// The tests that failed, then passed alone, named in the flaky log with the commit they ran on ("unknown" with no git)
     fn name_flaky(tools: &Path, tests: &[String]) {
         let sha =
             Setup::git(tools, &["rev-parse", "--short=7", "HEAD"]).filter(|sha| !sha.is_empty());
@@ -65,8 +57,6 @@ impl WindowTests {
         })
     }
 
-    /// The window's tests, then its doctests (then the code-shape and UI rule tests, when the commits change what they count): whether they
-    /// passed, and all they said
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let cargo = std::env::var_os("CARGO")
             .filter(|path| !path.is_empty())
@@ -84,7 +74,7 @@ impl WindowTests {
             let tests: Vec<String> = Cargo::failed_tests(&said)
                 .iter()
                 .map(|test| test.replacen(' ', "::", 1))
-                .collect(); // "<binary> <test>" in nextest's lines
+                .collect();
             if tests.is_empty() {
                 return (false, said);
             }
@@ -111,7 +101,7 @@ impl WindowTests {
         if !passed || !Self::shape_changed(tools) {
             return (passed, said);
         }
-        let mut shape = Command::new(&cargo); // the repo's own test, not the window's
+        let mut shape = Command::new(&cargo);
         shape
             .args(["nextest", "run", "--manifest-path"])
             .arg(tools.join("../Cargo.toml"));

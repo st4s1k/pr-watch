@@ -1,6 +1,3 @@
-// The usage gate's look at the week (twin of usage/watch.ts, and words.ts looked() and pace()): the numbers the old pace
-// words held (`Pace`). Whether builds wait is the pause line's (pause.rs) in calendar mode and the builds' own look's
-// (builds.rs) in budget, rate, auto and auto (daily) mode; figures.rs puts the numbers in the figures.
 use super::builds::Builds;
 use super::lines::{Track, DAY_SECS};
 use super::logs::Row;
@@ -9,7 +6,6 @@ use super::week::WeekAt;
 use super::World;
 use crate::reader::gaterule::{Gate, Mode};
 
-/// The pace words' numbers: the week against the pace line, the gate's times and the builds' own use
 #[derive(Default, Debug)]
 pub struct Pace {
     pub calendar: f64,
@@ -22,17 +18,14 @@ pub struct Pace {
     pub allowed: Option<f64>,
     pub day: Option<f64>,
     pub day_rate: Option<f64>,
-    pub no_limit: bool, // auto: the builds are free from the free moment on
+    pub no_limit: bool,
 }
 
 impl Pace {
-    /// A number to one decimal as Python rounds it
     pub fn r1(x: f64) -> f64 {
         format!("{x:.1}").parse().unwrap_or(x)
     }
 
-    /// The week against the line in words: "on pace" (under 0.1 %), "2.3 % ahead" or "3.0 % to spare"; the two numbers shown, one
-    /// decimal each, taken apart (the maintainer, 2026-10-20), so what is said adds up
     pub fn side(used: f64, cal: f64) -> String {
         let gap = Pace::r1(Pace::r1(used) - Pace::r1(cal));
         if gap.abs() < 0.1 {
@@ -46,8 +39,6 @@ impl Pace {
         }
     }
 
-    /// The week's use against the pace line, then the gate's times (words.ts pace()). `drop`: how far the pause line is dropped
-    /// while waiting for the resume line (calendar mode); `builds`: the builds' own use against their line
     fn fields(
         w: &World,
         g: &Gate,
@@ -81,7 +72,7 @@ impl Pace {
             Track::Curve(_) => (0.0, 0.0),
         };
         if b.mode == Mode::AutoDaily {
-            let from = b.day_from.unwrap_or(y0); // a day's numbers, though pace pieces come each hour
+            let from = b.day_from.unwrap_or(y0);
             (p.builds, p.from, p.allowed) = (
                 Some(Pace::r1(b.own - from)),
                 Some(Pace::r1(from)),
@@ -90,7 +81,7 @@ impl Pace {
         } else {
             p.builds = Some(Pace::r1(b.own));
             if matches!(b.mode, Mode::Auto | Mode::Rate) {
-                p.allowed = Some(Pace::r1(bg.line)); // the curve or the rate's line now
+                p.allowed = Some(Pace::r1(bg.line));
                 p.no_limit = b.mode == Mode::Auto
                     && matches!(&b.track, Track::Curve(c) if c.free.is_some_and(|f| now >= f));
             }
@@ -103,13 +94,11 @@ impl Pace {
         }
         p.back = bg.back;
         if autos {
-            (p.opens, p.free) = (None, false); // no pause to speak of: they keep to the reset
+            (p.opens, p.free) = (None, false);
         }
         p
     }
 
-    /// The gate's look by its mode and the numbers of the pace words with it: the calendar's watch() works out the resume line;
-    /// budget, rate, auto and auto (daily) look at the builds' own line; whole, workdays and share hold nothing here
     pub fn look(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Pace {
         let points = g.points;
         let at = WeekAt {

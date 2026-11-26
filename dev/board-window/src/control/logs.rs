@@ -1,8 +1,3 @@
-// The dev logs' daily step (the maintainer, 2026-10-29: "yes, same rule for dev logs", the archive "configurable in settings, default
-// 1 week"), the logrotate way with delaycompress: each log of the table below moves into state/archive/<name>-<day>.log, and the day
-// after it is compressed (a writer that still had the file open adds its line first); archives past the keep days go, as do
-// sessions' files the keep days after their last write and the mockups' Chrome profiles. Once a day, under one lock. The health loop
-// (healthloop.rs) calls it each pass.
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::error::IoAt;
@@ -15,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-/// The logs in state/ that move each day: the one table of them (it was devboard/hooks/reader/logtable.ts)
 const STATE_LOGS: [&str; 7] = [
     "queue.log",
     "live.log",
@@ -25,11 +19,10 @@ const STATE_LOGS: [&str; 7] = [
     "live-after.log",
     "settle-resume.log",
 ];
-const KEEP_DAYS: i64 = 7; // the least, and the default
+const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
-const SID_DAYS: i64 = 28; // the sessions' .txt.sid files: the work day reads back this far
+const SID_DAYS: i64 = 28;
 
-/// The day's step of the logs: the tools folder and the time it runs at
 #[derive(Clone, Copy)]
 pub struct LogDay<'a> {
     pub tools: &'a Path,
@@ -37,7 +30,6 @@ pub struct LogDay<'a> {
 }
 
 impl LogDay<'_> {
-    /// The days the archive keeps: state/sessions.json's keepLogsDays when it is a whole number from 7 to 365, else 7
     fn keep_days(&self) -> i64 {
         let got = files::object(&DevHome::of(self.tools).join("state/sessions.json"))
             .get("keepLogsDays")
@@ -46,7 +38,6 @@ impl LogDay<'_> {
             .unwrap_or(KEEP_DAYS)
     }
 
-    /// The day a file was last written, as "2026-10-28" (this Mac's time, as `now`'s)
     fn day_of(&self, at: SystemTime) -> String {
         Timestamp::try_from(at)
             .unwrap_or_default()
@@ -55,7 +46,6 @@ impl LogDay<'_> {
             .to_string()
     }
 
-    /// The day an archive file (.log or .log.gz) holds, "2026-10-28"; none for any other name
     fn archive_day(file: &str) -> Option<&str> {
         let stem = file
             .strip_suffix(".log.gz")
@@ -71,7 +61,6 @@ impl LogDay<'_> {
         (shape && stem[..stem.len() - 10].ends_with('-')).then_some(day)
     }
 
-    /// Whether `day` is more than `keep` days before `today` (calendar days, so a clock change moves nothing)
     fn too_old(day: &str, today: &str, keep: i64) -> bool {
         let (Ok(day), Ok(today)) = (day.parse::<Date>(), today.parse::<Date>()) else {
             return false;
@@ -81,7 +70,6 @@ impl LogDay<'_> {
             .is_ok_and(|span| i64::from(span.get_days()) > keep)
     }
 
-    /// Every file under `dir` with the time it was last written (a link is a file, not followed)
     fn walk(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
         let Ok(read) = fs::read_dir(dir) else {
             return vec![];
@@ -95,18 +83,16 @@ impl LogDay<'_> {
             .collect()
     }
 
-    /// `dir`'s folders with nothing in them removed, the deepest first
     fn tidy(dir: &Path) {
         let Ok(read) = fs::read_dir(dir) else { return };
         for e in read.flatten() {
             if e.path().symlink_metadata().is_ok_and(|m| m.is_dir()) {
                 Self::tidy(&e.path());
-                let _ = fs::remove_dir(e.path()); // refuses a folder with files in it
+                let _ = fs::remove_dir(e.path());
             }
         }
     }
 
-    /// archive/<file> added as a gzip member to <file>.gz (gunzip reads both); the plain file goes. A gzip that fails keeps it
     fn compress(archive: &Path, file: &str) -> Result<(), Error> {
         let out = Command::new("/usr/bin/gzip")
             .arg("-c")
@@ -129,7 +115,6 @@ impl LogDay<'_> {
         fs::remove_file(archive.join(file)).at(file)
     }
 
-    /// state/<name> moved to archive/<to>; its text added when <to> exists. The log is made again at once, empty, for a reader that opens it
     fn move_log(state: &Path, archive: &Path, name: &str, to: &str) -> Result<(), Error> {
         let (from, to) = (state.join(name), archive.join(to));
         fs::create_dir_all(archive)?;
@@ -152,7 +137,6 @@ impl LogDay<'_> {
             .at(name)
     }
 
-    /// The step, once a day: yesterday's moves and zips, then the clean-ups (each on its own: one that fails does not stop the others)
     pub fn rotate(&self) -> Result<(), Error> {
         let LogDay { tools, now } = *self;
         let (state, archive) = (
@@ -169,14 +153,14 @@ impl LogDay<'_> {
         }
         files::with_lock(&state.join(".logs.lock.d"), || {
             if marked() {
-                return Ok(()); // another pass did it while this one waited
+                return Ok(());
             }
             let yesterday = now.date().saturating_sub(Span::new().days(1)).to_string();
             for file in files::names(&archive)
                 .iter()
                 .filter(|f| f.ends_with(".log"))
             {
-                Self::compress(&archive, file)?; // yesterday's move
+                Self::compress(&archive, file)?;
             }
             let mut moved = 0;
             for name in STATE_LOGS {
@@ -186,7 +170,6 @@ impl LogDay<'_> {
                 if !m.is_file() || m.len() == 0 {
                     continue;
                 }
-                // a log last written today (the first pass of the day) is still yesterday's
                 let last = self.day_of(m.modified().unwrap_or(SystemTime::UNIX_EPOCH));
                 let day = if last < yesterday {
                     last
@@ -201,7 +184,7 @@ impl LogDay<'_> {
                 )?;
                 moved += 1;
             }
-            fs::write(&marker, format!("{today}\n"))?; // the logs are moved: a failure below must not move them again in 30 s
+            fs::write(&marker, format!("{today}\n"))?;
             let keep = self.keep_days();
             let mut removed = 0;
             let mut clean = |what: &dyn Fn() -> Result<usize, Error>| match what() {

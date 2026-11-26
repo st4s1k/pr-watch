@@ -1,11 +1,3 @@
-// Auto (daily)'s line in pieces (twin of usage/pieces.ts; the maintainer, 2026-10-20: "the slope should change from the
-// present not the past as well"; 2026-11-13: an overrun starts the line again at the builds' use, the pace is set from now
-// each hour). A look adds the day's start piece for each day missed since the last piece. Then, where the builds' use is over
-// the line (or there is no piece yet), a piece at now from the builds' use, its slope what the week has left less the share
-// kept, over the time to the reset (an "overrun" piece; one still of today is replaced, not followed). Else, once an hour,
-// a pace piece from the line's value now, its slope eased over 3 h to that target. The line before a piece never moves. The
-// pieces of the week are kept in state/gate-pieces.json for the gate's next look and the devboard's charts:
-//   {"week_reset": ISO, "pieces": [{"at": ISO, "y0": % of the week, "per_sec": % a second, "day": the work day, %}]}
 use super::lines::{Line, LineFor, Track, Walk, DAY_SECS};
 use super::workday::Workday;
 use super::{World, HOUR};
@@ -13,16 +5,13 @@ use crate::reader::gaterule::{Gate, Mode};
 use jiff::tz::TimeZone;
 use serde_json::{json, Map, Value};
 
-const SAME_RESET: i64 = HOUR; // the same weekly reset, give or take its seconds
-const STEP: i64 = HOUR; // a pace piece at most once an hour
-const SMOOTH: i64 = 3 * HOUR; // a new pace reaches its target over 3 h
+const SAME_RESET: i64 = HOUR;
+const STEP: i64 = HOUR;
+const SMOOTH: i64 = 3 * HOUR;
 
-/// A piece: its start, the line's use there (`y0`), its slope, the work day it was made with, and the piece as the file has
-/// it (its other keys kept)
 #[derive(Clone, Debug)]
 pub struct Piece {
     pub at: i64,
-    /// The zone its start is written in, minutes east of UTC (none: this Mac's)
     zone: Option<i32>,
     pub y0: f64,
     pub per_sec: f64,
@@ -43,13 +32,11 @@ impl Piece {
         }
     }
 
-    /// Whether the words end in a zone (+02:00): a time with none, or a Z, is turned down
     fn zoned(text: &str) -> bool {
         let b = text.as_bytes();
         b.len() > 6 && matches!(b[b.len() - 6], b'+' | b'-') && b[b.len() - 3] == b':'
     }
 
-    /// The zone the words end in, minutes east of UTC (none: they name none)
     fn zone_of(text: &str) -> Option<i32> {
         if !Piece::zoned(text) {
             return None;
@@ -63,7 +50,6 @@ impl Piece {
         })
     }
 
-    /// A moment as ISO words in `zone` (none: this Mac's, as `tz` has it then), its fraction only when there is one
     fn iso_in(ms: i64, zone: Option<i32>, tz: &TimeZone) -> String {
         let minutes = zone.unwrap_or_else(|| {
             jiff::Timestamp::from_millisecond(ms).map_or(0, |t| tz.to_offset(t).seconds() / 60)
@@ -78,7 +64,6 @@ impl Piece {
         )
     }
 
-    /// This week's pieces from the file's content (none: no file), none when it has none, is not readable or is of another week
     pub fn load(w: &World, file: Option<&Value>, reset: i64) -> Vec<Piece> {
         let Some(file) = file else { return vec![] };
         let at = |v: &Value| {
@@ -112,7 +97,6 @@ impl Piece {
         pieces
     }
 
-    /// A piece without its start: its keys with its numbers as they are now
     fn rest(&self) -> Value {
         let mut raw = self.raw.clone();
         raw.insert("at".into(), Value::Null);
@@ -122,7 +106,6 @@ impl Piece {
         Value::Object(raw)
     }
 
-    /// Whether two lists of pieces are the same
     pub fn same(a: &[Piece], b: &[Piece]) -> bool {
         a.len() == b.len()
             && a.iter()
@@ -130,7 +113,6 @@ impl Piece {
                 .all(|(p, q)| p.at == q.at && p.rest() == q.rest())
     }
 
-    /// The file's content for the pieces
     pub fn text(reset: i64, pieces: &[Piece], tz: &TimeZone) -> Value {
         let list: Vec<Value> = pieces
             .iter()
@@ -146,12 +128,10 @@ impl Piece {
         json!({"week_reset": World::iso(reset), "pieces": list})
     }
 
-    /// Whether it was made at a look that found the builds over the line
     fn is_overrun(&self) -> bool {
         self.raw.get("overrun") == Some(&Value::Bool(true))
     }
 
-    /// The line's use at `at`
     fn line_at(&self, at: i64) -> f64 {
         Line {
             at0: self.at,
@@ -162,7 +142,6 @@ impl Piece {
         .at(at)
     }
 
-    /// The piece for the day that starts at `at`: from the builds' own use, the slope the day's line gives
     fn day(
         g: &Gate,
         at: i64,
@@ -176,7 +155,6 @@ impl Piece {
         Piece::new(at, None, line.y0, line.per_sec, work.day)
     }
 
-    /// `saved` with what is new at `now` (see the top). `walk`: the builds' own course, `week_walk`: the week's
     #[allow(clippy::too_many_arguments)]
     pub fn update(
         g: &Gate,
@@ -209,7 +187,7 @@ impl Piece {
         };
         if own > last.line_at(now) + 1e-9 {
             if last.is_overrun() && last.at >= Line::day_start(now, reset, tz) {
-                pieces.pop(); // replaced, not followed
+                pieces.pop();
             }
             pieces.push(Piece::overrun(now, own, target, work));
         } else if now - last.at >= STEP {
@@ -220,16 +198,12 @@ impl Piece {
         pieces
     }
 
-    /// A piece at `now` from the builds' use there, marked as made by an overrun
     fn overrun(now: i64, own: f64, per_sec: f64, work: Workday) -> Piece {
         let mut p = Piece::new(now, None, own, per_sec, work.day);
         p.raw.insert("overrun".into(), Value::Bool(true));
         p
     }
 
-    /// The rate's pieces "from now" (the maintainer, 2026-11-12: "a line from current to the end of the week"): the last
-    /// one rises by `rate` a day from the builds' use (`own`) when it was made; a look that finds another rate, or no
-    /// piece, adds one at `now` from the builds' use
     pub fn from_now(saved: &[Piece], rate: f64, own: f64, now: i64) -> Vec<Piece> {
         let per_sec = rate / DAY_SECS;
         let mut pieces = saved.to_vec();
@@ -242,7 +216,6 @@ impl Piece {
         pieces
     }
 
-    /// The line of the last piece of the rate "from now": from its start to the reset
     pub fn rate_line<'a>(pieces: &'a [Piece]) -> LineFor<'a> {
         let line = pieces.last().map(|p| Line {
             at0: p.at,
@@ -257,11 +230,9 @@ impl Piece {
                 per_sec: 0.0,
                 end: None,
             }))
-        }) // no piece yet: flat at 0 until the look makes one
+        })
     }
 
-    /// A function from a moment to the line there: the last piece that began by then, a line to the next piece or the next day's
-    /// start; before the first piece, flat at its start
     pub fn line_for<'a>(pieces: &'a [Piece], reset: i64, tz: &'a TimeZone) -> LineFor<'a> {
         Box::new(move |moment| {
             let Some(i) = pieces.iter().rposition(|p| p.at <= moment) else {

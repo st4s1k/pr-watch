@@ -1,7 +1,3 @@
-// The groom's code step (`prw-dev run groom-check tend`, and the start of `tick`): a later or parked item whose needs are
-// all done goes back to its lane while the lane holds under 5 items, bug first, then in the runner's order. A runner that is
-// down while its lane holds an item starts again, unless you stopped, paused or switched it off. The head of a lane that
-// cannot build (every queued item waits on needs) is marked VIP in its own lane, once.
 use super::stuck;
 use super::world::{load, Entry, Place, World};
 use crate::cmds::devhome::DevHome;
@@ -90,7 +86,6 @@ fn plan(
             });
             count += 1;
         }
-        // `waits` is left out on purpose: a runner the usage gate paused still restarts
         let held = holds.stop.is_some()
             || holds.pause.is_some()
             || holds.lanes.contains_key(state)
@@ -106,8 +101,6 @@ fn plan(
     out
 }
 
-/// The head of each lane that cannot build is marked VIP in its own lane, unless `vip` (the ids the marks lift) holds it, it is alone in
-/// its lane or started
 fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     for l in stuck::looks(w, now) {
@@ -118,7 +111,7 @@ fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
             continue;
         };
         if !seen.insert(h.item.id.as_str()) {
-            continue; // two stuck lanes with one head: one mark
+            continue;
         }
         let alone = w
             .live

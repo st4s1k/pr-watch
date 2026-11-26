@@ -1,7 +1,3 @@
-// `prw-dev restart [x,y,w,h]`: the devboard's Restart to update. Builds first and starts the new window only after a
-// good build, at the old window's place, though a window runs (the old one closes itself after the answer). Without the
-// word `restart` the call opens the app (bundle.rs). `board-window` is the same call under an old window's name. Twin of
-// runner/ts/tools/prw-dev.mjs.
 use crate::cmds::devhome::DevHome;
 use std::fs::{self, OpenOptions};
 use std::os::unix::process::CommandExt;
@@ -11,12 +7,9 @@ use std::process::{Command, Stdio};
 use crate::error::IoAt;
 use crate::Error;
 
-/// The relaunch of the tools, as one type
 pub struct Relaunch;
 
 impl Relaunch {
-    /// The program to start: the app's own (its link in the apps folder points at this crate's program), so a restart
-    /// started from the app stays the app in the Dock; else the crate's program
     pub fn program(krate: &Path, apps: &Path) -> PathBuf {
         let own = krate.join("target/release/prw-dev");
         let app = apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev");
@@ -27,7 +20,6 @@ impl Relaunch {
         }
     }
 
-    /// The last error line of cargo's words: the last one that starts "error", else the last that says anything
     pub fn last_error(said: &str) -> String {
         let lines: Vec<&str> = said
             .lines()
@@ -42,9 +34,6 @@ impl Relaunch {
             .map_or("the build failed".into(), |l| (*l).to_string())
     }
 
-    /// Builds with `build` (its error is cargo's words), then starts the program with `start` (given the program and its
-    /// arguments: the tools folder and the place, or the word "restart" for none, so the new window still waits for the old
-    /// one's lock). A failed build starts nothing
     pub fn restart_with(
         tools: &Path,
         place: Option<&str>,
@@ -64,7 +53,6 @@ impl Relaunch {
         Ok("restarted".into())
     }
 
-    /// cargo builds the crate; its words when it fails
     pub fn build(tools: &Path) -> Result<(), Error> {
         let manifest = tools.join("board-window/Cargo.toml");
         let out = Command::new(crate::program::Program::cargo())
@@ -81,7 +69,6 @@ impl Relaunch {
         }
     }
 
-    /// Starts the program apart from this one (its own process group), what it says going to state/prw-dev.log
     fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), Error> {
         let log = OpenOptions::new()
             .create(true)

@@ -1,8 +1,3 @@
-// The usage figures for the devboard's Usage card and /progress (the item "The devboard's usage figures and its own eight
-// commands run in Rust", parts 4 and 5): the 5-hour window when the plan has one, the week, the pace, the gate's times and the builds' own use, as numbers.
-// They are what the second line of `prw-dev run usage` said in words; here they are made from the week's reading (week.rs)
-// and the gate's look (look.rs), never read back from words. Printed by `prw-dev run usage --figures` as JSON of a Result,
-// kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
 use super::extra::Extra;
 use super::falls::Falls;
 use super::logs::{Logs, Row};
@@ -14,52 +9,34 @@ use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-/// What the figures say; a number or word they do not say is none ("" for a time)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Figures {
-    /// The 5 h window's %; none on a plan with no 5 h limit
     pub window: Option<f64>,
     pub window_resets: String,
     pub week: f64,
     pub week_resets: String,
-    /// The week with its tenths, when it has them (the shown % stays whole)
     pub week_used: Option<f64>,
     pub calendar: Option<f64>,
-    /// "2.3 % ahead", "on pace", "3.0 % to spare"
     pub pace: String,
-    /// "Thu 14:20": when the builds' line is on pace again; "" for none
     pub back: String,
-    /// "Sun 20:00": from when nothing pauses; "" for none
     pub opens: String,
-    /// "no pause now": the week's last 12 h
     pub free: bool,
     pub estimated: bool,
-    /// The builds' own use, % of the week (a day's: since the day's start)
     pub builds: Option<f64>,
-    /// A day's line: their use at the day's start
     pub from: Option<f64>,
-    /// What the builds may use: a day line's, today (from `from`); auto's, the curve now
     pub allowed: Option<f64>,
-    /// Auto (daily): your learned work day, %
     pub day: Option<f64>,
-    /// Auto (daily): the builds' rate now, % a day
     pub day_rate: Option<f64>,
-    /// "Tue 10:00": the last reading, when the week comes from it; "" for none
     #[serde(default)]
     pub read_at: String,
-    /// % of the week a day that is left to spend until the reset
     #[serde(default)]
     pub left_a_day: Option<f64>,
-    /// Auto: the builds have no limit now (from the free moment to the reset)
     #[serde(default)]
     pub no_limit: bool,
-    /// The plan's name as shown ("Ultra"); "" when the login did not say
     #[serde(default)]
     pub plan: String,
-    /// The plan has no 5 h window: the last live answer listed none
     #[serde(default)]
     pub no_window: bool,
-    /// The account's extra usage this month, in dollars, and its cap; none when it is off or unknown
     #[serde(default)]
     pub extra_used: Option<f64>,
     #[serde(default)]
@@ -67,7 +44,6 @@ pub struct Figures {
 }
 
 impl Figures {
-    /// The week's reset without the day's number: "Mon 02 07:00" is "Mon 07:00"
     pub fn reset(&self) -> String {
         let mut words = self.week_resets.split_whitespace();
         match (words.next(), words.next(), words.next()) {
@@ -80,12 +56,10 @@ impl Figures {
         }
     }
 
-    /// A whole number as Python's f"{x:.0f}" says it
     fn whole(x: f64) -> f64 {
         format!("{x:.0}").parse().unwrap_or(x)
     }
 
-    /// A plan's type as it is shown: its first letter upper ("ultra" is "Ultra")
     fn shown(kind: &str) -> String {
         let mut chars = kind.chars();
         chars
@@ -93,9 +67,6 @@ impl Figures {
             .map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
     }
 
-    /// Keep the estimate honest for when the live numbers fail: the week's units per % (its units over its % plus the points
-    /// its falls gave back), and the window's when the plan has a
-    /// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
     fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
         let file = w.usage("usage-calibration.json");
         let mut cal = w
@@ -123,13 +94,11 @@ impl Figures {
         w.put(&file, &serde_json::Value::Object(cal));
     }
 
-    /// The figures at `now`; why not when there is no live reading and no calibration to estimate from
     pub fn read(w: &World, now: i64) -> Result<Figures, Error> {
-        let rows = Logs::new(w).since(now - WEEK); // as the plain run each minute, so the cache keeps the same files
+        let rows = Logs::new(w).since(now - WEEK);
         Figures::of(w, now, &rows).map(|(f, _, _)| f)
     }
 
-    /// The figures from the week's replies `rows`, with the week's use (tenths) and its reset, which the plain run needs too
     pub(super) fn of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), Error> {
         let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
         let Some(r) = Reading::read(w, now, rows) else {
@@ -178,7 +147,6 @@ impl Figures {
         Ok((figures, r.used, r.week_reset))
     }
 
-    /// The 5 h window's part of the second line, with its " · " after it; nothing on a plan with no 5 h window
     fn window_part(&self) -> String {
         if self.no_window {
             return String::new();
@@ -198,7 +166,6 @@ impl Figures {
         }
     }
 
-    /// The builds' own use against their line, by the gate's mode, with its comma first; nothing when they have no line
     fn builds_part(&self, g: &Gate) -> String {
         let Some(builds) = self.builds else {
             return String::new();
@@ -222,8 +189,6 @@ impl Figures {
         }
     }
 
-    /// The second line when the week is known: the 5 h window, the week and its pace, the builds, the gate's times, the tenths
-    /// and where the numbers come from. Pure
     pub fn second(&self, g: &Gate) -> String {
         let plan = if self.plan.is_empty() {
             String::new()

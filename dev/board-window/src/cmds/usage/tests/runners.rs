@@ -10,7 +10,6 @@ fn row(folder: &str, file: &str) -> Row {
     }
 }
 
-/// Whether a log in `folder` counts to PR Watch's share; "run1" is a runner's session id
 fn counts(folder: &str, file: &str) -> bool {
     let runners = Runners {
         root: ROOT.to_string(),

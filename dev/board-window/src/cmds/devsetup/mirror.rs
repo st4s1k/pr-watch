@@ -1,8 +1,3 @@
-// `prw-dev run release-mirror` (it was release-mirror.sh) and the setup part `mirror`: copies each release of the company
-// repo that the personal copy (st4s1k/pr-watch, memory git-and-github) lacks: its notes, its DMG and .sha256, oldest first,
-// the newest marked Latest. First the tags and branches it lacks (origin pushes to both, but a push that failed only there
-// leaves one behind). bin/release.sh runs it after each release (git config prwatch.afterRelease, set by the part
-// `mirror`); by hand it catches up. Prints one line per release copied; a failure says which and exits 1.
 use super::Setup;
 use regex::Regex;
 use std::fs;
@@ -10,13 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const TO_HOST: &str = "github.com";
-const SECOND: &str = "https://github.com/"; // the personal copy's push address starts so
+const SECOND: &str = "https://github.com/";
 
-/// The copy of each release to the personal repo, as one type
 pub struct Mirror;
 
 impl Mirror {
-    /// The number of each part of a tag: v1.10.0 is 1, 10, 0
     fn numbers(tag: &str) -> Vec<u64> {
         tag.split(|c: char| !c.is_ascii_digit())
             .filter(|n| !n.is_empty())
@@ -24,7 +17,6 @@ impl Mirror {
             .collect()
     }
 
-    /// The tags of `from` that `have` lacks, oldest first by number (v1.9.2 before v1.10.0)
     pub fn missing(from: &[String], have: &[String]) -> Vec<String> {
         let mut lacking: Vec<String> = from
             .iter()
@@ -39,14 +31,12 @@ impl Mirror {
         lacking
     }
 
-    /// The host of origin's fetch address (git@host:... or https://host/...); another shape stays as it is
     fn host_of(address: &str) -> String {
         let host = Regex::new(r"^(git@|https://)([^:/]+)[:/].*").expect("a pattern");
         host.captures(address)
             .map_or_else(|| address.to_string(), |c| c[2].to_string())
     }
 
-    /// The words of a command's output, one per line
     fn lines(text: Option<String>) -> Option<Vec<String>> {
         text.map(|t| {
             t.lines()
@@ -56,7 +46,6 @@ impl Mirror {
         })
     }
 
-    /// `address` without its scheme and host, `.git` and all: `owner/name`; an address of another shape stays as it is
     fn repo_of(address: &str) -> String {
         let rest = Regex::new(r"^(git@|https://)[^:/]+[:/]")
             .expect("a pattern")
@@ -65,13 +54,11 @@ impl Mirror {
         rest.strip_suffix(".git").map(String::from).unwrap_or(rest)
     }
 
-    /// One release copied: its notes, its files, the pre-release mark and whether it is the Latest
     fn copy(v: &str, from: (&str, &str), to: &str, newest: &str, dir: &Path) -> bool {
         let _ = fs::remove_dir_all(dir);
         let _ = fs::create_dir_all(dir);
         let (from_host, from_repo) = from;
         let notes = dir.join("notes");
-        // gh's own text, not trimmed: a note that starts with an indented code block keeps its indent
         let body = Command::new("gh")
             .env("GH_HOST", from_host)
             .args([
@@ -150,7 +137,6 @@ impl Mirror {
             .is_ok_and(|s| s.success())
     }
 
-    /// The personal copy's push address: the first of origin's push addresses on github.com
     fn second_address(repo: &Path) -> Option<String> {
         let pushes = Setup::git(repo, &["remote", "get-url", "--push", "--all", "origin"])?;
         pushes
@@ -159,15 +145,12 @@ impl Mirror {
             .map(String::from)
     }
 
-    /// The release copy, every line `indent` spaces in; 0 done, 1 failed
     fn run(tools: &Path, indent: &str) -> i32 {
         let say = |line: &str| println!("{indent}{line}");
         let repo = fs::canonicalize(tools)
             .ok()
             .and_then(|t| t.parent().map(Path::to_path_buf))
             .unwrap_or_default();
-        // both read from origin: its fetch address is the company repo, a second push address on github.com the personal copy;
-        // a checkout without one (a test sandbox, another Mac) copies nothing
         let Some(from) = Setup::git(&repo, &["remote", "get-url", "origin"]) else {
             say("personal copy: origin has no address");
             return 1;
@@ -178,9 +161,6 @@ impl Mirror {
         };
         let (from_host, from_repo) = (Self::host_of(&from), Self::repo_of(&from));
         let to_repo = Self::repo_of(&to);
-        // the refs first: a push that failed only on github.com leaves a tag or a branch behind there (2026-10-29: tags
-        // v1.209.3 and v1.263.4, one tools branch), and a release needs its tag (the maintainer: "make sure personal github is
-        // synced and releases are up to date there", "and I want it to be automated on release")
         if Setup::git(&repo, &["fetch", "-q", "origin", "--tags", "--prune"]).is_none() {
             say("personal copy: the fetch from origin failed");
             return 1;
@@ -269,7 +249,7 @@ impl Mirror {
                 "release", "view", "-R", &from_repo, "--json", "tagName", "-q", ".tagName",
             ],
         ) else {
-            say("personal copy: the newest release could not be read"); // else the wrong one would stay Latest
+            say("personal copy: the newest release could not be read");
             return 1;
         };
         let scratch = Scratch(
@@ -285,12 +265,10 @@ impl Mirror {
         0
     }
 
-    /// `prw-dev run release-mirror`
     pub fn main(tools: &Path) -> i32 {
         Self::run(tools, "")
     }
 
-    /// The part `mirror`: the config that has bin/release.sh run the copy after each release, then a catch-up
     pub fn part(s: &mut Setup) {
         println!("Personal copy, prwatch.afterRelease");
         let step = format!(
@@ -312,7 +290,6 @@ impl Mirror {
     }
 }
 
-/// A temp folder for the downloads, gone on every way out
 struct Scratch(PathBuf);
 
 impl Drop for Scratch {

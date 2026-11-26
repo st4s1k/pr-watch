@@ -48,7 +48,7 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 - [ ] A question one cheap read or run settles is settled now
 - [ ] Before the verdict, `prw review searched` once and one `prw review limit` per thing not checked
 - [ ] The merge question answered last, in good conscience, with a sourced reason (`references/find.md`)
-- [ ] A merge yes says "Safe because <one fact, with its source>". With no such fact it is a no.
+- [ ] A merge yes says "Safe to merge because <one fact, with its source>". With no such fact it is a no.
 - [ ] A silent, lasting failure is a no until something shows it works
 - [ ] A loud or revertible risk does not stop the merge, and the note names the check to run after the deploy
 

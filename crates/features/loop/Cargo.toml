@@ -15,3 +15,4 @@ tokio.workspace = true
 
 [dev-dependencies]
 prw-tickets.workspace = true
+prw-core = { workspace = true, features = ["mocks"] }

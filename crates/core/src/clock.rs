@@ -3,6 +3,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};
 
+use crate::clocks::{Clock, Sleeping};
+
 pub const DAY: i64 = 86_400;
 
 pub const LOCK_SLOW: i64 = 300;
@@ -18,6 +20,48 @@ pub fn now() -> i64 {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
         })
+}
+
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> i64 {
+        now()
+    }
+
+    fn begin(&self) -> Instant {
+        begin()
+    }
+
+    fn elapsed(&self, since: Instant) -> f64 {
+        elapsed(since)
+    }
+
+    fn sleep(&self, secs: f64) -> Sleeping {
+        Box::pin(tokio::time::sleep(real(secs)))
+    }
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub struct FixedClock(pub i64);
+
+#[cfg(any(test, feature = "mocks"))]
+impl Clock for FixedClock {
+    fn now(&self) -> i64 {
+        self.0
+    }
+
+    fn begin(&self) -> Instant {
+        begin()
+    }
+
+    fn elapsed(&self, _since: Instant) -> f64 {
+        0.0
+    }
+
+    fn sleep(&self, _secs: f64) -> Sleeping {
+        Box::pin(std::future::pending())
+    }
 }
 
 pub fn local_offset(secs: i64) -> i64 {

@@ -1,0 +1,92 @@
+use std::path::Path;
+
+use prw_core::store;
+use serde_json::json;
+
+use super::*;
+
+const AT: &str = "2026-11-02T10:00:00Z";
+const DETAILS: &str = "https://github.com/acme/orders/actions/runs/7/job/8";
+const RED_AT: &str = "2026-11-02T09:22:00Z";
+
+fn run(name: &str, conclusion: &str, completed: &str) -> Value {
+    json!({"name": name, "status": "completed", "conclusion": conclusion, "url": DETAILS,
+        "sha": "abc1234def5678", "started": "2026-11-02T09:10:00Z", "completed": completed})
+}
+
+fn repo() -> Repo {
+    Repo {
+        repo: "acme/orders".into(),
+        name: "orders".into(),
+        host: String::new(),
+        me: String::new(),
+        folder: String::new(),
+    }
+}
+
+fn told(subtitle: &str, message: &str, url: &str) -> Notice {
+    Notice {
+        subtitle: subtitle.into(),
+        message: message.into(),
+        url: url.into(),
+        group: "pr-watch-main-orders".into(),
+        card: String::new(),
+    }
+}
+
+#[test]
+fn main_going_red_and_green_again_is_told_once_each() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let green = vec![run("build (ubuntu-latest)", "success", RED_AT)];
+    let red = vec![
+        run("lint", "success", "2026-11-02T09:20:00Z"),
+        run("build (ubuntu-latest)", "failure", RED_AT),
+        run("Stale main", "failure", "2026-11-02T09:30:00Z"),
+        run("dependabot", "failure", "2026-11-02T09:31:00Z"),
+    ];
+    let back = vec![run(
+        "build (ubuntu-latest)",
+        "success",
+        "2026-11-02T09:55:00Z",
+    )];
+    let went_red = told(
+        "orders: main went red",
+        "build (ubuntu-latest) failed on main at 09:22",
+        DETAILS,
+    );
+    let green_again = told(
+        "orders: main is green again",
+        "red for 38 min",
+        "https://github.com/acme/orders/commits/main",
+    );
+    let reads = [
+        (Some(&green), None),
+        (Some(&red), Some(went_red)),
+        (Some(&red), None),
+        (None, None),
+        (Some(&back), Some(green_again)),
+        (Some(&back), None),
+    ];
+    for (at, (runs, expected)) in reads.into_iter().enumerate() {
+        let before = Main::of("orders").ci(&conn);
+        let read = Ci::at(before.as_ref(), AT);
+        let ci = runs.map_or_else(|| read.failed("HTTP 502"), |runs| read.of(runs));
+        let notice = Main::of("orders").turn(&mut conn, &repo(), &ci, AT);
+        assert_eq!(notice, expected, "turn {}", at + 1);
+        let kept = Main::of("orders").ci(&conn).unwrap();
+        if runs.is_none() {
+            assert_eq!(kept["state"], "red", "{kept}");
+            assert_eq!(kept["redSince"], RED_AT);
+            assert!(kept["error"].as_str().unwrap().contains("502"), "{kept}");
+            assert_eq!(kept["failedAt"], AT, "{kept}");
+        }
+        if runs == Some(&back) {
+            assert_eq!(kept["state"], "green", "{kept}");
+            assert!(
+                kept["redSince"].is_null() && kept["error"].is_null(),
+                "{kept}"
+            );
+        }
+    }
+}

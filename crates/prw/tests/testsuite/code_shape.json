@@ -139,7 +139,7 @@
     "tuple_args": 0
   },
   "loop": {
-    "allow_lines": 2,
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

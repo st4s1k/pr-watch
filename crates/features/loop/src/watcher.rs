@@ -1,10 +1,14 @@
-use prw_core::config::Settings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
+use prw_core::clock::SystemClock;
+use prw_core::clocks::Clock;
+use prw_core::config::Settings;
 use prw_core::daily::Daily;
+use prw_core::notifier::Notifier;
+use prw_core::notify::HostNotifier;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
@@ -41,6 +45,8 @@ pub struct Watcher {
     state_dir: StateDir,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
+    clock: Arc<dyn Clock>,
+    notifier: Arc<dyn Notifier>,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -68,11 +74,24 @@ impl Watcher {
         registry: Arc<Registry>,
         checker: Arc<dyn Check>,
     ) -> Arc<Watcher> {
+        let (clock, notifier) = (Arc::new(SystemClock), Arc::new(HostNotifier));
+        Self::with_parts(state_dir, registry, checker, clock, notifier)
+    }
+
+    fn with_parts(
+        state_dir: StateDir,
+        registry: Arc<Registry>,
+        checker: Arc<dyn Check>,
+        clock: Arc<dyn Clock>,
+        notifier: Arc<dyn Notifier>,
+    ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),
             state_dir,
             registry,
             checker,
+            clock,
+            notifier,
             asked: AtomicBool::new(false),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -89,7 +108,7 @@ impl Watcher {
     fn timing(&self) -> (Timing, u32) {
         (
             Timing::read(&self.state_dir),
-            clock::local_minutes(clock::now()),
+            clock::local_minutes(self.clock.now()),
         )
     }
 
@@ -108,7 +127,7 @@ impl Watcher {
             tokio::select! {
                 changed = stop.changed() => if changed.is_err() { return },
                 _ = self.wake.notified() => {}
-                _ = tokio::time::sleep(clock::real(SLICE)) => {}
+                _ = self.clock.sleep(SLICE) => {}
             }
         }
     }
@@ -135,7 +154,7 @@ impl Watcher {
         }
         let (timing, minutes) = self.timing();
         let mark = self.mark();
-        let since = mark.last_end.map(clock::elapsed);
+        let since = mark.last_end.map(|at| self.clock.elapsed(at));
         schedule::due(
             timing.mode(minutes),
             since,
@@ -150,7 +169,6 @@ impl Watcher {
         process::halt(false);
     }
 
-    #[allow(clippy::disallowed_methods)]
     async fn check(&self) {
         {
             let mut mark = self.mark();
@@ -159,7 +177,10 @@ impl Watcher {
         }
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, checker) = (self.state_dir.clone(), self.checker.clone());
-        let mut work = tokio::task::spawn_blocking(move || Outcome::run(&state_dir, &*checker));
+        let (clock, notifier) = (self.clock.clone(), self.notifier.clone());
+        let mut work = tokio::task::spawn_blocking(move || {
+            Outcome::run(&state_dir, &*checker, &*clock, &*notifier)
+        });
         let outcome = match tokio::time::timeout(limit(), &mut work).await {
             Ok(Ok(outcome)) => outcome,
             Ok(Err(_)) => Outcome::failed("a check panicked".into()),
@@ -171,7 +192,7 @@ impl Watcher {
                 Outcome::failed(said)
             }
         };
-        let now = clock::now();
+        let now = self.clock.now();
         {
             let mut mark = self.mark();
             match (outcome.paused, mark.paused.take()) {
@@ -192,14 +213,14 @@ impl Watcher {
                 }
             }
             mark.running = false;
-            mark.last_end = Some(Instant::now());
+            mark.last_end = Some(self.clock.begin());
             mark.last = Some((now, outcome.said, outcome.ok));
         }
         self.ended.send_modify(|ended| *ended += 1);
     }
 
     async fn daily(&self) {
-        let today = clock::day(clock::now());
+        let today = clock::day(self.clock.now());
         if std::mem::replace(&mut self.mark().daily, today.clone()) == today {
             return;
         }
@@ -290,6 +311,10 @@ impl Watcher {
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };
-        facts.watcher(&self.state_dir, &timing, minutes, clock::now())
+        facts.watcher(&self.state_dir, &timing, minutes, self.clock.now())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/watcher.rs"]
+mod tests;

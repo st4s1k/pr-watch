@@ -43,6 +43,18 @@ impl<'a> Main<'a> {
         (state != "unknown").then_some(state == "red")
     }
 
+    pub fn turn(&self, conn: &mut Connection, repo: &Repo, ci: &Value, at: &str) -> Option<Notice> {
+        if !self.keep_note(conn, CI, ci) {
+            return None;
+        }
+        let was = self.note(conn, TURN);
+        let (notice, kept) = Turn::at(repo, at).of(ci, was.as_ref());
+        if !self.keep_note(conn, TURN, &kept) {
+            return None;
+        }
+        notice
+    }
+
     fn keep_note(&self, conn: &mut Connection, kind: &str, value: &Value) -> bool {
         match keep::Keep::on(conn).note_put(kind, self.repo, &value.to_string()) {
             Ok(()) => true,
@@ -82,17 +94,13 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             })
             .collect()
     });
-    let mut notices = Vec::new();
-    for (repo, now_ci) in repos.iter().zip(reads) {
-        let main = Main::of(&repo.name);
-        if !main.keep_note(conn, CI, &now_ci) {
-            continue;
-        }
-        let was = main.note(conn, TURN);
-        let (notice, kept) = Turn::at(repo, at).of(&now_ci, was.as_ref());
-        if main.keep_note(conn, TURN, &kept) {
-            notices.extend(notice);
-        }
-    }
-    notices
+    repos
+        .iter()
+        .zip(reads)
+        .filter_map(|(repo, ci)| Main::of(&repo.name).turn(conn, repo, &ci, at))
+        .collect()
 }
+
+#[cfg(test)]
+#[path = "tests/main.rs"]
+mod tests;

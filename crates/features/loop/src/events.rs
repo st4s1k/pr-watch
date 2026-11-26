@@ -1,45 +1,11 @@
-use prw_core::config::Settings;
-use prw_core::notify::{self, Notice};
 use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, log};
 use prw_pr::check::Report;
 use prw_pr::picture::Picture;
-
-use crate::schedule::Timing;
 
 pub struct Event {
     pub kind: &'static str,
     pub key: String,
     pub text: String,
-}
-
-impl Event {
-    fn working(state_dir: &StateDir) -> bool {
-        Timing::read(state_dir).working(clock::local_minutes(clock::now()))
-    }
-
-    pub fn tell(state_dir: &StateDir, events: &[Event]) {
-        let settings = Settings::of(state_dir);
-        let (working, title) = (Self::working(state_dir), title(&settings));
-        for event in events {
-            log::event(&event.text);
-            if working && wanted(&settings, event.kind) {
-                notify::send(&title, &event.text, &event.key.replacen('#', "/", 1));
-            }
-        }
-    }
-
-    pub fn tell_main(state_dir: &StateDir, notices: &[Notice]) {
-        let settings = Settings::of(state_dir);
-        if !(settings.notifications_on() && Self::working(state_dir)) {
-            return;
-        }
-        let title = title(&settings);
-        for notice in notices {
-            notice.send(&title);
-        }
-    }
 }
 
 struct Kind {
@@ -125,20 +91,4 @@ pub fn of(report: &Report) -> Vec<Event> {
         }
     }
     found
-}
-
-fn wanted(settings: &Settings, kind: &str) -> bool {
-    settings.notifications_on()
-        && settings.setting("notifications")[kind]
-            .as_bool()
-            .unwrap_or(true)
-}
-
-fn title(settings: &Settings) -> String {
-    let title = settings.setting("title");
-    title
-        .as_str()
-        .filter(|title| !title.is_empty())
-        .unwrap_or("PR Watch")
-        .to_string()
 }

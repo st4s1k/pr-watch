@@ -1,11 +1,19 @@
 ---
 name: claude-docs-markdown
-description: Claude docs pages read as markdown by adding .md to the URL; the model pages the maintainer named
+description: "Add .md to a docs URL whenever the site supports it (Claude docs, AI Studio docs, Antigravity docs); the model pages the maintainer named"
 metadata:
   type: reference
 ---
 
-Any page under https://platform.claude.com/docs (and code.claude.com/docs) can be read or downloaded as markdown by adding `.md` to its URL. The maintainer, 2026-11-13 01:40: "all those claude docs (remember) can me suffixed with .md and downloaded/read".
+Read a docs page as markdown by adding `.md` to its URL whenever the site supports it. Try `.md` first, before the HTML page.
+
+Known to work:
+- https://platform.claude.com/docs and code.claude.com/docs (the maintainer, 2026-11-13 01:40: "all those claude docs (remember) can me suffixed with .md and downloaded/read").
+- https://aistudio.google.com/docs, e.g. https://aistudio.google.com/docs/pricing.md (the maintainer, 2026-11-26: "I happen to know what aistudio pricing supports .md suffix").
+- https://antigravity.google/docs, e.g. antigravity.google/docs/faq.md (used in topic agy-terms).
+
+**Why:** the markdown page is smaller and complete; the HTML fetch of the pricing page was cut at 100k characters.
+**How to apply:** on any docs link, fetch `<url>.md` first; fall back to the HTML page only if that fails. Write links in notes with `.md` too.
 
 The model pages the maintainer named as a great source (2026-11-13):
 - https://platform.claude.com/docs/en/models/overview

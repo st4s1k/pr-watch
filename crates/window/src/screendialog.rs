@@ -1,15 +1,34 @@
 use crate::prw::Prw;
-use crate::sessions::{Screen, ScreenRun, ScreenView, SCREEN_EVERY};
+use crate::sessionkeys::SessionKeys;
+use crate::sessions::{Input, Screen, ScreenRun, ScreenView, SCREEN_EVERY};
 use eframe::egui::{
     self,
     containers::Sides,
     text::{LayoutJob, TextFormat},
-    CentralPanel, Color32, FontId, Frame, Id, Label, Margin, Modal, Panel, RichText, ScrollArea,
-    Sense, Stroke, TextWrapMode, Ui, Vec2,
+    CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Margin, Modal, Panel, RichText,
+    Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
+use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
+
+const ALLOW: &str = "Allow input";
+
+const WHY_NOT: [&str; 5] = [
+    "This is a bad idea.",
+    "A key can approve a tool, answer a question or stop the review.",
+    "Esc interrupts the session.",
+    "A key sent by mistake changes the PR's review.",
+    "Your own terminal is the safe way. Run prw attach there.",
+];
+
+const ALL_KEYS: EventFilter = EventFilter {
+    tab: true,
+    horizontal_arrows: true,
+    vertical_arrows: true,
+    escape: true,
+};
 
 pub struct ScreenDialog;
 
@@ -18,14 +37,45 @@ impl ScreenDialog {
         let Some(view) = slot.as_mut() else {
             return;
         };
+        if Self::typing(view) {
+            let keys = ctx.input_mut(|input| {
+                let keys = SessionKeys::of(&input.events);
+                input.events.retain(|event| !SessionKeys::takes(event));
+                keys
+            });
+            view.type_in(prw, &keys);
+        }
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
         let modal =
             Modal::new(Id::unique("prw-session-screen")).show(ctx, |ui| Self::body(ui, view, size));
+        Self::ask(ctx, view);
         if modal.inner || modal.should_close() {
             if let Some(view) = slot.take() {
                 view.restore(prw);
             }
         }
+    }
+
+    fn typing(view: &ScreenView) -> bool {
+        view.input == Input::On && view.is_live()
+    }
+
+    fn ask(ctx: &egui::Context, view: &mut ScreenView) {
+        let Input::Asking { fresh } = view.input else {
+            return;
+        };
+        let lines = WHY_NOT.map(String::from);
+        let asked = Question {
+            title: "Send your keys to this session?",
+            lines: &lines,
+            words: ALLOW,
+            icon: Icon::Unlock.image(theme::ICON),
+        };
+        view.input = match question::show(ctx, asked, fresh) {
+            Answer::Yes => Input::On,
+            Answer::No => Input::Off,
+            Answer::Waiting => Input::Asking { fresh: false },
+        };
     }
 
     fn body(ui: &mut Ui, view: &mut ScreenView, size: Vec2) -> bool {
@@ -59,12 +109,18 @@ impl ScreenDialog {
         );
         ui.separator();
         if let Some(words) = Self::foot(view) {
+            let live = view.is_live();
             Panel::bottom("screen_foot")
                 .exact_size(theme::ROW)
                 .frame(Frame::new())
                 .show_separator_line(true)
                 .show(ui, |ui| {
-                    ui.horizontal_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
+                    ui.horizontal_centered(|ui| {
+                        if live {
+                            Self::allow(ui, view);
+                        }
+                        ui.label(RichText::new(words).color(t.muted));
+                    });
                 });
         }
         CentralPanel::default()
@@ -80,8 +136,13 @@ impl ScreenDialog {
                 let (rect, _) =
                     ui.allocate_exact_size(Vec2::new(theme::SMALL_GAP, theme::ROW), Sense::hover());
                 widgets::dot(ui, rect.center(), t.green);
+                let words = if view.input == Input::On {
+                    "Input allowed · live"
+                } else {
+                    "View only · live"
+                };
                 ui.label(
-                    RichText::new("View only · live")
+                    RichText::new(words)
                         .font(theme::semibold(theme::SMALL))
                         .color(t.green),
                 );
@@ -95,16 +156,40 @@ impl ScreenDialog {
         }
     }
 
+    fn allow(ui: &mut Ui, view: &mut ScreenView) {
+        let t = theme::tokens(ui.ctx());
+        let mut on = view.input == Input::On;
+        if widgets::switch(ui, &mut on, ALLOW).clicked() {
+            view.input = if on {
+                Input::Asking { fresh: true }
+            } else {
+                Input::Off
+            };
+        }
+        ui.label(RichText::new(ALLOW).color(t.text));
+        ui.add_space(theme::SECTION_GAP);
+    }
+
     fn foot(view: &ScreenView) -> Option<String> {
         let screen = view.screen.as_ref()?;
         Some(if screen.live {
+            let keys = if view.input == Input::On {
+                "Keys are sent."
+            } else {
+                "Keys are not sent."
+            };
             let sized = if view.own_size {
                 " Shown at the session's own size."
             } else {
                 ""
             };
+            let unsent = view
+                .unsent
+                .as_ref()
+                .map(|why| format!(" A key did not reach the session. {why}"))
+                .unwrap_or_default();
             format!(
-                "Keys are not sent. Every {} s while open.{sized}",
+                "{keys} Every {} s while open.{sized}{unsent}",
                 SCREEN_EVERY as u32
             )
         } else {
@@ -144,15 +229,28 @@ impl ScreenDialog {
             ui.label(RichText::new(format!("Ended{when} · last screen")).color(t.muted));
         }
         let (cols, rows) = Self::room(ui);
-        ScrollArea::both()
+        let shown = ScrollArea::both()
             .id_salt("session_screen_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add(Label::new(Self::job(screen, t)).wrap_mode(TextWrapMode::Extend));
             });
+        if Self::typing(view) {
+            Self::hold_keys(ui, shown.inner_rect);
+        }
         if live {
             view.fit(cols, rows);
         }
+    }
+
+    fn hold_keys(ui: &mut Ui, rect: egui::Rect) {
+        let id = Id::unique("prw-session-keys");
+        ui.interact(rect, id, Sense::focusable_noninteractive())
+            .widget_info(|| WidgetInfo::labeled(Role::Terminal, true, "The session's keys"));
+        ui.memory_mut(|memory| {
+            memory.request_focus(id);
+            memory.set_focus_lock_filter(id, ALL_KEYS);
+        });
     }
 
     fn job(screen: &Screen, t: &Palette) -> LayoutJob {

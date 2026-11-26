@@ -22,6 +22,8 @@ use crate::error::Read;
 
 const TICK: Duration = Duration::from_secs(30);
 
+const MOST_KEYS: usize = 65_536;
+
 pub struct SessionRoutes;
 
 impl SessionRoutes {
@@ -30,6 +32,7 @@ impl SessionRoutes {
             .route("/api/sessions", get(Self::list))
             .route("/api/sessions/screen", get(Self::screen))
             .route("/api/sessions/size", post(Self::size))
+            .route("/api/sessions/keys", post(Self::keys))
     }
 
     fn failed(code: StatusCode, message: &str) -> Response {
@@ -100,6 +103,31 @@ impl SessionRoutes {
                 ));
                 Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
             }
+        }
+    }
+
+    async fn keys(State(app): State<App>, Json(ask): Json<serde_json::Value>) -> Response {
+        let state_dir = app.shared.state_dir.clone();
+        let id = ask["id"].as_str().unwrap_or_default().to_string();
+        let Some(keys) = ask["keys"]
+            .as_str()
+            .filter(|keys| !keys.is_empty() && keys.len() <= MOST_KEYS)
+            .map(str::to_string)
+        else {
+            return Self::failed(StatusCode::BAD_REQUEST, "keys: the keys typed, as text.");
+        };
+        let typed = tokio::task::spawn_blocking(move || {
+            Watched::fits(&id).then(|| Client::new(&state_dir).press(&id, keys.as_bytes()))
+        })
+        .await
+        .ok()
+        .flatten();
+        match typed {
+            Some(Ok(())) => Json(json!({"ok": true})).into_response(),
+            Some(Err(ClientError::NotRunning(_))) | None => {
+                Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
+            }
+            Some(Err(why)) => Self::failed(StatusCode::CONFLICT, &why.to_string()),
         }
     }
 

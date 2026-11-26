@@ -152,6 +152,7 @@ pub struct Seen {
     pub sessions: Vec<usize>,
     pub screens: Vec<String>,
     pub sizes: Vec<(String, u16, u16)>,
+    pub keys: Vec<(String, String)>,
     pub stages: Vec<String>,
     pub reviews: usize,
     pub queue: usize,
@@ -510,6 +511,11 @@ impl Prw for Watching {
         }
         let was = std::mem::replace(&mut *self.sized.lock().unwrap(), ScreenSize { cols, rows });
         Self::answered(Ok(was))
+    }
+
+    fn session_keys(&self, id: String, keys: String) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().keys.push((id, keys));
+        Self::answered(Ok("sent".into()))
     }
 
     fn reviews(&self) -> Receiver<Answer<Reviews>> {

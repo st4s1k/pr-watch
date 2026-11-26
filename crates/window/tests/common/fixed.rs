@@ -17,7 +17,7 @@ use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
-use prw_window::sessions::{Screen, SessionsAnswer};
+use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
@@ -470,6 +470,24 @@ impl Prw for Fixed {
         self.log("GET /api/sessions/screen");
         let (send, receive) = mpsc::channel();
         let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn session_size(
+        &self,
+        _id: String,
+        _cols: u16,
+        _rows: u16,
+    ) -> Receiver<Result<ScreenSize, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(ScreenSize { cols: 80, rows: 24 }));
+        receive
+    }
+
+    fn session_keys(&self, _id: String, _keys: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/sessions/keys");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok("sent".into()));
         receive
     }
 

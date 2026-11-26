@@ -11,6 +11,7 @@ use egui_kittest::{
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
+use prw_window::sessionkeys::SessionKeys;
 use prw_window::sessions::{ScreenView, SessionRow, SessionsAnswer, SessionsState};
 use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
 use std::sync::{Arc, Mutex};
@@ -523,6 +524,171 @@ fn a_refused_size_says_the_screen_is_at_the_sessions_own_size_and_gives_nothing_
     assert_eq!(sizes(&seen).len(), 1, "no size was taken, none goes back");
 }
 
+fn keys(seen: &Arc<Mutex<Seen>>) -> String {
+    let seen = seen.lock().unwrap();
+    assert!(
+        seen.keys.iter().all(|(id, _)| id == "review-api-212"),
+        "{:?}",
+        seen.keys
+    );
+    seen.keys.iter().map(|(_, keys)| keys.as_str()).collect()
+}
+
+fn input_on(harness: &Harness<'static, App>) -> bool {
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .accesskit_node()
+        .toggled()
+        == Some(eframe::egui::accesskit::Toggled::True)
+}
+
+fn open_screen(name: &str) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window(name, prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(6);
+    (harness, seen)
+}
+
+fn type_keys(harness: &mut Harness<'static, App>) {
+    harness.event(eframe::egui::Event::Text("ls".into()));
+    harness.key_press(eframe::egui::Key::Tab);
+    harness.key_press(eframe::egui::Key::Escape);
+    harness.key_press(eframe::egui::Key::Enter);
+    harness.run_steps(6);
+}
+
+const WHY: &str = "A key can approve a tool, answer a question or stop the review.";
+
+#[test]
+fn allow_input_is_off_when_the_dialog_opens_and_sends_no_key() {
+    let (mut harness, seen) = open_screen("sessions-input-off.json");
+    assert!(!input_on(&harness));
+    assert!(harness
+        .query_by_label("Keys are not sent. Every 2 s while open.")
+        .is_some());
+    harness.event(eframe::egui::Event::Text("ls".into()));
+    harness.key_press(eframe::egui::Key::Enter);
+    harness.run_steps(4);
+    assert_eq!(keys(&seen), "", "no key goes while it is off");
+}
+
+#[test]
+fn allow_input_asks_first_and_says_why_it_is_a_bad_idea() {
+    let (mut harness, seen) = open_screen("sessions-input-asks.json");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .click();
+    harness.run_steps(4);
+    for line in [
+        WHY,
+        "Esc interrupts the session.",
+        "A key sent by mistake changes the PR's review.",
+        "Your own terminal is the safe way. Run prw attach there.",
+    ] {
+        assert!(harness.query_by_label(line).is_some(), "{line}");
+    }
+    assert!(!input_on(&harness), "off until the question is answered");
+    harness.event(eframe::egui::Event::Text("ls".into()));
+    harness.run_steps(4);
+    assert_eq!(keys(&seen), "", "no key goes while it asks");
+}
+
+#[test]
+fn cancel_leaves_allow_input_off() {
+    let (mut harness, seen) = open_screen("sessions-input-cancel.json");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label(WHY).is_none(),
+        "the question is gone"
+    );
+    assert!(!input_on(&harness));
+    assert!(
+        harness.state().state.sessions.screen.is_some(),
+        "the screen stays"
+    );
+    type_keys(&mut harness);
+    assert_eq!(keys(&seen), "");
+}
+
+#[test]
+fn allowed_input_sends_every_key_typed_in_the_dialog_esc_and_tab_too() {
+    let (mut harness, seen) = open_screen("sessions-input-on.json");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Allow input")
+        .click();
+    harness.run_steps(4);
+    assert!(input_on(&harness));
+    assert!(harness
+        .query_by_label("Keys are sent. Every 2 s while open.")
+        .is_some());
+    type_keys(&mut harness);
+    assert_eq!(keys(&seen), "ls\t\u{1b}\r");
+    assert!(
+        harness.state().state.sessions.screen.is_some(),
+        "Escape goes to the session and leaves the dialog open"
+    );
+}
+
+#[test]
+fn allow_input_is_off_again_when_the_dialog_opens_again() {
+    let (mut harness, _) = open_screen("sessions-input-again.json");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Allow input")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_label("Close the screen").click();
+    harness.run_steps(4);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(6);
+    assert!(!input_on(&harness));
+}
+
+#[test]
+fn each_key_becomes_the_bytes_a_terminal_sends() {
+    use eframe::egui::{Event, Key, Modifiers};
+    let key = |key: Key, modifiers: Modifiers| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+    let none = Modifiers::NONE;
+    let events = [
+        Event::Text("é a".into()),
+        key(Key::Enter, none),
+        key(Key::Tab, none),
+        key(Key::Tab, Modifiers::SHIFT),
+        key(Key::Escape, none),
+        key(Key::Backspace, none),
+        key(Key::ArrowUp, none),
+        key(Key::ArrowDown, none),
+        key(Key::ArrowRight, none),
+        key(Key::ArrowLeft, none),
+        key(Key::C, Modifiers::CTRL),
+        key(Key::A, none),
+        Event::Paste("pasted".into()),
+    ];
+    assert_eq!(
+        SessionKeys::of(&events),
+        "é a\r\t\u{1b}[Z\u{1b}\u{7f}\u{1b}[A\u{1b}[B\u{1b}[C\u{1b}[D\u{3}pasted"
+    );
+}
+
 #[test]
 fn the_close_button_gives_the_session_its_own_size_back() {
     let (prw, seen) = Watching::new();
@@ -839,4 +1005,35 @@ fn the_screen_dialog_picture_with_claude_codes_symbols_over_its_whole_width() {
     image
         .save(std::path::Path::new(&folder).join("screen-symbols.png"))
         .unwrap();
+}
+
+#[test]
+fn the_allow_input_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let folder = std::path::Path::new(&folder);
+    std::fs::create_dir_all(folder).unwrap();
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window("sessions-input-pictures.json", prw.refusing_sizes());
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    let save = |harness: &mut Harness<'static, App>, name: &str| {
+        harness
+            .render()
+            .expect("draw the window")
+            .save(folder.join(name))
+            .unwrap();
+    };
+    save(&mut harness, "1-off-own-size.png");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .click();
+    harness.run_steps(6);
+    save(&mut harness, "2-asks-first.png");
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Allow input")
+        .click();
+    harness.run_steps(6);
+    save(&mut harness, "3-keys-are-sent.png");
 }

@@ -16,6 +16,14 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Review now on a PR reviews card says "Queuing…" dim in the next frame. It now looks like
   every other press.
 
+### A session's screen can type into the session, behind Allow input
+
+- **Added** The foot of a session's screen has an Allow input switch. It is off each time the screen opens.
+- **Added** Turning it on asks first. It says why this is a bad idea. A key can approve a tool, answer a
+  question or stop the review. Your own terminal (`prw attach`) is the safe way.
+- **Added** While it is on, the keys typed in the dialog go to the session, Esc and Tab too. The foot says
+  "Keys are sent". It works in the window on the Mac only, never from the phone.
+
 ### A session's screen says when it keeps the session's own size
 
 - **Fixed** A session started by an older PR Watch takes no size from the screen dialog. The dialog no longer

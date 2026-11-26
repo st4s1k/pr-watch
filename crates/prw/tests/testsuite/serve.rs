@@ -121,6 +121,14 @@ fn phone(s: &Sandbox) {
         403,
         "the window's keys are for the computer only"
     );
+    let typing = format!("/api/sessions/keys?t={}", server.token);
+    let own = format!("http://{host}");
+    let typed = json!({"id": "t1", "keys": "y"}).to_string();
+    assert_eq!(
+        request(&to, host, "POST", &typing, &[("Origin", &own)], &typed).code,
+        403,
+        "a session's keys are typed on the computer only"
+    );
     assert_eq!(
         request(&to, "evil.example", "GET", &token, &[], "").code,
         403
@@ -3034,6 +3042,7 @@ mod json_answers {
         "/api/refs/fetch",
         "/api/repos/add",
         "/api/rules/check",
+        "/api/sessions/keys",
         "/api/sessions/size",
         "/api/settings/claude/reveal",
         "/api/settings/claude/rules",

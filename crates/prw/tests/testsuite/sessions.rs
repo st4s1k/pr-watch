@@ -1583,6 +1583,57 @@ mod session_screen {
     }
 
     #[test]
+    fn the_window_types_keys_into_the_session_only_with_the_token_and_its_own_origin() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        host(&s, ID);
+        let _cleanup = Cleanup(&s);
+        let server = Server::start(&s, &[]);
+        runs_with(&server, ID, "ready");
+        let refused = json!({"id": ID, "keys": "refused\r"}).to_string();
+        let own = format!("http://127.0.0.1:{}", server.port);
+        let with_token = format!("/api/sessions/keys?t={}", server.token);
+        assert_eq!(
+            server
+                .ask("POST", "/api/sessions/keys", &[("Origin", &own)], &refused)
+                .code,
+            403,
+            "no token"
+        );
+        assert_eq!(
+            server
+                .ask(
+                    "POST",
+                    &with_token,
+                    &[("Origin", "http://evil.example")],
+                    &refused
+                )
+                .code,
+            403,
+            "another origin"
+        );
+        assert_eq!(
+            server.ask("POST", &with_token, &[], &refused).code,
+            403,
+            "no origin"
+        );
+        let typed = server.api(
+            "POST",
+            "/api/sessions/keys",
+            &json!({"id": ID, "keys": "typed\t\u{1b}\r"}),
+        );
+        assert_eq!(typed.code, 200, "{}", typed.body);
+        assert_eq!(typed.json(), json!({"ok": true}));
+        let screen = runs_with(&server, ID, "got: typed");
+        assert!(!screen.to_string().contains("refused"), "{screen}");
+        let nobody = server.api(
+            "POST",
+            "/api/sessions/keys",
+            &json!({"id": "nobody", "keys": "x"}),
+        );
+        assert_eq!(nobody.code, 404, "{}", nobody.body);
+    }
+
+    #[test]
     fn a_session_nothing_knows_cannot_be_sized() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
         let server = Server::start(&s, &[]);

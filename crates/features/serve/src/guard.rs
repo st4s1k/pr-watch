@@ -8,7 +8,8 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-const LOCAL_ONLY: [&str; 12] = [
+const LOCAL_ONLY: [&str; 13] = [
+    "/api/sessions/keys",
     "/api/setup/",
     "/api/update",
     "/api/terminal/",

@@ -1,6 +1,7 @@
 use crate::common::fixed::{REVIEWS_CARDS_WORLD, REVIEWS_GO_WORLD};
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
+use eframe::egui::Role;
 use prw_window::pane::Pane;
 
 const AUTHOR_ROW: Target =
@@ -117,6 +118,13 @@ impl ReviewScenes {
                     "api #212 · review, running · started 14:41, Reading the diff · Bash",
                 )])
                 .hides("Close the screen"),
+            Scene::of("Sessions › Allow input", Pane::Sessions, Worlds::prs)
+                .after(&[Target::label(
+                    "api #212 · review, running · started 14:41, Reading the diff · Bash",
+                )])
+                .pressing(Target::role(Role::CheckBox, "Allow input"))
+                .shows("Keys are sent. Every 2 s while open.")
+                .asks(Target::role(Role::Button, "Allow input")),
             Scene::of("Sessions › End it", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/action end-rogue")
                 .asks(Target::last("End it")),

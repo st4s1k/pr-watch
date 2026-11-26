@@ -197,12 +197,23 @@ impl ScreenSize {
 
 type Reading<T> = Receiver<Result<T, String>>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Input {
+    Off,
+    Asking { fresh: bool },
+    On,
+}
+
 pub struct ScreenView {
     pub id: String,
     pub name: String,
     pub screen: Option<Screen>,
     pub failed: Option<String>,
     pub own_size: bool,
+    pub input: Input,
+    pub unsent: Option<String>,
+    keys: String,
+    typing: Option<Reading<String>>,
     reading: Option<Reading<Screen>>,
     next: f64,
     fit: Option<ScreenSize>,
@@ -220,6 +231,10 @@ impl ScreenView {
             screen: None,
             failed: None,
             own_size: false,
+            input: Input::Off,
+            unsent: None,
+            keys: String::new(),
+            typing: None,
             reading,
             next: 0.0,
             fit: None,
@@ -250,6 +265,39 @@ impl ScreenView {
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
         self.read(prw, now);
         self.size(prw, now);
+        self.typed(prw, now);
+    }
+
+    pub fn type_in(&mut self, prw: &dyn Prw, keys: &str) {
+        if self.input == Input::On {
+            self.keys.push_str(keys);
+            self.send(prw);
+        }
+    }
+
+    fn typed(&mut self, prw: &dyn Prw, now: f64) {
+        if let Some(receiver) = &self.typing {
+            match receiver.try_recv() {
+                Err(TryRecvError::Empty) => return,
+                Ok(Ok(_)) => {
+                    self.unsent = None;
+                    self.next = now;
+                }
+                Ok(Err(why)) => self.unsent = Some(why),
+                Err(TryRecvError::Disconnected) => {
+                    self.unsent = Some("The keys got no answer".into())
+                }
+            }
+            self.typing = None;
+        }
+        self.send(prw);
+    }
+
+    fn send(&mut self, prw: &dyn Prw) {
+        if self.typing.is_none() && !self.keys.is_empty() {
+            let keys = std::mem::take(&mut self.keys);
+            self.typing = Some(prw.session_keys(self.id.clone(), keys));
+        }
     }
 
     fn size(&mut self, prw: &dyn Prw, now: f64) {

@@ -847,6 +847,30 @@ fn session_screen_asks_its_id() {
 }
 
 #[test]
+fn session_keys_post_the_keys_with_the_token_and_the_windows_own_origin() {
+    let serving = Answering::new("session-keys", "200 OK", r#"{"ok":true}"#);
+    let said = served(serving.state_dir.clone())
+        .session_keys("review-api-212".into(), "ls\t\u{1b}\r".into())
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(said.is_ok(), "{said:?}");
+    assert!(
+        request.starts_with("POST /api/sessions/keys?t="),
+        "{request}"
+    );
+    assert!(
+        request.contains("\r\nOrigin: http://127.0.0.1:"),
+        "{request}"
+    );
+    let sent = request.split("\r\n\r\n").nth(1).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(sent).unwrap(),
+        json!({"id": "review-api-212", "keys": "ls\t\u{1b}\r"})
+    );
+}
+
+#[test]
 fn a_session_with_no_screen_says_why() {
     let serving = Answering::new(
         "session-no-screen",

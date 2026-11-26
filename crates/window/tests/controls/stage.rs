@@ -154,6 +154,27 @@ impl Stage {
                 stage.press(ask.confirm)?;
                 stage.has(request)
             }
+            (Expect::Shows(label), Some(ask)) => {
+                if stage.shown.has(label) {
+                    return Err(format!(
+                        "\"{label}\" shows before its question was answered"
+                    ));
+                }
+                stage.press(Target::last("Cancel"))?;
+                if stage.shown.has(label) {
+                    return Err(format!("Cancel showed \"{label}\""));
+                }
+                stage.control(scene)?;
+                stage.press(ask.confirm)?;
+                if !stage.shown.has(label) {
+                    return Err(format!(
+                        "nothing labelled \"{label}\" shows after {}; the pane has: {}",
+                        ask.confirm.label,
+                        stage.shown.labels()
+                    ));
+                }
+                Ok(())
+            }
             (Expect::Hides(label), _) => {
                 if let Some(sent) = stage.pressed().first() {
                     return Err(format!("it sent {sent}, and the line names no request"));

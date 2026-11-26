@@ -15,7 +15,7 @@
     "comments": 7
   },
   "board-window/src/cmds": {
-    "comments": 1937
+    "comments": 1935
   },
   "board-window/src/control": {
     "comments": 295
@@ -42,7 +42,7 @@
     "comments": 488
   },
   "board-window/src/ship": {
-    "comments": 575
+    "comments": 574
   },
   "board-window/src/tests": {
     "comments": 41

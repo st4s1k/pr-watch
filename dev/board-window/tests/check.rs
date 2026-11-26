@@ -535,6 +535,26 @@ fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() 
 }
 
 #[test]
+fn a_dev_rust_or_comments_baseline_commit_runs_the_baseline_tests() {
+    for (i, path) in [
+        "dev/board-window/tests/x.rs",
+        "dev/ticketboard/crates/ticketboard/src/y.rs",
+        "dev/mockups/egui-app/src/z.rs",
+        "crates/prw/tests/testsuite/code_comments.json",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let m = made(&format!("baseline-{i}"));
+        committed(&m, path);
+        let r = m.run(&["--no-update", "window"], &[]);
+        assert_eq!(r.code, Some(0), "{path}: {}", r.out);
+        let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline)", m.root.display());
+        assert!(r.calls.contains(&shape), "{path}: {:?}", r.calls);
+    }
+}
+
+#[test]
 fn a_commit_that_changes_only_scripts_does_not() {
     let m = made("noshape");
     committed(&m, "dev/scripts/x.sh");

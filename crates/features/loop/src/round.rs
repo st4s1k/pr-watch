@@ -1,5 +1,3 @@
-//! One check, from the look at GitHub to the steps and the events: the blocking work the loop runs on its own thread.
-
 use prw_core::statedir::StateDir;
 use prw_core::{clock, log, process};
 use prw_errors::Report;
@@ -9,11 +7,8 @@ use crate::events::{self, Event};
 use crate::net::Place;
 use crate::steps::Steps;
 
-/// What a check came to.
 pub struct Outcome {
-    /// What it did, for Check now: "nothing new", or what changed.
     pub said: String,
-    /// A place could not be reached: nothing was checked.
     pub paused: Option<Place>,
     pub ok: bool,
 }
@@ -27,7 +22,6 @@ impl Outcome {
         }
     }
 
-    /// A check's failure, one record in Errors (about `repo` when it is one repo's).
     pub fn reported(state_dir: &StateDir, repo: Option<&str>, why: &str) {
         let mut error = Report::new("watcher", "error", why);
         error.repo = repo.map(String::from);
@@ -35,7 +29,6 @@ impl Outcome {
         error.send(state_dir);
     }
 
-    /// One round of the loop: `checker` checks unless a place is out of reach, and what it found is told.
     pub fn run(state_dir: &StateDir, checker: &dyn Check) -> Self {
         if let Some(place) = Place::waiting_for(state_dir) {
             checker.offline();
@@ -51,7 +44,6 @@ impl Outcome {
             .check(&mut |progress| Steps::new(state_dir).progressed(progress))
             .map_err(|failure| failure.line);
         match report {
-            // stopped at its limit: the loop has said so, this one is only the unwinding
             Err(why) if process::is_halted() => {
                 steps.failed(&why, clock::now());
                 Self::failed(why)

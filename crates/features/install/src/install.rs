@@ -1,4 +1,3 @@
-//! What `prw install` does, one step per line.
 use prw_core::config::Settings;
 use std::fs;
 
@@ -11,22 +10,18 @@ use crate::hook::Hook;
 use crate::skills::{Ask, Skills, OPTIONAL};
 use crate::Error;
 
-/// What `prw install` is asked to do.
 #[derive(Default)]
 pub struct Install<'a> {
     pub dry: bool,
-    /// `--skills`: the review skills; `--force` replaces a folder of your own.
     pub skills: bool,
     pub force: bool,
     pub ticket_workflow: bool,
     pub session_list: bool,
-    /// For a first config.json.
     pub host: &'a str,
     pub repos: &'a [&'a str],
 }
 
 impl Install<'_> {
-    /// Run the system's installer for a missing tool.
     pub fn fix(tool: &str) -> Result<String, Error> {
         Ok(programs::install(tool)?)
     }
@@ -38,7 +33,6 @@ impl Install<'_> {
         })
     }
 
-    /// The steps of an install, one line each; Err is the reason it stopped.
     pub fn run(&self, state_dir: &StateDir) -> Result<Vec<String>, Error> {
         Install::need(
             programs::find("gh"),

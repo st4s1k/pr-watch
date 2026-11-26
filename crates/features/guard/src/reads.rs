@@ -1,4 +1,3 @@
-//! The reading and searching programs every kind has. A path they name must be inside the folders it may read.
 use crate::limits::expand;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -6,7 +5,6 @@ use crate::Error;
 pub const READS: [&str; 11] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
 ];
-/// Options that run a command, write a file or read another config.
 const DENIED: [&str; 14] = [
     "--pre",
     "--filter",
@@ -24,13 +22,10 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-/// The permission rules of the four checks, `pgrep`, `ps`, `bash -n` and `sed -n`.
 pub const CHECKS: [&str; 4] = ["pgrep", "ps", "bash -n", "sed -n"];
 
-/// `ps` only looks at processes: one `-o`/`-O` field list, one `-p` pid list, the flags a, x and w.
 const PS_ONLY: &str = "ps runs only with -o <fields>, -O <fields>, -p <pids>, -a, -x, -w";
 
-/// A field list of `ps -o`: comma parts, each a name with an optional `=` and a header of letters and digits.
 fn ps_fields(list: &str) -> bool {
     !list.is_empty()
         && list.split(',').all(|part| {
@@ -41,7 +36,6 @@ fn ps_fields(list: &str) -> bool {
         })
 }
 
-/// A pid list of `ps -p`: digits and commas.
 fn ps_pids(list: &str) -> bool {
     !list.is_empty()
         && list
@@ -49,7 +43,6 @@ fn ps_pids(list: &str) -> bool {
             .all(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// The rest of `text` after one sed address: a line number, `$` or `/regex/` (no `\\`, so it ends at the first `/`).
 fn address(text: &str) -> Option<&str> {
     if let Some(inner) = text.strip_prefix('/') {
         return inner.find('/').map(|end| &inner[end + 1..]);
@@ -62,7 +55,6 @@ fn address(text: &str) -> Option<&str> {
     }
 }
 
-/// A script that only prints lines: `Np`, `N,Mp`, `/re/p`. Never `w`, `e`, `r` or a second command.
 fn print_only(script: &str) -> bool {
     if script.contains(['\\', '\n', ';']) {
         return false;
@@ -76,11 +68,8 @@ fn print_only(script: &str) -> bool {
     }
 }
 
-/// What a refused `sed` says.
 pub const SED_ONLY: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) in your folders";
 
-/// What a build session may look at with `ls` or `stat`, never read: the private package repo's settings and the Docker
-/// sockets, to tell "no Docker" from a failing test.
 const LOOK_ONLY: [&str; 3] = [
     "~/.m2/settings.xml",
     "/var/run/docker.sock",
@@ -91,7 +80,6 @@ pub fn is_read(program: &str) -> bool {
     READS.contains(&program)
 }
 
-/// A read of the folders a session may look at: the program and the words after it.
 pub(crate) struct ReadCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) name: &'a str,
@@ -99,7 +87,6 @@ pub(crate) struct ReadCall<'a> {
 }
 
 impl ReadCall<'_> {
-    /// `pgrep` only lists: the flags f, l and a and one pattern.
     pub(crate) fn pgrep(&self) -> Result<(), Error> {
         let args = self.args;
         let flags_ok = args
@@ -113,7 +100,6 @@ impl ReadCall<'_> {
         }
     }
 
-    /// `ps` only looks: `-o`/`-O` with fields, `-p` with pids, and the flags a, x and w; no environment (`-E`, `e`).
     pub(crate) fn ps(&self) -> Result<(), Error> {
         let mut args = self.args.iter();
         while let Some(arg) = args.next() {
@@ -131,7 +117,6 @@ impl ReadCall<'_> {
         Ok(())
     }
 
-    /// `bash -n <script>` only parses a script of the session's own folder; it runs nothing.
     pub(crate) fn syntax(&self) -> Result<(), Error> {
         match self.args {
             [flag, path]
@@ -145,7 +130,6 @@ impl ReadCall<'_> {
         }
     }
 
-    /// The files of `sed -n <print-only script> <files>`, which reads a part of a file; `-i`, `w`, `e`, `r` and the like give none.
     pub(crate) fn sed_files(args: &[String]) -> Option<&[String]> {
         match args {
             [flag, script, files @ ..]
@@ -160,8 +144,6 @@ impl ReadCall<'_> {
         }
     }
 
-    /// Why `name` may not read what its arguments name: a path outside the folders it may read, its own saved output
-    /// (of the `session`) apart.
     pub(crate) fn check(&self) -> Result<(), Error> {
         let ToolCall {
             limits,

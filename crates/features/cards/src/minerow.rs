@@ -11,22 +11,17 @@ use crate::minequeue::Queue;
 use crate::minereview::MineReview;
 use crate::minetell::MineTell;
 
-/// The row's mark by the state's colour: amber needs you, red is yours to fix, blue moves. The rest waits.
 const MARKS: [(&str, &str); 3] = [("amber", "you"), ("red", "fix"), ("blue", "run")];
-/// The first open points whose state says them itself: the run and the queue.
 const OWN_LINE: [&str; 2] = ["reviewing", "unreviewed"];
 
-/// The words under the state's. Every key is there, so the template asks each one plainly.
 #[derive(Default)]
 struct Fact {
     text: String,
     link: Value,
     link_name: Value,
-    /// How ready the PR is, as the Not ready fold says it: "ready", "review" or "not".
     ready: Value,
     left: Value,
     checks: bool,
-    /// When the wait for your pushes ends: the page's clock keeps the text right.
     quiet: Value,
 }
 
@@ -48,7 +43,6 @@ impl<'a> Row<'a> {
         Row { pr: Entry(pr) }
     }
 
-    /// "orders#12": the card's name in an address and in the page's memory.
     pub(crate) fn key(&self) -> String {
         format!("{}#{}", text(&self.pr["repo"]), self.pr["number"])
     }
@@ -57,7 +51,6 @@ impl<'a> Row<'a> {
         &self.pr.0["mineState"]
     }
 
-    /// What the card is about: the band counts its cards by it.
     pub(crate) fn kind(&self) -> &'a str {
         text(&self.state()["kind"])
     }
@@ -66,18 +59,15 @@ impl<'a> Row<'a> {
         truthy(&self.state()["needs"])
     }
 
-    /// How many decisions wait for you on it.
     fn calls(&self) -> usize {
         list(&self.pr["calls"]).len()
     }
 
-    /// When the PR last moved, 0 when unknown.
     fn active(&self) -> i64 {
         let at = self.pr["activeAt"].as_str().and_then(clock::parse);
         at.unwrap_or(0)
     }
 
-    /// The band's order: your calls first, the newest first; then by the state's rank, the newest first.
     pub(crate) fn order(&self, other: &Row) -> Ordering {
         let (mine, theirs) = (self.calls() > 0, other.calls() > 0);
         let newest = other.active().cmp(&self.active());
@@ -104,7 +94,6 @@ impl<'a> Row<'a> {
         }
     }
 
-    /// The ready check's first open point is one the state says itself.
     fn own_line(&self) -> bool {
         let first = &self.pr["ready"]["line"]["items"][0];
         OWN_LINE.contains(&text(&first["kind"]))
@@ -167,9 +156,6 @@ impl<'a> Row<'a> {
         })
     }
 
-    /// What only the native window draws on a card, besides its row: the review button, Send all to my session, the session
-    /// told with its moves, the ticket a wait for someone is set on and what the finished review did (`did`, the panel What it
-    /// did opens, null with no pass kept).
     pub(crate) fn window_extras(&self, answer: &Value, now: i64) -> Value {
         let pr = &self.pr;
         json!({

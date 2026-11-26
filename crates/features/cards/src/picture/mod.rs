@@ -1,5 +1,3 @@
-//! The Stages pictures: a PR's and a ticket's step drawn from their tables at hand-placed places (`Part`), each a
-//! `Map`. The page lights them (ui/statemap/maplit.js).
 mod arrows;
 #[cfg(test)]
 mod check;

@@ -1,4 +1,3 @@
-//! One tool call, Claude Code's hook input: what the tool is, and the rule for it.
 use std::path::PathBuf;
 
 use prw_core::action::Word;
@@ -12,7 +11,6 @@ use crate::Error;
 
 const READERS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
 const WRITERS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
-/// A tool of an MCP server whose name says it merges, pushes, deletes or changes Jira.
 const GITHUB_WRITES: [&str; 6] = [
     "merge",
     "push_files",
@@ -32,13 +30,10 @@ const JIRA_WRITES: [&str; 8] = [
     "link",
 ];
 
-/// One tool call of a session, with the limits it runs under.
 pub(crate) struct ToolCall<'a> {
     tool: &'a str,
     input: &'a Value,
-    /// The folder the call runs in.
     pub(crate) cwd: PathBuf,
-    /// The session that runs it, whose own saved output its reads may name.
     pub(crate) session: Option<&'a str>,
     pub(crate) limits: &'a Limits,
 }
@@ -59,7 +54,6 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    /// Why the call may not run, or how it passes.
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         match self.tool {
             "Bash" | "Monitor" => {
@@ -74,7 +68,6 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    /// A shell refusal of a command that saves a CI job's log also names the word that does it, where the kind has it.
     fn job_log_hint(&self, command: &str, why: Error) -> Error {
         let saves_a_log = command.contains("/actions/jobs/") && command.contains("/logs");
         match why {

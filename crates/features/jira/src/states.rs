@@ -1,6 +1,3 @@
-//! The State column of a status comment, filled by prw from GitHub and never typed by a session: each row of a table
-//! with a "Pull request" and a "State" column has its PR read again at every post or update of the comment, "Open",
-//! "Merged (`<merge sha>`)" or "Closed"; "Unknown" when GitHub does not answer.
 use prw_core::github::{Github, PrState};
 use prw_core::settings::Repo;
 
@@ -9,7 +6,6 @@ const MERGED: &str = "Merged";
 const CLOSED: &str = "Closed";
 const UNKNOWN: &str = "Unknown";
 
-/// A status comment's markdown, whose tables hold the State column.
 pub(crate) struct StatusTable<'a> {
     markdown: &'a str,
 }
@@ -19,12 +15,10 @@ impl<'a> StatusTable<'a> {
         Self { markdown }
     }
 
-    /// "Merged (`1a2b3c4`)": the merge commit, seven characters.
     fn merged(oid: &str) -> String {
         format!("{MERGED} (`{}`)", oid.chars().take(7).collect::<String>())
     }
 
-    /// The State cell's words for a PR's state.
     fn words(state: &PrState) -> String {
         match state {
             PrState::Open => OPEN.into(),
@@ -49,7 +43,6 @@ impl<'a> StatusTable<'a> {
             .position(|cell| cell.to_lowercase().contains(name))
     }
 
-    /// The comment's markdown with each table's State column read from GitHub.
     pub fn filled(&self) -> String {
         let lines: Vec<&str> = self.markdown.split('\n').collect();
         let mut github = None;

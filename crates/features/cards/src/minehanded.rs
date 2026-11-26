@@ -5,10 +5,8 @@ use crate::mineitems::js_string;
 
 const FILES: &str = " It conflicts in ";
 const RUN: &str = " Run exactly: ";
-/// The length of a full commit sha.
 const SHA: usize = 40;
 
-/// The row of a handed change of an opened My PRs card.
 pub(crate) struct HandedBody;
 
 impl HandedBody {
@@ -42,7 +40,6 @@ impl HandedBody {
         })
     }
 
-    /// The words with the files and the command taken out, the files' paths, the command.
     fn parts(what: &str) -> (String, Vec<&str>, Option<&str>) {
         let run = what
             .find(RUN)
@@ -60,7 +57,6 @@ impl HandedBody {
         (said, files, run.map(|(_, command)| command))
     }
 
-    /// " It conflicts in a, b." as its place in `words` and its paths.
     fn named_files(words: &str) -> Option<(usize, usize, Vec<&str>)> {
         let from = words.find(FILES)?;
         let start = from + FILES.len();
@@ -83,7 +79,6 @@ impl HandedBody {
         }
     }
 
-    /// The command with each full sha cut to seven characters.
     fn short_shas(command: &str) -> String {
         let word = |c: char| c.is_alphanumeric() || c == '_';
         let mut out = String::new();

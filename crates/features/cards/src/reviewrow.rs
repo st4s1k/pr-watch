@@ -1,6 +1,3 @@
-//! One PR of someone else as a row of its band on PR reviews: what it is, whose move it is, how long it has waited and the
-//! state's words. The page works the same out in `prRow.mark`, `cardOf` and `lockHtml` of `dashboard/index.html`; the
-//! window only draws what is here.
 use prw_core::clock;
 use serde_json::{json, Value};
 
@@ -9,14 +6,12 @@ use crate::minestate::MineState;
 use crate::reviewcard::{ReviewCard, Runs};
 use crate::reviewgo::ReviewGo;
 
-/// The words of a review that runs, how quiet its lock is and since when.
 struct Running {
     words: String,
     tone: &'static str,
     at: Option<String>,
 }
 
-/// A PR of someone else in a review band.
 pub(crate) struct ReviewRow<'a> {
     pr: &'a Value,
     band: &'a str,
@@ -24,11 +19,6 @@ pub(crate) struct ReviewRow<'a> {
 }
 
 impl<'a> ReviewRow<'a> {
-    /// The row of `pr` in `band` (its turn), as the window draws it: `key`, `repo`, `number`, `title`, `url`, `author`,
-    /// `authorName`, `lines`, the `mark` (`you`, `run`, `fix` or `idle`), the state's `words` and their `tone` (`slow`,
-    /// `stuck`, `paused` or empty), `at` (when it last moved, null when unknown and on a Quiet row), `old` and the
-    /// `checks` mark (`green`, `red` or empty), its `card` (`ReviewCard`, null on a Quiet row) and, on a Quiet row of a PR
-    /// held by hand, `back` (Back to Your turn, `ReviewGo::back`, else null).
     pub(crate) fn of(pr: &'a Value, band: &'a str, answer: &'a Value, now: i64) -> Value {
         ReviewRow { pr, band, now }.json(answer)
     }
@@ -55,7 +45,6 @@ impl<'a> ReviewRow<'a> {
         })
     }
 
-    /// Back to Your turn: the Quiet row of a PR held by hand offers it, no other row does.
     fn back(&self, answer: &Value) -> Value {
         match self.quiet() {
             true => ReviewGo::new(self.pr, answer, self.runs(), self.now).back(),
@@ -63,18 +52,14 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    /// A lock or a pass of this Mac is reviewing it, whatever band it is in: the one owner of that rule, as `runs` hands it
-    /// to the card.
     fn runs_now(&self) -> bool {
         truthy(&self.pr["liveLock"]) || self.pr["background"]["phase"] == "reviewing"
     }
 
-    /// The row shows a review that runs: its band is Reviewing now, or Not reviewed while a pass reads it.
     fn running(&self) -> bool {
         self.band == "reviewing" || self.band == "skipped" && self.runs_now()
     }
 
-    /// What the card is told of the review that runs.
     fn runs(&self) -> Runs {
         Runs {
             live: self.runs_now(),
@@ -82,7 +67,6 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    /// Whose move it is, as a mark: you, a review that runs, the author with something to fix, or nobody's now.
     fn mark(&self) -> &'static str {
         if self.running() {
             return "run";
@@ -94,7 +78,6 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    /// The author has something to fix: red checks, a conflict, a change request or a red Stale main.
     fn fix(&self) -> bool {
         let pr = self.pr;
         pr["ci"]["state"] == "red"
@@ -103,7 +86,6 @@ impl<'a> ReviewRow<'a> {
             || pr["staleMain"]["state"] == "red"
     }
 
-    /// The checks mark after the title: green or red; none while they run or when there are none.
     fn checks(&self) -> &'static str {
         match text(&self.pr["ci"]["state"]) {
             "green" => "green",
@@ -112,20 +94,15 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    /// It is a Quiet row (approved or a draft): the page's `quietRow` draws no time on it, as the PR may sit there for days.
     fn quiet(&self) -> bool {
         self.band == "done"
     }
 
-    /// When it last moved, as the card keeps it and in seconds; none when unknown.
     fn moved(&self) -> Option<(&'a str, i64)> {
         let at = text(&self.pr["activeAt"]);
         clock::parse(at).map(|secs| (at, secs))
     }
 
-    /// What a review that runs says, and since when: the last move of its lock, else its start. A lock quiet for
-    /// `LOCK_SLOW` seconds is slow and for `LOCK_STUCK` stuck, one held by Pause is paused, and a pass with no lock yet is
-    /// never stuck (it is slow only while it may wait for your answer).
     fn lock(&self) -> Running {
         let (lock, background) = (&self.pr["lock"], &self.pr["background"]);
         let some = |at: &'a str| Some(at).filter(|at| !at.is_empty());
@@ -162,7 +139,6 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    /// What a review that is not slow says: it reviews, it holds the lock, it may wait for you or it starts.
     fn while_it_runs(&self, asking: bool) -> String {
         let words = if truthy(&self.pr["lock"]["step"]) {
             "Reviewing"

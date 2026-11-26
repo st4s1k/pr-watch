@@ -1,6 +1,3 @@
-//! A table's map: its states at a layout's places and its arrows, drawn (`svg`) and, in tests, checked (`Check`). The
-//! picture is one SVG: each state a rounded box coloured by its owner, each move an arrow with its words. It holds no
-//! colour of its own: its class names are coloured by `rules`, under the page's `.smap svg`, with the page's theme.
 use std::fmt::Write;
 
 use prw_core::html::Html;
@@ -11,10 +8,8 @@ use super::arrows::Arrows;
 use super::geometry::num;
 use super::layout::Layout;
 
-/// Where the page puts the picture.
 const SCOPE: &str = ".smap svg";
 
-/// The class rules, with no colour of their own: every colour is a variable the page sets (ui/statemap/mapdiagram.css).
 const RULES: &str = ".bg { fill: var(--surface); }
 .b rect { stroke-width: 1.5; }
 .ses rect { fill: var(--accent-soft); stroke: var(--accent); }
@@ -35,9 +30,7 @@ const RULES: &str = ".bg { fill: var(--surface); }
 ";
 
 pub struct Map<'a> {
-    /// The page's name for the picture (`data-state="pr:Fixing"`).
     pub(super) part: &'a str,
-    /// The words for a screen reader.
     pub(super) title: &'a str,
     pub(super) table: &'a TableDef,
     pub(super) layout: &'a Layout,
@@ -60,7 +53,6 @@ impl<'a> Map<'a> {
         }
     }
 
-    /// The class rules, each selector under the page's `.smap svg`.
     pub fn rules() -> String {
         RULES
             .lines()
@@ -76,8 +68,6 @@ impl<'a> Map<'a> {
             .join("\n")
     }
 
-    /// The picture as data for the native window, which draws it itself: {"part", "view": [x, y, w, h], "groups":
-    /// [{"name", x, y, w, h}], "starts": [[x, y]], "boxes", "arrows"}.
     pub fn scene(&self) -> Value {
         let (left, top, width, height) = self.layout.view;
         let groups: Vec<Value> = self
@@ -110,7 +100,6 @@ impl<'a> Map<'a> {
             "boxes": boxes, "arrows": arrows})
     }
 
-    /// The picture of the table at the layout's places.
     pub fn svg(&self) -> String {
         let (left, top, width, height) = self.layout.view;
         let mut out = format!(

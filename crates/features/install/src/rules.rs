@@ -1,12 +1,9 @@
-//! The permission rules PR Watch added to `permissions.allow` of `~/.claude/settings.json`, taken out again.
-
 use prw_core::claude::{self, ClaudeSettings};
 use prw_core::statedir::StateDir;
 use prw_settings::permissions::Permissions;
 
 use crate::HookError;
 
-/// The permission rules PR Watch added, in one state folder's Claude settings.
 pub struct Rules<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -16,7 +13,6 @@ impl<'a> Rules<'a> {
         Rules { state_dir }
     }
 
-    /// How many rules were taken out (`dry`: how many would be); Err says why the file was left alone.
     pub fn remove(&self, dry: bool) -> Result<usize, HookError> {
         let path = claude::settings_path().ok_or(HookError::NoHome)?;
         let mut settings = claude::read_settings(&path)?;
@@ -40,7 +36,6 @@ impl<'a> Rules<'a> {
         Ok(taken)
     }
 
-    /// True for a rule the old app asked you to add: its control script, its install script or its LaunchAgent's file.
     fn old(rule: &str) -> bool {
         let rule = rule.to_lowercase();
         rule.contains("pr-watch-ctl.sh")
@@ -49,8 +44,6 @@ impl<'a> Rules<'a> {
                 && (rule.contains("pr-watch") || rule.contains("pr watch")))
     }
 
-    /// The old app's rules taken out and prw's put in their place, when you had any (consent was given once: no rule
-    /// of yours is added). How many old rules went; Err says why the file was left alone.
     pub fn switch(&self, dry: bool) -> Result<usize, HookError> {
         let path = claude::settings_path().ok_or(HookError::NoHome)?;
         let mut settings = claude::read_settings(&path)?;

@@ -1,5 +1,3 @@
-//! A kind's table as the session sees it: the permission rules of its launch and the "Your words" block of its first
-//! prompt. Both come from the same table, so they say the same.
 use serde_json::{json, Value};
 
 use prw_core::paths;
@@ -12,12 +10,9 @@ use crate::reads;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
 
-/// The words of one kind of session, as its launch and its first prompt tell them.
 pub struct KindWords(pub Kind);
 
 impl KindWords {
-    /// The name a session calls a skill by: Claude Code names a session-only skill after its plugin
-    /// (`prw:prw-pr-fix`), and a permission rule matches only that name. A skill of the user's own keeps its bare name.
     pub fn skill_name(skill: &str) -> String {
         if paths::SESSION_ONLY.contains(&skill) {
             format!("prw:{skill}")
@@ -26,8 +21,6 @@ impl KindWords {
         }
     }
 
-    /// The names a session may call a skill by: `skill_name`, and for a shipped `prw-` skill that is not session-only
-    /// also the plain name, the user's own small skill that loads it.
     fn names(skill: &str) -> Vec<String> {
         let mut names = vec![Self::skill_name(skill)];
         if let Some(plain) = skill.strip_prefix("prw-") {
@@ -38,7 +31,6 @@ impl KindWords {
         names
     }
 
-    /// The permission rules of the kind's launch.
     pub fn permissions(&self) -> Vec<String> {
         let spec = spec(self.0);
         let mut rules: Vec<String> = spec
@@ -74,7 +66,6 @@ impl KindWords {
         rules
     }
 
-    /// The block of the first prompt: one line per way to run a word.
     pub fn block(&self) -> String {
         let mut text = String::from("Your words:\n");
         for word in spec(self.0).words {
@@ -98,7 +89,6 @@ impl KindWords {
         })
     }
 
-    /// `prw guard words <kind> [--json]`: the kind's table, and the block of its first prompt.
     pub fn kind_words(args: &Args, kind: &str) -> Reply {
         let kind = kinds::parse(kind)
             .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", kinds::names())))?;

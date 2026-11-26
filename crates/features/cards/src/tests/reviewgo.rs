@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use super::ReviewGo;
 use crate::reviewcard::Runs;
 
-/// No review runs on the PR, and one that runs.
 const IDLE: Runs = Runs {
     live: false,
     shown: false,
@@ -18,8 +17,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// The status: the background is on, one worker of each queue is free, the hours are on and the watcher checks every
-/// minute.
 fn answer() -> Value {
     json!({
         "background": {"active": true, "atOnce": {"prs": 1}, "runs": {"prs": []}},
@@ -29,7 +26,6 @@ fn answer() -> Value {
     })
 }
 
-/// An open PR of someone else that nothing waits on, as the status gives it.
 fn pr() -> Value {
     json!({
         "repo": "api", "number": 212, "title": "Void a market", "turn": "author", "head": "abc1234def5678",
@@ -46,14 +42,12 @@ fn go(pr: &Value) -> Value {
     go_of(pr, &answer(), IDLE).go()
 }
 
-/// A PR in line for a pass, waiting `place`th, as the status gives it.
 fn in_line(place: i64) -> Value {
     let mut one = pr();
     one["queued"] = json!({"why": "auto", "place": place});
     one
 }
 
-/// A PR that Review now or Go first put in line.
 fn asked(place: i64) -> Value {
     let mut one = in_line(place);
     one["queued"]["asked"] = json!(5);
@@ -64,7 +58,6 @@ fn words(shown: &Value) -> &str {
     shown["words"].as_str().unwrap_or("")
 }
 
-/// The status with `busy` passes of the prs queue running, of `most` at once.
 fn with_workers(most: i64, busy: &[&str]) -> Value {
     let mut status = answer();
     status["background"]["atOnce"] = json!({"prs": most});

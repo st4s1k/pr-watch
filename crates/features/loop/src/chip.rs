@@ -1,6 +1,3 @@
-//! The watcher as the page reads it: the chip's facts, the interval picker and the after-hours note, and the chip's
-//! own colour and words. `power`, `mode`, `paused`, `last` and `checks` are the words' own (`prw status`).
-
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::power::Power;
@@ -11,25 +8,20 @@ use crate::net::Place;
 use crate::schedule::Timing;
 use crate::steps::Steps;
 
-/// What the loop knows of itself now.
 pub struct Facts {
     pub off: bool,
     pub asked: bool,
     pub checking: bool,
-    /// Since when, and for what, a place cannot be reached.
     pub paused: Option<(i64, Place)>,
-    /// When the last check ended, what it said and whether it went well.
     pub last: Option<(i64, String, bool)>,
     pub checks: u64,
 }
 
-/// The first of two stamps in the time they name (stamps sort as times).
 fn later(a: Option<&str>, b: Option<&str>) -> Option<String> {
     a.into_iter().chain(b).max().map(String::from)
 }
 
 impl Facts {
-    /// The watcher's block of /api/status.
     pub(crate) fn watcher(
         &self,
         state_dir: &StateDir,
@@ -65,8 +57,6 @@ impl Facts {
         })
     }
 
-    /// The header's chip for a watcher block: grey when shut down, amber while GitHub cannot be reached, red when the last
-    /// check failed, else green.
     pub fn health(watcher: &Value) -> Value {
         if let Some(off) = watcher["off"].as_object() {
             return json!({"level": "grey", "kind": "off", "text": "Off", "since": off["since"], "detail": ""});

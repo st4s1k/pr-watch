@@ -1,25 +1,14 @@
-//! What a review did, worded for the native window's panel (`dashboard/ui/didpanel/` and `ui/cardsteps/` for the web page): a
-//! pass's steps, each with what it does and how many actions it took, and every row the pass recorded under its step, with
-//! the app's own bookkeeping marked. The pass is a running one (its lock's steps and rows) or a finished one (`past.reviewed`,
-//! or a saved run): the window draws what is here and works out nothing.
 use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text};
 use crate::ready::plural;
 
-/// The words the app's own rows begin with, where a running pass's rows carry no kind.
 const BOOK: &str = "pr-watch bookkeeping";
 
-/// A pass as the panel shows it.
 pub struct Did;
 
 impl Did {
-    /// The panel of `given`: `{key, running, done: {steps, did, title, startedAt, endedAt, head}, result: {tone, words} | null}`,
-    /// as `{key, running, title, head, at, summary, result, steps, first, none}`. `summary` is the counts, "6 steps done",
-    /// "2 skipped" and "61 actions"; `steps` is `{name, state, says, count, rows, empty}` for each step, with `rows`
-    /// `{what: [{t, code}], why, count, book}` in the order they ran; `first` is the step the panel opens on (the running one,
-    /// else the first with rows) and `none` says so when no step was kept.
     pub fn panel(given: &Value, now: i64) -> Value {
         let (done, running) = (&given["done"], given["running"] == true);
         let steps = list(&done["steps"]);
@@ -41,7 +30,6 @@ impl Did {
         })
     }
 
-    /// "review of 9c5502d · yesterday 20:10 · 6 min": the head the pass read, when it ended and how long it took.
     fn head(done: &Value, now: i64) -> String {
         let at = |key: &str| clock::parse(text(&done[key]));
         let took = at("endedAt")
@@ -59,7 +47,6 @@ impl Did {
             .join(" \u{b7} ")
     }
 
-    /// "6 steps done", "2 skipped" (none when none was) and "61 actions".
     fn summary(steps: &[Value]) -> Vec<String> {
         let count = |state: &str| steps.iter().filter(|step| step["state"] == state).count();
         let actions: i64 = steps
@@ -75,7 +62,6 @@ impl Did {
         said
     }
 
-    /// One step: its name and state, what it does (a skipped one says why), its actions and the rows it recorded.
     fn step(step: &Value, rows: &[Value]) -> Value {
         let name = text(&step["name"]);
         let skipped = step["state"] == "skipped";
@@ -100,8 +86,6 @@ impl Did {
         })
     }
 
-    /// One row `[step, what, why, count, kind]`: what it did with the code in `like this` marked, why, how often and whether it
-    /// is the app's own bookkeeping.
     fn row(row: &Value) -> Value {
         let what = text(&row[1]);
         let count = row[3].as_i64().unwrap_or(1);
@@ -112,7 +96,6 @@ impl Did {
         })
     }
 
-    /// `read \`src/app.rs\`` as pieces: the words and the code, as on GitHub.
     fn code(what: &str) -> Vec<Value> {
         what.split('`')
             .enumerate()

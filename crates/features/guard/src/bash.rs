@@ -1,5 +1,3 @@
-//! A Bash call: its one plain command, checked by its program. A program is allowed by name only; anything that is not
-//! one of the kind's own is refused with what to do instead.
 use crate::builds::{self, BuildCall};
 use crate::ghcall::GhCall;
 use crate::gitcall::GitCall;
@@ -11,14 +9,12 @@ use crate::shell::Words;
 use crate::tools::ToolCall;
 use crate::Error;
 
-/// The one plain command of a Bash call, and the call it comes from.
 pub(crate) struct BashCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) words: Words,
 }
 
 impl BashCall<'_> {
-    /// What a refused call is told to do instead, for a program that is not the kind's.
     fn not_yours(&self, program: &str) -> String {
         let spec = &self.call.limits.spec;
         let git = if spec.git_writes.is_empty() {
@@ -44,7 +40,6 @@ impl BashCall<'_> {
         )
     }
 
-    /// Why the command may not run, or how it passes.
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         let call = self.call;
         let limits = call.limits;

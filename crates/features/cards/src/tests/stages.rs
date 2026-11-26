@@ -11,7 +11,6 @@ fn registry() -> Registry {
     reg
 }
 
-/// Noon on 2026-11-23, UTC, in a zone fixed at UTC so the words do not follow the Mac's.
 fn at() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     clock::parse("2026-11-23T12:00:00Z").unwrap_or(0)
@@ -59,7 +58,6 @@ fn ticket() -> Value {
                  {"part": "step", "state": "PR open", "label": "PR open", "who": "its PR's sessions"}]})
 }
 
-/// The same ticket once its PR is open: four steps done, the PR open now, two to go.
 fn pr_open_ticket() -> Value {
     let step = |word: &str, at: &str| json!({"table": "step", "state": word, "label": word, "kind": "session", "last": at, "count": 1, "by": "session", "why": ""});
     let mut map = ticket();
@@ -95,7 +93,6 @@ fn pr() -> Value {
         "toGo": [{"part": "pr", "state": "Merging", "label": "Merging", "who": "you"}, {"part": "pr", "state": "Merged", "label": "Merged", "who": "GitHub"}]})
 }
 
-/// A teammate's PR you review (`GET /api/map/review`): queued twice, reviewed in two rounds, now in the author's turn.
 fn review() -> Value {
     json!({"ok": true, "pr": "web#78", "title": "", "ticket": null, "story": null, "prs": [], "partial": false,
         "keptFrom": "2026-11-23T09:00:00Z", "review": "web#78", "repo": "web", "number": 78, "author": "Ines Ramos",
@@ -351,9 +348,6 @@ fn a_merged_pr_and_a_done_ticket_say_so_in_green() {
     assert_eq!(said["line"][1]["t"], " done · merged");
 }
 
-/// The answers the window's tests and pictures run over (`crates/window/tests/worlds/stages-*.json`), written from the real
-/// `Stages` so the window parses what `prw` says. `PRW_WORLD_WRITE=1 cargo nextest run -p prw-cards -E 'test(/windows_worlds/)'`
-/// writes them again after a change to the answer.
 #[test]
 fn the_windows_worlds_are_what_stages_answers() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../window/tests/worlds");

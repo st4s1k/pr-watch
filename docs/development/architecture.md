@@ -31,7 +31,7 @@ bin/             build-app.sh (the app and its DMG) and release.sh (the release 
 dev/             the development tools (the queue runner, the devboard, specs); never shipped
 ```
 
-Owners (strays: places outside the owner that still do the job; each has an `allow` line naming its item):
+Owners (strays: places outside the owner that still do the job; each has an `allow` line, and the `Removed by` column names its item):
 
 | Concept | Owner | Crate | Strays today | Removed by |
 |---|---|---|---|---|

@@ -1,8 +1,3 @@
-//! The ticket's criteria in an opened My PRs card's Review row, as `prw` works them out from the review's `acs`: the
-//! count on the row's button ("AC 8 of 10 met · 1 out of scope"), each criterion in scope first and out of scope last
-//! with where it is met and its test, and where the criteria came from, or that the ticket has none. Named as the
-//! ticket names them, numbered only when it numbers them (~/.pr-watch-dev/mockups/specs/acs-kinds-accepted.png). The template
-//! (`mine_review.html`) writes them out, as the page's `criteriaUi` did.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy};
@@ -10,7 +5,6 @@ use crate::mineitems::js_string;
 
 const OUT_OF_SCOPE: &str = "out of scope";
 
-/// The criteria of one review (`pr.review`).
 pub(crate) struct Criteria<'a> {
     review: &'a Value,
 }
@@ -24,7 +18,6 @@ impl<'a> Criteria<'a> {
         list(&self.review["acs"])
     }
 
-    /// The summary the Review row's button says, "" with no criteria.
     pub(crate) fn count(&self) -> String {
         let rows = self.rows();
         if rows.is_empty() {
@@ -44,7 +37,6 @@ impl<'a> Criteria<'a> {
         }
     }
 
-    /// The criteria as the template writes them; null with none and no word that the ticket has none.
     pub(crate) fn json(&self, key: &str) -> Value {
         let rows = self.rows();
         let ticket = match text(&self.review["acs_key"]) {
@@ -76,7 +68,6 @@ impl<'a> Criteria<'a> {
     }
 }
 
-/// One criterion: its number or bullet, the ticket's words, where it is met and its test, its verdict and its Ask ›.
 fn row_json(row: &Value, numbered: bool, key: &str) -> Value {
     let (ac, verdict) = (js_string(&row["ac"]), js_string(&row["verdict"]));
     let file = text(&row["file"]);
@@ -128,7 +119,6 @@ fn row_json(row: &Value, numbered: bool, key: &str) -> Value {
     })
 }
 
-/// Whether the ticket's own name for its criteria is "Acceptance criteria" or "ACs": the count then says "AC".
 fn names_ac(from: &str) -> bool {
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
     let lower = from

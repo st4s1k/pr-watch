@@ -1,13 +1,9 @@
-//! What a new ticket's job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the
-//! edge"). The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
 use prw_core::jira::Fail;
 
-/// What the newticket crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("pr-watch.db: {0}")]
     Db(#[from] rusqlite::Error),
-    /// What Jira answered.
     #[error("{0}")]
     Jira(Fail),
     #[error("{0:?} is not a number")]
@@ -44,7 +40,6 @@ impl From<Fail> for Error {
     }
 }
 
-/// Until every caller crate is converted: a caller that still returns `String` keeps its `?` and its words.
 impl From<Error> for String {
     fn from(why: Error) -> String {
         why.to_string()

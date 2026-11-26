@@ -1,7 +1,3 @@
-//! The merged PRs' lines on the page: × takes one off the page (nothing on GitHub), Delete branch deletes its head
-//! branch on GitHub, and the two for many at once. A branch is deleted only when it is of the PR's own repo, still
-//! there, and no open PR is based on it or opened from it (GitHub would close that PR).
-
 use prw_core::config::Settings;
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
@@ -11,12 +7,10 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
-/// What GitHub answered when it refused to delete the branch (until it is deleted).
 pub const REFUSED: &str = "branch-refused";
 
 type Answer = (u16, Value);
 
-/// The merged PRs' lines on the page.
 pub struct Branch;
 
 impl Branch {
@@ -24,7 +18,6 @@ impl Branch {
         (status, json!({"ok": ok, "message": message.into()}))
     }
 
-    /// The key of a merged PR the page names, or the answer that says it is not one.
     fn merged(ctx: &Ctx, key: &str) -> Result<String, Answer> {
         match PullRequest::read(ctx, key) {
             Ok(Some(pr)) if pr.state() == Pr::Merged => Ok(key.to_string()),
@@ -132,7 +125,6 @@ impl Branch {
         }
     }
 
-    /// The same for each of `request["prs"]`, one after another: {"ok", "message", "results"}.
     fn many(request: &Value, did: &str, what: &str, act: &mut dyn FnMut(&str) -> Answer) -> Answer {
         let keys: Option<Vec<String>> = request["prs"]
             .as_array()
@@ -178,17 +170,14 @@ impl Branch {
         )
     }
 
-    /// POST /api/merged/remove {"repo", "pr"}.
     pub fn remove(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::one(request, &mut |key| Self::remove_one(ctx, key))
     }
 
-    /// POST /api/merged/branch {"repo", "pr"}.
     pub fn branch(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::one(request, &mut |key| Self::delete_one(ctx, key))
     }
 
-    /// POST /api/merged/clear {"prs": [{"repo", "pr"}, …]}.
     pub fn clear(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::many(
             request,
@@ -198,7 +187,6 @@ impl Branch {
         )
     }
 
-    /// POST /api/merged/branches {"prs": [{"repo", "pr"}, …]}.
     pub fn branches(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::many(
             request,

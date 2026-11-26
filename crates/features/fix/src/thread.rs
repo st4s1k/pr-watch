@@ -1,6 +1,3 @@
-//! The session lines of a PR of yours, as the card reads them: `thread.tell` (the session PR Watch tells about the PR and
-//! how it stands) and `thread.owners` (who is on each open item, and since when). Both come from what the sessions and
-//! the notes of `tell` keep; nothing is guessed. A card whose items nobody has heard says "waits".
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -26,17 +23,11 @@ use crate::nudge::Nudge;
 use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;
 
-/// Seconds a session has to answer what it was told before the card calls it stuck.
 const ANSWER: i64 = 20 * 60;
-/// Seconds an acked session may show no beat before the card says idle.
 const IDLE: i64 = 10 * 60;
 
-/// What the card says of a PR's fix session, from the cards and the kept notes.
 pub struct Lines;
 
-/// One open thing of the card: its id, the mark a session hears and reads it by (`Thread::mark` for a comment, else
-/// the id), the key the page reads it by (a finding's id; a comment's label, `c1`) and whether it is a teammate's
-/// comment.
 struct Open {
     id: String,
     mark: String,
@@ -44,7 +35,6 @@ struct Open {
     comment: bool,
 }
 
-/// The session the card tells about: the one that holds the PR.
 struct Told<'a> {
     session: &'a Record,
     heard: Vec<String>,
@@ -53,7 +43,6 @@ struct Told<'a> {
 }
 
 impl<'a> Told<'a> {
-    /// What the session was told and answered of the PR's work.
     pub fn of(conn: &Connection, key: &str, session: &'a Record) -> Told<'a> {
         let note = format!("{}/{key}", session.id);
         let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
@@ -74,7 +63,6 @@ impl<'a> Told<'a> {
 }
 
 impl Lines {
-    /// The card's open work: the findings the fix session still answers, then the teammates' comments that are open.
     fn open_work(card: &Value) -> Vec<Open> {
         let findings = card["review"]["findings"].as_array().into_iter().flatten();
         let threads = card["fromReviewers"]["threads"]
@@ -111,8 +99,6 @@ impl Lines {
         open
     }
 
-    /// How the session stands on one open thing. While `beside` (the name of your session that holds the ticket) is set,
-    /// the open work is that session's round, whoever PR Watch told.
     fn owner(
         conn: &Connection,
         key: &str,
@@ -138,7 +124,6 @@ impl Lines {
             return waits;
         };
         let who = &told.session.id;
-        // a comment is heard and read by its mark (`id@comment`): the newest reply of a teammate
         let heard = told
             .heard
             .iter()
@@ -178,7 +163,6 @@ impl Lines {
         owner
     }
 
-    /// The first item of a kind that asks something carries its move and the ids it covers (the page draws it there).
     fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
         for kind in ["approval", "stuck"] {
             let ids: Vec<&str> = order
@@ -195,7 +179,6 @@ impl Lines {
         }
     }
 
-    /// The files of the card's checkout that hold unsaved changes behind its head, with no live session working in it.
     fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> Vec<String> {
         let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
             return Vec::new();
@@ -208,7 +191,6 @@ impl Lines {
         Checkouts::new(state_dir).leftovers(&git, &pr_key, head)
     }
 
-    /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).
     fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
         let words: BTreeMap<String, Value> = keep::Keep::on(conn)
             .items_of(key)
@@ -229,7 +211,6 @@ impl Lines {
         json!(words)
     }
 
-    /// `thread` of one card of yours.
     fn thread(
         conn: &Connection,
         state_dir: &StateDir,
@@ -251,8 +232,6 @@ impl Lines {
         };
         let work = Self::open_work(card);
         let leftovers = Self::leftovers(state_dir, live, &key, card);
-        // your session holds the ticket: the card names it, and the round is its, until it stays silent and the fix session
-        // takes the PR (never under a claim)
         let ticket = card["ticket"].as_str().unwrap_or_default();
         let silent = Held {
             conn,
@@ -286,7 +265,6 @@ impl Lines {
             let held = told.session.event == "approval";
             json!({"at": told.at.map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
         });
-        // what the page reads a heard id by: a comment's label
         let heard: Option<Vec<&str>> = told.as_ref().map(|told| {
             told.heard
                 .iter()
@@ -297,7 +275,6 @@ impl Lines {
                 })
                 .collect()
         });
-        // a card nobody is told about and nothing waits on has no line
         let who = session
             .as_ref()
             .map_or("your session", |one| one.id.as_str());
@@ -315,7 +292,6 @@ impl Lines {
         Ok(json!({"owners": owners, "tell": tell, "threads": threads}))
     }
 
-    /// Puts `thread` on every card of yours in the status.
     pub fn on_cards(
         conn: &Connection,
         state_dir: &StateDir,

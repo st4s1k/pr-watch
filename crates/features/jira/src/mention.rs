@@ -1,7 +1,3 @@
-//! A comment's "@Name" as a real mention, so Jira notifies the person. It works on the finished document, after
-//! `adf::to_adf`: a description keeps "@Name" as text. A name is an "@" with no letter or digit before it and one
-//! after it, in a text part outside code and links. The person is the one whose Jira name is exactly the text after
-//! the "@", the longest such name. Nobody, or two people, sends nothing.
 use prw_core::jira::Jira;
 use prw_core::wire::{refused, Failure};
 use serde_json::{json, Value};
@@ -18,7 +14,6 @@ impl<'a> Mentions<'a> {
         Mentions { jira }
     }
 
-    /// Whether the document names anyone. No Jira call.
     pub fn asked(node: &Value) -> bool {
         node["type"] != "codeBlock"
             && node["content"].as_array().is_some_and(|parts| {
@@ -28,7 +23,6 @@ impl<'a> Mentions<'a> {
             })
     }
 
-    /// Every name in the document becomes a mention part, or the first wrong name is the failure.
     pub fn fill(&self, node: &mut Value) -> Result<(), Failure> {
         if node["type"] == "codeBlock" {
             return Ok(());
@@ -49,7 +43,6 @@ impl<'a> Mentions<'a> {
         Ok(())
     }
 
-    /// A text part as its text and mention parts, in order.
     fn split(&self, part: &Value) -> Result<Vec<Value>, Failure> {
         let text = part["text"].as_str().unwrap_or_default();
         let mut out = Vec::new();
@@ -71,7 +64,6 @@ impl<'a> Mentions<'a> {
         Ok(out)
     }
 
-    /// The one active person whose Jira name starts `after`, asked by its first word.
     fn person(&self, after: &str) -> Result<Value, Failure> {
         match Match::find(self.jira, after).map_err(failure)? {
             Match::One(one) => Ok(one),
@@ -93,7 +85,6 @@ impl<'a> Mentions<'a> {
         }
     }
 
-    /// The byte place of the first "@" in `text`, at `from` or after, that starts a name.
     fn name_at(text: &str, from: usize) -> Option<usize> {
         let mut before = None;
         for (at, c) in text.char_indices() {
@@ -109,7 +100,6 @@ impl<'a> Mentions<'a> {
         None
     }
 
-    /// A text part that may hold a name: not inline code, not a link's label.
     fn is_prose(part: &Value) -> bool {
         let marked = |kind: &str| {
             part["marks"]
@@ -126,7 +116,6 @@ impl<'a> Mentions<'a> {
                 .is_some_and(|text| Self::name_at(text, 0).is_some())
     }
 
-    /// `part` with other words: its marks stay.
     fn worded(part: &Value, text: &str) -> Value {
         let mut copy = part.clone();
         copy["text"] = json!(text);
@@ -134,7 +123,6 @@ impl<'a> Mentions<'a> {
     }
 }
 
-/// Whether the document mentions the person `account` (a `mention` part whose id is theirs).
 pub fn mentions(body: &Value, account: &str) -> bool {
     (body["type"] == "mention" && body["attrs"]["id"] == account)
         || body["content"]

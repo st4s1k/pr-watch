@@ -4,7 +4,6 @@ use crate::minebehind::BehindBody;
 use crate::mineentry::list;
 use crate::minerow::Row;
 
-/// The words under the title after "N need you", each with the kinds it counts; none of a kind leaves its word out.
 const COUNTS: [(&[&str], &str); 6] = [
     (&["reviewing"], "reviewing"),
     (&["queued"], "queued"),
@@ -14,7 +13,6 @@ const COUNTS: [(&[&str], &str); 6] = [
     (&["clean", "checks"], "clean"),
 ];
 
-/// The My PRs band.
 pub struct MineBand;
 
 impl MineBand {
@@ -45,7 +43,6 @@ impl MineBand {
         band
     }
 
-    /// "2 need you", "1 reviewing", ...: the ones that need you first, and counted only there.
     fn counts(rows: &[Row]) -> Vec<Value> {
         let said = |count: usize, word: &str, strong: bool| json!({"count": count, "word": word, "strong": strong});
         let calm = |kinds: &[&str]| {

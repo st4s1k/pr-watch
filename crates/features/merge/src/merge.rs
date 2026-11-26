@@ -1,10 +1,3 @@
-//! Merging, owned by the app. A PR in Merging (approved, green, nothing open on its card, no wait, no change asked) is
-//! merged with `gh pr merge --<method> --match-head-commit <the head it read>`: a push made since is never merged
-//! unread. Never `--admin` and never GitHub's own auto-merge: the repo's rules decide. A merge GitHub refuses is kept
-//! with its answer and the PR is Merge refused: tried again once per head at the next ready check, then yours; no answer
-//! from GitHub is tried again at the next check and counts no try.
-//! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
-//! only inside the working hours, only in a repo this check read, only while gh posts as you.
 use prw_core::config::Settings;
 use std::collections::HashSet;
 
@@ -17,22 +10,15 @@ use prw_pr::engine::Ctx;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
 
-/// How one PR's turn ended.
 enum Turn {
-    /// Merged: main moved, so the repo's turn is over; its other PRs are compared with the new main at the next check.
     Merged,
-    /// GitHub refused it: main did not move, the next PR of the repo goes on.
     Refused,
-    /// Nothing could be written there now (gh posts as another account, GitHub did not answer): the repo waits.
     Waits,
 }
 
-/// The merge of the PRs in Merging.
 pub struct Merge;
 
 impl Merge {
-    /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
-    /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
     pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
         if !Settings::of(ctx.state_dir).working_at(ctx.now) {
             return Ok(());
@@ -61,8 +47,6 @@ impl Merge {
         Ok(())
     }
 
-    /// The press "Try the merge again": a PR in Merge refused goes to Merging; the next check merges it. `(ok,
-    /// message)` in the toast's words.
     pub fn again(ctx: &mut Ctx, key: &str) -> (bool, String) {
         let toast = key
             .parse::<PrKey>()

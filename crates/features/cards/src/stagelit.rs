@@ -1,35 +1,25 @@
-//! Lights a Stages picture for the native window (`ui/statemap/maplit.js` for the web page): which boxes are done, now,
-//! still to go or off the way, which arrows were taken, which are still to go, and, on a story, which boxes hold a
-//! subtask. The marks are words (`done`, `now`, `go`, `off`, `holds`, `plain`) the window colours; nothing here is a colour.
-//! A story's picture keeps every box and arrow readable: it has no `off`.
 use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
-/// Pixels under a box to its first subtask key, and between two keys.
 const KEY_DROP: f64 = 14.0;
 const KEY_LINE: f64 = 13.0;
-/// The room under the last key.
 const KEY_ROOM: f64 = 4.0;
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value[name].as_str().unwrap_or("")
 }
 
-/// The page's name of a state's box: `part:word`.
 pub fn id(part: &str, state: &str) -> String {
     format!("{part}:{state}")
 }
 
-/// A picture and the map answer that lights it.
 pub struct Lit<'a> {
     pub map: &'a Value,
-    /// The moment the words are said at, in seconds.
     pub at: i64,
 }
 
 impl Lit<'_> {
-    /// The way still ahead: the state the PR or ticket is in, then each state to go, as (part, word, label).
     pub fn route(&self) -> Vec<(String, String, String)> {
         let rows = |row: &Value| {
             (
@@ -46,8 +36,6 @@ impl Lit<'_> {
             .collect()
     }
 
-    /// Lights `scene` for the PR or ticket the map says: boxes done, now, to go and off, arrows taken, to go and off. `tone` is
-    /// the colour of the now box (`waits`, `run` or `merged`).
     pub fn way(&self, scene: &mut Value, tone: &str) {
         let done: HashSet<String> = self.map["done"]
             .as_array()
@@ -106,8 +94,6 @@ impl Lit<'_> {
         }
     }
 
-    /// Lights `scene` for a story: each box that holds a subtask's step shows the subtask's key under it, one to a line,
-    /// and the picture grows tall enough for every key. Every box and arrow stays plain: nothing is faint.
     pub fn story(&self, scene: &mut Value) {
         scene["tone"] = json!("");
         let subtasks: Vec<&Value> = self.map["subtasks"]
@@ -145,8 +131,6 @@ impl Lit<'_> {
         }
     }
 
-    /// What a hovered box says: `now`, since when and what it waits for; its kept move when done (when, by, why and how
-    /// often); `next, after <state>` to go; else its owner and notes.
     fn say(&self, one: &Value, way: &[(String, String, String)]) -> String {
         let name = text(one, "id");
         let at = way
@@ -204,7 +188,6 @@ impl Lit<'_> {
     }
 }
 
-/// A kept time as the page says it: "14:41", "yesterday 14:41". Empty for none.
 pub fn when(stamp: &str, now: i64) -> String {
     prw_core::clock::parse(stamp).map_or(String::new(), |secs| prw_core::clock::when(secs, now))
 }

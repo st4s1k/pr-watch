@@ -1,5 +1,3 @@
-//! The support bundle: a zip of the logs, the error records and config.json with its secrets blanked out, in
-//! `<state>/support/`. Attach it to a bug report.
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
@@ -13,14 +11,12 @@ use zip::write::SimpleFileOptions;
 
 use crate::Error;
 
-/// The support bundle of one state folder and its store.
 pub struct Bundle<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a Connection,
 }
 
 impl Bundle<'_> {
-    /// Writes the zip for the moment `now` and names its file.
     pub fn make(&self, now: i64) -> Result<PathBuf, Error> {
         let state_dir = self.state_dir;
         let folder = state_dir.join("support");

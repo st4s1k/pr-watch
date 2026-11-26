@@ -1,10 +1,7 @@
-//! A repo whose read failed at the last check, as the page's cover reads it: the repo's `error` and `errorKind`, and the
-//! `github` block of the status (kind, hosts, asOf, triedAt). The check keeps the notes (`keep::READ_FAILING`).
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
-/// The words of a failure that name its kind, the first row that matches wins; none matches: "error".
 const KINDS: [(&str, &[&str]); 4] = [
     (
         "auth",
@@ -18,7 +15,6 @@ const KINDS: [(&str, &[&str]); 4] = [
     ),
 ];
 
-/// What the check kept of one repo's failing read: the words, their kind and the second of the last try.
 pub struct Failing {
     pub why: String,
     pub kind: &'static str,
@@ -26,7 +22,6 @@ pub struct Failing {
 }
 
 impl Failing {
-    /// `repo`'s failing read, none when its last read worked.
     pub fn of(conn: &Connection, repo: &str) -> Option<Failing> {
         let note = keep::Keep::on(conn)
             .note_get(keep::READ_FAILING, repo)
@@ -58,8 +53,6 @@ impl Failing {
     }
 }
 
-/// The status's `github` block over the repos with an `error`: the one kind they share (else "down" when all are down
-/// or offline, else "error"), their hosts, the oldest read and the last try. Null when none failed.
 pub fn block(repos: &[Value], tried: Option<i64>) -> Value {
     let broken: Vec<&Value> = repos
         .iter()

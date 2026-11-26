@@ -1,8 +1,3 @@
-//! `prw jira worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run]`: time logged on a ticket by hand,
-//! for a correction. PR Watch logs a session's own time by itself (`prw_sessions::worked`). Both post through
-//! `Jira::log_work`; this one fills the comment's mentions first, so it hands over the finished request
-//! (`Jira::log_request`).
-
 use prw_core::clock;
 use prw_core::jira::{Worklog as Entry, Wrote};
 use prw_core::wire::{usage, Failure, Reply};
@@ -15,14 +10,12 @@ use crate::{failure, Word};
 const UNIT: [(char, i64); 3] = [('h', 3600), ('m', 60), ('s', 1)];
 const SHAPE: &str = "the time is written 90m, 1h 30m or a number of seconds";
 
-/// Time logged by hand on one issue.
 pub(crate) struct Worklog<'a> {
     pub key: &'a str,
     pub time: &'a str,
 }
 
 impl Worklog<'_> {
-    /// The seconds `text` says: `90m`, `1h 30m`, `2h`, `45s`, or a plain number of seconds. At least one second.
     fn seconds_of(text: &str) -> Result<i64, Failure> {
         let wrong = || usage(format!("{text:?} is not a time: {SHAPE}"));
         let words: Vec<&str> = text.split_whitespace().collect();

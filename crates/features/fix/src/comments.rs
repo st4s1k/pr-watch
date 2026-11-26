@@ -1,5 +1,3 @@
-//! A teammate's comment on your PR: the fix session's word on it (`prw settled`, `prw your-call`) with the reply it drafts, posted after
-//! the push; and the card's Mark (here only, nothing changes on GitHub) and Post (a draft, once, now).
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -10,10 +8,8 @@ use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::Sent;
 
-/// The longest mark the card keeps.
 const MARK: usize = 40;
 
-/// A teammate's comments, as the fix session and the card say them.
 pub struct Comments;
 
 impl Comments {
@@ -26,7 +22,6 @@ impl Comments {
             .ok_or_else(|| refused(format!("{key} has no open comment {thread}")))
     }
 
-    /// The open comment a session's word names: its id, or the label the card gives it (`c1`).
     pub(crate) fn named_thread(ctx: &Ctx, key: &str, id: &str) -> Result<Option<Thread>, Failure> {
         let picture = ctx.picture(key)?;
         Ok(picture
@@ -36,8 +31,6 @@ impl Comments {
             .cloned())
     }
 
-    /// The session's word on a comment: kept as `<word>: <why>` for the card, with the reply it drafts (posted after the
-    /// push). Returns what became of the reply.
     pub(crate) fn say(
         ctx: &mut Ctx,
         key: &str,
@@ -65,7 +58,6 @@ impl Comments {
         })
     }
 
-    /// `prw your-call <repo> <pr> <id> "<why>"`: a teammate's comment is for the maintainer to answer.
     pub fn your_call(
         ctx: &mut Ctx,
         pr: &PrKey,
@@ -81,7 +73,6 @@ impl Comments {
         Ok(format!("{key}: {id} your call, {posted}\n"))
     }
 
-    /// The card's Mark: a word of yours on the comment, kept here only; empty takes it off.
     pub fn mark(ctx: &mut Ctx, pr: &PrKey, thread: &str, mark: &str) -> Result<String, Failure> {
         let key = pr.to_string();
         Self::open_thread(ctx, &key, thread)?;
@@ -97,7 +88,6 @@ impl Comments {
         }
     }
 
-    /// The card's Post: the draft of the comment goes up now, once.
     pub fn post(
         ctx: &mut Ctx,
         state_dir: &StateDir,

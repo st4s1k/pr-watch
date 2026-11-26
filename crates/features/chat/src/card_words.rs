@@ -10,7 +10,6 @@ use crate::ask::Ask;
 use crate::card::Card;
 use crate::members::Members;
 
-/// `prw sessions` as one session runs it: the state folder, the session (`me`) and the time.
 pub struct CardWords<'a> {
     state_dir: &'a StateDir,
     me: &'a str,
@@ -22,8 +21,6 @@ impl<'a> CardWords<'a> {
         Self { state_dir, me, now }
     }
 
-    /// The talk is what follows `sessions`. `me`: the session that runs it. `card` is made by the use. A call in a wrong
-    /// shape is said after the chat is checked against the session.
     pub fn run(
         &self,
         conn: &mut Connection,

@@ -1,7 +1,3 @@
-//! What the native window's top bar shows beyond the menu-bar panel's own: the running version, the pause note and the banner
-//! under the bar, and the check's steps its status chip opens. The page works these out in `renderBanner`, `renderVersion`,
-//! the pause note of `render` and `checkSteps` of `dashboard/`; here `prw` words them all from the whole status, and the window
-//! draws what is here (`GET /api/panel`).
 use prw_core::clock;
 use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
@@ -9,7 +5,6 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, text, truthy};
 use crate::status::CHECK_PRESETS;
 
-/// The top bar's own facts.
 pub struct PanelBar<'a> {
     answer: &'a Value,
     now: i64,
@@ -20,13 +15,10 @@ impl<'a> PanelBar<'a> {
         PanelBar { answer, now }
     }
 
-    /// The version this copy runs, "v1.261.17", or nothing when the status has none.
     pub fn version(&self) -> String {
         text(&self.answer["update"]["version"]).to_string()
     }
 
-    /// The note a pause from before leaves, once: it is Manual now. `back` is the one press that sets the old interval again,
-    /// offered only while the interval is Manual and the old one is a preset.
     pub fn pause_note(&self) -> Value {
         let watcher = &self.answer["watcher"];
         let Some(seconds) = watcher["pauseNote"]["interval"].as_i64() else {
@@ -40,8 +32,6 @@ impl<'a> PanelBar<'a> {
         })
     }
 
-    /// The one banner: a config with a typo, a watcher that runs from another copy, or GitHub that cannot be reached. `tone` is
-    /// `red` or `amber`; `button` is `settings` (Open Settings), `take` (Run it from here) or none.
     pub fn banner(&self) -> Value {
         let answer = self.answer;
         let bad = &answer["configProblem"];
@@ -108,7 +98,6 @@ impl<'a> PanelBar<'a> {
         })
     }
 
-    /// The check's steps: a head ("Last check", its times), a row for each step, and a foot that says when the next one is.
     pub fn check(&self) -> Value {
         let (watcher, round) = (&self.answer["watcher"], &self.answer["watcher"]["steps"]);
         let rows = list(&round["steps"]);
@@ -154,7 +143,6 @@ impl<'a> PanelBar<'a> {
         json!({"head": head, "steps": steps, "foot": self.foot(live)})
     }
 
-    /// While a check runs, the last one's times; else when the next one is and how often; Manual: only Check now checks.
     fn foot(&self, live: bool) -> String {
         let (watcher, round) = (&self.answer["watcher"], &self.answer["watcher"]["steps"]);
         if truthy(&watcher["off"]) {

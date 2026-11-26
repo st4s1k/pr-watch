@@ -2,14 +2,11 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{text, truthy};
 
-/// The key "No ticket" is kept and named by.
 const NONE: &str = "none";
 
-/// The words of a card whose owner is you, and of one that waits for someone else.
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
 
-/// A group's owner line: who acts first, the words after it, and whether it is you.
 struct Line {
     owner: String,
     say: String,
@@ -26,12 +23,9 @@ impl Line {
     }
 }
 
-/// One group while the cards are sorted into it.
 struct Group<'a> {
     key: String,
-    /// Every card of the group, in the band's order.
     all: Vec<&'a Value>,
-    /// A story's subtasks that have PRs, in the order of their first card, each with its cards.
     subs: Vec<(String, Vec<&'a Value>)>,
 }
 
@@ -44,7 +38,6 @@ impl<'a> Group<'a> {
         }
     }
 
-    /// Takes a card, under `sub` when it is a subtask's of this story.
     fn add(&mut self, card: &'a Value, sub: Option<&str>) {
         self.all.push(card);
         let Some(sub) = sub else { return };
@@ -54,7 +47,6 @@ impl<'a> Group<'a> {
         }
     }
 
-    /// The story's own cards: those no subtask holds.
     fn own(&self) -> Vec<&'a Value> {
         let held = |card: &&Value| {
             let mut subbed = self.subs.iter().flat_map(|(_, cards)| cards);
@@ -67,24 +59,18 @@ impl<'a> Group<'a> {
             .collect()
     }
 
-    /// Whether the group has a title line. One PR of a ticket with no subtask is that PR's own card.
     fn folds(&self) -> bool {
         self.key == NONE || !self.subs.is_empty() || self.all.len() > 1
     }
 
-    /// Whether a card of the group needs you.
     fn needs(&self) -> bool {
         self.all.iter().any(|card| truthy(&card["needs"]))
     }
 
-    /// The first card's word: "2 findings", "Waits for Lena".
     fn word(&self) -> &'a str {
         self.all.first().map_or("", |card| text(&card["word"]))
     }
 
-    /// Who acts first, then the words, and whether it is you: "You:" "2 findings", "Nothing for you now:" "Waits for
-    /// Lena". A ticket whose session runs says its card's own line; an amber PR row says its word instead, unless
-    /// the card asks you something (`ticketgroups.js` `owner`). The others say the first card's word.
     fn line(&self, ticket: &Value) -> Line {
         let card = &ticket["card"];
         let asks = text(&card["tone"]) == "you";
@@ -108,7 +94,6 @@ impl<'a> Group<'a> {
         }
     }
 
-    /// "2 PRs", with the merged ones when the ticket's card counts some: "2 open · 1 merged".
     fn count(&self, ticket: &Value) -> String {
         let (open, merged) = (
             self.all.len(),
@@ -150,7 +135,6 @@ impl<'a> Group<'a> {
     }
 }
 
-/// "[API-7] Void a market", or the key when the ticket has no title.
 fn headline(key: &str, title: &str) -> String {
     match title {
         "" => key.to_string(),
@@ -162,7 +146,6 @@ fn card_keys(cards: &[&Value]) -> Vec<Value> {
     cards.iter().map(|card| card["key"].clone()).collect()
 }
 
-/// The My PRs band's groups.
 pub struct MineGroups;
 
 impl MineGroups {
@@ -200,8 +183,6 @@ impl MineGroups {
             .collect::<Vec<_>>())
     }
 
-    /// Puts `ticketStop: {key, version}` on each card whose ticket's session can be stopped: Stop on the card ends it. The
-    /// ticket is the card's own, else its story, whichever `tickets` (`GET /api/tickets/groups`) says can stop.
     pub fn stops(band: &mut Value, tickets: &Value) {
         let known = &tickets["tickets"];
         for card in band["cards"].as_array_mut().into_iter().flatten() {

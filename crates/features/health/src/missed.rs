@@ -1,8 +1,3 @@
-//! The flow rule `missed`, read from the move log and the tables' `expects` column: a key whose last kept move put it
-//! in a state that expects a later move, which did not come in its time, within the day. The move that came is one of
-//! the same key, of a key the first move's why names or the key's picture is tied to (a PR's ticket), or one whose why
-//! names the first move's key. A move whose why says "waits for <key>" expects nothing, nor does a PR whose ticket has
-//! another PR still open. (A refused move did not happen.)
 use std::collections::HashSet;
 
 use prw_core::door::{self, MoveRow};
@@ -16,14 +11,12 @@ use serde_json::Value;
 use crate::flow::DAY;
 use crate::problem::Problem;
 
-/// The keys a move's why names: its words that are a key somewhere in the log.
 fn named<'a>(why: &'a str, keys: &HashSet<&str>) -> Vec<&'a str> {
     why.split(|c: char| c.is_whitespace() || ",;()".contains(c))
         .filter(|word| keys.contains(word))
         .collect()
 }
 
-/// The move's why says it waits for another key.
 fn waits(why: &str) -> bool {
     why.starts_with("waits for ") || why.contains(" · waits for ")
 }
@@ -36,7 +29,6 @@ fn word(registry: &Registry, expect: &Expect) -> String {
         .map_or(state.to_string(), |state| state.word.to_string())
 }
 
-/// The probe of the missed moves: the state folder and the tables' expectations.
 pub(crate) struct Missed<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) registry: &'a Registry,
@@ -48,7 +40,6 @@ impl Missed<'_> {
         serde_json::from_str(&facts).ok()
     }
 
-    /// The ticket the picture kept for a key is tied to.
     fn ticket_of(conn: &Connection, tbl: &str, key: &str) -> Option<String> {
         let ticket = Self::picture(conn, tbl, key)?["ticket"]
             .as_str()?
@@ -56,7 +47,6 @@ impl Missed<'_> {
         (!ticket.is_empty()).then_some(ticket)
     }
 
-    /// True when another key of the table is tied to `ticket` and is still going (neither merged nor closed).
     fn sibling_open(conn: &Connection, tbl: &str, key: &str, ticket: &str) -> bool {
         keep::Keep::on(conn)
             .picture_keys(tbl)
@@ -90,7 +80,6 @@ impl Missed<'_> {
             let same: Vec<usize> = (0..kept.len())
                 .filter(|&n| (kept[n].tbl.as_str(), kept[n].key.as_str()) == (&one.tbl, &one.key))
                 .collect();
-            // its key moved on: nothing more is expected of this move
             if waits(&one.why) || same.iter().any(|&n| n > i) {
                 continue;
             }
@@ -117,7 +106,6 @@ impl Missed<'_> {
                 if came || minutes <= i64::from(expect.minutes) || minutes > DAY / 60 {
                     continue;
                 }
-                // only a key the expected table keeps, in a state whose table can reach the expected one
                 let there = tied.iter().copied().chain([one.key.as_str()]).find(|key| {
                     let kept = door::Kept::read(&conn, expect.table, key).ok().flatten();
                     let table = registry.table(expect.table);

@@ -1,5 +1,3 @@
-//! Screen 2's repos: where you opened or reviewed a PR in the last 90 days (read through gh in two calls), every repo
-//! you can see (for the search), and a repo you add by name.
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -11,10 +9,8 @@ use prw_settings::github;
 use serde_json::{json, Value};
 
 const DAYS: i64 = 90;
-/// How long a host's list of repos is kept: the search types often.
 const KEPT: Duration = Duration::from_secs(300);
 
-/// Where you worked: the repo with how many PRs you opened and reviewed.
 pub struct Worked {
     pub repo: String,
     pub prs: usize,
@@ -22,7 +18,6 @@ pub struct Worked {
 }
 
 impl Worked {
-    /// "12 PRs · 31 reviews".
     pub fn why(&self) -> String {
         let plural = |count: usize, word: &str| {
             format!("{count} {word}{}", if count == 1 { "" } else { "s" })
@@ -36,7 +31,6 @@ impl Worked {
     }
 }
 
-/// The repo and the day of each line of a search: `<repository_url>\t<date>`, from `since` on.
 fn lines(out: &str, since: &str) -> Vec<String> {
     out.lines()
         .filter_map(|line| {
@@ -48,7 +42,6 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 }
 
 impl Worked {
-    /// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
     pub fn of_host(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
         let since = clock::day(now - DAYS * 86_400);
         let github = Github::find()?;
@@ -82,7 +75,6 @@ impl Worked {
     }
 }
 
-/// A repo you can see and whether it is private.
 pub struct Seen {
     pub repo: String,
     pub private: bool,
@@ -92,7 +84,6 @@ type Remembered = (Instant, Arc<Vec<Seen>>);
 static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
 
 impl Seen {
-    /// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
     pub fn of_host(host: &str) -> Result<Vec<Seen>, Error> {
         let out = Github::find().and_then(|github| github.visible(host))?;
         Ok(out
@@ -107,8 +98,7 @@ impl Seen {
             .collect())
     }
 
-    /// `of_host`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn kept(host: &str) -> Result<Arc<Vec<Seen>>, Error> {
         let held = || {
             REMEMBERED
@@ -127,7 +117,6 @@ impl Seen {
         Ok(list)
     }
 
-    /// `[{repo, private, watched}]` for `list`: `watched` when config.json's `repos` (`raw`) holds the repo, case ignored.
     pub fn answer(list: &[Seen], raw: &Value) -> Value {
         let watched: Vec<String> = raw["repos"]
             .as_array()
@@ -151,12 +140,10 @@ impl Seen {
     }
 }
 
-/// None when gh can read `repo` on `host`, else gh's reason.
 pub fn unreadable(host: &str, repo: &str) -> Option<String> {
     github::readable(host, repo)
 }
 
-/// The account gh posts as on `host`.
 pub fn login(host: &str) -> Result<String, Error> {
     Ok(github::login_of(host)?)
 }

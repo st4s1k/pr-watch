@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 use crate::mineitems::{Item, MineItems};
 use crate::mineopens::settled_body;
 
-/// A settled kind and its heading, for one and for many.
 const KINDS: [(&str, &str, &str); 3] = [
     ("finding", "Finding", "Findings"),
     ("comment", "Comment", "Comments"),
@@ -14,7 +13,6 @@ const KINDS: [(&str, &str, &str); 3] = [
     ),
 ];
 
-/// The Settled fold of an opened My PRs card.
 pub(crate) struct SettledFold;
 
 impl SettledFold {

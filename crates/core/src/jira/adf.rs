@@ -1,9 +1,5 @@
-//! A small markdown as Atlassian document format: headings, paragraphs (lines inside one keep their breaks), bullets,
-//! numbered items, tables, fenced code, **bold**, `inline code`, links and bare URLs.
-//! An "@Name" stays text here; a comment's names become mentions after, in `mention.rs`.
 use serde_json::{json, Value};
 
-/// The byte length of the inline token that starts `s`: bold, code, a link or a bare URL.
 fn token(s: &str) -> Option<usize> {
     let inner = |rest: &str, close: char| rest.find(close).filter(|at| *at >= 1);
     if let Some(rest) = s.strip_prefix("**") {
@@ -53,7 +49,6 @@ fn piece(part: &str, marks: &[Value], out: &mut Vec<Value>) {
             &with(marks, json!({"type": "strong"})),
         ));
     } else if let Some(code) = part.strip_prefix('`') {
-        // Jira rejects code combined with any mark but link, so code inside bold drops the bold
         let mut kept: Vec<Value> = marks
             .iter()
             .filter(|mark| mark["type"] == "link")
@@ -109,7 +104,6 @@ fn paragraph(lines: &[String]) -> Value {
     json!({"type": "paragraph", "content": content})
 }
 
-/// `- ` or `12. ` at the start of a line: (ordered, the marker's length).
 fn marker(line: &str) -> Option<(bool, usize)> {
     if line.starts_with("- ") {
         return Some((false, 2));
@@ -189,7 +183,6 @@ impl Markdown<'_> {
             let (_, size) = marker(self.lines[self.at]).unwrap_or((ordered, 2));
             let mut parts = vec![self.lines[self.at][size..].to_string()];
             self.at += 1;
-            // a continuation joins with a space; a line ending in two spaces keeps its break
             while self.at < self.lines.len()
                 && self.lines[self.at].starts_with("   ")
                 && !self.lines[self.at].trim().is_empty()
@@ -266,7 +259,6 @@ impl Markdown<'_> {
     }
 }
 
-/// The document of a small markdown text.
 pub fn to_adf(text: &str) -> Value {
     Markdown {
         lines: text.trim_matches('\n').split('\n').collect(),
@@ -291,7 +283,6 @@ pub fn links(node: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// The plain text of an ADF node (Jira's description or a comment).
 pub fn plain(node: &Value) -> String {
     match node {
         Value::Array(list) => list.iter().map(plain).collect(),

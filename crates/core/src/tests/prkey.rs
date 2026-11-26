@@ -27,7 +27,6 @@ fn a_press_names_its_pr_and_one_left_out_or_of_a_wrong_kind_is_no_pr() {
     ] {
         assert_eq!(PrKey::pressed(&request), PrKey::new("", 0), "{request}");
     }
-    // each field is read by itself
     assert_eq!(
         PrKey::pressed(&json!({"repo": "acme-orders", "pr": "171"})),
         PrKey::new("acme-orders", 0)

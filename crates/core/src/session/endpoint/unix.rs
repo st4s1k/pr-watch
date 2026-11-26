@@ -1,4 +1,3 @@
-//! A Unix socket in a folder only you can open.
 use crate::statedir::StateDir;
 use std::fs::{DirBuilder, Permissions};
 use std::io;
@@ -8,7 +7,6 @@ use std::path::PathBuf;
 
 use super::{Duplex, Endpoint};
 
-/// Reaches the host of a session through its socket.
 pub struct Connector<'a> {
     endpoint: Endpoint<'a>,
 }
@@ -37,9 +35,6 @@ pub struct Listener {
 }
 
 impl Listener {
-    /// Binds the session's socket; a live host with that id makes it fail, a dead one's socket is replaced. The socket
-    /// is bound under another name and renamed into place already listening: a `<id>.sock` that refuses is always a
-    /// dead host's, so a list that forgets it never takes a starting host's socket away.
     pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
         let endpoint = Endpoint::new(state_dir);
         let folder = endpoint.folder();

@@ -15,7 +15,6 @@ fn a_fable_start_runs_on_opus_one_effort_up_while_fable_is_limited() {
         Some("max")
     );
     assert_eq!(fall(&conn, 100, "fable", "").as_deref(), Some(""));
-    // an Opus start and a later time are as they were
     assert_eq!(fall(&conn, 100, "opus", "high"), None);
     assert_eq!(fall(&conn, 200, "fable", "high"), None);
 }

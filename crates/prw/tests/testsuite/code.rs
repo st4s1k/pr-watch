@@ -1071,6 +1071,33 @@ mod code_comments {
         found
     }
 
+    fn stripped(text: &str) -> String {
+        let c = text.as_bytes();
+        let (mut kept, mut lost, mut i) = (Vec::new(), false, 0);
+        while i < c.len() {
+            let literal = literal_end(c, i);
+            let end = literal.unwrap_or(i + 1);
+            if literal.is_some() && c[i] == b'/' {
+                lost = true;
+                if c[i + 1] == b'*' {
+                    kept.push(b' ');
+                }
+            } else if literal.is_none() && c[i] == b'\n' && lost {
+                lost = false;
+                while kept.last().is_some_and(|b| matches!(b, b' ' | b'\t')) {
+                    kept.pop();
+                }
+                if !kept.is_empty() && !kept.ends_with(b"\n") {
+                    kept.push(b'\n');
+                }
+            } else {
+                kept.extend_from_slice(&c[i..end]);
+            }
+            i = end;
+        }
+        String::from_utf8(kept).expect("a comment goes whole, so characters stay whole")
+    }
+
     fn off(found: &BTreeMap<String, Vec<String>>, baseline: &Value) -> Vec<String> {
         let counted = baseline.as_object().into_iter().flat_map(|row| row.keys());
         let keys: BTreeSet<&String> = found.keys().chain(counted).collect();
@@ -1083,9 +1110,7 @@ mod code_comments {
             .collect()
     }
 
-    #[test]
-    fn a_planted_comment_is_counted() {
-        let text = r#"// one
+    const COMMENTED: &str = r#"// one
 /// two
 fn a() {} // three
 //! four
@@ -1093,21 +1118,36 @@ fn a() {} // three
 six */
 fn b() {} // seven
 "#;
+
+    const CLEAN: &str = r##"#![allow(dead_code)]
+const A: &str = "http://x";
+const B: &str = r"//";
+const C: char = '/';
+#[test]
+"##;
+
+    #[test]
+    fn a_planted_comment_is_counted() {
         assert_eq!(
-            places("x.rs", text),
+            places("x.rs", COMMENTED),
             ["x.rs:1", "x.rs:2", "x.rs:3", "x.rs:4", "x.rs:5", "x.rs:7"]
         );
     }
 
     #[test]
     fn a_planted_string_char_or_attribute_is_no_comment() {
-        let text = r##"#![allow(dead_code)]
-const A: &str = "http://x";
-const B: &str = r"//";
-const C: char = '/';
-#[test]
-"##;
-        assert_eq!(places("x.rs", text), Vec::<String>::new());
+        assert_eq!(places("x.rs", CLEAN), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_planted_comment_is_stripped() {
+        assert_eq!(stripped(COMMENTED), "fn a() {}\nfn b() {}\n");
+        assert_eq!(stripped(CLEAN), CLEAN);
+        assert_eq!(stripped("let/* x */y = 1;\n"), "let y = 1;\n");
+        assert_eq!(
+            stripped("f(\"a  \nb\"); // c\n\n    // d\ng();\n"),
+            "f(\"a  \nb\");\n\ng();\n"
+        );
     }
 
     #[test]
@@ -1134,12 +1174,22 @@ const C: char = '/';
     #[test]
     fn each_crate_holds_its_baseline() {
         let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let strip = std::env::var("PRW_COMMENTS_STRIP").unwrap_or_default();
+        let strip: BTreeSet<&str> = strip.split(',').collect();
         for path in tracked() {
             let Some(key) = key_of(&path) else {
                 continue;
             };
-            let text = std::fs::read_to_string(root().join(&path))
-                .unwrap_or_else(|error| panic!("{path}: {error}"));
+            let file = root().join(&path);
+            let mut text =
+                std::fs::read_to_string(&file).unwrap_or_else(|error| panic!("{path}: {error}"));
+            if strip.contains(key.as_str()) {
+                let bare = stripped(&text);
+                if bare != text {
+                    std::fs::write(&file, &bare).unwrap_or_else(|error| panic!("{path}: {error}"));
+                    text = bare;
+                }
+            }
             found.entry(key).or_default().extend(places(&path, &text));
         }
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_comments.json");

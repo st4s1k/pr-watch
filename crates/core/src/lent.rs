@@ -1,11 +1,4 @@
-//! What a handed change lends the PR's sessions: a change that names `git rebase --onto <sha> <sha>` or `git
-//! cherry-pick <sha>` lets the sessions run that command, and its `--continue` and `--abort`, in the PR's worktree.
-//! The lending is one file, `<state dir>/lent.json` (`{PR: {"folder", "commands": [[word]]}}`), which the guard reads
-//! at each call, so a session started before the hand, or after it, holds the grant at once.
-//!
-//! Why: on 2026-10-19 PR Watch handed a rebase onto a new head, and the session was refused `git rebase --onto`: a
-//! hand added no grant. It read the hand as PR Watch's job and sat idle for an hour.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use crate::statedir::StateDir;
 use std::path::Path;
 use std::process::Command;
@@ -20,7 +13,6 @@ const CONTINUING: [[&str; 3]; 4] = [
     ["git", "cherry-pick", "--abort"],
 ];
 
-/// A commit id, short or full.
 fn is_sha(word: &str) -> bool {
     (7..=40).contains(&word.len())
         && word
@@ -28,8 +20,6 @@ fn is_sha(word: &str) -> bool {
             .all(|sign| sign.is_ascii_hexdigit() && !sign.is_uppercase())
 }
 
-/// The commands the change `what` asks for, as words: each rebase and cherry-pick it names, then `--continue` and
-/// `--abort` of each kind it names.
 pub fn wanted(what: &str) -> Vec<Vec<String>> {
     let words: Vec<&str> = what
         .split_whitespace()
@@ -70,7 +60,6 @@ pub fn wanted(what: &str) -> Vec<Vec<String>> {
     unique
 }
 
-/// The lending file of a state folder.
 pub struct Lent<'a> {
     state: &'a StateDir,
 }
@@ -88,7 +77,6 @@ impl<'a> Lent<'a> {
             .unwrap_or_default()
     }
 
-    /// Lends `commands` in `folder` to the sessions of the PR `key`, whatever it lent before; none takes the lending away.
     pub fn set(&self, key: &str, folder: &Path, commands: &[Vec<String>]) -> std::io::Result<()> {
         let mut lent = self.read();
         if commands.is_empty() {
@@ -102,8 +90,6 @@ impl<'a> Lent<'a> {
         std::fs::rename(part, self.state.join(FILE))
     }
 
-    /// True when `words` (a git command without its `-C folder`), run in `folder`, is lent: the words of a lent command, each
-    /// commit id matched by prefix (7 signs or more), a lent rebase with the folder's own branch as one more word at its end.
     pub fn allows(&self, folder: &Path, words: &[String]) -> bool {
         let Ok(folder) = folder.canonicalize() else {
             return false;
@@ -144,7 +130,6 @@ fn same(lent: &[&str], asked: &[String], folder: &Path) -> bool {
         })
 }
 
-/// The branch the folder has checked out ("" when none).
 fn branch(folder: &Path) -> String {
     Command::new("git")
         .arg("-C")

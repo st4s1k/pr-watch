@@ -1,6 +1,3 @@
-//! The fake tmux: writes its arguments as one JSON line at the end of `FAKE_TMUX_LOG`. The file `FAKE_TMUX_SESSIONS`
-//! is its one server: a line per session, `<name><TAB><what its screen shows>`; no file, no server. `list-sessions`
-//! prints the names, `capture-pane` the screen of the session `-t` names, `kill-server` takes the file away.
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::process::ExitCode;

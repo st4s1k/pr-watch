@@ -1,6 +1,3 @@
-//! Every path prw writes, with its owner and its lifetime. A file prw writes is named here first.
-
-/// One thing prw keeps in the state folder.
 pub struct Entry {
     pub path: &'static str,
     pub owner: &'static str,
@@ -155,8 +152,6 @@ pub const ENTRIES: [Entry; 29] = [
     },
 ];
 
-/// The skills only the sessions PR Watch starts load: not linked into `~/.claude/skills`, they reach those sessions
-/// through the plugin folder `session_skills`.
 pub const SESSION_ONLY: [&str; 5] = [
     "prw-pr-check",
     "prw-pr-conflict",
@@ -165,7 +160,6 @@ pub const SESSION_ONLY: [&str; 5] = [
     "prw-session-watch",
 ];
 
-/// The ticket of a unit key: `<KEY>` for `<KEY>@<repo>` (a part in another repo) and for `<KEY>` itself.
 pub fn ticket_of(unit: &str) -> &str {
     unit.split_once('@').map_or(unit, |(key, _)| key)
 }

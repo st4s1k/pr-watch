@@ -1,16 +1,10 @@
-//! Time that does not count toward a review's time limit: the Mac asleep, PR Watch paused. `prw serve` ticks this
-//! every few seconds and tells when a pause begins and ends; a tick that finds more wall time passed than the
-//! awake clock saw means the Mac slept. Kept in memory: a restart forgets the spans, which only lets a pass that
-//! was running through one run out sooner, as the limit always did.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::sync::Mutex;
 use std::time::Instant;
 
 use crate::clock;
 
-/// More wall seconds than awake seconds between two ticks by this much is a sleep, not a slow tick.
 const SLEEP_GAP: i64 = 30;
-/// Spans that ended this long ago are forgotten: no pass runs a day.
 const FORGET: i64 = clock::DAY;
 
 #[derive(Default)]
@@ -26,7 +20,6 @@ static SPANS: Mutex<Spans> = Mutex::new(Spans {
     done: Vec::new(),
 });
 
-/// One look at the clocks: a gap between the wall and the awake clock is a sleep that just ended.
 pub fn tick() {
     let (wall, awake) = (clock::now(), Instant::now());
     let Ok(mut spans) = SPANS.lock() else { return };
@@ -40,7 +33,6 @@ pub fn tick() {
     spans.done.retain(|(_, end)| wall - end < FORGET);
 }
 
-/// PR Watch pauses (`true`) or goes on (`false`) at `now`.
 pub fn paused(on: bool, now: i64) {
     let Ok(mut spans) = SPANS.lock() else { return };
     match (on, spans.paused_from) {
@@ -53,20 +45,16 @@ pub fn paused(on: bool, now: i64) {
     }
 }
 
-/// The seconds between `from` and `now` that do not count: asleep or paused.
 pub fn since(from: i64, now: i64) -> i64 {
     let Ok(spans) = SPANS.lock() else { return 0 };
     let open = spans.paused_from.map(|began| (began, now));
     covered(spans.done.iter().copied().chain(open), from, now)
 }
 
-/// The seconds between `from` and `now` that do count: awake and not paused. A limit that counts awake time ends a
-/// wait by this, not by the wall clock: a Mac that slept through a limit does not run out of time.
 pub fn awake(from: i64, now: i64) -> i64 {
     now - from - since(from, now)
 }
 
-/// The seconds of `from..now` that `spans` cover, each second once.
 fn covered(spans: impl Iterator<Item = (i64, i64)>, from: i64, now: i64) -> i64 {
     let mut inside: Vec<(i64, i64)> = spans
         .map(|(a, b)| (a.max(from), b.min(now)))

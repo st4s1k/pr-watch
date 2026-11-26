@@ -1,13 +1,3 @@
-//! The fake terminal program, in place of claude where a test needs a session's screen. It says `ready`, then reads
-//! lines: `size` answers `size <cols>x<rows>`, `quit` ends it, any other line is appended to the file in
-//! `FAKE_TTY_LOG` and answered `got: <line>`; `paint` draws one line of every color and style a screen has. With `FAKE_TTY_ARGS` set, it first appends one JSON line there with
-//! how it was started: its `args`, its folder as `cwd` and the `env` that matters to a session. Started as
-//! `claude -p <prompt> ...` (a one-off turn) it answers with the text of the file in `FAKE_CLAUDE_ANSWER` and ends.
-//! With `FAKE_TTY_END_WORD` set to prw's path, a hangup (its host closes it) makes it say its end word first, as
-//! claude's SessionEnd hook does: `prw event <its session> end`, then one line `said end` in `FAKE_TTY_LOG`.
-//! Started with a prompt after its `--settings <json>` pair, it first runs that settings' UserPromptSubmit hook for it,
-//! as Claude Code does for a first prompt, unless `FAKE_TTY_HELD` equals its `PR_WATCH_BACKGROUND` (a session): a dialog
-//! (the folder's trust) holds that start before any prompt is heard.
 use std::io::{BufRead, Write};
 
 const ENV: [&str; 5] = [
@@ -18,13 +8,10 @@ const ENV: [&str; 5] = [
     "PR_WATCH_BACKGROUND",
 ];
 
-/// One line for each kind of look: the 16 colors, a 256-color and an RGB one, and each style.
 const PAINT: &str = "\x1b[31mred\x1b[0m \x1b[92mbright-green\x1b[0m \x1b[44mblue-ground\x1b[0m \x1b[38;5;208morange256\x1b[0m \
 \x1b[38;2;1;2;3mrgb\x1b[0m \x1b[48;2;250;240;230mrgb-ground\x1b[0m\r\n\
 \x1b[1mbold\x1b[0m \x1b[2mdim\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4munder\x1b[0m \x1b[7minverse\x1b[0m \x1b[1;7;31mred-inverse\x1b[0m\r\n";
 
-/// Every start, whatever it is for, is one JSON line in `$HOME/claude-starts.jsonl`: its first word and the telemetry
-/// variables it got (`null` when unset).
 fn log_start(arguments: &[String]) {
     let Some(home) = std::env::var_os("HOME") else {
         return;
@@ -47,8 +34,6 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     log_start(&arguments);
     if arguments.starts_with(&["auth".to_string(), "status".to_string()]) {
-        // `claude auth status`: logged in unless FAKE_CLAUDE_LOGGED_OUT is set. Like the real one, it cannot run in a
-        // folder that no longer exists.
         if std::env::current_dir().is_err() {
             eprintln!("The current directory no longer exists");
             std::process::exit(1);
@@ -98,15 +83,12 @@ fn main() {
             }
         }
     }
-    // its terminal is gone: the end word is said before it ends
     if let Some(saying) = hangup {
         let _ = saying.join();
     }
 }
 
-/// The first prompt, when the arguments end with one after the `--settings <json>` pair: runs the hook of that settings'
-/// `UserPromptSubmit` (`"<prw>" event <id> prompt`) with `{"prompt": <word>}` on its stdin.
-#[allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+#[allow(clippy::disallowed_methods)]
 fn hear_first_prompt(arguments: &[String]) {
     let held = std::env::var("FAKE_TTY_HELD").ok();
     if held.is_some() && held == std::env::var("PR_WATCH_BACKGROUND").ok() {
@@ -139,7 +121,6 @@ fn hear_first_prompt(arguments: &[String]) {
     }
 }
 
-/// Appends `line` to the file in `FAKE_TTY_LOG`, if one is set.
 fn log_line(line: &str) {
     let Some(log) = std::env::var_os("FAKE_TTY_LOG") else {
         return;
@@ -153,9 +134,8 @@ fn log_line(line: &str) {
     }
 }
 
-/// With `FAKE_TTY_END_WORD` set: waits for the hangup in a thread of its own, says the end word, then ends.
 #[cfg(unix)]
-#[allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+#[allow(clippy::disallowed_methods)]
 fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
     use tokio::signal::unix::{signal, SignalKind};
     let prw = std::env::var_os("FAKE_TTY_END_WORD")?;
@@ -173,7 +153,6 @@ fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
         });
         let _ = std::process::Command::new(prw)
             .args(["event", &session, "end"])
-            // the hook gives its JSON on stdin; none here, and never the terminal
             .stdin(std::process::Stdio::null())
             .status();
         log_line("said end");

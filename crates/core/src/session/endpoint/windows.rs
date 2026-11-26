@@ -1,4 +1,3 @@
-//! A named pipe for your user only, with a marker file beside it so the sessions can be listed.
 use crate::statedir::StateDir;
 use std::ffi::c_void;
 use std::fs::{File as Stream, OpenOptions};
@@ -14,10 +13,8 @@ use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 
 use super::{Duplex, Endpoint};
 
-/// Full control for the pipe's owner and nobody else, no inheritance.
 const YOUR_USER_ONLY: &str = "D:P(A;;GA;;;OW)";
 
-/// Reaches the host of a session through its named pipe.
 pub struct Connector<'a> {
     state: &'a StateDir,
 }
@@ -27,7 +24,6 @@ impl<'a> Connector<'a> {
         Self { state }
     }
 
-    /// `\\.\pipe\pr-watch-<state folder>-<id>`: a pipe's name has no backslash after the prefix.
     fn pipe_name(&self, id: &str) -> String {
         let place: String = format!("{}-{id}", self.state.display())
             .chars()
@@ -76,11 +72,9 @@ impl Listener {
     }
 }
 
-/// One instance of the pipe, closed to other computers and to other users.
 fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
     let sddl: Vec<u16> = YOUR_USER_ONLY.encode_utf16().chain(Some(0)).collect();
     let mut descriptor: *mut c_void = null_mut();
-    // SAFETY: `sddl` is a NUL-ended string, `descriptor` receives a descriptor that lives as long as the process.
     let converted = unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
             sddl.as_ptr(),
@@ -97,7 +91,6 @@ fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         lpSecurityDescriptor: descriptor,
         bInheritHandle: 0,
     };
-    // SAFETY: `attributes` points at a valid descriptor and outlives the call.
     unsafe {
         ServerOptions::new()
             .first_pipe_instance(first)

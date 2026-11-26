@@ -1,4 +1,3 @@
-// Tables, facts, figures, and chart parts of `prw-ui` for the UI kit catalog.
 use super::choices::Choices;
 use crate::area::Area;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
@@ -24,7 +23,6 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     ]
 }
 
-/// UI kit entry for `TableParts`
 pub struct TablePartsEntry;
 
 impl Part for TablePartsEntry {
@@ -111,7 +109,6 @@ impl Part for TablePartsEntry {
     }
 }
 
-/// UI kit entry for `parts::facts`
 pub struct FactsPart;
 
 impl Part for FactsPart {
@@ -179,7 +176,6 @@ impl Part for FactsPart {
     }
 }
 
-/// UI kit entry for `parts::grid`, `parts::grid_least`, and `parts::row`
 pub struct FactsGridPart;
 
 impl Part for FactsGridPart {
@@ -230,7 +226,6 @@ impl Part for FactsGridPart {
     }
 }
 
-/// UI kit entry for `usage::figures`
 pub struct FiguresPart;
 
 impl Part for FiguresPart {
@@ -304,7 +299,6 @@ impl Part for FiguresPart {
     }
 }
 
-/// UI kit entry for `WeekChart`
 pub struct WeekChartPart;
 
 impl Part for WeekChartPart {
@@ -397,7 +391,6 @@ impl Part for WeekChartPart {
     }
 }
 
-/// UI kit entry for `usage::legend`
 pub struct LegendPart;
 
 impl Part for LegendPart {
@@ -450,7 +443,6 @@ impl Part for LegendPart {
     }
 }
 
-/// UI kit entry for `usage::swatch`
 pub struct SwatchMarkPart;
 
 impl Part for SwatchMarkPart {
@@ -505,7 +497,6 @@ impl Part for SwatchMarkPart {
     }
 }
 
-/// UI kit entry for `Area::under`
 pub struct AreaUnderPart;
 
 impl Part for AreaUnderPart {

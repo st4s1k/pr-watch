@@ -1,15 +1,9 @@
-//! The words of `prw read`, typed: what a chat reads (`Read`) and the reference repos, `prw read refs` (`Refs`).
-//! Each is parsed once, by `Action::parse`. A `read refs` in a shape it does not take parses into its usage line
-//! (`Parsed`). A `read` in a wrong shape parses into none: its line names only the reads of the calling session's
-//! kind, so its owner writes it.
 use super::Parsed;
 use crate::wire::{usage, Args};
 
-/// One read of a chat. A repo and a PR stay as they were said: the settings name the repo.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Read<'a> {
     List,
-    /// An address of the page, such as `/api/cards`.
     Address(&'a str),
     Pr {
         repo: &'a str,
@@ -31,16 +25,13 @@ pub enum Read<'a> {
         n: &'a str,
         path: &'a str,
     },
-    /// `pr <repo> <n> grep <pattern>`: a search in the code at the PR's head.
     PrGrep {
         repo: &'a str,
         n: &'a str,
         pattern: &'a str,
     },
-    /// `prs [all|<repo>]`.
     Prs(Option<&'a str>),
     Ticket(&'a str),
-    /// `board [open|<words>]`.
     Board(&'a [&'a str]),
     Log {
         repo: &'a str,
@@ -54,7 +45,6 @@ pub enum Read<'a> {
         repo: &'a str,
         path: &'a str,
     },
-    /// `job <repo> <job-id> <file>`: a CI job's log saved to a file.
     Job {
         repo: &'a str,
         id: &'a str,
@@ -67,7 +57,6 @@ pub enum Read<'a> {
     Card(&'a str),
 }
 
-/// The words after `read`: none for a shape no read takes.
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
     Some(match rest {
         ["list"] => Read::List,
@@ -102,7 +91,6 @@ pub(super) fn session<'a>(rest: &'a [&'a str], args: &Args) -> Option<Read<'a>> 
     Some(Read::Session { id, last })
 }
 
-/// One read of the reference repos.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refs<'a> {
     Sync,
@@ -115,15 +103,12 @@ pub enum Refs<'a> {
         repo: &'a str,
         path: &'a str,
     },
-    /// `grep [<option>...] <pattern> [<repo>] [-- <path>...]`: the options are git's, so its owner reads them.
     Grep(&'a [&'a str]),
-    /// `diff <repo> <from> [-- <path>...]`.
     Diff {
         repo: &'a str,
         from: &'a str,
         paths: &'a [&'a str],
     },
-    /// `permalink <repo> <path> [<line>|<from>-<to>]`.
     Permalink {
         repo: &'a str,
         path: &'a str,
@@ -131,10 +116,8 @@ pub enum Refs<'a> {
     },
 }
 
-/// The refs forms in full, for the usage a session of another kind gets for `prw read`.
 pub const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
 
-/// grep options whose value may be the next word (`-A 3`); `-e` takes the pattern the same way.
 const GREP_VALUED: [&str; 8] = [
     "-A",
     "-B",
@@ -146,21 +129,14 @@ const GREP_VALUED: [&str; 8] = [
     "--max-count",
 ];
 
-/// The words of `refs grep [<option>...] <pattern> [<repo>] [-- <path>...]`, split by the one parser both the read
-/// and the guard use.
 pub struct GrepWords<'a> {
-    /// The options, each with its value.
     pub options: Vec<&'a str>,
-    /// `-e <pattern>` pairs, or the one bare pattern as `-e <pattern>`; empty when there is none.
     pub patterns: Vec<&'a str>,
-    /// What is left after the options and the pattern: the repos.
     pub repos: Vec<&'a str>,
-    /// The words after `--`.
     pub paths: Vec<&'a str>,
 }
 
 impl<'a> GrepWords<'a> {
-    /// Splits the words after `grep`.
     pub fn of(said: &[&'a str]) -> Self {
         let (mut args, paths) = match said.iter().position(|a| *a == "--") {
             Some(at) => (said[..at].to_vec(), said[at + 1..].to_vec()),
@@ -192,7 +168,6 @@ impl<'a> GrepWords<'a> {
     }
 }
 
-/// The words after `read refs`.
 pub(super) fn refs<'a>(rest: &'a [&'a str]) -> Parsed<Refs<'a>> {
     Ok(match rest {
         ["sync"] => Refs::Sync,

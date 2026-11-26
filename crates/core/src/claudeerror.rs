@@ -1,7 +1,5 @@
-//! What reading or writing Claude Code's settings file could not do.
 use std::path::PathBuf;
 
-/// What reading or writing Claude Code's settings file could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum ClaudeError {
     #[error("{} is not a settings object", .0.display())]

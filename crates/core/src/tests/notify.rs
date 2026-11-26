@@ -24,9 +24,7 @@ fn only_the_app_this_copy_is_in_posts_a_notification_never_one_found_by_a_fixed_
         dir: root.clone(),
         app,
     };
-    // a git checkout (a test, a build) has no app: nothing is posted, and no program is started
     assert_eq!(program(&here(None)), None);
-    // an app whose program is not there
     assert_eq!(program(&here(Some(app.clone()))), None);
     std::fs::write(app.join("Contents/MacOS/PR Watch"), "").unwrap();
     assert_eq!(

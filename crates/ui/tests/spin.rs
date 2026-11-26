@@ -1,11 +1,9 @@
-// The spinner: asks for a new frame every 33 ms while in view, none when scrolled away.
 use egui::{Color32, ScrollArea, Ui};
 use egui_kittest::Harness;
 use prw_ui::spin::Spin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// The soonest frame asked for over a few steps of a harness drawing `add`
 fn soonest(add: impl FnMut(&mut Ui) + 'static) -> Duration {
     let mut h = Harness::new_ui(add);
     let seen = Arc::new(Mutex::new(Duration::MAX));

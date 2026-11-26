@@ -1,4 +1,3 @@
-// The step bar: one part for each step in the colour of how far it got, and a label that counts the done ones.
 use egui::vec2;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -6,7 +5,7 @@ use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
 
 const ROOM: f32 = 200.0;
-const MARGIN: f32 = 8.0; // the root ui's margin, as the grid test counts it
+const MARGIN: f32 = 8.0;
 
 fn bar_of(what: &'static str, segs: &'static [Seg]) -> Harness<'static> {
     let mut harness = Harness::builder()

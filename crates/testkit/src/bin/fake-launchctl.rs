@@ -1,6 +1,3 @@
-//! The fake launchctl: writes its arguments as one JSON line at the end of `FAKE_LAUNCHCTL_LOG`. `bootout` ends well
-//! while the file `FAKE_LAUNCHCTL_LOADED` names exists (it takes the file away: the job is not loaded any more), else
-//! says the job is not there and exits 3, as launchd does. Every other word ends well and does nothing.
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::process::ExitCode;

@@ -1,6 +1,4 @@
-//! What a session's program needs from the outside, made for it at each start: where claude is, a Docker config of its
-//! own with the current context's host, and the folder trusted so no dialog waits.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,14 +10,12 @@ use crate::computer::Computer;
 use crate::programs;
 use crate::statedir::StateDir;
 
-/// Where claude lives when it is not on PATH (under your home folder, and Homebrew's place).
 const PLACES: [&str; 3] = [
     ".local/bin/claude",
     ".claude/local/claude",
     ".npm-global/bin/claude",
 ];
 
-/// Variables that mark a process as run by a Claude Code session: never passed on to a new one.
 pub const MARKS: [&str; 14] = [
     "CLAUDECODE",
     "CLAUDE_PID",
@@ -37,8 +33,6 @@ pub const MARKS: [&str; 14] = [
     "TMUX_PANE",
 ];
 
-/// What keeps Claude Code from sending usage data, error reports or survey answers. Every `claude` PR Watch starts gets
-/// these; no setting turns them off.
 pub const QUIET: [(&str, &str); 6] = [
     ("DISABLE_TELEMETRY", "1"),
     ("DISABLE_ERROR_REPORTING", "1"),
@@ -48,12 +42,10 @@ pub const QUIET: [(&str, &str); 6] = [
     ("DO_NOT_TRACK", "1"),
 ];
 
-/// `command` with the `QUIET` variables set.
 pub fn quiet(command: &mut Command) -> &mut Command {
     command.envs(QUIET)
 }
 
-/// A new Claude Code session id: a random UUID (version 4).
 pub fn new_claude_id() -> Result<String, EnvError> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;
@@ -70,7 +62,6 @@ pub fn new_claude_id() -> Result<String, EnvError> {
     ))
 }
 
-/// The claude program: PATH first, then the places the installers use (`PRW_PLACES` replaces them, for tests).
 pub fn claude() -> Result<PathBuf, EnvError> {
     which::which("claude")
         .ok()
@@ -87,7 +78,6 @@ pub fn claude() -> Result<PathBuf, EnvError> {
         .ok_or(EnvError::NoClaude)
 }
 
-/// A session's Docker settings, made in one state folder.
 pub struct DockerEnv<'a> {
     state: &'a StateDir,
 }
@@ -97,9 +87,6 @@ impl<'a> DockerEnv<'a> {
         Self { state }
     }
 
-    /// A session's own Docker config, made from yours: `DOCKER_CONFIG` for it, and `DOCKER_HOST` from your current
-    /// context (the config has none, so a pull never asks the desktop app for its data). Nothing when you have no Docker
-    /// folder; your own `DOCKER_HOST` stays yours.
     pub fn vars(&self) -> Vec<(String, String)> {
         let source = std::env::var_os("DOCKER_CONFIG")
             .map(PathBuf::from)
@@ -130,8 +117,6 @@ impl<'a> DockerEnv<'a> {
     }
 }
 
-/// The sessions' config.json from yours: no credsStore and no currentContext; on macOS, with saved logins, the
-/// keychain's helper instead of the desktop app's; the plugins (compose, buildx) of your folder still found.
 fn config_for(yours: &Value, source: &Path) -> Value {
     let mut config: Map<String, Value> = yours.as_object().cloned().unwrap_or_default();
     config.remove("credsStore");
@@ -166,8 +151,6 @@ fn config_for(yours: &Value, source: &Path) -> Value {
     Value::Object(config)
 }
 
-/// The Docker host of your current context (`DOCKER_CONTEXT`, else the config's `currentContext`); none for the
-/// default one or one docker cannot read.
 fn endpoint(yours: &Value) -> Option<String> {
     let name = std::env::var("DOCKER_CONTEXT")
         .ok()
@@ -187,8 +170,6 @@ fn endpoint(yours: &Value) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|host| !host.is_empty())
 }
 
-/// Marks `folder` as trusted in Claude Code's `~/.claude.json`, so its dialog never waits in a hidden terminal. Its
-/// real path is marked too (Claude Code keys by the folder it sees).
 pub fn trust(folder: &Path) -> Result<(), EnvError> {
     let home = Computer::user_dir().ok_or(EnvError::NoUserHome)?;
     let file = home.join(".claude.json");

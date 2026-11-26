@@ -4,19 +4,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
-/// One request the fake Jira got.
 #[derive(Clone, Debug)]
 pub struct Seen {
     pub method: String,
-    /// The path with its query, as sent.
     pub path: String,
     pub body: String,
-    /// The headers as sent, one `name: value` per line.
     pub headers: String,
 }
 
 impl Seen {
-    /// The value of one header (name in any case), if the request had it.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.lines().find_map(|line| {
             let (key, value) = line.split_once(':')?;
@@ -25,11 +21,6 @@ impl Seen {
     }
 }
 
-/// A fake Jira: an HTTP server on a free local port answering each `METHOD /path` with its canned body (404 for any
-/// other), and keeping every request with its body. A route listed again is the next answer for it (the last one
-/// repeats), so a status can change after a move. A route that ends ` ~words` answers only the requests whose body
-/// holds those words (one search among several). A body of "" answers 204; one that starts with a status code and a
-/// space (`401 {...}`) answers with that status. Stopped when dropped.
 pub struct FakeJira {
     pub url: String,
     seen: Arc<Mutex<Vec<Seen>>>,
@@ -66,12 +57,10 @@ impl FakeJira {
         }
     }
 
-    /// Every request so far, in order.
     pub fn seen(&self) -> Vec<Seen> {
         self.seen.lock().expect("seen").clone()
     }
 
-    /// The writes so far: every request that is not a GET (a search is a POST that only reads).
     pub fn writes(&self) -> Vec<Seen> {
         self.seen()
             .into_iter()
@@ -119,7 +108,6 @@ fn read_request(stream: &mut TcpStream) -> Option<Seen> {
     })
 }
 
-/// A canned body with the status it starts with (`401 {...}`), else 200.
 fn with_status(body: &str) -> (String, &str) {
     match body.split_once(' ') {
         Some((code, rest)) if code.len() == 3 && code.bytes().all(|b| b.is_ascii_digit()) => {
@@ -129,8 +117,6 @@ fn with_status(body: &str) -> (String, &str) {
     }
 }
 
-/// The route that answers `request`: one that names words of its body (`METHOD /path ~words`), else its path with
-/// its query, else its bare path.
 fn route_of(routes: &[(String, String)], request: &Seen) -> String {
     let exact = format!("{} {}", request.method, request.path);
     let bare = format!(

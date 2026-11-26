@@ -1,7 +1,4 @@
-//! Starts every program the tests start once, before the first test: the system checks a new program at its first
-//! start (macOS: up to 40 s on a loaded Mac), and that wait must not fall inside a test's time limit. It starts each
-//! program of its own folder with `--version` in an empty HOME, and ends it at once: the start is the check.
-#![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+#![allow(clippy::disallowed_methods)]
 
 use std::env;
 use std::fs;
@@ -24,7 +21,6 @@ fn main() {
         if !is_program || !WARM.iter().any(|start| name.starts_with(start)) {
             continue;
         }
-        // spawn returns once the system let the program start: that is the wait this program pays
         if let Ok(mut child) = Command::new(entry.path())
             .arg("--version")
             .env_clear()

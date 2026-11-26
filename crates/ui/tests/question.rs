@@ -1,5 +1,3 @@
-// The question: the red button answers yes, Cancel, Escape and a click outside answer no, and Cancel holds the focus in
-// the question's first frame only. Both the window and the devboard ask through it.
 use egui::{vec2, Context, FontDefinitions, FontFamily, Key};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

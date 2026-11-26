@@ -1,6 +1,3 @@
-//! The host: one process per session. It runs the command in a hidden terminal (portable-pty), keeps the terminal's
-//! screen (vt100) and answers on the session's socket: attach and detach, keys, the window's size, a message, the
-//! screen, and what the session is. It ends with the command.
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::process::ExitCode;
@@ -23,7 +20,6 @@ use crate::{clock, log};
 
 const START_SIZE: (u16, u16) = (80, 24);
 
-/// What the session was started for; shown by `prw sessions`.
 #[derive(Clone)]
 struct Meta {
     id: String,
@@ -34,7 +30,6 @@ struct Meta {
     command: Vec<String>,
 }
 
-/// The terminal, its screen and the windows that watch it.
 struct Terminal {
     master: Box<dyn MasterPty + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
@@ -57,7 +52,6 @@ fn nonzero(n: u16) -> NonZeroU16 {
 }
 
 impl Terminal {
-    /// Sizes the terminal to `cols` x `rows` and gives the size it had.
     fn resize(&mut self, cols: u16, rows: u16) -> (u16, u16) {
         let (was_rows, was_cols) = self.screen.screen().size();
         let size = PtySize {
@@ -81,7 +75,6 @@ impl Terminal {
             .retain(|(_, to)| to.send(Frame::new(frame.kind, frame.body.clone())).is_ok());
     }
 
-    /// The screen as lines, without the empty rows below the last one that has text.
     fn lines(&self) -> Vec<String> {
         let (rows, cols) = self.screen.screen().size();
         let mut lines: Vec<String> = self
@@ -98,7 +91,6 @@ impl Terminal {
     }
 }
 
-/// `pr-watch-session <id> [--state-dir <dir>] [--job ..] [--ticket ..] [--pr ..] -- <command>`
 pub fn run(raw: &[String]) -> ExitCode {
     let (head, command) = split_command(raw);
     let parsed = Args::parse(head).and_then(|args| {
@@ -140,7 +132,6 @@ pub fn run(raw: &[String]) -> ExitCode {
     }
 }
 
-/// The host of one session, run for one state folder.
 struct Host<'a> {
     state: &'a StateDir,
 }
@@ -230,7 +221,6 @@ impl<'a> Host<'a> {
     }
 }
 
-/// One connection: the hello, then requests until it closes; an attach keeps it for the live output.
 async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
     if !matches!(
         Frame::read_async(&mut conn).await,
@@ -302,7 +292,6 @@ fn screen(terminal: &Shared) -> serde_json::Value {
     })
 }
 
-/// A message typed in as a line: pasted when the program asks for pastes, then Enter.
 async fn message(terminal: &Shared, text: &[u8]) {
     {
         let mut terminal = lock(terminal);
@@ -316,7 +305,6 @@ async fn message(terminal: &Shared, text: &[u8]) {
     lock(terminal).type_in(b"\r");
 }
 
-/// A window attaches: it gets the screen copy, then the live output, and its keys and sizes reach the terminal.
 async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) {
     let (mut from, mut to) = split(conn);
     let (live, mut frames) = unbounded_channel::<Frame>();

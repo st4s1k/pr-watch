@@ -1,6 +1,3 @@
-//! The kinds of session. One closed set, so a kind is never compared as text: the word is only what a row stores and
-//! what a person reads.
-
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -13,9 +10,7 @@ pub enum Kind {
     Plan,
     Build,
     Chat,
-    /// PR Watch's judge of one stuck session: it reads its watch log and asks for one move (`prw watch`).
     Watch,
-    /// A session of yours on a PR or a ticket: no job of PR Watch's, no guard.
     Mine,
 }
 
@@ -32,7 +27,6 @@ impl Kind {
         Kind::Mine,
     ];
 
-    /// The word a row stores and a person reads.
     pub fn word(self) -> &'static str {
         match self {
             Kind::Review => "review",
@@ -47,12 +41,10 @@ impl Kind {
         }
     }
 
-    /// None for a word that is no kind: the caller reports it (`prw-errors`).
     pub fn parse(word: &str) -> Option<Kind> {
         Kind::ALL.into_iter().find(|kind| kind.word() == word)
     }
 
-    /// Plan and build work on a ticket: they write its folder and read the skills the first prompt names.
     pub fn on_ticket(self) -> bool {
         matches!(self, Kind::Plan | Kind::Build)
     }
@@ -64,14 +56,12 @@ impl std::fmt::Display for Kind {
     }
 }
 
-/// A kind goes to a page as its word too.
 impl serde::Serialize for Kind {
     fn serialize<S: serde::Serializer>(&self, out: S) -> Result<S::Ok, S::Error> {
         out.serialize_str(self.word())
     }
 }
 
-/// A kind is stored as its word.
 impl ToSql for Kind {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
         self.word().to_sql()

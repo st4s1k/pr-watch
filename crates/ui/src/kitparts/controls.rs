@@ -1,4 +1,3 @@
-// Interactive menus, folds, switches, and checkboxes of `prw-ui` for the UI kit catalog.
 use super::choices::Choices;
 use crate::controls::{self, Barred};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
@@ -17,7 +16,6 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     ]
 }
 
-/// UI kit entry for `controls::dropdown_with`
 pub struct DropdownPart;
 
 impl Part for DropdownPart {
@@ -88,7 +86,6 @@ impl Part for DropdownPart {
     }
 }
 
-/// UI kit entry for `widgets::fold_header`
 pub struct FoldHeaderPart;
 
 impl Part for FoldHeaderPart {
@@ -155,7 +152,6 @@ impl Part for FoldHeaderPart {
     }
 }
 
-/// UI kit entry for `widgets::caret`
 pub struct CaretPart;
 
 impl Part for CaretPart {
@@ -202,7 +198,6 @@ impl Part for CaretPart {
     }
 }
 
-/// UI kit entry for `widgets::switch`
 pub struct SwitchPart;
 
 impl Part for SwitchPart {
@@ -249,7 +244,6 @@ impl Part for SwitchPart {
     }
 }
 
-/// UI kit entry for `controls::switch`
 pub struct BoardSwitchPart;
 
 impl Part for BoardSwitchPart {
@@ -294,7 +288,6 @@ impl Part for BoardSwitchPart {
     }
 }
 
-/// UI kit entry for `controls::checkbox`
 pub struct CheckboxPart;
 
 impl Part for CheckboxPart {

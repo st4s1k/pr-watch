@@ -1,9 +1,6 @@
-//! The words of the door, `prw state move | list | moves | forget`, typed. Each is parsed once, by `Action::parse`.
-//! A call in a shape no word of the door takes parses into its usage line (`Parsed`).
 use super::Parsed;
 use crate::wire::usage;
 
-/// A word of the door, for any table.
 #[derive(Debug, PartialEq, Eq)]
 pub enum State<'a> {
     Move {
@@ -11,7 +8,6 @@ pub enum State<'a> {
         key: &'a str,
         event: &'a str,
     },
-    /// `list [<table>]`: every table's states, or one table's.
     List(Option<&'a str>),
     Moves,
     Forget {
@@ -21,11 +17,9 @@ pub enum State<'a> {
 }
 
 impl State<'_> {
-    /// How `move` is written: its owner says it too, for a move with no `--by`.
     pub const MOVE: &'static str = "usage: prw state move <table> <key> <event> --by <you|app|check|session:id> [--version <n>] [--why <text>]";
 }
 
-/// The words after `state`, when the first is none of the flow's.
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<State<'a>> {
     match rest {
         ["move", tbl, key, event] => Ok(State::Move { tbl, key, event }),

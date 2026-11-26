@@ -11,8 +11,6 @@ use serde_json::Value;
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
-/// The variables that switch Claude Code's telemetry off. A sandbox removes them from the real environment, so a test
-/// sees only what PR Watch itself sets.
 pub const QUIET_NAMES: [&str; 6] = [
     "DISABLE_TELEMETRY",
     "DISABLE_ERROR_REPORTING",
@@ -22,7 +20,6 @@ pub const QUIET_NAMES: [&str; 6] = [
     "DO_NOT_TRACK",
 ];
 
-/// What one run of a program said.
 pub struct Run {
     pub code: i32,
     pub out: String,
@@ -30,29 +27,24 @@ pub struct Run {
 }
 
 impl Run {
-    /// The answer as JSON; a test fails when it is not.
     pub fn json(&self) -> Value {
         serde_json::from_str(&self.out)
             .unwrap_or_else(|why| panic!("not JSON ({why}): {}\nstderr: {}", self.out, self.err))
     }
 }
 
-/// A temp state folder with a config.json, a temp HOME and a bin folder with the fake gh as `gh`. Gone when dropped.
 pub struct Sandbox {
     root: PathBuf,
     prw: PathBuf,
 }
 
 impl Sandbox {
-    /// `prw` is the built program under test (`env!("CARGO_BIN_EXE_prw")`).
     pub fn new(prw: &str) -> Sandbox {
         let root = env::temp_dir().join(format!(
             "prw-sandbox-{}-{}",
             std::process::id(),
             COUNT.fetch_add(1, Ordering::SeqCst)
         ));
-        // nextest runs each test in its own process, and a process id comes round again: a folder an earlier process
-        // left (killed before its drop) is not this test's world
         let _ = fs::remove_dir_all(&root);
         let sandbox = Sandbox {
             root,
@@ -63,19 +55,15 @@ impl Sandbox {
         }
         fs::write(sandbox.state().join("config.json"), "{}\n").expect("config.json");
         put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
-        // the real claude is never found: a fake first on PATH, and no other place to look in
         sandbox.install("fake-tty", "claude");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
     }
 
-    /// A sandbox whose `prw` stands alone in a folder of its own, with no `pr-watch-session` beside it: a session
-    /// cannot start. The folder is inside the sandbox and goes with it.
     pub fn alone(prw: &str) -> Sandbox {
         let mut sandbox = Sandbox::new(prw);
         let folder = sandbox.root.join("alone");
         fs::create_dir_all(&folder).expect("the alone folder");
-        // the fakes stay beside it, the host does not
         let built = Path::new(prw).parent().expect("prw has a folder");
         for one in fs::read_dir(built).expect("the built folder").flatten() {
             let name = one.file_name();
@@ -91,10 +79,6 @@ impl Sandbox {
         sandbox
     }
 
-    /// Replace the sandbox's config.json. Its repos count as looked at before (a first look starts no review; the
-    /// tests of that one call `first_look`) and as swept for the old guard's holds (`unswept`). A PR of yours gets no
-    /// private review by itself (`auto_review.mine.on` false) unless the config says otherwise: a test of anything
-    /// else does not see a review start under it.
     pub fn config(&self, json: &str) {
         let json = match serde_json::from_str::<Value>(json) {
             Ok(mut config) if config.is_object() && !config["auto_review"].is_boolean() => {
@@ -119,17 +103,14 @@ impl Sandbox {
         fs::write(self.state().join("tidied-repos.json"), &repos).expect("tidied-repos.json");
     }
 
-    /// Forget which repos the first check swept for the old Stale-main guard's holds: the next check does it.
     pub fn unswept(&self) {
         let _ = fs::remove_file(self.state().join("tidied-repos.json"));
     }
 
-    /// Forget which repos were looked at: the next check is every repo's first.
     pub fn first_look(&self) {
         let _ = fs::remove_file(self.state().join("looked-repos.json"));
     }
 
-    /// Save a Jira login the way `prw jira login` does, in the sandbox's HOME.
     pub fn jira_login(&self) {
         let folder = self.home().join(".config").join("jira");
         fs::create_dir_all(&folder).expect("the jira folder");
@@ -160,7 +141,6 @@ impl Sandbox {
         self.root.join("gh-calls.log")
     }
 
-    /// Replace the fake gh's world file: `{"answers": [{"args": ["pr", "list"], "stdout": "...", "code": 0}]}`.
     pub fn world(&self, json: &str) {
         fs::write(self.world_file(), json).expect("the world file");
     }
@@ -169,7 +149,6 @@ impl Sandbox {
         self.root.join("open-calls.log")
     }
 
-    /// Every call to the system's opener, as `{"what": "open" | "reveal", "path": ...}`.
     pub fn open_calls(&self) -> Vec<Value> {
         fs::read_to_string(self.open_log())
             .unwrap_or_default()
@@ -182,7 +161,6 @@ impl Sandbox {
         self.root.join("installer-calls.log")
     }
 
-    /// Every call the fake installer got, as its arguments.
     pub fn installer_calls(&self) -> Vec<Vec<String>> {
         fs::read_to_string(self.installer_log())
             .unwrap_or_default()
@@ -191,14 +169,12 @@ impl Sandbox {
             .collect()
     }
 
-    /// The bytes of the last `--body-file` the fake gh was given, as they were; none when it got no such file.
     pub fn gh_body_file(&self) -> Option<Vec<u8>> {
         let mut path = self.gh_log().into_os_string();
         path.push(".body");
         fs::read(path).ok()
     }
 
-    /// Every call the fake gh got, as its arguments.
     pub fn gh_calls(&self) -> Vec<Vec<String>> {
         fs::read_to_string(self.gh_log())
             .unwrap_or_default()
@@ -207,25 +183,18 @@ impl Sandbox {
             .collect()
     }
 
-    /// The fake `fake` (a testkit program) as `name` on the sandbox's PATH: `claude` is the fake tty, `docker` the
-    /// fake docker.
     pub fn install(&self, fake: &str, name: &str) {
         put(&self.fake(fake), &self.bin().join(exe(name)));
     }
 
-    /// Takes `name` off the sandbox's PATH again (the world of a machine that has no `claude`).
     pub fn remove(&self, name: &str) {
         let _ = fs::remove_file(self.bin().join(exe(name)));
     }
 
-    /// The sandbox's folder: its HOME, state, bin and the files of the fakes are inside.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// The command for `program` with the sandbox's environment and nothing of the real one that matters. It runs in
-    /// the sandbox's folder: a session host outlives its `prw host` (its parent is then launchd), and the dev
-    /// watchdog kills such orphans whose folder is under the work folders, as the test's crate folder is.
     pub fn command(&self, program: &Path) -> Command {
         let mut command = Command::new(program);
         let path = env::join_paths(
@@ -248,7 +217,6 @@ impl Sandbox {
             .env("PRW_PLACES", self.root.join("nowhere"))
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
-            // git reads local folders only (a temp remote by `url.insteadOf`): no clone or fetch reaches a real host
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
@@ -262,14 +230,12 @@ impl Sandbox {
         self.run(self.prw_command(args))
     }
 
-    /// `prw` with the clock fixed at `now` (`PRW_NOW`: a day, or a day and a time).
     pub fn prw_at(&self, now: &str, args: &[&str]) -> Run {
         let mut command = self.prw_command(args);
         command.env("PRW_NOW", now);
         self.run(command)
     }
 
-    /// `prw` with `input` on its standard input and `env` set.
     pub fn prw_with(&self, env: &[(&str, &str)], input: &str, args: &[&str]) -> Run {
         let mut command = self.prw_command(args);
         command.envs(env.iter().copied());
@@ -293,14 +259,12 @@ impl Sandbox {
         }
     }
 
-    /// The fake gh, called as a program finds it on PATH.
     pub fn gh(&self, args: &[&str]) -> Run {
         let mut command = self.command(&self.bin().join(exe("gh")));
         command.args(args);
         self.run(command)
     }
 
-    /// The fake claude playing `script`: one line each, `prw <words>`, or `hook <words> -- <stdin>`.
     pub fn claude(&self, script: &str) -> Run {
         let file = self.root.join("claude-script.txt");
         fs::write(&file, script).expect("a script");
@@ -324,7 +288,6 @@ impl Sandbox {
         }
     }
 
-    /// A fake's file next to prw, built first by a plain `cargo test` (nextest's setup script builds it once).
     pub fn fake(&self, name: &str) -> PathBuf {
         let target = self.prw.parent().expect("prw has a folder");
         BUILT.call_once(|| {
@@ -345,8 +308,6 @@ impl Drop for Sandbox {
 }
 
 impl Sandbox {
-    /// Ends every session host the test left (a pass, a failed assert or a panic): `prw sessions --json` lists them,
-    /// the host's own pid and its process group are killed, so no `pr-watch-session` or program in it outlives the test.
     fn end_sessions(&self) {
         if !self.prw.exists() || !self.state().exists() {
             return;
@@ -363,7 +324,6 @@ impl Sandbox {
     }
 }
 
-/// Kills a host and, on unix, the process group it leads (its program and their children).
 pub(crate) fn kill_group(pid: u64) {
     #[cfg(unix)]
     let _ = Command::new("kill")
@@ -382,10 +342,6 @@ fn exe(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
 
-/// Builds the fakes with cargo, unless nextest runs the test: its setup script has built them once before any test
-/// starts. A `cargo build` in every test process links each fake over again (a new file for the system to check, and a
-/// moment with no file at all): tests then saw "a fake in bin: No such file", a host killed with SIGKILL, and queued on
-/// cargo's build lock for a minute (cargo-78a2fd9, cargo-7b94cfd, cargo-fce3aa9). Returns whether cargo ran.
 pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: bool) -> bool {
     if under_nextest {
         return false;
@@ -415,11 +371,6 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
     true
 }
 
-/// A fake program in a sandbox: a symlink to the built one. cargo makes the built file new at every run, and the
-/// system checks a new file at its first run (macOS: up to 40 s on a loaded Mac, past the 30 s the program under test
-/// gives a call). macOS sometimes kills a program started through a hard link of a file it has not checked yet (cargo
-/// issues 7821 and 10060), and a copy is a new file that it checks again. Where there is no symlink: a hard link,
-/// else a copy.
 fn put(fake: &Path, to: &Path) {
     let _ = fs::remove_file(to);
     #[cfg(unix)]
@@ -430,7 +381,6 @@ fn put(fake: &Path, to: &Path) {
     }
 }
 
-/// A bare git repo in `folder`, as a temp remote: its path is the remote's url.
 pub fn git_remote(folder: &Path) -> PathBuf {
     let remote = folder.join("remote.git");
     let status = Command::new("git")

@@ -1,6 +1,3 @@
-//! What talking to a session's host could not do.
-
-/// What talking to a session's host could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
     #[error("no session {0} is running")]

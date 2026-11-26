@@ -1,6 +1,3 @@
-//! One PR under two names: a row kept under a repo's old long name (`acme/orders#202`) folds into the row under its
-//! short name (`orders#202`). The old row ends and shows nowhere; a pass queued or kept for it goes; its marks (switches
-//! and items) go to the short row when that row has none; a short row that does not exist yet is made from it.
 use rusqlite::{params, Connection, Transaction};
 
 use crate::keep::items_like;
@@ -13,7 +10,6 @@ pub struct Fold<'t> {
 }
 
 impl Fold<'_> {
-    /// Fold the PR kept under `from` into `to`. Ok(false): nothing was kept under `from`.
     pub fn run(conn: &mut Connection, from: &str, to: &str) -> Result<bool, Failure> {
         let fold = Fold {
             tx: Store::write(conn).map_err(broken)?,
@@ -58,7 +54,6 @@ impl Fold<'_> {
         Ok(n > 0)
     }
 
-    /// The review pass of the old key, queued or kept, and every small note of it (its place in the queue among them).
     fn forget_pass(&self, key: &str) -> rusqlite::Result<()> {
         for table in ["moves", "pictures", "states"] {
             self.tx.execute(
@@ -73,7 +68,6 @@ impl Fold<'_> {
         Ok(())
     }
 
-    /// The marks of `from` go to `to` when `to` has none of that kind.
     fn copy_marks(&self, from: &str, to: &str) -> rusqlite::Result<()> {
         if !self.exists("switches WHERE key = ?1", to)? {
             self.tx.execute(
@@ -98,7 +92,6 @@ impl Fold<'_> {
         Ok(())
     }
 
-    /// `to` has no row: everything kept under `from` is now kept under `to`.
     fn rename(&self, from: &str, to: &str) -> rusqlite::Result<()> {
         for table in ["states", "moves", "pictures"] {
             self.tx.execute(

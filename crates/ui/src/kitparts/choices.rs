@@ -1,8 +1,6 @@
-// Shared option lists and parsers used by UI kit part fixtures.
 use crate::icons::Icon;
 use crate::theme::{board::Tone as BoardTone, Tone};
 
-/// Named choice tables and parsers for UI kit settings
 pub struct Choices;
 
 impl Choices {

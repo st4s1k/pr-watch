@@ -1,11 +1,8 @@
-// The palettes of the toolkit: every token is there, and there are no two of one name.
 use prw_ui::theme::{install_board, tokens, Palette, TermHue, DEVBOARD, SPRING_NIGHT, TERM_WASH};
 use std::collections::BTreeSet;
 
 fn check_palette(palette: &Palette) {
     let named = palette.named();
-    // Every field is a colour, so the struct's size says how many tokens it has: one named() line is missing or doubled
-    // when the two differ.
     let fields = std::mem::size_of::<Palette>() / std::mem::size_of::<egui::Color32>();
     assert_eq!(
         named.len(),
@@ -56,7 +53,6 @@ fn install_board_sets_the_devboard_palette() {
 #[test]
 fn a_terminal_screen_is_painted_in_the_palettes_own_colours() {
     let t = &SPRING_NIGHT;
-    // the 16 colors are the palette's: grey, red, green, amber, blue, two mixes, then the text, and the bright ones the same
     let ink = |n| t.term_ink(TermHue::Ansi(n));
     assert_eq!(
         [ink(0), ink(1), ink(2), ink(3), ink(4), ink(7)],
@@ -73,7 +69,6 @@ fn a_terminal_screen_is_painted_in_the_palettes_own_colours() {
             "colour {n} is a mix of two"
         );
     }
-    // the screen's own text is the palette's text, its own ground the panel, and a value of its own stays as it is
     assert_eq!(t.term_ink(TermHue::Text), t.text);
     assert_eq!(t.term_ink(TermHue::Ground), t.panel);
     assert_eq!(

@@ -1,19 +1,14 @@
-//! Now and stamps. `PRW_NOW` fixes the time for tests: `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD` (midnight).
-//! All stamps are UTC seconds since 1970; a day is a `YYYY-MM-DD` string.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};
 
 pub const DAY: i64 = 86_400;
 
-/// A "reviewing" lock with no update for this long is slow, then stuck (the old server's `LOCK_SLOW`, `LOCK_STUCK`).
 pub const LOCK_SLOW: i64 = 300;
 pub const LOCK_STUCK: i64 = 600;
-/// A card's age turns amber after this (the old server's `AGE_OLD`).
 pub const AGE_OLD: i64 = 3 * 3600;
 
-/// Seconds since 1970 now, or what `PRW_NOW` says.
 pub fn now() -> i64 {
     std::env::var("PRW_NOW")
         .ok()
@@ -25,8 +20,6 @@ pub fn now() -> i64 {
         })
 }
 
-/// Seconds the local zone is ahead of UTC at `secs` (the system's zone). `PRW_ZONE_OFFSET_MINUTES` fixes the zone for
-/// tests, the same on all three systems.
 pub fn local_offset(secs: i64) -> i64 {
     let fixed = std::env::var("PRW_ZONE_OFFSET_MINUTES")
         .ok()
@@ -42,31 +35,25 @@ pub fn local_offset(secs: i64) -> i64 {
     )
 }
 
-/// Minutes since midnight in local time at `secs`.
 pub fn local_minutes(secs: i64) -> u32 {
     let local = (secs + local_offset(secs)).rem_euclid(DAY);
     u32::try_from(local / 60).unwrap_or(0) % (24 * 60)
 }
 
-/// The local time of day at `secs`, as `09:05`.
 pub fn local_time(secs: i64) -> String {
     let minutes = local_minutes(secs);
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// The real time that `secs` of the clock's time take: `PRW_TIME_SCALE=120` makes a minute half a second, so a test
-/// of intervals needs no long sleep; `PRW_TIME_SCALE=0.001` slows it, so a loaded Mac never outruns a short window.
 pub fn real(secs: f64) -> Duration {
     Duration::from_secs_f64(secs / scale())
 }
 
-/// The moment a stretch of real time starts, for `elapsed` and a timer to read.
-#[allow(clippy::disallowed_methods)] // core owns the outside world
+#[allow(clippy::disallowed_methods)]
 pub fn begin() -> Instant {
     Instant::now()
 }
 
-/// The clock's seconds since `since` (real time times `PRW_TIME_SCALE`).
 pub fn elapsed(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * scale()
 }
@@ -79,7 +66,6 @@ fn scale() -> f64 {
         .unwrap_or(1.0)
 }
 
-/// `2026-10-31T09:30:00Z` for `secs`.
 pub fn stamp(secs: i64) -> String {
     let Civil { year, month, day } = Civil::of_days(secs.div_euclid(DAY));
     let rest = secs.rem_euclid(DAY);
@@ -91,20 +77,17 @@ pub fn stamp(secs: i64) -> String {
     )
 }
 
-/// Real milliseconds since 1970, never `PRW_NOW`: the check's steps are timed on the wall clock.
 pub fn wall_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(0))
 }
 
-/// `2026-10-31T09:30:00.123Z` for `ms`.
 pub fn stamp_ms(ms: i64) -> String {
     let whole = stamp(ms.div_euclid(1000));
     format!("{}.{:03}Z", &whole[..19], ms.rem_euclid(1000))
 }
 
-/// The milliseconds of a stamp `stamp_ms` wrote (or `stamp`: whole seconds).
 pub fn parse_ms(text: &str) -> Option<i64> {
     let (whole, fraction) = match text.len() {
         24 => (
@@ -116,12 +99,10 @@ pub fn parse_ms(text: &str) -> Option<i64> {
     Some(parse(&whole)? * 1000 + fraction)
 }
 
-/// `2026-10-31` for `secs`.
 pub fn day(secs: i64) -> String {
     stamp(secs)[..10].to_string()
 }
 
-/// The seconds of `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD`, None for any other text.
 pub fn parse(text: &str) -> Option<i64> {
     let number = |from: usize, to: usize| -> Option<i64> { text.get(from..to)?.parse().ok() };
     if text.len() != 10 && text.len() != 20 {
@@ -144,7 +125,6 @@ pub fn parse(text: &str) -> Option<i64> {
     Some(secs)
 }
 
-/// A date of the calendar: month 1 to 12, day 1 to 31.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Civil {
     pub year: i64,
@@ -153,7 +133,6 @@ pub struct Civil {
 }
 
 impl Civil {
-    /// The date of day number `days` since 1970 (Howard Hinnant's civil_from_days).
     pub fn of_days(days: i64) -> Civil {
         let z = days + 719_468;
         let era = z.div_euclid(146_097);
@@ -206,8 +185,6 @@ const WEEKDAYS_LONG: [&str; 7] = [
     "Sunday",
 ];
 
-/// A time in local time as `now` sees it: "14:41" today, "yesterday 14:41" ("tomorrow 08:00"), "Sat 14:41" within a
-/// week, then "26 Sept 14:41" (with the year when it is another).
 pub fn when(secs: i64, now: i64) -> String {
     let (moment, today) = (secs + local_offset(secs), now + local_offset(now));
     let (day, then) = (moment.div_euclid(DAY), today.div_euclid(DAY));
@@ -221,7 +198,6 @@ pub fn when(secs: i64, now: i64) -> String {
     }
 }
 
-/// The date of day number `day` as "26 Sept", with the year ("24 Dec 2025") when it is not the year of day `then`.
 fn dated(day: i64, then: i64) -> String {
     let Civil {
         year,
@@ -237,8 +213,6 @@ fn dated(day: i64, then: i64) -> String {
     format!("{number} {}{year}", MONTHS[month as usize - 1])
 }
 
-/// The heading of a day in local time as `now` sees it: "Today", "Yesterday", then the day in full, "Friday 25 Sept" (with
-/// the year when it is another): what a log's days stand under.
 pub fn day_name(secs: i64, now: i64) -> String {
     let (moment, today) = (secs + local_offset(secs), now + local_offset(now));
     let (day, then) = (moment.div_euclid(DAY), today.div_euclid(DAY));
@@ -253,7 +227,6 @@ pub fn day_name(secs: i64, now: i64) -> String {
     }
 }
 
-/// A time in local time, always with its weekday, day and month: "Thu 19 Nov 14:02".
 pub fn long(secs: i64) -> String {
     let moment = secs + local_offset(secs);
     let day = moment.div_euclid(DAY);
@@ -268,14 +241,11 @@ pub fn long(secs: i64) -> String {
     )
 }
 
-/// The time of day of a local moment, as `14:02`.
 fn clock_of(moment: i64) -> String {
     let rest = moment.rem_euclid(DAY);
     format!("{:02}:{:02}", rest / 3600, rest % 3600 / 60)
 }
 
-/// A span as every page says it: "42 s", "25 min", "3 h", "2 d", then whole weeks, never months. Rounded half up, never
-/// "60 min", "24 h" or "7 d": those are "1 h", "1 d", "1 w".
 pub fn span(secs: i64) -> String {
     let secs = secs.max(0);
     if secs < 60 {
@@ -290,7 +260,6 @@ pub fn span(secs: i64) -> String {
     format!("{} w", (secs as f64 / 604_800.0 + 0.5) as i64)
 }
 
-/// How long a session has worked, as a ticking line says it: "40 s", "2 min 59 s", "1 h 05 min".
 pub fn held(secs: i64) -> String {
     let secs = secs.max(0);
     let (minutes, hours) = (secs / 60, secs / 3600);

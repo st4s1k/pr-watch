@@ -3,7 +3,6 @@ use serde_json::json;
 use super::*;
 use crate::action::Word;
 
-/// The PR of a request that names none.
 fn none() -> PrKey {
     PrKey::new("", 0)
 }
@@ -12,7 +11,6 @@ fn orders() -> PrKey {
     PrKey::new("orders", 7)
 }
 
-/// The button a press of `word` is, with no field in the request.
 fn bare(word: ButtonWord) -> Button<'static> {
     match word {
         ButtonWord::Run => Button::Loop(LoopButton::Run),
@@ -138,7 +136,6 @@ fn a_press_parses_once_into_its_button_and_a_word_of_no_button_into_none() {
         Button::parse(&json!({"action": "conflict-solve", "repo": "orders", "pr": 7})),
         Some(Button::ConflictSolve(PrKey::new("orders", 7)))
     );
-    // a PR left out is carried as it was read: its owner says the line
     assert_eq!(
         Button::parse(&json!({"action": "conflict-solve"})),
         Some(Button::ConflictSolve(PrKey::new("", 0)))
@@ -151,7 +148,6 @@ fn a_press_parses_once_into_its_button_and_a_word_of_no_button_into_none() {
         Button::parse(&json!({"action": "end-rogue", "id": "prw-2"})),
         Some(Button::EndRogue("prw-2"))
     );
-    // Review now on your own PR is the same press
     assert_eq!(
         Button::parse(&json!({"action": "review-mine"})),
         Button::parse(&json!({"action": "review-now"}))
@@ -164,13 +160,11 @@ fn a_press_parses_once_into_its_button_and_a_word_of_no_button_into_none() {
         }))
     );
 
-    // a switch is the settings' own word
     assert_eq!(Button::parse(&json!({"action": "auto-fix-on"})), None);
     assert_eq!(Button::parse(&json!({"action": 7})), None);
     assert_eq!(Button::parse(&json!({})), None);
 }
 
-/// The press of `fields` on orders #7.
 fn on_orders(mut fields: Value) -> Value {
     fields["repo"] = json!("orders");
     fields["pr"] = json!(7);
@@ -181,7 +175,6 @@ fn fix(button: FixButton<'static>) -> Option<Button<'static>> {
     Some(Button::Fix(button))
 }
 
-/// The telling row's press of `fields` on orders #7, and the button it is when it asks `how`.
 fn tell(mut fields: Value) -> Value {
     fields["action"] = json!("thread-tell");
     on_orders(fields)
@@ -201,7 +194,6 @@ fn setting(button: SettingsButton<'static>) -> Option<Button<'static>> {
 
 #[test]
 fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
-    // Send names one id, a list of ids, or none: all the open work
     let send = on_orders(json!({"action": "thread-send", "id": "F1", "ids": ["F2", 3, "F4"]}));
     assert_eq!(
         Button::parse(&send),
@@ -210,7 +202,6 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
             ids: vec!["F1", "F2", "F4"]
         })
     );
-    // a switch is on only on a plain true
     for (said, on) in [
         (json!(true), true),
         (json!(false), false),
@@ -243,7 +234,6 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
             name: "fix-orders"
         })))
     );
-    // a session left out is empty: the owner asks which
     assert_eq!(
         Button::parse(&tell(json!({"do": "again"}))),
         told(Tell::Session(Ok(Told::Again {
@@ -251,7 +241,6 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
             name: ""
         })))
     );
-    // a word that is no way to tell carries the line its owner says
     assert_eq!(
         Button::parse(&tell(json!({"do": "nudge"}))),
         told(Tell::Session(Err(refused(
@@ -339,7 +328,6 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
             ack: true
         })
     );
-    // a number that is no whole count is none: the owner says the range
     assert_eq!(
         Button::parse(&json!({"action": "at-once", "queue": "team", "n": "3"})),
         review(ReviewButton::AtOnce {
@@ -352,7 +340,6 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
 
 #[test]
 fn a_rebase_a_check_and_a_setting_carry_their_own_fields() {
-    // a key stays as the page sent it, a PR or not
     assert_eq!(
         Button::parse(
             &json!({"action": "rebase-now", "prs": ["orders#007", "orders", 7], "ask": true})
@@ -362,7 +349,6 @@ fn a_rebase_a_check_and_a_setting_carry_their_own_fields() {
             ask: true
         })
     );
-    // a yes is a plain true, never a text, and a list is a list
     assert_eq!(
         Button::parse(&json!({"action": "rebase-now", "prs": "orders#7", "ask": "true"})),
         Some(Button::RebaseNow {
@@ -386,7 +372,6 @@ fn a_rebase_a_check_and_a_setting_carry_their_own_fields() {
             seconds: Some(300)
         })
     );
-    // seconds that are no whole number are none: the owner says the field's rule
     for seconds in [json!(1.5), json!("300"), json!(null)] {
         assert_eq!(
             Button::parse(&json!({"action": "interval", "seconds": seconds})),
@@ -404,7 +389,6 @@ fn a_rebase_a_check_and_a_setting_carry_their_own_fields() {
             on: Some(false)
         })
     );
-    // a time left out is empty, and `on` left out is none
     assert_eq!(
         Button::parse(&json!({"action": "hours", "to": "18:00"})),
         setting(SettingsButton::Hours {

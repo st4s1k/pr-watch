@@ -1,6 +1,3 @@
-//! What a state table check found wrong.
-
-/// What a state table check found wrong.
 #[derive(Debug, thiserror::Error)]
 pub enum TableError {
     #[error("{table}: row '{event}' names {id}, no state")]

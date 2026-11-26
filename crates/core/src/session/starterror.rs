@@ -1,7 +1,5 @@
-//! What starting a session's host could not do.
 use std::time::Duration;
 
-/// What starting a session's host could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
     #[error("prw host needs a command after --")]

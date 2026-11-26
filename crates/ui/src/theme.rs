@@ -1,34 +1,26 @@
-// Every colour and the shared sizes of the toolkit, in one place. The colours are one `Palette`, a set of design tokens
-// that every widget reads through `tokens` (the layout Rerun's re_ui uses); the sizes are the devboard's: dense 22 px
-// rows, flat buttons, radius 3. Nothing else in the toolkit or the window names a colour. A size in a layout call is raw
-// in the files of `KEPT` in `tests/rules.rs` and falls from there; the rule test counts the calls it lists, not every number.
 use egui::{
     self, Color32, Context, CornerRadius, FontFamily, FontId, Id, Shadow, Stroke, TextStyle, Theme,
 };
 
-/// One theme's colours. Each field is one token; a widget never names a colour of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
-    // Surfaces, darkest to lightest: the chrome (top bar, status bar), the icon bar and sidebar, the list.
     pub chrome: Color32,
     pub side: Color32,
     pub bg: Color32,
-    pub head: Color32,        // a group's header or a table's column strip
-    pub stripe: Color32,      // a striped row of a table
-    pub panel: Color32,       // a menu, a popup
-    pub raised: Color32,      // a button, a switch track
-    pub edge: Color32,        // the line between two surfaces
-    pub hair: Color32,        // the line between two rows
-    pub raised_edge: Color32, // the edge of a framed button at rest
-    pub window_edge: Color32, // the edge of a popup or dialog window
-    pub selected: Color32,    // the picked row
-    pub hover: Color32,       // a row under the pointer
-    // Text
+    pub head: Color32,
+    pub stripe: Color32,
+    pub panel: Color32,
+    pub raised: Color32,
+    pub edge: Color32,
+    pub hair: Color32,
+    pub raised_edge: Color32,
+    pub window_edge: Color32,
+    pub selected: Color32,
+    pub hover: Color32,
     pub text: Color32,
     pub muted: Color32,
     pub faint: Color32,
-    pub dim: Color32, // a count of 0 and its word: meant to recede
-    // State colours
+    pub dim: Color32,
     pub blue: Color32,
     pub amber: Color32,
     pub green: Color32,
@@ -37,21 +29,19 @@ pub struct Palette {
     pub builds: Color32,
     pub prwatch: Color32,
     pub sessions: Color32,
-    pub on_green: Color32,   // text on a filled green
-    pub green_wash: Color32, // the Check now button
+    pub on_green: Color32,
+    pub green_wash: Color32,
     pub green_edge: Color32,
-    pub blue_wash: Color32, // the Stages chip
+    pub blue_wash: Color32,
     pub blue_edge: Color32,
-    pub red_wash: Color32, // the power button
+    pub red_wash: Color32,
     pub red_edge: Color32,
-    // A button's fills under the pointer and while pressed
     pub hovered_fill: Color32,
     pub active_fill: Color32,
     pub active_weak: Color32,
-    pub knob: Color32, // a switch's knob
+    pub knob: Color32,
 }
 
-/// Spring dark of the list in the egui window's themes; our own. The picture's "Spring Night" (app-frame-2).
 pub const SPRING_NIGHT: Palette = Palette {
     chrome: Color32::from_rgb(0x12, 0x14, 0x17),
     side: Color32::from_rgb(0x16, 0x19, 0x1d),
@@ -91,7 +81,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
 };
 
-/// The devboard's graphite palette: one surface, column strip and stripes a step up, colour kept for state.
 pub const DEVBOARD: Palette = Palette {
     chrome: Color32::from_rgb(0x1b, 0x1e, 0x25),
     side: Color32::from_rgb(0x1b, 0x1e, 0x25),
@@ -131,15 +120,12 @@ pub const DEVBOARD: Palette = Palette {
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
 };
 
-/// Translucent fills painted over the week chart: a hovered day and the quiet last 12 h band.
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
 pub const QUIET_BAND: Color32 = Color32::from_rgba_premultiplied(10, 10, 10, 10);
 
-/// The colour of text that takes the one of the widget it is drawn in, such as a tab title with a badge after it.
 pub const INHERITED: Color32 = Color32::PLACEHOLDER;
 
 impl Palette {
-    /// Every token with its name, once each: what the UI kit lists and the tests check.
     pub fn named(&self) -> Vec<(&'static str, Color32)> {
         vec![
             ("chrome", self.chrome),
@@ -182,15 +168,14 @@ impl Palette {
     }
 }
 
-/// The colours a theme is made from.
 #[derive(Clone, Copy)]
 pub struct Roles {
-    pub chrome: Color32, // the top bar and the status bar
-    pub side: Color32,   // the icon bar and the sidebar
-    pub bg: Color32,     // the list
-    pub panel: Color32,  // a menu, a popup
-    pub raised: Color32, // a button
-    pub line: Color32,   // the line between two surfaces and two rows
+    pub chrome: Color32,
+    pub side: Color32,
+    pub bg: Color32,
+    pub panel: Color32,
+    pub raised: Color32,
+    pub line: Color32,
     pub selected: Color32,
     pub text: Color32,
     pub muted: Color32,
@@ -208,7 +193,6 @@ pub const fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-/// `a` with `pct` percent of `b` mixed in
 const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
     Color32::from_rgb(
         part(a.r(), b.r(), pct),
@@ -221,7 +205,6 @@ const fn part(x: u8, y: u8, pct: u32) -> u8 {
     ((x as u32 * (100 - pct) + y as u32 * pct + 50) / 100) as u8
 }
 
-/// The ink on a filled green: dark on a light green, white on a dark one.
 const fn on(fill: Color32) -> Color32 {
     let light = fill.r() as u32 * 299 + fill.g() as u32 * 587 + fill.b() as u32 * 114 > 140_000;
     if light {
@@ -232,7 +215,6 @@ const fn on(fill: Color32) -> Color32 {
 }
 
 impl Palette {
-    /// The palette of `r`: its grounds and colours as they are, the washes and fills mixed from them.
     pub const fn from_roles(r: Roles) -> Palette {
         let fill = mix(r.raised, r.text, 10);
         let press = mix(r.raised, r.text, 16);
@@ -277,8 +259,6 @@ impl Palette {
     }
 }
 
-/// A colour of a terminal screen as `prw` gives it: the screen's own text or ground, one of the terminal's 16, or a value
-/// of its own. The palette says what each looks like (`Palette::term_ink`, `Palette::term_fill`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TermHue {
     Text,
@@ -288,8 +268,6 @@ pub enum TermHue {
 }
 
 impl Palette {
-    /// The colour of text in `hue`. The 16 are the palette's own: the first eight are grey, red, green, amber, blue, a mix of
-    /// red and blue, a mix of blue and green, and the text colour; the bright eight look the same.
     pub fn term_ink(&self, hue: TermHue) -> Color32 {
         match hue {
             TermHue::Text => self.text,
@@ -308,8 +286,6 @@ impl Palette {
         }
     }
 
-    /// The ground behind text whose ground is `hue`: none for the screen's own (the panel shows), a wash of the colour for
-    /// the 16 (the line's colour for the white), and the colour itself for inverse video and a value of its own.
     pub fn term_fill(&self, hue: TermHue) -> Option<Color32> {
         match hue {
             TermHue::Ground => None,
@@ -321,13 +297,12 @@ impl Palette {
     }
 }
 
-// Sizes (points)
-pub const ROW: f32 = 22.0; // a list row, a control
-pub const HEAD_ROW: f32 = 24.0; // a group's header
-pub const BAR: f32 = 34.0; // the top bar
-pub const STATUS: f32 = 24.0; // the status bar
-pub const STATUS_TEXT: f32 = 12.0; // the words in it
-pub const ACTS: f32 = 40.0; // the icon bar's width
+pub const ROW: f32 = 22.0;
+pub const HEAD_ROW: f32 = 24.0;
+pub const BAR: f32 = 34.0;
+pub const STATUS: f32 = 24.0;
+pub const STATUS_TEXT: f32 = 12.0;
+pub const ACTS: f32 = 40.0;
 pub const SIDE_LEFT: f32 = 220.0;
 pub const SIDE_RIGHT: f32 = 380.0;
 pub const SIDE_MIN: f32 = 180.0;
@@ -347,16 +322,16 @@ pub const STATUS_GAP: f32 = 14.0;
 pub const ICON_BAR_GAP: f32 = 4.0;
 pub const CHECK_NOW_TEXT: f32 = 12.5;
 pub const POWER_ICON: f32 = 14.0;
-pub const BADGE_TEXT: f32 = 11.0; // a count in a badge
+pub const BADGE_TEXT: f32 = 11.0;
 pub const RADIUS: u8 = 3;
 pub const BODY: f32 = 13.0;
 pub const SMALL: f32 = BODY;
 pub const LANE: f32 = BODY;
-pub const TITLE: f32 = 15.0; // the detail pane's title
-pub const HEADING: f32 = 15.0; // a heading in Markdown
+pub const TITLE: f32 = 15.0;
+pub const HEADING: f32 = 15.0;
 pub const ICON: f32 = 15.0;
-pub const CARET: f32 = 16.0; // the fold arrow's box
-pub const PAD: f32 = 8.0; // the side padding of a row
+pub const CARET: f32 = 16.0;
+pub const PAD: f32 = 8.0;
 pub const SIDEBAR_INDENT: f32 = 30.0;
 pub const NO_GAP: f32 = 0.0;
 pub const NO_MARGIN: i8 = 0;
@@ -380,41 +355,40 @@ pub const KIT_INLINE_WIDTH: f32 = 240.0;
 pub const GAP: egui::Vec2 = egui::vec2(6.0, 3.0);
 pub const MARK_BOX: f32 = 16.0;
 pub const ICON_BOX: f32 = 16.0;
-pub const QUEUE_MARK: f32 = 18.0; // the column of a Review queue row's place, spinner or pause
+pub const QUEUE_MARK: f32 = 18.0;
 pub const CARD_CORNER: u8 = 4;
 pub const CONTROL_CORNER: u8 = 3;
 pub const PILL_CORNER: u8 = 3;
 pub const CONTROL_HIGH: f32 = 22.0;
-pub const STEP_BAR_HIGH: f32 = 4.0; // the thin bar of a running review
-pub const STEP_BAR_GAP: f32 = 2.0; // between its parts
+pub const STEP_BAR_HIGH: f32 = 4.0;
+pub const STEP_BAR_GAP: f32 = 2.0;
 pub const STEP_BAR_CORNER: u8 = 1;
-pub const ASK_WIDTH: f32 = 380.0; // a question over the window
-pub const DIALOG_WIDTH: f32 = 420.0; // a dialog that holds a list, over the window
-pub const DIALOG_LIST: f32 = 264.0; // that list's height: twelve rows
-pub const UPDATE_WIDTH: f32 = 360.0; // the top bar's update line: its most width
-pub const SEARCH_WIDTH: f32 = 560.0; // the search popup over the window
-pub const SEARCH_TOP: f32 = 72.0; // its distance from the top of the window
-pub const PANEL_WIDTH: f32 = 300.0; // the menu-bar panel, as the page's 300 px
-pub const PANEL_GAP: f32 = 6.0; // between the menu-bar icon and the panel under it
-pub const PANEL_EDGE: f32 = 8.0; // the panel keeps this far from the screen's edge
+pub const ASK_WIDTH: f32 = 380.0;
+pub const DIALOG_WIDTH: f32 = 420.0;
+pub const DIALOG_LIST: f32 = 264.0;
+pub const UPDATE_WIDTH: f32 = 360.0;
+pub const SEARCH_WIDTH: f32 = 560.0;
+pub const SEARCH_TOP: f32 = 72.0;
+pub const PANEL_WIDTH: f32 = 300.0;
+pub const PANEL_GAP: f32 = 6.0;
+pub const PANEL_EDGE: f32 = 8.0;
 pub const SETTINGS_WINDOW: egui::Vec2 = egui::vec2(960.0, 680.0);
 pub const WELCOME_WINDOW: egui::Vec2 = egui::vec2(640.0, 520.0);
 pub const USAGE_WINDOW: egui::Vec2 = egui::vec2(860.0, 740.0);
 pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
 pub const STANDALONE_MIN: egui::Vec2 = egui::vec2(480.0, 360.0);
 
-// Left index sizes (points), shared by the UI kit and Settings panes
 pub const INDEX_WIDTH: f32 = 180.0;
 pub const INDEX_MIN: f32 = 140.0;
 pub const INDEX_MAX: f32 = 280.0;
 pub const INDEX_MAX_SHARE: f32 = 0.4;
-pub const KEY_LABEL_WIDTH: f32 = 140.0; // Settings › Keys: the column of an action's name
-pub const KEY_FACE_WIDTH: f32 = 120.0; // and the face of its key
-pub const SWATCH: egui::Vec2 = egui::vec2(88.0, 22.0); // Settings › Appearance: a theme's ground with its colours on it
-pub const SWATCH_DOT: f32 = 4.0; // one of those colours
-pub const LOG_FILTER_WIDTH: f32 = 280.0; // the Logs pane's filter field, wide enough for its hint
-pub const STEP_NAME_MIN: f32 = 56.0; // Settings › Jira moves: a step name's column gives way down to this
-pub const STEP_NAME_MAX: f32 = 160.0; // and grows up to this
+pub const KEY_LABEL_WIDTH: f32 = 140.0;
+pub const KEY_FACE_WIDTH: f32 = 120.0;
+pub const SWATCH: egui::Vec2 = egui::vec2(88.0, 22.0);
+pub const SWATCH_DOT: f32 = 4.0;
+pub const LOG_FILTER_WIDTH: f32 = 280.0;
+pub const STEP_NAME_MIN: f32 = 56.0;
+pub const STEP_NAME_MAX: f32 = 160.0;
 pub const KIT_MARGIN: i8 = 12;
 pub const KIT_CARD_PAD: i8 = 10;
 pub const KIT_SECTION_GAP: f32 = 14.0;
@@ -426,48 +400,46 @@ pub const KIT_FIELDS_MIN: f32 = 260.0;
 pub const KIT_ICON_SAMPLE: egui::Vec2 = egui::vec2(24.0, 24.0);
 pub const KIT_CHIP_SIZE: egui::Vec2 = egui::vec2(72.0, 22.0);
 pub const KIT_BADGE_SIZE: egui::Vec2 = egui::vec2(28.0, 18.0);
-/// A button that is only an icon.
 pub const ICON_BUTTON: egui::Vec2 = egui::vec2(28.0, 24.0);
 pub const KIT_MARK_SIZE: egui::Vec2 = egui::vec2(24.0, 22.0);
 pub const KIT_SPINNER: f32 = 14.0;
 pub const KIT_TABLE_COL: f32 = 110.0;
 pub const KIT_PLOT_WIDTH: f32 = 340.0;
 pub const KIT_PLOT_HEIGHT: f32 = 110.0;
-pub const USAGE_PLOT_HIGH: f32 = 190.0; // the Usage pane's chart
+pub const USAGE_PLOT_HIGH: f32 = 190.0;
 pub const KIT_CUT_WIDTH: f32 = 160.0;
 pub const KIT_STROKE: f32 = 1.0;
 pub const DROP_ZONE: f32 = 0.25;
-pub const TERM_WASH: f32 = 0.18; // a terminal ground: its colour at this strength over the panel
-pub const TERM_MIX: f32 = 0.45; // the two mixed colours of a terminal: how much of the second joins the first
-pub const TERM_DIM: f32 = 0.6; // faint text on a terminal screen
-pub const SCREEN_SHARE: f32 = 0.8; // a session's screen over the window: its share of the window's width and height
-pub const STAGES_SHARE: f32 = 0.92; // the Stages map over the window: its share of the window's width and height
-pub const STAGES_LIST: f32 = 300.0; // its list's width
-pub const CHIP_TEXT: f32 = 12.0; // the words of the Stages chip
-pub const MAP_TITLE: f32 = 15.0; // a box's title in the picture's own units (its viewBox), which the zoom scales
-pub const MAP_SMALL: f32 = 11.5; // a box's owner and notes, and an arrow's words
-pub const MAP_GROUP: f32 = 13.0; // a frame's name
-pub const MAP_KEY: f32 = 11.5; // a subtask's key under its box
-pub const MAP_MIN_TEXT: f32 = 7.0; // the least a word is drawn at, on screen
-pub const MAP_LINE: f32 = 1.6; // an arrow, and a box's edge
-pub const MAP_TAKEN: f32 = 2.2; // an arrow the PR took
-pub const MAP_NOW: f32 = 3.0; // the edge of the box it is in
-pub const MAP_CORNER: f32 = 10.0; // a box's corner
-pub const MAP_HEAD: f32 = 9.0; // an arrowhead's length
-pub const MAP_DASH: f32 = 5.0; // a dash of a dashed edge
-pub const MAP_GAP: f32 = 4.0; // the gap between two dashes
-pub const MAP_PAD: f32 = 12.0; // the room round the picture in its pane
-pub const MAP_OFF: f32 = 0.22; // a box that is not on the way
-pub const MAP_ARROW_OFF: f32 = 0.14; // an arrow that is not on the way
-pub const MAP_LABEL_OFF: f32 = 0.3; // an arrow's words, when it is not on the way
-pub const MAP_WASH: f32 = 0.18; // a lit box's fill: its colour at this strength
-pub const MAP_DONE_WASH: f32 = 0.12; // a box that is done
-pub const ZOOM_MAX: f32 = 4.0; // the picture's zoom: 400 % of the fitted size
-pub const ZOOM_STEP: f32 = 1.25; // one press of + or -
-pub const BUSY_OPACITY: f32 = 0.5; // a list while it is asked again
-pub const LIT_WASH: f32 = 0.18; // a row lit for a moment after it changed
+pub const TERM_WASH: f32 = 0.18;
+pub const TERM_MIX: f32 = 0.45;
+pub const TERM_DIM: f32 = 0.6;
+pub const SCREEN_SHARE: f32 = 0.8;
+pub const STAGES_SHARE: f32 = 0.92;
+pub const STAGES_LIST: f32 = 300.0;
+pub const CHIP_TEXT: f32 = 12.0;
+pub const MAP_TITLE: f32 = 15.0;
+pub const MAP_SMALL: f32 = 11.5;
+pub const MAP_GROUP: f32 = 13.0;
+pub const MAP_KEY: f32 = 11.5;
+pub const MAP_MIN_TEXT: f32 = 7.0;
+pub const MAP_LINE: f32 = 1.6;
+pub const MAP_TAKEN: f32 = 2.2;
+pub const MAP_NOW: f32 = 3.0;
+pub const MAP_CORNER: f32 = 10.0;
+pub const MAP_HEAD: f32 = 9.0;
+pub const MAP_DASH: f32 = 5.0;
+pub const MAP_GAP: f32 = 4.0;
+pub const MAP_PAD: f32 = 12.0;
+pub const MAP_OFF: f32 = 0.22;
+pub const MAP_ARROW_OFF: f32 = 0.14;
+pub const MAP_LABEL_OFF: f32 = 0.3;
+pub const MAP_WASH: f32 = 0.18;
+pub const MAP_DONE_WASH: f32 = 0.12;
+pub const ZOOM_MAX: f32 = 4.0;
+pub const ZOOM_STEP: f32 = 1.25;
+pub const BUSY_OPACITY: f32 = 0.5;
+pub const LIT_WASH: f32 = 0.18;
 
-/// The font family of the semibold cut; the window registers it with its fonts.
 pub const SEMIBOLD: &str = "semibold";
 
 pub fn regular(size: f32) -> FontId {
@@ -481,7 +453,6 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, SEMIBOLD_FAMILY.clone())
 }
 
-/// What a mark or a state text says, and so its colour
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tone {
     Plain,
@@ -509,23 +480,19 @@ pub fn corner() -> CornerRadius {
     CornerRadius::same(RADIUS)
 }
 
-/// Where the installed palette is kept in the context
 fn palette_id() -> Id {
     Id::unique("prw palette")
 }
 
-/// Where the forced-hover flag is kept in the context for the UI kit's Hover state
 fn forced_hover_id() -> Id {
     Id::unique("prw forced hover")
 }
 
-/// Whether the UI kit is currently drawing a part in its forced Hover state
 pub fn forced_hover(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(forced_hover_id()))
         .unwrap_or(false)
 }
 
-/// Draws `draw` with forced hover on: sets the temp flag and points `widgets.inactive` at `widgets.hovered`
 pub fn with_forced_hover<R>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let prev = forced_hover(ui.ctx());
     ui.ctx()
@@ -542,20 +509,16 @@ pub fn with_forced_hover<R>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) 
     out
 }
 
-/// The installed palette: what every widget reads its colours from. Spring Night until one is installed.
 pub fn tokens(ctx: &Context) -> &'static Palette {
     ctx.data(|d| d.get_temp::<&'static Palette>(palette_id()))
         .unwrap_or(&SPRING_NIGHT)
 }
 
-/// Whether a palette is a dark one: its ground is nearer black than white.
 pub fn is_dark(palette: &Palette) -> bool {
     let g = palette.bg;
     g.r() as u32 * 299 + g.g() as u32 * 587 + g.b() as u32 * 114 < 128_000
 }
 
-/// The style of a palette: flat, dense, dark or light as the palette is. Set at start and again when another theme is
-/// picked; the fonts are the window's own.
 pub fn install(ctx: &Context, palette: &'static Palette) {
     let p = palette;
     let dark = is_dark(p);
@@ -572,7 +535,7 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         ]
         .into();
         s.animation_time = 0.1;
-        s.interaction.selectable_labels = false; // a label that can be selected steals clicks from its row
+        s.interaction.selectable_labels = false;
         s.spacing.item_spacing = GAP;
         s.spacing.button_padding = egui::vec2(8.0, 2.0);
         s.spacing.interact_size = egui::vec2(ROW, ROW);
@@ -611,15 +574,13 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         };
         let w = &mut v.widgets;
         w.noninteractive = state(p.bg, p.hair);
-        w.inactive = state(p.raised, Color32::TRANSPARENT); // flat: no edge until the pointer is on it
+        w.inactive = state(p.raised, Color32::TRANSPARENT);
         w.hovered = state(p.hovered_fill, p.hair);
         w.active = state(p.active_fill, p.hair);
         w.open = state(p.raised, p.hair);
     });
 }
 
-/// The devboard's style: dark always, one height for every control, no bounce past the edge, floating scroll bars, and
-/// every widget's look in each of its states.
 pub fn install_board(ctx: &Context) {
     let p = &DEVBOARD;
     ctx.data_mut(|d| d.insert_temp(palette_id(), p));
@@ -634,7 +595,6 @@ pub fn install_board(ctx: &Context) {
         ]
         .into();
         s.animation_time = 0.14;
-        // words are read here, not copied: a label that can be selected takes the pointer from the row under it
         s.interaction.selectable_labels = false;
 
         let sp = &mut s.spacing;
@@ -656,8 +616,8 @@ pub fn install_board(ctx: &Context) {
         *v = egui::Visuals::dark();
         v.panel_fill = p.bg;
         v.window_fill = p.raised;
-        v.extreme_bg_color = p.raised; // a progress bar's track
-        v.faint_bg_color = p.stripe; // a striped row of a table or a grid
+        v.extreme_bg_color = p.raised;
+        v.faint_bg_color = p.stripe;
         v.code_bg_color = p.raised;
         v.window_stroke = Stroke::new(1.0, p.window_edge);
         v.window_corner_radius = CornerRadius::same(CARD_CORNER);
@@ -693,11 +653,10 @@ pub fn install_board(ctx: &Context) {
                 bg_stroke: Stroke::new(1.0, edge),
                 corner_radius: CornerRadius::same(CONTROL_CORNER),
                 fg_stroke: Stroke::new(1.0, fg),
-                expansion: 0.0, // nothing grows under the pointer
+                expansion: 0.0,
             };
         let w = &mut v.widgets;
         w.noninteractive = state(p.bg, p.bg, p.hair, p.text);
-        // a button has no fill and no edge at rest; the pointer gives it a faint fill
         w.inactive = state(p.raised, Color32::TRANSPARENT, Color32::TRANSPARENT, p.text);
         w.hovered = state(p.hovered_fill, p.hovered_fill, Color32::TRANSPARENT, p.text);
         w.active = state(p.active_fill, p.active_weak, Color32::TRANSPARENT, p.knob);
@@ -705,7 +664,6 @@ pub fn install_board(ctx: &Context) {
     });
 }
 
-/// The devboard's own names for the shared tokens in `DEVBOARD`.
 pub mod board {
     pub use super::{
         regular, semibold, BODY, CARD_CORNER, CONTROL_CORNER, CONTROL_HIGH, GAP, HEADING, ICON_BOX,
@@ -736,7 +694,6 @@ pub mod board {
     pub const PRWATCH: Color32 = DEVBOARD.prwatch;
     pub const SESSIONS: Color32 = DEVBOARD.sessions;
 
-    /// What a mark says, and so its colour
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum Tone {
         Plain,
@@ -745,7 +702,6 @@ pub mod board {
         Warn,
         Bad,
         Vip,
-        /// Not now: the teal of the release tag "Not in the next release"
         Later,
     }
 
@@ -766,7 +722,6 @@ pub mod board {
             }
         }
 
-        /// The colour as a quiet fill behind words in it
         pub fn wash(self, how_much: f32) -> Color32 {
             self.colour().gamma_multiply(how_much)
         }

@@ -4,7 +4,6 @@ fn parsed<'a>(words: &'a [&'a str]) -> Option<Action<'a>> {
     Action::parse(words, &Args::parse(&[]).expect("no flags"))
 }
 
-/// The arguments and the flag of one call of `word` that an action takes, as its usage line writes them.
 fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
     match word {
         Word::Version
@@ -97,12 +96,10 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::AutoReviewHours => (&["08:00", "19:00"], &[]),
         Word::Chat => (&["0a1b2c3d", "say", "the words"], &[]),
         Word::TicketDraft => (&["0a1b2c3d", "show"], &[]),
-        // a list of ids: any pass
         Word::ErrorsAck => (&["orders", "7"], &[]),
     }
 }
 
-/// The line of a call in a shape its word does not take, for the actions that carry one.
 fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
     match action {
         Action::Checkout(pr)
@@ -157,7 +154,6 @@ fn every_word_parses_into_an_action_and_no_two_share_a_text() {
         words.extend(rest);
         let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
         let action = Action::parse(&words, &Args::parse(&flags).expect("the flags"));
-        // `main` answers `libfile` before the flags are read
         assert_eq!(action.is_some(), *word != Word::Libfile, "prw {word}");
         let line = action.as_ref().and_then(wrong);
         assert_eq!(line, None, "prw {word} {rest:?}");
@@ -196,7 +192,6 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
         parsed(&["read", "prs"]),
         Some(Action::Read(Some(Read::Prs(None))))
     );
-    // a read in no shape is an action all the same: its owner says the line
     assert_eq!(parsed(&["read", "cards"]), Some(Action::Read(None)));
     assert_eq!(parsed(&["read"]), Some(Action::Read(None)));
 

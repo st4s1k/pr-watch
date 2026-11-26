@@ -159,7 +159,6 @@ fn a_word_of_the_plan_in_a_wrong_shape_parses_into_its_line_and_a_wrong_number_i
             &["answer", "orders", "7", "1", "yes", "x", "link", "more"],
             "answer",
         ),
-        // a fourth number is a count too many, not the earlier comments
         (
             &["searched", "orders", "7", "3", "32", "2", "1"],
             "searched",

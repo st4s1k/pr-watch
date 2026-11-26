@@ -1,11 +1,8 @@
-// The UI kit model: part kinds, the five required states (or reasons why a part lacks one), live setting fixtures,
-// the `Part` trait every toolkit part implements, and `Catalog` with validation and reverse usage links.
 use crate::theme;
 use egui::Ui;
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// The index groups of the UI kit pane
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum PartKind {
     Button,
@@ -30,7 +27,6 @@ impl PartKind {
         PartKind::Other,
     ];
 
-    /// Plural group heading in the left index
     pub fn title(self) -> &'static str {
         match self {
             PartKind::Button => "Buttons",
@@ -44,7 +40,6 @@ impl PartKind {
         }
     }
 
-    /// Singular kind name shown under "What it is"
     pub fn label(self) -> &'static str {
         match self {
             PartKind::Button => "Button",
@@ -59,7 +54,6 @@ impl PartKind {
     }
 }
 
-/// The five states every toolkit part accounts for
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum PartState {
     Normal,
@@ -89,14 +83,12 @@ impl PartState {
     }
 }
 
-/// Whether a part draws a state or explains why it cannot have one ("None. <why>")
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StateEntry {
     Shown,
     Lacks(&'static str),
 }
 
-/// All five states of a part
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PartStates {
     pub normal: StateEntry,
@@ -134,7 +126,6 @@ impl PartStates {
     }
 }
 
-/// A live setting's value, edited beside each shown state
 #[derive(Clone, PartialEq, Debug)]
 pub enum SettingValue {
     Text(String),
@@ -168,7 +159,6 @@ impl SettingValue {
     }
 }
 
-/// One documented setting of a part: its name, type/default, and plain-language meaning
 #[derive(Clone, PartialEq, Debug)]
 pub struct Setting {
     pub name: &'static str,
@@ -215,7 +205,6 @@ impl Setting {
     }
 }
 
-/// Live setting values held in memory for one drawn state copy
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Fixture {
     values: BTreeMap<&'static str, SettingValue>,
@@ -287,7 +276,6 @@ impl Fixture {
     }
 }
 
-/// Every shared visual part of `prw-ui` describes itself and draws its states through this trait
 pub trait Part {
     fn id(&self) -> &'static str;
     fn title(&self) -> &'static str;
@@ -303,7 +291,6 @@ pub trait Part {
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture);
 }
 
-/// Why `Catalog::try_register` refused a part
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CatalogError {
     DuplicateId(&'static str),
@@ -332,7 +319,6 @@ impl fmt::Display for CatalogError {
 
 impl std::error::Error for CatalogError {}
 
-/// The validated registry of UI kit parts
 #[derive(Default)]
 pub struct Catalog {
     parts: Vec<Box<dyn Part>>,
@@ -343,7 +329,6 @@ impl Catalog {
         Catalog { parts: Vec::new() }
     }
 
-    /// Every visual part shipped by `prw-ui`
     pub fn toolkit() -> Self {
         let mut catalog = Self::new();
         for part in crate::kitparts::all() {
@@ -354,7 +339,6 @@ impl Catalog {
         catalog
     }
 
-    /// Registers `part` if its id is unique, it shows at least one state, and every `Lacks` reason starts with `"None. "`
     pub fn try_register(&mut self, part: Box<dyn Part>) -> Result<(), CatalogError> {
         let id = part.id();
         if self.parts.iter().any(|existing| existing.id() == id) {
@@ -394,7 +378,6 @@ impl Catalog {
             .collect()
     }
 
-    /// Every part whose `made_of()` names `id`
     pub fn used_in(&self, id: &str) -> Vec<&dyn Part> {
         self.parts
             .iter()
@@ -403,7 +386,6 @@ impl Catalog {
             .collect()
     }
 
-    /// Draws one state of `part`, isolating its egui id and applying forced hover or disabled styling
     pub fn draw_state(part: &dyn Part, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
         ui.push_id((part.id(), state), |ui| match state {
             PartState::Hover => theme::with_forced_hover(ui, |ui| part.draw(ui, state, fixture)),

@@ -1,5 +1,3 @@
-//! A session's screen for something that is not a terminal, such as the page's: the same attach as `prw attach`, with
-//! the output as bytes in a channel and the keys and the window's size sent in.
 use crate::statedir::StateDir;
 
 use tokio::io::{split, AsyncWriteExt};
@@ -9,14 +7,11 @@ use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
 use super::ClientError;
 
-/// The way in: keys, the window's size, and the window closing (the program goes on).
 pub struct Relay {
     up: UnboundedSender<Frame>,
 }
 
 impl Relay {
-    /// Attaches to session `id` with a window of `cols` x `rows`: the way in, and the way out, which gives the host's
-    /// screen copy first, then the live output, and ends when the session does or the way in closes.
     pub async fn open(
         state_dir: &StateDir,
         id: &str,
@@ -64,7 +59,6 @@ impl Relay {
         Ok((Relay { up }, out))
     }
 
-    /// False when the session has ended.
     pub fn keys(&self, bytes: Vec<u8>) -> bool {
         self.up.send(Frame::new(Kind::Keys, bytes)).is_ok()
     }

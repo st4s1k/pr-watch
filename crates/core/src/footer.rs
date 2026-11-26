@@ -1,11 +1,6 @@
-//! The last line of every comment PR Watch posts on GitHub: that an AI wrote it. This is the one place that adds it;
-//! it takes off the one a text already ends with first, so a body edited again still has exactly one.
-
 #[derive(Clone, Copy)]
 pub enum Footer {
-    /// The line under a comment, a reply, a lock, a closing comment and a note.
     Short,
-    /// The line under a full review's inline comments: the author can overrule one by resolving its thread.
     Inline,
 }
 
@@ -21,7 +16,6 @@ impl Footer {
         }
     }
 
-    /// `body` ending with this footer once.
     pub fn add(&self, body: &str) -> String {
         let mut text = body.trim_end();
         while let Some(rest) = Self::ALL

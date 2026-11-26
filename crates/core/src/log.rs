@@ -1,8 +1,3 @@
-//! Logs: one line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. An
-//! event's target names its log (`state-machine`, `events`); PR Watch's own (`prw_*`) go to `actions`, and other crates' events (the HTTP client's) go nowhere. The file is opened for each line, in
-//! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
-//! many processes never mix. Logs hold only today: `Logs::rotate` moves each log of an earlier day to
-//! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::fs::{self, File, OpenOptions};
@@ -46,7 +41,6 @@ impl Visit for Line {
 }
 
 impl Lines {
-    /// True for an event of PR Watch's own: a `prw_*` target, or the `events` or `state-machine` log's.
     fn ours(meta: &Metadata<'_>) -> bool {
         let target = meta.target();
         target.starts_with("prw_") || target == EVENTS || target == STATE_MACHINE
@@ -66,7 +60,6 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Lines {
     }
 }
 
-/// The logs of one state folder.
 pub struct Logs<'a> {
     state: &'a StateDir,
 }
@@ -76,13 +69,11 @@ impl<'a> Logs<'a> {
         Self { state }
     }
 
-    /// Send tracing's events to the logs in this state folder. Once per process; a second call changes nothing.
     pub fn init(&self) {
         let subscriber = tracing_subscriber::registry().with(self.layer());
         let _ = tracing::subscriber::set_global_default(subscriber);
     }
 
-    /// The layer that writes the logs, with only PR Watch's own events.
     fn layer(&self) -> impl Layer<Registry> {
         Lines {
             state_dir: self.state.clone(),
@@ -95,8 +86,6 @@ thread_local! {
     static CAPTURE: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
 }
 
-/// Run `work` and also give back the actions-log lines it wrote on this thread (the check's steps tell what each
-/// switch did from them).
 pub fn captured<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
     CAPTURE.with(|held| *held.borrow_mut() = Some(Vec::new()));
     let done = work();
@@ -106,7 +95,6 @@ pub fn captured<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
     (done, lines)
 }
 
-/// One line in the actions log.
 pub fn action(line: &str) {
     CAPTURE.with(|held| {
         if let Some(lines) = held.borrow_mut().as_mut() {
@@ -116,14 +104,11 @@ pub fn action(line: &str) {
     tracing::info!("{line}");
 }
 
-/// One line in the events log: what changed on a PR since the last check.
 pub fn event(line: &str) {
     tracing::info!(target: "events", "{line}");
 }
 
 impl Logs<'_> {
-    /// One line at the end of log `name` (a feature's own log, as Settings keeps its changes). A log that cannot be
-    /// written never stops the work.
     pub fn line(&self, name: &str, text: &str) {
         let one_line: String = text
             .chars()
@@ -141,20 +126,17 @@ impl Logs<'_> {
     }
 }
 
-/// What a rotation did.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Rotated {
     pub archived: usize,
     pub deleted: usize,
 }
 
-/// True when `day` (`YYYY-MM-DD`) is more than `keep_days` before `now`.
 pub fn expired(day: &str, now: i64, keep_days: u32) -> bool {
     clock::parse(day).is_some_and(|then| now - then > i64::from(keep_days) * clock::DAY)
 }
 
 impl Logs<'_> {
-    /// The daily step for the logs: each log of an earlier day goes to the archive, and the archives past `keep_days` go.
     pub fn rotate(&self, keep_days: u32, now: i64) -> io::Result<Rotated> {
         let mut done = Rotated::default();
         let today = clock::day(now);
@@ -193,14 +175,12 @@ impl Logs<'_> {
     }
 }
 
-/// The day (`YYYY-MM-DD`) a log's first line is stamped with.
 fn first_day(path: &Path) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     let day = text.get(..10)?;
     clock::parse(day).map(|_| day.to_string())
 }
 
-/// `from`'s bytes as one more gzip member at the end of `to` (concatenated members are one valid gzip file).
 fn append_gzip(from: &Path, to: &Path) -> io::Result<()> {
     let mut encoder = GzEncoder::new(
         OpenOptions::new().create(true).append(true).open(to)?,

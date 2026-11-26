@@ -1,6 +1,4 @@
-//! Starting a host: the detached launch, never a child of the process that asked, and the wait until its socket
-//! answers.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use crate::statedir::StateDir;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -11,7 +9,6 @@ use super::env;
 use super::last::LastScreens;
 use super::StartError;
 
-/// What a session is for, as `prw sessions` shows it.
 #[derive(Default)]
 pub struct Job<'a> {
     pub job: &'a str,
@@ -19,7 +16,6 @@ pub struct Job<'a> {
     pub pr: &'a str,
 }
 
-/// How the session's program is run: in which folder, with which environment added and removed.
 #[derive(Default)]
 pub struct Setup {
     pub dir: Option<PathBuf>,
@@ -30,7 +26,6 @@ pub struct Setup {
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(60);
 
-/// The start of a session's host in one state folder.
 pub struct Launch<'a> {
     state: &'a StateDir,
 }
@@ -40,7 +35,6 @@ impl<'a> Launch<'a> {
         Self { state }
     }
 
-    /// Starts `command` as session `id` in a host of its own, and returns once the host answers.
     pub fn start(
         &self,
         id: &str,
@@ -89,7 +83,6 @@ impl<'a> Launch<'a> {
     }
 }
 
-/// What an early end says: how the session's program ended when the host kept it, else the host's own status.
 fn ended_at_once(status: std::process::ExitStatus, last: Option<serde_json::Value>) -> StartError {
     match last.as_ref().and_then(|last| last["how"].as_str()) {
         Some(how) => StartError::EndedAtOnce(how.to_string()),
@@ -112,8 +105,6 @@ fn detach(command: &mut Command) {
 }
 
 impl Launch<'_> {
-    /// The host program next to this one. On Windows a running .exe cannot be overwritten, so each version's host runs
-    /// from its own copy (`hosts/<version>/`) and an update never waits for a session.
     fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
         let beside = std::env::current_exe()

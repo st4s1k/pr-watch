@@ -1,7 +1,4 @@
-//! The git adapter: git is found per system (PATH first, which also knows `.exe` on Windows; then the places
-//! Homebrew and the installers use), and every call has a limit. It never asks a question: a call that wants a
-//! password fails. Its stand-in in tests is real git on temp bare remotes.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -9,7 +6,6 @@ use std::time::Duration;
 pub use crate::process::Failed;
 use crate::GitError;
 
-/// Where git lives when it is not on PATH.
 const PLACES: [&str; 4] = [
     "/opt/homebrew/bin/git",
     "/usr/local/bin/git",
@@ -17,7 +13,6 @@ const PLACES: [&str; 4] = [
     "C:\\Program Files\\Git\\cmd\\git.exe",
 ];
 
-/// A clone or a push over a slow network may take a while; the rest is quick.
 const LIMIT: Duration = Duration::from_secs(300);
 
 pub struct Git {
@@ -38,12 +33,10 @@ impl Git {
         Ok(Git { program })
     }
 
-    /// `git <args>` in `dir`: its answer, trimmed.
     pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
         self.run_env(dir, args, &[])
     }
 
-    /// `run` with more environment (`GH_HOST` for gh as the credential helper).
     pub fn run_env(
         &self,
         dir: &Path,
@@ -59,8 +52,6 @@ impl Git {
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
 
-    /// `git <args>` in `dir`, a local read: its output as it is and its exit code. A code in `also` is an answer, not a
-    /// failure (grep's 1 is "no match"); any other code is the program's last words.
     pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
         let out = Command::new(&self.program)
             .args(args)
@@ -82,7 +73,6 @@ impl Git {
         ))
     }
 
-    /// A trial merge of `head` into `base` in `dir`, changing nothing: true when it merges clean, false on a conflict.
     pub fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {
         let out = Command::new(&self.program)
             .args(["merge-tree", "--write-tree", "--quiet", base, head])
@@ -99,7 +89,6 @@ impl Git {
         }
     }
 
-    /// A rebase is stopped in the worktree `dir` (it waits for its conflicts to be solved).
     pub fn rebasing(&self, dir: &Path) -> bool {
         ["rebase-merge", "rebase-apply"].iter().any(|name| {
             self.run(dir, &["rev-parse", "--git-path", name])
@@ -107,7 +96,6 @@ impl Git {
         })
     }
 
-    /// The repo's default branch as the clone in `dir` knows it (main when it does not say).
     pub fn default_branch(&self, dir: &Path) -> String {
         self.run(
             dir,
@@ -123,7 +111,6 @@ impl Git {
         .unwrap_or_else(|| "main".into())
     }
 
-    /// The head the rebase stopped in the worktree `dir` started from, none while no rebase is stopped there.
     pub fn rebasing_from(&self, dir: &Path) -> Option<String> {
         ["rebase-merge/orig-head", "rebase-apply/orig-head"]
             .iter()
@@ -135,7 +122,6 @@ impl Git {
     }
 }
 
-/// Git's last words, for a line.
 pub fn said(failed: Failed) -> String {
     match failed {
         Failed::TimedOut => "git took too long".into(),

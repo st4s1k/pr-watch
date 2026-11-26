@@ -1,12 +1,5 @@
-// The themes of the window, one palette each, and the list they are picked from. A palette of the list is made from a
-// handful of colours (`Roles`, in `theme.rs`): the grounds, the text, and the six state colours. The washes, edges and fills between them
-// are mixes of those, so a theme is as long as its source's own colours and no more. Spring Night, the first theme, is
-// written out in `theme.rs` as it was drawn. Each colour here is copied from the source named beside the palette (a
-// permissive licence), except the two themes that are our own, Spring and Light, which are tuned to the contrast checks of
-// `crates/ui/tests/themes.rs`. This file is where raw colours may stand, as `theme.rs` is.
 use crate::theme::{hex, Palette, Roles, SPRING_NIGHT};
 
-/// Spring light: the light twin of Spring Night, with the same green accent. Our own.
 pub const SPRING: Palette = Palette::from_roles(Roles {
     chrome: hex(0xe6ece0),
     side: hex(0xeef3e9),
@@ -27,7 +20,6 @@ pub const SPRING: Palette = Palette::from_roles(Roles {
     orange: hex(0xb04e1a),
 });
 
-/// Light: our own light, a plain grey one with no colour of its own.
 pub const LIGHT: Palette = Palette::from_roles(Roles {
     chrome: hex(0xe8eaee),
     side: hex(0xf0f2f5),
@@ -48,8 +40,6 @@ pub const LIGHT: Palette = Palette::from_roles(Roles {
     orange: hex(0xb04f1d),
 });
 
-/// Darcula, from IntelliJ Community's `darcula.theme.json` and its editor scheme (Apache 2.0): the tool windows' #3C3F41
-/// over the editor's #2B2B2B, the selection #345F85, the link blue, the group lines.
 pub const DARCULA: Palette = Palette::from_roles(Roles {
     chrome: hex(0x3c3f41),
     side: hex(0x3c3f41),
@@ -70,7 +60,6 @@ pub const DARCULA: Palette = Palette::from_roles(Roles {
     orange: hex(0xcc7832),
 });
 
-/// Gruvbox dark, from morhetz/gruvbox (MIT): its bg0_h to bg3, fg1, fg3, fg4 and the bright accents.
 pub const GRUVBOX_DARK: Palette = Palette::from_roles(Roles {
     chrome: hex(0x1d2021),
     side: hex(0x282828),
@@ -91,7 +80,6 @@ pub const GRUVBOX_DARK: Palette = Palette::from_roles(Roles {
     orange: hex(0xfe8019),
 });
 
-/// Gruvbox light, from morhetz/gruvbox (MIT): its bg0 to bg2, fg1, fg3, fg4 and the faded accents.
 pub const GRUVBOX_LIGHT: Palette = Palette::from_roles(Roles {
     chrome: hex(0xebdbb2),
     side: hex(0xf2e5bc),
@@ -112,7 +100,6 @@ pub const GRUVBOX_LIGHT: Palette = Palette::from_roles(Roles {
     orange: hex(0xaf3a03),
 });
 
-/// GitHub light, from primer/github-vscode-theme (MIT): canvas, subtle canvas, border, fg and the accents of Primer.
 pub const GITHUB_LIGHT: Palette = Palette::from_roles(Roles {
     chrome: hex(0xeaeef2),
     side: hex(0xf6f8fa),
@@ -133,7 +120,6 @@ pub const GITHUB_LIGHT: Palette = Palette::from_roles(Roles {
     orange: hex(0xbc4c00),
 });
 
-/// GitHub dark, from primer/github-vscode-theme (MIT): canvas, subtle canvas, border, fg and the accents of Primer.
 pub const GITHUB_DARK: Palette = Palette::from_roles(Roles {
     chrome: hex(0x010409),
     side: hex(0x161b22),
@@ -154,8 +140,6 @@ pub const GITHUB_DARK: Palette = Palette::from_roles(Roles {
     orange: hex(0xdb6d28),
 });
 
-/// Catppuccin Latte, from catppuccin/palette (MIT): crust, mantle and base for the grounds, surface0 and surface1, text,
-/// subtext1 and overlay2, and the flavour's own accents.
 pub const LATTE: Palette = Palette::from_roles(Roles {
     chrome: hex(0xdce0e8),
     side: hex(0xe6e9ef),
@@ -176,7 +160,6 @@ pub const LATTE: Palette = Palette::from_roles(Roles {
     orange: hex(0xfe640b),
 });
 
-/// Catppuccin Frappé, from catppuccin/palette (MIT).
 pub const FRAPPE: Palette = Palette::from_roles(Roles {
     chrome: hex(0x232634),
     side: hex(0x292c3c),
@@ -197,7 +180,6 @@ pub const FRAPPE: Palette = Palette::from_roles(Roles {
     orange: hex(0xef9f76),
 });
 
-/// Catppuccin Macchiato, from catppuccin/palette (MIT).
 pub const MACCHIATO: Palette = Palette::from_roles(Roles {
     chrome: hex(0x181926),
     side: hex(0x1e2030),
@@ -218,7 +200,6 @@ pub const MACCHIATO: Palette = Palette::from_roles(Roles {
     orange: hex(0xf5a97f),
 });
 
-/// Catppuccin Mocha, from catppuccin/palette (MIT).
 pub const MOCHA: Palette = Palette::from_roles(Roles {
     chrome: hex(0x11111b),
     side: hex(0x181825),
@@ -239,8 +220,6 @@ pub const MOCHA: Palette = Palette::from_roles(Roles {
     orange: hex(0xfab387),
 });
 
-/// Ocean Breeze Dark, from creativwork/ocean-breeze-dark-theme (MIT): its editor, side bar and input grounds, its text,
-/// teal, sky blue, salmon and plum.
 pub const OCEAN_BREEZE_DARK: Palette = Palette::from_roles(Roles {
     chrome: hex(0x1a1f23),
     side: hex(0x1a1f23),
@@ -261,8 +240,6 @@ pub const OCEAN_BREEZE_DARK: Palette = Palette::from_roles(Roles {
     orange: hex(0xffa07a),
 });
 
-/// Ocean Breeze Light, from creativwork/ocean-breeze-light-theme (MIT): its white editor over the warm side bar, its
-/// text, teal, blue, salmon and violet.
 pub const OCEAN_BREEZE_LIGHT: Palette = Palette::from_roles(Roles {
     chrome: hex(0xececec),
     side: hex(0xf9f7f3),
@@ -283,7 +260,6 @@ pub const OCEAN_BREEZE_LIGHT: Palette = Palette::from_roles(Roles {
     orange: hex(0xf7a072),
 });
 
-/// Whether the window is dark, light or follows the system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Dark,
@@ -294,7 +270,6 @@ pub enum Mode {
 impl Mode {
     pub const ALL: [Mode; 3] = [Mode::Dark, Mode::Light, Mode::System];
 
-    /// The word `prw` keeps for it.
     pub fn word(self) -> &'static str {
         match self {
             Mode::Dark => "dark",
@@ -315,8 +290,6 @@ impl Mode {
         }
     }
 
-    /// Whether the dark pick is the one shown, given the look the system is in. System with no look given is dark, as the
-    /// window was before it had themes.
     pub fn is_dark(self, system: Option<egui::Theme>) -> bool {
         match self {
             Mode::Dark => true,
@@ -326,7 +299,6 @@ impl Mode {
     }
 }
 
-/// One theme of the list: what `prw` keeps it as, what it is called, where its colours come from and its palette.
 #[derive(Clone, Copy, Debug)]
 pub struct Scheme {
     pub id: &'static str,
@@ -353,7 +325,6 @@ const fn scheme(
 }
 
 impl Scheme {
-    /// Every theme, the dark ones and then the light ones, each side in the order the pickers list it.
     pub const ALL: &'static [Scheme] = &[
         scheme(
             "springnight",
@@ -443,17 +414,14 @@ impl Scheme {
         ),
     ];
 
-    /// The themes of one side, in the order the pickers list them.
     pub fn of_side(dark: bool) -> impl Iterator<Item = &'static Scheme> {
         Self::ALL.iter().filter(move |scheme| scheme.dark == dark)
     }
 
-    /// The first theme of a side: Spring Night for dark, Spring for light.
     pub fn default_for(dark: bool) -> &'static Scheme {
         Self::of_side(dark).next().expect("each side has a theme")
     }
 
-    /// The theme of `id` on a side, or the side's first when `id` is not one of its themes.
     pub fn pick(id: &str, dark: bool) -> &'static Scheme {
         Self::of_side(dark)
             .find(|scheme| scheme.id == id)

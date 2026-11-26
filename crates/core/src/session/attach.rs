@@ -1,6 +1,3 @@
-//! `prw attach`: your terminal in raw mode shows the session. Keys, output and the window's size are relayed; on
-//! attach the host's screen copy comes first, so the screen shows at once. Ctrl-] or closing the window detaches
-//! and the program goes on.
 use crate::statedir::StateDir;
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -13,10 +10,8 @@ use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
 use super::{AttachError, ClientError};
 
-/// Ctrl-]: detach, as telnet's escape does.
 const DETACH_KEY: u8 = 0x1d;
 
-/// Puts the terminal back when attach ends, however it ends.
 struct Raw;
 
 impl Raw {
@@ -32,7 +27,6 @@ impl Drop for Raw {
     }
 }
 
-/// Your terminal attached to the sessions of one state folder.
 pub struct Attach<'a> {
     state: &'a StateDir,
 }
@@ -42,7 +36,6 @@ impl<'a> Attach<'a> {
         Self { state }
     }
 
-    /// Shows session `id` until you detach or its program ends. Gives the program's exit code when it ended.
     pub fn run(&self, id: &str) -> Result<Option<i32>, AttachError> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -76,7 +69,6 @@ impl<'a> Attach<'a> {
             .map_err(broken)?;
         let (mut from, mut to) = split(conn);
 
-        // Everything for the host goes through one writer: keys from stdin, and the window's size when it changes.
         let (up, mut outgoing) = unbounded_channel::<Frame>();
         let writing = tokio::spawn(async move {
             while let Some(frame) = outgoing.recv().await {

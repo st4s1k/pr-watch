@@ -1,9 +1,6 @@
-//! The words of a review session, `prw review <word> ...`, typed. Each is parsed once, by `Action::parse`. A call in
-//! a shape no word of a pass takes parses into its own line (`Parsed`), and so does a word of the pass's plan.
 use super::{not_how, Parsed, Word};
 use crate::wire::{usage, Failure};
 
-/// A word of a review session.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Pass<'a> {
     Tidy,
@@ -15,9 +12,6 @@ pub enum Pass<'a> {
         repo: &'a str,
         thread: &'a str,
     },
-    /// `<word> <repo> <pr> ...`, a word only a review session says. The PR stays as it was said: the settings name
-    /// its repo. A word or a shape that is none of a pass's is said after the repo, the PR and the session are
-    /// checked, so it is parsed apart.
     OnPr {
         repo: &'a str,
         pr: &'a str,
@@ -25,14 +19,11 @@ pub enum Pass<'a> {
     },
 }
 
-/// What a review session says about its PR.
 #[derive(Debug, PartialEq, Eq)]
 pub enum PassMove<'a> {
     Claim,
     StartPass,
     Heartbeat,
-    /// `ask`, `answer`, `searched` or `limit`: a word of the pass's plan. A wrong shape is said after the plan is
-    /// read, so it is parsed apart.
     Plan(Parsed<PlanWord<'a>>),
     Threads,
     Hide(&'a str),
@@ -53,21 +44,18 @@ pub enum PassMove<'a> {
     Finish,
 }
 
-/// A word of the pass's plan: what the review checked.
 #[derive(Debug, PartialEq, Eq)]
 pub enum PlanWord<'a> {
     Ask {
         source: &'a str,
         question: &'a str,
     },
-    /// `answer <n> yes|no <answer> [<comment link>]`: question `n`, counted from 1.
     Answer {
         n: usize,
         ok: bool,
         words: &'a str,
         link: Option<&'a str>,
     },
-    /// `searched <files> <lines> <found> [<earlier comments, one line>]`.
     Searched {
         files: usize,
         lines: usize,
@@ -78,13 +66,11 @@ pub enum PlanWord<'a> {
 }
 
 impl PlanWord<'_> {
-    /// How the plan's words are written. Its owner ends its own line with it too, for a question that is not there.
     pub const USAGE: &'static str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 }
 
 const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review resolve <repo> <thread-id> (the id from prw review threads), prw review tidy";
 
-/// The words after `review`.
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     match rest {
         ["tidy"] => Ok(Pass::Tidy),
@@ -103,7 +89,6 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     }
 }
 
-/// The word of a pass about its PR, with the words after `<repo> <pr>`.
 fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
     Ok(match (word, more) {
         ("claim", []) => PassMove::Claim,
@@ -131,14 +116,12 @@ fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
     })
 }
 
-/// The line of the review word `word` in a shape it does not take, with `how` its words are written.
 fn not_how_said(word: &str, how: &str) -> Failure {
     usage(format!(
         "that is not how prw review {word} is written: {how}"
     ))
 }
 
-/// A word of the pass's plan, with the words after `<repo> <pr>`.
 fn plan<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PlanWord<'a>> {
     Ok(match (word, more) {
         ("ask", [source, question]) => PlanWord::Ask { source, question },
@@ -165,7 +148,6 @@ fn plan<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PlanWord<'a>> {
     })
 }
 
-/// A count or a question's number, as the plan's words say it.
 fn number(text: &str) -> Parsed<usize> {
     text.trim()
         .parse()

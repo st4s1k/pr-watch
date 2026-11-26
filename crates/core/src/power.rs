@@ -1,6 +1,3 @@
-//! The on and off switches of one state folder, as pr-watch.db keeps them: Shut down and Power on, which hold after
-//! a restart, and the check that runs now.
-
 use serde_json::Value;
 
 use crate::statedir::StateDir;
@@ -11,13 +8,10 @@ const KEY: &str = "power";
 const SINCE: &str = "power-since";
 const OFF: &str = "off";
 
-/// The key of the check's steps: the loop keeps them whole as the check goes, with when it began and ended.
 pub const CHECK: &str = "check-steps";
 
-/// A check that began this long ago and never ended has died: it is not running for ever.
 const CHECK_LIMIT: i64 = 15 * 60;
 
-/// The switches of the state folder `state_dir`.
 pub struct Power<'a> {
     state_dir: &'a StateDir,
 }
@@ -27,17 +21,14 @@ impl<'a> Power<'a> {
         Power { state_dir }
     }
 
-    /// True when the person shut PR Watch down.
     pub fn is_off(&self) -> bool {
         self.kept(KEY).is_some_and(|value| value == OFF)
     }
 
-    /// Since when PR Watch is shut down; None when it is on, or when it was shut down before the time was kept.
     pub fn off_since(&self) -> Option<i64> {
         self.kept(SINCE).and_then(|text| text.parse().ok())
     }
 
-    /// Keep the power: `on` false is Shut down, and when.
     pub fn set(&self, on: bool) -> Result<(), Failure> {
         let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         if !on && !self.is_off() {
@@ -46,7 +37,6 @@ impl<'a> Power<'a> {
         keep::Keep::on(&conn).serve_put(KEY, if on { "on" } else { OFF })
     }
 
-    /// True while a check runs: it began, did not end, and began less than `CHECK_LIMIT` ago.
     pub fn checking(&self, now: i64) -> bool {
         self.kept(CHECK)
             .and_then(|text| serde_json::from_str(&text).ok())

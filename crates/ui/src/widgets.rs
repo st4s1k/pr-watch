@@ -1,5 +1,3 @@
-// The small parts every pane shares: a fold arrow, a row's dot, the switch, the chips and buttons. Each is painted by
-// hand because egui has no widget with that look; each takes its colours and sizes from theme.rs.
 use crate::controls;
 use crate::icons::Icon;
 use crate::theme::{self, Palette, Tone};
@@ -7,15 +5,13 @@ use egui::{
     self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
 
-/// The dot at the start of a row
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
-    Ring(Tone), // a filled dot in a ring: it needs you, or it runs
-    Diamond,    // the author must fix something
-    Hollow,     // nothing to do
+    Ring(Tone),
+    Diamond,
+    Hollow,
 }
 
-/// A fold arrow centred on `c`: down when open, right when closed
 pub fn caret(ui: &Ui, c: Pos2, open: bool) {
     let t = theme::tokens(ui.ctx());
     let pts = if open {
@@ -35,7 +31,6 @@ pub fn caret(ui: &Ui, c: Pos2, open: bool) {
         .add(Shape::line(pts.to_vec(), Stroke::new(1.4, t.muted)));
 }
 
-/// A row's dot, centred on `c`
 pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     let t = theme::tokens(ui.ctx());
     let p = ui.painter();
@@ -61,13 +56,10 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     }
 }
 
-/// A small filled dot, as the status bar's
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
-/// The fill and the ink of a count in a box: red for an error, the raised fill and muted ink for a plain count, an amber
-/// wash for the rest
 fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
     match tone {
         Tone::Red => (t.red, t.chrome),
@@ -78,8 +70,6 @@ fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
     }
 }
 
-/// A count in a small box ("2" by All repos, the badge on the icon bar): red for an error, muted for a plain count, amber
-/// for the rest
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     let t = theme::tokens(ui.ctx());
     let (fill, ink) = badge_colours(t, tone);
@@ -93,7 +83,6 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     );
 }
 
-/// The on/off switch: a track and a knob. `label` is its accessible name.
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
@@ -127,12 +116,10 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     }
 }
 
-/// A button that is only an icon, 28 x 24, lit while `on` or under the pointer. `name` is its tooltip and its name.
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
     icon_button_tip(ui, icon, name, name, on)
 }
 
-/// `icon_button` whose tooltip says more than its name: why it is greyed, or what it does.
 pub fn icon_button_tip(ui: &mut Ui, icon: Icon, name: &str, tip: &str, on: bool) -> Response {
     let t = theme::tokens(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
@@ -151,10 +138,8 @@ pub fn icon_button_tip(ui: &mut Ui, icon: Icon, name: &str, tip: &str, on: bool)
     response.on_hover_text(tip)
 }
 
-/// A pill-shaped chip in `rect`, as the "Stages" chip: blue words on a blue wash
 pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let t = theme::tokens(ui.ctx());
-    // its own id: the next widget of this Ui must not get the same one (a row's next row clashed with its chip)
     let id = ui.next_auto_id();
     ui.skip_ahead_auto_ids(1);
     let response = ui.interact(rect, id, Sense::click());
@@ -178,8 +163,6 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// The one filled box of a view: green with dark words, as Start and Resume are on a ticket's row. It is as wide as its
-/// words, lit under the pointer, and grey when disabled. Lesser actions are `link`s.
 pub fn main_button(ui: &mut Ui, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
@@ -222,17 +205,14 @@ pub fn main_button(ui: &mut Ui, words: &str) -> Response {
     }
 }
 
-/// Blue words that act: "Skip", "Open on GitHub" (with the arrow out when `external`)
 pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     words(ui, text, external, Tone::Blue)
 }
 
-/// Red words that end something: "Stop". The same words as `link`, in red; the caller asks before it acts.
 pub fn stop_link(ui: &mut Ui, text: &str) -> Response {
     words(ui, text, false, Tone::Red)
 }
 
-/// The words of `link` and `stop_link`: `tone` at rest, the text colour under the pointer, dim when disabled.
 fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
@@ -276,8 +256,6 @@ fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     }
 }
 
-/// A fold header's note: a lead word, amber when it asks something of you, then the rest of the words. A note with no
-/// lead word is `FoldNote { rest, ..FoldNote::default() }`.
 #[derive(Clone, Copy, Default)]
 pub struct FoldNote<'a> {
     pub lead: &'a str,
@@ -285,9 +263,6 @@ pub struct FoldNote<'a> {
     pub rest: &'a str,
 }
 
-/// A group's header: arrow, name, count, an optional note and an optional link (its words and address) at the right
-/// edge. Clicking it folds; `open` is its state. The count, the note and the link keep their room: a long name is
-/// cut with "…" to leave it.
 pub fn fold_header(
     ui: &mut Ui,
     title: &str,
@@ -333,8 +308,6 @@ pub fn fold_header(
     ui.painter().galley(at(&meta, meta_x), meta, t.muted);
 }
 
-/// The count and the note of a fold header as one line cut at `width`: the count muted, the note's lead warm or
-/// faint, the rest faint.
 fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Arc<egui::Galley> {
     let t = theme::tokens(ui.ctx());
     let format = |colour| egui::TextFormat::simple(theme::regular(theme::BODY), colour);
@@ -358,7 +331,6 @@ fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Ar
     ui.painter().layout_job(job)
 }
 
-/// `words` at the right edge of a header, opening `url`; gives the width it takes.
 fn head_link(ui: &mut Ui, head: Rect, words: &str, url: &str) -> f32 {
     let t = theme::tokens(ui.ctx());
     let size = ui
@@ -379,7 +351,6 @@ fn head_link(ui: &mut Ui, head: Rect, words: &str, url: &str) -> f32 {
     size.x
 }
 
-/// One line of text that ends with "…" at `width` instead of running past it
 pub fn truncated(
     ui: &Ui,
     text: &str,
@@ -397,7 +368,6 @@ pub fn truncated(
     ui.painter().layout_job(job)
 }
 
-/// Text you can select and copy, cut with "…" at the end of its box
 pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
     egui::Label::new(text).selectable(true).truncate()
 }

@@ -1,15 +1,4 @@
-//! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
-//! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. An answer may add
-//! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
-//! it hangs, as a device login says its code), `"until": "name"` (it hangs until the file `name` exists beside the world
-//! file, 120 s at most), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
-//! `release download -p name -D folder` copies the file at `path` into the folder as `name`).
-//! A `release` call with `--hostname` fails as real gh does. `repo clone <repo> <folder> -- <flags>` is answered as real
-//! gh does: a real `git clone` of the address the world's `"git_protocol": {"<host>": "ssh" | "https"}` gives the host
-//! (`GH_HOST`, github.com when unset; https when the world names none), the flags after `--` passed on.
-//! A call with `--body-file` also leaves the file's bytes in `<FAKE_GH_LOG>.body`, as they were.
-//! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
-#![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+#![allow(clippy::disallowed_methods)]
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::process::ExitCode;
@@ -43,7 +32,6 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|word| word == "release")
         && args.iter().any(|arg| arg == "--hostname")
     {
-        // As real gh: only `api` and `auth` take it, and the usage follows the error.
         eprintln!("unknown flag: --hostname\n\nUsage:  gh release download [<tag>] [flags]");
         return ExitCode::from(1);
     }
@@ -106,7 +94,6 @@ fn main() -> ExitCode {
     ExitCode::from(u8::try_from(answer["code"].as_u64().unwrap_or(0)).unwrap_or(1))
 }
 
-/// `repo clone <repo> <folder> [-- <git flags>]`: a real `git clone` of the address gh is set to for the host.
 fn clone(args: &[String], world: &Value) -> ExitCode {
     let (head, flags) = args.split_at(args.iter().position(|a| a == "--").unwrap_or(args.len()));
     let [repo, folder] = head else {
@@ -132,7 +119,6 @@ fn clone(args: &[String], world: &Value) -> ExitCode {
     })
 }
 
-/// A JSON body read from stdin, as the `-f key=value` words it would have made: `event=COMMENT`, `comments[0][line]=4`.
 fn flatten(body: &str) -> Vec<String> {
     fn walk(prefix: &str, value: &Value, out: &mut Vec<String>) {
         match value {

@@ -1,6 +1,3 @@
-//! PR Watch's own checkouts in the state folder: one clone per repo (`checkouts/.repos/<repo>`) and one worktree per
-//! PR (`checkouts/<repo>-<pr>`), detached at the head its owner read. A worktree goes once its PR ended and no
-//! session runs in it. Your own folders are never touched.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +11,6 @@ use crate::statedir::StateDir;
 use crate::store::Connection;
 use crate::{CheckoutsError, GitError};
 
-/// An https remote that finds no login is asked once more with gh as the credential helper.
 fn with_gh_helper(args: &[&str]) -> Vec<String> {
     [
         "-c",
@@ -28,12 +24,10 @@ fn with_gh_helper(args: &[&str]) -> Vec<String> {
     .collect()
 }
 
-/// A failed git call, with the name of the repo in front.
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
-/// The folders of PR Watch's own checkouts in one state folder.
 pub struct Checkouts<'a> {
     state: &'a StateDir,
 }
@@ -47,14 +41,12 @@ impl<'a> Checkouts<'a> {
         self.state.checkouts().join(".repos").join(&repo.name)
     }
 
-    /// The PR's worktree, `<repo>-<number>`.
     pub fn pr_worktree(&self, pr: &PrKey) -> PathBuf {
         self.state
             .checkouts()
             .join(format!("{}-{}", pr.repo(), pr.number()))
     }
 
-    /// The repo's clone, made if it is not there, with `branches` fetched into `refs/remotes/origin/`.
     pub fn clone_fetch(
         &self,
         git: &Git,
@@ -68,7 +60,6 @@ impl<'a> Checkouts<'a> {
         self.clone_fetch_specs(git, repo, &tracking)
     }
 
-    /// The repo's clone with PR `number`'s head (GitHub keeps it, merged or not) fetched into `refs/remotes/pr/<number>`.
     pub fn clone_fetch_pr(
         &self,
         git: &Git,
@@ -93,7 +84,6 @@ impl<'a> Checkouts<'a> {
                 folder: folder.to_path_buf(),
                 why,
             })?;
-            // A cut-off clone leaves a folder behind: git refuses to clone into it.
             let _ = fs::remove_dir_all(&clone);
             let target = clone.to_string_lossy().into_owned();
             Github::find()
@@ -118,7 +108,6 @@ impl<'a> Checkouts<'a> {
         Ok(clone)
     }
 
-    /// The commit the PR's worktree is moved to: `head` when the clone has it, else the branch's tip.
     fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
         let have = format!("{head}^{{commit}}");
         if !head.is_empty() && git.run(clone, &["cat-file", "-e", &have]).is_ok() {
@@ -128,10 +117,6 @@ impl<'a> Checkouts<'a> {
         }
     }
 
-    /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
-    /// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a
-    /// `live` session in it its owner is working there, else the changes are left from an earlier session and the
-    /// press of Keep or Throw away (`keep`, `throw_away`) moves it.
     pub fn ensure(
         &self,
         git: &Git,
@@ -174,8 +159,6 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    /// The files of the PR's worktree that hold unsaved changes while it is not at `head`: what Keep or Throw away has to
-    /// move. Empty when there is nothing to move.
     pub fn leftovers(&self, git: &Git, pr: &PrKey, head: &str) -> Vec<String> {
         let place = self.pr_worktree(pr);
         if !place.join(".git").exists()
@@ -185,14 +168,12 @@ impl<'a> Checkouts<'a> {
         {
             return Vec::new();
         }
-        // a reader: git must not lock the index to save refreshed file data, a press of Throw away needs that lock
         let all = [
             "--no-optional-locks",
             "status",
             "--porcelain",
             "--untracked-files=all",
         ];
-        // the answer as it is: its lines start with two status letters, which a trim would eat
         let Ok((_, out)) = git.read(&place, &all, &[]) else {
             return Vec::new();
         };
@@ -202,7 +183,6 @@ impl<'a> Checkouts<'a> {
             .collect()
     }
 
-    /// The PR's worktree and the commit it is moved to, for a press on its unsaved changes.
     fn held(
         &self,
         git: &Git,
@@ -219,8 +199,6 @@ impl<'a> Checkouts<'a> {
         Ok((place, Self::target_of(git, &clone, branch, head)))
     }
 
-    /// Keep: the unsaved changes move onto `head` and are staged. Changes that clash with the head say so and leave the
-    /// worktree as it was.
     pub fn keep(
         &self,
         git: &Git,
@@ -238,7 +216,6 @@ impl<'a> Checkouts<'a> {
             .run(&place, &["checkout", "--quiet", "--detach", &target])
             .and_then(|_| git.run(&place, &["stash", "pop", "--quiet"]));
         if moved.is_err() {
-            // The pop stopped half way (the stash stays): back to the old head with its changes as they were.
             let _ = git.run(&place, &["reset", "--hard", "--quiet"]);
             let _ = git.run(&place, &["clean", "--force", "-d", "--quiet"]);
             git.run(&place, &["checkout", "--quiet", "--detach", &old])
@@ -251,8 +228,6 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    /// Set aside (the card's Throw away): the unsaved changes are saved in a git stash of the PR's copy until its PR is
-    /// merged (`remove`), then the worktree moves to `head`.
     pub fn throw_away(
         &self,
         git: &Git,
@@ -286,7 +261,6 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    /// The worktrees there are: (repo name, PR number, folder).
     pub fn all(&self) -> Vec<(String, u64, PathBuf)> {
         let Ok(entries) = fs::read_dir(self.state.checkouts()) else {
             return Vec::new();
@@ -301,14 +275,11 @@ impl<'a> Checkouts<'a> {
             .collect()
     }
 
-    /// Remove the PR's worktree, and the stashes Throw away made of its leftovers.
     pub fn remove(&self, git: &Git, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {
         Self::drop_leftovers(git, &self.clone_dir(repo), pr)?;
         self.drop_worktree(git, repo, &self.pr_worktree(pr))
     }
 
-    /// A ticket's own worktree, `checkouts/tickets/<repo>-<KEY>`: detached at the repo's default branch, made once and
-    /// then left as its session has it. The PRs' list (`Checkouts::all`) does not see it.
     pub fn for_ticket(&self, git: &Git, repo: &Repo, key: &str) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(git, repo, &[])?;
         let place = self.ticket_worktree(&repo.name, key);
@@ -339,13 +310,10 @@ impl<'a> Checkouts<'a> {
             .join(format!("{repo}-{key}"))
     }
 
-    /// Remove a ticket's worktree.
     pub fn remove_ticket(&self, git: &Git, repo: &Repo, key: &str) -> Result<(), CheckoutsError> {
         self.drop_worktree(git, repo, &self.ticket_worktree(&repo.name, key))
     }
 
-    /// Drop the stashes of the PR's leftovers. The clone holds every worktree's stashes; the highest number goes first so
-    /// the others keep theirs.
     fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
         if !clone.join(".git").exists() {
             return Ok(());
@@ -384,24 +352,16 @@ impl<'a> Checkouts<'a> {
     }
 }
 
-/// What `ensure` says of a worktree with changes that no session works in.
 pub const UNSAVED: &str = "Unsaved changes left from an earlier session";
-/// How the reason of a PR in Your call starts when a fix start failed 3 times, or a rebase was stopped: the card's
-/// Throw away reads them to know where the PR goes on.
 pub const FIX_STOPPED: &str = "The fix session did not start";
 pub const REBASE_STOPPED: &str = "Auto-rebase stopped";
-/// Where to act on a PR whose leftover files block its fix or its rebase.
 pub const LEFTOVERS_ACT: &str = "Set aside or Keep, in the ⋯ menu";
-/// What the card and a refused press say of a PR whose leftover files block `what` (the fix, the rebase).
 pub fn leftovers_block(what: &str) -> String {
     format!("Leftover files block the {what}")
 }
-/// The note of how many fix sessions PR Watch started for one fix job (key: the fix job); the card in Your call says it.
 pub const FIX_STARTED: &str = "fixstarts";
-/// The note of a rebase or a conflict start that checks refused in a row (key: the PR); Health lists it from the second.
 pub const REFUSED: &str = "rebase-refused";
 
-/// What the `REFUSED` note keeps: how many checks in a row refused for `why`, and since when.
 pub struct Refused {
     pub count: u32,
     pub since: i64,
@@ -409,7 +369,6 @@ pub struct Refused {
 }
 
 impl Refused {
-    /// None for a note that is not one.
     fn read(note: &str) -> Option<Refused> {
         let mut parts = note.splitn(3, '\t');
         Some(Refused {
@@ -423,7 +382,6 @@ impl Refused {
         format!("{}\t{}\t{}", self.count, self.since, self.why)
     }
 
-    /// One more check refused `key` for `why`, at `now`: the same reason as before adds one, another starts at 1.
     pub fn count(conn: &mut Connection, key: &str, why: &str, now: i64) {
         let before = keep::Keep::on(conn)
             .note_get(REFUSED, key)
@@ -439,12 +397,10 @@ impl Refused {
         let _ = keep::Keep::on(conn).note_put(REFUSED, key, &kept.note());
     }
 
-    /// Nothing refuses `key` now.
     pub fn clear(conn: &mut Connection, key: &str) {
         let _ = keep::Keep::on(conn).note_del(REFUSED, key);
     }
 
-    /// Each PR a check refused, with what is kept of it: (key, the refusal), by key.
     pub fn listed(conn: &Connection) -> Vec<(String, Refused)> {
         keep::Keep::on(conn)
             .notes(REFUSED)
@@ -455,7 +411,6 @@ impl Refused {
     }
 }
 
-/// The stash name of the PR's leftovers: the word `drop_leftovers` looks for, with its space so #16 never matches #167.
 fn leftovers_mark(pr: &PrKey) -> String {
     format!("pr-watch: {pr} leftovers ")
 }

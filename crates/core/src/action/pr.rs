@@ -1,16 +1,9 @@
-//! The words about one PR, typed: the fix session's, the conflict session's, what a PR needs to merge and the
-//! review queue. Each is parsed once, by `Action::parse`. A call in a shape its word does not take parses into
-//! the word's own line and exit code (`Parsed`).
 use super::{not_how, Word};
 use crate::prkey::PrKey;
 use crate::wire::{usage, Args, Failure};
 
-/// What the arguments of a word parse into: the typed call, or the line and exit code of a shape the word does
-/// not take. The word's owner says that line after its own checks (the db opens, the session is one PR Watch
-/// started), in the order it did when it read the arguments itself.
 pub type Parsed<T> = Result<T, Failure>;
 
-/// A word of the fix session.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Fix<'a> {
     Open(PrKey),
@@ -47,21 +40,16 @@ pub enum Fix<'a> {
         repo: &'a str,
         thread: &'a str,
     },
-    /// `now`: the line a session says it is doing, empty to clear it. A call with no line is said after the
-    /// session is known, so it is parsed apart from the family's own shape.
     Now(Parsed<&'a str>),
-    /// An old word: it only names the word that replaced it.
     Gone(Word),
 }
 
-/// A word of the conflict session.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Conflict<'a> {
     Solved(PrKey),
     Call { pr: PrKey, why: &'a str },
 }
 
-/// A word of what a PR needs to merge.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Merge<'a> {
     Wait { pr: PrKey, said: &'a [&'a str] },
@@ -69,28 +57,19 @@ pub enum Merge<'a> {
     CheckCall { pr: PrKey, why: &'a str },
 }
 
-/// A word of the review queue.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReviewQueue<'a> {
-    /// `review-now`, or `review-mine` for a PR of your own.
     Now(PrKey),
     Stop(PrKey),
-    /// `queue-order --auto`: the order PR Watch picks.
     Reset,
-    /// `queue-order`: the order as it is.
     Listed,
-    /// `queue-order <repo>#<pr> ...`: these first, in this order.
     Order(&'a [&'a str]),
 }
 
-/// Where the words of the fix session are listed; a merge word says the same.
 pub(super) const FIX_WORDS: &str = "see prw guard words fix";
-/// Where the words of the conflict session are listed.
 pub(super) const CONFLICT_WORDS: &str = "see prw guard words conflict";
-/// How the words of the review queue are written.
 pub(super) const QUEUE_WORDS: &str = "prw review-now|review-mine <repo> <pr>, prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]";
 
-/// A word of the fix session about one PR. Its number is read first, then `shape` reads the words after it.
 pub(super) fn fix<'a>(
     word: Word,
     rest: &'a [&'a str],
@@ -103,7 +82,6 @@ pub(super) fn fix<'a>(
     shape(pr, rest).ok_or_else(|| not_how(word, FIX_WORDS))
 }
 
-/// `resolve <repo> <thread id>`: the one word of the fix session that names a thread, not a PR.
 pub(super) fn resolve<'a>(rest: &'a [&'a str]) -> Parsed<Fix<'a>> {
     match rest {
         [repo, thread] => Ok(Fix::Resolve { repo, thread }),
@@ -111,8 +89,6 @@ pub(super) fn resolve<'a>(rest: &'a [&'a str]) -> Parsed<Fix<'a>> {
     }
 }
 
-/// A word of another family about one PR. `shape` reads the words after `<repo> <pr>` before the number is: a
-/// wrong shape says `how` the word is written, and only a right one says a number that is none.
 pub(super) fn on_pr<'a, T>(
     word: Word,
     how: &str,
@@ -126,7 +102,6 @@ pub(super) fn on_pr<'a, T>(
     shaped.unwrap_or_else(|| Err(not_how(word, how)))
 }
 
-/// `queue-order`: the order as it is, the keys in a new order, or with `--auto` the order PR Watch picks.
 pub(super) fn order<'a>(keys: &'a [&'a str], args: &Args) -> ReviewQueue<'a> {
     match keys {
         [] if args.has("--auto") => ReviewQueue::Reset,
@@ -135,7 +110,6 @@ pub(super) fn order<'a>(keys: &'a [&'a str], args: &Args) -> ReviewQueue<'a> {
     }
 }
 
-/// `now <repo> <pr> <text>` or `now <KEY> <text>`: the line a session says it is doing, empty with `--clear`.
 pub(super) fn doing<'a>(rest: &'a [&'a str], args: &Args) -> Parsed<&'a str> {
     let clear = args.has("--clear");
     let text = match rest {

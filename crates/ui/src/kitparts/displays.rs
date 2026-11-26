@@ -1,4 +1,3 @@
-// Non-interactive display parts (callouts, pills, badges, marks, icons, and text) for the UI kit catalog.
 use super::choices::Choices;
 use crate::controls;
 use crate::icons::Icon;
@@ -29,7 +28,6 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     ]
 }
 
-/// UI kit entry for `parts::callout`
 pub struct CalloutPart;
 
 impl Part for CalloutPart {
@@ -92,7 +90,6 @@ impl Part for CalloutPart {
     }
 }
 
-/// UI kit entry for `parts::pill` and `parts::pill_within`
 pub struct PillPart;
 
 impl Part for PillPart {
@@ -145,7 +142,6 @@ impl Part for PillPart {
     }
 }
 
-/// UI kit entry for `widgets::badge`
 pub struct BadgePart;
 
 impl Part for BadgePart {
@@ -199,7 +195,6 @@ impl Part for BadgePart {
     }
 }
 
-/// UI kit entry for `widgets::mark`
 pub struct RowMarkPart;
 
 impl Part for RowMarkPart {
@@ -254,7 +249,6 @@ impl Part for RowMarkPart {
     }
 }
 
-/// UI kit entry for `widgets::dot`
 pub struct DotPart;
 
 impl Part for DotPart {
@@ -305,7 +299,6 @@ impl Part for DotPart {
     }
 }
 
-/// UI kit entry for `controls::dot`
 pub struct StatusDotPart;
 
 impl Part for StatusDotPart {
@@ -354,7 +347,6 @@ impl Part for StatusDotPart {
     }
 }
 
-/// UI kit entry for `Spin::spinner` and `Spin::paint`
 pub struct SpinnerPart;
 
 impl Part for SpinnerPart {
@@ -406,7 +398,6 @@ impl Part for SpinnerPart {
     }
 }
 
-/// UI kit entry for `Icon::paint` and `Icon::image`
 pub struct IconGlyphPart;
 
 impl Part for IconGlyphPart {
@@ -457,7 +448,6 @@ impl Part for IconGlyphPart {
     }
 }
 
-/// UI kit entry for `parts::cut`
 pub struct CutTextPart;
 
 impl Part for CutTextPart {
@@ -510,7 +500,6 @@ impl Part for CutTextPart {
     }
 }
 
-/// UI kit entry for `parts::quiet`
 pub struct QuietTextPart;
 
 impl Part for QuietTextPart {
@@ -560,7 +549,6 @@ impl Part for QuietTextPart {
     }
 }
 
-/// UI kit entry for `widgets::selectable`
 pub struct SelectableTextPart;
 
 impl Part for SelectableTextPart {
@@ -605,7 +593,6 @@ impl Part for SelectableTextPart {
     }
 }
 
-/// UI kit entry for `InlineText::draw`
 pub struct InlinePiecesPart;
 
 impl Part for InlinePiecesPart {
@@ -660,10 +647,8 @@ impl Part for InlinePiecesPart {
     }
 }
 
-/// How many parts the kit's step bar has: the nine steps of a running review
 const STEP_PARTS: usize = 9;
 
-/// UI kit entry for `stepbar::step_bar`
 pub struct StepBarPart;
 
 impl Part for StepBarPart {
@@ -716,7 +701,6 @@ impl Part for StepBarPart {
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
         let done = (fixture.number("done").max(0.0) as usize).min(STEP_PARTS);
-        // busy is always a run that goes on: the amber of a pause belongs to the normal state's setting
         let running = if state != PartState::Busy && fixture.bool("held") {
             Seg::Held
         } else {

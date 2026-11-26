@@ -99,7 +99,6 @@ fn a_wrong_word_to_the_sessions_keeps_its_chat_and_parses_into_the_usage_line() 
             "{rest:?}"
         );
     }
-    // a count that is no number is the same line; only `read` takes the flag
     let many = flags(&["--last", "many"]);
     assert_eq!(
         talk(CHAT, &["read", "story"], &many).asks,

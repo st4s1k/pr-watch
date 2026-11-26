@@ -1,4 +1,3 @@
-// The fold header: its name gives way to its count, its note and its link, and a note's lead word can be warm.
 use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::Harness;
@@ -18,7 +17,6 @@ fn set_up(ctx: &Context) {
     ctx.set_fonts(defs);
 }
 
-/// One piece of text the header painted: its words, where it is and its colours (one for each section).
 struct Painted {
     words: String,
     rect: Rect,
@@ -26,7 +24,6 @@ struct Painted {
     colours: Vec<(String, egui::Color32)>,
 }
 
-/// Draws a header 400 pt wide and gives back what it painted.
 fn painted(
     title: &'static str,
     note: FoldNote<'static>,

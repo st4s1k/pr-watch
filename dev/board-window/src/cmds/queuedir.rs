@@ -312,7 +312,18 @@ pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
 
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     match go(&Queue::at(tools), args) {
-        Went::Pushed => 0,
+        Went::Pushed => {
+            let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty());
+            let lane = args.get(1).map(String::as_str).unwrap_or("");
+            if !by_runner
+                && args.first().map(String::as_str) == Some("done")
+                && matches!(lane, "app" | "bugs" | "refactor")
+            {
+                let mut ship = crate::ship::world::Real::at(tools, "");
+                crate::ship::release::ReleaseCut::after_hand_done(&mut ship, lane);
+            }
+            0
+        }
         Went::Refused(why) => {
             eprintln!("{why}");
             1

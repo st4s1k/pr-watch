@@ -2,6 +2,7 @@ use super::docs::Docs;
 use super::freeze::Freeze;
 use super::held::Held;
 use super::macwait::{Hold, MacWait};
+use super::push::Push;
 use super::suite::Suite;
 use super::world::Real;
 use super::{short, World};
@@ -99,14 +100,14 @@ impl ReleaseCut {
     }
 
     pub fn cut(w: &mut dyn World) {
-        Self::cut_main(w, true);
+        Self::cut_main(w, true, None);
     }
 
     pub fn decided(w: &mut dyn World) {
-        Self::cut_main(w, false);
+        Self::cut_main(w, false, None);
     }
 
-    fn cut_main(w: &mut dyn World, waits: bool) {
+    fn cut_main(w: &mut dyn World, waits: bool, lock: Option<(&str, &str)>) {
         MacWait::hold_while(w, &mut Hold::default());
         w.fetch();
         let mut head = w.main_head();
@@ -135,7 +136,13 @@ impl ReleaseCut {
             if let Some(why) = Docs::step(w, &head) {
                 return w.say(&why);
             }
-            if w.cut(&next, &head) {
+            let cut_ok = if let Some((what, next_note)) = lock {
+                let held = Held::take(w, what, next_note);
+                held.0.cut(&next, &head)
+            } else {
+                w.cut(&next, &head)
+            };
+            if cut_ok {
                 w.keep_kind("");
                 Freeze::reset(w);
                 return w.say(&format!("  released {next}"));
@@ -160,13 +167,27 @@ impl ReleaseCut {
     }
 
     pub fn again(w: &mut dyn World) {
-        let held = Held::take(w, "release again", "releases main again");
-        Self::decided(&mut *held.0);
+        Self::cut_main(w, false, Some(("release again", "releases main again")));
+    }
+
+    pub fn after_hand_done(w: &mut dyn World, lane: &str) {
+        let bump = match lane {
+            "app" => "minor",
+            "bugs" => "patch",
+            "refactor" => "",
+            _ => return,
+        };
+        let kind = Push::bigger(&w.kind_left(), bump);
+        w.keep_kind(&kind);
+        Self::left(w);
     }
 
     pub fn left(w: &mut dyn World) {
-        let held = Held::take(w, "release cut", "cuts main's head as the next release");
-        Self::cut(&mut *held.0);
+        Self::cut_main(
+            w,
+            true,
+            Some(("release cut", "cuts main's head as the next release")),
+        );
     }
 
     pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {

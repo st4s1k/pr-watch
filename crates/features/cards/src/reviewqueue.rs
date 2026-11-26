@@ -1,8 +1,3 @@
-//! The Review queue for the native window: the two queues (PR reviews, My PRs), each with the reviews that run, then the PRs
-//! that wait for one, and for each row its mark, what it is, why it waits and the presses it offers; the words of each
-//! queue's workers and of the status bar's two items; and the notes under the list. The page works the same out in
-//! `lineEntries`, `lineNote` and `lineToday` of `dashboard/index.html` and in `dashboard/ui/queuerow/` and `queuefold/`; the
-//! window only draws what is here.
 use std::borrow::Cow;
 
 use prw_core::clock;
@@ -16,11 +11,8 @@ use crate::ready::plural;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
-/// What a row says of a later job of its PR: a PR stands once, and its later jobs are lines under its row.
 const NEXT_REVIEW: &str = "review again";
 
-/// A short pass is no review: its kind's key on a card's note, the words while it runs, the words while it waits and the
-/// name of a later job of that kind.
 struct Short {
     key: &'static str,
     running: &'static str,
@@ -43,8 +35,6 @@ const SHORT: [Short; 2] = [
     },
 ];
 
-/// One of the two queues: the name its workers have in the status, its title, whose reviews it holds in the words of its
-/// workers' hover text, and whether it is the queue of your own PRs.
 struct Which {
     name: &'static str,
     title: &'static str,
@@ -52,7 +42,6 @@ struct Which {
     mine: bool,
 }
 
-/// The queues, in the order they stand.
 const QUEUES: [Which; 2] = [
     Which {
         name: "prs",
@@ -68,7 +57,6 @@ const QUEUES: [Which; 2] = [
     },
 ];
 
-/// A PR of the status, with whether it is one of yours (`myPrs`).
 #[derive(Clone, Copy)]
 struct Pr<'a> {
     value: &'a Value,
@@ -80,12 +68,10 @@ impl Pr<'_> {
         key_of(self.value)
     }
 
-    /// A review of it runs.
     fn runs(&self) -> bool {
         self.value["background"]["phase"] == "reviewing"
     }
 
-    /// Its queue: a private review never goes among the reviews of others.
     fn mine(&self) -> bool {
         self.mine || truthy(&self.value["queued"]["private"])
     }
@@ -95,15 +81,11 @@ fn key_of(pr: &Value) -> String {
     format!("{}#{}", text(&pr["repo"]), pr["number"])
 }
 
-/// One row: the PR as the status gave it (or a stub for a pass with no card yet), whether its review runs, and what is
-/// worked out for it.
 struct Line<'a> {
     pr: Cow<'a, Value>,
     running: bool,
     mine: bool,
-    /// A pass the status names with no card: its row opens nothing and has no presses.
     stub: bool,
-    /// The later jobs of the same PR, said under its row.
     next: Vec<String>,
     place: String,
 }
@@ -125,18 +107,15 @@ impl<'a> Line<'a> {
         key_of(&self.pr)
     }
 
-    /// A Pause holds it, or is about to.
     fn held(&self) -> bool {
         let background = &self.pr["background"];
         truthy(&background["paused"]) || truthy(&background["pausing"])
     }
 
-    /// It waits for a review of its own, so it has a place in your order.
     fn movable(&self) -> bool {
         !self.running && !self.stub && self.short().is_none()
     }
 
-    /// The short pass its note or its background names.
     fn short(&self) -> Option<&'static Short> {
         let note = match self.running {
             true => &self.pr["background"],
@@ -146,8 +125,6 @@ impl<'a> Line<'a> {
     }
 }
 
-/// The PRs you can put in your own order, each queue apart, in the order they start: the ones that wait for a review of their
-/// own (a short pass and a pass that runs have no place in it). The page keeps the same list in `queueKeys`.
 struct Order {
     theirs: Vec<String>,
     mine: Vec<String>,
@@ -173,8 +150,6 @@ impl Order {
         }
     }
 
-    /// The move of `line` one place by `by` (-1 up, 1 down): the whole order after it and the key it puts first; null at the end
-    /// of its queue, and for a row that takes no part in the order.
     fn step(&self, line: &Line, by: i64) -> Value {
         let own = if line.mine { &self.mine } else { &self.theirs };
         let key = line.key();
@@ -195,7 +170,6 @@ impl Order {
         json!({"order": order, "moved": first})
     }
 
-    /// `{up, down}` for a row of the order, null for one that is not in it.
     fn moves(&self, line: &Line) -> Value {
         if !line.movable() {
             return Value::Null;
@@ -204,25 +178,12 @@ impl Order {
     }
 }
 
-/// The Review queue.
 pub struct ReviewQueue<'a> {
     answer: &'a Value,
     now: i64,
 }
 
 impl ReviewQueue<'_> {
-    /// The queue from the status `answer`: `{queues, notes}`. A queue is `{name, title, workers, empty, bar, rows}`:
-    /// `workers` is `{words, tip}` ("2 workers · 1 busy"), `empty` the words of a queue with no row (else null), `bar` the
-    /// status bar's item `{words, tone}` (`blue` while a review runs, else `muted`). A row is `{key, repo, number, mine,
-    /// stub, mark, place, what, why, tone, next, held, presses, opens}`: `mark` is `place`, `running` or `paused`, `place`
-    /// its place in line ("–" when you ordered the queue and the server gives it none), `tone` is `amber` on a paused row,
-    /// `next` the lines of its PR's later jobs, `held` what lets you carry on yourself while a limit holds it (or null),
-    /// `presses` Pause or Resume and Stop on a running row, and `opens` the card its click shows (`reviews`, `mine`, or
-    /// null for a pass with no card). `notes` say why nothing starts and how many passes ran today. A waiting row also has
-    /// `move`: null when it takes no part in your order (a short pass), else `{up, down}`, each null at an end of its queue or
-    /// `{order, moved}`: the keys of both queues as the move leaves them (the press `queue-order` sends) and the key it puts
-    /// first, if it does. `workers` adds the stepper: `n`, and `less` and `more`, each `{on, tip}`. `placed` says you ordered
-    /// the queue, so that Reset to automatic order has something to undo.
     pub fn window(answer: &Value, now: i64) -> Value {
         let queue = ReviewQueue { answer, now };
         let prs = queue.prs();
@@ -236,7 +197,6 @@ impl ReviewQueue<'_> {
         json!({"queues": queues, "notes": queue.notes(!lines.is_empty()), "placed": placed})
     }
 
-    /// Every PR of the status: the ones of others, then yours.
     fn prs(&self) -> Vec<Pr<'_>> {
         let others = list(&self.answer["repos"])
             .iter()
@@ -248,8 +208,6 @@ impl ReviewQueue<'_> {
         others.chain(mine).collect()
     }
 
-    /// The rows in the order the passes start: the reviews that run, then the PRs that wait, each queue in its order. A PR
-    /// stands once: its later jobs are the lines under its first row. The places count in each queue.
     fn lines<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
         let waiting = self.waiting(prs);
         let mut top = [0_i64; 2];
@@ -278,13 +236,10 @@ impl ReviewQueue<'_> {
         lines
     }
 
-    /// The place the server gave a waiting PR, 0 when it gave none.
     fn server_place(line: &Line) -> i64 {
         line.pr["queued"]["place"].as_i64().unwrap_or(0)
     }
 
-    /// The reviews that run, the ones started first first and the ones a Pause holds last. A pass the status names with no
-    /// card is a stub; one whose card was read before it began keeps its card and a link to it.
     fn running<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
         let named = list(&self.answer["background"]["running"])
             .iter()
@@ -303,7 +258,6 @@ impl ReviewQueue<'_> {
         lines
     }
 
-    /// The row of the review of `key` that runs.
     fn pass<'p>(&self, key: &str, prs: &[Pr<'p>]) -> Line<'p> {
         if let Some(pr) = prs.iter().find(|pr| pr.key() == key && pr.runs()) {
             return Line::new(Cow::Borrowed(pr.value), pr.mine, true, false);
@@ -323,7 +277,6 @@ impl ReviewQueue<'_> {
         Line::new(Cow::Owned(stub), yours, true, true)
     }
 
-    /// The PRs that wait, each queue in the order its reviews start, those of others first.
     fn waiting<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
         let mut lines = Vec::new();
         for mine in [false, true] {
@@ -342,7 +295,6 @@ impl ReviewQueue<'_> {
         lines
     }
 
-    /// A PR once: a later row of a PR that has an earlier one is dropped and named under the earlier row.
     fn fold<'p>(lines: impl Iterator<Item = Line<'p>>) -> Vec<Line<'p>> {
         let mut kept: Vec<Line> = Vec::new();
         for line in lines {
@@ -358,7 +310,6 @@ impl ReviewQueue<'_> {
         kept
     }
 
-    /// One queue: its title, its workers, its status bar item and its rows.
     fn json(&self, which: &Which, lines: &[Line], order: &Order) -> Value {
         let own: Vec<&Line> = lines
             .iter()
@@ -438,7 +389,6 @@ impl ReviewQueue<'_> {
         })
     }
 
-    /// Why it runs as it does or waits: in the words of the card, then "private" for a review of your own PR.
     fn why(&self, line: &Line) -> String {
         let mut parts = match line.running {
             true => self.running_why(line),
@@ -450,7 +400,6 @@ impl ReviewQueue<'_> {
         parts.join(" · ")
     }
 
-    /// A review that runs: what it does, the step it is at and since when; one a Pause holds says where it goes on.
     fn running_why(&self, line: &Line) -> Vec<String> {
         let (pr, background) = (&*line.pr, &line.pr["background"]);
         if line.held() {
@@ -475,7 +424,6 @@ impl ReviewQueue<'_> {
         parts
     }
 
-    /// A PR that waits: what it waits for, in the order the card says it, else its reason.
     fn queued_why(&self, line: &Line) -> Vec<String> {
         let (pr, queued) = (&*line.pr, &line.pr["queued"]);
         let mut parts = Vec::new();
@@ -527,7 +475,6 @@ impl ReviewQueue<'_> {
         parts
     }
 
-    /// The lines under the list: why nothing starts, while a row stands, and how many passes ran today under a daily limit.
     fn notes(&self, rows: bool) -> Vec<String> {
         let (background, watcher) = (&self.answer["background"], &self.answer["watcher"]);
         let why = match text(&background["why"]) {

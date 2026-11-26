@@ -1,5 +1,6 @@
 # Who may run `gh`, start a program or read the clock (DECISIONS "The code is one tree of types under `App`", rule 5).
-# Each stray has an allow line that names the item that removes it; `core` and the test kit own the outside world.
+# Each stray has an allow line, and the `reason` of its method below names the item that removes it.
+# `core` and the test kit own the outside world.
 disallowed-methods = [
     { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `Github` type in core" },
     { path = "std::process::Command::new", reason = "programs start in core only (no owner item yet)" },

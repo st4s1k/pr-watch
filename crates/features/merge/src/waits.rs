@@ -1,8 +1,3 @@
-//! The wait marks' words and presses. A mark says who or what a story or a PR waits for outside GitHub, and the merge
-//! holds until it is cleared; `prw wait <repo> <pr> <who> <what> [--link <url>] [--story]` sets it (`--story`: every
-//! PR of the ticket, else this PR and the ones built on it), `prw wait <repo> <pr> --after <pr>` makes a PR merge
-//! after another of its ticket, `prw unwait <repo> <pr>` takes them off. POST /api/waits/set, /clear and /after/clear
-//! are the card's.
 use prw_core::clock;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -11,18 +6,15 @@ use prw_pr::engine::Ctx;
 use prw_pr::waits::Mark;
 use serde_json::{json, Value};
 
-/// A mark as it is asked for: who the merge waits for, what for, and a link or "".
 pub struct Said<'a> {
     pub who: &'a str,
     pub what: &'a str,
     pub link: &'a str,
 }
 
-/// The wait marks' words and presses.
 pub struct Waits;
 
 impl Waits {
-    /// The key a mark is kept under: the story of the PR's ticket for a whole story, else the PR.
     fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
         if !story {
             return Ok(key.to_string());
@@ -38,7 +30,6 @@ impl Waits {
             .unwrap_or(ticket))
     }
 
-    /// `repo#pr`, or the number of a PR of the same repo.
     fn other(repo: &str, word: &str) -> Result<String, Failure> {
         if word.contains('#') {
             word.parse::<PrKey>()?;
@@ -47,7 +38,6 @@ impl Waits {
         Ok(PrKey::said(repo, word)?.to_string())
     }
 
-    /// Keep the mark, stamped with who runs this and when.
     pub fn set(ctx: &mut Ctx, key: &str, said: Said, story: bool) -> Result<String, Failure> {
         let at = Self::place(ctx, key, story)?;
         let mark = Mark {
@@ -72,7 +62,6 @@ impl Waits {
         })
     }
 
-    /// `prw wait <repo> <pr> ...`: a mark, or `--after <pr>`.
     pub fn word(
         ctx: &mut Ctx,
         pr: &PrKey,
@@ -101,7 +90,6 @@ impl Waits {
         Self::set(ctx, &key, said, story)
     }
 
-    /// Take every wait of the PR and of its story off. Says what it did.
     pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
         let mut had = Mark::clear(ctx.conn, key)?;
         if !ticket.is_empty() {
@@ -141,7 +129,6 @@ impl Waits {
         (400, json!({"ok": false, "message": format!("send {what}")}))
     }
 
-    /// POST /api/waits/set {"ticket", "repo", "pr", "who", "what", "link", "story"}.
     pub fn press_set(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         let (Some((repo, number)), Some(who)) = (
             Self::asked(request),
@@ -163,7 +150,6 @@ impl Waits {
         }
     }
 
-    /// POST /api/waits/clear {"ticket", "repo", "pr"}.
     pub fn press_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         let Some((repo, number)) = Self::asked(request) else {
             return Self::wrong("{\"ticket\": <its ticket>, \"repo\": <name>, \"pr\": <number>}");
@@ -176,7 +162,6 @@ impl Waits {
         }
     }
 
-    /// POST /api/waits/after/clear {"repo", "pr"}.
     pub fn press_after_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         let Some((repo, number)) = Self::asked(request) else {
             return Self::wrong("{\"repo\": <name>, \"pr\": <number>}");

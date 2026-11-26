@@ -1,17 +1,11 @@
-//! Where an opened My PRs card stands: Review, Fix, Push and Merge, each with one state and one fact. Worked out here
-//! from the card's entry in `myPrs` and only read: by the band's opened cards (`minerow`, `mine_steps.html`) and by the
-//! page (`mineSteps` of the status: the state map, the tour's sample). A step is the first row that holds in its
-//! table; the steps after one that is not done wait.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, short, span, text, truthy, Entry};
 
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 const CHECK: &str = "check:";
-/// How a told session's last message failed to come to it.
 const UNTOLD: [&str; 3] = ["failed", "not delivered", "not reached"];
 
-/// A step's state: the colour of its dot and its one word.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
     Done,
@@ -34,7 +28,6 @@ impl State {
         }
     }
 
-    /// The state in one word: a screen reader's, a phone's fact.
     fn word(self) -> &'static str {
         match self {
             State::Done => "done",
@@ -47,26 +40,18 @@ impl State {
     }
 }
 
-/// One step. Every text is plain: the page escapes it.
 pub(crate) struct Step {
     name: &'static str,
     state: State,
     fact: String,
-    /// The end of the fact that ticks ("3 min"), kept after `since`.
     clock: String,
     since: String,
-    /// The session the fact names, as `(id, name)`: it ends the fact.
     link: Option<(String, String)>,
-    /// An outside link the fact opens.
     url: String,
     hint: String,
-    /// How many items PR Watch's push of this head fixed.
     push: usize,
-    /// What Merge waits for is a person's move.
     person: bool,
-    /// "active": its session works; "waiting": a person's move; else "".
     life: &'static str,
-    /// What its session does now, with its clock.
     doing: String,
     doing_since: String,
     doing_clock: String,
@@ -92,7 +77,6 @@ impl Step {
         }
     }
 
-    /// The fact up to where its clock or its session's link takes over.
     fn lead(&self) -> &str {
         let tail = match &self.link {
             Some((_, name)) => self.fact.rfind(name.as_str()),
@@ -102,7 +86,6 @@ impl Step {
         tail.map_or(self.fact.as_str(), |at| &self.fact[..at])
     }
 
-    /// The step's sentence for a screen reader.
     fn label(&self) -> String {
         let said = [self.state.word(), self.fact.as_str()];
         let said: Vec<&str> = said.into_iter().filter(|part| !part.is_empty()).collect();
@@ -119,7 +102,6 @@ impl Step {
         label
     }
 
-    /// The step as the page and the template read it: every key is there.
     fn json(&self) -> Value {
         let link = self
             .link
@@ -135,7 +117,6 @@ impl Step {
     }
 }
 
-/// One open point of the ready check, as Merge says it.
 struct Point {
     kind: String,
     yours: bool,
@@ -148,12 +129,10 @@ pub struct MineSteps<'a> {
 }
 
 impl<'a> MineSteps<'a> {
-    /// The steps of one entry of `myPrs` at `now`, as the page reads them.
     pub fn json(pr: &'a Value, now: i64) -> Value {
         Value::Array(Self::of(pr, now).iter().map(Step::json).collect())
     }
 
-    /// Review, Fix, Push and Merge: each after the one before it is done waits for it.
     fn of(pr: &'a Value, now: i64) -> Vec<Step> {
         let steps = MineSteps { pr: Entry(pr), now };
         let review = steps.review();
@@ -185,7 +164,6 @@ impl<'a> MineSteps<'a> {
         &self.pr["thread"]["tell"]
     }
 
-    /// The owners of the open items, the checks left out.
     fn owners(&self) -> Vec<&Value> {
         let owners = self.pr["thread"]["owners"].as_object();
         let items = owners.into_iter().flatten();
@@ -193,14 +171,12 @@ impl<'a> MineSteps<'a> {
         items.map(|(_, owner)| owner).collect()
     }
 
-    /// The PR's live line of its session: the fix session's for Fix, the review's for the rest.
     fn line(&self, step: &Step) -> Option<&Value> {
         let fix = step.name == "Fix";
         let lines = list(&self.pr["live"]);
         lines.iter().find(|line| truthy(&line["fix"]) == fix)
     }
 
-    /// Where the private review stands.
     fn review(&self) -> Step {
         let pr = &self.pr;
         let background = &pr["background"];
@@ -227,7 +203,6 @@ impl<'a> MineSteps<'a> {
         Step::new("Review", state, fact)
     }
 
-    /// A done review's fact: when it ran and how many it found, no stray " · ".
     fn found(&self) -> String {
         let review = &self.pr["review"];
         let found = list(&review["findings"]).len();
@@ -243,12 +218,10 @@ impl<'a> MineSteps<'a> {
             .join(" · ")
     }
 
-    /// The PR is in Check failing: Fix is the check session's, whether or not a review ran.
     fn checks_failing(&self) -> bool {
         text(&self.pr["state"]) == "check_failing"
     }
 
-    /// The review's findings and the teammates' comments: who has the open ones.
     fn fix(&self) -> Step {
         let pr = &self.pr;
         if self.checks_failing() {
@@ -279,7 +252,6 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    /// The names of the required checks that fail, joined.
     fn failing(&self) -> String {
         let required = list(&self.pr["ci"]["failing"])
             .iter()
@@ -291,7 +263,6 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    /// Who has the open items, as the sentence says it: the first row that holds.
     fn holder(&self, owners: &[&Value]) -> Step {
         let pr = &self.pr;
         let tell = self.tell();
@@ -345,7 +316,6 @@ impl<'a> MineSteps<'a> {
         fix(State::You, "yours".to_string())
     }
 
-    /// The session told is on the open items, or Auto-fix starts one: its tone is blue.
     fn session_runs(&self) -> bool {
         let tell = self.tell();
         let status = text(&tell["told"]["status"]);
@@ -357,7 +327,6 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    /// The fixes made here and not pushed yet.
     fn push(&self) -> Step {
         let pr = &self.pr;
         let unpushed = &pr["unpushed"];
@@ -386,7 +355,6 @@ impl<'a> MineSteps<'a> {
             return Step::new("Push", State::You, "held");
         }
         if truthy(&pr["autoFix"]["on"]) && truthy(&pr["fixPush"]["on"]) {
-            // an open conflict with nothing staged: the push waits for the fix that solves it
             let state = if pr.conflict_waits() {
                 State::Wait
             } else {
@@ -397,7 +365,6 @@ impl<'a> MineSteps<'a> {
         Step::new("Push", State::You, "yours to push")
     }
 
-    /// How many items PR Watch's push of this head fixed, 0 when its push was another head's.
     fn pushed(&self) -> usize {
         let line = &self.pr["fixPush"]["line"];
         let count = list(&line["ids"]).len() + list(&line["others"]).len();
@@ -409,14 +376,11 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    /// What Merge waits for: its first open point, else what is missing in order, else its own line's word.
-    /// `now_due`: every step before it is done.
     fn merge(&self, now_due: bool) -> Step {
         let pr = &self.pr;
         if !now_due {
             return Step::new("Merge", State::Wait, "after the push");
         }
-        // Merge's own row (a refused merge) is the Merge step's word below, not a point that holds it.
         let points: Vec<Point> = self
             .points()
             .into_iter()
@@ -487,7 +451,6 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    /// The card's open points, in the ready check's order: the first is Merge's label.
     fn points(&self) -> Vec<Point> {
         let ready = &self.pr["ready"];
         let items = match truthy(ready) {
@@ -511,7 +474,6 @@ impl<'a> MineSteps<'a> {
         items.iter().map(point).collect()
     }
 
-    /// What Merge waits for, in order: `(words, yours, a person's move)`.
     fn waits(&self) -> Vec<(&'static str, bool, bool)> {
         let pr = &self.pr;
         let ci = text(&pr["ci"]["state"]);
@@ -544,7 +506,6 @@ impl<'a> MineSteps<'a> {
         rows.map(|row| (row.1, row.2, row.3)).collect()
     }
 
-    /// "active" while its session works (its dot breathes, a line says what it does), "waiting" on a person's move.
     fn alive(&self, step: Step) -> Step {
         let line = self.line(&step);
         let busy = line.is_some_and(|line| truthy(&line["busy"]));
@@ -574,7 +535,6 @@ impl<'a> MineSteps<'a> {
     }
 }
 
-/// The first owner of a kind.
 fn kind<'v>(owners: &[&'v Value], wanted: &str) -> Option<&'v Value> {
     owners
         .iter()

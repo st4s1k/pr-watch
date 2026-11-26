@@ -2,19 +2,16 @@ use serde_json::{json, Value};
 
 use super::MineGroups;
 
-/// A My PRs card of `repo#number` for `ticket` ("" for none), as `Row::json` gives it.
 fn card(number: u32, ticket: &str, needs: bool, word: &str) -> Value {
     let ticket = (!ticket.is_empty()).then_some(ticket);
     json!({"key": format!("api#{number}"), "ticket": ticket, "needs": needs, "word": word, "colour": ""})
 }
 
-/// `card` with its state's amber colour: the row the web page's owner line reads first.
 fn amber(mut card: Value) -> Value {
     card["colour"] = json!("amber");
     card
 }
 
-/// `key`'s ticket with its session on, its card saying `owner` `say` in `tone` with `merged` PRs merged.
 fn running(key: &str, owner: &str, say: &str, tone: &str, merged: u32) -> (String, Value) {
     let (key, mut one) = info(key, key, "Void a market");
     one["running"] = json!(true);
@@ -22,7 +19,6 @@ fn running(key: &str, owner: &str, say: &str, tone: &str, merged: u32) -> (Strin
     (key, one)
 }
 
-/// A ticket as `GET /api/tickets/groups` gives it: its key, its story, its title and its address.
 fn info(key: &str, story: &str, title: &str) -> (String, Value) {
     let url = format!("https://acme.example/browse/{key}");
     (
@@ -31,7 +27,6 @@ fn info(key: &str, story: &str, title: &str) -> (String, Value) {
     )
 }
 
-/// Jira signed in, with these tickets.
 fn signed_in(tickets: &[(String, Value)]) -> Value {
     let map: serde_json::Map<String, Value> = tickets.iter().cloned().collect();
     json!({"login": true, "tickets": map})
@@ -135,7 +130,6 @@ fn prs_with_no_ticket_are_the_last_fold() {
     assert_eq!(keys(none), ["api#41"]);
 }
 
-/// Groups come from cards, so a started ticket with no PR has none. It cannot fail first: no code ever made one.
 #[test]
 fn a_started_ticket_with_no_pr_gives_no_card() {
     let cards = [card(31, "API-7", false, "Clean")];

@@ -1,5 +1,3 @@
-//! The Stages map's data, GET /api/map?repo=&number=: where a PR stands, what it went through and what is left, from
-//! the moves and states prw keeps. A teammate's PR (`/api/map/review`) is `ReviewMap`'s.
 use prw_core::door;
 use prw_core::table::{Owner, Registry, TableDef};
 use prw_core::wire::Failure;
@@ -9,13 +7,10 @@ use serde_json::{json, Value};
 use crate::card::{Card, PR};
 
 pub enum Which {
-    /// A PR of yours: its own states.
     Pr,
-    /// A ticket: its steps, Reading to Done, with the PRs it has.
     Ticket,
 }
 
-/// The kind of owner a state has, as the diagram colours it.
 pub fn kind(owner: Owner) -> &'static str {
     match owner {
         Owner::Session(_) | Owner::Itself => "session",
@@ -30,7 +25,6 @@ fn word<'a>(table: &'a TableDef, id: &'a str) -> &'a str {
     table.state(id).map_or(id, |state| state.word)
 }
 
-/// The way from `from` to an end state, one state per step, never through a hold.
 fn way(table: &TableDef, from: &str) -> Vec<String> {
     let mut seen = vec![from.to_string()];
     let mut queue = vec![vec![from.to_string()]];
@@ -50,7 +44,6 @@ fn way(table: &TableDef, from: &str) -> Vec<String> {
     Vec::new()
 }
 
-/// The PRs of `ticket` as the map lists them; none for no ticket.
 pub fn ticket_prs(cards: &[Card], ticket: &str) -> Vec<Value> {
     cards
         .iter()
@@ -116,7 +109,6 @@ pub fn map(
     };
     let prs = ticket_prs(&cards, &ticket);
     let started = moves.first().map(|row| row.to.as_str());
-    // A ticket's or PR's history that starts after it began is partial.
     let whole: &[&str] = match which {
         Which::Ticket => &["read", "plan"],
         Which::Pr => &["draft", "in_review"],

@@ -19,7 +19,6 @@ impl<'a> CheckBody<'a> {
         }
     }
 
-    /// The body of the row `id` ("check:<name>"); null when the status holds no such failing check.
     pub(crate) fn json(&self, id: &str) -> Value {
         let name = id.strip_prefix("check:").unwrap_or(id);
         let failing = list(&self.pr["ci"]["failing"]);
@@ -37,7 +36,6 @@ impl<'a> CheckBody<'a> {
         })
     }
 
-    /// The check ended after its re-run was asked (the page compared the two stamps as text).
     fn ended_after(check: &Value) -> bool {
         match (check["at"].as_str(), check["rerun"]["at"].as_str()) {
             (Some(ended), Some(asked)) => !ended.is_empty() && ended > asked,
@@ -45,13 +43,11 @@ impl<'a> CheckBody<'a> {
         }
     }
 
-    /// A re-run that has not reported: it did not end after the re-run was asked.
     fn rerunning(check: &Value) -> bool {
         let rerun = &check["rerun"];
         truthy(rerun) && truthy(&rerun["ok"]) && !Self::ended_after(check)
     }
 
-    /// The end of the line: Re-run, or your re-run running ("started 01:20").
     fn rerun(&self, check: &Value) -> Value {
         let running = Self::rerunning(check);
         if running && check["rerun"]["by"] == "you" {
@@ -66,8 +62,6 @@ impl<'a> CheckBody<'a> {
         json!({"state": state, "started": ""})
     }
 
-    /// PR Watch's one re-run of a red required check: it could not, ran again or failed again (a re-run of yours is
-    /// on the check's line).
     fn ran(&self, check: &Value) -> Value {
         let rerun = &check["rerun"];
         if !truthy(rerun) || rerun["by"] == "you" {
@@ -89,7 +83,6 @@ impl<'a> CheckBody<'a> {
         json!({"tone": if again { "red" } else { "" }, "text": words})
     }
 
-    /// The check session's call: it looked and told you (its kept screen, view only).
     fn told(&self, check: &Value) -> Value {
         let session = &check["session"];
         if !truthy(session) {

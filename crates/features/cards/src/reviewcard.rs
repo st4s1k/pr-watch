@@ -1,10 +1,3 @@
-//! The opened card of one PR of someone else on PR reviews, as `prw` works it out: the pills under its row (stale main,
-//! a change request, a conflict, each failing check, the level), the note of what the background does next, the review
-//! line (how the last review ended), the facts of its session, Approve (or Approve again), and while a review runs its
-//! nine steps with their presses. The page works the same out in `cardOf`, `lockHtml` and `approveButton` of
-//! `dashboard/index.html` and `ui/`; the window only draws what is here. Review now, Go first, the queued line and Move to
-//! Quiet are `ReviewGo`'s. What it did (`did`) is the pass's panel, worded by `Did`. Not here yet, with no part to carry it:
-//! the "✓ Reviewed in 6 min · 6 steps · 61 actions" line of Your turn and Ready.
 use prw_core::clock;
 use serde_json::{json, Value};
 
@@ -14,22 +7,18 @@ use crate::minequeue::hours_start;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
-/// How many failing checks a card shows before "+N more".
 const SHOWN: usize = 3;
 const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
 const NOTHING: &str = "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again";
 pub(crate) const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
-/// The turns whose opened card has the review line.
 const LINE_TURNS: [&str; 4] = ["reviewing", "author", "skipped", "queued"];
 
-/// The last review's result on the review line: its tone (`green`, `amber` or `red`) and its words.
 struct Outcome {
     tone: &'static str,
     words: String,
 }
 
 impl Outcome {
-    /// What the review found: green with nothing, amber with some.
     fn found(open: u64) -> Outcome {
         match open {
             0 => Outcome {
@@ -48,26 +37,20 @@ impl Outcome {
     }
 }
 
-/// One run of words of a line: `{words, tone, tip}`, the tone empty for muted.
 fn item(words: impl Into<String>, tone: &str, tip: impl Into<String>) -> Value {
     json!({"words": words.into(), "tone": tone, "tip": tip.into()})
 }
 
-/// A pill under the row: `{words, tone, url, tip, busy, folded}`.
 fn pill(words: &str, tone: &str, url: Value, tip: &str) -> Value {
     json!({"words": words, "tone": tone, "url": url, "tip": tip, "busy": false, "folded": false})
 }
 
-/// Whether a review runs on the PR, as `ReviewRow` works it out (the one owner of the rule): `live` when a lock or a pass of
-/// this Mac is reviewing it, whatever band it is in; `shown` when its card draws that review, its band being Reviewing
-/// now, or Not reviewed while a pass reads it.
 #[derive(Clone, Copy)]
 pub(crate) struct Runs {
     pub(crate) live: bool,
     pub(crate) shown: bool,
 }
 
-/// The one card of a PR of someone else, in its band.
 pub(crate) struct ReviewCard<'a> {
     pr: &'a Value,
     answer: &'a Value,
@@ -77,17 +60,6 @@ pub(crate) struct ReviewCard<'a> {
 }
 
 impl<'a> ReviewCard<'a> {
-    /// The card of `pr` in `band` (its turn), `runs` says whether a review runs on it; `answer` is the status. Null on a Quiet
-    /// row, which has no card. Otherwise `{pills, more, notes, line, session, gone, approve, run}`:
-    /// - `pills` are `{words, tone (red, amber or plain), url, tip, busy, folded}`, each failing check past the third
-    ///   `folded`, and `more` is `{words, less, tip, lessTip, tone}` for them (null with three or fewer);
-    /// - `notes` is what the background does next, `line` how the last review ended and `session` the facts of its
-    ///   session, each a list of `{words, tone, tip}` (the tone empty for muted);
-    /// - `gone` says a review dropped your approval, `approve` is `{words, tip, head}` or null;
-    /// - `run` is `{meta, steps, presses, session}` while a review runs, with no steps for a lock only on GitHub, and
-    ///   null when it runs with nothing to draw;
-    /// - `go`, `queued` and `quiet` are `ReviewGo`'s: Review now (or Queued, or Go first), the line of a PR put in line, and
-    ///   Move to Quiet, each null when the card offers none; `stamp` is what a refusal of Review now depends on.
     pub(crate) fn of(
         pr: &'a Value,
         answer: &'a Value,
@@ -115,17 +87,14 @@ impl<'a> ReviewCard<'a> {
         })
     }
 
-    /// What the card offers to start its review.
     fn go(&self) -> ReviewGo<'a> {
         ReviewGo::new(self.pr, self.answer, self.runs, self.now)
     }
 
-    /// The card has the review line: the turns of a review that ran or waits, not Your turn and Ready.
     fn has_line(&self) -> bool {
         LINE_TURNS.contains(&self.band)
     }
 
-    /// The pills in the order the page lists them, and the `more` pill that folds the failing checks past the third.
     fn pills(&self) -> (Vec<Value>, Value) {
         let pr = self.pr;
         let mut pills = Vec::new();
@@ -177,7 +146,6 @@ impl<'a> ReviewCard<'a> {
         (pills, Self::more(failing))
     }
 
-    /// Why a failing check matters, on hover.
     fn needed(required: bool) -> &'static str {
         match required {
             true => "GitHub requires it: it blocks the merge",
@@ -185,7 +153,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// The `+2 more` pill for the failing checks past the third: red when one of them is required, their names on hover.
     fn more(failing: &[Value]) -> Value {
         let rest = failing.get(SHOWN..).unwrap_or_default();
         if rest.is_empty() {
@@ -209,7 +176,6 @@ impl<'a> ReviewCard<'a> {
         })
     }
 
-    /// The words of the level's pill: "Comments only" or "Not reviewed"; none for a full review.
     fn level_words(&self) -> Option<&'static str> {
         match text(&self.pr["level"]) {
             "comments" => Some("Comments only"),
@@ -218,12 +184,10 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// The review line says "comments only", so the level's pill is left out.
     fn says_comments_only(&self) -> bool {
         self.has_line() && self.pr["level"] == "comments"
     }
 
-    /// The level's why, on hover: its pill's and the review line's "comments only".
     fn level_tip(&self) -> String {
         let pr = self.pr;
         let comments = if pr["level"] == "comments" {
@@ -238,8 +202,6 @@ impl<'a> ReviewCard<'a> {
         )
     }
 
-    /// What the background does next with a PR that waits in line, one note; "" when it says nothing (a PR sent ahead says
-    /// it on its own line, `ReviewGo`'s).
     fn notes(&self) -> String {
         let (pr, bg) = (self.pr, &self.answer["background"]);
         let queued = &pr["queued"];
@@ -266,7 +228,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// A PR that waits for a background pass: for its author, for the hours, for a retry, or for its turn.
     fn waiting(&self, queued: &Value) -> String {
         if truthy(&queued["quietUntil"]) {
             return self.quiet(queued);
@@ -285,8 +246,6 @@ impl<'a> ReviewCard<'a> {
         )
     }
 
-    /// The wait for the author's answers: how many comments are unanswered and when it starts at the latest. In Manual a
-    /// Check now starts it.
     fn quiet(&self, queued: &Value) -> String {
         let until = clock::parse(text(&queued["quietUntil"]));
         if until.is_none_or(|until| until <= self.now) {
@@ -306,15 +265,12 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// The pass of this Mac as a review: none for a short pass (a failing check's, a conflict's).
     fn pass(&self) -> Option<&'a Value> {
         let background = &self.pr["background"];
         let short = truthy(&background["checks"]) || truthy(&background["conflict"]);
         (truthy(background) && !short).then_some(background)
     }
 
-    /// The last review's result here, none when no review of this Mac's: a closed one with no finished step stopped early,
-    /// a PR it left ready found nothing, and else what is open or how it ended.
     fn result(&self) -> Option<Outcome> {
         let pr = self.pr;
         let closed = self.pass().filter(|pass| pass["phase"] != "reviewing");
@@ -345,9 +301,6 @@ impl<'a> ReviewCard<'a> {
         })
     }
 
-    /// How the last review ended, as the opened card's one line: "Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps,
-    /// 26 actions", with "comments only" after the result when the level is Comments only. With no review yet: "Not
-    /// reviewed yet · comments only", or nothing. Empty on a card that has no review line, and while a review runs.
     fn line(&self) -> Vec<Value> {
         if !self.has_line() || self.runs.shown {
             return Vec::new();
@@ -382,8 +335,6 @@ impl<'a> ReviewCard<'a> {
         parts.into_iter().flatten().collect()
     }
 
-    /// "3 min, 4 steps, 26 actions" of a finished pass: its time, the steps done (skipped ones not counted) and its
-    /// actions; none when it ran no step, and none when it has neither a time, a step done nor an action.
     fn brief(done: &Value) -> Option<String> {
         let steps = list(&done["steps"]);
         if steps.is_empty() {
@@ -413,11 +364,6 @@ impl<'a> ReviewCard<'a> {
         (!said.is_empty()).then_some(said)
     }
 
-    /// The facts of the session the watcher started for it, or of the one that closed (this Mac only), as muted runs: its
-    /// model, whether it asks or is open for questions, who claimed the pass; or when the closed one was, how it ended and
-    /// why it cannot reopen. `by_line` says the review line stands above them, as the page's `quiet` and its result: it
-    /// says the closed one's time and head and how it ended, so they stay out here. A running review's meta line has no
-    /// such line.
     fn facts(&self, by_line: bool) -> Vec<Value> {
         let (pr, now) = (self.pr, self.now);
         let (background, past) = (&pr["background"], &pr["past"]);
@@ -467,7 +413,6 @@ impl<'a> ReviewCard<'a> {
         .collect()
     }
 
-    /// "for questions until 15:40", or "until it answers your session" while the review owes it an answer.
     fn until(&self, background: &Value) -> String {
         match truthy(&background["owes"]) {
             true => "until it answers your session".to_string(),
@@ -478,7 +423,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// Open terminal's hover: the terminal command, and when a review that runs stops by itself.
     fn tip_of(&self, background: &Value) -> String {
         let attach = format!("{} in a terminal opens it", text(&background["attach"]));
         match (
@@ -493,7 +437,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// "by session 35fba710": who claimed the pass, the whole id on hover.
     fn claim(&self) -> Option<Value> {
         let claim = &self.pr["claim"];
         let session = text(&claim["session"]);
@@ -507,7 +450,6 @@ impl<'a> ReviewCard<'a> {
         })
     }
 
-    /// The facts of a card that shows no review: while a review runs they stand in its meta line instead.
     fn session(&self) -> Vec<Value> {
         match self.runs.shown {
             true => Vec::new(),
@@ -515,8 +457,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// Says a review dropped your approval of the head you gave it, "" when none did and while a review runs (the page's
-    /// running card never says it).
     fn gone(&self) -> String {
         match text(&self.pr["approvalDropped"]) {
             head if head.is_empty() || self.runs.shown => String::new(),
@@ -526,8 +466,6 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    /// Approve while its review left it ready for your approval; Approve again while a review's lock took your approval
-    /// out of GitHub's count and none runs. It posts at the head `prw` names. Null otherwise.
     fn approve(&self) -> Value {
         let pr = self.pr;
         let head = text(&pr["head"]);
@@ -543,8 +481,6 @@ impl<'a> ReviewCard<'a> {
         json!({"words": words, "tip": tip, "head": head})
     }
 
-    /// What it did, for the panel the card's What it did opens: the running pass's steps and rows while a review runs, else the
-    /// last finished pass with its result. Null when the pass has no step kept (a stopped one, or none at all).
     fn did(&self) -> Value {
         let (pr, key) = (
             self.pr,
@@ -575,9 +511,6 @@ impl<'a> ReviewCard<'a> {
         Did::panel(&given, self.now)
     }
 
-    /// A running review: its meta line (the actions so far, the claim while no background runs it, the facts of its
-    /// session), its nine steps, its presses and its session. A lock only on GitHub has the meta line and no steps, as
-    /// the page's `lockHtml` shows it. Null while there is nothing to draw.
     fn run(&self) -> Value {
         if !self.runs.shown {
             return Value::Null;
@@ -604,14 +537,12 @@ impl<'a> ReviewCard<'a> {
     }
 }
 
-/// The first of these that the page would take as there; null when none is.
 fn first(keys: [&Value; 3]) -> &Value {
     keys.into_iter()
         .find(|key| truthy(key))
         .unwrap_or(&Value::Null)
 }
 
-/// The words with their first letter capital.
 fn capital(words: &str) -> String {
     let mut chars = words.chars();
     chars.next().map_or_else(String::new, |first| {

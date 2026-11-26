@@ -1,46 +1,29 @@
-//! The open items of an opened My PRs card, one shape for every kind: the review's findings (critical first, only
-//! while no review runs), the teammates' open comments, the changes handed to a session, the failing checks and the
-//! conflict with the base branch. Worked out here from the card's entry of `myPrs`; `mineowners` gives each to its
-//! owner and `minefold` draws them as the Not ready fold's rows.
 use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy, Entry};
 
 const NO_LINE: [(&str, &str); 2] = [("conversation", "conversation"), ("review", "a review")];
 
-/// One open item. Every text is plain: the page escapes it.
 #[derive(Clone)]
 pub(crate) struct Item {
-    /// "finding", "comment", "change", "check" or "conflict"; a ready point's own kind in the fold.
     pub kind: String,
-    /// Its owner's key in `thread.owners`.
     pub id: String,
-    /// What its caret's label calls it.
     pub reference: String,
-    /// Its mark: crit, major, minor, comment, check, check-soft or conflict.
     pub mark: &'static str,
     pub severity: String,
     pub title: String,
     pub fresh: bool,
     pub place: String,
-    /// It waits for your call.
     pub call: bool,
-    /// A failing check nothing requires.
     pub soft: bool,
     pub existing: bool,
-    /// A comment's author and words: the row shows "lena: words".
     pub who: String,
     pub words: String,
-    /// A finding's own problem, for its Ask ›.
     pub problem: String,
-    /// A finding's criterion and its place on the description or title, as the review wrote them.
     pub criterion: Value,
     pub described: Value,
-    /// Who owns it now (`thread.owners[id]`), null when nobody.
     pub owner: Value,
-    /// Its own clock when it differs from its group's, else null.
     pub clock: Value,
-    /// What settled it, for a settled item: the finding's mark, the thread's state, the change's end. Empty while open.
     pub word: String,
 }
 
@@ -70,7 +53,6 @@ impl Item {
     }
 }
 
-/// The open items of one entry of `myPrs`.
 pub(crate) struct MineItems<'a> {
     pr: Entry<'a>,
 }
@@ -80,12 +62,10 @@ impl<'a> MineItems<'a> {
         MineItems { pr: Entry(pr) }
     }
 
-    /// A review's findings show while none runs.
     fn listed(&self) -> bool {
         truthy(&self.pr["review"]) && self.pr["background"]["phase"] != "reviewing"
     }
 
-    /// The open items in the card's order, the failing checks nothing requires among them (`soft`).
     pub(crate) fn open(&self) -> Vec<Item> {
         let mut items = self.findings();
         items.extend(self.comments());
@@ -95,8 +75,6 @@ impl<'a> MineItems<'a> {
         items
     }
 
-    /// The settled items in the card's order, each with what settled it: the marked findings (critical first, only
-    /// while no review runs), the teammates' threads with a word and the changes done or closed.
     pub(crate) fn settled(&self) -> Vec<Item> {
         let mut items: Vec<Item> = self.every_finding().into_iter().filter(has_word).collect();
         let threads = list(&self.pr["fromReviewers"]["threads"]);
@@ -118,12 +96,10 @@ impl<'a> MineItems<'a> {
         items
     }
 
-    /// Whether a finding of this card is a call: its settle line says so.
     fn is_call(&self, id: &str) -> bool {
         self.pr["settle"]["findings"][id]["kind"] == "call"
     }
 
-    /// The review's findings, critical first, each with its mark as its word: none while a review runs.
     fn every_finding(&self) -> Vec<Item> {
         if !self.listed() {
             return Vec::new();
@@ -138,7 +114,6 @@ impl<'a> MineItems<'a> {
         first.into_iter().chain(rest).map(item).collect()
     }
 
-    /// The review's open findings, critical first.
     fn findings(&self) -> Vec<Item> {
         let mut items = self.every_finding();
         items.retain(|item| !has_word(item));
@@ -176,12 +151,10 @@ impl<'a> MineItems<'a> {
         }
     }
 
-    /// The teammates' threads nobody settled.
     fn comments(&self) -> Vec<Item> {
         self.pr.open_comments().into_iter().map(comment).collect()
     }
 
-    /// The changes handed to a session that are not done or closed, and do not ride with an open finding.
     fn changes(&self) -> Vec<Item> {
         let open = |change: &&Value| !truthy(&change["done"]) && !truthy(&change["closed"]);
         let rides = |change: &Value| self.rides(change);
@@ -190,14 +163,12 @@ impl<'a> MineItems<'a> {
         handed.map(change).collect()
     }
 
-    /// A change handed for a finding that is still open goes inside that finding.
     fn rides(&self, change: &Value) -> bool {
         let finding = js_string(&change["finding"]);
         let open = |found: &Item| found.id == finding;
         truthy(&change["finding"]) && self.findings().iter().any(open)
     }
 
-    /// The changes handed for finding `id` that are not done or closed: they ride inside that finding.
     pub(crate) fn riders(&self, id: &str) -> Vec<&'a Value> {
         let open = |change: &&Value| !truthy(&change["done"]) && !truthy(&change["closed"]);
         let named = |change: &&Value| js_string(&change["finding"]) == id && self.rides(change);
@@ -208,12 +179,10 @@ impl<'a> MineItems<'a> {
             .collect()
     }
 
-    /// The failing checks, required first as the status lists them.
     fn checks(&self) -> Vec<Item> {
         list(&self.pr["ci"]["failing"]).iter().map(check).collect()
     }
 
-    /// In conflict with its base: one item, yours.
     fn conflict(&self) -> Option<Item> {
         let behind = &self.pr["behindMain"];
         if !truthy(&behind["conflicts"]) {
@@ -240,7 +209,6 @@ impl<'a> MineItems<'a> {
         })
     }
 
-    /// The files a conflict names: the rebase's try at this head and this main, else the conflict check's trial merge.
     pub(crate) fn conflict_files(&self) -> &'a [Value] {
         let (behind, rebase) = (&self.pr.0["behindMain"], &self.pr.0["rebase"]);
         let main = text(&behind["main"]);
@@ -256,7 +224,6 @@ fn has_word(item: &Item) -> bool {
     !item.word.is_empty()
 }
 
-/// A thread's word once it is settled: its mark, else resolved, not changed or answered; empty while it is open.
 fn thread_word(thread: &Value) -> &str {
     match text(&thread["mark"]) {
         "" if truthy(&thread["resolved"]) => "resolved",
@@ -266,7 +233,6 @@ fn thread_word(thread: &Value) -> &str {
     }
 }
 
-/// A handed change's word once it ends: how it was closed, else done, or pushed once Auto-push carried it.
 fn change_word(handed: &Value) -> String {
     if truthy(&handed["closed"]) {
         return js_string(&handed["closed"]);
@@ -348,7 +314,6 @@ fn check(failed: &Value) -> Item {
     }
 }
 
-/// What the page's `String(value)` gives for an id: a number or a text.
 pub(crate) fn js_string(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -361,7 +326,6 @@ fn base(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-/// "file.rs:12", "file.rs", or "" without a file.
 fn at(file: &str, line: &Value) -> String {
     match (file.is_empty(), truthy(line)) {
         (true, _) => String::new(),
@@ -381,7 +345,6 @@ pub(crate) fn first_line(words: &str) -> &str {
     words.trim().split('\n').next().unwrap_or("").trim()
 }
 
-/// Up to the first full stop, question or exclamation mark followed by a space or the end.
 fn first_sentence(line: &str) -> &str {
     let mut chars = line.char_indices().peekable();
     while let Some((at, mark)) = chars.next() {

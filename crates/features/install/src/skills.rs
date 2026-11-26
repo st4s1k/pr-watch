@@ -1,11 +1,3 @@
-//! The review skills as you use them: a writable copy of each in `<state>/skills/<name>`, linked from
-//! `~/.claude/skills/<name>`, so an edit by you or by any Claude session lands outside the app and stays. The
-//! release's files the copy came from wait in `<state>/skills-base/<name>`: the base an update merges against.
-//! A folder of your own is never replaced unless you say so. Every skill ships as `prw-<name>`; the plain name is your
-//! own small skill, written once from the release's `THIN-SKILL.example.md` when you have none, and never read, moved,
-//! replaced or removed again (a `ticket-workflow` of your own included).
-//! Four skills (`paths::SESSION_ONLY`) are for the sessions PR Watch starts only: their copy is the same, but their link
-//! is in the plugin folder `<state>/session-skills/skills/<name>`, which those sessions get with `--plugin-dir`.
 use std::fs;
 use std::path::Path;
 
@@ -16,7 +8,6 @@ use crate::release::Release;
 use crate::skill::{Link, Skill};
 use crate::SkillsError;
 
-/// The skills once shipped under their plain name, now shipped as `prw-<name>`.
 const PREFIXED: [&str; 11] = [
     "check-reference",
     "diagnose",
@@ -30,32 +21,23 @@ const PREFIXED: [&str; 11] = [
     "write-ticket",
     "writing-std",
 ];
-/// Installed only when asked for: asking is the consent.
 pub const OPTIONAL: [&str; 1] = ["prw-ticket-workflow"];
 
-/// Skills a release no longer ships: taken out of an install once (their text moved into another skill).
 const RETIRED: [(&str, &str); 1] = [("simple-message", "prw-writing-std")];
 
-/// Skills a release renamed (old name, new name): an update carries the old name's merge base to the new name.
 pub const RENAMED: [(&str, &str); 1] = [("ticket-workflow", "prw-ticket-workflow")];
 
-/// What an install is asked to do.
 pub struct Ask<'a> {
     pub force: bool,
     pub dry: bool,
-    /// The review skills (every skill but the optional ones).
     pub review: bool,
-    /// The optional skills to install too.
     pub extras: &'a [&'a str],
 }
 
-/// Which of the skill links to take out.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Which {
     All,
-    /// Every skill but the optional ones.
     Review,
-    /// The optional ones (prw-ticket-workflow).
     Optional,
 }
 
@@ -69,7 +51,6 @@ impl Which {
     }
 }
 
-/// The skills of one state folder.
 pub struct Skills<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -79,7 +60,6 @@ impl<'a> Skills<'a> {
         Skills { state_dir }
     }
 
-    /// The skills a release ships: its folders that hold a SKILL.md.
     pub fn names(release: &Path) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(Release::skills_in(release))
             .into_iter()
@@ -92,7 +72,6 @@ impl<'a> Skills<'a> {
         found
     }
 
-    /// The summary lines of the retired skills taken out.
     pub fn retire(&self, dry: bool) -> Result<Vec<String>, SkillsError> {
         let mut lines = Vec::new();
         for (name, into) in RETIRED {
@@ -103,8 +82,6 @@ impl<'a> Skills<'a> {
         Ok(lines)
     }
 
-    /// An old copy at a plain name that a link of PR Watch still points to (an install before `prw-`) follows the
-    /// current text: the copy is moved aside and linked to the `prw-` copy, so the plain link shows the release's text.
     fn follow_current(&self, dry: bool) -> Result<Vec<String>, SkillsError> {
         let Some(folder) = claude::skills_folder() else {
             return Ok(Vec::new());
@@ -131,9 +108,6 @@ impl<'a> Skills<'a> {
         Ok(lines)
     }
 
-    /// Links that would shadow the plugin's session-only skills taken out: one in `~/.claude/skills` to PR Watch's copy
-    /// of a session-only skill, and one in the plugin folder to a PR Watch copy under another name. A link or folder
-    /// of yours stays.
     fn unlink_session_only(&self, dry: bool) -> Vec<String> {
         let copies = self.state_dir.join("skills");
         let mut found: Vec<(String, std::path::PathBuf)> = Vec::new();
@@ -167,11 +141,6 @@ impl<'a> Skills<'a> {
             .collect()
     }
 
-    /// The skills an earlier release shipped under a plain name, carried to their `prw-` name: the copy (with your edits)
-    /// and its merge base are renamed, and a link PR Watch made at the plain name is taken out. When one was, or a real
-    /// folder or a link of yours is there (it served the sessions so far), the new copy is linked, and the small skill
-    /// is written at the plain name when nothing is there. Yours stays as it is. A skill you had switched off (nothing at
-    /// the plain name) stays off. Done twice, the second changes nothing.
     pub fn carry_prefixed(
         &self,
         release: &Path,
@@ -215,7 +184,6 @@ impl<'a> Skills<'a> {
         Ok(lines)
     }
 
-    /// The skills asked for, one line each. An optional skill only when named in `extras`.
     pub fn install(&self, ask: &Ask) -> Result<Vec<String>, SkillsError> {
         let release = Release::folder()?;
         let shipped = Skills::names(&release);
@@ -242,14 +210,10 @@ impl<'a> Skills<'a> {
         Ok(lines)
     }
 
-    /// An update takes out the retired skills as `install` does: how many went.
     pub fn retire_installed(&self) -> Result<usize, SkillsError> {
         Ok(self.retire(false)?.len())
     }
 
-    /// An update installs each review skill of the release that has no copy and no link yet: how many. A session-only
-    /// skill whose copy is there but whose plugin link is not (an install before the plugin folder) is linked. An
-    /// optional skill, a folder of your own and a link elsewhere stay as they are.
     pub fn install_new(&self, release: &Path) -> Result<usize, SkillsError> {
         let ask = Ask {
             force: false,
@@ -271,7 +235,6 @@ impl<'a> Skills<'a> {
         Ok(installed)
     }
 
-    /// The skill links PR Watch made (to a copy in the state folder) taken out; the copies stay with your edits.
     pub fn remove_links(&self, dry: bool, which: Which) -> Vec<String> {
         let Some(folder) = claude::skills_folder() else {
             return Vec::new();
@@ -298,7 +261,6 @@ impl<'a> Skills<'a> {
         lines
     }
 
-    /// The review skills the release ships (every skill but the optional ones).
     pub fn review_names() -> Vec<String> {
         Release::folder()
             .map(|release| {
@@ -310,7 +272,6 @@ impl<'a> Skills<'a> {
             .unwrap_or_default()
     }
 
-    /// True when every review skill of the release is in `~/.claude/skills`: linked to its copy, or a folder of yours.
     pub fn review_on(&self) -> bool {
         let review = Skills::review_names();
         !review.is_empty()
@@ -322,7 +283,6 @@ impl<'a> Skills<'a> {
             })
     }
 
-    /// True when skill `name` is linked to its copy in the state folder.
     pub fn installed(&self, name: &str) -> bool {
         matches!(Skill::new(self.state_dir, name).state(), Ok(Link::Copy))
     }

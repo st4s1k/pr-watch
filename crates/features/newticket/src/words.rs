@@ -10,10 +10,8 @@ use serde_json::{json, Value};
 use crate::draft::Draft;
 use crate::plan::Plan;
 
-/// The most a body may be, in bytes.
 const MAX_BODY: usize = 1 << 20;
 
-/// `prw ticket-draft` of one call.
 pub struct DraftWords<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
@@ -33,12 +31,10 @@ impl<'a> DraftWords<'a> {
         Jira::open(self.state_dir).map_err(|fail| usage(fail.to_string()))
     }
 
-    /// Whether an account id: 24 or more hex digits, or Jira's `<prefix>:<uuid>` form.
     fn is_account_id(value: &str) -> bool {
         value.contains(':') || (value.len() >= 24 && value.chars().all(|c| c.is_ascii_hexdigit()))
     }
 
-    /// Whether an assignee's text is kept as given: nobody, you, an account id, or `<id> (<name>)`.
     fn kept_as_given(value: &str) -> bool {
         let id_and_name = value
             .strip_suffix(')')
@@ -47,8 +43,6 @@ impl<'a> DraftWords<'a> {
         value.is_empty() || value == "me" || Self::is_account_id(value) || id_and_name
     }
 
-    /// The assignee a name gives: `<account id> (<name>)` when Jira has exactly one active person by that name; else why
-    /// not, for the session to ask its user in the chat.
     fn assignee(value: &str, jira: &Jira) -> Result<String, Failure> {
         let found = Match::find(jira, value)
             .map_err(|fail| usage(format!("could not search Jira's people: {fail}")))?;
@@ -78,8 +72,6 @@ impl<'a> DraftWords<'a> {
     ))
     }
 
-    /// The body the command gives: its argument as the markdown, a written `\n` spelling a line break (Claude Code
-    /// refuses a quoted newline followed by `#`), or, for a one-line argument that is a file, the file's text.
     fn body_of(text: &str) -> Result<String, Failure> {
         let text = if text.contains('\n') {
             text.to_string()
@@ -95,7 +87,6 @@ impl<'a> DraftWords<'a> {
         Ok(text.chars().take(MAX_BODY).collect())
     }
 
-    /// What Create would copy, leave and send, and what is still missing, as lines.
     fn plan_lines(&self, found: &Value) -> (String, Option<Value>) {
         if found["fields"]["project"] == "" {
             return ("Create: set project first\n".into(), None);
@@ -145,7 +136,6 @@ impl<'a> DraftWords<'a> {
         let (lines, plan) = self.plan_lines(&found);
         let printed = format!("{}{lines}", Draft::lines(&found));
         let messages = Chat::messages(self.conn, &chat.id, 0);
-        // A row your own message came after has lost its button (chat.js), so it does not count.
         let row = messages
             .iter()
             .rev()
@@ -228,7 +218,6 @@ impl<'a> DraftWords<'a> {
             .collect())
     }
 
-    /// The draft becomes a change of ticket `key`, read as it is now.
     fn edit(&mut self, chat: &Chat, key: &str) -> Result<String, Failure> {
         let jira = self.jira()?;
         let read = jira

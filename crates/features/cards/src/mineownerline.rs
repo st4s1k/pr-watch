@@ -1,13 +1,7 @@
-//! The line under an open item of a My PRs card that says who is on it and since when: "API-12 is on it · 3 min",
-//! "Sent to API-12 at 14:52", "Waits for a session"; amber when the session said not mine or waits for your approval
-//! in its window, red when stuck. Worked out as data (its pieces, tone, clock and moves); the template
-//! (`mine_body.html`) writes it out and draws the moves only for a page on the Mac. A session in a piece is drawn as
-//! its link. The words are the page's `ownerUi.line` ones.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, span, text, truthy, Entry};
 
-/// The moves under the first item of a kind: its kind, the button's words and its tooltip.
 const ACTS: [(&str, &str, &str); 2] = [
     (
         "approval",
@@ -20,7 +14,6 @@ const ACTS: [(&str, &str, &str); 2] = [
         "Its window here: see why it does not answer",
     ),
 ];
-/// Where a stuck item's session can be switched.
 const WHERE_STUCK: &str = "switch the session above";
 
 pub(crate) struct OwnerLine<'a> {
@@ -37,7 +30,6 @@ impl<'a> OwnerLine<'a> {
         &self.pr.0["thread"]["tell"]
     }
 
-    /// The minutes since a stamp, rounded, as the page said "Stuck 22 min".
     fn minutes(&self, since: &Value) -> i64 {
         let at = since.as_str().and_then(prw_core::clock::parse);
         ((self.now - at.unwrap_or(0)).max(0) as f64 / 60.0).round() as i64
@@ -50,7 +42,6 @@ impl<'a> OwnerLine<'a> {
         }
     }
 
-    /// An owner's pieces and tone by its kind; none for a kind the card has no words for.
     fn words(&self, owner: &Value) -> Option<(Vec<Value>, &'static str)> {
         let who = text(&owner["who"]);
         let (text_of, session_of) = (
@@ -124,13 +115,11 @@ impl<'a> OwnerLine<'a> {
         })
     }
 
-    /// A window PR Watch started: it can be opened here.
     fn started(&self) -> bool {
         let tell = self.tell();
         tell["state"] == "started" || truthy(&tell["ours"])
     }
 
-    /// The sessions an item may go to besides the one told: its name menu.
     fn switchable(&self) -> bool {
         let tell = self.tell();
         list(&tell["menu"])
@@ -138,8 +127,6 @@ impl<'a> OwnerLine<'a> {
             .any(|one| truthy(&one["session"]) && one["session"] != tell["session"])
     }
 
-    /// The line of the owner of item `id` (a finding's id, a comment's label), null with nobody on it. `where` and
-    /// `acts` are the moves of a page on the Mac.
     pub(crate) fn json(&self, id: &str) -> Value {
         let owner = &self.pr["thread"]["owners"][id];
         if id.is_empty() || !truthy(owner) {

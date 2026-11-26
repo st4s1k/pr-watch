@@ -2,7 +2,6 @@ use prw_chat::card::Card;
 use prw_core::chat::Chat;
 use prw_core::store::Connection;
 
-/// The card of a chat.
 pub struct ChatCard;
 
 impl ChatCard {

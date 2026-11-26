@@ -1,11 +1,9 @@
-//! A folder in a cache: its files, the files under a folder in it, or one file's text.
 use std::fs;
 use std::path::Path;
 
 use super::caches::Caches;
 use super::{fail, lines, text, Failure, Reply};
 
-/// A folder in a cache: `real` is its path on disk, `shown` the path the caller named.
 pub struct Folder<'a> {
     pub caches: &'a Caches,
     pub real: &'a Path,
@@ -13,8 +11,6 @@ pub struct Folder<'a> {
 }
 
 impl Folder<'_> {
-    /// `entry`: "" lists the folder, a name ending in "/" lists under it, else that file's text. An entry is joined
-    /// to the folder, resolved and checked against the caches again, so no `..` or link leaves them.
     pub fn read(&self, entry: &str) -> Reply {
         let shown = self.shown;
         if entry.is_empty() {
@@ -49,7 +45,6 @@ impl Folder<'_> {
         )
     }
 
-    /// The files under `dir`, each as `prefix` and its path from `dir`, sorted.
     fn listed(&self, dir: &Path, prefix: &str) -> Reply {
         let mut names = Vec::new();
         Self::collect(dir, prefix, &mut names)
@@ -65,7 +60,6 @@ impl Folder<'_> {
         }
     }
 
-    /// Every file under `dir`, recursive; a link to a folder is not entered, a link to a file counts as a file.
     fn collect(dir: &Path, prefix: &str, names: &mut Vec<String>) -> std::io::Result<()> {
         for item in fs::read_dir(dir)? {
             let item = item?;

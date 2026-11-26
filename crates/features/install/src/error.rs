@@ -1,12 +1,8 @@
-//! What an install, an uninstall or an update of the skills could not do (the pattern:
-//! `crates/features/firstrun/src/error.rs`). The parts with a job of their own
-//! have their enums: the hook and the rules, the skills.
 use std::io;
 use std::path::PathBuf;
 
 use crate::{HookError, SkillsError};
 
-/// Why an install step, an uninstall or an update stopped.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{} is not made: {why}", path.display())]
@@ -25,7 +21,6 @@ pub enum Error {
     Programs(#[from] prw_core::ProgramsError),
     #[error(transparent)]
     Config(#[from] prw_core::ConfigError),
-    /// What the settings crate said.
     #[error("{0}")]
     SettingsFile(#[from] prw_settings::Error),
     #[error(transparent)]

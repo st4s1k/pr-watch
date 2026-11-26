@@ -1,25 +1,13 @@
-//! Jira's people search, for a mention in a comment and for a draft's assignee: the one active person whose Jira name
-//! starts a text. Each caller words its own refusal.
 use prw_core::jira::{Fail, Jira};
 use serde_json::Value;
 
-/// What the search found for a text.
 pub enum Match {
     One(Value),
-    /// No person has the name: the first word that was asked, and the names the search gave.
-    Nobody {
-        word: String,
-        names: Vec<String>,
-    },
-    /// Several people have the name: it and their account ids.
-    Several {
-        name: String,
-        ids: Vec<String>,
-    },
+    Nobody { word: String, names: Vec<String> },
+    Several { name: String, ids: Vec<String> },
 }
 
 impl Match {
-    /// The active person whose Jira name starts `after`, the longest such name, asked by its first word.
     pub fn find(jira: &Jira, after: &str) -> Result<Match, Fail> {
         let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
         let found = jira.get(&format!("/rest/api/3/user/search?query={word}"))?;
@@ -54,7 +42,6 @@ impl Match {
         }
     }
 
-    /// Whether `name` is the whole name at the start of `after`: the next character ends it.
     fn fits(after: &str, name: &str) -> bool {
         !name.is_empty()
             && after

@@ -9,8 +9,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// The status as the queue reads it: two workers for PR reviews and one for My PRs, none busy, the hours on and the watcher
-/// checking every minute, with no PR yet.
 fn answer() -> Value {
     json!({
         "background": {"active": true, "atOnce": {"prs": 2, "mine": 1}, "runs": {"prs": [], "mine": []}, "running": []},
@@ -21,12 +19,10 @@ fn answer() -> Value {
     })
 }
 
-/// A PR of someone else in `web`, with the `queued` note the status gives a PR that waits.
 fn waiting(number: u32, queued: Value) -> Value {
     json!({"repo": "web", "number": number, "lines": 120, "reason": "a new push", "queued": queued})
 }
 
-/// A PR of someone else whose review runs, begun at 11:15.
 fn running(number: u32) -> Value {
     json!({
         "repo": "web", "number": number, "background": {"phase": "reviewing", "startedAt": STARTED, "begunAt": STARTED},
@@ -42,7 +38,6 @@ fn with_mine(answer: &mut Value, prs: Vec<Value>) {
     answer["myPrs"] = json!(prs);
 }
 
-/// A PR of yours that waits.
 fn mine_waiting(number: u32, queued: Value) -> Value {
     json!({"repo": "api", "number": number, "queued": queued})
 }
@@ -602,8 +597,6 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     );
 }
 
-/// The `order` a move of the row `at` of `name` offers, `up` or `down`: the keys of the whole queue after it (PR reviews, then
-/// My PRs) and the key that goes first, or null when the row cannot move that way.
 fn moved(answer: &Value, name: &str, at: usize, way: &str) -> Value {
     row_of(answer, name, at)["move"][way].clone()
 }
@@ -632,7 +625,6 @@ fn three_waiting() -> Value {
 #[test]
 fn a_waiting_row_moves_up_and_down_with_the_order_the_move_makes() {
     let status = three_waiting();
-    // rows: web#77 runs, then 78, 79, 80
     assert_eq!(
         moved(&status, "prs", 2, "up"),
         json!({"order": ["web#79", "web#78", "web#80", "api#5", "api#6"], "moved": "web#79"})

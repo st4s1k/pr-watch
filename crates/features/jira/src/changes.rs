@@ -1,6 +1,3 @@
-//! `prw jira changes [--mark] <KEY>...`: what changed since the baseline, the last `--mark` else the local export's
-//! `updated`. One search reads every issue's `updated`; only the issues that moved get their changelog and comments
-//! read. `--mark` records "seen up to now" for each issue in `<tickets_dir>/.jira-seen.json`.
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,7 +18,6 @@ const TEXT_FIELDS: [&str; 4] = [
 ];
 const MOST: usize = 40;
 
-/// What changed on some issues since the baseline.
 pub(crate) struct Changes<'a> {
     pub keys: &'a [&'a str],
 }
@@ -31,7 +27,6 @@ impl Changes<'_> {
         tickets.join(".jira-seen.json")
     }
 
-    /// The `<updated>` of the local export of `key`, found anywhere under the tickets folder.
     fn export_updated(folder: &Path, key: &str) -> Option<(DateTime<FixedOffset>, String)> {
         for entry in fs::read_dir(folder).ok()?.flatten() {
             let path = entry.path();
@@ -53,7 +48,6 @@ impl Changes<'_> {
         None
     }
 
-    /// The changed lines of two texts: `-` removed and `+` added, the first MOST, each indented.
     fn text_diff(before: &str, after: &str) -> String {
         let (old, new): (Vec<&str>, Vec<&str>) =
             (before.lines().collect(), after.lines().collect());

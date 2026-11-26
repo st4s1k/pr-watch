@@ -1,11 +1,9 @@
-//! `prw jira render <file.xml> [--comments] [--no-desc]`: an issue export as plain text.
 use std::fs;
 
 use prw_core::wire::{usage, Reply};
 
 use crate::{IssueXml, Word};
 
-/// An issue export file shown as plain text.
 pub(crate) struct Render<'a> {
     pub file: &'a str,
 }

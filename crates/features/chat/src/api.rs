@@ -1,5 +1,3 @@
-//! The page's chat addresses as functions of the db: each answers (status, body). The routes in prw-serve call them.
-
 use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -10,7 +8,6 @@ use crate::origin::Origin;
 use crate::session::ChatSession;
 use crate::spec::Spec;
 
-/// The chat addresses of one request: the state folder, the db and the time it came.
 pub struct Api<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
@@ -68,8 +65,6 @@ impl<'a> Api<'a> {
         (200, json!({"ok": true, "chat": Spec::public(&chat)}))
     }
 
-    /// `POST /api/chat/send {"id", "text", "texts": [{"name", "text"}], "files": [{"name", "b64"}], "start"}`: your
-    /// message with the texts and files sent along; the session starts first when it has none.
     pub fn send(&mut self, request: &Value) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
@@ -82,7 +77,6 @@ impl<'a> Api<'a> {
             return Self::answer(400, "There is nothing to send.");
         }
         let session = ChatSession::of(self.state_dir, &chat).with_card(self.card);
-        // start: its session starts again, and what could not go before
         if text.trim().is_empty() && offered.is_empty() {
             return match session.ensure(self.conn, self.now) {
                 Ok(_) => (
@@ -104,7 +98,6 @@ impl<'a> Api<'a> {
         }
     }
 
-    /// `POST /api/chat/stop {"id"}`: its session ends, the chat stays.
     pub fn stop(&mut self, request: &Value) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
@@ -119,7 +112,6 @@ impl<'a> Api<'a> {
         }
     }
 
-    /// `POST /api/chat/close {"id"}`: the chat ends, the thread kept.
     pub fn close(&mut self, request: &Value) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
@@ -134,8 +126,6 @@ impl<'a> Api<'a> {
         }
     }
 
-    /// `POST /api/chat/undo {"id", "n"}`: Undo on message n, by what the use does (`undoer(chat, token)`: what it
-    /// undid).
     pub fn undo(
         &mut self,
         request: &Value,
@@ -160,7 +150,6 @@ impl<'a> Api<'a> {
         }
     }
 
-    /// `POST /api/chat/seen {"id", "n"}`: you have read up to message n; it only rises.
     pub fn seen(&mut self, request: &Value) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,

@@ -1,22 +1,14 @@
-//! The merged PRs that stay on the page ("Merged PRs stay for"), others' and yours, as the page's Merged lists read
-//! them: each with who merged it and what its branch allows (`branchState`):
-//!   there    Delete branch is offered
-//!   deleted  gone on GitHub (here or elsewhere)
-//!   fork     it lives in another repo, never offered
-//!   used     an open PR is based on it or opened from it (GitHub would close that PR); `usedBy` names them
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
 use crate::card::Card;
 
-/// Where a card's repo is on GitHub and who you are there.
 pub struct Place {
     pub url: String,
     pub me: String,
 }
 
-/// The open PRs on each (repo, branch), by number: those based on it, and yours opened from it.
 fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
     let mut found: HashMap<(&str, &str), Vec<u64>> = HashMap::new();
     for card in cards.iter().filter(|card| card.open()) {
@@ -39,7 +31,6 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
 }
 
 impl Place {
-    /// One merged PR `card`: its title, branch and link, who merged it and what its branch allows.
     fn row(&self, card: &Card, used: &[u64]) -> Value {
         let pic = &card.pic;
         let state = if pic.fork {
@@ -63,8 +54,6 @@ impl Place {
     }
 }
 
-/// {prs: others', mine: yours}, newest first, of those merged within `keep` seconds of `now` (0: none); `place`
-/// gives a PR's address and your login in its repo.
 pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Place) -> Value {
     let used = open_on(cards);
     let mut merged: Vec<&Card> = cards

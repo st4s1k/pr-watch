@@ -5,10 +5,8 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Value};
 
-/// Bytes of one file kept with a message.
 pub const MAX_FILE: usize = 8 << 20;
 
-/// What came with a message: pasted texts `[{"name", "text"}]` and files `[{"name", "b64"}]`.
 pub struct Offered<'a> {
     texts: &'a [Value],
     files: &'a [Value],
@@ -58,7 +56,6 @@ impl<'a> Offered<'a> {
         kept
     }
 
-    /// What the session is sent: your words, then each attachment by its name and where it is.
     pub fn told(text: &str, kept: &[Value]) -> String {
         let mut lines = vec![text.to_string()];
         lines.extend(kept.iter().map(|one| {
@@ -71,8 +68,6 @@ impl<'a> Offered<'a> {
         lines.join("\n").trim().to_string()
     }
 
-    /// `attach/<n>.<ext>` of the chat's folder: the extension of `name` (letters and digits, up to 8), else `bin`; `-<k>`
-    /// before it when the first is taken. The file is written; its path.
     fn write(attach: &Path, n: i64, name: &str, data: &[u8]) -> Option<String> {
         let ext: String = name
             .rsplit_once('.')

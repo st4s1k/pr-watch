@@ -1,7 +1,3 @@
-//! The check's four steps, kept whole in pr-watch.db as the check goes: the order it runs them in, each with its state,
-//! seconds, summary and lines, the check before as `last`, and each PR's line of what changed. The header's status
-//! opens them (DECISIONS "The header's status opens the check's steps").
-
 use prw_core::power::CHECK as KEY;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, keep, store};
@@ -19,7 +15,6 @@ const ORDER: [(&str, &str); 4] = [
     ("jira", "Read Jira"),
 ];
 
-/// A Jira row still running this long after the check's end: its read was not due, so it kept the last one.
 const JIRA_WAIT: i64 = 120;
 
 fn settle(round: &mut Value, now: i64) {
@@ -48,13 +43,10 @@ fn step(
     json!({"key": key, "name": name, "state": state, "seconds": seconds, "summary": summary, "lines": lines})
 }
 
-/// Seconds between two wall-clock stamps (milliseconds), to one decimal and never more than it was: the steps of a check
-/// then add up to no more than the check took.
 pub fn took(from: i64, to: i64) -> f64 {
     ((to - from).max(0) / 100) as f64 / 10.0
 }
 
-/// The steps of the check in one state folder.
 pub struct Steps<'a> {
     state_dir: &'a StateDir,
 }
@@ -64,7 +56,6 @@ impl<'a> Steps<'a> {
         Steps { state_dir }
     }
 
-    /// The steps of this check and the check before, `{}` before the first check.
     pub fn shown(&self) -> Value {
         let mut round: Value = store::open(&self.state_dir.db())
             .ok()
@@ -85,7 +76,6 @@ impl<'a> Steps<'a> {
         }
     }
 
-    /// A check starts: GitHub runs, the others wait; the check before is kept as `last`.
     pub(crate) fn begin(&self, at: i64) {
         let mut old = self.shown();
         if let Some(round) = old.as_object_mut() {
@@ -116,8 +106,6 @@ impl<'a> Steps<'a> {
         self.save(&round);
     }
 
-    /// The running step ends (`state`, its seconds, `summary`, `lines`, and what `more` adds) and `next`, if any, starts, in
-    /// the same instant.
     fn advance(
         round: &mut Value,
         state: &str,
@@ -147,7 +135,6 @@ impl<'a> Steps<'a> {
         }
     }
 
-    /// A step of the running check ended: it takes its seconds now, the next one starts.
     pub(crate) fn progressed(&self, progress: Progress) {
         let mut round = self.shown();
         if round["steps"].is_null() {
@@ -195,7 +182,6 @@ impl<'a> Steps<'a> {
         self.save(&round);
     }
 
-    /// The check read and settled; the Jira step and the check end.
     pub(crate) fn finish(&self, report: &Report, events: &[Event], ended: i64) {
         let mut round = self.shown();
         let jira = &report.jira;
@@ -217,7 +203,6 @@ impl<'a> Steps<'a> {
         self.save(&round);
     }
 
-    /// The check could not run or end: the running step failed with `why`.
     pub(crate) fn failed(&self, why: &str, ended: i64) {
         let mut round = self.shown();
         for one in round["steps"].as_array_mut().into_iter().flatten() {

@@ -12,7 +12,6 @@ use crate::card::Card;
 const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
 const WITH_YOURS: [Kind; 5] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review, Kind::Mine];
 
-/// One session of a card with the role the chat knows it by.
 pub struct Member {
     pub role: String,
     pub record: Record,
@@ -26,7 +25,6 @@ impl Member {
             .map_or(String::new(), |pr| pr.number().to_string())
     }
 
-    /// A member's role: `fix#<n>`, `review#<n>`, `yours`, `story`, or `story@<repo>` for a story session after the first.
     fn role_of(record: &Record, stories: usize) -> String {
         match record.kind {
             Kind::Fix => format!("fix#{}", Self::number_of(record)),
@@ -41,7 +39,6 @@ impl Member {
         }
     }
 
-    /// The state as people say it.
     fn state_word(record: &Record) -> &str {
         let state = record.state.as_str();
         if record.kind == Kind::Mine && state != "ended" {
@@ -70,7 +67,6 @@ impl Member {
     }
 }
 
-/// The sessions of one card, newest story session first among the story's.
 pub struct Members(Vec<Member>);
 
 impl Deref for Members {
@@ -96,7 +92,6 @@ impl Members {
             .into_iter()
             .filter(|record| kinds.contains(&record.kind) && card.holds(record))
             .collect();
-        // a plan that went on as a build shares its conversation: the build stands for both
         let goes_on: Vec<String> = found
             .iter()
             .filter(|one| one.kind == Kind::Build)
@@ -121,8 +116,6 @@ impl Members {
         )
     }
 
-    /// The member a chat means by `who`: a role, `story@<repo>` (also for the newest story session), or a session's
-    /// name.
     pub fn find(&self, who: &str) -> Option<&Member> {
         self.iter()
             .find(|one| one.role == who || one.record.id == who)
@@ -133,7 +126,6 @@ impl Members {
             })
     }
 
-    /// One line each: role, name, state, its line, since.
     pub fn list(&self) -> String {
         if self.is_empty() {
             return "No session of this card is known.\n".into();

@@ -1,12 +1,8 @@
-//! A Bash command read for the guard: one plain command per call. Quotes and escapes as Bash has them; anything that
-//! makes a second command, a redirect or an expansion is refused, so what is read is what runs.
-
 use crate::Error;
 
 pub const PLAIN: &str =
     "one plain command per call: no pipe, &&, ;, redirect or $(…); run each on its own";
 
-/// The words of one plain command.
 pub(crate) struct Words(Vec<String>);
 
 impl std::ops::Deref for Words {
@@ -18,7 +14,6 @@ impl std::ops::Deref for Words {
 }
 
 impl Words {
-    /// The words of the one plain command in `text`.
     pub(crate) fn split(text: &str) -> Result<Words, Error> {
         let mut words = Vec::new();
         let mut word = String::new();
@@ -83,8 +78,6 @@ impl Words {
     }
 }
 
-/// True when a `$` followed by `next` (inside double quotes) starts an expansion: a name, `{`, `(` or a special
-/// parameter. Any other `$` stays a plain character, as in Bash.
 fn expansion_starts(next: Option<char>) -> bool {
     next.is_some_and(|c| c.is_alphanumeric() || "_{(@*#?-$!".contains(c))
 }

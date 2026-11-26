@@ -1,8 +1,5 @@
-//! The turns of a session's log: who said what, and when.
-
 use serde_json::{json, Value};
 
-/// A tool result shows its first lines; the rest is counted.
 const RESULT_LINES: usize = 6;
 
 pub struct Turn {
@@ -12,8 +9,6 @@ pub struct Turn {
 }
 
 impl Turn {
-    /// The turns of a session's log, in order: "pr-watch" (its first prompt), "You", "Claude". A side chain and a meta entry
-    /// are left out; the entries Claude makes one after another (its words, its calls, their results) are one turn.
     pub fn all(log: &str) -> Vec<Self> {
         let mut found: Vec<Self> = Vec::new();
         let mut prompted = false;
@@ -41,7 +36,6 @@ impl Turn {
             if parts.is_empty() {
                 continue;
             }
-            // the results of Claude's own calls are Claude's
             let who = if kind == "assistant"
                 || blocks.iter().all(|block| block["type"] == "tool_result")
             {
@@ -68,7 +62,6 @@ impl Turn {
     }
 }
 
-/// A message's or a tool result's text: a string, or the text of its text blocks.
 fn text_of(content: &Value) -> String {
     match content {
         Value::String(text) => text.clone(),
@@ -82,7 +75,6 @@ fn text_of(content: &Value) -> String {
     }
 }
 
-/// Text in a code fence longer than any run of backticks in it.
 fn fenced(text: &str, info: &str) -> String {
     let mut fence = "```".to_string();
     while text.contains(&fence) {
@@ -105,7 +97,6 @@ fn folded(text: &str) -> String {
     }
 }
 
-/// One tool call: a command with its description, or the tool and what it was given.
 fn tool_line(block: &Value) -> String {
     let given = &block["input"];
     let field = |key: &str| given[key].as_str().unwrap_or("");
@@ -134,7 +125,6 @@ fn tool_line(block: &Value) -> String {
     }
 }
 
-/// The paragraphs one log entry says: its text, its tool calls, its tool results folded.
 fn parts_of(blocks: &[Value]) -> Vec<String> {
     let mut parts = Vec::new();
     for block in blocks {

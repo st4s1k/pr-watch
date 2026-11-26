@@ -1,4 +1,3 @@
-//! `prw jira description <KEY> get|put <file> [--dry-run]`: the description as ADF JSON. `get` doubles as the backup.
 use std::fs;
 
 use prw_core::wire::{usage, Reply};
@@ -6,7 +5,6 @@ use serde_json::{json, Value};
 
 use crate::{failure, Word};
 
-/// The description of one issue, and the file it is read from or saved to.
 pub(crate) struct Description<'a> {
     pub key: &'a str,
     pub file: &'a str,

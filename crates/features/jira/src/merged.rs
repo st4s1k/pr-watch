@@ -1,6 +1,3 @@
-//! A merged subtask's lines of its story's status comment: PR Watch's own code takes the lines that name the subtask
-//! off the Waiting on and Not changed sections, in one edit (`MergedSubtask::take_lines`). The session cannot: `prw jira
-//! line` is the session's, and nobody else owns these lines after the merge.
 use prw_core::jira::Jira;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -9,16 +6,13 @@ use crate::line::Section;
 use crate::status::Writer;
 use crate::{failure, Issue};
 
-/// The sections a merged subtask leaves.
 const SECTIONS: [&str; 2] = ["Waiting on", "Not changed"];
 
-/// One merged subtask, to be taken off the status comments of its story.
 pub struct MergedSubtask<'a> {
     pub jira: &'a Jira,
     pub conn: &'a Connection,
 }
 
-/// Whether `text` names `key` as a whole word: `PRJ-12` is not in `PRJ-120` or `XPRJ-12`.
 fn names(text: &str, key: &str) -> bool {
     text.match_indices(key).any(|(at, _)| {
         let before = text[..at].chars().next_back();
@@ -29,9 +23,6 @@ fn names(text: &str, key: &str) -> bool {
 }
 
 impl MergedSubtask<'_> {
-    /// Takes the lines that name `key` off `story`'s Waiting on and Not changed, in one edit. A line that also names one
-    /// of `open` (the story's other subtasks that have not merged) stays. True when it sent an edit; false when the
-    /// story has no status comment or no line is to go.
     pub fn take_lines(&self, story: &str, key: &str, open: &[&str]) -> Result<bool, Failure> {
         let found = Issue::of(self.jira, story)
             .status_comment()

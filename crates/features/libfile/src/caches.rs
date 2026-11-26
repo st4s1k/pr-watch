@@ -1,5 +1,3 @@
-//! The package caches `libfile` may read: one row each. A path counts only by its real path (links followed) inside a
-//! row's root, so a link or a `..` out of a cache reads nothing.
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -8,7 +6,6 @@ use super::archive::Archive;
 use super::folder::Folder;
 use super::{fail, search, text, Failure, Reply, USAGE};
 
-/// Where a row's root is: under the home folder, or under the checkout the command runs in.
 enum Base {
     Home,
     Checkout,
@@ -18,7 +15,6 @@ struct Row {
     name: &'static str,
     base: Base,
     root: &'static str,
-    /// The extensions a file may have to be read (empty: any file).
     only: &'static [&'static str],
 }
 
@@ -82,12 +78,10 @@ pub struct Caches {
 }
 
 impl Caches {
-    /// The caches for the home folder and the checkout the command runs in.
     pub fn here(home: &str) -> Caches {
         Caches::at(home, &env::current_dir().unwrap_or_default())
     }
 
-    /// The caches for the home folder and the checkout that holds the folder `dir`.
     pub fn at(home: &str, dir: &Path) -> Caches {
         Caches {
             home: PathBuf::from(home),
@@ -95,8 +89,6 @@ impl Caches {
         }
     }
 
-    /// Ok when the real path `real` is a file inside a cache (a jar or pom, in a jar cache) or a folder inside one (below the root);
-    /// else exit 2 naming the caches. `shown` is the path as it was written.
     pub fn check(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row)
@@ -113,7 +105,6 @@ impl Caches {
         }
     }
 
-    /// The failure for a flag where the path goes: exit 2, saying a path goes first and which caches there are.
     pub fn path_first(&self, flag: &str) -> Failure {
         fail(
             2,
@@ -124,8 +115,6 @@ impl Caches {
         )
     }
 
-    /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar or pom, in a jar cache): what a search
-    /// may start from. Else exit 2 naming the caches.
     pub fn check_search(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row).is_some_and(|root| real.starts_with(&root))
@@ -141,15 +130,12 @@ impl Caches {
         }
     }
 
-    /// True when the plain file `file`, in the folder `real`, may be read: its cache reads that extension.
     pub fn reads_plain(&self, real: &Path, file: &str) -> bool {
         ROWS.iter().any(|row| {
             row.reads(Path::new(file)) && self.root(row).is_some_and(|root| real.starts_with(&root))
         })
     }
 
-    /// A row's root, as a real path (None: the folder is not there, there is no checkout, or the checkout's root is
-    /// a link: a pull request can commit one, `node_modules -> ..`, to lead a read out of the checkout).
     fn root(&self, row: &Row) -> Option<PathBuf> {
         let (base, linkable) = match row.base {
             Base::Home => (&self.home, true),
@@ -181,9 +167,6 @@ impl Caches {
     }
 }
 
-/// True when `shown` (`~` is `home`, a relative path is from `dir`) is a cache, or a file or folder in one, that `prw libfile` reads: the guard
-/// names `libfile` when it refuses a read of it. A path that is not there (a guessed version) counts when its nearest
-/// folder that is there is in a cache: the session needs the word to look the right one up.
 pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
     let full = dir.join(expand(shown, home));
     let caches = Caches::at(home, dir);
@@ -199,7 +182,6 @@ pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
         .is_some_and(|real| real.is_dir() && caches.check_search(&real, shown).is_ok())
 }
 
-/// The nearest folder up from `dir` that holds `.git` (a folder, or a file in a worktree).
 fn checkout_of(dir: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(dir).ok()?;
     real.ancestors()
@@ -207,7 +189,6 @@ fn checkout_of(dir: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// The reply for the arguments of `libfile`: they choose a read of a folder, a jar or a file, or a search.
 pub fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
         [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
@@ -260,7 +241,6 @@ fn resolve(shown: &str, home: &str) -> Result<PathBuf, Failure> {
     fs::canonicalize(expand(shown, home)).map_err(|_| fail(2, format!("no such file: {shown}")))
 }
 
-/// `path` with a leading `~/` as the home folder.
 fn expand(path: &str, home: &str) -> PathBuf {
     match path.strip_prefix("~/") {
         Some(rest) => Path::new(home).join(rest),

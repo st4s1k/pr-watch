@@ -1,12 +1,9 @@
-//! The teammates' open comments on a PR of yours: each thread, and the threads in groups per author.
 use serde_json::{json, Value};
 
 use prw_pr::picture::{Say, Thread};
 
 use crate::card::Card;
 
-/// The comment's first line for its row: the first line of words; a suggestion with none says so and shows its first
-/// changed line, code shows its first line of code. "" for a comment with no text.
 fn first_line(body: &str) -> String {
     let lines: Vec<&str> = body
         .lines()
@@ -28,8 +25,6 @@ fn first_line(body: &str) -> String {
     }
 }
 
-/// One thread as the page reads it: its first comment's whole `text` and its first line, `words`, and its last three
-/// comments (a thread kept before they were read lists the first alone).
 fn comment(t: &Thread, resolved: bool) -> Value {
     let said = |one: &Say| json!({"by": one.by, "mine": one.mine, "text": one.text, "at": one.at, "url": one.url});
     let comments: Vec<Value> = if t.comments.is_empty() {
@@ -47,7 +42,6 @@ fn comment(t: &Thread, resolved: bool) -> Value {
     })
 }
 
-/// The teammates' open comments on a card.
 pub(crate) struct Team<'a> {
     card: &'a Card,
 }
@@ -57,7 +51,6 @@ impl<'a> Team<'a> {
         Self { card }
     }
 
-    /// The people whose last verdict asks for changes.
     fn changes_asked(&self) -> Vec<&str> {
         let mut last: Vec<(&str, &str)> = Vec::new();
         for review in
@@ -74,7 +67,6 @@ impl<'a> Team<'a> {
             .collect()
     }
 
-    /// The threads in groups per author, in the order the authors first appear: {by, name, count, ids}.
     fn groups(&self) -> Vec<Value> {
         let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
         for thread in &self.card.pic.threads {
@@ -89,7 +81,6 @@ impl<'a> Team<'a> {
             .collect()
     }
 
-    /// {count, items, changesRequested, threads, groups}: `items` are the card's open comment rows.
     pub(crate) fn json(&self) -> Value {
         let threads: Vec<Value> = self
             .card
@@ -102,7 +93,6 @@ impl<'a> Team<'a> {
                 found["said"] = self.card.said[&t.id].clone();
                 found
             })
-            // a thread GitHub has resolved stays, muted: nothing waits on it and it is not counted
             .chain(
                 self.card
                     .pic

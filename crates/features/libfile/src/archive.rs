@@ -1,4 +1,3 @@
-//! A jar (a zip): its entries, the entries under a folder, or one entry's text.
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -8,14 +7,12 @@ use zip::ZipArchive;
 
 use super::{fail, lines, text, Reply};
 
-/// A jar in a cache: `real` is its path on disk, `shown` the path the caller named.
 pub struct Archive<'a> {
     pub real: &'a Path,
     pub shown: &'a str,
 }
 
 impl Archive<'_> {
-    /// `entry`: "" lists the jar, a name ending in "/" lists under it, else that entry's text.
     pub fn read(&self, entry: &str) -> Reply {
         let shown = self.shown;
         let unreadable =
@@ -39,7 +36,6 @@ impl Archive<'_> {
         text(bytes, entry)
     }
 
-    /// The entries under `folder` ("": all), the folder itself left out.
     fn listed(&self, archive: &ZipArchive<File>, folder: &str) -> Reply {
         let names: Vec<String> = archive
             .file_names()

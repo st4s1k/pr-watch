@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 
 use super::ReviewRow as Row;
 
-/// The row of `pr` in `band`, in a status that says nothing: these tests are of the row, and the card is the next module's.
 struct ReviewRow;
 
 impl ReviewRow {
@@ -16,7 +15,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// An open PR of someone else in `turn`, as the status gives it.
 fn pr(turn: &str) -> Value {
     json!({
         "repo": "api", "number": 212, "title": "Void a market", "turn": turn,
@@ -27,7 +25,6 @@ fn pr(turn: &str) -> Value {
     })
 }
 
-/// A review that runs on `pr(turn)`, its lock last changed `quiet` seconds ago.
 fn running(turn: &str, quiet: i64) -> Value {
     let mut one = pr(turn);
     one["liveLock"] = json!(true);
@@ -62,7 +59,6 @@ fn a_row_untouched_for_hours_is_old() {
 
 #[test]
 fn a_quiet_row_shows_no_age_as_the_page_draws_none() {
-    // approved and draft PRs sit in Quiet for days: an age there would turn the band that says "nothing needs you" amber
     let mut one = pr("done");
     one["activeAt"] = json!(clock::stamp(now() - clock::AGE_OLD - 60));
     let row = ReviewRow::of(&one, "done", now());

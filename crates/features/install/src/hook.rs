@@ -1,6 +1,3 @@
-//! "Show waiting PRs when you start Claude": one hook entry per event in `~/.claude/settings.json`, added after a
-//! backup or taken out again; the rest of the file stays as it was. The hook finds the repo by the session folder's
-//! git origin, so nothing is written in a repo.
 use std::path::{Path, PathBuf};
 
 use prw_core::claude::{self, ClaudeSettings};
@@ -10,18 +7,15 @@ use prw_core::statedir::StateDir;
 use crate::HookError;
 use serde_json::{json, Value};
 
-/// The events whose hook this is: a session's start, and each prompt (its PR's findings, once).
 const EVENTS: [&str; 2] = ["SessionStart", "UserPromptSubmit"];
 const MARK: &str = "session-start";
 
-/// What `add` or `remove` did.
 pub struct Done {
     pub status: String,
     pub path: PathBuf,
     pub backup: Option<PathBuf>,
 }
 
-/// The waiting-PRs hook of one state folder.
 pub struct Hook<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -31,7 +25,6 @@ impl<'a> Hook<'a> {
         Hook { state_dir }
     }
 
-    /// True when `state_dir` is the user's own `~/.pr-watch`.
     fn is_own(&self) -> bool {
         Computer::user_dir()
             .map(|dir| dir.join(StateDir::FOLDER))
@@ -39,7 +32,6 @@ impl<'a> Hook<'a> {
             == Some(self.state_dir)
     }
 
-    /// True for a settings file inside a temp folder: a test's or an agent's own copy, never the user's.
     fn in_temp(path: &Path) -> bool {
         let mut roots = vec![
             std::env::temp_dir(),
@@ -55,7 +47,6 @@ impl<'a> Hook<'a> {
         roots.iter().any(|root| path.starts_with(root))
     }
 
-    /// The user's real settings file is written only for the user's own state folder.
     fn guard(&self, path: &Path) -> Result<(), HookError> {
         if self.is_own() || Hook::in_temp(path) {
             Ok(())
@@ -77,7 +68,6 @@ impl<'a> Hook<'a> {
         ))
     }
 
-    /// True for a hook entry PR Watch wrote (this prw, an older path, or the old script).
     fn ours(hook: &Value) -> bool {
         let line = hook["command"].as_str().unwrap_or("").to_lowercase();
         line.contains(MARK)
@@ -94,7 +84,6 @@ impl<'a> Hook<'a> {
             .collect()
     }
 
-    /// Take our entries out of `settings`, and the groups and lists that leaves empty.
     fn drop_ours(settings: &mut Value) {
         for event in EVENTS {
             let Some(groups) = settings["hooks"][event].as_array_mut() else {
@@ -124,7 +113,6 @@ impl<'a> Hook<'a> {
         }
     }
 
-    /// True while our hook is in Claude's settings.
     pub fn on() -> bool {
         claude::settings_path()
             .and_then(|path| claude::read_settings(&path).ok())
@@ -135,8 +123,6 @@ impl<'a> Hook<'a> {
             })
     }
 
-    /// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
-    /// remove; Err says why the file was left alone.
     pub fn change(&self, remove: bool, dry: bool) -> Result<Done, HookError> {
         let path = claude::settings_path().ok_or(HookError::NoHome)?;
         self.guard(&path)?;
@@ -193,8 +179,6 @@ impl<'a> Hook<'a> {
         Ok(done(if remove { "removed" } else { "added" }, backup))
     }
 
-    /// At the start of `prw serve`: put the hook in line with `session_list`, for the user's own state folder only.
-    /// The line to log when it changed the file, none when it was right.
     pub fn sync(&self, session_list: bool) -> Option<&'static str> {
         if !self.is_own() {
             return None;

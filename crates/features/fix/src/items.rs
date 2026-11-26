@@ -1,5 +1,3 @@
-//! The fix session's words about a PR's items and comments: `open`, `ack` and `reply` (`prw settled` closes an item,
-//! in settled.rs). Each word prints one line (`open`, one per open thing).
 use prw_core::prkey::PrKey;
 
 use prw_core::keep;
@@ -14,22 +12,15 @@ use prw_pr::request::PullRequest;
 use crate::finding::Finding;
 use crate::message::Open;
 
-/// The states of an item the session can still answer.
 pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
-/// The note of when a word on a failing check was kept (key: `<pr>/<item>`).
 pub(crate) const SAID_AT: &str = "saidat";
-/// The states a finding can be closed from as not this PR's.
 pub(crate) const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
-/// How many characters of a drafted reply `prw open` shows.
 const DRAFT_SHOWN: usize = 300;
-/// What `prw reply` says to a session that still uses it on an item.
 pub const GONE: &str = "use prw settled <id> <outcome>: fixed, no-code, no-change or not-mine";
 
-/// The fix session's words about a PR's items.
 pub struct Items;
 
 impl Items {
-    /// The row is in a state it can be closed from (`CLOSABLE`).
     pub(crate) fn closable(row: &ItemRow) -> bool {
         CLOSABLE.contains(&row.state.as_str())
     }
@@ -40,7 +31,6 @@ impl Items {
             .find(|row| row.item == id))
     }
 
-    /// A drafted reply as one line, cut at 300 characters.
     pub(crate) fn cut(text: &str) -> String {
         let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
         match one.char_indices().nth(DRAFT_SHOWN) {
@@ -49,7 +39,6 @@ impl Items {
         }
     }
 
-    /// `prw open`: the open items of the PR and the comments of teammates that wait for an answer, one line each.
     pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         let kept = PullRequest::load(ctx, key)?.into_kept();
         let picture = ctx.picture(key)?;
@@ -90,7 +79,6 @@ impl Items {
         Ok(lines)
     }
 
-    /// `prw ack`: the session has read these (all that are open when none is named).
     pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
         PullRequest::load(ctx, key)?;
         let picture = ctx.picture(key)?;
@@ -126,7 +114,6 @@ impl Items {
         Ok(format!("{key}: read {}\n", asked.join(", ")))
     }
 
-    /// An item fixed in the worktree: Open, Asked and Debating agree first.
     pub(crate) fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
         let row =
             Self::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
@@ -142,7 +129,6 @@ impl Items {
         Ok(())
     }
 
-    /// An item closed with no code in the commit (a description edit, a reply redrafted): Agreed, then Done by `edited`.
     pub(crate) fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
         let row =
             Self::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
@@ -156,8 +142,6 @@ impl Items {
         Ok(())
     }
 
-    /// `prw reply <id> <text>`: the draft for a teammate's comment, posted after the push. An item of the PR is closed by
-    /// `prw settled`, never by a reply.
     pub fn reply(ctx: &mut Ctx, pr: &PrKey, id: &str, text: &str) -> Result<String, Failure> {
         if Self::item(ctx, &pr.to_string(), id)?.is_some() {
             return Err(refused(GONE));

@@ -1,15 +1,12 @@
-//! The read step's words: what GitHub gave for each repo, with its time and the gh calls in it, and which are slow.
 use prw_core::clock;
 use prw_pr::check::{Call, RepoRead};
 use serde_json::{json, Value};
 
 use crate::steps::{line, took};
 
-/// A repo is slow when it took this many times the others' median and this many seconds more.
 const SLOW_TIMES: f64 = 2.0;
 const SLOW_SECONDS: f64 = 3.0;
 
-/// What each repo's read gave in one check.
 pub struct Reads<'a>(pub &'a [RepoRead]);
 
 impl Reads<'_> {
@@ -27,7 +24,6 @@ impl Reads<'_> {
         }
     }
 
-    /// Which repos are slow: far over the others' median.
     fn slow(&self) -> Vec<bool> {
         let repos = self.0;
         repos
@@ -54,7 +50,6 @@ impl Reads<'_> {
             "tries": call.tries, "slow": slow})
     }
 
-    /// ("4 repos, 23 PRs", a line per repo (amber for one that failed), `{atOnce, repos}` for the step).
     pub fn of(&self) -> (String, Vec<Value>, Value) {
         let repos = self.0;
         let slow = self.slow();

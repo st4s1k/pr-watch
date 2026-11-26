@@ -1,5 +1,3 @@
-//! One error as it is kept in pr-watch.db's `errors` table: counted, announced by the rules, acknowledged, and shown
-//! as the page and the words say it. Nothing here raises: a failure to report must not stop what failed.
 use prw_core::config::Settings;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
@@ -15,7 +13,6 @@ pub(crate) const COLUMNS: &str =
     "id, key, source, severity, message, detail, fix_hint, link, repo, pr, reporter, count, \
     first_seen, last_seen, recovered_at, acknowledged_at, back, notice, notice_at, failing_since, version";
 
-/// One error as it is kept.
 #[derive(Clone, Debug)]
 pub struct Record {
     pub id: String,
@@ -34,12 +31,10 @@ pub struct Record {
     pub last_seen: i64,
     pub recovered_at: Option<i64>,
     pub acknowledged_at: Option<i64>,
-    /// It came again after it stopped.
     pub back: bool,
     pub notice: Option<String>,
     pub notice_at: Option<i64>,
     pub failing_since: Option<i64>,
-    /// The release that last had it (None: kept before records carried it).
     pub version: Option<String>,
 }
 
@@ -74,12 +69,10 @@ impl Record {
         self.acknowledged_at.is_some()
     }
 
-    /// Needs nothing from you: acknowledged, or working again.
     pub fn resolved(&self) -> bool {
         self.acknowledged() || self.recovered_at.is_some()
     }
 
-    /// The words of its announcement (the notification and the page's toast): the text and the subtitle.
     pub fn notice_words(&self) -> (String, String) {
         rules::notice_text(
             self.notice.as_deref().unwrap_or("failing"),
@@ -100,7 +93,6 @@ impl Record {
         }
     }
 
-    /// The open errors of `source` work again (the part saw its step run fine).
     pub fn recovered(state_dir: &StateDir, source: &str) {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
@@ -116,7 +108,6 @@ impl Record {
             let _ = tx.commit();
         }
     }
-    /// Says "works again" for each announced error that stayed fixed; called after each check.
     pub fn announce_recovered(state_dir: &StateDir) {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
@@ -145,7 +136,6 @@ impl Record {
             }
         }
     }
-    /// Acknowledge these ids (None: every open one); how many.
     pub fn acknowledge(
         conn: &mut Connection,
         ids: Option<&[String]>,
@@ -176,11 +166,9 @@ impl Record {
             .filter(|record| all || !record.resolved())
             .collect())
     }
-    /// The records, newest first; without `all` only the open ones.
     pub fn list(conn: &Connection, all: bool) -> Result<Vec<Record>, Error> {
         Ok(Self::list_in(conn, all)?)
     }
-    /// How many are open and the worst severity among them: the Errors badge.
     pub fn summary(records: &[Record]) -> (usize, Option<&'static str>) {
         let ranks: Vec<usize> = records
             .iter()
@@ -212,8 +200,6 @@ impl Record {
         )
         .map(|_| ())
     }
-    /// One notification for a record's announcement. Outside the working hours, or with the Notifications switch off, only
-    /// a critical one is sent.
     pub(crate) fn announce(&self, state_dir: &StateDir) {
         let record = self;
         let settings = Settings::of(state_dir);
@@ -233,8 +219,6 @@ impl Record {
         };
         notify::send(title, &message, &card);
     }
-    /// True when another error with the same cause, severity and announcement was announced just before: gh logged out
-    /// fails every repo's steps at once, and one notification says it. The record keeps its announcement (the page's toast).
     pub(crate) fn shared_notice(&self, conn: &Connection) -> bool {
         let record = self;
         let Some(at) = record.notice_at else {
@@ -263,7 +247,6 @@ impl Record {
                     .any(|message| rules::cause(&message) == cause)
             })
     }
-    /// One record as plain text: Copy details on the page.
     pub fn text(&self) -> String {
         let record = self;
         let times = if record.count == 1 {
@@ -302,8 +285,6 @@ impl Record {
         }
         lines.join("\n")
     }
-    /// How often and when, as a row says it: "once · 14:41", or "3 times · first Fri 08:30 · last 14:41", then when it
-    /// works again and when it was acknowledged: every time as `now` sees it.
     pub fn times(&self, now: i64) -> String {
         let record = self;
         let mut line = if record.count == 1 {
@@ -324,8 +305,6 @@ impl Record {
         }
         line
     }
-    /// One record as the page reads it (camelCase, stamps as text), with whether it is resolved and its times line, so
-    /// the new window draws them and works out neither.
     pub fn json(&self) -> Value {
         let record = self;
         json!({
@@ -339,7 +318,6 @@ impl Record {
             "noticeAt": stamp(record.notice_at), "failingSince": stamp(record.failing_since), "version": record.version, "text": record.text(),
         })
     }
-    /// The announcements made after `since`, oldest first: the page's toasts (`notices`), in the notification's words.
     pub fn notices(records: &[Self], since: i64) -> Vec<Value> {
         let mut found: Vec<&Self> = records
             .iter()

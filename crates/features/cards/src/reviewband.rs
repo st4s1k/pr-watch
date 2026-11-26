@@ -5,12 +5,8 @@ use crate::mineentry::{list, text, truthy};
 use crate::queueorder::QueueOrder;
 use crate::reviewrow::ReviewRow;
 
-/// What a folded band says when nothing in it needs you.
 const CALM: &str = "nothing needs you";
 
-/// One band of the table: its name (a PR's `turn`), its heading, the words after a folded heading, the words of an empty
-/// band that always shows, whether it starts folded, and whether its cards stay closed until you open one (only Your turn
-/// and Ready show theirs, as the page's `bandfold.js` has it).
 struct Band {
     name: &'static str,
     title: &'static str,
@@ -20,7 +16,6 @@ struct Band {
     closed: bool,
 }
 
-/// The bands, in the order they stand.
 const BANDS: [Band; 7] = [
     Band {
         name: "me",
@@ -80,7 +75,6 @@ const BANDS: [Band; 7] = [
     },
 ];
 
-/// The PR reviews bands.
 pub struct ReviewBand;
 
 impl ReviewBand {
@@ -111,8 +105,6 @@ impl ReviewBand {
         })
     }
 
-    /// A band's PRs in its order: the review queue's for Queued, else the ones that moved last first, the repos mixed and
-    /// the ones with no known time last. A tie keeps the order the status gave.
     fn in_order<'a>(band: &Band, own: Vec<&'a Value>) -> Vec<&'a Value> {
         if band.name == "queued" {
             return QueueOrder::of(&own);
@@ -135,7 +127,6 @@ impl ReviewBand {
         })
     }
 
-    /// Why there is no PR yet: the first check has not read the cards. Null once it has.
     fn loading(answer: &Value) -> Value {
         if !truthy(&answer["loading"]) {
             return Value::Null;

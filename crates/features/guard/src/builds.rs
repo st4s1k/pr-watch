@@ -1,13 +1,9 @@
-//! The repo's own build and test commands, for the kinds that build. A table, one row per tool; a step that ships the
-//! build (`deploy`, `publish`, `release`) is never allowed.
 use crate::limits::expand;
 use crate::tools::ToolCall;
 use crate::Error;
 
-/// The team skill's CloudBeaver query script, beside its `TEAM.md`: it refuses anything but a SELECT.
 const CLOUDBEAVER_SCRIPT: &str = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
 
-/// (the program, the first words after it that make it a build: none means any)
 const BUILDS: [(&str, &[&str]); 15] = [
     ("mvn", &[]),
     ("./mvnw", &[]),
@@ -27,14 +23,12 @@ const BUILDS: [(&str, &[&str]); 15] = [
 ];
 const NEVER: [&str; 3] = ["deploy", "publish", "release"];
 
-/// A script of the repo that is a build tool: the only program with a path the guard knows.
 pub fn own_script(program: &str) -> bool {
     BUILDS
         .iter()
         .any(|(name, _)| *name == program && name.starts_with("./"))
 }
 
-/// True when `program` run with `args` is a build or a test run of the table, wherever it runs.
 pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     let Some((_, starts)) = BUILDS.iter().find(|(name, _)| *name == program) else {
         return false;
@@ -44,7 +38,6 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
-/// The words after `docker inspect`: one or more image names, with `--format`/`-f` and its template anywhere.
 fn inspect_ok(words: &[String]) -> bool {
     let mut images = 0;
     let mut rest = words.iter();
@@ -62,15 +55,12 @@ fn inspect_ok(words: &[String]) -> bool {
     images > 0
 }
 
-/// A command of the words of a Bash call that may be a build: the program and the words after it.
 pub(crate) struct BuildCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) words: &'a [String],
 }
 
 impl BuildCall<'_> {
-    /// `rm -r`, `rm -f` or `rm -rf` only on paths inside a `target/` folder of a folder the session may write, never
-    /// through `..`: a build clears its own output.
     pub(crate) fn rm(&self) -> Result<(), Error> {
         let ToolCall { limits, cwd, .. } = self.call;
         let (flags, paths): (Vec<_>, Vec<_>) = self.words[1..]
@@ -95,7 +85,6 @@ impl BuildCall<'_> {
         }
     }
 
-    /// `python3 -I <the team skill's CloudBeaver script> <connection id> <query>...`: that one script, no other flag.
     pub(crate) fn cloudbeaver(&self) -> Result<(), Error> {
         let script = expand(CLOUDBEAVER_SCRIPT);
         match self.words {
@@ -115,8 +104,6 @@ impl BuildCall<'_> {
         }
     }
 
-    /// `docker info` and `docker version` only read the daemon's state; `docker inspect` and `docker image inspect`
-    /// look at local images. Each takes the `--format` option and its template. Light: no wait for a loaded computer.
     pub(crate) fn docker(&self) -> Result<(), Error> {
         if self.docker_read() {
             Ok(())
@@ -140,7 +127,6 @@ impl BuildCall<'_> {
         }
     }
 
-    /// `Ok` when the words are a build in a folder of the session; `Err(None)` when it is no build at all.
     pub(crate) fn check(&self) -> Result<(), Option<Error>> {
         let (program, args) = self.words.split_first().ok_or(None)?;
         if !starts_build(program, args) {

@@ -1,10 +1,7 @@
-//! The release's own folder: where the skills ship. `PRW_RELEASE_DIR` first (tests),
-//! else the first folder above prw that holds skills; skills-prw/ when the release has it, else skills/.
 use std::path::{Path, PathBuf};
 
 use crate::ReleaseError;
 
-/// The release's own folder.
 pub struct Release;
 
 impl Release {
@@ -19,7 +16,6 @@ impl Release {
             .ok_or(ReleaseError::NotFound)
     }
 
-    /// The skills the release ships: skills-prw/ when it is there, else skills/.
     pub fn skills_in(release: &Path) -> PathBuf {
         let prw = release.join("skills-prw");
         if prw.is_dir() {

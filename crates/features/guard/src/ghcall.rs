@@ -1,4 +1,3 @@
-//! gh: only the reads the kind may do. A merge, a review, an edit, a comment or any change through the API is PR Watch's.
 use crate::keptoff::KeptOff;
 use crate::limits::Limits;
 use crate::Error;
@@ -19,7 +18,6 @@ const PAGES: [(&str, &str); 12] = [
     ("search prs", ""),
 ];
 
-/// The call asks gh to open its page in your browser.
 fn opens_page(line: &str, rest: &[String]) -> bool {
     let Some((_, bundled)) = PAGES.iter().find(|(read, _)| *read == line) else {
         return false;
@@ -32,8 +30,6 @@ fn opens_page(line: &str, rest: &[String]) -> bool {
     })
 }
 
-/// A flag that adds a field, alone or with the field attached (`-ftitle=x`, `--field=a=b`): with GET a query
-/// parameter, otherwise (gh then sends POST) a write.
 fn is_field(arg: &str) -> bool {
     arg.starts_with("-f")
         || arg.starts_with("-F")
@@ -43,15 +39,12 @@ fn is_field(arg: &str) -> bool {
         })
 }
 
-/// A `gh` call: the words after `gh`, and the limits of its kind.
 pub(crate) struct GhCall<'a> {
     pub(crate) args: &'a [String],
     pub(crate) limits: &'a Limits,
 }
 
 impl GhCall<'_> {
-    /// The method a `gh api` call names: `-X GET`, `-XGET`, `--method GET` or `--method=GET`. Some("") when the flag has
-    /// no word after it.
     fn method(&self) -> Option<&str> {
         let mut words = self.args.iter().map(String::as_str);
         while let Some(arg) = words.next() {
@@ -68,8 +61,6 @@ impl GhCall<'_> {
         None
     }
 
-    /// `gh api`: a read. A GET is, with or without fields (they are query parameters); so is a search path with fields.
-    /// Another method, `--input`, a field on any other path (gh sends POST) and a mutation are not.
     fn api(&self) -> Result<(), Error> {
         let refuse = || {
             Err("gh api only reads for you: -X GET (or none), -f only with GET or on a search/ path; no other -X, --input or mutation".into())
@@ -90,8 +81,6 @@ impl GhCall<'_> {
         }
     }
 
-    /// Where a watched repo's full name is read, said to the kinds that hold `prw read log`: a session that had to guess
-    /// the name searched GitHub for it and read another repo (2026-11-11).
     fn full_name_hint(&self) -> &'static str {
         let reads_log = self
             .limits

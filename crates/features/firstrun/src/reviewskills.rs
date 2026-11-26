@@ -1,4 +1,3 @@
-//! The review skills Start watching installs.
 use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_install::skills::{self, Skills};
@@ -8,7 +7,6 @@ pub struct ReviewSkills<'a> {
 }
 
 impl ReviewSkills<'_> {
-    /// The review skills, as `prw install --skills` installs them.
     pub fn install(&self) -> Result<String, Error> {
         let ask = skills::Ask {
             force: false,

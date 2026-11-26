@@ -1,6 +1,3 @@
-//! The flow rule `late`, read from the move log: a key whose last move put it in a state that has a limit, and that
-//! stayed there past the limit, within the day. (A refused move did not happen.) A wait of yours that lasts past a
-//! day is no longer in the log, so the kept states are the second source (`Late::is_long_wait`).
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
@@ -13,21 +10,16 @@ use prw_sessions::judge::Judge;
 
 use crate::problem::{since_words, Problem};
 
-/// Moves are looked at for a day.
 pub(crate) const DAY: i64 = 24 * 3600;
 
-/// While checks are Manual, only Check now moves a key on, whatever its state.
 const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
 
-/// The line of a state whose limit reads again: the check reads the key again once at its limit, so no check moves it on
-/// after that.
 macro_rules! read_again {
     ($rest:literal) => {
         concat!("The check read it again at its limit, once. ", $rest)
     };
 }
 
-/// What moves a key on from a state that has a limit: one line for each, read from the rows that leave it.
 fn state_fix(table: &str, state: &str) -> Option<&'static str> {
     Some(match (table, state) {
         ("pr", "in_review") => read_again!("The review has not answered. Open the card."),
@@ -91,7 +83,6 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
     })
 }
 
-/// `45 min`, `2 h`, `2 h 5 min`.
 fn spent(minutes: i64) -> String {
     match (minutes / 60, minutes % 60) {
         (0, _) => format!("{minutes} min"),
@@ -100,14 +91,12 @@ fn spent(minutes: i64) -> String {
     }
 }
 
-/// The probe of the late moves: the state folder and the tables' limits.
 pub(crate) struct Flow<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) registry: &'a Registry,
 }
 
 impl Flow<'_> {
-    /// `, parked 15:00 UTC` for a key whose park flag is set; the time is left out for a park that did not keep it.
     fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
         match door::Kept::read(conn, table, key) {
             Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
@@ -118,8 +107,6 @@ impl Flow<'_> {
         }
     }
 
-    /// `. The watch looked 3 times in 12 hours: an app bug, for the triage` for a key the watch looked at as often as
-    /// it may.
     fn watched_words(conn: &store::Connection, key: &str, now: i64) -> String {
         if Judge::spent(conn, key, now) {
             format!(

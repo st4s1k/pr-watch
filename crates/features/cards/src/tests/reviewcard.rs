@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use super::{ReviewCard, Runs};
 
 const HEAD: &str = "abc1234def5678";
-/// No review runs on the PR, and one that runs and its card draws.
 const IDLE: Runs = Runs {
     live: false,
     shown: false,
@@ -18,7 +17,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// The status: the background is on, the review hours start at 09:00 and the watcher checks every minute.
 fn answer() -> Value {
     json!({
         "background": {"active": true},
@@ -27,7 +25,6 @@ fn answer() -> Value {
     })
 }
 
-/// An open PR of someone else in `turn`, as the status gives it.
 fn pr(turn: &str) -> Value {
     json!({
         "repo": "api", "number": 212, "title": "Void a market", "turn": turn, "head": HEAD,
@@ -432,7 +429,6 @@ fn a_dropped_approval_offers_approve_again_and_says_so() {
     );
 }
 
-/// A review that runs at its Code step, with the session that runs it.
 fn running() -> Value {
     let names = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
     let states = ["done", "done", "working", "waiting", "waiting", "waiting"];

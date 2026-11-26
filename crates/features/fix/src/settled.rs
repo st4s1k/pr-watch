@@ -1,5 +1,3 @@
-//! `prw settled <repo> <pr> <id> <outcome> ["<why>"]`: the fix session closes each item and each teammate's comment
-//! with one of four outcomes. Each outcome uses the moves an item already has, so the log names it.
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -22,20 +20,14 @@ use crate::finding::Finding;
 use crate::hand::{Hand, RIDES};
 use crate::items::{Items, ANSWERABLE, SAID_AT};
 
-/// What a refusal says to a session whose fix needs no staging: the review agreed, and the head has it already.
 const IN_HEAD: &str =
     "its fix already in the pushed head: `prw settled <id> fixed` with nothing staged";
 
-/// How the fix session closes an item.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// The fix is staged.
     Fixed,
-    /// Done with no code in the commit (a description edit, a reply redrafted).
     NoCode,
-    /// Kept as it is: a change is left as is, a finding is disputed.
     NoChange,
-    /// Not for this PR.
     NotMine,
 }
 
@@ -62,7 +54,6 @@ impl Outcome {
     }
 }
 
-/// Where a fix is, as the session says it: the worktree it made it in, or a diff file of it.
 #[derive(Clone, Copy)]
 pub enum Place<'a> {
     Folder(Option<&'a str>),
@@ -70,7 +61,6 @@ pub enum Place<'a> {
 }
 
 impl Place<'_> {
-    /// Where a fix is: the folder named, else the folder the word runs in. It must be a worktree.
     fn of(folder: Option<&str>) -> Result<String, Failure> {
         let there = match folder {
             Some(folder) => Path::new(folder).to_path_buf(),
@@ -86,7 +76,6 @@ impl Place<'_> {
         }
     }
 
-    /// A fix of code is staged in `folder` (a worktree): the mark "fixed locally" waits for it.
     fn staged(folder: &str) -> Result<(), Failure> {
         let git = Git::find().map_err(usage)?;
         if git
@@ -101,7 +90,6 @@ impl Place<'_> {
         Ok(())
     }
 
-    /// The place exists (a worktree, or a diff file).
     fn there(self) -> Result<String, Failure> {
         match self {
             Place::Folder(folder) => Self::of(folder),
@@ -112,7 +100,6 @@ impl Place<'_> {
         }
     }
 
-    /// The place is a worktree that has the fix of `key` in the pushed head already, with nothing to stage.
     fn in_head(self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
         match self {
             Place::Folder(_) => PushedHead(key).holds(ctx, Path::new(&self.there()?)),
@@ -120,7 +107,6 @@ impl Place<'_> {
         }
     }
 
-    /// The place the review reads the fix from; a worktree must have the fix staged.
     fn at(self) -> Result<String, Failure> {
         let at = self.there()?;
         if matches!(self, Place::Folder(_)) {
@@ -130,7 +116,6 @@ impl Place<'_> {
     }
 }
 
-/// What the session says: the outcome, its why, the reply it drafts for a comment and where the fix is.
 pub struct Close<'a> {
     pub outcome: Outcome,
     pub why: &'a str,
@@ -138,10 +123,8 @@ pub struct Close<'a> {
     pub place: Place<'a>,
 }
 
-/// What one call has done so far: whether a description edit was used, and the findings closed beside their change.
 type Done<'a> = (&'a mut bool, &'a mut Vec<String>);
 
-/// What a close of one item needs besides the item.
 struct Of<'a, 'c> {
     key: &'a str,
     job: &'a str,
@@ -151,7 +134,6 @@ struct Of<'a, 'c> {
 }
 
 impl Close<'_> {
-    /// `ids` are comma apart, or `all` (every open finding, check and change).
     pub fn settle(
         &self,
         ctx: &mut Ctx,
@@ -216,7 +198,6 @@ impl Close<'_> {
 }
 
 impl Of<'_, '_> {
-    /// The job the fix session runs on `key` (its id), or why none runs.
     fn fix_job(&self, ctx: &Ctx) -> Result<String, Failure> {
         let kept = PullRequest::load(ctx, self.key)?.into_kept();
         if kept.job.starts_with("fix-") {
@@ -238,7 +219,6 @@ impl Of<'_, '_> {
         })))
     }
 
-    /// The note of an item: the why, or the outcome's word when none was given (the card needs a said text).
     fn said(&self, ctx: &mut Ctx, id: &str) -> Result<(), Failure> {
         let text = if self.close.why.is_empty() {
             self.close.outcome.word()
@@ -309,7 +289,6 @@ impl Of<'_, '_> {
         Ok(format!("{key}: {line}\n"))
     }
 
-    /// A change closed with its rider finding (the one it is the fix of): `close` runs on each.
     fn with_rider(
         &self,
         ctx: &mut Ctx,
@@ -349,7 +328,6 @@ impl Of<'_, '_> {
     ) -> Result<String, Failure> {
         let job = self.fix_job(ctx)?;
         let place = self.close.place;
-        // only a finding the review agreed on: an open one is fixed here, or the review's next pass finds it gone
         let at = if row.state == "agreed" && place.in_head(ctx, self.key)? {
             place.there()?
         } else {

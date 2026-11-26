@@ -1,4 +1,3 @@
-//! One occurrence of an error: a row of pr-watch.db's `error_history`, as the Logs sheet's Errors tab shows it.
 use prw_core::clock;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
@@ -7,7 +6,6 @@ use serde_json::{json, Value};
 
 use crate::Error;
 
-/// One occurrence, as the Logs sheet's Errors tab shows it.
 pub struct Occurrence {
     pub n: i64,
     pub at: i64,
@@ -20,7 +18,6 @@ pub struct Occurrence {
 }
 
 impl Occurrence {
-    /// The occurrences after row `after` (oldest first), at most `limit`.
     pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurrence>, Error> {
         let mut statement = conn
             .prepare("SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2")?;
@@ -39,7 +36,6 @@ impl Occurrence {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    /// The daily step: the occurrences past `days` go.
     pub fn forget_old(state_dir: &StateDir, days: u32) {
         if let Ok(conn) = store::open(&state_dir.db()) {
             let _ = conn.execute(
@@ -49,7 +45,6 @@ impl Occurrence {
         }
     }
 
-    /// One occurrence as the Logs sheet's Errors tab sends it.
     pub fn json(&self) -> Value {
         json!({
             "n": self.n, "at": clock::stamp(self.at), "id": self.id, "source": self.source, "severity": self.severity,

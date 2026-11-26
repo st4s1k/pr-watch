@@ -1,15 +1,9 @@
-//! What a hand-made layout gets wrong, as `Fault`s, so a test can fail on it: a state with no box, a start dot no move
-//! needs, a text wider than its box, notes taller than it, a member outside its group, a route or side naming no arrow,
-//! a route that does not start and end at its boxes, an arrow on a slant, an arrow through a box, two arrows on one line, words over a box,
-//! an arrow or other words, a group arrow whose moves have different words, and a drawn move with no arrow.
 use super::arrows::{moves, Arrow};
 use super::geometry::{first_note, label_box, Pt, Rect, CHAR};
 use super::map::Map;
 
-/// A title's width per character.
 const TITLE: f64 = 8.0;
 
-/// (left, top, right, bottom) of a rect.
 fn ltrb(rect: Rect) -> Rect {
     (rect.0, rect.1, rect.0 + rect.2, rect.1 + rect.3)
 }
@@ -18,7 +12,6 @@ fn meets(a: Rect, b: Rect) -> bool {
     a.0 < b.2 && a.2 > b.0 && a.1 < b.3 && a.3 > b.1
 }
 
-/// True when the line through `points` runs through the rect (left, top, right, bottom), 2 px in from its edge.
 fn crosses(points: &[Pt], rect: Rect) -> bool {
     let (left, top, right, bottom) = (rect.0 + 2.0, rect.1 + 2.0, rect.2 - 2.0, rect.3 - 2.0);
     points.windows(2).any(|pair| {
@@ -44,7 +37,6 @@ fn crosses(points: &[Pt], rect: Rect) -> bool {
     })
 }
 
-/// True when the point is on the border of the (x, y, w, h) rect, give or take 2 px.
 fn on_edge(point: Pt, (x, y, w, h): Rect) -> bool {
     let inside = x + 2.0 <= point.0
         && point.0 <= x + w - 2.0
@@ -57,21 +49,18 @@ fn on_edge(point: Pt, (x, y, w, h): Rect) -> bool {
         && !inside
 }
 
-/// True when two arrows share a stretch of line (their ends within 1 px, either way round).
 fn same_line(a: &[Pt], b: &[Pt]) -> bool {
     let near = |p: Pt, q: Pt| (p.0 - q.0).abs() <= 1.0 && (p.1 - q.1).abs() <= 1.0;
     let (a0, a1, b0, b1) = (a[0], a[a.len() - 1], b[0], b[b.len() - 1]);
     (near(a0, b0) && near(a1, b1)) || (near(a0, b1) && near(a1, b0))
 }
 
-/// True when a stretch of the line is neither straight across nor straight down (1 px of give).
 fn slants(points: &[Pt]) -> bool {
     points
         .windows(2)
         .any(|pair| (pair[0].0 - pair[1].0).abs() > 1.0 && (pair[0].1 - pair[1].1).abs() > 1.0)
 }
 
-/// The words of an arrow, on one line.
 fn said(arrow: &Arrow) -> String {
     arrow
         .label
@@ -80,7 +69,6 @@ fn said(arrow: &Arrow) -> String {
         .unwrap_or_default()
 }
 
-/// One thing a layout gets wrong; its `Display` is the words for the test's message.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fault {
     NoPlace(String),
@@ -133,7 +121,6 @@ pub enum Fault {
     NoArrow(Move),
 }
 
-/// A move's ends, for a fault's words.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Move(String, String);
 
@@ -199,11 +186,9 @@ fn name(end: Option<&str>) -> &str {
     end.unwrap_or("no state")
 }
 
-/// A map's drawing, checked.
 pub struct Check<'m, 'a>(pub &'m Map<'a>);
 
 impl Check<'_, '_> {
-    /// The faults of the drawing; [] for a drawing that is right.
     pub fn faults(&self) -> Vec<Fault> {
         [
             self.boxes(),
@@ -215,7 +200,6 @@ impl Check<'_, '_> {
         .concat()
     }
 
-    /// The arrows that run on a slant.
     fn slanted(&self) -> Vec<Fault> {
         self.0
             .arrows
@@ -257,7 +241,6 @@ impl Check<'_, '_> {
             .collect();
         let starts_in = |state: &str| starts.iter().any(|(_, to, _)| *to == state);
         for (state, _) in layout.starts {
-            // a group's start is the one move into every member
             let group_starts = layout.groups.iter().any(|group| {
                 group.name == *state && group.members.iter().all(|one| starts_in(one))
             });
@@ -385,8 +368,6 @@ impl Check<'_, '_> {
         faults
     }
 
-    /// The words of every move an arrow stands for are the same (unless the layout says which), and every drawn move
-    /// has an arrow.
     fn covered(&self) -> Vec<Fault> {
         let all = moves(self.0.table);
         let mut faults = Vec::new();

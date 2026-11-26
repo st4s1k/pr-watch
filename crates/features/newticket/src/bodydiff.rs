@@ -1,17 +1,10 @@
-//! An edit's description before and after, as the diff the New ticket draft view shows: a count line, then the changed lines
-//! with their changed words marked and one unchanged line either side, each longer run of unchanged lines one fold. The
-//! lines are compared by `similar`; this type decides what the window shows of them.
 use serde_json::{json, Value};
 use similar::{ChangeTag, DiffTag, TextDiff};
 
-/// A removed line and an added one are the same line reworded when this much of their letters is shared.
 const REWORDED: f32 = 0.5;
-/// Unchanged lines kept in sight on each side of a change.
 const CONTEXT: usize = 1;
-/// A run of unchanged lines folds when it hides at least this many; one line is shown, not folded.
 const FOLDS_AT: usize = 2;
 
-/// What changed in a run of the diff, counted by the lines of each kind.
 #[derive(Default)]
 struct Counts {
     added: usize,
@@ -20,13 +13,11 @@ struct Counts {
     unchanged: usize,
 }
 
-/// A run of the diff: lines that stay, or the lines of the old text that a stretch of the new text replaces.
 enum Run<'t> {
     Same(&'t [&'t str]),
     Change(&'t [&'t str], &'t [&'t str]),
 }
 
-/// The diff of an edit's description.
 pub struct BodyDiff {
     before: String,
     after: String,
@@ -40,8 +31,6 @@ impl BodyDiff {
         }
     }
 
-    /// A text with its line ends as `\n`, no blank lines at its end and one `\n` after its last line, so a newline at the end
-    /// is no change and a last line is the same line whether or not a line follows it.
     fn normal(text: &str) -> String {
         let text = text.replace("\r\n", "\n");
         match text.trim_end() {
@@ -50,15 +39,12 @@ impl BodyDiff {
         }
     }
 
-    /// The lines of a side of the diff, each without its line end.
     fn lines<'t>(text: &[&'t str]) -> Vec<&'t str> {
         text.iter()
             .map(|line| line.trim_end_matches('\n'))
             .collect()
     }
 
-    /// `{head, same, rows}`: the count line, whether nothing changed, and the rows under it: `context` (text), `fold` (text,
-    /// n), `removed` and `added` (parts [{text, marked}]).
     pub fn value(&self) -> Value {
         let diff = TextDiff::from_lines(&self.before, &self.after);
         let (old, new) = (
@@ -95,7 +81,6 @@ impl BodyDiff {
         json!({"head": Self::head(&counts), "same": same, "rows": rows})
     }
 
-    /// The count line: "Description · 4 added, 1 changed · 7 lines unchanged".
     fn head(counts: &Counts) -> String {
         let mut said: Vec<String> = [
             (counts.added, "added"),
@@ -121,8 +106,6 @@ impl BodyDiff {
         head
     }
 
-    /// The rows of a run of unchanged lines: `before` and `after` lines of context kept at its start and its end, the lines between them
-    /// one fold, unless the fold would hide less than `FOLDS_AT`.
     fn same(lines: &[&str], before: usize, after: usize, rows: &mut Vec<Value>) {
         let hidden = lines.len().saturating_sub(before + after);
         let context = |line: &&str| json!({"kind": "context", "text": line});
@@ -138,8 +121,6 @@ impl BodyDiff {
         rows.extend(lines[lines.len() - after..].iter().map(context));
     }
 
-    /// The rows of a stretch that was replaced: each old line that a new line rewords is a removed row and its added row
-    /// with the changed words marked; every other old line is removed, every other new line added.
     fn change(old: &[&str], new: &[&str], rows: &mut Vec<Value>, counts: &mut Counts) {
         let mut next = 0;
         for line in old {
@@ -171,8 +152,6 @@ impl BodyDiff {
         }
     }
 
-    /// A reworded line's two sides: the old line with the words that went marked, the new line with the words that came
-    /// marked.
     fn words(old: &str, new: &str) -> (Vec<Value>, Vec<Value>) {
         let diff = TextDiff::from_words(old, new);
         let (mut gone, mut came) = (Vec::new(), Vec::new());
@@ -188,7 +167,6 @@ impl BodyDiff {
         (gone, came)
     }
 
-    /// `text` added to the pieces of a line, joined to the last one when it is marked the same.
     fn push(side: &mut Vec<Value>, text: &str, marked: bool) {
         match side.last_mut().filter(|last| last["marked"] == marked) {
             Some(last) => {

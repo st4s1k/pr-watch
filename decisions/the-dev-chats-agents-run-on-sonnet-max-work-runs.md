@@ -26,3 +26,9 @@ Then (2026-11-10 11:32), digs run on Fable at high, not on Sonnet. The maintaine
 and max work on Fable and the runners as set. A reset is pressed only in a week near 100 % that Fable used a lot of.
 
 Then (2026-11-16), Fable only plans, orchestrates and decides. It never researches or builds. Digs and investigations run on Sonnet or Opus, however hard. The maintainer, 16:14: "fable is supposed to be a planner, an orchestrator, a decision maker, not an implementor or researcher". At 16:13 a Fable dig was stopped for usage.
+
+Then (2026-11-26), a session runs on the model and effort the devboard's Settings show, and nothing switches it under
+the hood. The swap of an L or XL plan from Opus to Fable goes. The groom's default goes from Fable to Opus at high. Only
+the refactor finder runs on Fable, once a day. The maintainer, 2026-11-26: "only refactor finder runs once a day with
+fable", then "I don't want any under the hood model switching, I chose the models in UI". Why: the plans ran on Fable
+at max while Settings said Opus 5.5. They took about 65 % of the day's units.

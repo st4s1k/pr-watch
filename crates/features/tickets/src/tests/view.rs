@@ -52,8 +52,6 @@ fn future(key: &str) -> Value {
     )
 }
 
-/// The groups of `rows` read with sprints (or without), where the tickets named in `waits` have an owner line of tone
-/// "you".
 fn shown_with(rows: &[Value], waits: &[&str], sprints: bool) -> Vec<Value> {
     let units: Vec<Unit> = rows
         .iter()
@@ -136,8 +134,6 @@ fn nothing_waiting_gives_no_band() {
     assert_eq!(waiting(&shown), 0);
 }
 
-/// The groups of `rows` where `now` is null, as `line` leaves it for a started ticket with no PR, and the card of each key
-/// in `cards` says its tone.
 fn shown_with_cards(rows: &[Value], cards: &[(&str, &str)]) -> Vec<Value> {
     let units: Vec<Unit> = rows
         .iter()

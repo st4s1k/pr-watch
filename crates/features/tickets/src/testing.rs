@@ -1,7 +1,3 @@
-//! A ticket in testing stays yours, whoever has it now: a tester takes it, the work is still yours (the maintainer,
-//! 2026-10-15). A testing status has "test" or "QA" in its name (In Testing, Ready for QA), or Settings › Tickets'
-//! Testing statuses names it (`tickets.testing_statuses`, names split by commas, case ignored). The search reads your
-//! tickets and those you had that are in a testing status now. Jira's status names are asked once a day and kept.
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::jira::Jira;
@@ -13,7 +9,6 @@ use serde_json::{json, Value};
 const KEPT: &str = "tickets-statuses";
 const DAY: i64 = 86_400;
 
-/// The testing statuses, as typed in Settings or as Jira spells them: names, each once.
 pub struct Testing(Vec<String>);
 
 impl std::ops::Deref for Testing {
@@ -25,7 +20,6 @@ impl std::ops::Deref for Testing {
 }
 
 impl Testing {
-    /// Jira's status names of `site`, kept for a day.
     fn statuses(conn: &mut Connection, jira: &Jira, now: i64) -> Vec<String> {
         let kept: Value = keep::Keep::on(conn)
             .serve_get(KEPT)
@@ -50,7 +44,7 @@ impl Testing {
                     let _ = keep::Keep::on(conn).serve_put(KEPT, &put.to_string());
                     put["names"].clone()
                 }
-                Err(_) => kept["names"].clone(), // the search goes on with what was kept
+                Err(_) => kept["names"].clone(),
             }
         };
         names
@@ -61,7 +55,6 @@ impl Testing {
             .collect()
     }
 
-    /// The names Settings › Tickets' Testing statuses gives, as typed: "Verify, UAT" is ["Verify", "UAT"].
     pub fn given(state_dir: &StateDir) -> Self {
         Self(
             Settings::of(state_dir).setting("tickets")["testing_statuses"]
@@ -74,8 +67,6 @@ impl Testing {
         )
     }
 
-    /// The testing statuses of the site, each once as Jira spells it. A name in Settings that Jira has no status of
-    /// stays out: the search would fail on it.
     pub fn read(state_dir: &StateDir, conn: &mut Connection, jira: &Jira) -> Self {
         let extra = Self::given(state_dir);
         let mut found: Vec<String> = Vec::new();
@@ -87,7 +78,6 @@ impl Testing {
         Self(found)
     }
 
-    /// True for a status name of testing: "test" in it, "QA" as a word, or one of these names.
     pub fn named(&self, name: &str) -> bool {
         let text = name.trim().to_lowercase();
         !text.is_empty()
@@ -98,15 +88,11 @@ impl Testing {
                 || self.0.iter().any(|one| one.to_lowercase() == text))
     }
 
-    /// True for a status name of delivered work: a testing one (`named`), or one that says "deployed" or "verified"
-    /// (Deployed on DEV, Verified on Dev, Verified on Stage). Only a row's words use it: such a ticket's PR may be one
-    /// this store never kept (it merged before the store began), so the status is all there is to go by.
     pub fn delivered(&self, name: &str) -> bool {
         let text = name.trim().to_lowercase();
         self.named(name) || text.contains("deployed") || text.contains("verified")
     }
 
-    /// My tickets' search: your tickets, and those you had that are in a testing status now, in Jira's rank.
     pub fn jql(&self) -> String {
         const MINE: &str = "assignee = currentUser()";
         if self.0.is_empty() {

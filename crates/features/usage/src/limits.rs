@@ -1,17 +1,10 @@
-//! The Usage tab's limits as pure numbers (nothing read, nothing written): the week budget's line over the week, what a
-//! pass needs, and when the line has room for it. Percents are of the whole week unless said. The line is the
-//! maintainer's 2026-10-20 curve: from 0, at twice the calendar's pace, into one day's head start, with a rounded corner.
 use serde_json::Value;
 
-/// Roundness of the line's turn, in % of the week.
 const CORNER: f64 = 1.0;
-/// One day of the week, in % of it.
 const HEAD_START: f64 = 100.0 / 7.0;
-/// The default gap: what the line climbs in about 8 hours.
 const HOURS_A_GAP: f64 = 8.0;
 const WEEK_HOURS: f64 = 168.0;
 
-/// config.json's `usage` block, its numbers as numbers (the page saves a limit it picked from a list as text, "20").
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Limits {
     pub week: Option<f64>,
@@ -31,7 +24,6 @@ fn number(value: &Value) -> Option<f64> {
 }
 
 impl Limits {
-    /// The limits of the settings' `usage` block.
     pub fn of(usage: &Value) -> Limits {
         Limits {
             week: number(&usage["week"]),
@@ -44,40 +36,32 @@ impl Limits {
     }
 }
 
-/// The smaller of a and b with a rounded corner.
 fn softmin(a: f64, b: f64, roundness: f64) -> f64 {
-    let top = (-a).max(-b); // taken out first: exp() cannot overflow
+    let top = (-a).max(-b);
     -(top + roundness * (((-a - top) / roundness).exp() + ((-b - top) / roundness).exp()).ln())
 }
 
-/// Where `at` is in the week from `start` to `reset`, in %.
 fn calendar(start: i64, reset: i64, at: i64) -> f64 {
     (at - start) as f64 / (reset - start) as f64 * 100.0
 }
 
-/// The budget line where the calendar is at `cal` % of the week, in % of the week: `budget` % of it, spread over it.
 pub fn line_at(budget: f64, cal: f64) -> f64 {
     let cal = cal.clamp(0.0, 100.0);
     budget / 100.0 * softmin(2.0 * cal, cal + HEAD_START, CORNER).clamp(0.0, 100.0)
 }
 
-/// The budget line at `at`.
 pub fn budget_at(budget: f64, start: i64, reset: i64, at: i64) -> f64 {
     line_at(budget, calendar(start, reset, at))
 }
 
-/// The resume row's gap under the line when none is set: the line's climb in about 8 hours, to 0.1 (1.0 at 20 %).
 pub fn default_gap(budget: f64) -> f64 {
     (budget * HOURS_A_GAP / WEEK_HOURS * 10.0).round() / 10.0
 }
 
-/// True when PR Watch's use so far, what the running passes still cost and one more pass stay under `line`.
 pub fn fits(use_: f64, running: f64, one: f64, line: f64) -> bool {
     use_ + running + one <= line
 }
 
-/// The first moment from `low` to `high` where the rising `test` is true, to a hundredth of a second; None when it is
-/// not true at `high`.
 fn first(test: impl Fn(i64) -> bool, low: i64, high: i64) -> Option<i64> {
     if !test(high) {
         return None;
@@ -94,7 +78,6 @@ fn first(test: impl Fn(i64) -> bool, low: i64, high: i64) -> Option<i64> {
     Some(low + far.ceil() as i64)
 }
 
-/// The first moment the budget line reaches `need` % of the week, else the reset.
 pub fn until_line(budget: f64, start: i64, reset: i64, need: f64) -> i64 {
     first(
         |at| budget_at(budget, start, reset, at) >= need,

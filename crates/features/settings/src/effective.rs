@@ -1,6 +1,3 @@
-//! Settings → Repos & rules as a table (DECISIONS "Settings resolve per repo and author"): what the check finds on each
-//! rule (never applies, disagrees with, changes nothing, wins over) and the effective settings grid, repos down and
-//! authors across, each cell with the rule that decided it. Plain functions of an expanded config: no file, no GitHub.
 use std::collections::BTreeSet;
 
 use serde_json::{json, Map, Value};
@@ -9,7 +6,6 @@ use crate::rows::{Rows, LEVEL_NAMES, RULE_KEYS};
 
 const ASK: &str = "ask";
 const REVIEWED: [&str; 2] = ["full", "comments"];
-/// A switch in a rule's sentence: its word, then its on and off words.
 const WORDS: [(&str, &str, &str, &str); 3] = [
     ("auto_approve", "approval", "auto", "manual"),
     ("suggest_conflicts", "conflicts", "on", "off"),
@@ -32,7 +28,6 @@ enum Src {
     Rule(usize),
 }
 
-/// One rule that applies to a PR: its rank, its name, the values it sets and where it comes from.
 #[derive(Clone)]
 struct Layer {
     rank: i64,
@@ -112,7 +107,6 @@ fn groups_of(config: &Value, login: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The keys of a rule or a repo's entry that carry a value a rule takes.
 fn valid(given: &Value) -> Map<String, Value> {
     RULE_KEYS
         .iter()
@@ -130,8 +124,6 @@ fn valid(given: &Value) -> Map<String, Value> {
         .collect()
 }
 
-/// Everyone's switch as Settings saves it, `"auto_approve": {"on": true}`; `default` when it is not there. The reviews
-/// read Approve by itself through this too, so the two never read it differently.
 pub fn on(config: &Value, key: &str, default: bool) -> bool {
     config[key]["on"].as_bool().unwrap_or(default)
 }
@@ -140,7 +132,6 @@ fn everyone_on(config: &Value) -> bool {
     config["auto_review"]["on"].as_bool().unwrap_or(true)
 }
 
-/// The Everyone rule: the settings in Reviews; Only when you ask while Automatic review is off (Not reviewed stays).
 fn global_values(config: &Value) -> Map<String, Value> {
     let level = config["review_level"]
         .as_str()
@@ -170,7 +161,6 @@ fn global_values(config: &Value) -> Map<String, Value> {
     values
 }
 
-/// A repo's built-in rule: its own keys; its Auto review switch off answers Only when you ask.
 fn repo_values(config: &Value, repo: &Repo) -> Map<String, Value> {
     let mut found = valid(&repo.entry);
     let global = global_values(config)["review_level"].clone();
@@ -194,7 +184,6 @@ fn repo_values(config: &Value, repo: &Repo) -> Map<String, Value> {
     found
 }
 
-/// Every rule that applies to a PR by `login` (in `groups`) in `repo`, from the least specific to the most.
 fn matching(config: &Value, repo: &Repo, login: &str, groups: &BTreeSet<String>) -> Vec<Layer> {
     let mut found = vec![
         Layer {
@@ -263,7 +252,6 @@ fn parts(values: &Map<String, Value>) -> Vec<String> {
         .collect()
 }
 
-/// What a rule's values say after "PRs": "get Full review · approval manual", "are Not reviewed", ...
 fn answer(values: &Map<String, Value>) -> String {
     let level = values
         .get("review_level")
@@ -342,7 +330,6 @@ fn setters<'a>(layers: &'a [Layer], key: &str) -> Vec<&'a Layer> {
         .collect()
 }
 
-/// The grid's authors across: a column per group with rules, per login named in a rule or in two such groups, then anyone else.
 fn columns(config: &Value) -> Vec<Column> {
     let rules: Vec<&Value> = config["rules"]
         .as_array()
@@ -441,7 +428,6 @@ fn named_once(sentences: &BTreeSet<String>, many: &str, verb: &str) -> String {
     }
 }
 
-/// Insert into an ordered map of sets (the order things were first met).
 fn push(map: &mut Vec<(String, BTreeSet<String>)>, key: String, value: String) {
     match map.iter_mut().find(|(k, _)| *k == key) {
         Some((_, set)) => {
@@ -499,7 +485,6 @@ fn won(winner: i64, loser: i64) -> String {
     }
 }
 
-/// What the check finds on rule `index`: `[{kind: never | nothing | disagrees | wins, text}]`.
 fn findings(world: &World, index: usize, grid: &Grid, every: &[String]) -> Vec<Value> {
     let rule = &world.config["rules"][index];
     let mine: Vec<(&(String, String), &Vec<Layer>, &Layer)> = grid
@@ -565,7 +550,6 @@ fn settings_place(key: &str) -> &'static str {
     }
 }
 
-/// `{key: {value, from}}` of each setting rule `index` leaves to the rules below it, as its PRs get it.
 fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
     let own = valid(&world.config["rules"][index]);
     let mut found = Map::new();
@@ -627,8 +611,6 @@ fn cell(world: &World, repo: &Repo, column: &Column, layers: &[Layer]) -> Value 
         "decided": format!("decided by: {}", world.said(decider)), "over": over})
 }
 
-/// The built-in rules of the Rules list, to read: each watched repo's (its Auto review switch) and Everyone's (Settings
-/// › Reviews and Automation): `{repos: [{name, level, on}], everyone: {review_level, auto_approve, ...}}`.
 pub fn built_in(config: &Value) -> Value {
     let everyone = global_values(config);
     let repos: Vec<Value> = repos(config)
@@ -645,7 +627,6 @@ pub fn built_in(config: &Value) -> Value {
     json!({"repos": repos, "everyone": everyone})
 }
 
-/// `{rules: [{rank, findings, defaults}], grid: {repos, columns, cells, approve}}` of an expanded config.
 pub fn table(config: &Value) -> Value {
     let world = World {
         config,
@@ -709,7 +690,6 @@ pub fn table(config: &Value) -> Value {
         "approve": if approvals.len() == 1 { json!(if approvals.contains(&true) { "auto" } else { "manual" }) } else { Value::Null }}})
 }
 
-/// Why a rule of `rank` may not be dropped among the rules of rank `to` ("" when it may: the same rank).
 pub fn refused(rank: i64, to: i64) -> String {
     let kind = [
         "the fallback (Everyone)",

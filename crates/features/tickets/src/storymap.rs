@@ -1,5 +1,3 @@
-//! The map of a story, GET /api/map?ticket=<story>: a row per subtask (yours then the others'), each with the step kept
-//! for it, "not started" when it has none, and "Done" when Jira closed it though PR Watch never started it. The page draws each subtask's key under its step in the diagram.
 use prw_core::clock;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -9,17 +7,13 @@ use crate::ticket::Ticket;
 use crate::{family, read, step};
 
 const NOT_STARTED: &str = "not started";
-/// The state a subtask Jira closed shows without a step, as a delivered one does (ticket-states.md, row 12).
 const CLOSED: &str = "Done";
 
-/// The map of the story `story`.
 pub struct StoryMap<'a> {
     pub story: &'a str,
 }
 
 impl StoryMap<'_> {
-    /// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since", "running"}]}; none when `key` is no story of
-    /// the kept read or no subtask of it has a step kept.
     pub fn of(&self, conn: &Connection) -> Option<Value> {
         let key = self.story;
         let data = Read::kept(conn);

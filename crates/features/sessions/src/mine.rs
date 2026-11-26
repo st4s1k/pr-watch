@@ -1,6 +1,3 @@
-//! A session of yours on a PR or a ticket: your own Claude in your folder of the repo, with a first prompt PR Watch hands it. It is
-//! no job of PR Watch's: no guard, no hooks, none of PR Watch's marks, and no limit of Settings › Usage holds it. It
-//! has a record (kind `mine`) so the PR or ticket knows it, the Sessions sheet lists it and the page's terminal opens it.
 use crate::Error;
 use std::path::Path;
 
@@ -15,7 +12,6 @@ use crate::options::Job;
 use crate::record::{Claim, Record};
 use crate::Session;
 
-/// Your sessions opened in one folder with one first prompt.
 pub struct Mine<'a> {
     state_dir: &'a StateDir,
     folder: &'a Path,
@@ -31,8 +27,6 @@ impl<'a> Mine<'a> {
         }
     }
 
-    /// Opens your session on `<repo>#<number>` in the folder with the prompt, or takes the one it had up again; returns
-    /// its id.
     pub fn open(&self, pr: &PrKey) -> Result<String, Error> {
         let wanted = Record {
             id: format!(
@@ -47,14 +41,10 @@ impl<'a> Mine<'a> {
         self.launch(wanted, "")
     }
 
-    /// Opens your session on the ticket `key` (no PR yet) in the folder with the prompt, or takes the one it had up
-    /// again; returns its id. A session of PR Watch's on the ticket, or yours, is a refusal. `repo` is the repo it
-    /// works in.
     pub fn open_ticket(&self, key: &str, repo: &str) -> Result<String, Error> {
         self.launch(Self::ticket_record(key, repo), key)
     }
 
-    /// The record of your session on a ticket, named as every session is (`Job::name`): `PRJ-1725-orders-mine`.
     fn ticket_record(key: &str, repo: &str) -> Record {
         let job = Job {
             kind: Kind::Mine,
@@ -72,8 +62,6 @@ impl<'a> Mine<'a> {
         }
     }
 
-    /// Your session as `wanted` names it (its id, PR or key), started in the folder with the prompt; `ticket` labels
-    /// the job.
     fn launch(&self, wanted: Record, ticket: &str) -> Result<String, Error> {
         let (state_dir, folder, prompt) = (self.state_dir, self.folder, self.prompt);
         let mut conn = store::open(&state_dir.db())?;

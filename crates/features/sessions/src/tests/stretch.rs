@@ -4,7 +4,6 @@ const M: i64 = 60;
 
 #[test]
 fn a_wait_of_more_than_a_quarter_hour_is_cut() {
-    // 10:00, 10:05, 10:30, 10:40: 5 + 10 minutes; the 25 minute gap is a wait
     let times = [0, 5 * M, 30 * M, 40 * M];
     let got = Stretch::of(&times, 0).unwrap();
     assert_eq!((got.seconds, got.first, got.last), (15 * M, 0, 40 * M));

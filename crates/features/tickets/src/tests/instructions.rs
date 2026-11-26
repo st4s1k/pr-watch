@@ -2,7 +2,7 @@ use super::*;
 use serde_json::json;
 
 #[test]
-#[allow(clippy::disallowed_methods)] // a temporary state folder
+#[allow(clippy::disallowed_methods)]
 fn an_instruction_added_where_its_folder_cannot_be_made_says_it_is_not_saved() {
     let path = std::env::temp_dir().join(format!("prw-instr-folder-{}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
@@ -22,8 +22,7 @@ fn an_instruction_added_where_its_folder_cannot_be_made_says_it_is_not_saved() {
     );
 }
 
-/// A state folder of its own, removed at the end by the caller.
-#[allow(clippy::disallowed_methods)] // a temporary state folder
+#[allow(clippy::disallowed_methods)]
 fn folder(name: &str) -> (std::path::PathBuf, StateDir) {
     let path = std::env::temp_dir().join(format!("prw-instr-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);

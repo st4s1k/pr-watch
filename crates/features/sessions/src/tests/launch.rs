@@ -110,7 +110,6 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\nbody\n").unwrap();
     assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
-    // a kind whose first skill is not session-only needs nothing from the folder
     assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
     std::fs::remove_dir_all(&dir).unwrap();
 }

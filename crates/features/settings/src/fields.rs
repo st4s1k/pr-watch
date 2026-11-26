@@ -1,16 +1,11 @@
-//! The rules of the fields Settings checks as you type (GET /api/config sends them) and Save applies: one set, so the
-//! page and the server never disagree. A field with no value is its default, which is checked instead.
 use serde_json::{json, Map, Value};
 
 use crate::defaults::AT_ONCE_MOST;
 use crate::pattern::{self, Pattern};
 
-/// What a field's value must be.
 pub enum Test {
     Required,
-    /// A pattern the text matches: its JavaScript form for the page, and its twin here.
     Match(Pattern),
-    /// A whole number of at least `least` (and at most `most`); `off`: 0 too.
     Number {
         least: i64,
         most: Option<i64>,
@@ -22,7 +17,6 @@ pub struct Field {
     pub key: &'static str,
     pub test: Test,
     pub rule: &'static str,
-    /// [value, label] of a field the page shows as a list.
     pub choices: &'static [(&'static str, &'static str)],
 }
 
@@ -194,7 +188,6 @@ pub fn field(key: &str) -> Option<&'static Field> {
     FIELDS.iter().find(|field| field.key == key)
 }
 
-/// A whole number (`5`, `5.0` or `"5"`); None for anything else (`true`, `5.5`, `"5 s"`).
 pub fn whole(value: &Value) -> Option<i64> {
     match value {
         Value::Number(number) => number.as_i64().or_else(|| {
@@ -208,7 +201,6 @@ pub fn whole(value: &Value) -> Option<i64> {
     }
 }
 
-/// What a field says under it when `value` breaks its rule, or None.
 pub fn broken(field: &Field, value: &Value) -> Option<&'static str> {
     let text = match value {
         Value::Null => String::new(),
@@ -227,7 +219,6 @@ pub fn broken(field: &Field, value: &Value) -> Option<&'static str> {
     (!fits).then_some(field.rule)
 }
 
-/// The rules as the page reads them: `{key: {match | least, most, off, required, rule, choices}}`.
 pub fn page() -> Value {
     let mut all = Map::new();
     for field in &FIELDS {

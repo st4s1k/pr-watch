@@ -1,6 +1,3 @@
-//! What a ticket's session says through its own words (ask, plan, ticket-needed, the PR, the build) shown in the story's
-//! Ticket chat too: the chat of the story, made when there is none (a record only; its session starts by your message,
-//! not by opening it). It never fails: the word that said it still succeeds.
 use prw_core::chat::Chat;
 use prw_core::store::Connection;
 use prw_core::story::Story;
@@ -27,7 +24,6 @@ impl Mirror<'_> {
         let _ = Chat::add(conn, &chat.id, who, kind, text, &fields, now);
     }
 
-    /// The build started: the plan card loses its Build it. Started by itself, the card says so.
     pub fn built(&self, conn: &mut Connection, who: Who) {
         let text = if who == Who::App {
             "PR Watch builds it by itself."

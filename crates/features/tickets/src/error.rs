@@ -1,10 +1,5 @@
-//! What a ticket's job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the edge").
-//! The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read. The parts with a job
-//! of their own have their enums: your instructions, where a ticket works, a session's asks, the first PR. The words of a cause two
-//! parts share (`NotYourRepo`, `NotWritten`) live in `InstructionsError`; the other parts wrap it.
 use crate::{FirstPrError, InstructionsError, WorkError};
 
-/// What the tickets crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("pr-watch.db: {0}")]
@@ -19,7 +14,6 @@ pub enum Error {
         step: &'static str,
         why: serde_json::Error,
     },
-    /// What gh or GitHub answered through the core.
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),
     #[error(transparent)]
@@ -40,10 +34,8 @@ pub enum Error {
     FirstPr(#[from] FirstPrError),
     #[error("{0}")]
     NotAKey(#[from] prw_core::prkey::NotAKey),
-    /// What the keep's notes said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What the ticket's version said: the page shows an old one, serve answers 409.
     #[error("{}", crate::ticket::STALE)]
     Stale,
     #[error("{0} is no Jira key")]
@@ -56,10 +48,8 @@ pub enum Error {
     NoQuestion { key: String, id: String },
     #[error("An answer is 1 to {} characters", crate::others::Others::LONGEST)]
     AnswerLength,
-    /// A fixed `usage: prw ...` line.
     #[error("{0}")]
     Usage(&'static str),
-    /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),
 }
@@ -70,7 +60,6 @@ impl From<prw_core::wire::Failure> for Error {
     }
 }
 
-/// Until every caller crate is converted: a caller that still returns `String` keeps its `?` and its words.
 impl From<Error> for String {
     fn from(why: Error) -> String {
         why.to_string()

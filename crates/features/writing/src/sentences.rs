@@ -1,11 +1,8 @@
-//! The sentences of a text and the words in them.
 use crate::blocks::blocks;
 use crate::plain::plain;
 
-/// Closing marks that may follow the full stop of a sentence.
 const CLOSERS: &str = "\"'”’)]*_";
 
-/// Where each sentence of the block ends: a run of `.`, `!` or `?`, the closing marks after it, then a space or the end.
 fn ends(chars: &[char]) -> Vec<usize> {
     let (mut found, mut at) = (Vec::new(), 0);
     while at < chars.len() {
@@ -32,8 +29,6 @@ fn ends(chars: &[char]) -> Vec<usize> {
     found
 }
 
-/// A word is letters and digits; an apostrophe or a hyphen joins two parts, and `.`, `,` or `:` between two digits too
-/// (v1.10.2, 10:30 and 1,000 are one word). `(start, end)` of the first word in `chars`, from `from`.
 fn word_at(chars: &[char], from: usize) -> Option<(usize, usize)> {
     let start = (from..chars.len()).find(|at| chars[*at].is_alphanumeric())?;
     let mut end = start;
@@ -56,7 +51,6 @@ fn word_at(chars: &[char], from: usize) -> Option<(usize, usize)> {
     }
 }
 
-/// The sentences of a text: `(line, words)` of each, in order.
 pub struct Sentences(Vec<(usize, Vec<String>)>);
 
 impl std::ops::Deref for Sentences {
@@ -68,7 +62,6 @@ impl std::ops::Deref for Sentences {
 }
 
 impl Sentences {
-    /// The sentences of the text; a stand-in word is shown as the text it stands for.
     pub fn of(text: &str) -> Self {
         let mut found = Vec::new();
         for (line, block) in blocks(text.trim_start_matches('\u{feff}')) {
@@ -100,10 +93,6 @@ impl Sentences {
         Sentences(found)
     }
 
-    // The Flesch-Kincaid reading grade below: the school years a reader needs.
-
-    /// A word's syllables, counted the usual way: groups of vowels, less a silent e at the end. A name in backticks or
-    /// a quote counts as one.
     fn syllables(word: &str) -> usize {
         if word.starts_with(['`', '"', '“']) {
             return 1;
@@ -133,7 +122,6 @@ impl Sentences {
                 .and_then(|head| head.chars().last())
                 .is_some_and(|c| !is_vowel(c))
         };
-        // an "ed" or a final "e" that is not said
         let silent_ed = base.ends_with("ed")
             && !(ends_with_any(base, &["ted", "ded"]) || consonant_before("led"));
         let silent_e = base.ends_with('e') && !base.ends_with("ee") && !consonant_before("le");
@@ -143,7 +131,6 @@ impl Sentences {
         count.max(1)
     }
 
-    /// The grade of these sentences, or None when there are no words.
     pub fn grade(&self) -> Option<f64> {
         let words = self.0.iter().map(|(_, words)| words.len()).sum::<usize>();
         if words == 0 {
@@ -162,7 +149,6 @@ impl Sentences {
     }
 }
 
-/// Whether `word` ends with any of `tails`.
 fn ends_with_any(word: &str, tails: &[&str]) -> bool {
     tails.iter().any(|tail| word.ends_with(tail))
 }

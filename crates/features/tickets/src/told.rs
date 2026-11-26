@@ -1,5 +1,3 @@
-//! Telling an ask's new key: the asking session hears it, or, when that one ended, the story's running session. A tell
-//! that fails is tried again at each check, and each key is sent once (`Told::take` takes it before the send).
 use prw_core::check::Round;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
@@ -10,8 +8,6 @@ use serde_json::{json, Value};
 
 use crate::asks::Asks;
 
-/// What the session hears once the ticket exists: the key, the ask it answers, the story it is a subtask of, whether it
-/// is yours, and where to put it.
 fn line(ask: &Value) -> String {
     let field = |name: &str| ask[name].as_str().unwrap_or("");
     let owner = if ask["yours"] == true {
@@ -29,7 +25,6 @@ fn line(ask: &Value) -> String {
     )
 }
 
-/// The tells of one state folder's asks, over its connection.
 pub struct Told<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
@@ -40,7 +35,6 @@ impl<'a> Told<'a> {
         Self { state_dir, conn }
     }
 
-    /// The asking session when it still runs, else the story's running session.
     fn session_of(&self, ask: &Value) -> Option<Record> {
         Record::get(self.conn, ask["session"].as_str().unwrap_or(""))
             .ok()
@@ -49,7 +43,6 @@ impl<'a> Told<'a> {
             .or_else(|| Record::story_of(self.conn, ask["story"].as_str().unwrap_or("")).ok()?)
     }
 
-    /// Takes the telling of a created ask's key: true once, for the one that sends it. A second asker finds it taken.
     fn take(&mut self, id: &str) -> bool {
         let Ok(tx) = store::Store::write(self.conn) else {
             return false;
@@ -75,7 +68,6 @@ impl<'a> Told<'a> {
             && tx.commit().is_ok()
     }
 
-    /// Tells the ask's session its new key, once; a send that fails leaves it to the next check.
     pub fn tell(&mut self, ask: &Value) {
         let Some(session) = self.session_of(ask) else {
             return;
@@ -93,7 +85,6 @@ impl<'a> Told<'a> {
     }
 }
 
-/// After each check: a shown created ask whose key nobody heard yet is told.
 pub(crate) fn sweep(round: &mut Round) {
     let mut told = Told::of(round.state_dir, &mut *round.conn);
     let all = Asks::all(told.conn);

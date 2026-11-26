@@ -1,9 +1,3 @@
-//! The PRs of a ticket PR Watch started get Auto-fix and Auto-push, once: the ticket's Fully automatic choice is the
-//! value they are first given. A ticket follows the top Fully automatic switch (`tickets.auto_full`, off by default)
-//! until its own choice is set, in Start's dialog or by its card's switch; its own choice wins, on or off. A switch you
-//! flipped on a PR is never set again by a check. The card's switch sets both on the ticket's open PRs now and for the
-//! ones that come; a flip of the top switch does so for the tickets that follow it.
-
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::keep;
@@ -14,17 +8,14 @@ use crate::prs::Pr;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-auto";
-/// The note that keeps the top switch's value the PRs were last given, so a flip is seen once.
 const TOP: &str = "ticket-auto-top";
 const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
-/// The Fully automatic switches of `state_dir`: the top one and each ticket's own choice.
 pub struct AutoFix<'a> {
     pub state_dir: &'a StateDir,
 }
 
 impl AutoFix<'_> {
-    /// The ticket's own choice, None while it follows the top switch.
     fn own(conn: &Connection, key: &str) -> Option<bool> {
         match keep::Keep::on(conn)
             .note_get(NOTE, key)
@@ -38,18 +29,14 @@ impl AutoFix<'_> {
         }
     }
 
-    /// The top Fully automatic switch.
     pub(crate) fn top(&self) -> bool {
         Settings::of(self.state_dir).setting("tickets")["auto_full"] == true
     }
 
-    /// The ticket's choice: its own, else the top switch.
     pub fn chosen(&self, conn: &Connection, key: &str) -> bool {
         Self::own(conn, key).unwrap_or_else(|| self.top())
     }
 
-    /// Start's dialog picked `picked` for `key`: kept as the ticket's own choice only when it is unlike the top switch;
-    /// like it, the ticket follows the switch.
     pub fn start_choice(
         &self,
         conn: &mut Connection,
@@ -62,7 +49,6 @@ impl AutoFix<'_> {
         }
     }
 
-    /// The card's Fully automatic switch (or Start's dialog) on `key`: kept for its PRs to come, and set on its open PRs.
     pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, Error> {
         if Work::of(conn, key).is_none() {
             return Err(Error::Refused(format!(
@@ -89,7 +75,6 @@ impl AutoFix<'_> {
         ))
     }
 
-    /// The top switch was flipped since the last check: the open PRs of the tickets that follow it follow it.
     fn top_flipped(&self, conn: &mut Connection) -> Vec<String> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
@@ -121,7 +106,6 @@ impl AutoFix<'_> {
         lines
     }
 
-    /// The PRs of a ticket PR Watch started get the ticket's choice, once: a switch you flipped is never set again.
     pub fn switches(&self, conn: &mut Connection) -> Vec<String> {
         let mut lines = self.top_flipped(conn);
         for (ticket, prs) in Pr::by_ticket(conn) {

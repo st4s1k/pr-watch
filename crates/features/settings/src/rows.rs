@@ -1,15 +1,9 @@
-//! The rows of Settings' lists, the groups, the rules and the repos: the rule each row keeps. A problem names its own
-//! row (`groups.<name>`, `rules.<i>`, `repos.<i>`), so one mistake marks one row and never the whole list. The rules
-//! check (POST /api/rules/check {"config": the Settings form as Save would send it}) answers what the check finds on
-//! each rule and the effective settings grid for the rules as edited, unsaved (`effective.rs`), and the first shape
-//! problem (the row Save would refuse). Nothing is written.
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
 use crate::effective::table;
 use crate::pattern::{self, Pattern};
 
-/// The review levels a rule may give, with the one a switch off gives.
 pub const LEVEL_NAMES: [&str; 4] = ["full", "comments", "ask", "none"];
 pub const RULE_SWITCHES: [&str; 3] = ["auto_approve", "suggest_conflicts", "investigate_checks"];
 pub const RULE_KEYS: [&str; 4] = [
@@ -19,14 +13,11 @@ pub const RULE_KEYS: [&str; 4] = [
     "investigate_checks",
 ];
 
-/// A problem: the field it belongs to and what it says.
 pub type Problem = (String, String);
 
-/// The rows rules.
 pub struct Rows;
 
 impl Rows {
-    /// The row rules as the page reads them: `{kind: {match | keys, rule}}`.
     pub fn page() -> Value {
         let matches = |pattern: &Pattern, rule: &str| json!({"match": pattern.text, "rule": rule});
         json!({
@@ -46,8 +37,6 @@ impl Rows {
         })
     }
 
-    /// Whether a repo row's error is about one of its details (short name, host or local folder), which the page opens.
-    /// The texts are written above (`repo_name`, `repo_host`) and in `check.rs` (`local folder: ...`).
     pub fn is_detail_error(error: &str) -> bool {
         ["short name", "host", "local folder"]
             .iter()
@@ -69,7 +58,6 @@ impl Rows {
         value.as_str().unwrap_or("").trim().to_string()
     }
 
-    /// How specific a rule is: on a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5; 0 for none.
     pub fn rank(rule: &Value) -> i64 {
         let has = |key: &str| !Self::text_of(&rule[key]).is_empty();
         let author = if has("group") {
@@ -91,8 +79,6 @@ impl Rows {
         Some((field, text))
     }
 
-    /// (groups, rules, first problem) of a raw config: the groups `{name: [logins]}` and the rules as Save writes them
-    /// (empty parts left out). A rule names at most one of a login and a group, a group that exists, and sets something.
     pub fn review_rules(raw: &Value) -> (Value, Value, Option<Problem>) {
         let (mut groups, mut rules) = (Map::new(), Vec::new());
         let empty = |value: &Value| Defaults::empty(value);
@@ -207,7 +193,6 @@ impl Rows {
         (Value::Object(groups), json!(rules), None)
     }
 
-    /// The rule a repo row breaks, or None: owner/name, a short name not in `names`, a host name when it has its own.
     pub fn repo_problem(repo: &str, name: &str, host: &str, names: &[String]) -> Option<String> {
         if !pattern::REPO.fits(repo) {
             return Some(Self::say("repo", &[]));

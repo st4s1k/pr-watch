@@ -1,21 +1,14 @@
-//! The asks of a ticket's session for a ticket: `prw ticket-needed` says one is needed, My tickets shows it, and the
-//! New ticket chat drafts it. Each ask is {id, key, story, what, why, session, at, count, state, chat, how, created,
-//! yours, told, hidden, withdrawn}. `yours`: the new ticket is assigned to you. `told`: its asker heard the key (or is being told it now). state: open, chat (a chat drafts it; it reads as open again when that chat ended with
-//! nothing created), created (the key is in `created`), not needed, withdrawn (its own story's session took the work).
 use crate::AsksError;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::{self, Connection};
 use rusqlite::params;
 use serde_json::{json, Value};
 
-/// The most characters of the what and of the why.
 const MAX_LINE: usize = 300;
 
-/// The `ticket_asks` table: the asks, kept as given (`Value`).
 pub struct Asks;
 
 impl Asks {
-    /// An ask that waits for the chat or its end.
     pub const LIVE: [&str; 2] = ["open", "chat"];
 
     fn line(name: &str, text: &str) -> Result<String, AsksError> {
@@ -35,7 +28,6 @@ impl Asks {
             .join(" ")
     }
 
-    /// Every ask, oldest first.
     pub fn all(conn: &Connection) -> Vec<Value> {
         let Ok(mut query) = conn.prepare("SELECT data FROM ticket_asks ORDER BY rowid") else {
             return Vec::new();
@@ -64,7 +56,6 @@ impl Asks {
         Ok(tx.commit()?)
     }
 
-    /// The ask as it reads now: one in a chat whose chat ended with nothing created is open again.
     pub fn reads(conn: &Connection, ask: &Value) -> Value {
         let mut ask = ask.clone();
         if ask["state"] == "chat" {
@@ -81,7 +72,6 @@ impl Asks {
         Self::LIVE.contains(&ask["state"].as_str().unwrap_or(""))
     }
 
-    /// The asks to show, oldest first: open, in a chat, and created until you hide the line.
     pub fn listed(conn: &Connection) -> Vec<Value> {
         Self::all(conn)
             .iter()
@@ -90,7 +80,6 @@ impl Asks {
             .collect()
     }
 
-    /// The ask that waits for `key`: the oldest, which stays until it is dealt with.
     pub fn waiting_for(conn: &Connection, key: &str) -> Option<Value> {
         Self::all(conn)
             .iter()
@@ -98,8 +87,6 @@ impl Asks {
             .find(|one| Self::live(one) && one["key"] == key)
     }
 
-    /// `prw ticket-needed`: (the ask, true when it is asked again). The same key and the same what, in an open ask or one in
-    /// a chat, counts one more.
     pub fn ask(
         conn: &mut Connection,
         key: &str,
@@ -130,7 +117,6 @@ impl Asks {
         Ok((found, false))
     }
 
-    /// The ask with `change` applied, kept; None when there is none or (`only` given) it is in none of those states.
     pub fn edit(
         conn: &mut Connection,
         id: &str,
@@ -146,7 +132,6 @@ impl Asks {
         Some(found)
     }
 
-    /// Not needed, for an ask that waits; the line of a created one is hidden.
     pub fn dismiss(conn: &mut Connection, id: &str) -> Option<Value> {
         Self::edit(conn, id, &["created"], |one| one["hidden"] = json!(true)).or_else(|| {
             Self::edit(conn, id, &Self::LIVE, |one| {
@@ -155,8 +140,6 @@ impl Asks {
         })
     }
 
-    /// The ask of `story` taken back by its own story's session: "withdrawn" with why, by and at. An ask of another story
-    /// stays.
     pub fn withdraw(
         conn: &mut Connection,
         id: &str,
@@ -183,7 +166,6 @@ impl Asks {
         .ok_or_else(|| AsksError::NoAsk(id.to_string()))
     }
 
-    /// One line for each ask of `story` that waits.
     pub fn waiting(conn: &Connection, story: &str) -> String {
         let lines: Vec<String> = Self::listed(conn)
             .iter()
@@ -203,7 +185,6 @@ impl Asks {
         }
     }
 
-    /// The ask for a ticket that waits on `key`: its "what".
     pub fn needed(conn: &Connection, key: &str) -> Option<String> {
         Self::waiting_for(conn, key).and_then(|one| one["what"].as_str().map(String::from))
     }

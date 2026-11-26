@@ -1,9 +1,6 @@
-//! What a settings job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the edge").
-//! The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
 use std::io;
 use std::path::PathBuf;
 
-/// What the settings crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("config.json cannot be read: {0}")]
@@ -31,17 +28,14 @@ pub enum Error {
     },
     #[error("unknown repo {0}")]
     UnknownRepo(String),
-    /// A reference repo no key or path names; `known` is the list, or the hint when there is none.
     #[error("no reference repo {key}; known: {known}")]
     NoRefRepo { key: String, known: String },
-    /// What git said on a call: its last words.
     #[error("{0}")]
     Git(String),
     #[error(transparent)]
     CoreGit(#[from] prw_core::GitError),
     #[error(transparent)]
     Store(#[from] prw_core::StoreError),
-    /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),
 }

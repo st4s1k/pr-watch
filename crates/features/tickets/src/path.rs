@@ -1,7 +1,3 @@
-//! The shortest path of Jira transitions from a ticket's status to a target status: breadth-first, at most DEPTH steps,
-//! through no done, Won't Do, Blocked, Closed or Reopened status but the target itself. What a status offers is read
-//! live from a ticket of the project that sits in it (one search per level finds one ticket per status, one read of
-//! its transitions each); a status no ticket sits in is a dead end. Nothing is kept between calls.
 use std::collections::HashMap;
 
 use prw_core::jira::{Fail, Jira};
@@ -14,15 +10,12 @@ pub fn plain(name: &str) -> String {
     name.replace('’', "'").trim().to_lowercase()
 }
 
-/// Whether a move to status `to` may be on a path to `target`: the target itself, any other only when it is not in
-/// Jira's done category and not in AVOID.
 fn allowed(to: &Value, target: &str) -> bool {
     let name = plain(to["name"].as_str().unwrap_or(""));
     name == plain(target)
         || (to["statusCategory"]["key"] != "done" && !AVOID.contains(&name.as_str()))
 }
 
-/// The transitions of the `kind` issues of `project` in `jira`.
 pub struct Transitions<'a> {
     pub jira: &'a Jira,
     pub project: &'a str,
@@ -30,8 +23,6 @@ pub struct Transitions<'a> {
 }
 
 impl Transitions<'_> {
-    /// The status names from `start` to `target` (the target last), the fewest steps, each offered by the status before
-    /// it, as `offered` (the ticket's own transitions) and the project's other tickets show; none for no path.
     pub fn shortest(
         &self,
         start: &str,
@@ -70,7 +61,6 @@ impl Transitions<'_> {
         Ok(None)
     }
 
-    /// {lower-case status: its transitions} for each of `statuses` a ticket of the project sits in.
     fn offered_by(&self, statuses: &[&str]) -> Result<HashMap<String, Vec<Value>>, Fail> {
         let Self {
             jira,

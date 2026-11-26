@@ -15,10 +15,8 @@ use crate::{tmux, Error};
 pub(crate) const VERSION: &str = "switch-version";
 pub(crate) const TIME: &str = "switch-time";
 pub(crate) const CARRIED: &str = "switch-carry";
-/// What became of the old tmux server: `waiting` for a session at work, `ended`.
 pub(crate) const TMUX: &str = "switch-tmux";
 
-/// The switch of one state folder: what it takes over from the old app, and what it keeps in the registry's tables.
 pub struct Switch<'a> {
     state_dir: &'a StateDir,
     registry: &'a Registry,
@@ -32,8 +30,6 @@ impl<'a> Switch<'a> {
         }
     }
 
-    /// The old app's files where it ran: its watcher's log or its LaunchAgent. Nothing outside the state folder is
-    /// touched without one of them (a sandbox or a fresh install has none).
     fn old_app(&self) -> bool {
         self.state_dir.join("actions.log").is_file()
             || Agent::new(self.state_dir)
@@ -41,7 +37,6 @@ impl<'a> Switch<'a> {
                 .is_some_and(|plist| plist.is_file())
     }
 
-    /// The release's skills over the installed copies, as an update merges them.
     fn skills(&self, dry: bool) -> Vec<String> {
         if dry {
             return vec!["skills: would be merged with the release's".into()];
@@ -60,7 +55,6 @@ impl<'a> Switch<'a> {
         }
     }
 
-    /// The steps of the switch, one line each. `dry` writes and ends nothing. Err is why it could not start.
     pub fn run(&self, dry: bool) -> Result<Vec<String>, Error> {
         let old = self.old_app();
         let mut lines = Vec::new();
@@ -92,7 +86,6 @@ impl<'a> Switch<'a> {
             }
         }
         if let Some(conn) = conn.as_ref() {
-            // The first run's word stays: a key already kept is not written again.
             for (key, value) in [
                 (VERSION, Here::running_version()),
                 (TIME, clock::stamp(now)),
@@ -108,9 +101,6 @@ impl<'a> Switch<'a> {
         Ok(lines)
     }
 
-    /// What prw serve does at its start: the whole switch when none was made yet. After it, only what a back-out may
-    /// have brought back: the old LaunchAgent (the old release's Install writes it again) and the old tmux server while a
-    /// session of it was at work. Never stops the start: what it could not do is in the actions log.
     pub fn on_start(&self) {
         let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;

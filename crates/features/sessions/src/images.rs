@@ -1,6 +1,3 @@
-//! The Docker images a session's builds left without a name: a service's Maven `package` tags its image, and the one
-//! that had the tag is left unnamed. When a session ends, its Docker forgets them (`docker image prune -f`: only the
-//! unnamed images no container uses). Docker that is missing, down, failing or slow is given up on, silently.
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -8,10 +5,8 @@ use prw_core::log;
 use prw_core::session::env::DockerEnv;
 use prw_core::statedir::StateDir;
 
-/// How long Docker may take before it counts as not answering.
 const WAIT: Duration = Duration::from_secs(20);
 
-/// The Docker of the session whose state folder this is.
 pub struct Images<'a>(&'a StateDir);
 
 impl<'a> Images<'a> {
@@ -19,9 +14,7 @@ impl<'a> Images<'a> {
         Self(state_dir)
     }
 
-    /// Removes the session's unnamed unused images and logs how many went and how much room came back (nothing logged
-    /// when none went). It reaches the Docker the session used (its `DOCKER_HOST`).
-    #[allow(clippy::disallowed_methods)] // runs Docker, an outside program
+    #[allow(clippy::disallowed_methods)]
     pub fn prune(&self) {
         let Ok(mut child) = Command::new("docker")
             .args(["image", "prune", "-f"])
@@ -58,7 +51,6 @@ impl<'a> Images<'a> {
         }
     }
 
-    /// How many images the prune's answer says went, and the room it says came back; nothing when none went.
     fn removed(answer: &str) -> Option<(usize, String)> {
         let count = answer
             .lines()

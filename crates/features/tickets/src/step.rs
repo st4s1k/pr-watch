@@ -1,4 +1,3 @@
-//! A ticket's step, from reading it to done (dev/specs/state-machine.md). Its PR's states are the PR table's.
 use prw_core::states;
 
 use crate::event::StepEvent;
@@ -98,7 +97,6 @@ fn def(state: Step) -> StateDef {
 
 const SESSION: &[Who] = &[Who::ANY_SESSION];
 const CHECK: &[Who] = &[Who::Check];
-/// Build it is yours, or the Build switch's (the app), or the session's own word.
 const BUILDERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
 const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::ANY_SESSION];
 const YOU: &[Who] = &[Who::You];
@@ -109,11 +107,9 @@ const BACK: &[Who] = &[Who::Check, Who::You, Who::ANY_SESSION];
 
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
-/// Start reads the ticket as you or the app; the plan session goes on from there.
 const STARTERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
 
 impl Step {
-    /// The steps a ticket works through, which a reassignment or Stop can interrupt.
     pub const WORKING: [Step; 7] = [
         Step::Read,
         Step::Plan,
@@ -124,12 +120,8 @@ impl Step {
         Step::Pr,
     ];
 
-    /// The steps from the PR step on, where the PRs decide. The picture draws their Done; the rest says nothing the
-    /// Done box does not.
     pub const AFTER_PR: [Step; 4] = [Step::Pr, Step::Finishing, Step::MovingJira, Step::Over];
 
-    /// The Settings row each step wants Jira to have reached (the Jira column of the step table); none for a step that
-    /// asks nothing of Jira.
     pub(crate) fn jira(self) -> Option<Column> {
         match self {
             Step::Read
@@ -146,14 +138,10 @@ impl Step {
     }
 }
 
-/// The Jira column of the step table: which Settings rows a step's tickets are moved by.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Column {
-    /// Its session started: the row "start".
     Start,
-    /// Its PR opened: the row "pr".
     PrOpened,
-    /// Its PR merged: the rows "merge", "story" and "hand".
     Merged,
 }
 
@@ -255,9 +243,6 @@ impl State for Step {
         }
     }
 
-    /// Jira's Done wins from every step but Done and Moving in Jira (after the PR steps the check also waits for no PR
-    /// open); Moving in Jira ends only by `InJira` or Not now, so a move held for the story is not lost. A
-    /// reassignment or a claim takes a working step; Stop takes a step that runs a session.
     fn shared() -> Vec<(Step, Link<Step>)> {
         let done = Step::ALL
             .iter()
@@ -288,16 +273,11 @@ impl State for Step {
     }
 }
 
-/// Jira's category for a ticket while its step is working: not done yet.
 const WORKING_FACTS: &[&str] = &["new", "indeterminate"];
-/// Jira's category for a ticket whose work is delivered or being delivered.
 pub(crate) const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
 
-/// The steps that run a plan session.
 const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
 
-/// Never a plan session on a ticket someone is on, by any move into the planning steps: Start, the wait, a click, the
-/// CLI. It sits on the steps, not on a sender (it missed twice: 2026-11-03 Start and Plan only, 2026-11-05 the wait).
 const NO_PLAN_WHILE_ON_IT: Rule = Rule {
     name: "no plan session while someone is on the ticket",
     check: |conn, key| {
@@ -322,7 +302,6 @@ pub fn table() -> TableDef {
         )
 }
 
-/// The step and question tables, and the step the check runs before the rest.
 pub fn register(registry: &mut Registry) {
     registry.add(table());
     registry.add(question::table());

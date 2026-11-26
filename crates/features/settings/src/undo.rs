@@ -1,5 +1,3 @@
-//! Undo last save: what it changes back, and the undo itself. The preview marks both files; the rollback puts
-//! config.json.bak back through Save's own path only while that mark still holds, so it applies what the preview listed.
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -14,7 +12,6 @@ use crate::changes::Changes;
 use crate::check::validate;
 use crate::file::ConfigFile;
 
-/// Undo last save of one state folder.
 pub struct Undo<'a> {
     state_dir: &'a StateDir,
 }
@@ -38,7 +35,6 @@ impl<'a> Undo<'a> {
         format!("{:016x}", hasher.finish())
     }
 
-    /// Who made the save at `at` (the backup's time), in Settings' words, from the settings log's line of that save.
     fn saved_by(&self, at: i64) -> Value {
         let text = fs::read_to_string(self.state_dir.log(log::SETTINGS)).unwrap_or_default();
         for line in text.lines().rev() {
@@ -62,7 +58,6 @@ impl<'a> Undo<'a> {
         Value::Null
     }
 
-    /// The repos the undo takes away and brings back, by name.
     fn moved(now: &Value, back: &Value) -> (Vec<String>, Vec<String>) {
         let names = |config: &Value| -> Vec<(String, String)> {
             config["repos"]
@@ -89,7 +84,6 @@ impl<'a> Undo<'a> {
         (only(&one, &two), only(&two, &one))
     }
 
-    /// What Undo last save would do: `{"changes", "why", "at", "by", "mark", "broken"}`.
     pub fn preview(&self) -> Value {
         let (now_text, back_text) = self.files();
         let backup = self.state_dir.config().with_extension("json.bak");
@@ -151,7 +145,6 @@ impl<'a> Undo<'a> {
         with(json!({"changes": listed, "why": why}))
     }
 
-    /// POST /api/config/rollback {"mark"}: config.json.bak put back, only while both files are as the preview showed them.
     pub fn rollback(&self, request: &Value) -> Value {
         let (now_text, back_text) = self.files();
         let Some(back) = back_text.as_ref() else {

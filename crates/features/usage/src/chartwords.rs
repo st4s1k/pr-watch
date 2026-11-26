@@ -1,8 +1,6 @@
-//! The words under the Usage chart, in the page's words.
 use crate::words::UsageWords;
 use crate::zigzag::{Turn, Zig, HOUR};
 
-/// "about 3 h", "under 1 h".
 fn hours(span: f64) -> String {
     if span < 1.0 {
         "under 1 h".into()
@@ -11,7 +9,6 @@ fn hours(span: f64) -> String {
     }
 }
 
-/// An hourly pace in %: one decimal below 10 ("0.3", "4"), whole above.
 fn per_hour(rate: f64) -> String {
     if rate < 10.0 {
         format!("{rate:.1}")
@@ -23,18 +20,14 @@ fn per_hour(rate: f64) -> String {
     }
 }
 
-/// The first full turn of the path in words: when passes pause, how long they wait, when they go on, and how long they
-/// run after that. `time` says an x as a time.
 pub struct Cycle {
     pub pause: Option<String>,
     pub wait: Option<String>,
     pub back: Option<String>,
-    /// "passes run about 3 h, then wait about 8 h", or "".
     pub sentence: String,
 }
 
 impl Cycle {
-    /// The first turn of `zig`, with each x said by `time`.
     pub fn of(zig: &Zig, time: impl Fn(f64) -> String) -> Cycle {
         let first = |kind: Turn, after: Option<f64>| {
             zig.turns
@@ -57,7 +50,6 @@ impl Cycle {
         }
     }
 
-    /// Where the week runs out: "runs out · Sat 12:40 · at its usual pace, 4 % an hour: passes run under 1 h, then wait about 8 h".
     pub fn out(&self, time: &str, rate: f64) -> String {
         let said = format!(
             "runs out · {time} · at its usual pace, {} % an hour",
@@ -70,7 +62,6 @@ impl Cycle {
         }
     }
 
-    /// The Day view's sentence about the next turns of the path.
     pub fn day(&self, resume: bool) -> String {
         match (&self.pause, &self.wait, &self.back) {
             (Some(pause), Some(wait), Some(back)) => {
@@ -90,7 +81,6 @@ pub fn catch(time: &str) -> String {
     format!("catches up · {time} · if PR Watch uses nothing more")
 }
 
-/// Whether one more pass fits, with the resume row off: "next pass fits · about 0.2 % · 12 min · under the budget line".
 pub fn room(fits: bool, one: f64, minutes: Option<f64>) -> String {
     let long = minutes
         .filter(|minutes| *minutes > 0.0)

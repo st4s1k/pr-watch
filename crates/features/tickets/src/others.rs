@@ -1,7 +1,3 @@
-//! Questions for others and decisions. A session leaves a question for someone else with `prw question`; the tab lists
-//! it, and your answer (a text and the link to where it was decided) goes to the session, is kept with the question and
-//! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
-
 use crate::read::Read;
 use crate::Error;
 use prw_core::clock;
@@ -18,16 +14,13 @@ use crate::ticket::Ticket;
 
 const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
 
-/// The questions for others and the decisions of the story or ticket `key`.
 pub struct Others<'a> {
     pub key: &'a str,
 }
 
 impl Others<'_> {
-    /// The longest answer or agreement, in characters: a pasted thread fits.
     pub(crate) const LONGEST: usize = 20000;
 
-    /// The card of a story: its own key and its subtasks', and the PRs of those tickets as `<repo>#<number>`.
     pub fn card(&self, conn: &Connection) -> (Vec<String>, Vec<String>) {
         let story = self.key;
         let data = Read::kept(conn);
@@ -46,7 +39,6 @@ impl Others<'_> {
         (keys, prs)
     }
 
-    /// The standing decisions of `story`, newest first: the side column's list.
     pub fn shown(&self, conn: &Connection) -> Vec<Value> {
         let story = self.key;
         let mut found = Story::named(story).standing(conn);
@@ -54,8 +46,6 @@ impl Others<'_> {
         found
     }
 
-    /// One question as the list draws it: its ticket, its kind ("blocks" while it stops the ticket, else "built"), the title,
-    /// who decides, when it was asked, what it blocks ("" for nothing) and the two copy texts. `site` is Jira's address.
     fn listed(mut one: Value, key: &str, site: &str) -> Value {
         one["key"] = json!(key);
         let blocks = Question::blocks_of(&one).to_string();
@@ -68,8 +58,6 @@ impl Others<'_> {
         one
     }
 
-    /// The tab's questions for others of the tickets in `keys`, newest first, each with its ticket. One whose answer its
-    /// session has read leaves the list (it stays kept, whole). `site` is Jira's address.
     pub fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
         let mut found: Vec<Value> = keys
             .iter()
@@ -106,7 +94,6 @@ impl Others<'_> {
         Ok((Self::text_of(text)?, Self::link_of(link)?))
     }
 
-    /// Keep a decision a session of yours was told; the link is optional.
     pub fn noted(
         &self,
         conn: &mut Connection,
@@ -123,7 +110,6 @@ impl Others<'_> {
         self.keep(conn, &text, &link, now)
     }
 
-    /// Add a decision: an agreement you reached, with its link.
     pub fn decision(
         &self,
         conn: &mut Connection,
@@ -153,7 +139,6 @@ impl Others<'_> {
         Ok(format!("{key}: decision kept"))
     }
 
-    /// Your answer to question `id` of `key`: told to its session, kept with the question, and a decision of the story.
     pub fn answer(
         &self,
         state_dir: &StateDir,
@@ -180,7 +165,6 @@ impl Others<'_> {
              say what you read with `prw decided {key} {id} \"<what you read>\"`.",
             one["for"].as_str().unwrap_or("others")
         );
-        // an architect's answer to a review's "against" settles the decision the review found the architecture against
         let settles = one["decision"].as_str().map(String::from);
         one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
         let sent = Ticket::of(conn, key)

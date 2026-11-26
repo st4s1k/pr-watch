@@ -1,6 +1,3 @@
-//! The quick look between two full looks: one conditional request for the release list, the ETag of the last answer in
-//! `If-None-Match`. Unchanged is a 304, tiny and, with a gh login, not counted against the API limit; changed (or the
-//! first one), the full look runs at once. A list that gives no ETag (a fake in a test) stands in as its hash.
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -16,22 +13,17 @@ use crate::releases::Release;
 use crate::saved::Saved;
 use crate::time;
 
-/// The saved key of the list's ETag at the last quick look.
 const ETAG: &str = "etag";
 
-/// When the last quick look ran: the wall clock (a sleep or a pause since shows in `uncounted`) and the awake one.
 static LAST: Mutex<Option<(i64, Instant)>> = Mutex::new(None);
 
-/// How a conditional request for the list came out.
 enum Asked {
     Unchanged,
     Changed(String),
-    /// Neither answered: the full look's own schedule stays.
     Unknown,
 }
 
 impl Asked {
-    /// The ETag in a response's head (`gh api -i`), and the body after it; a text with no head is all body.
     fn split(out: &str) -> (Option<String>, &str) {
         if !out.starts_with("HTTP/") {
             return (None, out);
@@ -68,7 +60,6 @@ impl Asked {
                     Asked::Changed(now)
                 }
             }
-            // gh exits 1 on a 304
             Err(prw_core::GithubError::NotModified(_)) => Asked::Unchanged,
             Err(
                 prw_core::GithubError::NoGh
@@ -84,22 +75,19 @@ impl Asked {
     }
 }
 
-/// The quick look of one state folder.
 pub(crate) struct Quick<'a> {
     pub state_dir: &'a StateDir,
 }
 
 impl Quick<'_> {
-    /// A full look just ran: the next quick look is `QUICK_EVERY` away.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn mark() {
         if let Ok(mut last) = LAST.lock() {
             *last = Some((clock::now(), Instant::now()));
         }
     }
 
-    /// The quick look when it is due: a full look at once when the list changed. True when it ran a full look.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn run(&self, interval: i64) -> bool {
         {
             let Ok(mut last) = LAST.lock() else {

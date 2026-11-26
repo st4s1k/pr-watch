@@ -1,8 +1,3 @@
-//! What a session still owes, as the message "Your task still has open items" names it, for any kind and any model. The
-//! one list: a fix session's items and the comments that wait for an answer, a plan or a build's ticket step, a review's
-//! steps left, the job a conflict or check session was given. None when it owes nothing: its work was reported done, it
-//! waits for a person (`prw now --waits`; a wait that names PR Watch is no wait), its ticket's question is asked, its
-//! pass is a short one or its end is on its way.
 use prw_core::door::{self, Kept};
 use prw_core::pass::PRIVATE;
 use prw_core::session::Kind;
@@ -17,9 +12,7 @@ use serde_json::Value;
 use crate::keepgoing::Nudges;
 use crate::record::Record;
 
-/// A review's open items before its first step is on record.
 const BEFORE: &str = "start-pass, the review's steps and end-pass";
-/// What each of the six steps does, as the message says it.
 const WORK: [&str; 6] = [
     "locking",
     "reading the ticket",
@@ -29,7 +22,6 @@ const WORK: [&str; 6] = [
     "posting the verdict",
 ];
 
-/// What is owed by one session.
 pub struct Owed<'a> {
     session: &'a Record,
 }
@@ -39,7 +31,6 @@ impl<'a> Owed<'a> {
         Owed { session }
     }
 
-    /// The items owed as the message says them; none when the session owes nothing.
     pub fn items(&self, conn: &Connection) -> Option<String> {
         let session = self.session;
         if session.line.for_a_person() || session.done_since(conn).unwrap_or(false) {
@@ -54,7 +45,6 @@ impl<'a> Owed<'a> {
         }
     }
 
-    /// The pass of the session's PR when it is this session's own: its row in the pass table.
     pub fn pass(conn: &Connection, session: &Record) -> Option<Kept> {
         let kept = door::Kept::read(conn, PASS, &session.pr).ok().flatten()?;
         let mine = keep::Keep::on(conn)
@@ -65,7 +55,6 @@ impl<'a> Owed<'a> {
         mine.then_some(kept)
     }
 
-    /// Awake seconds since a review's pass ended, for a review session whose own pass it was.
     pub fn over_for(conn: &Connection, session: &Record, now: i64) -> Option<i64> {
         if session.kind != Kind::Review {
             return None;
@@ -74,21 +63,16 @@ impl<'a> Owed<'a> {
         Some(uncounted::awake(kept.since, now))
     }
 
-    /// The PR's picture as kept; none when it is not there or not readable.
     fn picture(conn: &Connection, pr: &str) -> Option<Picture> {
         let facts = keep::Keep::on(conn).picture(PR, pr).ok().flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
-    /// The job PR Watch gave a conflict or check session: owed until its own short pass ends, or, with no pass of its own
-    /// (a fix of your own PR's failing check), until `prw done`.
     fn by_job(&self, conn: &Connection) -> Option<String> {
         let ended = Self::pass(conn, self.session).is_some_and(|kept| kept.state != "running");
         (!ended).then(|| "the job PR Watch gave you".into())
     }
 
-    /// A ticket's step leaves open the plan or the build; none while its question waits for an answer or the step waits
-    /// for someone else.
     fn by_ticket(&self, conn: &Connection) -> Option<String> {
         let key = &self.session.key;
         let asked = door::Kept::read(conn, "question", key)
@@ -101,9 +85,6 @@ impl<'a> Owed<'a> {
             .map(String::from)
     }
 
-    /// The steps of the running pass from the one it is on to the last, then `end-pass` (`self-end` for a private
-    /// review, which skips its own steps). None for a short pass, once end-pass is on its way, or when the pass is not
-    /// this session's and running.
     fn by_review(&self, conn: &Connection) -> Option<String> {
         let key = &self.session.pr;
         Self::pass(conn, self.session).filter(|kept| kept.state == "running")?;
@@ -141,7 +122,6 @@ impl<'a> Owed<'a> {
         Some(left.join(", "))
     }
 
-    /// Each owed thing by its id, with its state; none when nothing waits for the fix session.
     fn by_fix(&self, conn: &Connection) -> Option<String> {
         let pr = &self.session.pr;
         let table = prw_pr::item::table();

@@ -8,15 +8,12 @@ use serde_json::Value;
 
 use crate::record::Record;
 
-/// The key files of the sessions kept in `conn`, under `state_dir`.
 pub struct Keys<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a Connection,
 }
 
 impl Keys<'_> {
-    /// The key file of `session`, written when its keys in `data` are not the ones it holds; none for a session that
-    /// is on no ticket. A file that cannot be written is left: the session then holds its own key only.
     fn write(&self, session: &Record, data: &Value) -> Option<PathBuf> {
         let keys = self.keys(session, data)?;
         let file = self.state_dir.session_keys(&session.id);
@@ -33,8 +30,6 @@ impl Keys<'_> {
             .then(|| Keys::keys_of(&session.key, data))
     }
 
-    /// Write the keys of a session that starts or is taken up again, from the kept read: its own key alone while no
-    /// read is kept or the read does not hold its ticket.
     pub fn at_launch(&self, session: &Record) {
         let read = Claims(self.conn).read().unwrap_or(Value::Null);
         self.write(session, &read);
@@ -57,7 +52,6 @@ impl Keys<'_> {
         }
     }
 
-    /// The ticket, its parent, and the keys of the rows under either, each once.
     fn keys_of(ticket: &str, data: &Value) -> Vec<String> {
         let story = claimed::rows(data)
             .find(|row| row["key"].as_str() == Some(ticket))

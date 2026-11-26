@@ -3,7 +3,6 @@ use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 
-/// A state folder of its own holding this config.json.
 fn answer(name: &str, config: &Value) -> Value {
     let folder =
         std::env::temp_dir().join(format!("prw-sectionview-{name}-{}", std::process::id()));
@@ -14,7 +13,6 @@ fn answer(name: &str, config: &Value) -> Value {
     SectionView::of(&state_dir).answer()
 }
 
-/// The setting `name` of `section`.
 fn setting(all: &Value, section: &str, name: &str) -> Value {
     all["sections"][section]
         .as_array()
@@ -129,7 +127,6 @@ fn the_sections_with_a_screen_of_their_own_and_the_look_are_left_out() {
     assert_ne!(setting(&all, "general", "Title"), Value::Null);
 }
 
-/// The kind and key of each part of the setting `name` in `section`.
 fn kinds(all: &Value, section: &str, name: &str) -> Vec<(String, String)> {
     setting(all, section, name)["parts"]
         .as_array()
@@ -180,7 +177,6 @@ fn a_list_of_lines_shows_one_value_per_line() {
     assert_eq!(part["value"], json!("~/a\n~/b"));
 }
 
-/// The answer with Jira signed in and these statuses read.
 fn with_jira(config: &Value, statuses: &[&str]) -> Value {
     let folder = std::env::temp_dir().join(format!("prw-sectionview-jira-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);

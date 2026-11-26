@@ -1,9 +1,3 @@
-//! The branches on origin that name a ticket's key: someone is on the ticket (a teammate, or you before your PR). Start
-//! asks for the one key it starts (`naming`, one call per watched repo); the check lists every branch of every watched
-//! repo (`look`, paged) and keeps the ones that name a ticket not done, so a row can say who is on it without a press.
-//! A branch names a key when the key stands in it on its own, in any case: "PRJ-12-void" and "feature/prj-12" do;
-//! "PRJ-120" and "XPRJ-12" do not.
-
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::github::Github;
@@ -17,12 +11,10 @@ use crate::read;
 
 const NOTE: &str = "ticket-branches";
 
-/// The branches on origin of the repos watched in `state_dir`.
 pub struct Branches<'a> {
     pub state_dir: &'a StateDir,
 }
 
-/// True when `key` stands on its own in `branch`: not inside a longer word or number, in any case.
 pub fn names(branch: &str, key: &str) -> bool {
     let (branch, key) = (branch.to_lowercase(), key.to_lowercase());
     let alone = |at: usize| {
@@ -34,8 +26,6 @@ pub fn names(branch: &str, key: &str) -> bool {
 }
 
 impl Branches<'_> {
-    /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
-    /// answer is then unknown, not none).
     pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
         let github = Github::find()?;
         let mut found = Vec::new();
@@ -52,7 +42,6 @@ impl Branches<'_> {
         Ok(found)
     }
 
-    /// {key: ["<repo>: <branch>"]} as the last look kept it, none before the first.
     pub fn kept(conn: &Connection) -> Value {
         keep::Keep::on(conn)
             .note_get(NOTE, "all")
@@ -62,7 +51,6 @@ impl Branches<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    /// The branches kept for `key`, `<repo>: <branch>` each.
     pub fn kept_for(conn: &Connection, key: &str) -> Vec<String> {
         Self::kept(conn)[key]
             .as_array()
@@ -72,8 +60,6 @@ impl Branches<'_> {
             .collect()
     }
 
-    /// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
-    /// that cannot be read keeps the branches it had; the line says which.
     pub fn look(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
         let state_dir = self.state_dir;
         let keys: Vec<&str> = read::all(data)
@@ -123,7 +109,6 @@ impl Branches<'_> {
     }
 }
 
-/// `(key, "<repo>: <branch>")` of the branches in `listed` that name one of `keys`.
 fn naming_any(repo: &str, listed: &[String], keys: &[&str]) -> Vec<(String, String)> {
     keys.iter()
         .flat_map(|key| {
@@ -135,7 +120,6 @@ fn naming_any(repo: &str, listed: &[String], keys: &[&str]) -> Vec<(String, Stri
         .collect()
 }
 
-/// `(key, line)` of the branches `before` kept for `repo` under these `keys`: a repo that cannot be read keeps them.
 fn had(before: &Value, repo: &str, keys: &[&str]) -> Vec<(String, String)> {
     let prefix = format!("{repo}: ");
     let mut had = Vec::new();

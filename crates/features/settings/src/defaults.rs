@@ -1,13 +1,10 @@
-//! config.json's keys and their defaults: a key left out, null or empty takes its default, and Settings shows it.
 use serde_json::{json, Map, Value};
 
 pub const AT_ONCE_MOST: i64 = 8;
 pub const DEFAULT_LEVEL: &str = "comments";
-/// The defaults of config.json.
 pub struct Defaults;
 
 impl Defaults {
-    /// The settings that are `{"on": ...}` switches: each takes its parts' defaults one by one.
     pub const SWITCH_KEYS: [&str; 10] = [
         "notifications",
         "auto_approve",
@@ -21,7 +18,6 @@ impl Defaults {
         "solve_conflicts",
     ];
 
-    /// The keys of the top level and their defaults.
     pub fn top() -> Map<String, Value> {
         let Value::Object(map) = json!({
             "title": "PR watch", "github_host": "github.com", "me": "", "check_interval": 60,
@@ -41,7 +37,6 @@ impl Defaults {
         map
     }
 
-    /// Automatic review's own keys and their defaults.
     pub fn auto_review() -> Value {
         json!({
             "on": true, "max_lines": null, "max_per_day": null, "background": true, "session_minutes": 30,
@@ -50,7 +45,6 @@ impl Defaults {
         })
     }
 
-    /// The block of each feature that has one, with its defaults.
     pub fn blocks() -> Vec<(&'static str, Value)> {
         vec![
             ("auto_merge", json!({"on": false, "method": "squash"})),
@@ -72,7 +66,6 @@ impl Defaults {
         ]
     }
 
-    /// Every key's default as Settings shows it.
     pub fn page() -> Value {
         let mut all = Self::top();
         for (name, block) in Self::blocks() {
@@ -86,12 +79,10 @@ impl Defaults {
         Value::Object(all)
     }
 
-    /// `value` is left out: null, or text with nothing but spaces.
     pub fn empty(value: &Value) -> bool {
         value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
     }
 
-    /// `source[key]`, or `defaults[key]` when it is left out.
     pub fn given(key: &str, source: &Value, defaults: &Value) -> Value {
         match &source[key] {
             value if Self::empty(value) => defaults[key].clone(),
@@ -99,7 +90,6 @@ impl Defaults {
         }
     }
 
-    /// A value as Python's `bool()` reads it: what a form sends (`true`, a number, text).
     pub fn truthy(value: &Value) -> bool {
         match value {
             Value::Null => false,
@@ -111,7 +101,6 @@ impl Defaults {
         }
     }
 
-    /// A raw config with the defaults filled in one level down: what the features read, for comparing two saves.
     pub fn expanded(raw: &Value) -> Value {
         let mut all = Self::top();
         for (name, block) in Self::blocks() {

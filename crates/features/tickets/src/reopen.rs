@@ -1,7 +1,3 @@
-//! A ticket Jira reopened after its PR merged. It goes back to Plan (the check, or `prw ticket-start`) and waits for
-//! Start or its Ticket chat: no session starts by itself. Its fix PR goes on a branch of its own, `<branch>-fix`, then
-//! `-fix-2` (`next_fix`). A reopen goes back to Plan, whose Jira column wants In Progress again, and its merge moves the
-//! ticket on again at Moving in Jira.
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -15,14 +11,12 @@ use crate::ticket::Ticket;
 use crate::work::Work;
 use crate::Error;
 
-/// The reopened ticket `key`.
 pub struct Reopen<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
 }
 
 impl Reopen<'_> {
-    /// The branch after `branch`: `X-fix` for `X`, `X-fix-2` for `X-fix`, then up by one.
     pub fn next_fix(branch: &str) -> String {
         let counted = branch.rsplit_once('-').and_then(|(head, count)| {
             let count: u32 = count.parse().ok()?;
@@ -38,8 +32,6 @@ impl Reopen<'_> {
         })
     }
 
-    /// True when the ticket waits for Start: its step is Plan, a reopen kept its fix branch, no PR is open and no
-    /// session works on it. The branch marks the reopen, so a ticket that went Done without a PR of yours waits too.
     pub fn waits(&self, conn: &Connection) -> bool {
         let key = self.key;
         let ticket = Ticket::of(conn, key);
@@ -51,13 +43,10 @@ impl Reopen<'_> {
             && ticket.sessions(conn).is_empty()
     }
 
-    /// True when a reopen kept a fix branch for the ticket.
     pub fn fixing(conn: &Connection, key: &str) -> bool {
         Work::of(conn, key).is_some_and(|work| !work.branch.is_empty())
     }
 
-    /// Keeps the fix branch the next PR goes on: the last merged PR's branch with `-fix`, else after the one kept (the
-    /// ticket's key at first).
     pub fn keep_branch(&self, conn: &mut Connection) -> Result<(), Error> {
         let key = self.key;
         let mut work = Work::of(conn, key).unwrap_or(Work {
@@ -71,7 +60,6 @@ impl Reopen<'_> {
         Ok(())
     }
 
-    /// Moves a done ticket, or one with a merged PR and no step, back to Plan by `who`, and keeps its fix branch.
     pub fn back(
         &self,
         conn: &mut Connection,
@@ -89,14 +77,12 @@ impl Reopen<'_> {
         self.keep_branch(conn)
     }
 
-    /// Refused when you claimed the ticket, or an open PR of yours or a teammate's is on it.
     fn free(&self, conn: &Connection) -> Result<(), Error> {
         let key = self.key;
         let on_it = Claims::held(conn, key).or_else(|| Ticket::of(conn, key).on_it_now(conn));
         on_it.map_or(Ok(()), |line| Err(Error::Refused(line)))
     }
 
-    /// Starts the plan session of the reopened ticket, in its folder, on its fix branch.
     pub fn start(&self, conn: &mut Connection) -> Result<String, Error> {
         let (state_dir, key) = (self.state_dir, self.key);
         self.free(conn)?;
@@ -129,8 +115,6 @@ impl Reopen<'_> {
         Ok(said)
     }
 
-    /// `prw ticket-start`, on your ask: a done ticket (or one with a merged PR and no step) goes back to Plan, then its
-    /// session starts; one that waits at Plan only starts.
     pub fn asked(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<String, Error> {
         if !self.waits(conn) {
             self.free(conn)?;
@@ -139,7 +123,6 @@ impl Reopen<'_> {
         self.start(conn)
     }
 
-    /// True for a done ticket, or one with a merged PR and no step.
     pub(crate) fn delivered(conn: &Connection, ticket: &Ticket) -> bool {
         match ticket.step() {
             Some(step) => step == Step::Done,

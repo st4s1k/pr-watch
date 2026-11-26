@@ -1,7 +1,3 @@
-//! The patterns of Settings' fields: each as the JavaScript text the page checks as you type, and the function here
-//! that says the same (no regex crate: they are small).
-
-/// One pattern: the JavaScript text for the page, and the test that says the same here.
 #[derive(Clone, Copy)]
 pub struct Pattern {
     pub text: &'static str,
@@ -13,7 +9,6 @@ impl Pattern {
         Self { text, test }
     }
 
-    /// Whether `text` fits the pattern.
     pub fn fits(&self, text: &str) -> bool {
         (self.test)(text)
     }
@@ -44,7 +39,6 @@ pub const LABEL: Pattern = Pattern::new("^[A-Za-z0-9][A-Za-z0-9._-]*$", |text| {
 pub const HHMM: Pattern = Pattern::new("^([01]?[0-9]|2[0-3]):([0-5][0-9])$", |text| {
     hhmm(text).is_some()
 });
-/// "8:05" or "08:05" as "08:05"; None when it is not a time of day.
 pub fn hhmm(text: &str) -> Option<String> {
     let (hour, minute) = text.trim().split_once(':')?;
     let digits = |part: &str, len: std::ops::RangeInclusive<usize>| {

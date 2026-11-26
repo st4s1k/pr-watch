@@ -1,18 +1,14 @@
-//! The keys of config.json's `usage` block the window saves one by one (`Apply::set`): the read and resume switches, the
-//! budget and the stops of the week and of the 5-hour window, and the resume gap. Each key says which value it takes.
 use prw_core::usagelimits::UsageChoices;
 use serde_json::{json, Value};
 
 use crate::fields::whole;
 
-/// What a key of the usage block takes.
 enum Takes {
     Switch,
     Pick(&'static [i64], &'static str),
     Gap,
 }
 
-/// One key of the usage block: its name under `usage` and what it takes.
 pub struct UsageKey {
     pub name: &'static str,
     takes: Takes,
@@ -56,14 +52,11 @@ const KEYS: [UsageKey; 7] = [
 ];
 
 impl UsageKey {
-    /// The key `usage.<name>` names, None for any other.
     pub fn of(key: &str) -> Option<&'static UsageKey> {
         let name = key.strip_prefix("usage.")?;
         KEYS.iter().find(|one| one.name == name)
     }
 
-    /// What `given` saves as: `Null` for an empty value (the key goes, so it is its default), else the number or the
-    /// switch; or the rule it breaks.
     pub fn value(&self, given: &Value) -> Result<Value, &'static str> {
         let text = match given {
             Value::String(text) => text.trim().to_string(),

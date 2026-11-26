@@ -3,7 +3,6 @@ use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 
-/// A state folder of its own holding this config.json.
 fn world(name: &str, config: &Value) -> StateDir {
     let folder = std::env::temp_dir().join(format!("prw-repostool-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -21,7 +20,6 @@ fn press(state_dir: &StateDir, request: Value) -> (u16, Value) {
     ReposTool::of(state_dir).press(&request)
 }
 
-/// Two repos, a group and three rules of three kinds.
 fn team() -> Value {
     json!({
         "me": "me",
@@ -35,7 +33,6 @@ fn team() -> Value {
     })
 }
 
-/// The rows of the group `key` of the rules, as (who, level).
 fn rows(view: &Value, key: &str) -> Vec<(String, String)> {
     let group = view["rules"]["groups"]
         .as_array()

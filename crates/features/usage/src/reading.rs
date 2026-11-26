@@ -1,8 +1,3 @@
-//! Your plan's numbers for the Usage tab: read through the plan adapter, never while Settings' "Read my plan's usage" is
-//! off, kept 5 minutes (the numbers and when they were read, nothing else). A failed read is not tried again for the
-//! same 5 minutes and counts the last reading plus PR Watch's units since for up to an hour; after that the tab says
-//! why, and one record goes to Errors until a read works again.
-
 use chrono::DateTime;
 use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
@@ -23,27 +18,21 @@ const FAILED: Note = Note {
     kind: "usage-plan",
     key: "failed",
 };
-/// Seconds a reading is used again.
 const KEPT: i64 = 300;
-/// Seconds a failed read is covered by an estimate.
 pub const ESTIMATED_FOR: i64 = 3600;
 const MESSAGE: &str = "Can't read your Claude plan's usage";
 
-/// The plan's numbers, `at` when they were read (`estimated`: grown since by PR Watch's use).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reading {
     pub week: f64,
     pub week_reset: i64,
-    /// None on a plan with no 5-hour limit.
     pub window: Option<f64>,
     pub window_reset: Option<i64>,
-    /// The plan type Claude Code's login names ("max"), when it names one.
     pub kind: Option<String>,
     pub at: i64,
     pub estimated: bool,
 }
 
-/// The ISO time of the plan's answer as seconds.
 fn moment(text: &str) -> Option<i64> {
     DateTime::parse_from_rfc3339(text)
         .ok()
@@ -51,12 +40,10 @@ fn moment(text: &str) -> Option<i64> {
 }
 
 impl Reading {
-    /// True once the person turned the read on.
     pub fn on(state_dir: &StateDir) -> bool {
         Settings::of(state_dir).setting("usage")["read"] == json!(true)
     }
 
-    /// % used of a period; None for a period the plan does not have.
     pub fn used(&self, span: Span) -> Option<f64> {
         match span {
             Span::Week => Some(self.week),
@@ -64,7 +51,6 @@ impl Reading {
         }
     }
 
-    /// When the period resets; None for an idle window, or no window.
     pub fn reset(&self, span: Span) -> Option<i64> {
         match span {
             Span::Week => Some(self.week_reset),
@@ -110,7 +96,6 @@ impl Reading {
         )
     }
 
-    /// The last good reading, as kept, when the read is on.
     pub fn last(conn: &Connection, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
         if Reading::on(state_dir) {
             Reading::kept(conn)
@@ -119,9 +104,6 @@ impl Reading {
         }
     }
 
-    /// `self` with each period's % grown by PR Watch's units since (over the units a % costs: `per_point`, week then
-    /// window). A period that reset since starts again from nothing: the week's next reset is a week on, the window has
-    /// none until a pass opens one.
     pub fn estimate(
         &self,
         now: i64,
@@ -157,21 +139,14 @@ impl Reading {
     }
 }
 
-/// What the plan says now.
 #[derive(Debug, PartialEq)]
 pub enum Current {
-    /// The read is off: the plan is not touched.
     Off,
     Read(Reading),
-    /// Failed for over an hour (since, why).
-    Failed {
-        since: i64,
-        why: String,
-    },
+    Failed { since: i64, why: String },
 }
 
 impl Current {
-    /// The plan's reading now. `passes` is PR Watch's use, for the estimate of a failed read.
     pub fn now(
         conn: &mut Connection,
         state_dir: &StateDir,
@@ -218,8 +193,6 @@ impl Current {
         }
     }
 
-    /// What a failed read gives: the last reading estimated for an hour, then the failure (since the last reading, or
-    /// since the first failed read when there was none).
     fn unread(
         conn: &Connection,
         now: i64,

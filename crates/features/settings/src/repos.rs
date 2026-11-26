@@ -1,15 +1,10 @@
-//! Settings' repos as rows: a repo is a row (its Auto review switch, Short name, Host, Local folder and Auto-rebase
-//! check). The form posts the rows one after the other (`repos.repo` starts each, `repos.rows` says the list is there),
-//! and config.json keeps them as `repos[]`, a row keeping the keys the page does not show (its review settings, `me`).
 use serde_json::{json, Map, Value};
 
-/// The fields of a row in the order the form posts them, after `repos.repo`.
 pub const FIELDS: [&str; 5] = ["auto_review", "name", "host", "folder", "rebase_check"];
 
 #[derive(Clone, Default, PartialEq)]
 pub struct Row {
     pub repo: String,
-    /// Automatic review for this repo (on unless it is saved as `false`).
     pub review: bool,
     pub name: String,
     pub host: String,
@@ -22,7 +17,6 @@ fn text(value: &Value) -> String {
 }
 
 impl Row {
-    /// The short name the repo has when none is given: the last part of `owner/name`.
     pub fn short(&self) -> String {
         if self.name.is_empty() {
             self.repo.rsplit('/').next().unwrap_or("").to_string()
@@ -37,7 +31,6 @@ impl Row {
     }
 }
 
-/// The saved repos as the page lists them, in config.json's order.
 pub fn listed(raw: &Value) -> Vec<Row> {
     raw["repos"]
         .as_array()
@@ -55,7 +48,6 @@ pub fn listed(raw: &Value) -> Vec<Row> {
         .collect()
 }
 
-/// The rows a form posted (`repos.*` pairs in page order); None when the list was not in the form.
 pub fn posted(pairs: &[(String, String)]) -> Option<Vec<Row>> {
     let mut rows: Vec<Row> = Vec::new();
     let mut there = false;
@@ -90,7 +82,6 @@ pub fn posted(pairs: &[(String, String)]) -> Option<Vec<Row>> {
     there.then_some(rows)
 }
 
-/// Rows as the one text a part holds (JSON).
 pub fn to_text(rows: &[Row]) -> String {
     Value::Array(rows.iter().map(Row::to_value).collect()).to_string()
 }
@@ -110,13 +101,10 @@ pub fn from_text(text: &str) -> Vec<Row> {
         .collect()
 }
 
-/// What a text of rows means, to compare two: a short name left out is the repo's own.
 pub fn canon(text: &str) -> String {
     to_text(&from_text(text))
 }
 
-/// `repos[]` for config.json: each row on top of the entry saved for its repo (its other keys stay), the keys of the
-/// five fields written as the old Save wrote them (Save's checks leave out what is empty or the default).
 pub fn config_repos(rows: &[Row], kept: &Value) -> Value {
     let kept = kept.as_array().cloned().unwrap_or_default();
     let entries: Vec<Value> = rows

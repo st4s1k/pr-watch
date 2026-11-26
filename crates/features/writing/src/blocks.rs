@@ -1,7 +1,3 @@
-//! The runs of prose in a Markdown text: a paragraph, a list item, a heading or a table cell, each with the line it
-//! starts on. Front matter, HTML comments, code blocks and block quotes are not prose.
-
-/// What a line that opens something to skip opened: the front matter, a comment, or a fence (as long, or longer).
 enum Open {
     FrontMatter,
     Comment,
@@ -9,7 +5,6 @@ enum Open {
 }
 
 impl Open {
-    /// Whether this line ends what was opened.
     fn closes(&self, stripped: &str) -> bool {
         match self {
             Open::FrontMatter => stripped == "---",
@@ -21,7 +16,6 @@ impl Open {
     }
 }
 
-/// The fence a line opens: three or more backticks or tildes after any spaces.
 fn fence(line: &str) -> Option<Open> {
     let rest = line.trim_start();
     let mark = rest.chars().next().filter(|c| *c == '`' || *c == '~')?;
@@ -29,7 +23,6 @@ fn fence(line: &str) -> Option<Open> {
     (length >= 3).then_some(Open::Fence(mark, length))
 }
 
-/// A list item's marker and the spaces after it: `-`, `*`, `+`, `1.` or `1)`; the line without it.
 fn item(line: &str) -> Option<&str> {
     let rest = line.trim_start();
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
@@ -48,7 +41,6 @@ fn item(line: &str) -> Option<&str> {
         .then(|| after.trim_start())
 }
 
-/// `(line, text)` of each run of prose, with its line breaks.
 pub fn blocks(text: &str) -> Vec<(usize, String)> {
     let lines: Vec<&str> = text.split('\n').collect();
     let front_matter =

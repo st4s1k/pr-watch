@@ -1,8 +1,3 @@
-//! What a press of Settings does, from the page's buttons (POST /api/action) or from prw's words (`<switch>-on`,
-//! `auto-review-hours`): a check interval, the working hours, What's new and a repo's Automatic review switch, and the
-//! switches by their ids. A button comes typed, with its own fields (prw-core's `SettingsButton`). Each answers
-//! `(ok, message)`.
-
 use prw_core::action::{Hours, SettingsButton};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -14,7 +9,6 @@ use crate::switches::Switch;
 use crate::workinghours::WorkingHours;
 use crate::{pattern, Error};
 
-/// 60 -> "1 min", 3600 -> "1 h", 0 -> "manual".
 pub fn interval_text(seconds: i64) -> String {
     match seconds {
         0 => "manual".into(),
@@ -24,15 +18,12 @@ pub fn interval_text(seconds: i64) -> String {
     }
 }
 
-/// One press of Settings, on the page (POST /api/action) or by a prw word: the state folder, and who pressed, for the
-/// settings' history.
 pub struct Press<'a> {
     pub state_dir: &'a StateDir,
     pub by: String,
 }
 
 impl Press<'_> {
-    /// A button that is no switch.
     pub fn button(&self, button: SettingsButton) -> (bool, String) {
         said(match button {
             SettingsButton::Interval { after, seconds } => self.interval(after, seconds),
@@ -41,15 +32,12 @@ impl Press<'_> {
         })
     }
 
-    /// The working hours' picker and switch: a time left out (empty) keeps the saved one, and so does `on` left out.
     fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
         self.need_config()?;
         self.put_hours((from, to), on)
             .map_err(|why| Error::Refused(format!("Not saved: {why}")))
     }
 
-    /// A switch by its word, `<id>-on`, `<id>-off` or `repo-<id>-on|off` on `repo`: None when the word names no
-    /// switch.
     pub fn switch(&self, word: &str, repo: &str) -> Option<(bool, String)> {
         let (rest, repo) = match word.strip_prefix("repo-") {
             Some(rest) => (rest, Some(repo)),
@@ -66,7 +54,6 @@ impl Press<'_> {
         }
     }
 
-    /// A header preset or the panel's duration: `check_interval`, or with `after` the after-hours one.
     fn interval(&self, after: bool, seconds: Option<i64>) -> Result<String, Error> {
         let key = if after {
             "after_hours_interval"
@@ -104,7 +91,6 @@ impl Press<'_> {
         Ok(said)
     }
 
-    /// What's new's "Don't show this after updates" and Settings' switch: `update_show_whats_new`.
     fn whats_new(&self, on: Option<bool>) -> Result<String, Error> {
         let on = on.ok_or("on: true or false")?;
         self.need_config()?;
@@ -121,7 +107,6 @@ impl Press<'_> {
         .into())
     }
 
-    /// Flip a switch everywhere, or (`repo`) a repo's own Automatic review switch. Answers the line to print.
     pub fn flip(&self, switch: &Switch, on: bool, repo: Option<&str>) -> Result<String, Error> {
         let Some(name) = repo else {
             ConfigFile::of(self.state_dir).key(switch.path, json!(on), &self.by)?;
@@ -160,8 +145,6 @@ impl Press<'_> {
         ))
     }
 
-    /// `short` as a name the settings accept (letters, digits, `_`, `-`): a dot becomes a dash and the dashes at the ends
-    /// go, so `.github` is `github` and `docs.site` is `docs-site`.
     fn fitting_name(short: &str) -> String {
         let dashed: String = short
             .chars()
@@ -176,9 +159,6 @@ impl Press<'_> {
         dashed.trim_matches('-').to_string()
     }
 
-    /// Watch `repo` (owner/name) with the defaults: one `{"repo": ...}` entry, every other key left out, except a `name`
-    /// when the repo's short name has a dot (`.github`) that a name cannot hold. A repo already watched (case ignored)
-    /// is said so and nothing is written; a short name another repo holds is refused.
     pub fn add_repo(&self, repo: &str) -> Result<String, Error> {
         self.need_config()?;
         let repo = repo.trim();
@@ -216,7 +196,6 @@ impl Press<'_> {
         Ok(format!("{repo} added"))
     }
 
-    /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
     pub fn hours_said(&self, said: Hours) -> Result<String, Error> {
         match said {
             Hours::On => self.put_hours(("", ""), Some(true)),
@@ -225,8 +204,6 @@ impl Press<'_> {
         }
     }
 
-    /// The working hours as the page's picker says them (`from`, `to`, `on`): an empty time keeps the saved one, a switch
-    /// left out (`None`) keeps the switch. A wrong time saves nothing.
     pub fn put_hours(&self, (from, to): (&str, &str), on: Option<bool>) -> Result<String, Error> {
         let raw = ConfigFile::of(self.state_dir).open()?;
         let saved = WorkingHours::of(&raw);

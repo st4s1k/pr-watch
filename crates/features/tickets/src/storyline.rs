@@ -1,7 +1,3 @@
-//! The state of a ticket's PRs, one line each, in the ticket's folder (`prs-status.txt`) for its session's status
-//! line and the lines under its messages (sessions' `story`). Written at each check for each ticket whose session
-//! runs, from the pictures the check kept, no Claude turn: "#107 check red", "#108 2 findings", "#110 waits on #109",
-//! "#111 checks running", "#112 nothing open", "#113 merged" (a PR the last file listed that is open no more).
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -13,10 +9,6 @@ use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
 
-/// One PR's line: its open things joined by " · ", else "nothing open". `open` maps the open PRs' branches to their
-/// numbers (a PR on another's branch waits on it). `private` is how many findings the PR's private review holds open
-/// (what self-end names): the count of findings is the larger of that and the threads you started, never the sum (a
-/// finding posted as a thread is both).
 fn line(number: &str, picture: &Picture, private: u32, open: &HashMap<String, String>) -> String {
     let found = picture.findings.max(private);
     let waiting = open
@@ -50,13 +42,11 @@ fn line(number: &str, picture: &Picture, private: u32, open: &HashMap<String, St
     )
 }
 
-/// The `prs-status.txt` of one ticket.
 pub struct StoryLine {
     path: PathBuf,
 }
 
 impl StoryLine {
-    /// The numbers the last file listed, in its order.
     fn before(&self) -> Vec<String> {
         std::fs::read_to_string(&self.path)
             .unwrap_or_default()
@@ -65,8 +55,6 @@ impl StoryLine {
             .collect()
     }
 
-    /// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
-    /// open now reads "merged", "closed" (closed without a merge) or "unknown" (no longer known).
     pub(crate) fn write(round: &mut Round) {
         let ctx = Ctx::of(round);
         let (state_dir, conn) = (ctx.state_dir, &*ctx.conn);
@@ -124,7 +112,6 @@ impl StoryLine {
                     }),
             );
             if !lines.is_empty() {
-                // a fix session of the ticket works in its PR's folder: the ticket's own folder may not exist yet
                 let path = &story.path;
                 let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
                 let _ = std::fs::write(path, lines.join("\n") + "\n");

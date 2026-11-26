@@ -1,6 +1,3 @@
-//! Who holds a claim and what that holder does now: the words of a claimed row ("Claimed by ORD-034-orders · idle").
-//! The name comes from the claim; whether the session works comes from the sessions of yours that run and PR Watch's own
-//! records. A tool or a terminal has no session to ask.
 use prw_core::claim::{Claim, Holder};
 use prw_core::claimed;
 use prw_core::session::Kind;
@@ -11,14 +8,12 @@ use prw_sessions::record::Record;
 
 use crate::mysession;
 
-/// What a holder's session does now, and since when (seconds).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Live {
     pub working: bool,
     pub since: i64,
 }
 
-/// A claim of `key`, with the sessions that may hold it: PR Watch's `records`, yours that `running`.
 pub struct Claimer<'a> {
     pub key: &'a str,
     pub claim: &'a Claim,
@@ -27,7 +22,6 @@ pub struct Claimer<'a> {
 }
 
 impl<'a> Claimer<'a> {
-    /// The holder's name. "Start in my session" is the session that opened for the ticket: its newest record's id.
     pub fn name(&self) -> &'a str {
         let (claim, records, key) = (self.claim, self.records, self.key);
         match &claim.holder {
@@ -42,9 +36,6 @@ impl<'a> Claimer<'a> {
         }
     }
 
-    /// What the holder's session does now; none for a tool, a terminal or an own task, for a session with no name (any
-    /// unnamed session would match) and for a session that runs nowhere. A session of yours that runs says busy or
-    /// idle; a record of PR Watch's that has not ended is working only in its state "working", else idle.
     pub fn live(&self) -> Option<Live> {
         if !matches!(self.claim.holder, Holder::Session(_)) {
             return None;
@@ -68,8 +59,6 @@ impl<'a> Claimer<'a> {
             })
     }
 
-    /// The row's words: "Claimed by ORD-034-orders · idle", "· working" or "· not running"; a tool, a terminal or an
-    /// unnamed session only says who.
     pub fn row(&self) -> String {
         let name = self.name();
         match (&self.claim.holder, self.live()) {
@@ -81,7 +70,6 @@ impl<'a> Claimer<'a> {
         }
     }
 
-    /// The row of the claim that holds `key` (its own, or its story's); none when nobody is on it.
     pub fn row_of(conn: &Connection, key: &str) -> Option<String> {
         let claims = claimed::Claims(conn);
         let held = claims.holder(key)?;

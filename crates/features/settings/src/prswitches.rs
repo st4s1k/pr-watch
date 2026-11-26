@@ -1,7 +1,3 @@
-//! `prw switches <repo> <pr> [--json]`: one PR's switches, for a session or a script. Read only. Each switch in plain
-//! words with its name, the PR's own value where there is one (Auto-fix, Auto-push) and the step behind it: "Auto-push on,
-//! but the Push step is off".
-
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
@@ -13,7 +9,6 @@ use crate::file::ConfigFile;
 use crate::workinghours::WorkingHours;
 use crate::Error;
 
-/// One PR's switches.
 pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
@@ -28,7 +23,6 @@ impl<'a> PrSwitches<'a> {
         settings.setting(key)["on"].as_bool().unwrap_or(default)
     }
 
-    /// Why the PR has no switches of yours (one line), or None: open and yours.
     fn refusal(repo: &settings::Repo, pr: &PrKey) -> Option<String> {
         let what = pr.shown();
         let found =
@@ -68,7 +62,6 @@ impl<'a> PrSwitches<'a> {
         fields
     }
 
-    /// `{"repo", "pr", per switch {"on", "held_by", "active", "words", ...}}`, or why there is none.
     pub fn read(&self) -> Result<Value, Error> {
         let (state_dir, pr) = (self.state_dir, self.pr);
         let repo = pr.repo();
@@ -118,7 +111,6 @@ impl<'a> PrSwitches<'a> {
         }))
     }
 
-    /// The lines of `read`, one per switch.
     pub fn lines(shown: &Value) -> String {
         [
             "auto_review",

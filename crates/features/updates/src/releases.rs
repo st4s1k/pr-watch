@@ -1,6 +1,3 @@
-//! The releases on GitHub, read with gh's login (the repo is private): the list, and which of them an update may take.
-//! A release is an update only once its app archive (`*.zip`) and the archive's `.sha256` are attached. A release
-//! GitHub marks as a pre-release is a beta, which an update takes only with Beta updates on.
 use prw_core::github::Github;
 use prw_core::version::Version;
 use serde_json::Value;
@@ -27,13 +24,10 @@ impl Release {
         entry["draft"] != true && entry["prerelease"] != true && entry["tag_name"].is_string()
     }
 
-    /// The address of the release list.
     pub fn list_path(repo: &str) -> String {
         format!("repos/{repo}/releases?per_page=30")
     }
 
-    /// The newest 30 releases of `repo` (drafts and pre-releases too). When they hold no full release (betas piled up),
-    /// GitHub's Latest goes after them: the newest full release, which an update with Beta updates off takes.
     pub fn list(host: &str, repo: &str) -> Result<Vec<Value>, Error> {
         let mut entries = Self::api(host, &Self::list_path(repo))?
             .as_array()
@@ -49,7 +43,6 @@ impl Release {
         Ok(entries)
     }
 
-    /// The releases (`vX.Y.Z`, no draft) with their archive and its `.sha256`, newest first.
     pub fn updates(entries: &[Value]) -> Vec<Release> {
         let mut found: Vec<Release> = entries
             .iter()
@@ -85,8 +78,6 @@ impl Release {
         found
     }
 
-    /// A checkout's marks of its release tags: the published pre-releases, and the published full releases (None: the
-    /// list names no release, so every tag counts).
     pub fn marks(entries: &[Value]) -> (Vec<String>, Option<Vec<String>>) {
         let published = || {
             entries
@@ -103,8 +94,6 @@ impl Release {
         (betas, (!entries.is_empty()).then(|| tags(Self::full)))
     }
 
-    /// True when an update may go to `version`: any with Beta updates on; else not one of `betas`, and when the full
-    /// releases are known, one of them.
     pub fn wanted(version: &str, beta_on: bool, betas: &[String], full: Option<&[String]>) -> bool {
         beta_on
             || (!betas.iter().any(|b| b == version)

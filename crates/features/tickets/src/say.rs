@@ -1,7 +1,3 @@
-//! A ticket card's owner line, the words the page prints under a subtask and on a story's group card: where PR Watch's
-//! work on the ticket is and whose move it is. `owner` is "You:" while it waits for you, else "Nothing for you now:";
-//! `say` goes lowercase-first after it; `tone` is "you", "run", or "" once the delivery is done.
-
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -19,7 +15,6 @@ use crate::ticket::Ticket;
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
 
-/// The owner line of the ticket `key`: its `plan` and its `prs`, the folders of `state_dir`.
 pub struct OwnerLine<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
@@ -28,7 +23,6 @@ pub struct OwnerLine<'a> {
 }
 
 impl OwnerLine<'_> {
-    /// How many acceptance criteria: "1 criterion", "4 criteria".
     fn criteria(number: usize) -> String {
         match number {
             1 => "1 criterion".into(),
@@ -36,7 +30,6 @@ impl OwnerLine<'_> {
         }
     }
 
-    /// When a question is asked: before the plan, before the build, or while it builds.
     fn when(step: Option<&str>) -> &'static str {
         match step {
             None | Some("read" | "plan" | "waits") => "before it plans the build",
@@ -81,7 +74,6 @@ impl OwnerLine<'_> {
         }
     }
 
-    /// The words of a ticket at Moving in Jira, and whether they wait for you: its flag's, or none yet.
     fn moving(conn: &Connection, key: &str) -> (String, bool) {
         let Some(flag) = Moves::line(conn, key, Some(Step::MovingJira)) else {
             return ("moving in Jira.".to_string(), false);
@@ -93,15 +85,12 @@ impl OwnerLine<'_> {
         )
     }
 
-    /// The reason of the own task `key` was handed back as, while it is at Not yours, Moving in Jira or done.
     fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
         matches!(step, Some("not_yours" | "moving_jira" | "done"))
             .then(|| Claims::own_task(conn, key))
             .flatten()
     }
 
-    /// The card's {"say", "owner", "tone"} for `key`: the delivery's end first, then what waits for you (Claude Code's
-    /// dialog, a question), then the step it is on.
     pub fn of(&self, conn: &Connection) -> Value {
         let Self {
             state_dir,

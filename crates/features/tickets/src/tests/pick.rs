@@ -3,10 +3,10 @@ use super::*;
 const WATCHED: [&str; 3] = ["orders", "ops", "billing"];
 
 #[test]
-fn the_tickets_own_words_win_over_the_parents_prs() {
+fn the_parents_prs_win_over_the_tickets_own_words() {
     assert_eq!(
         RepoPick { names: &WATCHED }.repo("Add the void flag to orders", "", &["ops"]),
-        Some("orders")
+        Some("ops")
     );
 }
 
@@ -26,9 +26,14 @@ fn a_name_is_a_whole_word_and_without_one_the_parent_decides() {
         "two repos is no pick"
     );
     assert_eq!(
-        RepoPick { names: &WATCHED }.repo("Orders and billing", "", &["ops"]),
+        RepoPick { names: &WATCHED }.repo("Orders and billing", "", &[]),
         None,
         "its own two names are no pick either"
+    );
+    assert_eq!(
+        RepoPick { names: &WATCHED }.repo("Orders and billing", "", &["ops"]),
+        Some("ops"),
+        "the parent's PR decides before own ambiguous words"
     );
 }
 
@@ -59,7 +64,13 @@ fn the_deployable_line_and_the_components_count_as_the_tickets_own() {
     let own = RepoPick::own_text("Fix it", &[], "Deployable: billing");
     assert_eq!(
         RepoPick { names: &WATCHED }.repo(&own, "", &["ops"]),
-        Some("billing")
+        Some("ops"),
+        "the parent's PRs beat the ticket's own words"
+    );
+    assert_eq!(
+        RepoPick { names: &WATCHED }.repo(&own, "Orders", &[]),
+        Some("billing"),
+        "without PRs the ticket's own words beat the story's words"
     );
 }
 
@@ -89,8 +100,13 @@ fn the_storys_module_line_beats_the_tickets_own_words() {
     assert_eq!(pick.by_line("", &story), Some("orders"));
     assert_eq!(
         pick.repo(&own, "", &["orders"]),
+        Some("orders"),
+        "the parent's PRs beat the own words"
+    );
+    assert_eq!(
+        pick.repo(&own, "Orders", &[]),
         Some("billing"),
-        "without the line the own words win"
+        "without line or PRs the own words beat the story's words"
     );
 }
 
@@ -113,4 +129,148 @@ fn a_module_line_of_an_unwatched_repo_is_no_clue() {
         None,
         "two repos is no pick"
     );
+}
+
+fn adf_doc(text: &str) -> serde_json::Value {
+    serde_json::json!({
+        "type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]
+    })
+}
+
+fn setup_work_env(
+    name: &str,
+    repos: &[&str],
+) -> (
+    std::path::PathBuf,
+    prw_core::statedir::StateDir,
+    prw_core::store::Connection,
+) {
+    let path = std::env::temp_dir().join(format!("prw-pick-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = prw_core::statedir::StateDir::new(path.clone());
+    let repos: Vec<_> = repos
+        .iter()
+        .map(|name| serde_json::json!({"repo": format!("acme/{name}"), "name": name}))
+        .collect();
+    std::fs::write(
+        state_dir.config(),
+        serde_json::json!({"me": "me", "repos": repos}).to_string(),
+    )
+    .unwrap();
+    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    (path, state_dir, conn)
+}
+
+#[test]
+fn a_repo_service_line_decides_even_when_a_subtasks_title_names_another_repo() {
+    assert_eq!(
+        RepoPick::module_line("Why\nRepo / Service: acme-accounts"),
+        " acme-accounts"
+    );
+    assert_eq!(RepoPick::module_line("repo/service: accounts"), " accounts");
+
+    let (path, state_dir, mut conn) = setup_work_env("service-line", &["accounts", "platform"]);
+    let story = serde_json::json!({
+        "key": "PRJ-5794",
+        "title": "Platform team org",
+        "components": [],
+        "descriptionDoc": adf_doc("Why\nRepo / Service: acme-accounts"),
+    });
+    let subtask = serde_json::json!({
+        "key": "PRJ-5964",
+        "title": "Platform team org",
+        "components": [],
+        "parent": {"key": "PRJ-5794"},
+        "descriptionDoc": serde_json::Value::Null,
+    });
+    crate::read::Read::keep(
+        &mut conn,
+        &serde_json::json!({"rows": [subtask.clone(), story]}),
+    );
+    assert_eq!(
+        crate::work::Work::pick_repo(&state_dir, &conn, &subtask),
+        "accounts"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
+    let pick = RepoPick {
+        names: &["accounts", "platform"],
+    };
+    assert_eq!(
+        pick.repo(
+            "[BE] Add integration tests for Platform team token claims",
+            "",
+            &["accounts"]
+        ),
+        Some("accounts")
+    );
+    assert_eq!(
+        pick.repo(
+            "[BE] Add integration tests for Platform team token claims",
+            "",
+            &["accounts", "platform"]
+        ),
+        None
+    );
+    assert_eq!(
+        pick.repo(
+            "[BE] Add integration tests for Platform team token claims",
+            "",
+            &[]
+        ),
+        Some("platform")
+    );
+
+    let (path, state_dir, mut conn) = setup_work_env("merged-noncode", &["accounts", "platform"]);
+    let story = serde_json::json!({
+        "key": "PRJ-5794",
+        "title": "Story",
+        "components": [],
+        "descriptionDoc": serde_json::Value::Null,
+    });
+    let sibling = serde_json::json!({
+        "key": "PRJ-5965",
+        "title": "Sibling",
+        "components": [],
+        "parent": {"key": "PRJ-5794"},
+        "descriptionDoc": serde_json::Value::Null,
+    });
+    let subtask = serde_json::json!({
+        "key": "PRJ-5966",
+        "title": "[BE] Add integration tests for Platform team token claims",
+        "components": [],
+        "parent": {"key": "PRJ-5794"},
+        "descriptionDoc": serde_json::Value::Null,
+    });
+    crate::read::Read::keep(
+        &mut conn,
+        &serde_json::json!({"rows": [subtask.clone(), sibling, story]}),
+    );
+    let merged_pic = prw_pr::picture::Picture {
+        mine: true,
+        ticket: "PRJ-5965".into(),
+        merged: true,
+        ..prw_pr::picture::Picture::default()
+    };
+    prw_core::keep::Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "accounts#192",
+            1_000_000,
+            &serde_json::to_string(&merged_pic).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(
+        crate::work::Work::pick_repo(&state_dir, &conn, &subtask),
+        "platform",
+        "a merged PR that changed no code is skipped so title words decide"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

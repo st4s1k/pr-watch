@@ -47,7 +47,15 @@ impl<'a> RepoPick<'a> {
     }
 
     pub fn module_line(description: &str) -> String {
-        Self::after_label(description, &["repo / module:", "repo/module:"])
+        Self::after_label(
+            description,
+            &[
+                "repo / module:",
+                "repo/module:",
+                "repo / service:",
+                "repo/service:",
+            ],
+        )
     }
 
     pub fn by_line(&self, own: &str, story: &str) -> Option<&'a str> {
@@ -65,7 +73,7 @@ impl<'a> RepoPick<'a> {
             .copied()
             .filter(|name| parent.contains(name))
             .collect();
-        let clues = [self.named(own), from_parent, self.named(story)];
+        let clues = [from_parent, self.named(own), self.named(story)];
         match clues.iter().find(|found| !found.is_empty()) {
             Some(found) if found.len() == 1 => Some(found[0]),
             _ => None,

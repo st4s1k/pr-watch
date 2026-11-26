@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket sessions read Repo / Service lines and prefer sibling PR repos over title words
+
+- **Fixed** A ticket's repo is read from a `Repo / Service:` line as well as `Repo / Module:`.
+- **Fixed** Without a repo line, the repo of its story's and siblings' PRs beats words in the ticket's title.
+
 ### The window updates PR reviews within a second of a pass state change and logs draw lag
 
 - **Fixed** The window refreshes when the store changes instead of waiting up to ten seconds. Each pass state draws its lag, with warnings over two seconds.

@@ -1,5 +1,4 @@
 use crate::account::Account;
-use crate::github::Github;
 use crate::settings::Repo;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -9,9 +8,8 @@ pub enum Wrong {
 }
 
 impl Wrong {
-    pub fn check(repo: &Repo) -> Result<(), Wrong> {
-        let github = Github::find().map_err(|why| Wrong::Unknown(why.to_string()))?;
-        let login = github
+    pub fn check(account: &dyn Account, repo: &Repo) -> Result<(), Wrong> {
+        let login = account
             .login(&repo.host)
             .map_err(|unread| Wrong::Unknown(unread.why))?;
         if !login.is_empty() && login.eq_ignore_ascii_case(&repo.me) {

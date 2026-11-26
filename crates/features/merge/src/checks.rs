@@ -21,12 +21,19 @@ use prw_sessions::owner::Owner;
 
 use crate::Error;
 
-const FAILED_ON_MAIN: &str =
-    "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
+pub struct Checks<'a> {
+    reads: &'a dyn PrReads,
+    writes: &'a dyn PrWrites,
+}
 
-pub struct Checks;
+impl<'a> Checks<'a> {
+    pub fn of(github: &'a Github) -> Checks<'a> {
+        Checks {
+            reads: github,
+            writes: github,
+        }
+    }
 
-impl Checks {
     fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
         key.parse::<PrKey>()
             .ok()
@@ -41,7 +48,7 @@ impl Checks {
             && picture.checks.failing > 0
     }
 
-    pub(crate) fn main(round: &mut Round) {
+    pub(crate) fn main(&self, round: &mut Round) {
         let (state_dir, conn) = (round.state_dir, &mut *round.conn);
         let mut seen: Vec<String> = Vec::new();
         for picture in Pictures::found(round.found)
@@ -59,7 +66,7 @@ impl Checks {
             let blocked = if picture.base == prw_pr::mainred::BRANCH {
                 prw_pr::mainred::Main::of(&repo.name).red(conn)
             } else {
-                Self::base_red(&repo, &picture.base, &name)
+                self.base_red(&repo, &picture.base, &name)
             };
             let kept = match blocked {
                 None => continue,
@@ -72,12 +79,9 @@ impl Checks {
         }
     }
 
-    fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
-        let path = format!("repos/{}/commits/{base}/check-runs?per_page=100", repo.repo);
-        match Github::find()
-            .and_then(|github| github.read(repo, &["api", &path, "--jq", FAILED_ON_MAIN]))
-        {
-            Ok(out) => Some(out.trim().parse::<u64>().unwrap_or(0) > 0),
+    fn base_red(&self, repo: &Repo, base: &str, name: &str) -> Option<bool> {
+        match self.reads.failed_checks(repo, base) {
+            Ok(failed) => Some(failed > 0),
             Err(why) => {
                 log::action(&format!("{name}: its checks were not read: {why}"));
                 None
@@ -85,7 +89,7 @@ impl Checks {
         }
     }
 
-    pub fn rerun(ctx: &mut Ctx) -> Result<(), Failure> {
+    pub fn rerun(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let picture = ctx.picture(&key)?;
             let Some(repo) = Self::repo_of(ctx.state_dir, &key)
@@ -93,12 +97,8 @@ impl Checks {
             else {
                 continue;
             };
-            let listed = Github::find().and_then(|github| {
-                let runs = github.failed_runs(&repo, &picture.head)?;
-                Ok((github, runs))
-            });
-            let (github, runs) = match listed {
-                Ok(found) => found,
+            let runs = match self.reads.failed_runs(&repo, &picture.head) {
+                Ok(runs) => runs,
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));
                     continue;
@@ -106,7 +106,7 @@ impl Checks {
             };
             let mut refused: Vec<(String, String)> = Vec::new();
             for id in &runs {
-                match github.rerun_failed(&repo, id).landed() {
+                match self.writes.rerun_failed(&repo, id).landed() {
                     Ok(_) => log::action(&format!("{key}: run {id} runs again")),
                     Err(why) => {
                         log::action(&format!("{key}: run {id} was not run again: {why}"));
@@ -138,6 +138,13 @@ impl Checks {
     }
 
     pub fn press(ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
+        match Github::find() {
+            Ok(github) => Checks::of(&github).rerun_one(ctx, pr, check),
+            Err(why) => (false, format!("{}: {check} not re-run: {why}", pr.shown())),
+        }
+    }
+
+    fn rerun_one(&self, ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
         let picture = match ctx.picture(&key) {
             Ok(picture) if picture.mine && Self::red(&picture) => picture,
@@ -170,7 +177,7 @@ impl Checks {
         let Some(repo) = Self::repo_of(ctx.state_dir, &key) else {
             return (false, format!("{toast}: which repo?"));
         };
-        match Github::find().and_then(|github| github.rerun_failed(&repo, run).landed()) {
+        match self.writes.rerun_failed(&repo, run).landed() {
             Ok(_) => {
                 log::action(&format!("{key}: run {run} of {check} runs again, by you"));
                 let tried = Rerun {
@@ -300,3 +307,7 @@ impl CheckSession<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/checks.rs"]
+mod tests;

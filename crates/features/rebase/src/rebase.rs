@@ -4,6 +4,7 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
@@ -231,7 +232,14 @@ impl Rebase<'_> {
             let why = "the base moved while the conflict was solved; the next check rebases again";
             return Self::parked(ctx, key, job, "base moved", why);
         }
-        if !(prw_errors::Login { state_dir, repo }).confirmed() {
+        if !Github::find().is_ok_and(|github| {
+            let login = prw_errors::Login {
+                state_dir,
+                repo,
+                account: &github,
+            };
+            login.confirmed()
+        }) {
             return Ok(Ran::Waits(
                 "gh does not post as you: nothing is pushed".into(),
             ));

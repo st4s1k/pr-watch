@@ -28,7 +28,7 @@ pub use account::Unread;
 pub use edit::Edit;
 pub use mergemethod::MergeMethod;
 pub use pr::outdated;
-pub use reviews::{Facts, Inline, ReviewEvent, Standing};
+pub use reviews::{Facts, Inline, MergedReview, ReviewEvent, Standing};
 pub use state::PrState;
 pub use threads::Thread;
 pub use wrote::{Why, Wrote};
@@ -42,6 +42,8 @@ const LOOK: Duration = Duration::from_secs(15);
 
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
+const FAILED: &str =
+    "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
 pub struct Github {
     gh: Gh,
@@ -383,6 +385,37 @@ impl PrReads for Github {
             ],
         )?;
         Ok(out.split_whitespace().map(String::from).collect())
+    }
+
+    fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {
+        let query = format!("query={}", reviews::MERGED);
+        let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
+        let out = self.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
+        let found: Value = serde_json::from_str(&out).unwrap_or_default();
+        let login = |node: &Value| node["author"]["login"].as_str().map(String::from);
+        Ok(found["data"]["search"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|pr| MergedReview {
+                author: login(pr).unwrap_or_default(),
+                reviewers: pr["reviews"]["nodes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(login)
+                    .collect(),
+            })
+            .collect())
+    }
+
+    fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, Error> {
+        let path = format!(
+            "repos/{}/commits/{commit}/check-runs?per_page=100",
+            repo.repo
+        );
+        let out = self.read(repo, &["api", &path, "--jq", FAILED])?;
+        Ok(out.trim().parse().unwrap_or(0))
     }
 }
 

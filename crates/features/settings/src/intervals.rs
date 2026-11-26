@@ -1,7 +1,3 @@
-//! The presets of an interval field, by its kind (`table::Kind::Time`): the names Settings lists and their hover words.
-//! config.json keeps seconds. Both Settings screens read them from here, so the lists never differ.
-
-/// (seconds, name in the list, hover words)
 pub type Preset = (i64, &'static str, &'static str);
 
 const CHECK: &[Preset] = &[
@@ -49,11 +45,9 @@ const MERGED: &[Preset] = &[
     (604800, "1 week", "For a week"),
 ];
 
-/// The interval fields' lists.
 pub struct Intervals;
 
 impl Intervals {
-    /// The presets of `kind` (`check`, `after`, `wait`, `update`; any other is the merged list).
     pub fn presets(kind: &str) -> &'static [Preset] {
         match kind {
             "check" => CHECK,

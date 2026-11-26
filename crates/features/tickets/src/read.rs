@@ -1,6 +1,3 @@
-//! Your Jira tickets, read at each check and kept whole in `pr-watch.db` (`tickets-read`): every issue assigned to you,
-//! done or not, in Jira's rank, then the subtasks of your open tickets whoever's. Each issue is one row of facts; the
-//! tab's words are view.rs's.
 use prw_core::jira::{Fail, Jira};
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
@@ -27,7 +24,6 @@ pub const DONE: &str = "done";
 pub const TODO: &str = "new";
 pub const PROGRESS: &str = "indeterminate";
 
-/// The fields this site names Sprint and story points.
 pub struct Ids {
     sprint: Option<String>,
     points: Vec<String>,
@@ -51,8 +47,6 @@ impl Ids {
         }
     }
 
-    /// Every issue of `jql`, page by page, cut at PAGES pages. A page with no list of issues is a failed read, never "no
-    /// issues".
     fn issues(&self, jira: &Jira, jql: &str) -> Result<Vec<Value>, Fail> {
         let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
         fields.extend(self.sprint.clone());
@@ -77,7 +71,6 @@ impl Ids {
         Ok(found)
     }
 
-    /// The id of the field this site names Sprint.
     pub(crate) fn sprint_field(jira: &Jira) -> Option<String> {
         Self::of(jira).sprint
     }
@@ -95,7 +88,6 @@ fn shaped(sprint: &Value, state: &str) -> Value {
         "start": sprint["startDate"], "end": end})
 }
 
-/// The sprint a ticket counts in: an active one (ends first), else the next future one.
 pub(crate) fn sprint(values: &[Value]) -> Option<Value> {
     for (state, by) in [("active", "endDate"), ("future", "startDate")] {
         let mut found: Vec<&Value> = values.iter().filter(|one| one["state"] == state).collect();
@@ -107,7 +99,6 @@ pub(crate) fn sprint(values: &[Value]) -> Option<Value> {
     None
 }
 
-/// The last closed sprint a ticket was in: where its Done shows.
 fn past(values: &[Value]) -> Option<Value> {
     values
         .iter()
@@ -116,10 +107,8 @@ fn past(values: &[Value]) -> Option<Value> {
         .max_by_key(|one| one["end"].as_str().unwrap_or("").to_string())
 }
 
-/// The side of a link the other ticket is on, and Jira's words there, for each kind that says this one needs it first.
 const NEEDS_FIRST: [(&str, &str); 2] = [("inward", "is blocked by"), ("outward", "depends on")];
 
-/// The keys of the tickets not Done that the links say this one needs first ("is blocked by" and "depends on").
 fn blocked_by(fields: &Value) -> Vec<&str> {
     fields["issuelinks"]
         .as_array()
@@ -170,14 +159,9 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
     })
 }
 
-/// The kept read of your Jira tickets: fetched from Jira, kept and read back.
 pub struct Read;
 
 impl Read {
-    /// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
-    /// `testing`: the statuses of testing (`Testing::read`): a ticket of yours in one stays yours whoever has it now.
-    /// `kept`: the kept read: an answer with no ticket after one that has some is a failed read, so one empty answer
-    /// never replaces your tickets (2026-11-12: a check read 0 tickets between two that read 139, with no failure).
     pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &Testing) -> Result<Value, Fail> {
         let me = jira.get("/rest/api/3/myself")?;
         let me_id = me["accountId"].as_str().unwrap_or("");
@@ -189,7 +173,7 @@ impl Read {
             .map(|issue| {
                 let mut one = row(site, issue, &ids, me_id);
                 let tested = testing.iter().any(|name| one["status"] == name.as_str());
-                one["mine"] = json!(one["mine"] == true || tested); // the search found it: you had it
+                one["mine"] = json!(one["mine"] == true || tested);
                 one
             })
             .collect();
@@ -224,7 +208,6 @@ impl Read {
         )
     }
 
-    /// The kept read, `{}` before the first.
     pub fn kept(conn: &Connection) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
@@ -239,7 +222,6 @@ impl Read {
     }
 }
 
-/// Every row of the read, yours then the family's.
 pub fn all(read: &Value) -> Vec<&Value> {
     prw_core::claimed::rows(read).collect()
 }

@@ -1,14 +1,3 @@
-//! Which limit holds a pass of PR Watch's own, and until when. The limits are Settings' `usage` block: PR Watch's share
-//! of the week (`week`, a budget spread over the week as `limits::budget_at` draws it) and of the 5-hour window
-//! (`window`, a plain cap), and the two stops (`stop_week`, `stop_window`) at which your whole plan, every session of
-//! yours too, is too full for PR Watch to start more. The first that holds wins, in this order: week stop, 5 h stop, week
-//! budget (not in the week's last 12 hours), 5 h window.
-//!
-//! A pass starts when its use so far, what the passes that run are still expected to cost, and one average pass of its
-//! kind (the last 7 days') stay under the limit. With the resume row on, the week budget works the other way: the
-//! passes stop at the line and go on once PR Watch's use is under the line less the gap; no pass cost is counted.
-//! Needs the read on, a reading, and the units a % costs learned; until then nothing is held.
-
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -22,7 +11,6 @@ use crate::share::{self, KindRow, Pass, Passes, Span};
 use crate::store::Note;
 use crate::words::UsageWords;
 
-/// The week's end, where the shares stop holding (the stops hold).
 const LAST_HOURS: i64 = 12 * 3600;
 const WAITS: &str = "usage-waits";
 const WEEK_HELD: Note = Note {
@@ -34,7 +22,6 @@ const TOLD_DAY: Note = Note {
     key: "day",
 };
 
-/// What holds a pass: the limit's name and when the pass may start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub limit: &'static str,
@@ -42,15 +29,11 @@ pub struct Held {
 }
 
 impl Held {
-    /// The one-sentence reason a pass of this kind is held now, as a start refuses: "PR Watch waits for its week
-    /// budget until about Tue 23:30".
     pub fn refusal(&self, now: i64) -> String {
         UsageWords::waits_told(self, now)
     }
 }
 
-/// One period of the plan, in % of it: the plan's own use, PR Watch's, what the running passes still cost, one more
-/// pass; its reset (None for an idle window) and start.
 struct Period {
     plan: f64,
     use_: f64,
@@ -62,7 +45,6 @@ struct Period {
 
 type Rows = [(String, KindRow)];
 
-/// Units of one average pass among `rows`; 0 when no pass ran.
 fn mean<'a>(rows: impl Iterator<Item = &'a (String, KindRow)>) -> f64 {
     let (passes, units) = rows.fold((0, 0.0), |(passes, units), (_, row)| {
         (passes + row.passes, units + row.units)
@@ -74,12 +56,10 @@ fn mean<'a>(rows: impl Iterator<Item = &'a (String, KindRow)>) -> f64 {
     }
 }
 
-/// Units of one average pass of any kind in the last 7 days; 0 when none ran.
 pub fn average_all(rows: &Rows) -> f64 {
     mean(rows.iter())
 }
 
-/// Units of one average pass of `kind` in the last 7 days; a kind with no pass takes the average of every kind.
 pub fn average(rows: &Rows, kind: &str) -> f64 {
     let key = share::kind_key(kind);
     if rows.iter().any(|(name, _)| name == key) {
@@ -89,8 +69,6 @@ pub fn average(rows: &Rows, kind: &str) -> f64 {
     }
 }
 
-/// What the passes that run now are still expected to cost, in units: each one's kind's average less its units so far,
-/// never under 0.
 pub fn owed_units(passes: &Passes, rows: &Rows) -> f64 {
     passes
         .open()
@@ -99,14 +77,12 @@ pub fn owed_units(passes: &Passes, rows: &Rows) -> f64 {
 }
 
 impl Period {
-    /// The hold of a stop at `stop` % of the plan, until this period resets.
     fn stop_hold(&self, stop: Option<f64>, name: &'static str) -> Option<Held> {
         let (stop, until) = (stop?, self.reset?);
         (self.plan + self.running + self.one >= stop).then_some(Held { limit: name, until })
     }
 }
 
-/// True in the week's last 12 hours, where the shares stop holding.
 fn last_hours(week: Option<&Period>, now: i64) -> bool {
     week.and_then(|week| week.reset)
         .is_some_and(|reset| reset - now <= LAST_HOURS)
@@ -143,7 +119,6 @@ impl Held {
         Ok(Some(made))
     }
 
-    /// The week budget's hold, as the resume row picks.
     fn budget_hold(
         conn: &mut Connection,
         limits: &Limits,
@@ -228,7 +203,6 @@ impl Held {
         Ok(window.as_ref().and_then(capped))
     }
 
-    /// The limit that holds a pass of `kind` now, or None. Keeps the answer for the tab, and tells the person once a day.
     pub fn check(
         conn: &mut Connection,
         state_dir: &StateDir,
@@ -255,7 +229,6 @@ impl Held {
         Ok(answer)
     }
 
-    /// One notification a day: PR Watch waits, for which limit and until about when.
     fn tell(&self, conn: &mut Connection, state_dir: &StateDir, now: i64) -> Result<(), Failure> {
         let day = clock::day(now);
         if TOLD_DAY.get(conn)? == json!(day) {
@@ -268,12 +241,10 @@ impl Held {
         Ok(())
     }
 
-    /// True while the week budget holds a pass back (the resume row keeps it until the use is under the resume line).
     pub fn week(conn: &Connection) -> Result<bool, Failure> {
         Ok(WEEK_HELD.get(conn)? == json!(true))
     }
 
-    /// "Waits: week budget · goes on about Tue 23:30" while a limit holds a pass (the soonest to go on), else "".
     pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
         let mut soonest: Option<(String, i64)> = None;
         for (_, text) in prw_core::keep::Keep::on(conn).notes(WAITS)? {

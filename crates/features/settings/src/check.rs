@@ -1,5 +1,3 @@
-//! Save's check of every field of config.json: each field by its rule (`fields`), the lists' rows by theirs (`rows`),
-//! and a field left out, null or empty takes its default. A wrong value is an error; the cleaned config holds the rest.
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
@@ -10,7 +8,6 @@ use crate::rows::{self, Rows};
 use crate::workinghours::WorkingHours;
 use crate::{github, pattern};
 
-/// `{field: what it says under it}`.
 pub type Errors = Map<String, Value>;
 
 pub(crate) struct Form {
@@ -29,7 +26,6 @@ impl Form {
         problem.is_none()
     }
 
-    /// A text key, trimmed; empty is its default. Kept in the clean config.
     pub(crate) fn text(&mut self, key: &str) -> String {
         let text = self.raw[key]
             .as_str()
@@ -43,8 +39,6 @@ impl Form {
         text
     }
 
-    /// A whole number checked by its rule; empty is its default. `at` is the dotted field, `source` and `defaults` the
-    /// object it is in.
     pub(crate) fn number(&mut self, at: &str, source: &Value, defaults: &Value) -> Value {
         let value = Defaults::given(at.rsplit('.').next().unwrap_or(at), source, defaults);
         if self.check(at, &value) {
@@ -70,7 +64,6 @@ impl Form {
         }
     }
 
-    /// Automatic review's settings as Save keeps them.
     pub(crate) fn review(&mut self) -> Value {
         let own = if self.raw["auto_review"].is_object() {
             self.raw["auto_review"].clone()
@@ -162,7 +155,6 @@ impl Form {
             .insert("working_hours".into(), Value::Object(working));
     }
 
-    /// Each feature's block: each key given or its default; a key its block no longer names is dropped.
     pub(crate) fn blocks(&mut self) {
         for (name, defaults) in Defaults::blocks() {
             let told = if self.raw[name].is_object() {
@@ -292,7 +284,6 @@ fn reference_problem(refs: &[String]) -> Option<String> {
     (!twice.is_empty()).then(|| format!("listed twice: {}", twice.join(", ")))
 }
 
-/// (errors, cleaned config) of a form as Settings sends it. `remote` false asks GitHub nothing: the shape only.
 pub fn validate(raw: &Value, remote: bool) -> (Errors, Value) {
     if remote {
         let (asked, clean) = asked(raw);
@@ -302,8 +293,6 @@ pub fn validate(raw: &Value, remote: bool) -> (Errors, Value) {
     }
 }
 
-/// (what refuses and what is only noted, cleaned config) of a form: its shape, then GitHub's word on a form with no
-/// error of its own.
 pub fn asked(raw: &Value) -> (github::Asked, Value) {
     let (errors, clean) = shape(raw);
     let asked = if errors.is_empty() {
@@ -317,7 +306,6 @@ pub fn asked(raw: &Value) -> (github::Asked, Value) {
     (asked, clean)
 }
 
-/// (errors, cleaned config) of a form by its shape alone: GitHub is asked nothing.
 fn shape(raw: &Value) -> (Errors, Value) {
     let raw = ConfigFile::moved(raw);
     let clean = raw

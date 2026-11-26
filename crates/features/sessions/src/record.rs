@@ -1,6 +1,3 @@
-//! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
-//! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
-//! session, and a message finds its session by the PR here, never by a name.
 use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
@@ -21,41 +18,28 @@ use crate::Session;
 pub struct Record {
     pub id: String,
     pub kind: Kind,
-    /// The ticket's own key; a subtask's too. Empty when the job has none.
     pub key: String,
-    /// `<repo>#<number>`; empty when the job has no PR yet.
     pub pr: String,
     pub job: String,
     pub host: String,
-    /// Claude Code's own session id, for `claude --resume`.
     pub claude: String,
     pub since: i64,
     pub state: String,
-    /// The folder it works in; empty: a folder of its own under the state folder.
     pub folder: String,
-    /// When its current host began: `since` for the first, the resume's time for a later one.
     pub began: i64,
-    /// The latest event of its hooks (`stop`, `approval`, `idle`, `end`, `tool`) and when it came.
     pub event: String,
     pub event_at: i64,
-    /// What it says it is doing (the Stop hook) and its newest tool call's description with its time.
     pub now: String,
     pub tool: String,
     pub tool_at: i64,
-    /// True after a SessionEnd with no done started it again; a stop clears it.
     pub restarted: bool,
-    /// The line it keeps about itself (`prw now`): what it does, what it waits for and on whom, and when it said so.
     pub line: Line,
-    /// The first prompt of its current start, until a hook word says it was heard; empty after.
     pub first: String,
 }
 
-/// What a session that stopped is told when it has no first prompt of its own to hear again.
 pub const GO_ON: &str = "Go on where you stopped.";
 
 impl Record {
-    /// What a restarted session hears when nothing else is said: its first prompt while it never heard one, else
-    /// `otherwise`. The one place that choice is made.
     pub fn first_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
         if self.first.is_empty() {
             otherwise
@@ -64,13 +48,10 @@ impl Record {
         }
     }
 
-    /// What an ended session hears when it goes on: its first prompt while it never heard one, else `GO_ON`.
     pub fn go_on_words(&self) -> &str {
         self.first_or(GO_ON)
     }
 
-    /// The session's repo: its PR's, else the one a part's key names (`<KEY>@<repo>`), else the one its ticket folder
-    /// is made for (`.../tickets/<repo>-<KEY>`). Empty when none says.
     pub fn repo(&self) -> &str {
         if let Some(repo) = PrKey::repo_of(&self.pr) {
             return repo;
@@ -81,15 +62,10 @@ impl Record {
         }
     }
 
-    /// True for a session that hears its PR's findings, comments and failing checks. A conflict session and a
-    /// failing-check session have one job each and hear none of them.
     pub fn hears(&self) -> bool {
         !matches!(self.kind, Kind::Conflict | Kind::Check)
     }
 
-    /// True when the session has lasted past its time at `now`. A review session stays open `stay_open_minutes` after
-    /// its pass instead of the Idle table's time, and not while its terminal is open (`attached`) or its pass is
-    /// paused: that one waits for Resume, however long.
     pub(crate) fn lasted(
         &self,
         conn: &Connection,
@@ -107,15 +83,10 @@ impl Record {
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 
-    /// Whether Claude Code kept this session's conversation in the project of `folder`, the one it runs in (a session
-    /// with no folder of its own runs in `<state>/jobs/<id>`), where `claude --resume` looks. A start held at a
-    /// prompt (the folder's trust) writes none, and `claude --resume` dies on it.
     pub fn has_conversation(&self, folder: &Path) -> bool {
         !self.claude.is_empty() && prw_usage::units::log_in_project(folder, &self.claude).is_some()
     }
 
-    /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
-    /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
     pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), Error> {
         if !self.folder.is_empty() {
             let fetched = Git::find().and_then(|git| {
@@ -132,7 +103,6 @@ impl Record {
         Launcher::of(state_dir).resume_with(&self.id, text)
     }
 
-    /// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.
     fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
         std::path::Path::new(folder)
             .file_name()
@@ -170,8 +140,6 @@ impl Record {
         })
     }
 
-    /// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
-    /// the PR's ended session of the kind is taken up again; without, the job gets a new session.
     pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
         Self::place(conn, wanted, resumes.then_some(Ended::OfCard))
     }
@@ -258,7 +226,6 @@ impl Record {
         Ok(Claim::Placed(id))
     }
 
-    /// Moves the record to `state`.
     pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -268,7 +235,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// The sessions that have not ended, oldest first.
     pub fn live(conn: &Connection) -> Result<Vec<Record>, Error> {
         let mut query = conn.prepare(&format!(
             "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
@@ -287,7 +253,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// The plan or build session PR Watch started for the ticket, and whether it still lives: the newest one, live or ended.
     pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!(
@@ -300,7 +265,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// The story's session: the live plan or build session of the ticket, none for a ticket with no key or none running.
     pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
         if ticket.is_empty() {
             return Ok(None);
@@ -322,7 +286,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// The session `id`.
     pub fn get(conn: &Connection, id: &str) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
@@ -333,7 +296,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// Every session prw has started, live or ended, newest first.
     pub fn all(conn: &Connection) -> Result<Vec<Record>, Error> {
         let mut query = conn.prepare(&format!(
             "SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"
@@ -342,8 +304,6 @@ impl Record {
         rows.collect::<Result<_, _>>().map_err(Error::Db)
     }
 
-    /// Keeps `change` on the session `id`, as of `at`; never on an ended session, so a late word of a closed session
-    /// changes nothing.
     pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -365,7 +325,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// True when the session's owner reported its done in this run of it (a done before its last resume is not this run's).
     pub fn done_since(&self, conn: &Connection) -> Result<bool, Error> {
         conn.query_row(
             "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
@@ -377,8 +336,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// The record's kind (and job) and folder changed, for a session that goes on as another kind or in another folder:
-    /// the ticket's repo moved. `restarted` is cleared so its end starts it again.
     pub fn retarget(
         conn: &mut Connection,
         id: &str,
@@ -393,9 +350,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// The session goes by another name (its ticket's repo moved): the record's id, and with it the reader of each step it
-    /// reported (`states.by`, `moves.by`) and the chats and asks that name it, in one write. The host keeps its old name
-    /// until the session starts again (`restart`), so the old host can still be closed. A name already kept refuses.
     pub fn rename(conn: &mut Connection, id: &str, new: &str) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         let taken: bool = tx.query_row(
@@ -428,7 +382,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
     pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -438,7 +391,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// Whether the session's one start again is spent: set when it is started again, cleared when it is resumed on your word.
     pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -448,7 +400,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// The first prompt of the session's current start, kept until a hook word says it was heard.
     pub fn set_first(conn: &mut Connection, id: &str, text: &str) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -458,7 +409,6 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// A session taken up again: a new host begins now.
     pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -481,7 +431,6 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    /// Keeps `line` as the session's own line (an empty one clears it).
     pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
@@ -492,7 +441,6 @@ impl Record {
     }
 }
 
-/// What a session says about itself: `waits` and `on` come together or not at all.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
     pub doing: String,
@@ -502,10 +450,7 @@ pub struct Line {
 }
 
 impl Line {
-    /// Whether the line says the session waits for a person (or a run of its own). A wait on PR Watch is no wait: PR
-    /// Watch moves on the session's result, so the session reports it and ends its turn.
     pub fn for_a_person(&self) -> bool {
-        // whole words only: "the approver" is a person, "the app" is PR Watch
         let words: Vec<String> = self
             .on
             .to_lowercase()
@@ -526,24 +471,17 @@ enum Ended<'a> {
     Own(&'a str),
 }
 
-/// What a claim got.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Claim {
-    /// The record is made, under this id.
     Placed(String),
-    /// An ended session of this PR (or ticket) and kind is taken up again, under its id: `claude --resume`. Only when the
-    /// claim says `resumes` (the kind's table does).
     Resumed(String),
-    /// This live session already holds the PR (or the ticket, when the job has no PR).
     Has(String),
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt";
 
-/// The sessions that hold what `?1` (the PR) and `?2` (the ticket) name: the PR's, else a ticket's with no PR.
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 
-/// What an event of a hook changes. A `None` leaves the field as it is.
 #[derive(Default)]
 pub struct Change<'a> {
     pub state: Option<Session>,
@@ -551,7 +489,6 @@ pub struct Change<'a> {
     pub now: Option<&'a str>,
     pub tool: Option<&'a str>,
     pub restarted: Option<bool>,
-    /// A hook word that says the session heard its first prompt.
     pub heard: bool,
 }
 

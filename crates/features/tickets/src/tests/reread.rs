@@ -10,9 +10,6 @@ use crate::step::Step;
 const BEGAN: i64 = 1_000_000;
 const KEY: &str = "PRJ-1";
 
-/// A ticket in the step `state` since `BEGAN`, with the session `session` of the kind its owner is: `live` or ended,
-/// none when it is `None`. `run` at `BEGAN + minutes`: the lines it gave, and the step and the why of the last move
-/// after it (a second `run` follows when `twice`).
 fn read_after(
     name: &str,
     state: Step,

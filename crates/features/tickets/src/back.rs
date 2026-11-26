@@ -1,7 +1,3 @@
-//! A teammate's comment on a ticket with work in a PR brings its session back: the comment is told to the live session,
-//! or the ended one goes on with it (`claude --resume`, the same conversation). Every check reads the comments of the
-//! tickets building, testing, in a PR or finishing; the first read only marks what is there. Your own comments (the
-//! status comment) never count. A comment not told because the session did not take it is told at the next check.
 use prw_core::jira::{adf, Jira};
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -12,7 +8,6 @@ use crate::read;
 use crate::ticket::Ticket;
 
 const NOTE: &str = "ticket-comment-seen";
-/// The steps a teammate's comment is told in.
 const STEPS: [&str; 4] = ["build", "test", "pr", "finishing"];
 
 fn id_of(comment: &Value) -> u64 {
@@ -32,7 +27,6 @@ fn line(comment: &Value) -> String {
     )
 }
 
-/// What the session is told of `comments`, oldest first.
 fn told(key: &str, comments: &[&Value]) -> String {
     let lines: Vec<String> = comments.iter().map(|one| line(one)).collect();
     format!(
@@ -42,7 +36,6 @@ fn told(key: &str, comments: &[&Value]) -> String {
     )
 }
 
-/// The check's turn: a teammate's comments on the tickets with work in a PR, told to their sessions.
 pub struct Back<'a> {
     pub state_dir: &'a StateDir,
     pub jira: &'a Jira,
@@ -50,7 +43,6 @@ pub struct Back<'a> {
 }
 
 impl Back<'_> {
-    /// The check's turn: one line for each comment told or not told.
     pub fn follow(&self, conn: &mut Connection) -> Vec<String> {
         let Self {
             state_dir,

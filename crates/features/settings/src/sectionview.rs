@@ -1,10 +1,3 @@
-//! The settings the window draws (`GET /api/settings/fields`): for each section of the table its settings, each part with
-//! the value Settings shows, its default and the choices of a list. A switch, text, number, interval, clock or pick is
-//! saved one key at a time (`Apply::set`), as is a Jira status, a pick of the statuses read from Jira. A tool of the page
-//! (repos, rules, groups, a list of lines, the presets, skills, the phone, the statuses read) is a part of its own kind
-//! (`repos`, `rules`, `groups`, `lines`, `tool`) the window draws by its key, and reads and presses through its own address.
-//! Left out are the sections that have a screen of their own (GitHub, Jira, Usage), the look (Theme, Reduce animations)
-//! and, while Jira is signed out, the settings that need it. The window works out nothing.
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -15,10 +8,8 @@ use crate::file::ConfigFile;
 use crate::intervals::Intervals;
 use crate::table::{Kind, Lines, Part, Setting, SETTINGS};
 
-/// The sections with a screen of their own in the window.
 const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
 
-/// The plain settings of one state folder.
 pub struct SectionView<'a> {
     state_dir: &'a StateDir,
 }
@@ -40,20 +31,14 @@ impl<'a> SectionView<'a> {
         Self { state_dir }
     }
 
-    /// `{sections: {<key>: [setting, ...]}}`, a setting as `{name, help, advanced, group, parts: [{key, label, kind,
-    /// value, default, live, choices}]}`, with no Jira status read.
     pub fn answer(&self) -> Value {
         self.answer_with(Jira::signed_in(self.state_dir), &[])
     }
 
-    /// The same with Jira signed in or not (`jira`) and `statuses`, the names read from the project, which a Jira status
-    /// part lists after "— (no move)".
     pub fn answer_with(&self, jira: bool, statuses: &[String]) -> Value {
         self.answer_found(jira, statuses, "")
     }
 
-    /// The same keeping only the settings Search keeps for `find` (all of them with none): a section with none left is
-    /// not in the answer.
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let defaults = Defaults::page();
@@ -113,8 +98,6 @@ impl<'a> SectionView<'a> {
         })
     }
 
-    /// A Jira status list: "— (no move)" when the part has one, then the names read from the project, and the one in force
-    /// when the project has no such status ("X · gone") or none was read yet (then it is the only choice).
     fn statuses(none: &str, value: &str, names: &[String]) -> Vec<Value> {
         let mut all: Vec<Value> = Some(none)
             .filter(|none| !none.is_empty())
@@ -133,8 +116,6 @@ impl<'a> SectionView<'a> {
         all
     }
 
-    /// What a field shows: a switch and a list their effective value, a text or number what is saved (its default is the
-    /// hint under it).
     fn value(part: &Part, saved: &Value, default: &Value) -> String {
         match part.kind {
             Kind::Switch => {
@@ -177,7 +158,6 @@ impl<'a> SectionView<'a> {
         }
     }
 
-    /// The value of a key of the table that gates another (always a switch).
     fn value_of(key: &str, raw: &Value, defaults: &Value) -> String {
         SETTINGS
             .iter()
@@ -191,7 +171,6 @@ impl<'a> SectionView<'a> {
         choices.iter().map(|(v, l)| json!([v, l])).collect()
     }
 
-    /// An interval's presets and, when the value is none of them, the value as a number and its unit.
     fn times(kind: &str, value: &str) -> Vec<Value> {
         let mut all: Vec<Value> = Intervals::presets(kind)
             .iter()
@@ -208,7 +187,6 @@ impl<'a> SectionView<'a> {
         all
     }
 
-    /// Seconds as a custom value reads: "2 h", "90 min", else "100 s".
     fn say(seconds: i64) -> String {
         match (seconds % 3600 == 0, seconds % 60 == 0) {
             (true, _) => format!("{} h", seconds / 3600),

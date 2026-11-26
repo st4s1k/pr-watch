@@ -1,21 +1,3 @@
-//! Jira moves, made by prw's own code, never by a session (the guard keeps Jira writes out of the sessions). A move is
-//! a step of the ticket: each check sends a ticket the moves its step owes (the step table's Jira column, `step.rs`):
-//! the start rows while it reads, plans and builds, the pr row while its PR is open, and the merge, story and hand rows
-//! at Moving in Jira, after its last merge. A move goes to the Jira status Settings › Tickets › Jira moves maps its row
-//! to: By itself, at the check, or Ask me, a question on the ticket's row that Move answers and Not now drops. A move is
-//! the transition Jira offers whose target is that status, else the shortest path of transitions (path.rs); none is no
-//! move, and the row says so: "Jira has no way from Pending to Ready to Test." Nothing leaves Jira's done category,
-//! a start moves only from To Do, and a ticket at or past a row's status by the board's column order (columns.rs) is
-//! neither asked nor moved: a move by hand ahead is left alone. A ticket at Moving in Jira goes to Done once Jira is at
-//! or past each of its rows, and only then (or by Not now): a ticket that is not yours, or under a story that is not
-//! yours, owes nothing and goes at once. A ticket with no step (its PR opened by hand) owes the merge rows at its merge too.
-//!
-//! What a step waits for is its one flag, the note `jira-move` `KEY`: "asked" (a question), "waits" (a sibling, main's run),
-//! "failed" (a Jira call, one line in Errors, tried again at the next check) or "stuck" (Jira has no way; not tried again
-//! while Jira still says `from`). A flag of another column is dropped at the next check. A ticket whose status comment
-//! says "Can QA test it: No" goes to Closed at its merge, never to Ready to Test; a ticket whose plan says `By hand:` goes
-//! to the hand row's status (Pending) instead, and is your own task after that. The QA note is read again at each check,
-//! an asked move too.
 use std::collections::HashMap;
 
 use prw_core::claimed::story_in;
@@ -52,9 +34,7 @@ const DEFAULT: [(&str, &str, &str); 5] = [
     ("story", "Ready to Test", "ask"),
     ("hand", "Pending", "auto"),
 ];
-/// The Settings rows, in the order they show.
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
-/// What each row says it moved for.
 const WORDS: [(&str, &str); 5] = [
     ("start", "Its session started"),
     ("pr", "Its PR opened"),
@@ -62,13 +42,11 @@ const WORDS: [(&str, &str); 5] = [
     ("story", "Its last subtask merged"),
     ("hand", "A part by hand is left"),
 ];
-/// A lone ticket's story row: its own merge is the last.
 const OWN: &str = "Its PR merged";
 const REOPENED: &str = "Reopened";
 const STUCK: &str = "Jira has no way";
 const PAST: &str = "Nothing is left to move:";
 
-/// The row of one point: its Jira status (none: no move) and How ("auto" or "ask").
 pub type Row = (Option<String>, String);
 
 pub(crate) fn lowered(text: &str) -> String {
@@ -90,20 +68,15 @@ fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
 
 pub use prw_jira::NOT_YET;
 
-/// The row's words while the story has no QA note.
 const EMPTY_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
 
-/// What the story's status comment says to QA.
 enum Qa {
     Can,
     Cannot,
-    /// No note: no status comment, no For QA under it, nothing under it, or only `NOT_YET`; the link to write it at.
     Empty(String),
 }
 
 impl Qa {
-    /// The story's QA note: its "Can QA test it: Yes/No" line, "For QA: <text>", or the first line with text under a
-    /// "For QA" heading. Any "No: <why>" but `NOT_YET` is a note.
     fn read(jira: &Jira, story: &str) -> Result<Qa, Fail> {
         let page = format!("{}/browse/{story}", jira.site());
         for comment in prw_jira::Issue::of(jira, story).comments()? {
@@ -147,14 +120,12 @@ impl Qa {
     }
 }
 
-/// What the QA note makes of a move's target: the target itself, `Closed` when QA cannot test it, or no move yet.
 enum Note {
     Target(String),
     Empty(String),
 }
 
 impl Note {
-    /// The target the note leaves, `status` when the note is empty.
     fn target(self, status: &str) -> String {
         match self {
             Note::Target(target) => target,
@@ -163,15 +134,11 @@ impl Note {
     }
 }
 
-/// Moves a ticket in Jira.
 struct Mover<'a> {
     jira: &'a Jira,
 }
 
 impl Mover<'_> {
-    /// Move ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Nothing is left to
-    /// move: it is in Y, past X." for a ticket at or past `status` by `columns` or done, "Left in Y: not To Do" for a start, "Jira has no way from Y to X." and on a second line what Jira offers). Takes
-    /// the one transition to `status` when Jira offers it, else the shortest path.
     fn to_status(
         &self,
         slot: Slot,
@@ -202,8 +169,6 @@ impl Mover<'_> {
         self.go(slot, &name, fields, status, why)
     }
 
-    /// The tail of a move: the transition Jira offers to `status` from `name`, else the shortest path, else the
-    /// row's STUCK words. `fields` are the ticket's `status,issuetype,project` fields.
     fn go(
         &self,
         slot: Slot,
@@ -249,8 +214,6 @@ impl Mover<'_> {
         Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
     }
 
-    /// Reopen ticket `key` on your ask: from Jira's done category to Reopened, by the shortest path. No record is
-    /// kept: a Reopened you ask for is no Jira move point.
     fn reopen(&self, key: &str) -> Result<String, Fail> {
         let ticket = self
             .jira
@@ -282,8 +245,6 @@ impl Mover<'_> {
         prw_jira::Issue::of(self.jira, key).transition(chosen["id"].as_str().unwrap_or(""))
     }
 
-    /// The transitions of `route` (status names, the target last), each step after the first read fresh from Jira; a step
-    /// it no longer offers is a failure, tried again at the next check from where the ticket is.
     fn walk(
         &self,
         slot: Slot,
@@ -322,7 +283,6 @@ impl Mover<'_> {
         Ok(format!("Moved to {at}"))
     }
 }
-/// The status and category the kept read gives a ticket.
 #[derive(Default)]
 struct Standing {
     status: String,
@@ -343,8 +303,6 @@ impl Standing {
     }
 }
 
-/// Whether a ticket standing at `at` has nothing left to move to `target`: it is in the target, or at or past it by the
-/// board's columns, or done. A hand move ahead of the target is left alone.
 fn reached(columns: Option<&Columns>, at: &Standing, target: &str) -> bool {
     path::plain(&at.status) == path::plain(target)
         || Columns::passed(columns, &at.status, &at.category, target)
@@ -357,33 +315,27 @@ fn words(point: &str) -> &'static str {
         .map_or("", |(_, said)| said)
 }
 
-/// Where the errors of a ticket's moves are recorded.
 fn source(key: &str) -> String {
     format!("{KIND}:{key}")
 }
 
-/// The column of the step table a step's moves come from. A ticket handed back as your own task (Not yours) owes the
-/// hand row too.
 fn column_of(step: Step) -> Option<Column> {
     step.jira()
         .or((step == Step::NotYours).then_some(Column::Merged))
 }
 
-/// A ticket's point: the issue to move and the Settings row.
 #[derive(Clone, Copy)]
 struct Slot<'a> {
     key: &'a str,
     point: &'a str,
 }
 
-/// A move a ticket's step owes: the issue to move, the Settings row it comes from, and its words.
 struct Owed {
     issue: String,
     point: &'static str,
     words: &'static str,
 }
 
-/// What a check reads of the tickets and their PRs.
 struct Round<'a> {
     read: &'a Value,
     rows: Vec<&'a Value>,
@@ -408,7 +360,6 @@ impl Round<'_> {
         self.row(key).and_then(story_in)
     }
 
-    /// The moves `key` owes at `column` of the step table. A ticket reads Jira only while it is in To Do for the start rows.
     fn owed(
         &self,
         state_dir: &StateDir,
@@ -422,7 +373,6 @@ impl Round<'_> {
             words: said,
         };
         match column {
-            // the ticket, and its story while that is in To Do too
             Column::Start if self.todo(key) => std::iter::once(key)
                 .chain(self.story_of(key).filter(|story| self.todo(story)))
                 .map(|issue| owed(issue, "start", words("start")))
@@ -433,9 +383,6 @@ impl Round<'_> {
         }
     }
 
-    /// The rows after the last merge: the part by hand, or the merge of a subtask, or the story of a lone ticket; and the
-    /// story of a subtask once none of its subtasks is open. A ticket handed back as your own task with no PR owes the
-    /// part by hand.
     fn merged(&self, state_dir: &StateDir, conn: &Connection, key: &str) -> Vec<Owed> {
         let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
             issue: issue.to_string(),
@@ -460,7 +407,6 @@ impl Round<'_> {
         } else if Story::around(&self.rows, key, &self.prs).open().is_none() {
             out.push(owed(key, "story", OWN));
         }
-        // a subtask is the last of its story when no sibling is open
         if let Some(story) = story
             .filter(|story| self.yours(story) && Story::of(&self.rows, story, &self.prs).ended())
         {
@@ -470,9 +416,6 @@ impl Round<'_> {
     }
 }
 
-/// A ticket the check looks at: its step (none for a ticket with a PR opened by hand), the column of the step table it
-/// reads, and whether it owes moves (not for a ticket that is not yours or under a story that is not yours: its step at
-/// Moving in Jira only ends).
 #[derive(Clone, Copy)]
 struct Due<'a> {
     key: &'a str,
@@ -481,7 +424,6 @@ struct Due<'a> {
     owes: bool,
 }
 
-/// A move to make now: the issue and row, the status to reach, its words, and the board's columns it is judged by.
 #[derive(Clone, Copy)]
 struct Move<'a> {
     slot: Slot<'a>,
@@ -490,33 +432,25 @@ struct Move<'a> {
     columns: Option<&'a Columns>,
 }
 
-/// What came of one owed move.
 enum Turn {
-    /// At or past the status, or moved: the next one.
     Passed,
-    /// The step stays here with this flag.
     Holds(Value),
-    /// The QA note could not be read: the step stays and its flag is as it was, a wait too only while it still stands.
     Blocked { wait_stands: bool },
 }
 
-/// The Jira moves of a state folder's tickets: the rows of Settings, the questions they ask, the moves they make.
 pub struct Moves<'a> {
     pub state_dir: &'a StateDir,
 }
 
-/// What `follow` carries from one owed move to the next.
 struct Check<'a> {
     jira: &'a Jira,
     round: &'a Round<'a>,
     wanted: &'a [(&'static str, Row)],
-    /// Fully automatic is on: a row that says "ask" moves by itself.
     full: bool,
     now: i64,
 }
 
 impl Moves<'_> {
-    /// The five rows of the config: each as saved, a missing or bad part its default (for a new install only).
     pub fn rows(&self) -> Vec<(&'static str, Row)> {
         let block = Settings::of(self.state_dir).setting("tickets");
         let saved = &block["jira_moves"];
@@ -546,7 +480,6 @@ impl Moves<'_> {
             .collect()
     }
 
-    /// The flag of `key`'s step: what it waits for.
     fn flag(conn: &Connection, key: &str) -> Option<Value> {
         keep::Keep::on(conn)
             .note_get(KIND, key)
@@ -559,7 +492,6 @@ impl Moves<'_> {
         let _ = keep::Keep::on(conn).note_put(KIND, key, &flag.to_string());
     }
 
-    /// Take the flag of `key` away; its line in Errors, if it had one, is recovered.
     fn clear(&self, conn: &Connection, key: &str) {
         if Self::flag(conn, key).is_some_and(|flag| flag["error"] == true) {
             prw_errors::Record::recovered(self.state_dir, &source(key));
@@ -567,7 +499,6 @@ impl Moves<'_> {
         let _ = keep::Keep::on(conn).note_del(KIND, key);
     }
 
-    /// The flags of the per-point records of before (named `KEY:point`) go.
     fn forget_old(&self, conn: &Connection) {
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if name.contains(':') {
@@ -577,9 +508,6 @@ impl Moves<'_> {
         }
     }
 
-    /// The tickets the check looks at, with the column: the moves are yours only, never a story that is not yours or its
-    /// subtasks (a Jira write cannot be taken back); such a ticket at Moving in Jira is still listed, owing nothing, so its
-    /// step ends. A ticket with no step but a finished PR (opened by hand) owes the merged column too.
     fn due<'r>(conn: &Connection, round: &'r Round) -> Vec<Due<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
@@ -594,7 +522,6 @@ impl Moves<'_> {
                     && !theirs.contains(key)
                     && !story_in(row).is_some_and(|story| theirs.contains(story));
                 match step {
-                    // a subtask that went to Done another way (Jira's Done at Finishing) may still owe its story's move
                     Some(Step::Done) => (owes
                         && finished(key)
                         && round.story_of(key).is_some_and(|story| {
@@ -630,8 +557,6 @@ impl Moves<'_> {
             .collect()
     }
 
-    /// Whether `key`, at Done with a merged PR, is the one subtask of `story` that owes its move: no sibling stands at Moving
-    /// in Jira or Over (it owes the move itself), and no Done sibling with a merged PR has a smaller key.
     fn last_of(
         round: &Round,
         steps: &HashMap<String, Ticket>,
@@ -651,13 +576,6 @@ impl Moves<'_> {
             })
     }
 
-    /// After each check: each ticket's step moves its ticket in Jira, or asks, as Settings says; with Fully automatic on,
-    /// every row that has a move moves it, an asked one too. A ticket at or past a row's status by the board's column
-    /// order, or done, gets neither, and its open question goes. The QA note is read again for each merge and story row,
-    /// an asked one too: when QA cannot test it, the question is asked again for Closed. A story move (or a lone ticket's)
-    /// waits first, before the note is read, while a merged ticket of it still finishes or main's run of the last merge
-    /// commit goes or is red (storywait.rs); the row says which. A failed Jira call goes to Errors and is tried again at
-    /// the next check. A ticket at Moving in Jira whose rows are all met goes to Done. The lines say what was done.
     pub fn follow(
         &self,
         reg: &Registry,
@@ -696,8 +614,6 @@ impl Moves<'_> {
         lines
     }
 
-    /// One ticket's step: its flag kept or dropped, each move it owes made, asked or waited for, and Moving in Jira ended
-    /// once every move is met.
     fn reconcile(
         &self,
         reg: &Registry,
@@ -720,7 +636,6 @@ impl Moves<'_> {
             Vec::new()
         };
         if step == Some(Step::Done) {
-            // a Done subtask owes only its story's move
             owed.retain(|one| one.point == "story" && one.issue != key);
         }
         let mut lines = Vec::new();
@@ -736,7 +651,6 @@ impl Moves<'_> {
                 }
                 Turn::Blocked { wait_stands } => {
                     blocked = true;
-                    // the wait is over: its words go before anything else is read
                     keeps = Some(wait_stands);
                     break;
                 }
@@ -788,7 +702,6 @@ impl Moves<'_> {
         lines
     }
 
-    /// One move a step owes: nothing to do (`Passed`), or the flag the step keeps (a question, a wait, a failure, no way).
     fn turn(
         &self,
         conn: &mut Connection,
@@ -825,7 +738,6 @@ impl Moves<'_> {
         let at = Standing::of(round.read, issue);
         let columns = Columns::for_key(state_dir, conn, jira, round.read, issue, now);
         let passed = |target: &str| reached(columns.as_ref(), &at, target);
-        // no way, and Jira still says what it said then: not tried again, unless the ticket is at the target by now
         if let Some(stuck) = mine.filter(|flag| {
             flag["state"] == "stuck"
                 && flag["from"] == at.status.as_str()
@@ -853,7 +765,6 @@ impl Moves<'_> {
             None
         };
         if let Some(wait) = &waiting {
-            // the note can still turn the target into Closed, so a story at the target waits too
             let target = if passed(status) {
                 noted(status).map(|note| note.target(status))
             } else {
@@ -880,7 +791,6 @@ impl Moves<'_> {
         let same =
             mine.is_some_and(|flag| flag["state"] == "asked" && flag["target"] == status.as_str());
         if let Some(link) = empty {
-            // no QA note: nothing moves, Fully automatic too, until the note is written or "It needs none" is pressed
             let mut asked = flag("asked", &status, EMPTY_NOTE);
             (asked["note"], asked["url"]) = (json!(true), json!(link));
             let new = !(same && mine.is_some_and(|flag| flag["note"] == true));
@@ -890,7 +800,6 @@ impl Moves<'_> {
             );
         }
         if same && !full && mine.is_some_and(|flag| flag["note"] != true) {
-            // the question stands as it is
             return (Turn::Holds(mine.cloned().unwrap_or_default()), None);
         }
         if how == "ask" && !full {
@@ -909,8 +818,6 @@ impl Moves<'_> {
         self.make(conn, check, &made, flag)
     }
 
-    /// The wait of a move: its flag with the row's words and link; one line when the words are new. An unread run is one
-    /// line in Errors, tried again at the next check; the other waits clear it.
     fn waits(
         &self,
         wait: &Wait,
@@ -937,7 +844,6 @@ impl Moves<'_> {
         (Turn::Holds(flag), line)
     }
 
-    /// Move the issue of `slot` to `status` now: nothing left (`Passed`), or the flag of a failure or of no way.
     fn make(
         &self,
         conn: &mut Connection,
@@ -955,7 +861,6 @@ impl Moves<'_> {
         let Slot { key, point } = slot;
         let what = format!("{key}: its move to {status} in Jira failed");
         if point == "pr" || point == "hand" {
-            // Jira refuses Pending on a subtask with no time: log what the live sessions worked so far first
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, jira, key);
         }
         match (Mover { jira }).to_status(slot, status, why, columns) {
@@ -988,7 +893,6 @@ impl Moves<'_> {
         }
     }
 
-    /// Reopen `key` in Jira, on your ask (`prw ticket-reopen`): what it did, in the row's words.
     pub fn reopen(&self, key: &str) -> Result<String, crate::Error> {
         let refused = |fail: Fail| crate::Error::Refused(fail.to_string());
         let jira = Jira::open(self.state_dir).map_err(refused)?;
@@ -997,8 +901,6 @@ impl Moves<'_> {
         Ok(said)
     }
 
-    /// Whether `key`'s step owes one move only (the one asked): Not now on it ends the step. With two, the other is still
-    /// made or asked at the next check.
     fn owes_one(&self, conn: &Connection, key: &str) -> bool {
         let read = Read::kept(conn);
         let round = Round {
@@ -1009,10 +911,6 @@ impl Moves<'_> {
         round.owed(self.state_dir, conn, key, Column::Merged).len() <= 1
     }
 
-    /// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move of the flag's
-    /// issue at once and clears the flag; a failed call answers not ok and the question stays. Not now at Moving in Jira
-    /// ends the step when it is the only move the step owes; else the move is not asked again while the ticket is at its
-    /// step, and the step's other move is made or asked at the next check.
     pub fn answer(
         &self,
         reg: &Registry,
@@ -1090,13 +988,9 @@ impl Moves<'_> {
         }
     }
 
-    /// What `key`'s row says of its Jira move at `step`: {"text", "hover", "ask": {"point", "note"} or null, "failed",
-    /// "waits", "href", "stuck"}: the question it waits on, a wait, a failure or no way. None for a step that waits for
-    /// nothing, or a question taken back.
     pub fn line(conn: &Connection, key: &str, step: Option<Step>) -> Option<Value> {
         let flag = Self::flag(conn, key)?;
         let column = match step {
-            // a Done subtask may still owe its story's move
             Some(Step::Done) | None => Column::Merged,
             Some(step) => column_of(step)?,
         };

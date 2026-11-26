@@ -1,5 +1,3 @@
-//! The update's lock: one update at a time. A file in the state folder made with `create_new`; one older than half an
-//! hour is what an update that died left, and is taken over.
 use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +17,6 @@ impl Lock {
             .is_some_and(|age| age < STALE)
     }
 
-    /// The lock, or None while another update holds it.
     pub fn take(state_dir: &StateDir) -> Option<Lock> {
         let file = state_dir.join(FILE);
         let _ = fs::create_dir_all(state_dir);
@@ -34,7 +31,6 @@ impl Lock {
         Some(Lock(file))
     }
 
-    /// True while an update runs.
     pub fn held(state_dir: &StateDir) -> bool {
         let file = state_dir.join(FILE);
         file.exists() && Lock::fresh(&file)

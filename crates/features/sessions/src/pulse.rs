@@ -1,9 +1,3 @@
-//! The session watch, once a minute and for free: code reads each live session's beats, writes its progress line every
-//! 10 minutes and looks for a sign of trouble (`signs`). On a sign it sends one message (the keep-going one, `keepgoing`);
-//! 10 awake minutes later, with the sign still there, a fresh Sonnet session looks (`judge`). The beat is what the
-//! session last did: a hook event, a tool call, its own line, a change of its transcript. Time counts awake only.
-//! `look` decides, `run` does what it says.
-
 use prw_core::door;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
@@ -25,25 +19,16 @@ use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
 use crate::{end::End, tell::Tell};
 
-/// How often the watch looks.
 const EVERY: i64 = 60;
-/// How often a session's progress line is written.
 const LOG_EVERY: i64 = 10 * 60;
-/// A sign that stays this long, awake, after the message wakes the judge.
 const LOOK_AFTER: i64 = 10 * 60;
-/// How long an idle session with work open is held for the watch, in awake seconds, whatever the watch did.
 const HOLD_LIMIT: i64 = 30 * 60;
-/// The calls read for the signs.
 const CALLS: usize = 20;
 const LAST_RUN: &str = "pulse";
-/// The note of a sign told to a session (key: its id): `<began>:<sign>:<when told>:<state>`.
 const SIGN: &str = "watchsign";
-/// The note of the messages the watch sent a session (key: its id): `<began>:<count>:<when the last went>`.
-/// The note of a session started again for an unknown skill (key: its id): `<Claude's id>:<unknown answers then>`.
 const SKILL_TRY: &str = "skilltry";
 const NUDGES: &str = "watchnudge";
 
-/// Where a sign is: the message was sent, the judge looked, no more looks come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     Told,
@@ -67,7 +52,6 @@ impl Step {
     }
 }
 
-/// A sign told to the session's current start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Told {
     sign: Sign,
@@ -75,30 +59,19 @@ struct Told {
     step: Step,
 }
 
-/// What the watch decided for one session or for the app.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Act {
-    /// A progress line for the session's log.
     Log(String, Entry),
-    /// The beat of a session that works the PR (its key), for the PR's clock.
     Beat(String, i64),
-    /// The beat of one session (its id), for the card's idle clock of its own items.
     SessionBeat(String, i64),
-    /// The session shows `Sign`: send it its open items.
     Nudge(Record, Sign, String),
-    /// The session shows the sign and a keep-going message of the last minutes was that message: note it, send none.
     Count(Record, Sign, i64),
-    /// The sign stayed after the message: wake the judge.
     Look(Record, Sign),
-    /// The sign is gone: forget it.
     Clear(Record),
-    /// Claude Code answered "Unknown skill" to the session's first skill: end it and start it again, once.
     UnknownSkill(Record, usize),
-    /// The judge made its move and is idle: close it.
     CloseJudge(Record),
 }
 
-/// The watch's turn: the connection it reads and writes and the state folder.
 pub struct Pulse<'a> {
     conn: &'a mut Connection,
     state_dir: &'a StateDir,
@@ -133,7 +106,6 @@ impl<'a> Pulse<'a> {
         let _ = keep::Keep::on(self.conn).note_put(SIGN, &session.id, &kept);
     }
 
-    /// The messages sent to this session's current start: (count, when the last went).
     fn sent(&self, session: &Record) -> (u32, i64) {
         Nudges {
             note: NUDGES,
@@ -142,8 +114,6 @@ impl<'a> Pulse<'a> {
         .sent(self.conn, session.began)
     }
 
-    /// Whether a prompt or a run holds the session: an approval, Claude Code's question dialog open (an AskUserQuestion
-    /// call with no answer), or a run it started in its latest turn that goes on. The turn that ended waits for it.
     fn held(session: &Record, calls: &[Call], transcript: Option<&std::path::PathBuf>) -> bool {
         let asking = calls
             .last()
@@ -155,10 +125,6 @@ impl<'a> Pulse<'a> {
             })
     }
 
-    /// Whether the watch has not yet had its say on an idle session: work is open, you did not stop telling it, nothing
-    /// holds it and its sign is not past the look (no message yet, or the look is still due). The callers that end an
-    /// idle session wait for it, so the watch decides what an idle session with no result becomes. Not for ever: a watch
-    /// that could not send or look (the launcher fails) lets go after `HOLD_LIMIT` idle awake minutes, the old close.
     pub fn holds(conn: &Connection, session: &Record, now: i64) -> bool {
         let logs = units::all_logs();
         let transcript = units::log_in(&logs, &session.claude);
@@ -172,7 +138,6 @@ impl<'a> Pulse<'a> {
             && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told)
     }
 
-    /// What the watch does now, for the live sessions at `now`.
     pub fn look(&self, now: i64) -> Vec<Act> {
         let live = Record::live(self.conn).unwrap_or_default();
         let logs = units::all_logs();
@@ -187,7 +152,6 @@ impl<'a> Pulse<'a> {
                 !matches!(session.kind, Kind::Watch | Kind::Mine)
             })
             .collect();
-        // every Working session silent at once is the Mac or the network: the watch only waits
         let seen_at = |session: &Record| {
             let transcript = units::log_in(&logs, &session.claude);
             uncounted::awake(Pulse::beat(session, Pulse::changed(transcript)), now)
@@ -258,8 +222,6 @@ impl<'a> Pulse<'a> {
         acts
     }
 
-    /// What a session's sign asks: nothing, a message, a count of the message just sent, or the judge. One look a sign: a
-    /// sign that stays after it is left to the session's own limits.
     fn decide(
         &self,
         session: &Record,
@@ -278,8 +240,6 @@ impl<'a> Pulse<'a> {
             }
             _ => {
                 let (count, sent) = self.sent(session);
-                // a message of the last minutes was the message; the watch's own third is not sent, the look comes
-                // 10 minutes on as after one
                 if sent > 0 && now - sent < LOOK_AFTER {
                     return Some(Act::Count(session.clone(), sign, sent));
                 }
@@ -301,7 +261,6 @@ impl<'a> Pulse<'a> {
         match act {
             Act::Log(id, entry) => entry.keep(self.conn, &id),
             Act::Beat(pr, at) => {
-                // two sessions on one PR each compare with the old note: the later beat stays
                 let kept = keep::Keep::on(self.conn)
                     .note_get(OWNER_BEAT, &pr)
                     .ok()
@@ -376,8 +335,6 @@ impl<'a> Pulse<'a> {
         }
     }
 
-    /// How many unknown-skill answers the session's transcript held when it was started again for them; none when it
-    /// was not, in this conversation.
     fn skill_tried(conn: &Connection, session: &Record) -> Option<usize> {
         let note = keep::Keep::on(conn)
             .note_get(SKILL_TRY, &session.id)
@@ -387,8 +344,6 @@ impl<'a> Pulse<'a> {
         (claude == session.claude).then(|| count.parse().unwrap_or(0))
     }
 
-    /// The first skill did not load: the session ends and starts again once (a new process reads the plugin folder
-    /// afresh); the second time the PR is parked with the reason, and the session stays ended.
     fn unknown_skill(&mut self, session: &Record, refused: usize) {
         let Some(skill) = skillcheck::first_of(session.kind) else {
             return;
@@ -429,7 +384,6 @@ impl<'a> Pulse<'a> {
         }
     }
 
-    /// The watch's turn, at most once a minute: what `look` says is done.
     pub fn run(&mut self) {
         let now = clock::now();
         let last = keep::Keep::on(self.conn)
@@ -442,14 +396,12 @@ impl<'a> Pulse<'a> {
             return;
         }
         let _ = keep::Keep::on(self.conn).note_put(LAST_RUN, "all", &now.to_string());
-        // a sleep since the last look counts from here, whoever's tick comes first
         uncounted::tick();
         for act in self.look(now) {
             self.do_act(act, now);
         }
     }
 
-    /// The latest change of the transcript file, in seconds; 0 when it is not there.
     fn changed(path: Option<&std::path::PathBuf>) -> i64 {
         path.and_then(|path| std::fs::metadata(path).ok())
             .and_then(|meta| meta.modified().ok())
@@ -457,7 +409,6 @@ impl<'a> Pulse<'a> {
             .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
     }
 
-    /// The latest the session showed any sign of life.
     fn beat(session: &Record, transcript: i64) -> i64 {
         [
             session.event_at,
@@ -471,7 +422,6 @@ impl<'a> Pulse<'a> {
         .unwrap_or_default()
     }
 
-    /// A mark of a run that waits for the Mac under the session's folder or ticket.
     fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {
         marks.iter().any(|mark| {
             (!session.folder.is_empty() && mark.folder.starts_with(&session.folder))
@@ -479,7 +429,6 @@ impl<'a> Pulse<'a> {
         })
     }
 
-    /// What a sign's message says: the open items, or for a review that is done, that it may stop.
     fn message(sign: Sign, items: &str) -> String {
         match sign {
             Sign::DoneStillRunning => {

@@ -1,9 +1,3 @@
-//! A ticket's step past its limit is read again from the world, once a stay: its plan and build sessions, and Jira
-//! (`Flow::follow` read Jira's moves earlier in the same check, so a step still here is yours and not done;
-//! `Ticket::reread` decides). It moves when the world says another state; a step whose session never was is Stopped,
-//! which reminds you. A step with no living session that was not moved gets one look by the watch
-//! (`Judge::wake_key`); with the 3 looks of 12 hours used it goes to Your call, which is its park. A ticket Jira
-//! reopened after its PR merged (`reopen.rs`) waits for Start or its chat: no look.
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
 use prw_core::log;
@@ -17,7 +11,6 @@ use crate::flow::TABLE;
 use crate::reopen::Reopen;
 use crate::ticket::Ticket;
 
-/// The check's turn: each step past its limit that reads again is read, once a stay, and moved when the read says so.
 pub(crate) struct Reread<'a> {
     pub state_dir: &'a StateDir,
     pub now: i64,
@@ -94,9 +87,6 @@ impl Reread<'_> {
 }
 
 impl Reread<'_> {
-    /// The look by the watch at a step the read did not move: one start, or Your call (the park) when the step had its
-    /// looks of 12 hours. The words are what the line of the read adds, and whether the step is read again when the
-    /// look is over (a look started, or failed to start).
     fn look(
         state_dir: &StateDir,
         conn: &mut Connection,

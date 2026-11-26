@@ -1,10 +1,6 @@
-//! Settings' Rules as rows: a rule is a row (repo, a login or a group, how its PRs are reviewed and three switches), the
-//! rows are listed the most specific on top and, inside one kind, the higher wins. The form posts the rows one after
-//! the other (`rules.new` starts each); config.json keeps them lowest first.
 use crate::effective;
 use serde_json::{json, Map, Value};
 
-/// The fields of a row in the order the form posts them, after `rules.new`.
 pub const FIELDS: [&str; 6] = [
     "repo",
     "who",
@@ -20,9 +16,7 @@ pub struct Row {
     pub repo: String,
     pub who: String,
     pub level: String,
-    /// `auto_approve`, `suggest_conflicts`, `investigate_checks`: "", "on" or "off".
     pub switches: [String; 3],
-    /// Added in this form and not saved yet: it goes on top of its kind.
     pub new: bool,
 }
 
@@ -34,8 +28,6 @@ impl Row {
             && self.switches.iter().all(String::is_empty)
     }
 
-    /// The row as Save keeps it: a switch a level does not use is left out (Not reviewed sets nothing more, Comments
-    /// only never approves).
     fn settled(&self) -> Row {
         let mut row = self.clone();
         for (at, key) in SWITCHES.iter().enumerate() {
@@ -83,7 +75,6 @@ fn of_rule(rule: &Value) -> Row {
     }
 }
 
-/// The saved rules as the page lists them: the most specific kind on top, inside a kind the last one first.
 pub fn listed(raw: &Value) -> Vec<Row> {
     let mut rules: Vec<(i64, usize, Row)> = raw["rules"]
         .as_array()
@@ -97,7 +88,6 @@ pub fn listed(raw: &Value) -> Vec<Row> {
     rules.into_iter().map(|(_, _, row)| row).collect()
 }
 
-/// The rows a form posted (`rules.*` pairs in page order); each starts at its `rules.new`.
 pub fn posted(pairs: &[(String, String)]) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
     for (key, value) in pairs {
@@ -126,7 +116,6 @@ pub fn posted(pairs: &[(String, String)]) -> Vec<Row> {
     rows
 }
 
-/// Rows as the one text a part holds (JSON), blanks and all.
 pub fn to_text(rows: &[Row]) -> String {
     Value::Array(rows.iter().map(|row| row.to_value()).collect()).to_string()
 }
@@ -152,7 +141,6 @@ impl Row {
     }
 }
 
-/// What two lists of rows mean, to compare them: no blank rows, no switch a level does not use, nothing about newness.
 pub fn canon(text: &str) -> String {
     let rows: Vec<Row> = from_text(text)
         .iter()
@@ -165,8 +153,6 @@ pub fn canon(text: &str) -> String {
     to_text(&rows)
 }
 
-/// The rules for config.json, lowest first, and for each the position of its row in `rows`: a kind by kind, a new
-/// row on top of its kind.
 pub fn config_rules(rows: &[Row], groups: &Value) -> Vec<(Value, usize)> {
     let mut ranked: Vec<(i64, usize)> = rows
         .iter()
@@ -174,7 +160,6 @@ pub fn config_rules(rows: &[Row], groups: &Value) -> Vec<(Value, usize)> {
         .filter(|(_, row)| !row.blank())
         .map(|(at, row)| (row.rank(groups), at))
         .collect();
-    // the page's order of one kind, top to bottom: new rows first; config.json keeps it the other way round
     ranked.sort_by_key(|(rank, at)| {
         (
             *rank,
@@ -212,7 +197,6 @@ fn rule_of(row: &Row, groups: &Value) -> Value {
     Value::Object(rule)
 }
 
-/// The four groups of the list, the most specific on top: (key, title, its line, the ranks it holds).
 pub const GROUPS: [(&str, &str, &str, [i64; 2]); 3] = [
     (
         "pair",
@@ -229,8 +213,6 @@ pub const GROUPS: [(&str, &str, &str, [i64; 2]); 3] = [
     ("repo", "Each repo", "wins over Everyone", [1, 1]),
 ];
 
-/// Where each posted row sits in the list: its kind's group, a new rule too once its words say which kind it is; a row
-/// with neither a repo, a login nor a group waits under the list.
 pub fn zone(row: &Row, groups: &Value) -> usize {
     let rank = row.rank(groups);
     if rank == 0 {
@@ -242,7 +224,6 @@ pub fn zone(row: &Row, groups: &Value) -> usize {
         .unwrap_or(GROUPS.len())
 }
 
-/// Why a rule of one kind may not be dropped among another's, for the drag: `{"5>1": "..."}`.
 pub fn refusals() -> Value {
     let mut all = Map::new();
     for from in 1..=5 {

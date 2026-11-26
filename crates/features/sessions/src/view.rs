@@ -1,5 +1,3 @@
-//! The sessions as people and the page read them: the live hosts with what their records say, and the Sessions sheet
-//! (every session prw started, live or ended, and any host no record knows).
 use crate::Error;
 use prw_core::clock;
 use prw_core::session::client::Client;
@@ -9,7 +7,6 @@ use serde_json::{json, Value};
 
 use crate::record::Record;
 
-/// The sessions as the page reads them, from one state folder and one db.
 pub struct View<'a> {
     state_dir: &'a StateDir,
     conn: &'a Connection,
@@ -20,7 +17,6 @@ impl<'a> View<'a> {
         Self { state_dir, conn }
     }
 
-    /// A time as the page reads it; null when there is none.
     pub(crate) fn stamp(at: i64) -> Value {
         if at > 0 {
             json!(clock::stamp(at))
@@ -29,7 +25,6 @@ impl<'a> View<'a> {
         }
     }
 
-    /// What a record says about its session.
     pub fn record(record: &Record) -> Value {
         json!({
             "id": record.id, "kind": record.kind, "key": record.key, "pr": record.pr, "job": record.job,
@@ -41,7 +36,6 @@ impl<'a> View<'a> {
         })
     }
 
-    /// A host knows its id, what it was started for and whether a window is attached; its record adds the rest.
     fn merge(host: &mut Value, record: &Record) {
         let known = Self::record(record);
         if let Some(fields) = host.as_object_mut() {
@@ -54,7 +48,6 @@ impl<'a> View<'a> {
         }
     }
 
-    /// The live hosts, each with the state and the live line of its record.
     pub fn live(&self) -> Result<Vec<Value>, Error> {
         let records = Record::live(self.conn)?;
         let mut hosts = Client::new(self.state_dir).list();
@@ -66,7 +59,6 @@ impl<'a> View<'a> {
         Ok(hosts)
     }
 
-    /// The Sessions button's count: `{"live": the sessions prw holds now, "rogue": the hosts no record knows}`.
     pub fn badge(&self) -> Result<Value, Error> {
         let sheet = self.sheet()?;
         let rogue = sheet.iter().filter(|one| one["rogue"] == true).count();
@@ -77,7 +69,6 @@ impl<'a> View<'a> {
         Ok(json!({"live": live, "rogue": rogue}))
     }
 
-    /// Every session prw started, newest first, and the hosts no live record knows (rogue: nothing owns them).
     pub fn sheet(&self) -> Result<Vec<Value>, Error> {
         let hosts = Client::new(self.state_dir).list();
         let records = Record::all(self.conn)?;

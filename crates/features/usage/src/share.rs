@@ -1,6 +1,3 @@
-//! PR Watch's share of your plan, in %: its sessions' units since the plan's last reset, over the units one % of the plan
-//! costs on this Mac. That number is learned from a reading of 10 % or more: all the units of the Claude Code logs here
-//! since the period's start, over the %.
 use std::path::PathBuf;
 
 use prw_core::keep;
@@ -10,11 +7,9 @@ use prw_core::wire::Failure;
 use crate::reading::Reading;
 use crate::units;
 
-/// A reading below this teaches nothing: its % is too coarse.
 const LEAST: f64 = 10.0;
 const KIND: &str = "usage-per-point";
 
-/// The plan's two periods.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     Week,
@@ -31,7 +26,6 @@ impl Span {
         }
     }
 
-    /// Seconds.
     pub fn length(self) -> i64 {
         match self {
             Span::Week => 7 * 86_400,
@@ -40,8 +34,6 @@ impl Span {
     }
 }
 
-/// One session of PR Watch's: its kind, Claude Code's session id (the log's name), when it began, whether it runs and
-/// when it ended (None while it runs, or when it was stopped).
 #[derive(Clone, Debug)]
 pub struct Pass {
     pub kind: String,
@@ -51,7 +43,6 @@ pub struct Pass {
     pub ended: Option<i64>,
 }
 
-/// The kinds Settings lists, in its order, with their words; any other kind counts as "Other".
 const KINDS: [(&str, &str); 7] = [
     ("review", "Reviews"),
     ("fix", "Auto-fix"),
@@ -63,7 +54,6 @@ const KINDS: [(&str, &str); 7] = [
 ];
 const OTHER: &str = "other";
 
-/// A row of the tab: one kind's passes with replies since a moment.
 #[derive(Clone, Debug)]
 pub struct KindRow {
     pub label: &'static str,
@@ -73,7 +63,6 @@ pub struct KindRow {
 }
 
 impl Span {
-    /// The units a % costs, for this period; None until a reading of 10 % or more taught it.
     pub fn learned(self, conn: &Connection) -> Result<Option<f64>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(KIND, self.name())?
@@ -81,12 +70,10 @@ impl Span {
             .filter(|per_point: &f64| *per_point > 0.0))
     }
 
-    /// When this period of `reading` began; None when its reset is not known (a plan idle for 5 hours has no window).
     pub fn start_of(self, reading: &Reading) -> Option<i64> {
         reading.reset(self).map(|reset| reset - self.length())
     }
 
-    /// Learns the units a % costs from `reading`, for each period at 10 % or more.
     pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
         for span in Span::ALL {
             let (Some(start), Some(used)) = (
@@ -109,7 +96,6 @@ impl Span {
     }
 }
 
-/// PR Watch's passes that have a Claude Code log here.
 pub struct Passes(Vec<(Pass, PathBuf)>);
 
 impl Passes {
@@ -125,7 +111,6 @@ impl Passes {
         )
     }
 
-    /// The passes with units from `since` on, a log older than that has none.
     fn used(&self, since: i64) -> impl Iterator<Item = (&Pass, f64)> {
         self.0.iter().filter_map(move |(pass, log)| {
             let fresh = units::written(log).is_some_and(|at| at >= since);
@@ -138,12 +123,10 @@ impl Passes {
         })
     }
 
-    /// The units of all PR Watch's passes since `since`.
     pub fn total(&self, since: i64) -> f64 {
         self.used(since).map(|(_, units)| units).sum()
     }
 
-    /// How long a pass took, in minutes: the mean of those that ended from `since` on; None with none.
     pub fn average_minutes(&self, since: i64) -> Option<f64> {
         let spans: Vec<f64> = self
             .0
@@ -156,7 +139,6 @@ impl Passes {
         (!spans.is_empty()).then(|| spans.iter().sum::<f64>() / spans.len() as f64)
     }
 
-    /// The units a pass has used from its start on.
     pub fn units_of(&self, pass: &Pass) -> f64 {
         self.0
             .iter()
@@ -164,12 +146,10 @@ impl Passes {
             .map_or(0.0, |(one, log)| units::since([log], one.began))
     }
 
-    /// The passes that run now.
     pub fn open(&self) -> impl Iterator<Item = &Pass> {
         self.0.iter().map(|(pass, _)| pass).filter(|pass| pass.live)
     }
 
-    /// A row per kind with replies since `since`, in Settings' order, the kinds it does not list last.
     pub fn by_kind(&self, since: i64) -> Vec<(String, KindRow)> {
         let mut rows: Vec<(String, KindRow)> = Vec::new();
         for (pass, units) in self.used(since) {
@@ -202,7 +182,6 @@ impl Passes {
         rows
     }
 
-    /// The model words of a pass's replies, most used first.
     fn models_of(&self, pass: &Pass) -> Vec<&'static str> {
         self.0
             .iter()
@@ -212,7 +191,6 @@ impl Passes {
     }
 }
 
-/// The words of a kind key (`kind_key`): Settings' own, else "Other".
 pub fn kind_label(key: &str) -> &'static str {
     KINDS
         .iter()
@@ -220,7 +198,6 @@ pub fn kind_label(key: &str) -> &'static str {
         .map_or("Other", |(_, label)| label)
 }
 
-/// Where a kind key comes in Settings' order; the kinds it does not list last.
 pub fn kind_place(key: &str) -> usize {
     KINDS
         .iter()
@@ -228,7 +205,6 @@ pub fn kind_place(key: &str) -> usize {
         .unwrap_or(KINDS.len())
 }
 
-/// The kind a pass counts under: its own when Settings lists it, else "other".
 pub fn kind_key(kind: &str) -> &str {
     if KINDS.iter().any(|(name, _)| *name == kind) {
         kind

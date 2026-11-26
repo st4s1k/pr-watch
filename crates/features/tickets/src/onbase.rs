@@ -1,6 +1,3 @@
-//! The ticket's folder follows the plan's base (`Base: PRJ-2443`): the session's tests need the base PR's code, and its
-//! own `git checkout` is refused. The folder is put on `origin/<base>` at each build start, and again while the build
-//! runs when the base moves (a merge, a push, a new `Base:` line). A folder that cannot move tells its session why.
 use std::path::Path;
 
 use prw_core::git::{self, Git};
@@ -16,34 +13,21 @@ use crate::firstpr::FirstPr;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-/// The sha the last "not moved" word was said for, so a target is said once.
 const NOTE: &str = "ticket-base";
-/// The steps whose session works in the folder before it stages.
 const WORKING: [&str; 2] = ["build", "test"];
 
-/// What a session whose folder did not move does next: PR Watch retries at each check.
 const NEXT_STEP: &str = "Make your change fit and end your turn: PR Watch tries again at each check. Stage only after it says your folder moved.";
 
-/// The hook words of a session that is between turns: only then does its folder move under it.
 const BETWEEN_TURNS: [&str; 2] = ["stop", "idle"];
 
-/// What a try to put a folder on its base came to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OnBase {
-    /// Nothing to do: no folder, already there, or said before.
     Stayed,
-    Moved {
-        base: String,
-        short: String,
-    },
-    NotMoved {
-        base: String,
-        why: String,
-    },
+    Moved { base: String, short: String },
+    NotMoved { base: String, why: String },
 }
 
 impl OnBase {
-    /// The one line the session hears, none when nothing happened.
     pub fn line(&self) -> Option<String> {
         match self {
             OnBase::Stayed => None,
@@ -59,7 +43,6 @@ impl OnBase {
 }
 
 impl OnBase {
-    /// Git's own why on one line, without its "Recorded preimage" notes.
     fn reason(why: &str) -> String {
         let kept: Vec<&str> = why
             .lines()
@@ -68,10 +51,6 @@ impl OnBase {
         kept.join(" ").trim().trim_end_matches('.').to_string()
     }
 
-    /// Puts the folder on `origin/<base>`. A clean folder is checked out there (detached, untracked files stay). With
-    /// `carry` (the build runs) a folder whose HEAD is behind the base takes its tracked changes along; git refuses a
-    /// change that does not fit, and the folder stays. HEAD must be behind the base, or a commit origin has, on every path. A target that did
-    /// not take is said once; the move is tried again each time.
     pub fn put(work: &Work, conn: &mut Connection, key: &str, base: &str, carry: bool) -> OnBase {
         if work.folder.is_empty() {
             return OnBase::Stayed;
@@ -109,7 +88,6 @@ impl OnBase {
         answer
     }
 
-    /// What a build session hears as it starts: the line for a folder not put on the plan's base, none otherwise.
     pub fn start_line(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Option<String> {
         let base = FirstPr::base_named(state_dir, key)?;
         let here = Work::of(conn, key)?;
@@ -118,9 +96,6 @@ impl OnBase {
             .and_then(|answer| answer.line())
     }
 
-    /// Each live build session of a ticket that builds or tests has its folder put on its base again; the session hears
-    /// the one line when the folder moved or could not. Parts follow too: their key is `KEY@repo`. A session whose
-    /// run in the background still goes on is left alone: the run would read a mixed tree.
     pub fn follow(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
         let mut lines = Vec::new();
         let logs = units::all_logs();
@@ -157,7 +132,6 @@ impl OnBase {
     }
 }
 
-/// One try at the move: the answer, or the mark to say it once by and the reason.
 struct Try<'a> {
     folder: &'a Path,
     target: &'a str,
@@ -176,7 +150,6 @@ impl Try<'_> {
             String::new()
         };
         let marked: Vec<&str> = marked.lines().filter(|path| !path.is_empty()).collect();
-        // a file marked intent-to-add (`git add -N`) blocks the stash; only its index entry leaves, the file stays
         if !marked.is_empty() {
             let mut args = vec!["rm", "--cached", "--quiet", "--"];
             args.extend(&marked);
@@ -210,7 +183,6 @@ impl Try<'_> {
         if dirty && !self.carry {
             return not_moved("It has a change that is not committed".into());
         }
-        // behind the base, or a commit origin has (a squash-merged base's head): never a commit only the folder has
         let on_origin =
             || run(&["branch", "--remotes", "--contains", "HEAD"]).is_ok_and(|out| !out.is_empty());
         if run(&["merge-base", "--is-ancestor", "HEAD", self.target]).is_err() && !on_origin() {
@@ -223,7 +195,6 @@ impl Try<'_> {
             run(&["stash", "push", "--quiet"]).map_err(|said| fail(&said))?;
             let carried = run(detach).and_then(|_| run(&["stash", "pop", "--quiet", "--index"]));
             if let Err(said) = carried {
-                // back to where it was, the change with it
                 let _ = run(&["checkout", "--quiet", "--force", "--detach", &head]);
                 let _ = run(&["stash", "pop", "--quiet", "--index"]);
                 return not_moved(format!(
@@ -240,7 +211,6 @@ impl Try<'_> {
     }
 }
 
-/// A failure with no sha to say it by: the reason is its own mark.
 fn fail(why: &str) -> (String, String) {
     (why.to_string(), why.to_string())
 }

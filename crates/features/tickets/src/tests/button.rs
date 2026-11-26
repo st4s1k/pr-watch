@@ -1,7 +1,6 @@
 use super::*;
 use prw_core::store;
 
-/// The button of `ABC-1`, a ticket of yours at `step`, with Build by itself `by_itself`.
 fn button(step: &str, by_itself: bool) -> Value {
     let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
     let row = json!({"key": "ABC-1", "mine": true, "category": "indeterminate"});

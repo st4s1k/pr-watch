@@ -1,6 +1,3 @@
-//! Claude Code's own list of its running sessions (`<claude folder>/sessions/<pid>.json`): the sessions you open
-//! yourself. Read only. A session PR Watch started (its record knows the Claude session), a headless run (`claude -p`,
-//! the queue runner's builds) and a process that is gone are not yours.
 use std::path::PathBuf;
 
 use prw_core::computer::Computer;
@@ -9,29 +6,20 @@ use serde_json::Value;
 
 use crate::record::Record;
 
-/// A session of yours that runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     pub pid: u32,
-    /// Claude Code's own session id.
     pub session: String,
-    /// The name you gave it (or Claude Code did); empty for none.
     pub name: String,
-    /// The folder it works in.
     pub folder: String,
-    /// It works on a request now; false: it waits for you.
     pub busy: bool,
-    /// A prompt in its window holds it (its file says "waiting"): it cannot answer before you do.
     pub waiting: bool,
-    /// Where it takes Claude Code's session messages (`uds:<socket>`); empty: it takes none.
     pub socket: String,
-    /// When its process started and when its file last changed, in seconds.
     pub started: i64,
     pub updated: i64,
 }
 
 impl Listed {
-    /// The folder of Claude Code's session files.
     fn folder() -> Option<PathBuf> {
         units::claude_dir().map(|dir| dir.join("sessions"))
     }
@@ -59,8 +47,6 @@ impl Listed {
         .filter(|_| file["entrypoint"] != "sdk-cli")
     }
 
-    /// The sessions you run now, the most recent first: one row per Claude session (its newest process); none that `ours`
-    /// (PR Watch's session records) started.
     pub fn yours(ours: &[Record]) -> Vec<Listed> {
         let Some(files) = Self::folder().and_then(|folder| std::fs::read_dir(folder).ok()) else {
             return Vec::new();
@@ -86,7 +72,6 @@ impl Listed {
         found
     }
 
-    /// The session of yours that runs the process whose parents are `ancestors`: the one whose Claude Code is among them.
     pub fn calling(ours: &[Record], ancestors: &[u32]) -> Option<Listed> {
         Self::yours(ours)
             .into_iter()

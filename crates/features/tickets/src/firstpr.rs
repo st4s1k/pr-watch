@@ -1,9 +1,3 @@
-//! A ticket's first PR, on its build session's staged word (`prw pr-staged <KEY>`). The session stages its change in the
-//! ticket's folder and writes a commit message file, a title and a description file; PR Watch makes the branch (named
-//! after the key) from the base the plan names, commits, pushes the branch and opens the PR, ready for review and never a
-//! draft. A session never runs git switch, git commit or git push. A second word opens no second PR. A part of the
-//! ticket in another repo (`prw pr-staged <KEY>@<repo>`, `parts.rs`) does the same in its own repo, with no step of its
-//! own and its base in `notes-<repo>.md`.
 use crate::{Error, FirstPrError, InstructionsError};
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
@@ -20,7 +14,6 @@ use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
 
-/// What the session wrote: the PR's title, the commit message's file and the description's file.
 pub struct FirstPr<'a> {
     pub title: &'a str,
     pub message_file: &'a str,
@@ -28,8 +21,6 @@ pub struct FirstPr<'a> {
 }
 
 impl FirstPr<'_> {
-    /// The base the plan names, in its `Base:` line (`Base: main, nothing it needs is only in an open PR`); a part names
-    /// its own in its notes.
     pub(crate) fn base_named(state_dir: &StateDir, key: &str) -> Option<String> {
         let file = match key.split_once('@') {
             Some((_, repo)) => format!("notes-{repo}.md"),
@@ -46,7 +37,6 @@ impl FirstPr<'_> {
         Some(word.strip_prefix("origin/").unwrap_or(word).to_string())
     }
 
-    /// The title with the ticket's key in it: the PR is found for its ticket by the key.
     fn titled(key: &str, title: &str) -> String {
         if title.to_lowercase().contains(&key.to_lowercase()) {
             title.trim().to_string()
@@ -67,7 +57,6 @@ impl FirstPr<'_> {
         }
     }
 
-    /// The PR already open for `key` in `repo` (any repo when none is given), as `<repo>#<number>`.
     pub(crate) fn open_one(conn: &Connection, key: &str, repo: &str) -> Option<String> {
         Pr::by_ticket(conn)
             .get(key)?
@@ -76,8 +65,6 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
-    /// The branch is made from the base in the folder, the staged change committed on it: nothing is lost when the base
-    /// moves the folder's head. A branch made and committed by an earlier word that failed later is taken as it is.
     fn commit(
         git: &Git,
         folder: &Path,
@@ -108,7 +95,6 @@ impl FirstPr<'_> {
             .run(folder, &["rev-parse", "--abbrev-ref", "HEAD"])
             .unwrap_or_default();
         if on != branch {
-            // the staged change goes with the folder to the branch, even when the base is somewhere else than its head
             let head = git.run(folder, &["rev-parse", "HEAD"])?;
             let carry = staged && head != to;
             if carry {
@@ -135,7 +121,6 @@ impl FirstPr<'_> {
         Ok(())
     }
 
-    /// `gh pr create` for the branch, ready for review: the PR's address.
     fn create(
         watched: &settings::Repo,
         branch: &str,
@@ -154,13 +139,10 @@ impl FirstPr<'_> {
         })
     }
 
-    /// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
     fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, FirstPrError> {
         Ok(Github::find()?.open_pr_on(watched, branch)?)
     }
 
-    /// The base the folder's branch is made from (`named`, else the remote's head), the staged change committed on it and
-    /// the branch pushed: git, and the base for the PR. A push that failed says "say the word again".
     fn pushed(
         folder: &Path,
         named: Option<String>,
@@ -196,8 +178,6 @@ impl FirstPr<'_> {
         Ok((git, base))
     }
 
-    /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it
-    /// opens none.
     pub fn open(
         &self,
         state_dir: &StateDir,
@@ -216,7 +196,6 @@ impl FirstPr<'_> {
             )));
         };
         let open = Self::open_one(conn, ticket, &here.repo);
-        // a PR really open is what a second word meets; a ticket on pr with none (its step said before the PR) gets it
         if let Some(pr) = open {
             if part || step.as_deref() == Some("pr") {
                 return Ok(format!("{key}: {pr} is open, no second PR"));
@@ -245,7 +224,6 @@ impl FirstPr<'_> {
         let watched = Settings::of(state_dir)
             .repo(&here.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.to_string()))?;
-        // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it
         if step.as_deref() == Some("pr") {
             if let Some(url) = Self::listed(&watched, here.branch_or(ticket))? {
                 return Ok(format!("{key}: {url} is open, no second PR"));
@@ -269,7 +247,6 @@ impl FirstPr<'_> {
             &Self::titled(ticket, self.title),
             &body,
         )?;
-        // the PR's own fix session works in a worktree of its own: this one lets go of the branch
         let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
         if !part && step.as_deref() != Some("pr") {
             Words { session, key }.reached(reg, conn, "pr", now)?;

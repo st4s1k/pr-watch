@@ -1,5 +1,3 @@
-//! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
-//! there (`ticket.rs` holds the clicks that start, stop and resume it); `onbase.rs` keeps the folder on the plan's base.
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
@@ -22,8 +20,6 @@ use crate::ticket::Ticket;
 
 const NOTE: &str = "ticket-work";
 
-/// Where a ticket works: the watched repo's name (empty until one is picked), its folder and the branch its PR goes on
-/// ("" means the ticket's key; a ticket Jira reopened after its PR merged has a `-fix` branch).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Work {
     pub repo: String,
@@ -32,7 +28,6 @@ pub struct Work {
 }
 
 impl Work {
-    /// Where `key` works, none until a start kept it.
     pub fn of(conn: &Connection, key: &str) -> Option<Work> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?).ok()?;
@@ -43,7 +38,6 @@ impl Work {
         })
     }
 
-    /// The branch the ticket's PR goes on: the kept one, else its key.
     pub fn branch_or<'a>(&'a self, key: &'a str) -> &'a str {
         if self.branch.is_empty() {
             key
@@ -63,7 +57,6 @@ impl Work {
             .map_err(WorkError::from)
     }
 
-    /// The folder of `repo` for `key`, made: none (and no repo) when none is named.
     pub fn checkout(
         state_dir: &StateDir,
         repo: &str,
@@ -80,8 +73,6 @@ impl Work {
         Ok(Some(folder.display().to_string()))
     }
 
-    /// The repos of the story's PRs and of its sibling subtasks' PRs: an open one counts, a merged one only when it
-    /// changed code (a docs-only PR says nothing of where the work is).
     fn parent_repos(
         state_dir: &StateDir,
         conn: &Connection,
@@ -96,8 +87,6 @@ impl Work {
         Pr::repos_of(prs, |pr| pr.changes_code(state_dir))
     }
 
-    /// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it,
-    /// then the code its words name, then a lone watched repo.
     pub fn pick_repo(state_dir: &StateDir, conn: &Connection, row: &Value) -> String {
         let watched = Settings::of(state_dir).watched();
         let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
@@ -124,7 +113,6 @@ impl Work {
             .unwrap_or_default()
     }
 
-    /// The repo and checkout `row`'s plan works in: the repo picked, its folder made.
     pub fn prepare(
         state_dir: &StateDir,
         conn: &Connection,
@@ -140,7 +128,6 @@ impl Work {
         })
     }
 
-    /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
     fn brief(&self, row: &Value, state_dir: &StateDir, at_plan: bool, rules: &str) -> String {
         let (key, title) = (
             row["key"].as_str().unwrap_or(""),
@@ -183,7 +170,6 @@ impl Work {
         text
     }
 
-    /// The plan session of `row`, launched in this folder with the ticket and your instructions for that repo.
     pub fn launch_plan(
         &self,
         state_dir: &StateDir,
@@ -224,7 +210,6 @@ fn started(started: launch::Started, key: &str) -> String {
     }
 }
 
-/// The keys of the other subtasks of `row`'s story.
 fn sibling_keys<'a>(rows: &[&'a Value], row: &Value) -> Vec<&'a str> {
     let parent = parent_key(row);
     rows.iter()
@@ -233,7 +218,6 @@ fn sibling_keys<'a>(rows: &[&'a Value], row: &Value) -> Vec<&'a str> {
         .collect()
 }
 
-/// The description of `row`'s story, as plain text ("" for none).
 fn story_description(rows: &[&Value], row: &Value) -> String {
     let parent = parent_key(row);
     rows.iter()
@@ -242,7 +226,6 @@ fn story_description(rows: &[&Value], row: &Value) -> String {
         .unwrap_or_default()
 }
 
-/// The words of the ticket's story for the pick: its title, components and "Deployable:" line, from its read row.
 fn story_text(rows: &[&Value], row: &Value) -> String {
     let parent = parent_key(row);
     rows.iter()
@@ -265,7 +248,6 @@ fn texts(list: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// The key of the ticket's parent as Jira gives it, "" for none.
 fn parent_key(row: &Value) -> &str {
     row["parent"]["key"].as_str().unwrap_or("")
 }

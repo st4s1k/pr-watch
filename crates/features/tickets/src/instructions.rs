@@ -1,13 +1,3 @@
-//! Your instructions: your own files, skills and texts on top of pr-implement, set in Settings › Claude Code. Read in place
-//! where the old app keeps them: `<state folder>/instructions/list.json` ({"items": [{"id", "where", "kind", "value"}]})
-//! and a text's words beside it as `<name>.md`. A `where` of "" is every repo, else a watched repo's name.
-//!
-//! Settings changes them: add, edit and remove one file, skill or text. Each change runs under one lock on the kept
-//! list (`instructions/list.json`, written whole), a text's words are its own `<name>.md` beside it, and each change
-//! is one line in the settings log, so Activity shows it.
-//!
-//! The skill of Start in my session, picked in Settings › Tickets, is kept beside them in `instructions/mine.json`
-//! ({"skill"}), one line in the settings log for each change.
 use crate::InstructionsError;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
@@ -20,17 +10,14 @@ use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 const KINDS: [&str; 3] = ["file", "skill", "text"];
-/// PR Watch's own skill: it always runs, never one of yours.
 pub(crate) const OWN: &str = "prw-pr-implement";
 
-/// One change at a time: Settings sends them one by one, and a list written whole must not lose another's.
 static LOCK: Mutex<()> = Mutex::new(());
 
 const WORDS_IN_NAME: usize = 5;
 const NAME_LONGEST: usize = 48;
 const PICK_FIRST: &str = "Pick your skill first: Settings › Tickets › Start in my session";
 
-/// The instructions kept in `state_dir`.
 pub struct Instructions<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -57,14 +44,12 @@ impl Instructions<'_> {
         )
     }
 
-    /// The folder and the text of an installed skill, none when it is not installed.
     pub(crate) fn skill_text(name: &str) -> Option<(PathBuf, String)> {
         let file = Self::skill_file(name)?;
         let text = std::fs::read_to_string(&file).ok()?;
         Some((file.parent()?.to_path_buf(), text))
     }
 
-    /// A file's path as written: `~/` is your home folder.
     fn expanded(value: &str) -> PathBuf {
         match (value.strip_prefix("~/"), Computer::user_dir()) {
             (Some(rest), Some(home)) => home.join(rest),
@@ -72,7 +57,6 @@ impl Instructions<'_> {
         }
     }
 
-    /// Every instruction, in the order you added them; none before the first.
     pub(crate) fn items(&self) -> Vec<Value> {
         std::fs::read_to_string(self.folder().join("list.json"))
             .ok()
@@ -84,7 +68,6 @@ impl Instructions<'_> {
             .collect()
     }
 
-    /// The names of the skills installed in `~/.claude/skills`, but PR Watch's own.
     fn skills() -> Vec<String> {
         let Some(dir) =
             Self::skill_file("x").and_then(|file| file.parent()?.parent().map(Path::to_path_buf))
@@ -102,7 +85,6 @@ impl Instructions<'_> {
         found
     }
 
-    /// The words of what is missing from an instruction: "" while its file, skill or text is there.
     pub(crate) fn gone(&self, item: &Value) -> String {
         let value = item["value"].as_str().unwrap_or("");
         match item["kind"].as_str().unwrap_or("") {
@@ -119,9 +101,6 @@ impl Instructions<'_> {
         }
     }
 
-    /// GET /api/tickets/instructions: the list with each one's text, what is gone, whether its repo is still watched and
-    /// its words (`words`: where it applies, its kind, what it says in a line and the places to pick), the watched repos,
-    /// the installed skills and the skill of Start in my session.
     pub fn listed(&self) -> Value {
         let repos = self.repos();
         let shown: Vec<Value> = self
@@ -143,7 +122,6 @@ impl Instructions<'_> {
         json!({"items": shown, "repos": repos, "skills": Self::skills(), "mine": self.mine_shown()})
     }
 
-    /// One instruction in the words Settings lists it with.
     fn words(one: &Value, repos: &[String]) -> Value {
         let kind = one["kind"].as_str().unwrap_or("");
         let value = one["value"].as_str().unwrap_or("");
@@ -169,7 +147,6 @@ impl Instructions<'_> {
             "places": Self::places(one, repos)})
     }
 
-    /// The places an instruction may apply to: every repo, each watched repo, and its own when that is no longer watched.
     pub(crate) fn places(one: &Value, repos: &[String]) -> Value {
         let mut places = vec![json!({"v": "", "l": "Every repo"})];
         places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
@@ -180,8 +157,6 @@ impl Instructions<'_> {
         json!(places)
     }
 
-    /// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
-    /// line naming it (the turn opens it with the Skill tool). Why, when one is gone: the turn then waits.
     pub(crate) fn for_triage(&self) -> Result<String, InstructionsError> {
         let mut parts = Vec::new();
         for one in self
@@ -198,7 +173,6 @@ impl Instructions<'_> {
         Ok(parts.join("\n\n"))
     }
 
-    /// One instruction as words a turn or review reads: a file's words, a text's words, a skill's name.
     pub(crate) fn words_of(&self, one: &Value) -> String {
         let value = one["value"].as_str().unwrap_or("");
         match one["kind"].as_str().unwrap_or("") {
@@ -208,8 +182,6 @@ impl Instructions<'_> {
         }
     }
 
-    /// What a private review reads of your instructions for `repo`: every repo's and the repo's own, each one's words;
-    /// one that is gone, or a text for the story's session alone, is left out.
     pub(crate) fn for_review(&self, repo: &str) -> Vec<String> {
         self.items()
             .into_iter()
@@ -231,8 +203,6 @@ impl Instructions<'_> {
             .collect()
     }
 
-    /// (where, value) as asked, or why not in Settings' words. `was`: the repo before an edit, kept though no longer
-    /// watched.
     fn checked(
         &self,
         asked: &Value,
@@ -268,7 +238,6 @@ impl Instructions<'_> {
         Ok((place, value))
     }
 
-    /// A new text's file name: its first words, made unique ("use-assertj-never-hamcrest", then "-2").
     fn name_for(&self, text: &str, taken: &[String]) -> String {
         let words: Vec<&str> = text.split_whitespace().take(WORDS_IN_NAME).collect();
         let mut base = String::new();
@@ -289,7 +258,6 @@ impl Instructions<'_> {
         name
     }
 
-    /// An instruction in the settings log's words: "file ~/Notes/rules.md (Every repo)".
     fn said(item: &Value) -> String {
         let place = item["where"].as_str().filter(|place| !place.is_empty());
         format!(
@@ -305,7 +273,6 @@ impl Instructions<'_> {
             .map_err(|why| InstructionsError::Refused(format!("{name}.md is not saved: {why}")))
     }
 
-    /// `how` on the kept list under the lock, the list written back, the line it returns in the settings log.
     fn change(
         &self,
         how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
@@ -347,7 +314,6 @@ impl Instructions<'_> {
             })
     }
 
-    /// Add a file, a skill or a text ({"kind", "where", "value"}; a text's "value" is its words), at the list's end.
     pub fn add(&self, asked: &Value) -> Result<(), InstructionsError> {
         let kind = Self::asked_text(asked, "kind");
         if !KINDS.contains(&kind.as_str()) {
@@ -381,7 +347,6 @@ impl Instructions<'_> {
         })
     }
 
-    /// Edit one ({"id", "where", "value"}): its kind stays, and a text's words go to its file.
     pub fn edit(&self, asked: &Value) -> Result<(), InstructionsError> {
         self.change(|kept| {
             let at = Self::position(kept, asked)?;
@@ -400,7 +365,6 @@ impl Instructions<'_> {
         })
     }
 
-    /// × on one ({"id"}): it goes, and a text's file with it.
     pub fn remove(&self, asked: &Value) -> Result<(), InstructionsError> {
         self.change(|kept| {
             let item = kept.remove(Self::position(kept, asked)?);
@@ -415,7 +379,6 @@ impl Instructions<'_> {
         self.folder().join("mine.json")
     }
 
-    /// The skill picked, "" for none.
     fn mine_picked(&self) -> String {
         std::fs::read_to_string(self.mine_file())
             .ok()
@@ -424,8 +387,6 @@ impl Instructions<'_> {
             .unwrap_or_default()
     }
 
-    /// Settings' row: {"skill", "gone": its words when it is no longer installed, else "", "choices": [[value, words]],
-    /// "said": `gone` with a capital}. The choices are None, each installed skill and the pick when it is gone.
     pub fn mine_shown(&self) -> Value {
         let skill = self.mine_picked();
         let missing = if skill.is_empty() {
@@ -446,7 +407,6 @@ impl Instructions<'_> {
         json!({"skill": skill, "gone": missing, "choices": choices, "said": said})
     }
 
-    /// Settings' pick ({"skill"}, "" for none): refused for a skill that is not installed.
     pub fn choose_mine(&self, asked: &Value) -> Result<(), InstructionsError> {
         let skill = asked["skill"].as_str().unwrap_or("").trim().to_string();
         if !skill.is_empty() && !Self::skills().contains(&skill) {
@@ -466,7 +426,6 @@ impl Instructions<'_> {
         Ok(())
     }
 
-    /// The skill Start in my session opens, or why it cannot: none picked, or the one picked is no longer installed.
     pub fn mine_usable(&self) -> Result<String, InstructionsError> {
         let skill = self.mine_picked();
         if skill.is_empty() {

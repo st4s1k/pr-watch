@@ -53,7 +53,6 @@ fn an_ended_sessions_last_screen_says_when_it_ended_and_is_not_live() {
 #[test]
 fn an_unfit_id_has_no_screen() {
     let dir = folder("unfit");
-    // a file beside the sessions folder, which `../outside` would reach
     std::fs::write(
         dir.join("outside.screen"),
         json!({"cols": 10, "rows": 1, "ansi": "secret"}).to_string(),

@@ -1,12 +1,8 @@
-//! The text of CHANGELOG.md as sections: a release (`## v1.2.0 · 2026-10-30`), the changes not released yet
-//! (`## Unreleased`) and one change (`## 2026-10-30 · abc1234 · title`), each with its lines and its `###` parts.
 use prw_core::version::Version;
 use serde_json::{json, Value};
 
-/// A `###` part of a section: its title and lines.
 type Part = (String, Vec<String>);
 
-/// A section being read: its heading, its lines before the first part, its parts.
 struct Open {
     start: Start,
     lines: Vec<String>,
@@ -32,7 +28,6 @@ impl Start {
             })
     }
 
-    /// The heading a `## ` line holds, or None for a line that is no section's start.
     fn of(line: &str) -> Option<Start> {
         let rest = line.strip_prefix("## ")?.trim();
         if rest == "Unreleased" {
@@ -73,11 +68,9 @@ impl Start {
     }
 }
 
-/// The text of a CHANGELOG.md.
 pub struct Notes<'a>(pub &'a str);
 
 impl Notes<'_> {
-    /// Add `line` to the last of `into`: a wrapped line of a bullet joins it, anything else is a line of its own.
     fn push(into: &mut Vec<String>, line: &str) {
         let wrapped = line.starts_with(char::is_whitespace)
             && !line.trim_start().starts_with("- ")
@@ -91,7 +84,6 @@ impl Notes<'_> {
         }
     }
 
-    /// The sections of a CHANGELOG.md, newest first as written: `{version, date, sha, title, lines, parts}`.
     pub fn sections(&self) -> Vec<Value> {
         let mut found: Vec<Open> = Vec::new();
         let mut open = false;
@@ -131,7 +123,6 @@ impl Notes<'_> {
             .collect()
     }
 
-    /// The release notes GitHub keeps as the body of a release, as one section.
     pub fn of_release(version: &str, date: &str, body: &str) -> Value {
         let day = if date.is_empty() { "0000-00-00" } else { date };
         Notes(&format!("## {version} · {day}\n{body}"))

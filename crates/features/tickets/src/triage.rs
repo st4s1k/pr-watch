@@ -1,11 +1,3 @@
-//! A story of yours that nobody has worked on gets its open subtasks with no assignee sorted at once, after each read of
-//! Jira, not at its Start (the maintainer, 2026-10-28: "if a ticket is on me, and it hasn't been worked on, assign
-//! relevant subtask on me"). Untouched: no claim, step, session, PR or branch names the story or a subtask, and no
-//! subtask is in progress. Each such subtask gets ONE answer from one `claude -p` turn, kept in `pr-watch.db`
-//! (`tickets-triage`): "you", "other" (who: devops, another team) or "unsure", and the subtasks it needs first ("after").
-//! Code acts on it: "you" is assigned to you (one Jira write, its status left alone), "other" shows as "For <who>",
-//! "unsure" says so on its row. A subtask that has an assignee gets no turn and no write. Your team's rules come from
-//! Your instructions, never from code. One story is asked per check, so a check stays short.
 use crate::Error;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
@@ -41,7 +33,6 @@ first (a tests subtask after the code it tests); an empty list for none. Your te
 person's instructions below, never your own guess.\n\n{rules}\n\n\
 Answer with JSON only: {\"KEY\": {\"for\": \"you|other|unsure\", \"who\": \"devops\", \"after\": [\"KEY\"]}}";
 
-/// A story nobody has worked on, with all its subtasks, whoever's they are.
 struct Story<'a> {
     head: &'a Value,
     subs: Vec<&'a Value>,
@@ -51,7 +42,6 @@ fn key(row: &Value) -> &str {
     row["key"].as_str().unwrap_or("")
 }
 
-/// The subtasks of `story` to sort: open, with no assignee and no answer yet.
 fn due<'a>(story: &Story<'a>, answers: &Value) -> Vec<&'a Value> {
     story
         .subs
@@ -89,8 +79,6 @@ fn prompt(story: &Story, due: &[&Value], rules: &str) -> String {
         .replace("{rules}", rules)
 }
 
-/// {key: {"for", "who", "after"}} of the JSON in `text`: a key missing, a bad "for" or text that does not read is
-/// "unsure" with its "why"; "after" keeps the other subtasks' keys only.
 fn parsed(text: &str, keys: &[&str], siblings: &HashSet<&str>) -> Value {
     let said: Value = text
         .find('{')
@@ -135,11 +123,9 @@ fn said(key: &str, answer: &Value) -> String {
     format!("{key} {whose}")
 }
 
-/// The sorting of a story's subtasks, kept and acted on.
 pub struct Triage;
 
 impl Triage {
-    /// The kept answers: {SUBTASK: {"for", "who", "after", "at", "why"?, "assigned"?}}.
     fn kept(conn: &Connection) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
@@ -149,7 +135,6 @@ impl Triage {
             .unwrap_or_else(|| json!({}))
     }
 
-    /// {SUBTASK: the siblings it needs done first}, from the sorting of its story ("after").
     pub fn after(conn: &Connection) -> HashMap<String, Vec<String>> {
         Self::kept(conn)
             .as_object()
@@ -171,8 +156,6 @@ impl Triage {
         let _ = keep::Keep::on(conn).serve_put(KEY, &answers.to_string());
     }
 
-    /// The stories of yours, open, that nobody has worked on: no step, claim, session, PR or branch on the story or one of
-    /// its subtasks, and no subtask in progress.
     fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let steps = Ticket::with_steps(conn, rows);
         let nobody = |row: &Value| {
@@ -201,7 +184,6 @@ impl Triage {
             .collect()
     }
 
-    /// The one turn on `story`'s `due` subtasks: its answers kept and said; an error when the turn gave none.
     fn sort(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -244,8 +226,6 @@ impl Triage {
         Ok(format!("{}: sorted its subtasks: {line}", key(story.head)))
     }
 
-    /// Each "you" answer not assigned yet, of a story still untouched: assigned to you when Jira says nobody has it (one
-    /// PUT), and kept as assigned either way. A call that fails keeps nothing: the next read tries again.
     fn assign(
         conn: &mut Connection,
         jira: &Jira,
@@ -282,8 +262,6 @@ impl Triage {
         (lines, failure)
     }
 
-    /// After a read of Jira: the next untouched story's subtasks to sort get their one turn (none while a limit of the
-    /// Usage tab holds), then each "you" is assigned. Never raises: a failure goes to Errors until it works.
     pub fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -328,7 +306,6 @@ impl Triage {
         lines
     }
 
-    /// {subtask: its row's words}: SORTING for those waiting for their turn, "For <who>" for another's, UNSURE.
     pub fn words(conn: &Connection, data: &Value) -> HashMap<String, String> {
         let answers = Self::kept(conn);
         let rows = read::all(data);

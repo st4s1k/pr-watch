@@ -1,6 +1,3 @@
-//! The old app's tmux server (`tmux -L pr-watch`): its review and fix sessions ran there. prw runs its sessions in
-//! its own host, so the server is ended, but only once no session of it is at work; one at work waits for the next
-//! start of prw serve. The second step that cannot be taken back.
 use std::process::Command;
 use std::time::Duration;
 
@@ -9,17 +6,14 @@ use prw_core::programs;
 
 const SERVER: &str = "pr-watch";
 const LIMIT: Duration = Duration::from_secs(30);
-/// On Claude Code's spinner line while it works.
 const WORKING: &str = "esc to interrupt";
 
-/// What the step did: its line, and the word kept for the next start (`waiting`, `ended`); None when there is no
-/// old server.
 pub struct Step {
     pub line: String,
     pub state: Option<&'static str>,
 }
 
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
+#[allow(clippy::disallowed_methods)]
 fn call(args: &[&str]) -> Result<String, ()> {
     let tmux = programs::find("tmux").ok_or(())?;
     let mut command = Command::new(tmux);
@@ -29,7 +23,6 @@ fn call(args: &[&str]) -> Result<String, ()> {
         .map_err(|_| ())
 }
 
-/// The sessions of the old server that show Claude Code at work.
 fn working(names: &[&str]) -> Vec<String> {
     names
         .iter()

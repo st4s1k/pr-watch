@@ -1,5 +1,3 @@
-//! A team preset: what is wrong with it, and merged into a config, with what that changes: the preview the page shows
-//! before it saves the merged config its normal way. Nothing is written here.
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
@@ -8,14 +6,11 @@ use crate::pattern;
 use crate::rows::Rows;
 use crate::workinghours::WorkingHours;
 
-/// One team preset, as a value of a presets file or of the manager's form.
 pub struct Preset<'a>(pub &'a Value);
 
 impl Preset<'_> {
-    /// The keys of a repo of a preset.
     pub(crate) const REPO_KEYS: [&'static str; 4] = ["repo", "name", "auto_review", "evidence"];
 
-    /// A value as trimmed text: null is "".
     pub fn text(value: &Value) -> String {
         match value {
             Value::Null => String::new(),
@@ -24,7 +19,6 @@ impl Preset<'_> {
         }
     }
 
-    /// What is wrong with one preset, as (field, text) pairs. A repo's evidence is optional.
     pub fn checks(&self) -> Vec<(String, String)> {
         let preset = self.0;
         let mut found = Vec::new();
@@ -157,7 +151,6 @@ impl Preset<'_> {
         }
     }
 
-    /// What a rule sets, for the preview: "Full review, manual approve".
     fn rule_text(rule: &Value) -> String {
         let mut parts: Vec<String> = rule["review_level"]
             .as_str()
@@ -201,8 +194,6 @@ impl Preset<'_> {
         }
     }
 
-    /// A config with a team preset merged in, and what that changes. Its repos are added, or take the preset's switches
-    /// where they are watched already; a repo the preset does not list stays and is only named. Returns (merged, changes).
     pub fn apply(&self, config: &Value) -> (Value, Value) {
         let preset = self.0;
         let mut merged = config.clone();
@@ -337,7 +328,6 @@ impl Preset<'_> {
         )
     }
 
-    /// A preset's groups and rules into `merged`, adding only.
     fn rules(merged: &mut Value, preset: &Value) -> Vec<Value> {
         let mut said = Vec::new();
         let mut groups: Map<String, Value> =

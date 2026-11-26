@@ -1,8 +1,3 @@
-//! Update: install the newest release on one safe path, for the Update button, Check for updates and the automatic
-//! update. The app swaps its archive in (appswap.rs); a git checkout fast-forwards to the release's tag, never
-//! further and never anything but a fast-forward: local changes to tracked files, or local commits that are not in
-//! the release, make it refuse with the reason. Either then merges the installed skills with the release's.
-//! `DRY_RUN=1`: apply changes nothing and says what it would do.
 use std::path::Path;
 
 use prw_core::here::{self, Here};
@@ -20,7 +15,6 @@ use crate::releases::Release;
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
 
-/// One update of the state folder's copy: `how` starts the actions.log line ("update", or "auto-update").
 pub struct Apply<'a> {
     pub state_dir: &'a StateDir,
     pub how: How,
@@ -35,8 +29,6 @@ impl<'a> Apply<'a> {
         json!({"ok": false, "message": message.into()})
     }
 
-    /// Installs the newest release. Returns `{ok, message, steps, from, to, updated}`, and `retry` with a failure that may
-    /// pass by itself (a fetch, a download). `how` starts the actions.log line ("update", or "auto-update").
     pub fn run(&self) -> Value {
         let state_dir = self.state_dir;
         let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
@@ -228,8 +220,6 @@ impl<'a> Apply<'a> {
         self.finished("checkout", from, release, steps)
     }
 
-    /// `prw update skills`: the update's skills step on its own, against the release this copy came with. For a merge an
-    /// update skipped or did not know to do; the same step, so it counts and says the same.
     pub fn merge_installed(&self) -> Value {
         let release = match prw_install::release::Release::folder() {
             Ok(dir) => dir,
@@ -240,7 +230,6 @@ impl<'a> Apply<'a> {
         json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
     }
 
-    /// The installed skills merged with the release's, one step line; a clash goes to Errors, once per file and release.
     fn merge_skills(&self, release_dir: &Path, release: &str) -> String {
         let state_dir = self.state_dir;
         let removed = match prw_install::skills::Skills::new(state_dir).retire_installed() {

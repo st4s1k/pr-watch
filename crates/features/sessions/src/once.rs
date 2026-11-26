@@ -1,5 +1,3 @@
-//! A message to a session of yours, sent once per id: each id is claimed before the send, so a check that overlaps does
-//! not send it twice, and the claim is undone when the send fails.
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
@@ -8,10 +6,8 @@ use prw_pr::engine::Ctx;
 use crate::listed::Listed;
 use crate::messenger::Messenger;
 
-/// When an id was told to the holder of a PR (key: `<pr>/<id>`).
 pub const TOLD: &str = "holdtold";
 
-/// The ids `ids` of the PR `key`, for the session `one`.
 pub struct Once<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
@@ -20,7 +16,6 @@ pub struct Once<'a> {
 }
 
 impl Once<'_> {
-    /// When the id was told to the holder of the PR.
     pub fn at(conn: &Connection, key: &str, id: &str) -> Option<i64> {
         keep::Keep::on(conn)
             .note_get(TOLD, &format!("{key}/{id}"))
@@ -29,7 +24,6 @@ impl Once<'_> {
             .ok()
     }
 
-    /// Send `text`. False when it was not sent.
     pub fn send(&self, ctx: &mut Ctx, text: &str) -> bool {
         let key = self.key;
         let now = ctx.now.to_string();

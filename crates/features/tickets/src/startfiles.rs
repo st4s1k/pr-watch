@@ -1,11 +1,3 @@
-//! What a ticket's start writes in the ticket's folder, as the old app did (`extraprompt.py`, `skillload.py`):
-//! `instructions.md` (your instructions for the repo, every repo's first, then the repo's own, each file and text read
-//! fresh), `instructions-shared.md` (the same without the texts for the story's session alone) and `skills.md` (the
-//! skills the session has from its first message: pr-implement, each skill your instructions name and the code, test
-//! and writing skills those point to). The first prompt only names `instructions.md`; the launch gives `skills.md`
-//! to Claude Code's `--append-system-prompt-file` (`sessions/options.rs`). An instruction whose file, skill or text is
-//! gone stops the start, and its words say which. Why: your instructions win over the skill's defaults, and a long
-//! text on the command line would not start.
 use crate::InstructionsError;
 use prw_core::statedir::StateDir;
 use std::path::Path;
@@ -14,11 +6,8 @@ use serde_json::Value;
 
 use crate::instructions::{Instructions, OWN};
 
-/// The word of an instruction for every repo.
 const EVERY: &str = "Every repo";
-/// A text's reach for the story's session alone.
 const STORY: &str = "story";
-/// Code, test and writing skills a skill may name: they load too.
 const POINTED_TO: [&str; 4] = [
     "prw-writing-std",
     "writing-std",
@@ -56,7 +45,6 @@ const SKILLS_TOP: &str = "# Skills loaded for this session\n\nPR Watch loaded th
 each one. Where two differ and your user added instructions.md, it decides which \
 wins (it says so at its top). A skill's own folder, below its name, holds the files it points to.\n";
 
-/// The files a start writes for `repo`, from the instructions kept in `state_dir`.
 pub struct StartFiles<'a> {
     pub state_dir: &'a StateDir,
     pub repo: &'a str,
@@ -71,7 +59,6 @@ impl StartFiles<'_> {
         item["where"].as_str().unwrap_or("")
     }
 
-    /// The instructions for `repo`: every repo's first, then its own, each in the list's order.
     fn chosen(&self, items: Vec<Value>) -> Vec<Value> {
         let repo = self.repo;
         let (every, own): (Vec<Value>, Vec<Value>) = items
@@ -81,7 +68,6 @@ impl StartFiles<'_> {
         every.into_iter().chain(own).collect()
     }
 
-    /// What one part says: a file's or a text's words as they are now, a skill's as one that wins over `OWN`.
     fn body(&self, item: &Value) -> String {
         let value = item["value"].as_str().unwrap_or("");
         match item["kind"].as_str().unwrap_or("") {
@@ -95,7 +81,6 @@ impl StartFiles<'_> {
         }
     }
 
-    /// instructions.md: the top, then a numbered part per instruction. The words of the first one gone are the error.
     fn page(&self, items: &[Value]) -> Result<String, InstructionsError> {
         let instructions = Instructions {
             state_dir: self.state_dir,
@@ -123,7 +108,6 @@ impl StartFiles<'_> {
         Ok(parts.join("\n"))
     }
 
-    /// Writes `page_of` to `target`, or removes the page of a start before when there is nothing to say.
     fn put(&self, target: &Path, page_of: &[Value]) -> Result<(), InstructionsError> {
         if page_of.is_empty() {
             let _ = std::fs::remove_file(target);
@@ -135,8 +119,6 @@ impl StartFiles<'_> {
         })
     }
 
-    /// The skills a session has from its first message: `OWN`, each skill your instructions name for the repo, then each
-    /// of `POINTED_TO` that a skill before it names (again for each one added); each once, installed ones only.
     fn names(picked: &[Value]) -> Vec<String> {
         let installed = |name: &str| Instructions::skill_text(name).is_some();
         let mut found = vec![OWN.to_string()];
@@ -162,8 +144,6 @@ impl StartFiles<'_> {
         found
     }
 
-    /// skills.md: each skill of `names` with its text as it is installed now. None of them installed: the file of a start
-    /// before goes and the launch is given none.
     fn write_skills(target: &Path, picked: &[Value]) -> Result<(), InstructionsError> {
         let parts: Vec<String> = Self::names(picked)
             .iter()
@@ -189,8 +169,6 @@ impl StartFiles<'_> {
         })
     }
 
-    /// At a start in `repo`: the three files written in `folder`; the sentence the first prompt adds, "" with no
-    /// instructions for that repo. The words of the first instruction that is gone are the error: no start.
     pub fn write(&self, folder: &Path) -> Result<String, InstructionsError> {
         let picked = self.chosen(
             Instructions {

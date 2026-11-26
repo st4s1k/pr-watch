@@ -1,5 +1,3 @@
-//! My tickets: the state tables of a ticket's step and its question, the check's Jira read, Jira moves and the tab's
-//! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
 mod asks;
@@ -107,7 +105,6 @@ pub use newcomment::{CommentEvent, NewComment};
 pub use newcomments::NewComments;
 pub use others::Others;
 pub use points::qa_waits;
-/// The check's Jira read under its first name: the test of the report in prw-loop builds it so.
 pub use prw_pr::check::JiraStep as Step;
 pub use reopen::Reopen;
 pub use repomove::{RepoMove, Restart};

@@ -1,11 +1,5 @@
-//! The update line: what the window shows of a release that is found, worked out from the status the look saved
-//! (`Look::status`). With auto-update on, a release that installs by itself shows nothing, and one that cannot, or does not
-//! yet, shows as a line with its reason. With auto-update off the Update button stays. Either opens the dialog "Update
-//! available" with the notes of the new release. The reasons are the ones the update's code has: a try that waits
-//! (`autoWait`), local changes, a diverged copy, and a try that failed.
 use serde_json::{json, Value};
 
-/// The status of one look, read for the window.
 pub struct Line<'a>(pub &'a Value);
 
 impl Line<'_> {
@@ -24,7 +18,6 @@ impl Line<'_> {
         self.0["autoUpdate"] == true
     }
 
-    /// Why the update is not installed, each in its own words, the one that blocks it first.
     fn reasons(&self) -> Vec<String> {
         let status = self.0;
         let mut found = Vec::new();
@@ -52,8 +45,6 @@ impl Line<'_> {
         found
     }
 
-    /// "line": auto-update on and a reason; "button": auto-update off; "none": no update, one that installs now, or one that
-    /// comes by itself.
     fn show(&self, reasons: &[String]) -> &'static str {
         let waiting = self.0["behind"].as_u64().unwrap_or(0) > 0 && self.0["installing"].is_null();
         match (waiting, self.auto(), reasons.is_empty()) {
@@ -63,8 +54,6 @@ impl Line<'_> {
         }
     }
 
-    /// The notes of the new release as the dialog shows them: a title, its lines, its parts. A checkout without notes lists
-    /// its commits as one section.
     fn notes(&self) -> Vec<Value> {
         let bullets = |lines: &Value| -> Vec<String> {
             lines
@@ -115,8 +104,6 @@ impl Line<'_> {
         notes
     }
 
-    /// `{show, words, why, dialog: {sub, warnings, notes}}`: the line or the button, "v1.261.17 available" with the first
-    /// reason under auto-update, and the dialog's versions, every reason and notes.
     pub fn answer(&self) -> Value {
         let reasons = self.reasons();
         let show = self.show(&reasons);

@@ -1,8 +1,3 @@
-//! The time a session worked, logged on Jira subtasks by PR Watch itself (never by a session: the guard refuses the
-//! word). It is the span of the session's Claude log minus every stretch over 15 minutes with no entry, so a night
-//! waiting for Build it counts nothing. A plan, build, check or conflict session logs on its own ticket; a fix session
-//! splits its time over the tickets of the PRs it pushed, else logs on its own. What was logged is kept, one note per
-//! session and ticket, so time is posted once.
 use crate::Error;
 use serde_json::{json, Value};
 
@@ -20,11 +15,8 @@ use crate::now::Transcript;
 use crate::record::Record;
 use crate::stretch::Stretch;
 
-/// Less than this is not worth a worklog.
 const LEAST: i64 = 60;
-/// The note of what a session logged: `<session id>:<KEY>`.
 const NOTE: &str = "worklog";
-/// The kinds that log time, and the one that follows its pushes.
 const LOGS: [Kind; 5] = [
     Kind::Plan,
     Kind::Build,
@@ -33,7 +25,6 @@ const LOGS: [Kind; 5] = [
     Kind::Conflict,
 ];
 
-/// The time sessions logged, under one state folder.
 pub struct Worked<'a> {
     state_dir: &'a StateDir,
 }
@@ -43,7 +34,6 @@ impl<'a> Worked<'a> {
         Self { state_dir }
     }
 
-    /// The time of every entry of the session's Claude log.
     fn times_of(session: &Record) -> Vec<i64> {
         if session.claude.is_empty() {
             return Vec::new();
@@ -59,8 +49,6 @@ impl<'a> Worked<'a> {
             .collect()
     }
 
-    /// The tickets the session's time goes to: the PRs a fix session pushed (the notes `pushed` it owns) each name one;
-    /// else its own ticket. A kind that logs no time has none.
     fn tickets_of(conn: &Connection, session: &Record) -> Vec<String> {
         if !LOGS.contains(&session.kind) {
             return Vec::new();
@@ -92,7 +80,6 @@ impl<'a> Worked<'a> {
         format!("{}:{key}", session.id)
     }
 
-    /// What the session logged on its tickets before: the log time each mark reaches, by ticket.
     fn marks(conn: &Connection, session: &Record) -> Vec<(String, i64)> {
         let under = format!("{}:", session.id);
         keep::Keep::on(conn)
@@ -106,8 +93,6 @@ impl<'a> Worked<'a> {
             .collect()
     }
 
-    /// Where a ticket's time begins: its own mark, else the latest mark of the session's other tickets (a ticket that
-    /// joined later), else the session's start.
     fn begins(marks: &[(String, i64)], session: &Record, key: &str) -> i64 {
         let own = marks
             .iter()
@@ -121,7 +106,6 @@ impl<'a> Worked<'a> {
         format!("jira-worklog:{}", Self::note_key(session, key))
     }
 
-    /// Logs `share` seconds on `key`, if it is a subtask: a ticket with no parent is a story, and gets none.
     fn post(
         jira: &Jira,
         session: &Record,
@@ -143,7 +127,6 @@ impl<'a> Worked<'a> {
             began,
             comment: &comment,
         };
-        // the post reads the worklogs first: time Jira has already (a mark that failed, a kill) is not posted again
         if let Wrote::AlreadyThere(id) = jira.log_work(key, &work)? {
             log::action(&format!(
                 "{}: the {share}s on {key} are in Jira already (worklog {id})",
@@ -173,8 +156,6 @@ impl<'a> Worked<'a> {
             .map_err(Error::from)
     }
 
-    /// Logs the time the session worked since its last mark, with `jira`, on its tickets (or on `only`, one of them, as
-    /// the move to Pending asks). A failure is one line in Errors and the mark stays, so the next try posts the time.
     pub fn log_with(
         &self,
         conn: &mut Connection,
@@ -225,7 +206,6 @@ impl<'a> Worked<'a> {
         }
     }
 
-    /// `log_with`, opening Jira: a session of an install with no Jira login logs nothing.
     pub fn log(&self, conn: &mut Connection, session: &Record, only: Option<&str>) {
         if Self::tickets_of(conn, session).is_empty() {
             return;
@@ -235,7 +215,6 @@ impl<'a> Worked<'a> {
         }
     }
 
-    /// The live sessions that work on `key` log their time so far on it: before the move to Pending, whose time Jira asks for.
     pub fn log_live(&self, conn: &mut Connection, jira: &Jira, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
             if Self::tickets_of(conn, &session)

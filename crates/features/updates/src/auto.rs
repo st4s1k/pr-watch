@@ -1,8 +1,3 @@
-//! The automatic update (`auto_update`): tried by `tick` between two checks once a look found a new release. The same
-//! safe path as the Update button (apply.rs), once per release, also while sessions work
-//! (they go on calling the new `prw`), with one notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
-//! later, with no notification.
-
 use prw_core::config::Settings;
 use prw_core::here::Here;
 use prw_core::power::Power;
@@ -21,7 +16,6 @@ use crate::saved::Saved;
 use crate::time::{self, Window};
 use crate::Error;
 
-/// The automatic update of one state folder.
 pub struct Auto<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -31,7 +25,6 @@ impl<'a> Auto<'a> {
         Auto { state_dir }
     }
 
-    /// The first bullet of the newest release's changelog section, without its Added/Changed/Fixed tag.
     fn first_change() -> String {
         let text = Here::find()
             .map(|here| here.changelog())
@@ -64,7 +57,6 @@ impl<'a> Auto<'a> {
         json!({"action": action, "message": message.into()})
     }
 
-    /// One automatic update attempt: `{action: none | deferred | busy | updated | refused, message}`.
     pub fn run(&self) -> Value {
         let state_dir = self.state_dir;
         let look = Look::of(state_dir);
@@ -170,9 +162,6 @@ impl<'a> Auto<'a> {
         Self::answer(if done { "updated" } else { "refused" }, text)
     }
 
-    /// The turn of the loop `prw serve` keeps: the full look when it is due, then the automatic update between checks.
-    /// `PRW_UPDATE_TICK=off` takes no turn (the tests' sandbox: a look must not reach the network on its own).
-    /// True when the turn swapped the app: the code on disk is no longer the code that runs.
     pub fn tick(&self) -> bool {
         let state_dir = self.state_dir;
         let power = Power::of(state_dir);
@@ -194,8 +183,6 @@ impl<'a> Auto<'a> {
             && AppSwap::swapped_app()
     }
 
-    /// An automatic update of `release` that does not install now and is tried again after `after` seconds: `autoWait`
-    /// (the Update button and its dialog say it), and one actions.log line the first time per release and reason.
     pub fn wait(&self, release: &str, why: &str, after: i64) {
         let state_dir = self.state_dir;
         let saved = Saved(state_dir).read();

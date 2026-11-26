@@ -1,5 +1,3 @@
-//! The PRs of each ticket, from the pictures the check kept: yours that name the ticket, in repo and number order; and
-//! a teammate's open one that names it.
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
@@ -17,7 +15,6 @@ use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 
-/// One PR of a ticket.
 #[derive(Clone, Debug)]
 pub struct Pr {
     pub repo: String,
@@ -27,7 +24,6 @@ pub struct Pr {
 }
 
 impl Pr {
-    /// The time the last of `prs` merged, when every PR is over and one merged; none otherwise.
     pub(crate) fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
         if prs.is_empty() || prs.iter().any(Pr::open) {
             return None;
@@ -43,7 +39,6 @@ impl Pr {
             .max()
     }
 
-    /// {ticket: its PRs}; `kept` counts the kept state of a PR too, `false` reads the pictures only.
     pub(crate) fn by_ticket_as(conn: &Connection, kept: bool) -> HashMap<String, Vec<Pr>> {
         let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
         for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
@@ -61,7 +56,6 @@ impl Pr {
             let Ok(named) = key.parse::<PrKey>() else {
                 continue;
             };
-            // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
             let state = kept
                 .then(|| door::Kept::read(conn, PR, &key).ok().flatten())
                 .flatten()
@@ -80,7 +74,6 @@ impl Pr {
         found
     }
 
-    /// The repos of `prs`, each once: an open PR counts, a merged one when `changes_code` says it did; a closed one never.
     pub(crate) fn repos_of<'a>(
         prs: impl Iterator<Item = &'a Pr>,
         changes_code: impl Fn(&Pr) -> bool,
@@ -99,7 +92,6 @@ impl Pr {
         !self.merged && !self.closed
     }
 
-    /// The picture of the PR the last check kept, none before the first.
     pub fn picture(&self, conn: &Connection) -> Option<Picture> {
         let facts = keep::Keep::on(conn)
             .picture(PR, &self.key())
@@ -108,7 +100,6 @@ impl Pr {
         serde_json::from_str(&facts).ok()
     }
 
-    /// The state word of the PR as a row's line says it: "in review", "waits for GitHub".
     pub(crate) fn word(&self, conn: &Connection) -> String {
         let table = prw_pr::pr::table();
         door::Kept::read(conn, "pr", &self.key())
@@ -122,12 +113,10 @@ impl Pr {
             .unwrap_or_default()
     }
 
-    /// `<repo>#<number>`, the key the PR's state is kept under.
     pub fn key(&self) -> String {
         PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()
     }
 
-    /// True when the PR changed a file that is not documentation; gh failing says no.
     pub fn changes_code(&self, state_dir: &StateDir) -> bool {
         let (Some(watched), Ok(github), Ok(number)) = (
             Settings::of(state_dir).repo(&self.repo),
@@ -143,10 +132,6 @@ impl Pr {
         })
     }
 
-    /// A claim took this PR's ticket: a card in Fixing moves to Your call, naming `why`, and its fix session ends. A
-    /// card whose fix session is gone would stay in Fixing with no owner. This move reads nothing before Your call
-    /// (`prw_push::yourcall`): a claim is the owner's own press, and the fix session ends here, so a read would only
-    /// find it alive and keep the card in Fixing.
     pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) {
         let named = self.key();
         let Ok(Some(card)) = PullRequest::read(ctx, &named) else {
@@ -163,8 +148,6 @@ impl Pr {
         }
     }
 
-    /// The claim `why` on this PR's ticket is given back: a card it took out of Fixing goes back, where its fix
-    /// session starts again.
     pub(crate) fn back_to_fixing(&self, ctx: &mut Ctx, why: &str) {
         let Ok(Some(card)) = PullRequest::read(ctx, &self.key()) else {
             return;
@@ -174,12 +157,10 @@ impl Pr {
         }
     }
 
-    /// {ticket: its PRs}, with PR Watch's own merge counted from the kept state.
     pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
         Self::by_ticket_as(conn, true)
     }
 
-    /// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.
     pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
         let mut found: Vec<(Pr, String)> = keep::Keep::on(conn)
             .picture_keys(PR)
@@ -205,8 +186,6 @@ impl Pr {
         found.into_iter().next()
     }
 
-    /// True when a PR of yours that names `key` merged, kept or long forgotten (the check notes the ticket when it sees
-    /// one merged).
     pub fn delivered(conn: &Connection, key: &str) -> bool {
         Self::by_ticket(conn)
             .get(key)
@@ -218,7 +197,6 @@ impl Pr {
                 .is_some()
     }
 
-    /// The number of the ticket's last merged PR, "" when none.
     pub fn merged_number(conn: &Connection, key: &str) -> String {
         Self::by_ticket(conn)
             .get(key)
@@ -232,7 +210,6 @@ impl Pr {
             .unwrap_or_default()
     }
 
-    /// The head branch of the ticket's last merged PR, none when no picture of one is kept.
     pub fn merged_branch(conn: &Connection, key: &str) -> Option<String> {
         let by_ticket = Self::by_ticket(conn);
         let last = by_ticket.get(key)?.iter().rev().find(|pr| pr.merged)?;
@@ -241,8 +218,6 @@ impl Pr {
             .filter(|branch| !branch.is_empty())
     }
 
-    /// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
-    /// forgotten: the old app's `who.first`.
     pub fn has_any(conn: &Connection, key: &str) -> bool {
         Self::by_ticket(conn)
             .get(key)
@@ -251,12 +226,10 @@ impl Pr {
     }
 }
 
-/// The first that is open.
 pub fn open(prs: &[Pr]) -> Option<&Pr> {
     prs.iter().find(|pr| pr.open())
 }
 
-/// The one a row shows: the first that is open, else the first.
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
     open(prs).or(prs.first())
 }

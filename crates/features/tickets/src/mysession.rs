@@ -1,10 +1,3 @@
-//! Start in my session: the skill you pick in Settings › Tickets (`Instructions::choose_mine`) gives a ticket's row the ⋯ menu item "Start
-//! in my session": a story's or a ticket's own, never a subtask's nor a Done ticket's. The press opens your own Claude
-//! session on the ticket, in your folder of its repo, with "Use the <skill> skill: let's work on <KEY>": your settings
-//! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
-//! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal, which
-//! names the session.
-
 use crate::read::Read;
 use crate::Error;
 use prw_core::claim::Holder;
@@ -28,13 +21,11 @@ pub(crate) const BY: &str = "Start in my session";
 const PRESS: &str = "mine";
 const TERM: &str = "term";
 
-/// Start in my session, for the folders of `state_dir`.
 pub struct MySession<'a> {
     pub state_dir: &'a StateDir,
 }
 
 impl MySession<'_> {
-    /// The session of yours that Start in my session opened on `key`, while it runs.
     fn yours(conn: &Connection, key: &str) -> Option<Record> {
         Record::live(conn)
             .unwrap_or_default()
@@ -42,8 +33,6 @@ impl MySession<'_> {
             .find(|one| one.kind == Kind::Mine && one.key == key)
     }
 
-    /// The row's ⋯ menu: Open terminal while your session on it runs; else, with a skill picked and installed, Start in my
-    /// session where nothing of PR Watch's is on the ticket. `nested`: a subtask whose story is on the tab has none.
     pub fn menu(&self, conn: &Connection, row: &Value, nested: bool) -> Value {
         let key = row["key"].as_str().unwrap_or("");
         if nested || read::done(row) {
@@ -66,7 +55,6 @@ impl MySession<'_> {
         json!([])
     }
 
-    /// Why PR Watch's own session being on the ticket (or its story) keeps Start in my session away; none when it is not.
     fn refusal(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
         [Some(key), story].into_iter().flatten().find_map(|one| {
             (!Ticket::of(conn, one).sessions(conn).is_empty())
@@ -74,9 +62,6 @@ impl MySession<'_> {
         })
     }
 
-    /// Start in my session on `key`: your session opens in your folder of its repo, the ticket claimed meanwhile. The
-    /// repo is the one the ticket's work was started in, else the pick Start makes. A claim the press made goes again when
-    /// the session does not open.
     pub fn start(
         &self,
         reg: &Registry,

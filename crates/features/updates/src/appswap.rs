@@ -1,7 +1,3 @@
-//! An update of the app: the release's archive (a zip of the app) and its `.sha256` are downloaded with gh, the SHA-256
-//! checked, the archive unpacked beside the app, its signature verified (macOS: `codesign --verify --deep --strict`,
-//! by the same team when this app has a Developer ID) and its version compared, and then the new app swapped in for
-//! this one between two checks. A step that fails changes nothing.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,7 +13,6 @@ use crate::between::Between;
 use crate::releases::Release;
 use crate::saved::Saved;
 
-/// Why an app update stopped, and at which step: `download`, `check`, `copy` or `swap`.
 pub struct Refusal {
     pub step: &'static str,
     pub why: String,
@@ -31,7 +26,6 @@ impl Refusal {
         }
     }
 
-    /// What to do about an app update that failed at this step (the Errors panel's fix hint).
     pub fn hint(&self) -> &'static str {
         match self.step {
             "download" => "Nothing was changed. Check the network and the gh login, then press Update again; an automatic update tries again in 30 min.",
@@ -42,7 +36,6 @@ impl Refusal {
     }
 }
 
-/// Folders removed when the update ends, whatever way it ends.
 struct Sweep(Vec<PathBuf>);
 
 impl Drop for Sweep {
@@ -53,10 +46,8 @@ impl Drop for Sweep {
     }
 }
 
-/// The folder an update works in, in the state folder: `.update-<time>`.
 const WORK: &str = ".update-";
 
-/// The swap of the app for one update: where the releases are, and the state folder the update works in.
 pub struct AppSwap<'a> {
     state_dir: &'a StateDir,
     here: &'a Here,
@@ -75,13 +66,10 @@ impl<'a> AppSwap<'a> {
         }
     }
 
-    /// True when this copy is the desktop app: after an update `prw serve` ends and starts again from the new app.
     pub fn swapped_app() -> bool {
         Here::find().is_ok_and(|here| here.app.is_some())
     }
 
-    /// Removes every `.update-*` folder of the state folder: the download an update that stopped half way left. Only
-    /// called under the update lock, so none is in use.
     pub(crate) fn sweep(state_dir: &StateDir) {
         for left in fs::read_dir(state_dir).into_iter().flatten().flatten() {
             if left.file_name().to_string_lossy().starts_with(WORK) {
@@ -112,7 +100,6 @@ impl<'a> AppSwap<'a> {
         Ok(Self::sha256_hex(bytes))
     }
 
-    /// The SHA-256 of `bytes`, as lowercase hex.
     pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
         Sha256::digest(bytes)
             .iter()
@@ -120,8 +107,7 @@ impl<'a> AppSwap<'a> {
             .collect()
     }
 
-    /// The Developer ID team that signed an app, or None (signed ad hoc, or not at all).
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     fn team_of(app: &Path) -> Option<String> {
         let shown = Command::new("codesign").arg("-dv").arg(app).output().ok()?;
         String::from_utf8_lossy(&shown.stderr)
@@ -130,9 +116,7 @@ impl<'a> AppSwap<'a> {
             .filter(|team| team != "not set")
     }
 
-    /// Why the unpacked app may not replace this one, or None: its signature must be whole, by this app's team when it
-    /// has a Developer ID (macOS), and it must be the release it says.
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
         if cfg!(target_os = "macos") {
             match Command::new("codesign")
@@ -169,8 +153,6 @@ impl<'a> AppSwap<'a> {
         })
     }
 
-    /// The new app of `release` in place of this one. Err: nothing was changed. Ok: the old app's folder, to remove once
-    /// what comes after the swap is done.
     pub(crate) fn install(&self, release: &Release) -> Result<PathBuf, Refusal> {
         let (state_dir, here) = (self.state_dir, self.here);
         let app = here

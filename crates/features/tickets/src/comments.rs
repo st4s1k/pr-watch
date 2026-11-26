@@ -1,6 +1,3 @@
-//! The Jira comments of a story's opened card on My tickets: everyone's comments on the story and on each of its
-//! subtasks, oldest first, each with the link to it and the body in Jira's own format. Read only; a Jira that does not
-//! answer is said in the part, not in Errors.
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -11,14 +8,12 @@ use crate::read::Read;
 
 const CANT: &str = "Can't read Jira comments";
 
-/// The comments of the story `key` on My tickets, read from Jira.
 pub struct Comments<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
 }
 
 impl Comments<'_> {
-    /// `key` and every subtask of the story it heads in the kept read, yours and theirs.
     fn keys_of(&self, read: &Value) -> Vec<String> {
         let key = self.key;
         let mut keys = vec![key.to_string()];
@@ -42,8 +37,6 @@ impl Comments<'_> {
         })
     }
 
-    /// (status, answer) of GET /api/tickets/comments?key=: {"ok": true, "rows"}, each {"key", "id", "who", "when", "body",
-    /// "url"} (a reply also "parent", the id it replies to); {"ok": false, "message"} when Jira cannot be read; 400 for no Jira key.
     pub fn listed(&self, conn: &Connection) -> (u16, Value) {
         if !self.valid() {
             return (
@@ -80,7 +73,6 @@ impl Comments<'_> {
         (200, json!({"ok": true, "rows": rows}))
     }
 
-    /// One comment of `key` as a row; `parent` (the id it replies to) only on a reply.
     fn row(site: &str, key: &str, comment: &Value) -> Value {
         let id = comment["id"].as_str().unwrap_or("");
         let mut row = json!({"key": key, "id": id,

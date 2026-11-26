@@ -1,9 +1,3 @@
-//! What you set per PR in the old app comes over once, from its files into pr-watch.db: wait marks (`waits.json`) and
-//! the PRs that merge after another (`after.json`), each PR's Auto-fix (`autofix.json`) and Auto-push (`fixpush.json`,
-//! its switch only), and your final marks on findings (`markBy` "you" in the private reviews' records under
-//! `self-review/`, and the picks of yours in `settle.json`). Only history starts empty. Not carried: `branchhold.json`
-//! (a lock that lapses in 60 minutes), `claimwait.json` (a 10-minute timer), `macwait/` and `machold/` (marks of
-//! sessions that waited for the Mac, each tied to a process that is gone). The old files stay where they are.
 use std::fs;
 use std::path::Path;
 
@@ -19,12 +13,10 @@ use serde_json::Value;
 
 use crate::Error;
 
-/// The finding's fields the card shows.
 const SHOWN: [&str; 8] = [
     "file", "line", "where", "title", "problem", "fix", "severity", "ac",
 ];
 
-/// A final mark of yours: the item to make, the event that closes it and what the card shows of it.
 struct Final {
     pr: String,
     id: String,
@@ -32,7 +24,6 @@ struct Final {
     detail: Option<Value>,
 }
 
-/// Everything the old files hold that comes over.
 #[derive(Default)]
 pub struct Plan {
     waits: Vec<(String, Mark)>,
@@ -52,7 +43,6 @@ fn text(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or_default().to_string()
 }
 
-/// The event that closes a finding with this mark of yours, in the item table's words.
 fn closing(mark: &str) -> Option<ItemEvent> {
     match mark {
         "done" => Some(ItemEvent::MarkDone),
@@ -62,13 +52,11 @@ fn closing(mark: &str) -> Option<ItemEvent> {
     }
 }
 
-/// `<repo>#<pr>`: a key of a PR; the file's other keys (`met`) are not.
 fn is_pr(key: &str) -> bool {
     key.contains('#')
 }
 
 impl Plan {
-    /// What the old state holds that comes over.
     pub fn read(state_dir: &StateDir) -> Plan {
         let mut plan = Plan::default();
         plan.marks(state_dir);
@@ -81,7 +69,6 @@ impl Plan {
         let waits = read(&state_dir.join("waits.json"));
         for (ticket, mark) in waits.as_object().into_iter().flatten() {
             let who = text(mark, "who");
-            // a mark set on a PR holds it and the PRs built on it; one with no PR holds its ticket's every PR
             let at = Some(text(mark, "pr")).filter(|pr| !pr.is_empty());
             if !who.is_empty() {
                 let mark = Mark {
@@ -97,7 +84,6 @@ impl Plan {
         }
         let after = read(&state_dir.join("after.json"));
         for (pr, entry) in after.as_object().into_iter().flatten() {
-            // "<repo>" with no number is a PR that was not open yet: prw settles that by itself, so it stays behind
             let first = text(entry, "after");
             if is_pr(pr) && is_pr(&first) {
                 self.afters.push((pr.clone(), first));
@@ -120,7 +106,6 @@ impl Plan {
         }
     }
 
-    /// The findings of the private reviews' records that you marked, then the picks of yours in `settle.json`.
     fn finals(&mut self, state_dir: &StateDir) {
         let reviews = state_dir.join("self-review");
         for repo in fs::read_dir(&reviews).into_iter().flatten().flatten() {
@@ -175,7 +160,6 @@ impl Plan {
             .retain(|one| is_pr(&one.pr) && !one.id.is_empty());
     }
 
-    /// One line: how much comes over (or came), "nothing" when there is nothing.
     pub fn words(&self) -> String {
         let counts = [
             (self.waits.len(), "wait marks"),
@@ -195,7 +179,6 @@ impl Plan {
         }
     }
 
-    /// Put everything in pr-watch.db: a mark or switch is replaced, an item already there is left as it is.
     pub fn apply(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Result<(), Error> {
         for (key, mark) in &self.waits {
             mark.put(conn, key)?;
@@ -214,7 +197,6 @@ impl Plan {
 }
 
 impl Final {
-    /// One final mark: the item found, then closed by you.
     fn close(
         &self,
         reg: &Registry,

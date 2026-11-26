@@ -1,5 +1,3 @@
-//! Claude Code's permission rules for prw's words: the rules a coding agent in auto mode needs to change PR Watch's
-//! switches for you, and "Add them for me": into permissions.allow of ~/.claude/settings.json, after a backup.
 use std::path::Path;
 
 use prw_core::claude::{self, ClaudeSettings};
@@ -7,11 +5,9 @@ use prw_core::computer::Computer;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
-/// The permission rules of Claude Code for prw's words.
 pub struct Permissions;
 
 impl Permissions {
-    /// The rules, each as the line you paste (with its quotes).
     pub fn rules() -> Vec<String> {
         std::env::current_exe()
             .map(|exe| vec![format!("\"Bash({}:*)\"", exe.to_string_lossy())])
@@ -27,7 +23,6 @@ impl Permissions {
         }
     }
 
-    /// What Add them for me tells of what `add` answered: where it went, or that it was there, or why it did not.
     pub fn said(done: &Value) -> String {
         let path = done["path"].as_str().unwrap_or("~/.claude/settings.json");
         let status = done["status"].as_str();
@@ -44,8 +39,6 @@ impl Permissions {
         }
     }
 
-    /// POST /api/setup/rules: the rules in permissions.allow, keeping everything else in the file; a rule already there is
-    /// not added twice. A file that is not JSON, or not shaped as Claude Code's settings, is left as it is.
     pub fn add(state_dir: &StateDir) -> Value {
         let wanted: Vec<String> = Self::rules()
             .iter()

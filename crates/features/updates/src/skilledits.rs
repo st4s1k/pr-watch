@@ -1,8 +1,3 @@
-//! A git checkout's own skill files you edited, which an update is about to replace. Only a fast-forward is ever done,
-//! so a local change to a file the release changes would stop it; for skill files that is the exception: a copy goes to
-//! `<state folder>/skill-edits/<time>/<skill>/...`, the file is put back as committed, the update goes on, and the Errors
-//! panel and a notification say so. (The skills Claude uses are the copies in the state folder: edits there stay across
-//! updates.)
 use prw_core::config::Settings;
 use std::collections::BTreeSet;
 use std::fs;
@@ -16,7 +11,6 @@ use prw_errors::Report;
 use crate::time;
 use crate::Error;
 
-/// A git checkout's skill files, looked at for edits an update is about to replace.
 pub(crate) struct SkillEdits<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a Git,
@@ -24,14 +18,12 @@ pub(crate) struct SkillEdits<'a> {
 }
 
 impl SkillEdits<'_> {
-    /// The kept folder of an update at `now`: `20261106-082512`.
     fn stamp(now: i64) -> String {
         clock::stamp(now)
             .replace(['-', ':', 'Z'], "")
             .replace('T', "-")
     }
 
-    /// The tracked skill files with local changes (a rename: both names).
     fn changed(&self) -> Result<BTreeSet<String>, Error> {
         let listing = self
             .git
@@ -54,9 +46,6 @@ impl SkillEdits<'_> {
             .collect())
     }
 
-    /// Keeps the edited skill files the update from `old` to `new` replaces, and puts them back as committed so the
-    /// fast-forward can go on. The steps to tell: one line, or none when nothing was edited. An Err says why a copy
-    /// failed; then nothing was put back.
     pub fn keep(&self, old: &str, new: &str) -> Result<Vec<String>, Error> {
         let (git, dir) = (self.git, self.dir);
         let replaced = git.run(dir, &["diff", "--name-only", old, new, "--", "skills"])?;
@@ -76,7 +65,6 @@ impl SkillEdits<'_> {
         let mut copied = 0;
         for rel in &edited {
             let source = dir.join(rel);
-            // an edit that deleted the file has nothing to keep
             if !source.is_file() {
                 continue;
             }
@@ -97,7 +85,6 @@ impl SkillEdits<'_> {
         Ok(vec![self.told(&edited, copied, &kept)])
     }
 
-    /// The Errors panel and a notification hear of the replaced edits; the step line.
     fn told(&self, edited: &[String], copied: usize, kept: &Path) -> String {
         let state_dir = self.state_dir;
         let names: BTreeSet<&str> = edited

@@ -1,4 +1,3 @@
-//! How a session ends: closed by prw (its owner is done, or it sat idle too long), or gone with its host.
 use crate::Error;
 use std::time::Duration;
 
@@ -14,12 +13,9 @@ use crate::record::Record;
 use crate::worked::Worked;
 use crate::Session;
 
-/// A session is Starting from its claim until its first hook word; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
-/// How long a closed host may take to go.
 const CLOSING: Duration = Duration::from_secs(3);
 
-/// How sessions end, under one state folder.
 pub struct End<'a> {
     state_dir: &'a StateDir,
 }
@@ -29,8 +25,6 @@ impl<'a> End<'a> {
         Self { state_dir }
     }
 
-    /// Closes the session: its record ends, its program is killed, its host ends. Claude's id stays, to resume it. The
-    /// record ends first: the killed program's end word (`Event::ended`) then meets a closed session and starts nothing.
     pub fn close(&self, conn: &mut Connection, session: &Record) -> Result<(), Error> {
         Record::set_state(conn, &session.id, Session::Ended)?;
         self.finish(conn, session);
@@ -44,8 +38,7 @@ impl<'a> End<'a> {
         Images::of(self.state_dir).prune();
     }
 
-    /// Waits until no host answers under `id`, `limit` at most.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn wait_gone(&self, id: &str, limit: Duration) {
         let ends = std::time::Instant::now() + limit;
         while Client::new(self.state_dir).info(id).is_ok() && std::time::Instant::now() < ends {
@@ -53,8 +46,6 @@ impl<'a> End<'a> {
         }
     }
 
-    /// Ends the records whose host is gone, and closes the sessions that have lasted past their state's time (Starting
-    /// that never became Working, Idle for too long).
     pub fn reap(&self, conn: &mut Connection) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
@@ -73,7 +64,6 @@ impl<'a> End<'a> {
             } else {
                 session.lasted(conn, attached, &settings, now)
             };
-            // an idle session with work open and no result is the watch's to look at first (`Pulse::holds`)
             if overdue && !Pulse::holds(conn, &session, now) {
                 log::action(&format!(
                     "{}: closed: {} too long",

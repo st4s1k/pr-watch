@@ -1,18 +1,9 @@
-//! What the shipped skills' texts must and must not say.
-//!
-//! - The pr-review skill's section heading must not trip the long-dash rule (record 1a05546deded: a long dash in
-//!   "Triage — head …" tripped rule 13 on every note). The note's first line is built by `end-pass`, and its own test
-//!   (`crates/features/reviews/src/endpass.rs`) puts it through the same check.
-//! - No skill forbids `find` (record 16d5c5d01349): a session may have no Glob tool, and `find` in Bash is then its
-//!   only way to look for a file. The first fix changed one of the three places that said it, and no test held the
-//!   other two.
 use prw_writing::Check;
 
 fn skills_dir() -> String {
     format!("{}/../../../skills-prw", env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The review's text: its core and every file of its `references/`, one after the other.
 fn skill() -> String {
     let folder = format!("{}/prw-pr-review", skills_dir());
     let mut paths = vec![std::path::PathBuf::from(format!("{folder}/SKILL.md"))];
@@ -29,7 +20,6 @@ fn skill() -> String {
         .join("\n")
 }
 
-/// The text on one line with single spaces: a sentence the file wraps is still found.
 fn unwrapped(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }

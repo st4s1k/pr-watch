@@ -28,12 +28,10 @@ fn world(name: &str) -> World {
     World { dir, conn }
 }
 
-/// A session of `kind` on the PR, Working since a tool call at `T0`.
 fn working(w: &mut World, id: &str, kind: Kind) -> Record {
     on(w, (id, kind), ("acme-orders#171", ""))
 }
 
-/// The same on `pr` and the ticket `key`.
 fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Record {
     if kind == Kind::Fix {
         finding(w, pr, "f1", &[ItemEvent::Found]);
@@ -60,7 +58,6 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
     Record::get(&w.conn, id).unwrap().unwrap()
 }
 
-/// A finding of `pr`, moved by the app through `events`.
 fn finding(w: &mut World, pr: &str, id: &str, events: &[ItemEvent]) {
     let mut reg = prw_core::table::Registry::default();
     prw_pr::register(&mut reg);
@@ -81,8 +78,6 @@ fn a_fix_session_hears_the_ids_it_owes_and_owes_nothing_when_none_is_left() {
         matches!(&acts[..], [.., Act::Nudge(_, _, items)] if items == "f1 (Open)"),
         "{acts:?}"
     );
-    // the push carried the finding's fix: nothing waits for the fix session, so a stop is no sign (`signs`), and
-    // the silence of one that still works names no item
     finding(&mut w, "acme-orders#171", "f1", &[ItemEvent::Carried]);
     let acts = look_at(&mut w, T0 + 16 * MINUTE);
     assert!(
@@ -325,7 +320,6 @@ fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     assert_eq!(kept.as_deref(), Some("100"));
 }
 
-/// The session's turn ended at `at`: idle, event `stop`.
 fn stopped(w: &mut World, id: &str, at: i64) -> Record {
     let stop = Change {
         state: Some(Session::Idle),
@@ -449,7 +443,6 @@ fn a_wait_on_pr_watch_is_no_wait_and_a_wait_for_a_person_is() {
     assert_eq!(nudges(&acts), 0, "{acts:?}");
 }
 
-/// A running review pass of `pr` that `id`'s session runs, on step `step` when given.
 fn pass(w: &mut World, id: &str, step: Option<usize>, mine: bool) {
     let pr = "acme-orders#171";
     w.conn
@@ -533,7 +526,6 @@ fn an_idle_review_gets_one_message_however_many_checks_look() {
     let now = T0 + 3 * MINUTE;
     let acts = look_at(&mut w, now);
     assert_eq!(nudges(&acts), 1, "{acts:?}");
-    // what `do_act` keeps once the message went (no host answers here)
     let session = Record::get(&w.conn, "review-1").unwrap().unwrap();
     let sent = format!("{}:1:{now}", session.began);
     keep::Keep::on(&w.conn)
@@ -633,7 +625,6 @@ fn a_message_of_an_old_sender_is_no_message() {
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
 }
 
-/// A transcript whose one turn began at `at` and started a run in the background.
 fn background_turn(w: &World, at: i64) -> std::path::PathBuf {
     let path = w.dir.join("transcript.jsonl");
     let user = serde_json::json!({"type": "user", "timestamp": prw_core::clock::stamp(at),
@@ -735,7 +726,6 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
     );
 }
 
-/// The pass of `pr` as its end word leaves it.
 fn pass_ended(w: &mut World) {
     w.conn
         .execute("UPDATE states SET state = 'ended' WHERE tbl = 'pass'", [])

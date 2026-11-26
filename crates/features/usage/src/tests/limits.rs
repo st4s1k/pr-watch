@@ -6,10 +6,8 @@ const WEEK: i64 = 7 * 86_400;
 fn the_line_starts_at_nothing_and_ends_at_the_budget() {
     assert!(budget_at(20.0, 0, WEEK, 0).abs() < 0.001);
     assert!((budget_at(20.0, 0, WEEK, WEEK) - 20.0).abs() < 0.001);
-    // twice the calendar's pace, at first: a tenth of the week is a fifth of the budget
     let early = budget_at(20.0, 0, WEEK, WEEK / 10);
     assert!((early - 4.0).abs() < 0.2, "{early}");
-    // then one day's head start over the calendar
     let mid = budget_at(20.0, 0, WEEK, WEEK / 2);
     assert!(
         (mid - 20.0 * (50.0 + 100.0 / 7.0) / 100.0).abs() < 0.1,

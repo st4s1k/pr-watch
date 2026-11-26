@@ -1,6 +1,3 @@
-//! config.json: where it is, whether it reads, the older shapes moved to the new ones, one key changed by a press or a
-//! word, saved whole at once with the change in the settings log, and what `prw config <key>` and GET /api/config
-//! answer of it.
 use std::fs;
 use std::path::PathBuf;
 
@@ -14,7 +11,6 @@ use crate::defaults::Defaults;
 use crate::workinghours::WorkingHours;
 use crate::{fields, Error};
 
-/// config.json of one state folder.
 pub struct ConfigFile<'a> {
     state_dir: &'a StateDir,
 }
@@ -24,7 +20,6 @@ impl<'a> ConfigFile<'a> {
         Self { state_dir }
     }
 
-    /// config.json as saved: Err says why it does not read (a file that is not there is `Ok(None)`).
     pub fn read_raw(&self) -> Result<Option<Value>, Error> {
         let text = match fs::read_to_string(self.state_dir.config()) {
             Ok(text) => text,
@@ -38,17 +33,14 @@ impl<'a> ConfigFile<'a> {
         }
     }
 
-    /// config.json as it is read for a setting: nothing (`Null`) when it is not there or does not read.
     pub fn read_or_empty(&self) -> Value {
         self.read_raw().ok().flatten().unwrap_or_default()
     }
 
-    /// What keeps config.json from being read, in one line; None when it reads or is not there yet.
     pub fn broken(&self) -> Option<String> {
         self.read_raw().err().map(|why| why.to_string())
     }
 
-    /// A path as typed, with `~` for your home folder.
     pub fn expand(path: &str) -> PathBuf {
         match (
             path.strip_prefix("~/").or((path == "~").then_some("")),
@@ -59,9 +51,6 @@ impl<'a> ConfigFile<'a> {
         }
     }
 
-    /// A raw config with each older shape in the new one: a boolean of the old switches becomes `{"on": it}`,
-    /// auto_review's `enabled` becomes `on` (an `on` already there wins), the working hours of `auto_review.hours`
-    /// move to `working_hours`.
     pub fn moved(raw: &Value) -> Value {
         let mut found = raw.clone();
         let Some(map) = found.as_object_mut() else {
@@ -94,7 +83,6 @@ impl<'a> ConfigFile<'a> {
         found
     }
 
-    /// Who a word or a press is, in the settings log: `PR_WATCH_BY`, else the word itself.
     pub fn by(word: &str) -> String {
         std::env::var("PR_WATCH_BY")
             .ok()
@@ -102,12 +90,10 @@ impl<'a> ConfigFile<'a> {
             .unwrap_or_else(|| format!("prw {word}"))
     }
 
-    /// config.json as it is, for a change: an error says why it cannot be changed (it does not read).
     pub fn open(&self) -> Result<Value, Error> {
         Ok(self.read_raw()?.unwrap_or_else(|| json!({})))
     }
 
-    /// The dotted `path` set in `raw` (a dict made on the way where there is none).
     pub fn put(raw: &mut Value, path: &[&str], value: Value) {
         let mut at = raw;
         for name in path {
@@ -119,15 +105,12 @@ impl<'a> ConfigFile<'a> {
         *at = value;
     }
 
-    /// Save `path` = `value`, as `who`. No backup (a switch is not a Save of the form).
     pub fn key(&self, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
         let mut raw = self.open()?;
         Self::put(&mut raw, path, value);
         self.save(&raw, false, who)
     }
 
-    /// Write `clean` as config.json (`backup`: the version that reads goes to config.json.bak first, one that does not
-    /// to config.json.broken), then one line of what changed, with `by`.
     pub fn save(&self, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
         let file = self.state_dir.config();
         let old = self.read_raw();
@@ -169,7 +152,6 @@ impl<'a> ConfigFile<'a> {
         Ok(())
     }
 
-    /// The install's folder (the one holding `skills-prw/`), found from where prw runs.
     fn repo_dir() -> Option<String> {
         let exe = std::env::current_exe().ok()?;
         exe.ancestors()
@@ -177,7 +159,6 @@ impl<'a> ConfigFile<'a> {
             .map(|folder| folder.to_string_lossy().into_owned())
     }
 
-    /// What `prw config <key>` prints; Err says why there is nothing to print.
     pub fn get(&self, key: &str) -> Result<String, Error> {
         let raw = self
             .read_raw()?
@@ -227,9 +208,6 @@ impl<'a> ConfigFile<'a> {
         })
     }
 
-    /// GET /api/config: what Settings draws as it opens: config.json as written (null while it does not read:
-    /// Settings says why, with Undo last save), the state folder, every key's default, the rules Save applies, and
-    /// what config.json breaks of them, marked red at once.
     pub fn answer(&self) -> Value {
         let (broke, raw) = (self.broken(), self.read_raw().ok().flatten());
         let file = self.state_dir.config();
@@ -246,8 +224,6 @@ impl<'a> ConfigFile<'a> {
         })
     }
 
-    /// `autoReview` of /api/status: the switch, the limits, `today` (reviews started today), and the working hours
-    /// at `minutes` of the local day, with `after_every` seconds between checks outside them.
     pub fn auto_review(&self, today: u32, minutes: u32, after_every: u64) -> Value {
         let raw = self.read_raw().ok().flatten().unwrap_or_default();
         let own = &raw["auto_review"];

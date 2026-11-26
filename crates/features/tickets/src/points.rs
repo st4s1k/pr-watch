@@ -1,6 +1,3 @@
-//! Where a ticket's work stands, as Jira moves and the story's notes see it: whose stories are not yours (`foreign`),
-//! when a ticket's PRs are finished, and `Story`: one story and its subtasks, "the story's last merge" (also the gate of
-//! `qa_waits` and the words of the merged message). Which move each step owes is moves.rs's.
 use std::collections::{HashMap, HashSet};
 
 use prw_core::claimed::story_in;
@@ -14,8 +11,6 @@ use crate::prs::Pr;
 use crate::read;
 use crate::read::Read;
 
-/// The keys of the stories that are not yours: a story some ticket of yours is a subtask of, that is not itself yours
-/// (someone else's, nobody's, or not read). PR Watch writes nothing to them or to their subtasks.
 pub fn foreign(read: &Value) -> HashSet<String> {
     let all = read::all(read);
     let yours: HashSet<&str> = all
@@ -31,12 +26,10 @@ pub fn foreign(read: &Value) -> HashSet<String> {
         .collect()
 }
 
-/// A ticket's PRs are finished: all merged or closed, one at least merged.
 pub(crate) fn finished(prs: &[Pr]) -> bool {
     prs.iter().all(|one| one.merged || one.closed) && prs.iter().any(|one| one.merged)
 }
 
-/// One story and its subtasks, by the kept read and the PRs. The story's last merge is when no subtask is open.
 pub(crate) struct Story<'a> {
     key: &'a str,
     subtasks: Vec<&'a Value>,
@@ -54,8 +47,6 @@ impl<'a> Story<'a> {
         Self { key, subtasks, prs }
     }
 
-    /// The story of the ticket `key`: its parent when it is a subtask, else itself. The one way to count the open
-    /// subtasks: the merge word, the story point and the QA guard all use it.
     pub(crate) fn around(
         rows: &[&'a Value],
         key: &'a str,
@@ -73,7 +64,6 @@ impl<'a> Story<'a> {
         self.key
     }
 
-    /// The story has subtasks at all: a lone ticket has none, and its one merge is the last.
     pub(crate) fn has_subtasks(&self) -> bool {
         !self.subtasks.is_empty()
     }
@@ -85,13 +75,10 @@ impl<'a> Story<'a> {
             .is_some_and(|ours| finished(ours))
     }
 
-    /// The first subtask of yours that is neither merged nor done: a subtask of someone else (a DevOps one made from
-    /// a ticket-needed ask) has no PR of yours and never holds the story.
     pub(crate) fn open(&self) -> Option<&'a str> {
         self.unmerged(true).next()
     }
 
-    /// The subtasks that are neither merged nor done, yours only or all of them (a line naming one stays).
     pub(crate) fn unmerged(&self, mine_only: bool) -> impl Iterator<Item = &'a str> + '_ {
         self.subtasks
             .iter()
@@ -100,12 +87,10 @@ impl<'a> Story<'a> {
             .filter_map(|row| row["key"].as_str())
     }
 
-    /// Every subtask of yours is merged or done, one at least merged: the story point's rule.
     pub(crate) fn ended(&self) -> bool {
         self.open().is_none() && self.subtasks.iter().any(|row| self.finished(row))
     }
 
-    /// The merged subtasks: key, title and merged PRs as `repo#number`.
     pub(crate) fn merged(&self) -> Vec<(&'a str, &'a str, Vec<String>)> {
         self.subtasks
             .iter()
@@ -123,9 +108,6 @@ impl<'a> Story<'a> {
     }
 }
 
-/// Why `prw jira qa` on `key` waits: a subtask of its story is not merged or done yet, and the session of the story's
-/// last merge writes the one note. None for a ticket with no subtasks (its one merge is the last), a ticket outside
-/// the kept read, or when none is open.
 pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
     let read = Read::kept(conn);
     let all = read::all(&read);
@@ -138,7 +120,6 @@ pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
     ))
 }
 
-/// Where the tickets' work stands: the points each has reached.
 pub(crate) struct Points;
 
 impl Points {

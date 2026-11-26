@@ -1,6 +1,5 @@
 use super::*;
 
-/// A point every 15 minutes (0.1488 % of the week), `rates` % of the week an hour between them.
 fn steps(rates: &[f64]) -> Vec<Point> {
     let quarter = HOUR / 4.0;
     let mut points = vec![(0.0, 0.0)];
@@ -23,12 +22,11 @@ fn the_usual_pace_is_the_median_of_the_steps_with_use() {
 fn the_last_short_step_to_now_is_left_out() {
     let mut points = steps(&[4.0, 4.0, 4.0]);
     let last = *points.last().unwrap();
-    points.push((last.0 + HOUR / 60.0, last.1 + 40.0)); // a minute, a big jump
+    points.push((last.0 + HOUR / 60.0, last.1 + 40.0));
     let pace = usual_pace(&points).unwrap();
     assert!((pace - 4.0).abs() < 1e-9, "{pace}");
 }
 
-/// The pause line rises 0.1 % per % of the week from 10, the go-on line a point under it; nothing holds from 90.
 fn climbing(start: Start, budget: f64) -> Zig {
     Zig::of(
         &start,
@@ -42,7 +40,6 @@ fn climbing(start: Start, budget: f64) -> Zig {
 }
 
 fn start(held: bool, rides: bool) -> Start {
-    // k = 1: a % of the week used per % of its time
     Start {
         at: (0.0, 0.0),
         rate: HOUR,
@@ -56,7 +53,6 @@ fn it_climbs_to_the_pause_line_waits_for_the_go_on_line_and_climbs_again() {
     let zig = climbing(start(false, false), 100.0);
     let turns: Vec<Turn> = zig.turns.iter().map(|turn| turn.0).collect();
     assert_eq!(&turns[..3], [Turn::Pause, Turn::GoOn, Turn::Pause]);
-    // up from 0 at k = 1 meets 10 + 0.1x at x = 11.1; the go-on line (9 + 0.1x) is at 11.1 when x = 21.1
     assert!((zig.turns[0].1 - 11.11).abs() < 0.1, "{:?}", zig.turns);
     assert!((zig.turns[1].1 - 21.11).abs() < 0.1, "{:?}", zig.turns);
     assert_eq!(zig.out, None, "the lines hold it under the budget");
@@ -76,7 +72,6 @@ fn with_the_resume_row_off_it_rides_the_pause_line_with_no_turn() {
     let zig = climbing(start(false, true), 100.0);
     assert_eq!(zig.turns.len(), 1, "{:?}", zig.turns);
     assert_eq!(zig.turns[0].0, Turn::Pause);
-    // once on the line it follows it: a point every 0.5 % of the week
     let after: Vec<&Point> = zig
         .path
         .iter()
@@ -107,7 +102,6 @@ fn a_path_held_now_waits_until_the_go_on_line_reaches_it() {
             free_from: 90.0,
         },
     );
-    // 9 + 0.1x = 12 at x = 30
     assert_eq!(held.turns[0].0, Turn::GoOn);
     assert!((held.turns[0].1 - 30.0).abs() < 0.1, "{:?}", held.turns);
 }

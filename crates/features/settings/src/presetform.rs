@@ -1,9 +1,5 @@
-//! A team preset as the editor holds it (a few lines of text) and as `prw_settings::presets` takes it: the repos as a
-//! line each (`owner/name | short name | host | off | why`), the fields as typed, and what a preset says in one line.
 use serde_json::{json, Map, Value};
 
-/// The editor's fields as they are typed. `was` is the title of the preset of yours it replaces ("" for a new one),
-/// `base` that preset as it was opened, and `carry` its groups and rules, which the editor keeps as they are.
 #[derive(Default, Clone)]
 pub struct Editing {
     pub heading: String,
@@ -20,14 +16,12 @@ pub struct Editing {
 }
 
 impl Editing {
-    /// The fields as JSON, for the window's editor.
     pub fn json(&self) -> Value {
         json!({"heading": self.heading, "was": self.was, "base": self.base, "carry": self.carry,
             "title": self.title, "host": self.host, "jira_team": self.jira_team, "hours_from": self.hours_from,
             "hours_to": self.hours_to, "check_interval": self.check_interval, "repos": self.repos})
     }
 
-    /// The fields as the window sends them back.
     pub fn of_json(sent: &Value) -> Editing {
         let field = |key: &str| text(sent, key).to_string();
         Editing {
@@ -50,7 +44,6 @@ pub fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or("")
 }
 
-/// A repo of a preset as one line: `owner/name | short name | host | off | why`, the empty cells at the end left out.
 fn repo_line(repo: &Value) -> String {
     let off = if repo["auto_review"] == json!(false) {
         "off"
@@ -91,7 +84,6 @@ fn parse_repos(lines: &str) -> Vec<Value> {
         .collect()
 }
 
-/// A preset as the editor holds it. `was` is its title when it is one of yours being changed.
 pub fn editing_of(preset: &Value, heading: String, was: &str) -> Editing {
     let carry: Map<String, Value> = ["groups", "rules"]
         .into_iter()
@@ -138,7 +130,6 @@ fn text_of(value: &Value) -> String {
     value.as_str().unwrap_or("").to_string()
 }
 
-/// What a preset says in one line: its repos, hours, check interval and Jira team.
 pub fn facts(preset: &Value, host: &str) -> String {
     let repos = preset["repos"].as_array().cloned().unwrap_or_default();
     let names: Vec<&str> = repos.iter().map(|repo| text(repo, "name")).collect();
@@ -170,7 +161,6 @@ pub fn facts(preset: &Value, host: &str) -> String {
     parts.join(" · ")
 }
 
-/// The form as `presets::save` takes it.
 pub fn request(e: &Editing) -> Value {
     let mut preset = json!({"title": e.title, "host": e.host, "jira_team": e.jira_team,
         "hours": {"from": e.hours_from, "to": e.hours_to}, "check_interval": e.check_interval, "repos": parse_repos(&e.repos)});

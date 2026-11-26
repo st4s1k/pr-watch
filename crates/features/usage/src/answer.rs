@@ -1,9 +1,3 @@
-//! GET /api/usage, the Usage tab:
-//! `{"ok", "read" (the switch), "lines" (what to say, the first one the lead: PR Watch's share, then the plan's head),
-//! "kinds" (a row per kind of session: label, facts, share), "failed" (why the plan cannot be read, else null), "spend",
-//! "limits" (the settings as set, with the gap and the resume line), "head" (PR Watch's use against its limits),
-//! "waits" (what holds it now, else ""), "chart" (the week's and the day's lines, `Facts::chart`, else null)}`.
-
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -31,7 +25,6 @@ fn set(value: Option<f64>) -> Value {
     value.map_or(Value::Null, number)
 }
 
-/// The Usage tab's answer, from the plan's reading, PR Watch's passes and the limits of Settings.
 pub struct Answer<'a> {
     conn: &'a mut Connection,
     state_dir: &'a StateDir,
@@ -54,9 +47,6 @@ impl<'a> Answer<'a> {
         }
     }
 
-    /// The limits as the tab draws them: the settings as set, `gap` what the resume row shows (the one set, else the default
-    /// of the budget), `shares` and `stops` the choices of the budget and stop lists, `gaps` the default gap of each budget,
-    /// `resumeAt` the resume line now (the budget line `line` less the gap).
     fn view(limits: &Limits, line: Option<f64>) -> Value {
         let gap = limits
             .gap
@@ -78,7 +68,6 @@ impl<'a> Answer<'a> {
         Some(limits::budget_at(budget, start, found.week_reset, self.now))
     }
 
-    /// PR Watch's use against its limits, "" while none is set or the units a % costs are not learned.
     fn head(&self, limits: &Limits, found: &Reading, per_point: [Option<f64>; 2]) -> String {
         let (passes, now) = (&self.passes, self.now);
         let mut parts = Vec::new();
@@ -103,7 +92,6 @@ impl<'a> Answer<'a> {
         UsageWords::limits_head(&parts)
     }
 
-    /// The chart's numbers, null while there is no week budget, no units a % costs, no use or no pace yet.
     fn drawn(
         &self,
         limits: &Limits,
@@ -131,7 +119,6 @@ impl<'a> Answer<'a> {
         Ok(facts.chart().unwrap_or(Value::Null))
     }
 
-    /// The answer.
     pub fn json(self) -> Result<Value, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
         let limits = Limits::of(&Settings::of(state_dir).setting("usage"));

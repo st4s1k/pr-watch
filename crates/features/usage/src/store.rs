@@ -1,10 +1,8 @@
-//! What the usage feature keeps in pr-watch.db (as notes): a value is JSON text under a kind and a key.
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde_json::Value;
 
-/// One note: a kind and a key.
 pub(crate) struct Note<'a> {
     pub(crate) kind: &'a str,
     pub(crate) key: &'a str,

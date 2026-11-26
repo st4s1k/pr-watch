@@ -1,6 +1,3 @@
-//! `prw read refs sync|status|ls|show|grep|diff|permalink`: what a pass reads of the reference repos, a git repo at the
-//! commit the last sync recorded, never from its own files, a folder with no git live from disk. A read notes on stderr when the repo was never fetched
-//! here, its last sync failed, or is over an hour old.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -14,18 +11,14 @@ use serde_json::Value;
 use crate::refdocs::RefDocs;
 use crate::refs::{label, line, Kind, RefRepos};
 
-/// `{repo name: {path: the commit it was first read at}}` for one session.
 pub type Reads = BTreeMap<String, BTreeMap<String, String>>;
 
 const SESSION_READS: &str = "refs-session";
 const OLD: i64 = 3600;
-/// grep pathspecs that leave out hidden files and folders of a docs folder.
 const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
-/// What a word prints, and its exit code: 0, or 1 for "no match" and a refusal.
 pub type Said = Result<String, (u8, String)>;
 
-/// What a pass reads of the reference repos of one state folder.
 pub struct RefRead<'a> {
     state_dir: &'a StateDir,
 }
@@ -46,7 +39,6 @@ impl<'a> RefRead<'a> {
             .map_err(|failed| Self::fail(said(failed)))
     }
 
-    /// The folder, record and commit of one repo, with the note on stderr when it is due.
     fn reading(&self, key: &str) -> Result<(String, Value, String), (u8, String)> {
         let (path, name) = RefRepos::of(self.state_dir).find(key).map_err(Self::fail)?;
         let (record, commit) = RefRepos::of(self.state_dir)
@@ -78,7 +70,6 @@ impl<'a> RefRead<'a> {
         Ok((path, record, commit))
     }
 
-    /// One line for each repo: what a sync fetched, or with no sync where each repo is.
     fn told(syncing: bool, records: &[Value], now: i64) -> String {
         if records.is_empty() {
             return "no reference repos (Settings → Reference repos, or reference_repos in config.json)\n".into();
@@ -100,7 +91,6 @@ impl<'a> RefRead<'a> {
             .collect()
     }
 
-    /// `prw read refs <said>`; `json` for status and sync. The call is parsed in prw-core (`Refs`).
     pub fn run(&self, json: bool, said: Refs) -> Said {
         let state_dir = self.state_dir;
         match said {
@@ -314,7 +304,6 @@ impl<'a> RefRead<'a> {
         }
     }
 
-    /// The session's reads (`PR_WATCH_BACKGROUND`) kept with `paths` of `repo`, each at the commit it was first read at.
     pub fn noted(&self, repo: &str, commit: &str, paths: &[String]) {
         let Ok(session) = std::env::var("PR_WATCH_BACKGROUND") else {
             return;
@@ -363,7 +352,6 @@ impl<'a> RefRead<'a> {
         None
     }
 
-    /// The files a grep's rows name; `prefix` is what git puts before each row ("<commit>:"), "" with `--no-index`.
     fn grepped(found: &str, prefix: &str, options: &[&str]) -> Vec<String> {
         let short = |flag: char| {
             options
@@ -393,7 +381,6 @@ impl<'a> RefRead<'a> {
         list
     }
 
-    /// https://<host>/<owner>/<repo> for a GitHub remote URL (https, ssh or user@host:owner/repo), else None.
     fn web_url(remote: &str) -> Option<String> {
         let url = remote.trim().trim_end_matches('/').trim_end_matches(".git");
         let (host, repo) = if let Some((_, rest)) = url.split_once("://") {
@@ -412,7 +399,6 @@ impl<'a> RefRead<'a> {
         .then(|| format!("https://{host}/{repo}"))
     }
 
-    /// https://github.com/<owner>/<repo> for a github.com remote URL, else None (another host, or no remote).
     pub(crate) fn github_web_url(remote: &str) -> Option<String> {
         Self::web_url(remote).filter(|url| url.starts_with("https://github.com/"))
     }

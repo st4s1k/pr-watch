@@ -18,13 +18,10 @@ use crate::claude::Claude;
 use crate::switch::{TMUX, VERSION};
 use crate::{tmux, Error};
 
-/// Kept with the version that deleted the files and the time.
 const DONE: &str = "old-files-deleted";
 
-/// A Claude-settings copy in `backups/` is kept this long, then deleted.
 const KEPT_SECS: i64 = 7 * 24 * 3600;
 
-/// The clean-up of the old app's files in one state folder.
 pub struct OldFiles<'a> {
     state_dir: &'a StateDir,
 }
@@ -34,17 +31,12 @@ impl<'a> OldFiles<'a> {
         Self { state_dir }
     }
 
-    /// True when this start is the first one after the switch: the switch was made by an older release and the
-    /// clean-up has not run.
     fn due(conn: &Connection) -> bool {
         let switched = Memory::on(conn).get(VERSION).ok().flatten();
         let done = Memory::on(conn).get(DONE).ok().flatten();
         switched.is_some_and(|was| Version::newer(&Here::running_version(), &was)) && done.is_none()
     }
 
-    /// What `prw serve` does once it listens: the backups a week old go at every start; the rest of the clean-up, when
-    /// this start is the first after the switch. Never stops
-    /// the server: what it could not do is in the actions log.
     pub fn on_listen(&self) {
         let due_now = store::open(&self.state_dir.db()).is_ok_and(|conn| Self::due(&conn));
         if !due_now {
@@ -57,7 +49,6 @@ impl<'a> OldFiles<'a> {
         }
     }
 
-    /// The state folder must be a folder of prw's own: never your home folder, never the root.
     fn refuse_wide(&self) -> Result<(), Error> {
         let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
             (Ok(a), Ok(b)) => a == b,
@@ -71,7 +62,6 @@ impl<'a> OldFiles<'a> {
         Ok(())
     }
 
-    /// The Claude-settings copies in `backups/` that are a week old or older at `now`.
     fn old_backups(&self, now: i64) -> Vec<PathBuf> {
         let mut found: Vec<_> = fs::read_dir(self.state_dir.join("backups"))
             .into_iter()
@@ -92,7 +82,6 @@ impl<'a> OldFiles<'a> {
         found
     }
 
-    /// Delete the backups a week old, naming each in the log. `dry` deletes nothing and lists them. One line each.
     fn clear_backups(&self, dry: bool) -> Vec<String> {
         let mut tally = Tally::default();
         let mut lines = Vec::new();
@@ -111,7 +100,6 @@ impl<'a> OldFiles<'a> {
         lines
     }
 
-    /// The steps, one line each. `dry` deletes nothing and lists what would go. Err is why it did not start.
     pub fn run(&self, dry: bool) -> Result<Vec<String>, Error> {
         self.refuse_wide()?;
         let none = || vec!["no switch was made here, so there are no old app's files".into()];
@@ -155,7 +143,6 @@ impl<'a> OldFiles<'a> {
             lines.push(line);
         }
 
-        // what a back-out brings again: the LaunchAgent, the old tmux server, the old rules in Claude's settings
         let agent = Agent::new(self.state_dir);
         if agent.plist().is_some_and(|plist| plist.is_file()) {
             lines.push(agent.retire(dry));

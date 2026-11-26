@@ -15,7 +15,6 @@ states!(Session {
 });
 
 events!(
-    /// A session's messages: every word the `session` table holds as an event.
     SessionEvent {
         Start = "start",
         End = "end",
@@ -116,7 +115,6 @@ impl State for Session {
                     ]
                 }
             }
-            // a session that ended is taken up again under its id
             Session::Ended => const { &[link(SessionEvent::Resume, Session::Starting, STARTERS)] },
         }
     }
@@ -127,29 +125,22 @@ impl State for Session {
 }
 
 impl Session {
-    /// The word the db keeps for a state.
     pub fn id(self) -> &'static str {
         State::def(self).id
     }
 
-    /// What the table says of the state a stored word names; none for a word that names no state.
     fn known(state: &str) -> Option<StateDef> {
         Session::parse(state).map(State::def)
     }
 
-    /// True when a session in `state` since `since` has lasted past that state's time at `now` (Starting 10 awake
-    /// minutes, Idle 30): it is closed. An unknown state is never overdue.
     pub fn overdue(state: &str, since: i64, now: i64, settings: &Settings) -> bool {
         Self::known(state).is_some_and(|known| known.overdue(since, now, settings))
     }
 
-    /// The word a state shows: "Working", "Idle"; an unknown state is its own word.
     pub fn state_word(state: &str) -> String {
         Self::known(state).map_or_else(|| state.to_string(), |known| known.word.to_string())
     }
 
-    /// When a session in `state` since `since` is closed for lasting too long; none for a state that waits as long as it
-    /// takes (or one nobody knows). The time asleep or paused between `since` and `now` is not counted.
     pub fn closes_at(state: &str, since: i64, now: i64, settings: &Settings) -> Option<i64> {
         Self::known(state)
             .and_then(|known| known.minutes(settings))

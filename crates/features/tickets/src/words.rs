@@ -1,6 +1,3 @@
-//! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
-//! (skills-prw/prw-pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
-//! one line saying why and nothing is kept.
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::keep;
@@ -21,7 +18,6 @@ use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-/// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
     ("read", StepEvent::Read, "read"),
     ("plan", StepEvent::Plan, "plan"),
@@ -31,10 +27,8 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
     ("pr", StepEvent::PrOpened, "pr"),
     ("done", StepEvent::Delivered, "moving_jira"),
 ];
-/// The most characters of a reply: a line, not a report.
 const LONGEST_REPLY: usize = 2000;
 
-/// What the session `session` says about the ticket `key`.
 pub struct Words<'a> {
     pub session: &'a str,
     pub key: &'a str,
@@ -49,9 +43,6 @@ impl Words<'_> {
         })
     }
 
-    /// `prw step <KEY> <word>`: the ticket's step as its session reports it. The step it is on already says nothing new.
-    /// `pr` is the word `prw pr-staged` says for the session, once the PR exists: none open, it is refused. `done` on a ticket
-    /// whose plan says `By hand:` makes it your own task too.
     pub fn step(
         &self,
         reg: &Registry,
@@ -72,7 +63,6 @@ impl Words<'_> {
             }
         }
         let line = self.reached(reg, conn, word, now)?;
-        // a ticket with a part by hand is your own task once its delivery is done
         let hand = (word == "done")
             .then(|| Plan::of(state_dir, key).hand)
             .flatten();
@@ -85,7 +75,6 @@ impl Words<'_> {
         Ok(format!("{line}\n{own}"))
     }
 
-    /// The step a word reaches, with no look for a PR: `prw pr-staged` has just opened it.
     pub(crate) fn reached(
         &self,
         reg: &Registry,
@@ -104,7 +93,6 @@ impl Words<'_> {
                 })?;
         let ticket = Ticket::of(conn, key);
         let at = ticket.kept_state().map(String::from);
-        // `done` once the delivery is on to Jira's move or past it says nothing new
         if at.as_deref() == Some(target) || (word == "done" && at.as_deref() == Some("done")) {
             return Ok(format!("{key}: step {word}"));
         }
@@ -112,7 +100,6 @@ impl Words<'_> {
         ticket
             .advance((conn, reg), (*event, &why), self.by(), now)
             .map_err(|why| match at.as_deref() {
-                // the door's refusal is a plain line (`Error::Stored`), so its words are all there is to read
                 Some(from) if !why.to_string().contains("is in ") => Error::Refused(format!(
                     "{key} is in {from}: {word} is not a step from there ({why})"
                 )),
@@ -142,8 +129,6 @@ impl Words<'_> {
         Ok(format!("{key}: step {word}"))
     }
 
-    /// `prw ask <KEY> "<question>"`: one question for you, or a round (`questions`, round.rs: `text` holds them as one
-    /// line); the session then waits for the answer.
     pub fn ask(
         &self,
         reg: &Registry,
@@ -171,8 +156,6 @@ impl Words<'_> {
         ))
     }
 
-    /// `prw ask <KEY> --again "<reply>"`: your answer was a question; the session replies and your question opens again, as it
-    /// was. Only right after your answer: a step or a new ask since ends it.
     pub fn ask_again(
         &self,
         reg: &Registry,
@@ -213,7 +196,6 @@ impl Words<'_> {
         ))
     }
 
-    /// `prw unask <KEY> "<why>"`: the session takes its open question back, answered elsewhere.
     pub fn unask(
         &self,
         reg: &Registry,
@@ -240,8 +222,6 @@ impl Words<'_> {
         Ok(format!("{key}: question taken back"))
     }
 
-    /// `prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<n>]`: a question for someone
-    /// else, in parts; the session goes on with what it does not block.
     pub fn question(
         &self,
         conn: &mut Connection,
@@ -286,7 +266,6 @@ impl Words<'_> {
         ))
     }
 
-    /// `prw decided <KEY> <id> "<what it read>"`: the answer to that question read, in one line.
     pub fn decided(&self, conn: &mut Connection, id: &str, read: &str) -> Result<String, Error> {
         let key = self.key;
         let mut all = Question::all(conn, key);
@@ -302,8 +281,6 @@ impl Words<'_> {
         Ok(format!("{key}: kept what you read of {id}"))
     }
 
-    /// `prw ticket-needed <KEY> --what <line> --why <line>`: a new ticket is needed; it shows on the story's row and in the
-    /// Ticket chat. The same ask said again counts one more.
     pub fn ticket_needed(
         &self,
         conn: &mut Connection,
@@ -338,8 +315,6 @@ impl Words<'_> {
         Ok(format!("{key}: a ticket is needed; it shows on My tickets. Go on with your own work: PR Watch tells you its key once it is created. Its id is {id}.{}", if again { " (asked again)" } else { "" }))
     }
 
-    /// `prw ticket-needed-done <KEY> <id> --why <line>`: the story's own session takes its ask back, because the work went
-    /// into a PR of its own ticket. The ask leaves My tickets at once. An ask of another story is refused and stays.
     pub fn ticket_needed_done(
         &self,
         conn: &mut Connection,
@@ -379,8 +354,6 @@ impl Words<'_> {
         })
     }
 
-    /// The repo move `name` asks for this ticket, checked: the work it moves, or why not. A move needs a watched repo,
-    /// a different one, and no open PR (that PR is in the old repo).
     pub fn move_check(
         &self,
         state_dir: &StateDir,
@@ -415,7 +388,6 @@ impl Words<'_> {
         Ok(now)
     }
 
-    /// The line of a finished move.
     pub fn moved_line(name: &str) -> String {
         format!("Moved to {name}: its session starts there.")
     }

@@ -1,7 +1,3 @@
-//! A question for others as its decider reads it: the short form to paste anywhere (`text`) and the whole one for Jira
-//! (`jira`, its plain text Jira's wiki markup), each as rich text (`html`) and `plain`. Each follows the parts' order,
-//! each choice on its own line and "Something else" last. The page's Copy and Copy for Jira put them on the clipboard.
-//! Only the short form marks its code names (`codenames`), so Slack shows them as code.
 use prw_core::html::Html;
 use serde_json::{json, Value};
 
@@ -11,19 +7,16 @@ use crate::question::Question;
 const ELSE: &str = "Something else";
 const NOTHING: &str = "Nothing: built as the ticket says.";
 
-/// One rule of the question: its name, the link it was read at and what it says.
 struct Rule<'a> {
     name: &'a str,
     link: &'a str,
     says: &'a str,
 }
 
-/// The question's parts, read for the copies.
 struct Parts<'a> {
     key: &'a str,
     text: &'a Value,
     rules: Vec<Rule<'a>>,
-    /// "a) Nullable" ... and "c) Something else" last.
     choices: Vec<String>,
 }
 
@@ -63,7 +56,6 @@ impl<'a> Parts<'a> {
         format!("{}, {}", self.get("pick"), self.get("pickWhy"))
     }
 
-    /// The rules as list items, each a link to where it was read, what it says written by `says`.
     fn items(&self, says: fn(&str) -> String) -> String {
         self.rules
             .iter()
@@ -180,8 +172,6 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
     json!({"plain": plain.join("\n"), "html": html})
 }
 
-/// {"text": {html, plain}, "jira": {html, plain}} of `question` (the kept one, with its ticket as `key`). `site` is
-/// Jira's address, empty when none is saved.
 pub fn copies(question: &Value, site: &str) -> Value {
     let parts = Parts::of(question);
     json!({"text": short(&parts), "jira": whole(question, &parts, site)})

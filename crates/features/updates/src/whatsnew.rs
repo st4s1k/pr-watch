@@ -1,6 +1,3 @@
-//! What's new: the CHANGELOG.md sections a page shows. GET /api/whatsnew `?since=<release>` (every release since it, up
-//! to the one running), `?at=<release>` (that one) or `?before=<title>` (Earlier releases: the sections after it, a
-//! page at a time). The release last shown is the page's look (`whatsNewSeen`), which serve keeps.
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
@@ -10,12 +7,9 @@ use prw_core::version::Version;
 
 use crate::notes::Notes;
 
-/// Earlier releases: this many at a time.
 const PAGE: usize = 5;
-/// After an update: at most this many.
 const SINCE_MOST: usize = 30;
 
-/// The changelog's sections a page asks for.
 pub struct WhatsNew {
     entries: Vec<Value>,
 }
@@ -29,9 +23,6 @@ impl WhatsNew {
         entry["title"].as_str().unwrap_or_default()
     }
 
-    /// Every section the running version brought since the release `seen` (`v1.2.0`, or a checkout's `v1.2.0+3`), newest
-    /// first, up to and with the running one (a checkout's "Unreleased" on top too). A `seen` that names no release: the
-    /// running one's only.
     fn since(&self, seen: &str, running: &str, app: bool) -> Vec<Value> {
         let entries = &self.entries;
         let Some(low) = Version::lead(seen).and_then(Version::parse) else {
@@ -58,7 +49,6 @@ impl WhatsNew {
             .collect()
     }
 
-    /// The sections after the one titled `from`, never "Unreleased".
     fn before(&self, from: &str) -> Vec<Value> {
         let at = self
             .entries
@@ -72,7 +62,6 @@ impl WhatsNew {
             .collect()
     }
 
-    /// GET /api/whatsnew `{ok, entries, more}`; `more` says Earlier releases has something after the last entry.
     pub fn answer(query: &HashMap<String, String>) -> Value {
         let Some(asked) = ["since", "at", "before"]
             .into_iter()

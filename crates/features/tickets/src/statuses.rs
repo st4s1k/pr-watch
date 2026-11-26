@@ -1,6 +1,3 @@
-//! The statuses Settings › Tickets › Jira moves picks from: each issue type's of the project of each ticket of the kept
-//! read (`/rest/api/3/project/<KEY>/statuses`), kept a day in `pr-watch.db`, read again for a new site or project, or
-//! when asked.
 use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
@@ -14,7 +11,6 @@ use crate::read::Read;
 
 const KEY: &str = "tickets-statuses";
 
-/// The statuses of the project's issue types, as `state_dir`'s Jira shows them.
 pub struct Statuses<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -45,7 +41,6 @@ impl Statuses<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    /// {"names", "ids": {status id: name}, "cats": {name: category key}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
     fn statuses(&self, conn: &mut Connection, fresh: bool, now: i64) -> Value {
         let state_dir = self.state_dir;
         let site = Settings::of(state_dir)
@@ -109,7 +104,6 @@ impl Statuses<'_> {
         found
     }
 
-    /// {status id: name} of the kept statuses: how the board's columns, which list ids, are read.
     pub(crate) fn names_by_id(
         &self,
         conn: &mut Connection,
@@ -121,7 +115,6 @@ impl Statuses<'_> {
             .unwrap_or_default()
     }
 
-    /// {status name: category key} of the kept statuses; no call to Jira.
     pub(crate) fn categories(conn: &Connection) -> serde_json::Map<String, Value> {
         Self::kept(conn)["cats"]
             .as_object()
@@ -129,15 +122,12 @@ impl Statuses<'_> {
             .unwrap_or_default()
     }
 
-    /// The status names of the last read in the board's order; no call to Jira, none before a first read.
     pub fn kept_names(conn: &Connection) -> Vec<String> {
         let names: Vec<String> =
             serde_json::from_value(Self::kept(conn)["names"].clone()).unwrap_or_default();
         Columns::in_order(conn, names)
     }
 
-    /// The words under the lists: "Statuses read from Jira, project ABC, at 09:00." (`at` the read's time of day on this
-    /// Mac), or why there are none yet, and the red line of a read that failed (`kept`: an earlier read's list still shows).
     fn words(at: &str, projects: &[String], failed: &str) -> (String, String) {
         let line = if !at.is_empty() {
             format!(
@@ -159,8 +149,6 @@ impl Statuses<'_> {
         (line, error)
     }
 
-    /// The part's answer: {"names", "projects", "at", "failed", "line", "error", "rows": {point: {"status": a name or "—", "how"}}}. "failed" is
-    /// why this read of Jira failed, or ""; the names are then the last read's, or none for a new site or project.
     pub fn shown(&self, conn: &mut Connection, fresh: bool) -> Value {
         let found = self.statuses(conn, fresh, clock::now());
         let rows: serde_json::Map<String, Value> = Moves {

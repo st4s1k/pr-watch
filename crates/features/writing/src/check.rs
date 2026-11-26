@@ -1,21 +1,16 @@
-//! The check of each file: sentences over the limit, AI tells, pronouns and the reading grade.
 use prw_core::wire::{refused, usage, Failure, Reply};
 
 use crate::sentences::Sentences;
 
-/// Words in a sentence (writing-std's rule 2).
 const LIMIT: usize = 25;
-/// The reading grade to aim for.
 const AIM: usize = 8;
 
-/// One file's path, as the lines name it, and its text.
 pub struct Check<'a> {
     pub path: &'a str,
     pub text: &'a str,
 }
 
 impl Check<'_> {
-    /// The lines printed for one file, and whether a sentence is over the limit or an AI tell or a pronoun is left.
     pub fn report(&self) -> (Vec<String>, bool) {
         let (path, text) = (self.path, self.text);
         let prose = crate::json::prose(path, text);
@@ -77,7 +72,6 @@ impl Check<'_> {
         )
     }
 
-    /// The check of each file, in order. What can be read is printed as it goes; the answer is the exit code.
     pub fn run(paths: &[&str]) -> Reply {
         if paths.is_empty() {
             return Err(usage("usage: prw writing check <file>..."));

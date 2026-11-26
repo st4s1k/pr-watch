@@ -1,7 +1,3 @@
-//! A ticket's card on the tab: what PR Watch's work on it holds, none for a ticket it is not on. Its open question
-//! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while its
-//! step has a Stop row, and Open terminal (the session's id and name) while a session runs.
-
 use prw_core::inline::inline;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -24,23 +20,18 @@ use crate::step::{self, Step};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-/// The card of a ticket on the tab: `state_dir` holds the drafts, `prs` are the ticket's PRs, `family` is the ticket
-/// with its story's subtasks.
 pub struct Card<'a> {
     pub state_dir: &'a StateDir,
     pub family: &'a Family<'a>,
     pub prs: &'a [Pr],
 }
 
-/// True when the step table has a Stop row you may send from `step`: only there a press of Stop moves the ticket.
 fn stoppable(step: &str) -> bool {
     step::table()
         .row(Some(step), StepEvent::Stop.as_str(), Who::You)
         .is_some()
 }
 
-/// The count of merged PRs: at least one from Finishing to Done, because only a merge leads there (Over is also
-/// reached by a closed PR, so its count is the PRs' own).
 fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
     let merged = prs.iter().filter(|pr| pr.merged).count();
     let after_merge = matches!(step, Some(Step::Finishing | Step::MovingJira | Step::Done));
@@ -48,14 +39,12 @@ fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
 }
 
 impl Card<'_> {
-    /// The link from a row to its card on My PRs while the ticket's step is on: the card of its story.
     pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
         Ticket::of(conn, key)
             .on_prs_card()
             .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
     }
 
-    /// The criteria of `key`'s plan, each with its inline `pieces` for plain text and backticked code.
     pub fn plan_criteria(state_dir: &StateDir, key: &str) -> Vec<Value> {
         Self::criteria_of(&Plan::of(state_dir, key))
     }
@@ -73,8 +62,6 @@ impl Card<'_> {
             .collect()
     }
 
-    /// The open question of `key` as the card lists it (with the drafts it names, a round's under each of its questions
-    /// too), none when it asks nothing.
     fn question_of(&self, conn: &Connection, key: &str) -> Option<Value> {
         let text = Question::asked(conn, key)?;
         let drafts = Drafts {
@@ -108,8 +95,6 @@ impl Card<'_> {
         Some(one)
     }
 
-    /// The row's line while the card holds an open question: its owner line, "You: answer its question …" when `key`
-    /// itself asks; a story whose subtask asks has its own words, for its owner line speaks of the story's own session.
     pub fn asking(card: &Value, key: &str) -> Option<Value> {
         let asked = card["questions"]
             .as_array()
@@ -121,8 +106,6 @@ impl Card<'_> {
         })
     }
 
-    /// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs. A story's card lists the
-    /// questions its session asked under its `family`'s keys too, each under its key.
     pub fn of(&self, conn: &Connection) -> Value {
         let Self {
             state_dir,
@@ -172,7 +155,6 @@ impl Card<'_> {
             ticket.sessions(conn).into_iter().next().map(
                 |one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}),
             );
-        // a story's Stop stops its running subtasks too
         let stop = family
             .keys()
             .iter()

@@ -91,7 +91,6 @@ fn at(stamp: &str) -> i64 {
     clock::parse(stamp).expect("a stamp")
 }
 
-/// A row as the sheet words it at 14:46 on 23 November 2026, in a zone on UTC.
 fn worded(mut row: Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     Page::word(&mut row, at("2026-11-23T14:46:00Z"));
@@ -112,7 +111,6 @@ fn a_row_is_worded_with_its_name_facts_and_tone() {
         said(&running),
         ("api #212 · review", "running · started 14:41", "blue")
     );
-    // open for questions until a time, then until it answers your session: green
     let mut open = Page::of_record(&review, true, &settings());
     open["state"] = json!("open");
     open["until"] = json!("2026-11-23T18:27:00Z");
@@ -129,7 +127,6 @@ fn a_row_is_worded_with_its_name_facts_and_tone() {
         said(&worded(open)).1,
         "idle, open until it answers your session · started 14:41"
     );
-    // ended, with the time and why: grey
     let mut ended = record("review-api-209", Kind::Review, "", "api#209", "");
     ended.began = at("2026-11-23T13:30:00Z");
     ended.event = "end".into();
@@ -190,7 +187,6 @@ fn a_rogue_host_is_red_and_says_why_and_yours_is_grey_with_its_process() {
     );
 }
 
-/// What each press of a worded row says: its button word, its words, whether it asks first.
 fn presses(row: &Value) -> Vec<(&str, &str, bool)> {
     row["presses"]
         .as_array()
@@ -209,7 +205,6 @@ fn presses(row: &Value) -> Vec<(&str, &str, bool)> {
 #[test]
 fn a_row_carries_the_presses_its_can_gives() {
     let review = record("review-api-212", Kind::Review, "", "api#212", "");
-    // a review that runs: Stop, which asks first, and Export
     let running = worded(Page::of_record(&review, true, &settings()));
     assert_eq!(
         presses(&running),
@@ -218,7 +213,6 @@ fn a_row_carries_the_presses_its_can_gives() {
     let stop = &running["presses"][0];
     assert_eq!(stop["ask"]["title"], "Stop the review of api #212?");
     assert_eq!(stop["ask"]["sub"], ButtonWord::REVIEW_STOP_THEIRS);
-    // one that is done and open: End session, which does not ask
     let mut done = Page::of_record(&review, true, &settings());
     done["state"] = json!("open");
     done["can"]["end"] = json!("review-close");
@@ -233,7 +227,6 @@ fn a_row_carries_the_presses_its_can_gives() {
     assert!(done["presses"][0]["tip"]
         .as_str()
         .is_some_and(|tip| tip.ends_with("Nothing changes on GitHub.")));
-    // an ended one can only be exported
     let ended = worded(Page::of_record(&review, false, &settings()));
     assert_eq!(presses(&ended), [("export", "Export", false)]);
 }

@@ -1,7 +1,3 @@
-//! `prw step <KEY> pr` asks Jira first: a ticket that is not yours any more, is Done, or is out of the active sprint
-//! it was in at its start is no longer the session's to push (a ticket in a testing status stays yours, `testing.rs`).
-//! The session is told to stop (exit 3) and nothing moves. A Jira that cannot be asked, or no login, lets it go on.
-
 use prw_core::jira::Jira;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -14,14 +10,11 @@ use crate::testing::Testing;
 
 const SPRINT: &str = "ticket-sprint";
 
-/// The question of whether a session's ticket is still yours in Jira, asked in `state_dir`'s Jira.
 pub struct Left<'a> {
     pub state_dir: &'a StateDir,
 }
 
 impl Left<'_> {
-    /// Keeps the active sprint `row` is in at a start, the one the ticket must still be in before the push. A ticket
-    /// in no active sprint keeps nothing.
     pub fn keep_sprint(conn: &mut Connection, row: &Value) {
         let key = row["key"].as_str().unwrap_or("");
         match row["sprint"]["name"].as_str() {
@@ -34,7 +27,6 @@ impl Left<'_> {
         }
     }
 
-    /// The line that stops the session when `key` left you in Jira, else none.
     pub fn stop(&self, conn: &Connection, key: &str) -> Option<String> {
         let key = prw_core::paths::ticket_of(key);
         let jira = Jira::open(self.state_dir).ok()?;
@@ -69,10 +61,9 @@ impl Left<'_> {
     }
 }
 
-/// "out of Sprint 42" when the ticket was in that active sprint at its start and is in no active one now.
 fn out_of(kept: Option<String>, fields: &Value, field: Option<&str>) -> Option<String> {
     let name = kept?;
-    let field = field?; // a site with no Sprint field has nothing to leave
+    let field = field?;
     let sprints = fields[field].as_array().map_or(&[][..], Vec::as_slice);
     read::sprint(sprints)
         .is_none_or(|one| one["state"] != "active")

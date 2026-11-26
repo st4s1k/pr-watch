@@ -1,8 +1,3 @@
-//! The old app's names in the state folder, by kind, each with the code that wrote it. A name is exact, or has a `*`
-//! that stands for any run of letters in its last part. A name ending in `/` is a folder. All are relative to the
-//! state folder. Not here: `logs/`, `pr-watch.db`, `hosts/` and the rest of what prw writes (`paths::ENTRIES`).
-
-/// One kind of name: how the log and a dry run call it, and the names.
 pub struct Kind {
     pub label: &'static str,
     pub names: &'static [&'static str],
@@ -126,10 +121,8 @@ pub const KINDS: [Kind; 5] = [
     },
 ];
 
-/// The path of the old copy of PR Watch the skills' helper scripts used.
 pub const SKILLS_PATH: &str = "skills/.pr-watch";
 
-/// True when `text` fits `pattern`, whose `*` stands for any run of characters (none, too).
 pub fn glob(pattern: &str, text: &str) -> bool {
     match pattern.split_once('*') {
         None => pattern == text,

@@ -1,6 +1,3 @@
-//! Team presets: a team's repos with their switches, in one go. Only presets a person added exist: they live in
-//! `<state folder>/presets.json`. A file that is wrong is reported and left as it is. The changes (save and delete)
-//! run under one lock, each written whole at once.
 use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use std::fs;
@@ -16,10 +13,8 @@ use crate::presetform::{self, editing_of, Editing};
 
 pub const LOCAL: &str = "presets.json";
 const LOCAL_HELP: &str = "Your own team presets: written by the dashboard (Settings, Team presets). Each preset has its title, host, Jira team and repos; the evidence of a repo is optional.";
-/// Changes from two tabs at once are both kept.
 static LOCK: Mutex<()> = Mutex::new(());
 
-/// The team presets of one state folder.
 pub struct Presets<'a> {
     state_dir: &'a StateDir,
 }
@@ -29,7 +24,6 @@ impl<'a> Presets<'a> {
         Self { state_dir }
     }
 
-    /// A preset of a file that passed `problems`, as the pages get it.
     fn kept(preset: &Value) -> Value {
         let mut found = json!({"title": Preset::text(&preset["title"]), "host": if preset["host"].as_str().is_some_and(|h| !h.is_empty()) { preset["host"].clone() } else { Value::Null },
             "jira_team": preset["jira_team"].as_str().unwrap_or(""), "repos": []});
@@ -61,7 +55,6 @@ impl<'a> Presets<'a> {
         found
     }
 
-    /// Your presets file: `{presets, error, detail}`.
     pub fn read_local(&self) -> Value {
         let broken = |detail: String| json!({"presets": [], "error": format!("{LOCAL}: not readable ({detail})"), "detail": detail});
         let raw: Value = match fs::read_to_string(self.state_dir.join(LOCAL)) {
@@ -91,13 +84,11 @@ impl<'a> Presets<'a> {
         Preset::text(value).to_lowercase()
     }
 
-    /// GET /api/presets, and what each change answers with: `{presets, error, path}`.
     pub fn answer(&self) -> Value {
         let local = self.read_local();
         json!({"presets": local["presets"], "error": local["error"], "path": self.state_dir.join(LOCAL)})
     }
 
-    /// What is wrong with a presets file, one plain sentence each; none: it can be used.
     pub fn problems(raw: &Value) -> Vec<String> {
         if !raw.is_object() {
             return vec!["not a JSON object".into()];
@@ -148,9 +139,6 @@ impl<'a> Presets<'a> {
         found
     }
 
-    /// `change(local)` on your presets file, under its lock. What it returns is the answer; only an answer with `ok` writes
-    /// the file back, whole, and its `activity` goes to the settings log. A file that could not be read is kept as
-    /// presets.json.broken and a new one started.
     fn change_local(&self, change: impl FnOnce(&mut Value) -> Value) -> Value {
         let state_dir = self.state_dir;
         let _lock = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -201,7 +189,6 @@ impl<'a> Presets<'a> {
         all
     }
 
-    /// The manager's form as a preset, tidied: text trimmed, an empty short name is the repo's own, an empty host is `host`.
     fn from_form(raw: &Value, host: &str) -> Value {
         let own_host = if Preset::text(&raw["host"]).is_empty() {
             host.to_string()
@@ -242,8 +229,6 @@ impl<'a> Presets<'a> {
         preset
     }
 
-    /// POST /api/presets/save {"title": the preset of yours it replaces ("" for a new one), "base": that preset as the page
-    /// loaded it, "preset": the manager's form}.
     pub fn save(&self, github_host: &str, request: &Value) -> Value {
         let preset = Self::from_form(&request["preset"], github_host);
         let (was, base) = (Preset::text(&request["title"]), request["base"].as_object());
@@ -290,7 +275,6 @@ impl<'a> Presets<'a> {
         self.with(said)
     }
 
-    /// POST /api/presets/delete {"title"}: that preset of yours is deleted.
     pub fn delete(&self, request: &Value) -> Value {
         let title = Preset::text(&request["title"]);
         let said = self.change_local(|local| {
@@ -311,7 +295,6 @@ impl<'a> Presets<'a> {
         self.with(said)
     }
 
-    /// One of yours by its title, in any case.
     pub fn find(&self, title: &str) -> Option<Value> {
         self.answer()["presets"]
             .as_array()
@@ -321,8 +304,6 @@ impl<'a> Presets<'a> {
             .cloned()
     }
 
-    /// Your config as a preset with no title: the repos you watch with their switches, your hours, check interval and Jira
-    /// team, and your groups and rules.
     pub fn of_config(&self) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = prw_core::config::Settings::of(self.state_dir).github_host();
@@ -345,8 +326,6 @@ impl<'a> Presets<'a> {
         preset
     }
 
-    /// The editor a press opens: `edit` one of yours, `copy` one of yours as a new one, `blank` or `config` (your config as a
-    /// preset). None when `title` is not one of yours.
     pub fn open(&self, how: &str, title: &str) -> Option<Editing> {
         let host = prw_core::config::Settings::of(self.state_dir).github_host();
         match how {
@@ -372,7 +351,6 @@ impl<'a> Presets<'a> {
         }
     }
 
-    /// A sentence for what a preset changed: "Core: 1 repo added, Check PRs every 1 minute → 2 minutes."
     pub fn said(title: &str, changes: &Value) -> String {
         let count = |key: &str| changes[key].as_array().map_or(0, Vec::len);
         let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
@@ -394,7 +372,6 @@ impl<'a> Presets<'a> {
         )
     }
 
-    /// POST /api/presets/preview {"title", "config"}: that preset merged into the page's config, with the changes.
     pub fn preview(&self, request: &Value) -> Value {
         let title = Preset::text(&request["title"]);
         let found = self.answer();

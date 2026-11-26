@@ -1,17 +1,13 @@
-//! The rogue sessions in Errors: hosts nothing of PR Watch owns. Those that two checks in a row found are one warning
-//! while they are still there, closed when none is left (a session that only just started is not yet one).
 use prw_core::check::Round;
 use prw_core::keep;
 use prw_errors::Report;
 
 use crate::view::View;
 
-/// The check of the rogue sessions.
 pub(crate) struct Rogue;
 
 impl Rogue {
     const SOURCE: &str = "rogue sessions";
-    /// The ids the last check found, joined.
     const SEEN: &str = "rogue-seen";
 
     pub(crate) fn check(round: &mut Round) {

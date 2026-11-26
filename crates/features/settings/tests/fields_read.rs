@@ -1,15 +1,10 @@
-//! Every setting on the Settings page is read by code. Code reads a field by its last name under its parent
-//! (`number(&review, "max_lines")`), so the test looks for that name in quotes, outside settings/ and pages/.
 use std::fs;
 use std::path::Path;
 
 use prw_settings::fields::FIELDS;
 
-/// Fields nothing reads yet. It may only shrink: a field leaves it when code reads it (the test says so).
 const UNREAD: &[&str] = &[];
 
-/// Fields the settings crate reads itself (its rules resolve them) and others get by calling it: the field and the
-/// call that code outside settings/ makes to read it.
 const READ_THROUGH: &[(&str, &str)] = &[("review_level", "Level::for_auto(")];
 
 fn sources(dir: &Path, found: &mut Vec<String>) {

@@ -1,6 +1,3 @@
-//! The watch log of a session: what the watch saw of it, one line every 10 minutes and one for each move, 20 lines at
-//! most, newest last. A note of the session (key: its id), a JSON list. A line equal to the last one but for its time
-//! folds into it: "ok ×4 since 00:00". The card shows the newest line grey under the session's row, its view all 20.
 use prw_core::store::Connection;
 use prw_core::{clock, door, keep};
 
@@ -9,22 +6,15 @@ use crate::Session;
 use serde::{Deserialize, Serialize};
 
 const NOTE: &str = "watchlog";
-/// Lines kept.
 const CAP: usize = 20;
 
-/// One line of the log.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     pub at: i64,
-    /// The session's state word.
     pub state: String,
-    /// Whole minutes of awake time since its last beat.
     pub silent: i64,
-    /// Its step, or what it says it does.
     pub step: String,
-    /// What the watch did about it (a message, a look, a move); empty: nothing, it is ok.
     pub note: String,
-    /// Lines folded into this one, and when the first came.
     pub count: u32,
     pub from: i64,
 }
@@ -42,8 +32,6 @@ impl Entry {
         }
     }
 
-    /// The line for `session` as the watch writes it, whoever writes it: its state word, its silence in whole minutes
-    /// (`silent` seconds), its ticket's step (a plan or build) or its kind, and `note`.
     pub fn of_session(
         conn: &Connection,
         session: &Record,
@@ -61,19 +49,16 @@ impl Entry {
         Entry::new(now, &state, silent / 60, &step, note)
     }
 
-    /// Adds the line to the session's log: into the last line when only the time differs, else as a new line.
     pub fn keep(self, conn: &mut Connection, id: &str) {
         let mut log = WatchLog::read(conn, id);
         log.add(self);
         log.save(conn, id);
     }
 
-    /// Same state, step and note: the time and the silence are all that changed.
     fn same(&self, other: &Entry) -> bool {
         (&self.state, &self.step, &self.note) == (&other.state, &other.step, &other.note)
     }
 
-    /// `HH:MM · state · silent N min · step or doing · note`; a folded `ok` line says "ok ×N since HH:MM".
     pub fn line(&self) -> String {
         let note = match (self.note.is_empty(), self.count) {
             (false, _) => self.note.clone(),
@@ -100,11 +85,9 @@ impl Entry {
     }
 }
 
-/// A session's log: its lines, oldest first.
 pub struct WatchLog(Vec<Entry>);
 
 impl WatchLog {
-    /// The log kept for session `id`; empty for a session with none.
     pub fn read(conn: &Connection, id: &str) -> WatchLog {
         WatchLog(
             keep::Keep::on(conn)
@@ -116,7 +99,6 @@ impl WatchLog {
         )
     }
 
-    /// Adds `entry`: into the last line when only the time differs, else as a new line; the oldest go past 20.
     fn add(&mut self, entry: Entry) {
         match self.0.last_mut() {
             Some(last) if last.same(&entry) => {
@@ -134,17 +116,14 @@ impl WatchLog {
         let _ = keep::Keep::on(conn).note_put(NOTE, id, &serde_json::json!(self.0).to_string());
     }
 
-    /// When the newest line was written; 0 for a session with no log.
     pub fn last_at(&self) -> i64 {
         self.0.last().map_or(0, |last| last.at)
     }
 
-    /// The lines as text, oldest first.
     pub fn lines(&self) -> Vec<String> {
         self.0.iter().map(Entry::line).collect()
     }
 
-    /// The newest line, for the card.
     pub fn newest(&self) -> Option<String> {
         self.0.last().map(Entry::line)
     }

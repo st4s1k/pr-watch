@@ -1,5 +1,3 @@
-//! A ticket's checkout goes once the ticket's work is over: its step is finishing, over or done, every PR of it is merged
-//! or closed, no session works in the folder and nothing in it is unsaved. Anything else leaves it as it is.
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::path::Path;
@@ -17,13 +15,11 @@ use crate::work::Work;
 
 const OVER: [&str; 4] = ["finishing", "moving_jira", "over", "done"];
 
-/// The checkout cleanup of one state dir.
 pub struct Cleanup<'a> {
     pub state_dir: &'a StateDir,
 }
 
 impl Cleanup<'_> {
-    /// Removes the checkouts that are due: one line each.
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
         let prs = Pr::by_ticket(conn);
@@ -59,7 +55,6 @@ impl Cleanup<'_> {
         lines
     }
 
-    /// Removes `work`'s worktree unless something unsaved is in it: false when it stays.
     fn remove(&self, key: &str, work: &Work) -> Result<bool, WorkError> {
         let folder = Path::new(&work.folder);
         if !folder.exists() {

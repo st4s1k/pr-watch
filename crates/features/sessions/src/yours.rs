@@ -1,7 +1,3 @@
-//! The hook of a Claude you open yourself (`prw session-start`, at SessionStart and at each prompt): in a clone of a
-//! watched repo, with "Show waiting PRs when you start Claude" on, it tells what waits for you, and once per head the
-//! open findings of the PR on the folder's branch; anywhere else it prints nothing. A session PR Watch started needs
-//! none of it.
 use prw_core::config::Settings;
 use std::process::Command;
 
@@ -11,25 +7,19 @@ use serde_json::Value;
 
 use crate::pulled::Pulled;
 
-/// An open PR as the hook reads it: a plain value the hook's parent makes of the card PR Watch keeps of it.
 pub struct OpenPr {
     pub key: String,
     pub repo: String,
     pub number: u64,
     pub title: String,
-    /// Its state as the card says it.
     pub word: String,
-    /// The owner as the table says it (`you`: it waits for you).
     pub owner: String,
     pub branch: String,
     pub head: String,
-    /// You are its author.
     pub mine: bool,
-    /// The ids of the private review's findings still open.
     pub findings: Vec<String>,
 }
 
-/// The hook of a Claude you open yourself, under one state folder.
 pub struct Yours<'a> {
     state_dir: &'a StateDir,
 }
@@ -39,8 +29,6 @@ impl<'a> Yours<'a> {
         Self { state_dir }
     }
 
-    /// `(host, owner/name)` of a git remote, lower case: `https://host/owner/name.git`, `ssh://git@host:22/owner/name`
-    /// and `git@host:owner/name.git` all give the same.
     fn address(url: &str) -> Option<(String, String)> {
         let url = url.trim().trim_end_matches('/');
         let url = url.strip_suffix(".git").unwrap_or(url);
@@ -61,7 +49,7 @@ impl<'a> Yours<'a> {
         ))
     }
 
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     pub(crate) fn git(folder: &str, args: &[&str]) -> String {
         Command::new("git")
             .args(["-C", folder])
@@ -71,7 +59,6 @@ impl<'a> Yours<'a> {
             .unwrap_or_default()
     }
 
-    /// The watched repo whose clone `folder` is in: its origin names the repo.
     pub(crate) fn repo_of(&self, folder: &str) -> Option<settings::Repo> {
         let here = Self::address(&Self::git(folder, &["remote", "get-url", "origin"]))?;
         Settings::of(self.state_dir)
@@ -87,7 +74,6 @@ impl<'a> Yours<'a> {
             })
     }
 
-    /// What waits for you in `repo`.
     fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
         let mine: Vec<String> = prs
             .iter()
@@ -104,7 +90,6 @@ impl<'a> Yours<'a> {
         }
     }
 
-    /// The open findings of the PR on this folder's branch, said once per head to each session.
     fn findings(
         &self,
         conn: &mut store::Connection,
@@ -140,8 +125,6 @@ impl<'a> Yours<'a> {
         )
     }
 
-    /// What the hook prints for the hook's JSON `input`; nothing when the folder is not a clone of a watched repo. `open`
-    /// reads the open PRs for it, asked only in such a clone.
     pub fn hook(
         &self,
         input: &str,

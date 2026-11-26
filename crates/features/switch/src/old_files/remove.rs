@@ -1,5 +1,3 @@
-//! Deleting a name: a folder goes whole, a link inside it is removed and never followed, and a path that prw's own
-//! table (`paths::ENTRIES`) names stays, even inside a folder of the old app's.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +11,6 @@ fn is_folder(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
-/// `<repo>-<pr>` as `*-*`: the table's placeholders stand for any run.
 fn angle_to_star(part: &str) -> String {
     let mut out = String::new();
     let mut inside = false;
@@ -31,7 +28,6 @@ fn angle_to_star(part: &str) -> String {
     out
 }
 
-/// The deleting of names in one state folder.
 pub struct Remove<'a> {
     state_dir: &'a StateDir,
 }
@@ -41,8 +37,6 @@ impl<'a> Remove<'a> {
         Self { state_dir }
     }
 
-    /// The paths in the state folder that `name` is: itself when it is there, or what its `*` fits. A link counts as
-    /// there.
     fn expand(&self, name: &str) -> Vec<PathBuf> {
         let name = name.trim_end_matches('/');
         if !name.contains('*') {
@@ -65,8 +59,6 @@ impl<'a> Remove<'a> {
         found
     }
 
-    /// prw's table writes `path` (a pattern like `macwait/<pid>.json`, or a folder with a closing `/`). A folder in
-    /// the table is a real folder, never a link.
     fn in_the_table(&self, path: &Path) -> bool {
         let Ok(rel) = path.strip_prefix(self.state_dir) else {
             return false;
@@ -91,7 +83,6 @@ impl<'a> Remove<'a> {
             })
     }
 
-    /// Delete `path`; true when it is gone. What the table names stays (false, and not a failure).
     fn delete(&self, path: &Path, tally: &mut Tally) -> bool {
         if self.in_the_table(path) {
             return false;
@@ -112,7 +103,6 @@ impl<'a> Remove<'a> {
         tally.file(path)
     }
 
-    /// Everything in `names` that is there and not prw's, deleted (`dry`: only counted in `listed`).
     pub fn kind(&self, names: &[&str], dry: bool) -> (Tally, Vec<String>) {
         let mut tally = Tally::default();
         let mut listed = Vec::new();

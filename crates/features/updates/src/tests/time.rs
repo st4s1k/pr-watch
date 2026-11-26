@@ -45,7 +45,7 @@ fn a_release_is_tried_once_and_a_failure_that_may_pass_comes_again_after_the_ret
 
 #[test]
 fn the_hours_outside_working_hours_are_after_hours() {
-    let day = 1_761_825_600; // 2026-10-30T12:00:00Z
+    let day = 1_761_825_600;
     assert!(!after_hours(None, day), "no hours: always working");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     assert!(!after_hours(Some((9 * 60, 17 * 60)), day));

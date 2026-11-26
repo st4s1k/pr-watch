@@ -1,6 +1,3 @@
-//! A ticket's work moved to another watched repo: a checkout there, the work kept, the session's conversation going on in
-//! the new folder. Asked by your yes to "Move to <repo>?" or by the session itself (`prw repo`).
-
 use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -11,15 +8,13 @@ use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
 
-/// How a moved session starts again: by this process, or by a helper that outlives the session that called us (the
-/// session cannot end its own host and go on).
 pub enum Restart {
     Now,
     Detached,
 }
 
 impl Restart {
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     fn run(&self, state_dir: &StateDir, id: &str, text: &str) -> Result<(), Error> {
         match self {
             Restart::Now => {
@@ -55,12 +50,9 @@ impl Restart {
     }
 }
 
-/// A ticket's work moved to another watched repo.
 pub struct RepoMove;
 
 impl RepoMove {
-    /// Moves `key`'s work to the watched repo `name`: a checkout there, the work kept, the session's conversation going on
-    /// in the new folder. The old folder stays as it is.
     pub fn run(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -73,7 +65,6 @@ impl RepoMove {
             .last_session(conn)
             .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
         let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
-        // first: a name that cannot be given stops the move before anything else changes
         let id = Self::renamed(conn, &session, name)?;
         Work {
             repo: name.into(),
@@ -93,7 +84,6 @@ impl RepoMove {
         Ok(line)
     }
 
-    /// The session renamed for the repo it moves to (`Job::name`): its id, and every record that keys on it.
     fn renamed(conn: &mut Connection, session: &Record, repo: &str) -> Result<String, Error> {
         let pr = session
             .pr

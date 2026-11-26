@@ -1,10 +1,3 @@
-//! A ticket's step, moved by the check. Each check sends every ticket its whole picture (its PRs' kept states, Jira's
-//! status, its subtasks), and the step table picks the move: the last PR merged is finishing, every PR closed is over,
-//! Jira Done with no PR open is done, a reassignment is Not yours, an own task with an open PR of yours is given back
-//! (`owndone`), and a subtask that waited for a sibling goes to plan once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
-//! to finish (a session that ended is taken up again with its memory), and `stay.rs` ends it once the merge is old
-//! enough. A merged and delivered ticket goes on to Moving in Jira (`moves.rs`). Nothing here writes to Jira or GitHub.
-
 use prw_core::door::Moved;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -24,30 +17,19 @@ use crate::ticket::Ticket;
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
 
-/// What a ticket's picture holds for its step.
 pub struct Facts<'a> {
     pub mine: bool,
-    /// Jira says Done.
     pub done: bool,
     pub prs: &'a [Pr],
-    /// The sibling a subtask waits for, if one is not done or over yet.
     pub blocker: Option<&'a str>,
-    /// You claimed the ticket or its story: PR Watch takes it on again only when you let go.
     pub claimed: bool,
-    /// What shows that someone, not PR Watch, is on the ticket (`Ticket::found`); read only where it decides.
     pub on_it: Option<String>,
-    /// Jira's status is back before its delivered categories ("Jira says Reopened: back to Plan"): a done ticket goes
-    /// back to Plan. None while Jira still says delivered or done.
     pub reopened: Option<String>,
-    /// A reopen kept a fix branch for the ticket and its fix goes on (a session or a PR, not `Reopen::waits`): "Jira
-    /// says Done" does not end a step before the PR.
     pub fixing: bool,
-    /// Settings › Tickets › Finish in Jira is on: a session finishes the delivery. Off, nothing is owed at finishing.
     pub finishes: bool,
 }
 
 impl Facts<'_> {
-    /// The move the picture asks of the step table in `step`: (event, why), or none.
     pub fn event(&self, step: Step) -> Option<(StepEvent, &str)> {
         if step == Step::Done {
             return self
@@ -60,7 +42,6 @@ impl Facts<'_> {
         if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done"));
         }
-        // Moving in Jira ends only by its own check (the moves it owes are met) or Not now, never by Jira's Done
         if Step::AFTER_PR.contains(&step) && step != Step::MovingJira && ended {
             if self.done {
                 return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
@@ -94,7 +75,6 @@ impl Facts<'_> {
     }
 }
 
-/// The check's step moves: each ticket of the read is sent its picture.
 pub struct Flow<'a> {
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
@@ -102,8 +82,6 @@ pub struct Flow<'a> {
 }
 
 impl Flow<'_> {
-    /// What a row says of a reopen: Jira's status is in no category a delivered ticket has ("Jira says Reopened: back to
-    /// Plan"); none while Jira says Done or In Progress (Ready to Test and Pending are In Progress).
     fn reopened(row: &Value) -> Option<String> {
         let category = row["category"].as_str().filter(|word| !word.is_empty())?;
         (!DELIVERED_FACTS.contains(&category)).then(|| {
@@ -114,8 +92,6 @@ impl Flow<'_> {
         })
     }
 
-    /// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the
-    /// waiting subtasks, which read the steps the first pass left.
     fn pass(&self, conn: &mut Connection, rows: &[&Value], siblings: bool) -> Vec<String> {
         let Self {
             state_dir,
@@ -148,7 +124,6 @@ impl Flow<'_> {
             };
             if step != Step::Done {
                 let fixing = Reopen::fixing(conn, key);
-                // a fix that waits for Start, with no session and no PR, ends when Jira says Done again
                 facts.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
@@ -195,8 +170,6 @@ impl Flow<'_> {
         lines
     }
 
-    /// The check's turn: the own tasks with an open PR of yours end, every ticket of the read is sent its picture, then
-    /// the sessions of the merged tickets that stayed open long enough end.
     pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
         let Self {
             state_dir,

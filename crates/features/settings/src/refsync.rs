@@ -1,5 +1,3 @@
-//! The git of a reference repo: its default branch, its tip and the fetch that moves only origin's own branch, and the
-//! words of a record in refs.json.
 use std::path::Path;
 
 use prw_core::clock;
@@ -11,7 +9,6 @@ use crate::refs::{Kind, RefRepos, FETCH};
 use crate::refsread::RefRead;
 use crate::Error;
 
-/// The git of one reference folder.
 pub(crate) struct RefSync<'a> {
     path: &'a str,
 }
@@ -25,7 +22,6 @@ impl<'a> RefSync<'a> {
         Ok(Git::find()?.run(Path::new(self.path), args)?)
     }
 
-    /// Origin's default branch: the branch its HEAD names, else main, else master.
     fn origins_default(listed: &str) -> Result<String, Error> {
         let (mut head, mut names) = (None, Vec::new());
         for row in listed.lines() {
@@ -44,7 +40,6 @@ impl<'a> RefSync<'a> {
         .ok_or_else(|| Error::from("default branch unknown: origin has no HEAD, main or master"))
     }
 
-    /// The branch the last sync recorded, else origin/HEAD's branch, else main, else master: the first origin has here.
     pub(crate) fn default_branch(&self, recorded: Option<&str>) -> Result<String, Error> {
         let head = self
             .git(&["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
@@ -75,7 +70,6 @@ impl<'a> RefSync<'a> {
         ])
     }
 
-    /// Origin's tip after a fetch of its default branch: (tip, branch, GitHub web address).
     fn fetched(&self) -> Result<(String, String, Option<String>), Error> {
         let listed = self
             .git(&[
@@ -157,7 +151,6 @@ fn recorded(record: &mut Value, sha: &str, branch: Option<String>, web: Option<S
     });
 }
 
-/// The words after a repo's name: "main at abc1234", or "docs 3fa91c2" for a folder with no git.
 pub fn label(record: &Value) -> Option<String> {
     let sha = record["sha"].as_str()?;
     let short = &sha[..7.min(sha.len())];
@@ -167,7 +160,6 @@ pub fn label(record: &Value) -> Option<String> {
     })
 }
 
-/// The Settings line of a record: "fetched 5 min ago · main at abc1234".
 pub fn line(record: &Value, now: i64) -> String {
     let at = label(record);
     if let Some(error) = record["error"].as_str() {

@@ -30,7 +30,6 @@ fn held_and_by_name_the_same_holds() {
     assert_eq!(by.as_deref(), Some("a terminal"));
     assert!(held.unwrap().contains("claimed by a terminal"));
 
-    // a claim by a PR Watch session of the PR is that session's own record: it holds nothing
     let session = Record {
         id: "fix-orders-167-1".into(),
         kind: Kind::Fix,

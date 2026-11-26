@@ -1,5 +1,3 @@
-//! The Stop hook's check of a chat's session: a turn that ends with your message still the last of the thread is sent
-//! back once, to answer in the chat. What the session prints in its own window is not seen there.
 use prw_core::chat::Chat;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
@@ -7,7 +5,6 @@ use serde_json::Value;
 
 use crate::record::Record;
 
-/// A session's Stop hook, looked at for a chat's unanswered message.
 pub struct Unanswered<'a> {
     conn: &'a Connection,
     session: &'a Record,

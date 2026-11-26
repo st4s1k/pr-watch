@@ -1,16 +1,12 @@
-//! The AI tells of writing-std's unslop rules that a program can find. Each is one line with the rule's id. Names in
-//! backticks, quotes and URLs are skipped (a rule's own examples are quoted), and so are code blocks and block quotes.
 use crate::blocks::blocks;
 use crate::plain::{plain, without_code};
 
-/// One tell: the line, the rule's id, and what was found.
 pub struct Tell {
     pub line: usize,
     pub id: u32,
     pub what: String,
 }
 
-/// Phrases and words, by rule: (id, what the rule calls it, the lowercase phrases). A phrase matches whole words.
 const PHRASES: &[(u32, &str, &[&str])] = &[
     (
         7,
@@ -139,7 +135,6 @@ const PHRASES: &[(u32, &str, &[&str])] = &[
     ),
 ];
 
-/// Words that are a name wherever they stand, besides acronyms and words with a capital inside.
 const NAMES: &[&str] = &[
     "Claude",
     "Jira",
@@ -154,12 +149,10 @@ const NAMES: &[&str] = &[
     "Atlassian",
 ];
 
-/// Small words a title capitalises and a name does not.
 const MINOR: &[&str] = &[
     "the", "a", "an", "and", "or", "of", "in", "on", "to", "for", "with", "by", "at", "from",
 ];
 
-/// Words before a colon that make what follows an example or a list.
 const EXAMPLE_LEAD: &[&str] = &["example", "examples", "following", "follows", "instance"];
 
 fn is_arrow(c: char) -> bool {
@@ -186,7 +179,6 @@ fn is_stand_in(word: &str) -> bool {
             .all(|c| c.is_ascii_digit())
 }
 
-/// The block's chars, lowercase one for one, with the curly apostrophe made straight.
 fn lowered(chars: &[char]) -> Vec<char> {
     chars
         .iter()
@@ -197,7 +189,6 @@ fn lowered(chars: &[char]) -> Vec<char> {
         .collect()
 }
 
-/// Where `phrase` stands in `text`, as whole words.
 fn find_all(text: &[char], phrase: &str) -> Vec<usize> {
     let want: Vec<char> = phrase.chars().collect();
     let (first, last) = (
@@ -214,7 +205,6 @@ fn find_all(text: &[char], phrase: &str) -> Vec<usize> {
         .collect()
 }
 
-/// The line of the char at `at` in a block that starts on `line`.
 fn line_at(line: usize, chars: &[char], at: usize) -> usize {
     line + chars[..at].iter().filter(|c| **c == '\n').count()
 }
@@ -226,7 +216,6 @@ fn shown(chars: &[char], from: usize, to: usize) -> String {
         .replace('\n', " ")
 }
 
-/// Whether the word at `at` is capitalised in the middle of a sentence: a name, not a rule 26 word.
 fn is_mid_sentence_name(chars: &[char], at: usize) -> bool {
     chars[at].is_uppercase()
         && chars[..at]
@@ -241,7 +230,6 @@ fn is_mid_sentence_name(chars: &[char], at: usize) -> bool {
             .any(|c| *c == '\n')
 }
 
-/// Rules 7, 8, 20, 22, 23, 26, 31: the phrase tables.
 fn phrases(line: usize, chars: &[char], low: &[char], out: &mut Vec<Tell>) {
     for (id, label, list) in PHRASES {
         for phrase in *list {
@@ -261,7 +249,6 @@ fn phrases(line: usize, chars: &[char], low: &[char], out: &mut Vec<Tell>) {
     }
 }
 
-/// Rule 9: "not just" or "not only" and a "but" in the same sentence.
 fn not_just(line: usize, chars: &[char], low: &[char], out: &mut Vec<Tell>) {
     for lead in ["not just", "not only"] {
         for at in find_all(low, lead) {
@@ -279,7 +266,6 @@ fn not_just(line: usize, chars: &[char], low: &[char], out: &mut Vec<Tell>) {
     }
 }
 
-/// Rules 13, 33, 18: long dashes, arrows and tick marks, decorative emojis. One char each.
 fn symbols(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     for (at, c) in chars.iter().enumerate() {
         let found = match c {
@@ -300,7 +286,6 @@ fn symbols(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     }
 }
 
-/// Rule 19: a curly quote or apostrophe, in text with only its backtick names cut out.
 fn curly(line: usize, block: &str, out: &mut Vec<Tell>) {
     let chars = without_code(block);
     for (at, c) in chars.iter().enumerate() {
@@ -314,13 +299,10 @@ fn curly(line: usize, block: &str, out: &mut Vec<Tell>) {
     }
 }
 
-/// Whether a lowered word is a verb that makes three or four words before a colon a sentence, not a label.
 fn is_sentence_verb(word: &str) -> bool {
     matches!(word, "is" | "are" | "was" | "were" | "has" | "have")
 }
 
-/// Whether the words before a colon are a label: one or two words, or three or four with no verb of a sentence.
-/// A bracket that closes right before the colon, such as "(2026-11-10)", is not counted.
 fn is_label(before: &str) -> bool {
     let before = before.trim_end();
     let named = match before.rfind('(') {
@@ -331,16 +313,13 @@ fn is_label(before: &str) -> bool {
     words.len() <= 2 || (words.len() <= 4 && !words.iter().any(|w| is_sentence_verb(w)))
 }
 
-/// Rule 14: a colon in the middle of a sentence. Not before a list (it ends the line), an example (a quote or a name in
-/// backticks follows, or "for example" leads), a bold label, or a label of up to four words that starts its line or
-/// its sentence, whichever is nearer (`is_label`).
 fn colons(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     for (at, c) in chars.iter().enumerate() {
         if *c != ':' || chars.get(at + 1) != Some(&' ') {
             continue;
         }
         if at >= 2 && chars[at - 2..at] == ['*', '*'] {
-            continue; // a bold label: "**Label**: text"
+            continue;
         }
         let after = chars[at + 1..].iter().collect::<String>();
         let next = after.split_whitespace().next().unwrap_or("");
@@ -362,7 +341,6 @@ fn colons(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     }
 }
 
-/// The text between the first `**` pair, when the block opens with a bold label that ends in a colon.
 fn bold_label(text: &str) -> Option<(String, &str)> {
     let rest = text.trim_start().strip_prefix("**")?;
     let (label, tail) = rest.split_once("**")?;
@@ -380,7 +358,6 @@ fn first_word(text: &str) -> String {
         .to_lowercase()
 }
 
-/// Rule 16: a bold label and a colon, and the line starts with the label's word again.
 fn repeated_label(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     let text: String = chars.iter().collect();
     let Some((label, tail)) = bold_label(&text) else {
@@ -397,7 +374,6 @@ fn repeated_label(line: usize, chars: &[char], out: &mut Vec<Tell>) {
     }
 }
 
-/// The words of prose that are capitalised in the middle of a sentence: names.
 fn mid_sentence_names(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut initial = true;
@@ -411,7 +387,6 @@ fn mid_sentence_names(text: &str) -> Vec<String> {
     found
 }
 
-/// Whether a heading word is a name, an acronym or has a capital or a digit inside.
 fn is_name(word: &str, names: &[String]) -> bool {
     word.chars()
         .skip(1)
@@ -421,7 +396,6 @@ fn is_name(word: &str, names: &[String]) -> bool {
         || is_stand_in(word)
 }
 
-/// Rule 17: a heading in title case, two words after the first capitalised that are no name.
 fn title_case(line: usize, heading: &str, names: &[String], out: &mut Vec<Tell>) {
     let words: Vec<&str> = heading.split_whitespace().skip(1).collect();
     let capital = |w: &str| {
@@ -439,18 +413,15 @@ fn title_case(line: usize, heading: &str, names: &[String], out: &mut Vec<Tell>)
     }
 }
 
-/// A pronoun for a person: the line and the word as written.
 pub struct Pronoun {
     pub line: usize,
     pub word: String,
 }
 
-/// A person's pronouns are never guessed: text names the person or says they.
 const PRONOUNS: &[&str] = &[
     "he", "she", "him", "his", "her", "hers", "himself", "herself",
 ];
 
-/// Every pronoun of the list in the prose (not in quotes, backticks, code or block quotes), by line.
 pub fn pronouns(text: &str) -> Vec<Pronoun> {
     let text = text.trim_start_matches('\u{feff}');
     let mut out = Vec::new();
@@ -469,7 +440,6 @@ pub fn pronouns(text: &str) -> Vec<Pronoun> {
     out
 }
 
-/// Every tell in the text, by line.
 pub fn tells(text: &str) -> Vec<Tell> {
     let text = text.trim_start_matches('\u{feff}');
     let lines: Vec<&str> = text.split('\n').collect();

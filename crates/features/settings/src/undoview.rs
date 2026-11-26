@@ -1,20 +1,14 @@
-//! Undo last save's list (the old `ui/configundo`): only what the undo changes back, each line naming the setting as
-//! Settings shows it (its section and its name, the key small), the value now and the one it goes back to in the units
-//! Settings shows (on or off, min or h, "+" and "−" for a list of names). `prw_settings::undo::preview` says what
-//! differs; this only words it.
 use serde_json::{json, Value};
 
 use crate::labels::Labels;
 use crate::table::{self, Kind, Part, Setting};
 
-/// A repo's own settings beyond the fields.
 const REPO: [(&str, &str); 3] = [
     ("auto_review", "Auto review"),
     ("folder", "Local folder"),
     ("auto_rebase", "Auto-rebase check"),
 ];
 
-/// The words of Undo last save's list.
 pub struct UndoView;
 
 impl UndoView {
@@ -25,7 +19,6 @@ impl UndoView {
             .find(|(_, part)| part.key == key)
     }
 
-    /// "5 min", "1.5 min", "2 h", "1 day", "30 s": a time as Settings words it.
     fn time_text(seconds: i64) -> String {
         if seconds > 0 && seconds % 86400 == 0 {
             let days = seconds / 86400;
@@ -45,7 +38,6 @@ impl UndoView {
         }
     }
 
-    /// One value as Settings shows it, never raw JSON.
     fn shown(value: &Value, part: Option<&Part>, key: &str) -> String {
         if value.is_null() || value == &json!("") {
             return "default".into();
@@ -99,7 +91,6 @@ impl UndoView {
         }
     }
 
-    /// "1 min → 5 min"; a list of names: "+ web, − auth".
     fn what(now: &Value, back: &Value, part: Option<&Part>, key: &str) -> String {
         let names = |list: &Value| -> Option<Vec<String>> {
             list.as_array()?
@@ -133,7 +124,6 @@ impl UndoView {
         }
     }
 
-    /// {section, label} of a key as Settings shows it.
     fn named(key: &str) -> (&'static str, String) {
         if let Some((setting, part)) = Self::find(key) {
             let label = if setting.parts.len() == 1 || part.label.is_empty() {
@@ -166,7 +156,6 @@ impl UndoView {
         ("Settings", key.split('.').collect::<Vec<_>>().join(" · "))
     }
 
-    /// The list as the template draws it: `{rows: [{section, label, what, key}], at, by, mark, broken, why}`.
     pub fn view(preview: &Value) -> Value {
         let mut rows: Vec<(usize, Value)> = preview["changes"]
         .as_array()

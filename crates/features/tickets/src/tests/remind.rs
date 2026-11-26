@@ -28,7 +28,6 @@ mod tables {
 
     const SINCE: i64 = 1_700_000_000;
 
-    /// A state folder with the real tables, and the file the notices go to; the key is put in its state at `SINCE`.
     struct World {
         state_dir: StateDir,
         conn: Connection,
@@ -66,7 +65,6 @@ mod tables {
                 .unwrap();
         }
 
-        /// The lines the reminders of the check at `now` made.
         fn run(&mut self, now: i64) -> Vec<String> {
             Remind {
                 state_dir: &self.state_dir,
@@ -81,14 +79,12 @@ mod tables {
                 .count()
         }
 
-        /// The card the one notice opens (`orders/167`), "" when it opens none.
         fn card(&self) -> String {
             let text = std::fs::read_to_string(&self.notices).unwrap();
             let line: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
             line["card"].as_str().unwrap().to_string()
         }
 
-        /// Not at 3 h 59 min, once at 4 h 01 min.
         fn reminds_at_four_hours_and_not_before(&mut self) {
             assert!(self.run(SINCE + 4 * HOUR - 60).is_empty(), "3 h 59 min");
             assert_eq!(self.told(), 0);
@@ -138,8 +134,6 @@ mod tables {
         assert_eq!(world.card(), "orders/167", "the notice opens its PR's card");
     }
 
-    /// The seven states that reminded before the table said it: a step in Plan ready, Stopped and Not yours, a question
-    /// in Asked, a PR in Waits for GitHub, Your call and Merge refused.
     #[test]
     fn the_states_that_reminded_before_the_table_said_so_still_do() {
         let cases = [
@@ -158,8 +152,6 @@ mod tables {
         }
     }
 
-    /// The skip for a teammate's PR in Quiet went with the list of waiting states: the state itself never reminds, a
-    /// PR of either author. (It passed before, by the skip, for a teammate's.)
     #[test]
     fn a_pr_moved_to_quiet_never_reminds() {
         let mut world = World::new("quiet");

@@ -1,7 +1,3 @@
-//! A row's two grey lines from the kept state: the step's word with whose move it is ("Building · working"), and the
-//! ticket's PR ("#172 open · in review" while any PR is open; "#169 merged · after-merge waits" only once every PR is
-//! merged or closed and the ticket is finishing).
-
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Owner;
@@ -19,14 +15,12 @@ use crate::step;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-/// The row's grey lines of the ticket `key`.
 pub struct Stage<'a> {
     pub conn: &'a Connection,
     pub key: &'a str,
 }
 
 impl Stage<'_> {
-    /// Whose move it is, as the row says it.
     fn owner_word(owner: Owner) -> &'static str {
         match owner {
             Owner::Session(_) | Owner::Itself => "working",
@@ -37,10 +31,6 @@ impl Stage<'_> {
         }
     }
 
-    /// The kept step of `key` as the row shows it: {"state", "word", "version", "text", "reminded", "asks" (its open
-    /// question), "needed" (a ticket it asks for), "repo"}, none before any.
-    /// `blocker`: the sibling a waiting subtask waits for.
-    /// `by_itself`: Build by itself is on, so a plan that is ready says it builds by itself.
     pub fn of(
         &self,
         state_dir: &StateDir,
@@ -82,7 +72,6 @@ impl Stage<'_> {
         )
     }
 
-    /// The line of the ticket's PRs, none when they say nothing new: `step` is the ticket's kept step.
     pub fn pr_line(conn: &Connection, prs: &[Pr], step: Option<&str>) -> Option<Value> {
         let link = |pr: &Pr| format!("#my-prs/{}/{}", pr.repo, pr.number);
         if let Some(open) = prs.iter().find(|pr| pr.open()) {

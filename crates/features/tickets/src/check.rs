@@ -1,5 +1,3 @@
-//! The Jira read of one check: your tickets and their family, kept, then the Jira moves of each point reached; and
-//! the read when the tab opens.
 use std::time::Instant;
 
 use prw_core::jira::{Fail, Jira};
@@ -33,7 +31,6 @@ use crate::{flow, ticket};
 
 const SOURCE: &str = "tickets";
 
-/// The check's Jira read, at `now`, for `state_dir`'s Jira.
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     pub now: i64,
@@ -46,7 +43,6 @@ impl Check<'_> {
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
         Read::keep(conn, &data);
-        // the network is a pause, not an error: the band says Jira did not answer, the next check reads again
         if !says_network(&fail.to_string()) {
             let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
             error.detail = Some(fail.to_string());
@@ -61,8 +57,7 @@ impl Check<'_> {
         }
     }
 
-    /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn run(&self, reg: &Registry, conn: &mut Connection) -> JiraStep {
         let Self { state_dir, now } = *self;
         let began = Instant::now();
@@ -142,7 +137,6 @@ impl Check<'_> {
         }
     }
 
-    /// The tab opened: Jira is read again when the kept read is older than one minute, the moves left to the next check.
     pub fn opened(&self, conn: &mut Connection) {
         let now = self.now;
         let kept = Read::kept(conn);
@@ -156,8 +150,7 @@ impl Check<'_> {
         }
     }
 
-    /// The round arrow's press: Jira is read again at once, the kept read's age no matter.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn read_now(&self, conn: &mut Connection) {
         let Self { state_dir, now } = *self;
         let began = Instant::now();

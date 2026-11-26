@@ -1,7 +1,6 @@
 use super::*;
 use serde_json::json;
 
-/// A look that found v1.261.17 for a copy on v1.261.16: nothing waits, nothing blocks.
 fn found() -> Value {
     json!({"behind": 1, "version": "v1.261.16", "newVersion": "v1.261.17", "ref": "github.com/acme/prw",
         "autoUpdate": true, "dirty": [], "ahead": 0, "autoWait": null, "autoResult": null, "installing": null,

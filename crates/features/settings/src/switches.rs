@@ -1,12 +1,7 @@
-//! The switches the page, the panel and the words flip in config.json: each one's key and name once. A repo's switch
-//! is on unless turned off there (the key is not written when on).
-
 pub struct Switch {
-    /// What the page and the words call it (`auto-fix` of `auto-fix-on`).
     pub id: &'static str,
     pub path: &'static [&'static str],
     pub name: &'static str,
-    /// What it gives when turned on, in one sentence.
     pub short: &'static str,
 }
 
@@ -78,7 +73,6 @@ impl Switch {
         SWITCHES.iter().find(|switch| switch.id == id)
     }
 
-    /// A word `<id>-on` or `<id>-off`: the switch and which way.
     pub fn of_word(word: &str) -> Option<(&'static Switch, bool)> {
         let (id, way) = word.rsplit_once('-')?;
         Some((

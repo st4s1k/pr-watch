@@ -1,10 +1,3 @@
-//! Claude Code's own question dialog (its AskUserQuestion tool) open in the window of a ticket's session: the card shows
-//! its question with each choice as a button, and a click answers it in the window, the choice picked as a person
-//! would: Down to the choice, then Enter. It is read from the session's transcript: a tool call with no result yet. A
-//! dialog of several questions takes one click per question, in order (how many were clicked is kept), and the click on
-//! the last one presses Enter once more, on Claude Code's review of the answers. A question that takes several choices
-//! is answered in the window. A question answered in the window itself is not counted: the card offers it until its
-//! result is in the transcript.
 use crate::Error;
 use std::io::{Read, Seek, SeekFrom};
 
@@ -18,19 +11,16 @@ use crate::ticket::Ticket;
 
 const TOOL: &str = "AskUserQuestion";
 const NOTE: &str = "ticket-dialog";
-/// Bytes of a transcript read: an open dialog is at its end.
 const TAIL: u64 = 512 * 1024;
 const DOWN: &[u8] = b"\x1b[B";
 const ENTER: &[u8] = b"\r";
 
-/// An open dialog: its tool call's id and its questions, each {"text", "header", "choices", "multi"}.
 pub struct Dialog {
     id: String,
     questions: Vec<Value>,
 }
 
 impl Dialog {
-    /// The last tool call that asks and has no result yet in the transcript's `text`.
     pub fn open_in(text: &str) -> Option<Self> {
         let mut open: Vec<(String, Value)> = Vec::new();
         for entry in text
@@ -75,7 +65,6 @@ impl Dialog {
         Self::open_in(&String::from_utf8_lossy(&bytes))
     }
 
-    /// How many of the dialog `id` were clicked.
     fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
         let kept = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
         kept.as_deref()
@@ -85,8 +74,6 @@ impl Dialog {
             .unwrap_or(0)
     }
 
-    /// The dialog open now in the window of the live session on `key`, the question to answer next: {"id", "n", "of",
-    /// "text", "header", "choices", "multi"}; none once each question was clicked.
     pub fn of(conn: &Connection, key: &str) -> Option<Value> {
         let ticket = Ticket::of(conn, key);
         let session = ticket.last_session(conn)?;
@@ -104,7 +91,6 @@ impl Dialog {
         Some(next)
     }
 
-    /// The keys that pick choice `choice` (0 the first), one more Enter when `submits`: the last of several questions.
     fn keys_of(choice: usize, submits: bool) -> Vec<u8> {
         let mut keys = DOWN.repeat(choice);
         keys.extend(ENTER);
@@ -114,8 +100,6 @@ impl Dialog {
         keys
     }
 
-    /// A click on a choice of the dialog on `key`'s card, asked {"id", "question": its n, "choice": its place}: the keys go
-    /// to the session's window while the dialog still asks that question.
     pub fn choose(
         state_dir: &StateDir,
         conn: &mut Connection,

@@ -1,8 +1,3 @@
-//! My tickets' words: the kept read as the tab draws it. The groups go by where the work is, top to bottom: a band of
-//! the rows that wait for you (when there are any: a row there is in no sprint), each active
-//! sprint open (its tickets in a fold per Jira status under it, in the board's order), "Started, outside this sprint", a fold per future sprint,
-//! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
-//! by the story's row. A row that is someone else's is grey and says whose it is.
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -34,7 +29,6 @@ use crate::workbar::WorkBar;
 use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
-/// The id of the band of rows that wait for you, above the first sprint.
 const WAITING: &str = "waiting";
 const PRIORITIES: [(&str, &str, &str); 5] = [
     ("highest", "⇈", "highest"),
@@ -96,29 +90,21 @@ fn side(row: &Value, me: &str, decisions: Vec<Value>) -> Value {
         "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"], "decisions": decisions})
 }
 
-/// What a row knows beyond the Jira read: its PRs and the kept step.
 struct Kept<'a> {
     head: bool,
-    /// A subtask whose story is in the read: the story's row has its ⋯ menu.
     nested: bool,
     state_dir: &'a StateDir,
     conn: &'a Connection,
-    /// Your Jira name: the assignee of your own rows.
     me: &'a str,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
-    /// Build by itself is on.
     by_itself: bool,
-    /// Its place (from 1) in the line Plan by itself starts from, and Sessions at once.
     queued: Option<(usize, usize)>,
-    /// What the sorting of its story's subtasks says of it ("For devops"), in place of "Nobody".
     sorted: Option<&'a str>,
-    /// The row's ticket with its subtasks (none for any other row than a story) and the line of where their PRs stand.
     family: Family<'a>,
     stand: Option<String>,
 }
 
-/// The row's link to its card on My PRs: only an open PR has a card there.
 fn on_my_prs(prs: &[Pr]) -> Option<Value> {
     let open = prs::open(prs)?;
     Some(
@@ -127,7 +113,6 @@ fn on_my_prs(prs: &[Pr]) -> Option<Value> {
     )
 }
 
-/// One row as the tab draws it.
 fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let hover = [
         row["parent"]["key"].as_str().map(|key| {
@@ -210,7 +195,6 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if theirs {
         drawn["theirs"] = json!(true);
     }
-    // a new comment is a line of its own: it turns the row amber and leaves `now` to the session or PR line
     if !theirs {
         if let Some(line) = NewComment::line(kept.conn, key) {
             drawn["comment"] = line;
@@ -222,7 +206,6 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if kept.family.has_steps(kept.conn) {
         drawn["map"] = json!(true);
     }
-    // the five-step bar of the work started, and the one flag for Stop: a story's own comes after (`StoryStart::shown`)
     let bar = WorkBar {
         conn: kept.conn,
         state_dir: kept.state_dir,
@@ -234,7 +217,6 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if drawn["card"]["stop"] == true {
         drawn["stop"] = json!(true);
     }
-    // My PRs files a row under its parent only when the list draws it there (`nested`), as the groups' `story` does
     let story = row["parent"]["key"].as_str().filter(|_| kept.nested);
     if let Some(link) = Card::on_prs(kept.conn, key, story) {
         drawn["onPrs"] = json!(link);
@@ -242,8 +224,6 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     drawn
 }
 
-/// The card's muted line for a To Do ticket of a future sprint: Plan takes only an active sprint's, and Start does it now
-/// with the sprint left as it is.
 fn later(sprint: &Value) -> String {
     let name = sprint["name"].as_str().unwrap_or("");
     match day(&sprint["start"]) {
@@ -256,7 +236,6 @@ fn later(sprint: &Value) -> String {
     }
 }
 
-/// Where a ticket shows: (kind, its sprint).
 fn place(row: &Value, began: bool) -> (&'static str, Option<Value>) {
     let state = row["sprint"]["state"].as_str().unwrap_or("");
     if state == "active" {
@@ -274,7 +253,6 @@ fn place(row: &Value, began: bool) -> (&'static str, Option<Value>) {
     }
 }
 
-/// A sprint's id, its name when Jira gives none.
 fn ident(sprint: &Value) -> String {
     let id = &sprint["id"];
     if id.is_number() {
@@ -303,7 +281,6 @@ fn group(id: &str, title: &str, note: String, rows: Vec<Value>, fold: bool) -> V
     json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold, "open": false})
 }
 
-/// How many of your tickets, stories and subtasks, the units hold: the Done ones (`done`) or those not done.
 fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
     units
         .iter()
@@ -314,7 +291,6 @@ fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
         .count()
 }
 
-/// One unit drawn as a story row, with its subtasks under it.
 fn drawn(unit: &Unit, lines: &HashMap<String, Value>) -> Value {
     let mut story = lines[unit.head["key"].as_str().unwrap_or("")].clone();
     if !unit.subtasks.is_empty() {
@@ -332,9 +308,6 @@ fn drawn_all(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
     units.iter().map(|unit| drawn(unit, lines)).collect()
 }
 
-/// Whether the unit waits for you: its head's owner line has the tone "you". The owner line is the row's `now`, and the
-/// card's when a started ticket with no PR leaves `now` empty. It is read after `lift_owner`, so a story whose subtask
-/// waits for you goes whole.
 fn waits(unit: &Unit, lines: &HashMap<String, Value>) -> bool {
     lines
         .get(unit.head["key"].as_str().unwrap_or(""))
@@ -344,7 +317,6 @@ fn waits(unit: &Unit, lines: &HashMap<String, Value>) -> bool {
         })
 }
 
-/// The units that wait for you, then the rest, each in the order given.
 fn split<'a>(
     units: Vec<&'a Unit<'a>>,
     lines: &HashMap<String, Value>,
@@ -352,7 +324,6 @@ fn split<'a>(
     units.into_iter().partition(|unit| waits(unit, lines))
 }
 
-/// A project without sprints: the open units, then the Done ones folded.
 fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
     let (left, done): (Vec<&Unit>, Vec<&Unit>) = units
         .iter()
@@ -380,7 +351,6 @@ fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
     out
 }
 
-/// The sprints of one kind, in the order they show: by start, the past ones latest end first.
 fn sprints_of(
     found: &[(&str, String, Option<Value>, &Unit)],
     kind: &str,
@@ -405,7 +375,6 @@ fn sprints_of(
     ids
 }
 
-/// The active sprint: its header, then one fold per status.
 fn active_groups(
     id: &str,
     sprint: &Option<Value>,
@@ -460,7 +429,6 @@ fn active_groups(
     out
 }
 
-/// A future or past sprint: one fold with its start or end day.
 fn dated_group(
     kind: &str,
     id: &str,
@@ -490,7 +458,6 @@ fn dated_group(
     )
 }
 
-/// The units outside any listed sprint: started, backlog, done.
 fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) -> Value {
     let (title, fold) = match kind {
         "started" => ("Started, outside this sprint", false),
@@ -506,8 +473,6 @@ fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) 
     )
 }
 
-/// The groups of a project with sprints, in the order they show. The units that wait for you go to `band` in that order,
-/// out of the sprint that holds them: a sprint left with none is not drawn.
 fn sprint_groups<'a>(
     units: &'a [Unit<'a>],
     lines: &HashMap<String, Value>,
@@ -550,8 +515,6 @@ fn sprint_groups<'a>(
     out
 }
 
-/// The tab's groups: the "Waiting for you" band first, only when a row waits, then the sprints (or, with none, the open
-/// rows and the Done ones). A row in the band is in no other group, so every count is of the rest.
 fn groups<'a>(
     units: &'a [Unit<'a>],
     lines: &HashMap<String, Value>,
@@ -581,7 +544,6 @@ fn groups<'a>(
     out
 }
 
-/// How many rows wait for you: the band's, or none when there is no band.
 fn waiting(shown: &[Value]) -> usize {
     shown
         .iter()
@@ -590,9 +552,6 @@ fn waiting(shown: &[Value]) -> usize {
         .map_or(0, Vec::len)
 }
 
-/// A story's header shows the owner line of its subtask in work, with the key (the one that waits for you first), and
-/// nothing when none is open: a story has no session of its own (dev/specs/ticket-states.md, "A story's row shows the
-/// state of the subtask in work"). A story with an owner line of its own keeps it.
 fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
     for unit in units.iter().filter(|unit| !unit.subtasks.is_empty()) {
         let said: Vec<Value> = unit
@@ -614,7 +573,6 @@ fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
     }
 }
 
-/// The owner line of a subtask's row as the story's header says it: its card's words, else its row's, with its key.
 fn owner_line(line: &Value) -> Option<Value> {
     let key = line["key"].as_str()?;
     if let Some(say) = line["card"]["say"].as_str() {
@@ -631,7 +589,6 @@ fn owner_line(line: &Value) -> Option<Value> {
     )
 }
 
-/// A rank for the lines of a group: a move asked of you or one Jira has no path for first, then a PR, then the rest.
 fn rank(line: &Value) -> usize {
     if line["jira"]["ask"].is_object() || line["jira"]["stuck"] == true {
         0
@@ -642,8 +599,6 @@ fn rank(line: &Value) -> usize {
     }
 }
 
-/// The band's words for a read: "as of HH:MM" for the kept list, and after a failed check "Jira did not answer HH:MM"
-/// with the list's own time behind it.
 fn last_read(read: &Value, signed: bool) -> String {
     let time = |text: &Value| {
         text.as_str().and_then(clock::parse).map(|at| {
@@ -661,7 +616,6 @@ fn last_read(read: &Value, signed: bool) -> String {
     }
 }
 
-/// `answer` with the fields of `more` added.
 fn merged(mut answer: Value, more: &Value) -> Value {
     if let (Some(all), Some(extra)) = (answer.as_object_mut(), more.as_object()) {
         all.extend(extra.clone());
@@ -669,7 +623,6 @@ fn merged(mut answer: Value, more: &Value) -> Value {
     answer
 }
 
-/// The My tickets tab's answer, as the page and `prw` read it.
 pub struct Tab;
 
 impl Tab {
@@ -683,9 +636,6 @@ impl Tab {
             .to_string()
     }
 
-    /// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points",
-    /// "waiting" (how many rows wait for you: the band's count and the tab's badge), "groups"}, and the flow's
-    /// switches, versions and questions the page reads (their owners are the ticket work part).
     pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
         let site = Self::site_of(state_dir);
         let signed = jira::Jira::signed_in(state_dir);
@@ -775,7 +725,6 @@ impl Tab {
             .iter()
             .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
             .collect();
-        // the band keeps the sprints' order: it is the rows that wait, as the sprints stand
         for group in shown.iter_mut().filter(|group| group["id"] != WAITING) {
             let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
             rows.sort_by_key(rank);
@@ -798,8 +747,6 @@ impl Tab {
         merged(base, &answer)
     }
 
-    /// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
-    /// the story of each, and each story whose step is on, from the kept read.
     pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
         let site = Self::site_of(state_dir);
         let shown = Self::answer(state_dir, conn);
@@ -819,7 +766,6 @@ impl Tab {
                 );
             }
         }
-        // the stories whose step is on, on the story or on one of its subtasks
         let carded: BTreeSet<String> = asked
             .iter()
             .map(|key| key.to_string())

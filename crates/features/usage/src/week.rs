@@ -1,7 +1,3 @@
-//! Activity's numbers of the week (`models` of GET /api/activity): one line per kind of session and the model it ran
-//! with, so a trial of a cheaper model can be judged. The sessions started in the last 7 days; a session's model is the
-//! one most of its replies name in its Claude Code log ("not kept" with no log), its use the units of that log since it
-//! began (units.rs). Neither the new findings a pass made nor the ones it missed are kept per pass: both are null.
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
@@ -13,7 +9,6 @@ use crate::words::UsageWords;
 const DAYS: i64 = 7;
 const NOT_KEPT: &str = "not kept";
 
-/// One line of the week: a kind and a model, and each of its passes' units: None for one with no log.
 pub struct Group<'a> {
     kind: &'a str,
     model: &'static str,
@@ -21,9 +16,6 @@ pub struct Group<'a> {
 }
 
 impl<'a> Group<'a> {
-    /// The lines, in Settings' order of kinds, then by model: kind, label, model, passes, found, missed, units (a pass;
-    /// null with no log), share (% of all the lines' units; null with none) and facts (the words of those, as the line
-    /// says them). `logs`: Claude Code's (`units::all_logs`).
     pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64) -> Vec<Value> {
         let since = now - DAYS * 86_400;
         let mut groups: Vec<Group> = Vec::new();

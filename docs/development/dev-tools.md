@@ -349,13 +349,14 @@ Jobs row shows it running and Run now does not start a second one.
 ## The API credit (2026-10-21)
 
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
-it works like a radio button"): subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
-(`prw-dev run source`, Rust). Two master switches gate the sources for every runner (the maintainer: "Global is a master
+it works like a radio button"): Order, subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
+(`prw-dev run source`, Rust). Order is the default. It follows the Plan and Build orders of the Sources card. Two master switches gate the sources for every runner (the maintainer: "Global is a master
 gate", "Separate switches"): `prw-dev run api-credit` and `prw-dev run antigravity` (below; both run in Rust). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
 When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session says
-so and goes on at once on the subscription: nothing is parked or stopped. The switch stays on. The credit is skipped for an
+so and goes on at once on its next step that can run: nothing is parked or stopped. When no step can run and the Claude
+week has no room, it waits for one. The switch stays on. The credit is skipped for an
 hour, then tried again; a paid session clears the rest. The Sources card (under Jobs) holds both switches. The dollars shown are only the sum of
 what keyed sessions cost since the switch went on: no balance, no "of $200" (the maintainer, 2026-10-24: "you say left
 of 200, how do you know that it's 200?": nothing here can read a balance). The real balances are on the pages the links
@@ -379,8 +380,9 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   Google sign-in, so it is off now" with the log's name. The session goes on as after any stop partway.
 - A refusal is an `AGY_ERROR:` line in stderr, or a sign-in line. It rests the key for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else an hour. queue.log says "Antigravity
-  refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
-  ("A first session stopped partway: look at the folder's state, then go on."): no cut counted, no wait. A session that
+  refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once on the next step of its chain that can run
+  ("A first session stopped partway: look at the folder's state, then go on."): no cut counted. The subscription runs only
+  while the Claude week has room. With no room and no other step, the session waits and looks again each minute. A session that
   ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
   same way; two such ends in a row count as a refusal. Pause and a dropped network go on in the same conversation
   (`--conversation`).

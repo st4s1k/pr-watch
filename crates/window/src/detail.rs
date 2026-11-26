@@ -3,8 +3,10 @@ use crate::cardouts::Outs;
 use crate::fold::Fold;
 use crate::foldbody::FoldBody;
 use crate::folds::Folds;
+use crate::inplace::InPlace;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
 use crate::offer::OwnerOffer;
+use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
 use crate::running::{PrOf, Running};
 use crate::state::State;
@@ -62,7 +64,7 @@ impl Detail<'_> {
                 Frame::new()
                     .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
                     .show(ui, |ui| {
-                        Self::head(ui, card);
+                        Self::head(ui, card, outs.pending);
                         ui.add_space(theme::SECTION_GAP);
                         if let Some(pressed) = CardBar::show(ui, card, &mut outs) {
                             action = Some(pressed);
@@ -92,7 +94,7 @@ impl Detail<'_> {
         action
     }
 
-    fn head(ui: &mut Ui, card: &Card) {
+    fn head(ui: &mut Ui, card: &Card, pending: &Pending) {
         let t = theme::tokens(ui.ctx());
         Sides::new().shrink_left().truncate().show(
             ui,
@@ -119,6 +121,9 @@ impl Detail<'_> {
         Sides::new().shrink_left().truncate().show(
             ui,
             |ui| {
+                if InPlace::at(pending, Control::Rebase, card.key.clone()).draw(ui) {
+                    return;
+                }
                 let colour = card.tone().colour(t);
                 if card.icon.as_deref() == Some("spinner") {
                     Spin::spinner(ui, theme::SPINNER_SMALL, colour);

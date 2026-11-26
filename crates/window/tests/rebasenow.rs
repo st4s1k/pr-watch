@@ -51,7 +51,7 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
 }
 
 fn says_rebasing(harness: &Harness<'static, App>) -> bool {
-    harness.query_by_label("Rebasing\u{2026}").is_some()
+    harness.query_all_by_label("Rebasing\u{2026}").count() > 0
 }
 
 #[test]
@@ -66,6 +66,27 @@ fn rebase_now_shows_rebasing_after_the_yes() {
     assert!(says_rebasing(&harness), "the very next frame after the yes");
     assert_eq!(held.lock().unwrap().len(), 1, "the request is still open");
     assert!(harness.query_by_label("Rebase now").is_none());
+}
+
+#[test]
+fn the_card_head_says_rebasing_after_the_yes() {
+    let (mut harness, held) = window("rebasenow-head.json");
+    harness.get_by_label("Rebase now").click();
+    harness.run_steps(4);
+    harness.get_by_label("Rebase").click();
+    harness.step();
+    harness.step();
+    assert_eq!(
+        harness.query_all_by_label("Rebasing\u{2026}").count(),
+        2,
+        "in the fold row, and in the card's head"
+    );
+    assert_eq!(held.lock().unwrap().len(), 1, "the request is still open");
+    held.lock().unwrap()[0]
+        .send(Err("push refused: stale lease".into()))
+        .unwrap();
+    harness.run_steps(6);
+    assert_eq!(harness.query_all_by_label("Rebasing\u{2026}").count(), 0);
 }
 
 #[test]

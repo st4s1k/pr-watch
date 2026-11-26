@@ -125,8 +125,8 @@ would, in good conscience. A list of findings rewards finding more, and a merge 
 Answer as a reviewer of this repo who lives with the change in production. Write down the worst thing that happens if
 the merge goes wrong, and where. Then answer the question with one line.
 
-- A yes says "Safe because <one fact, with its source>". With no such fact, the answer is no.
-- A no says "Not yet, <what must happen first>, <who does it>". It is an open ask in the triage note, so the pass does
+- A yes says "Safe to merge because <one fact, with its source>". With no such fact, the answer is no.
+- A no says "Not ready to merge: <what must happen first>, <who does it>". It is an open ask in the triage note, so the pass does
   not approve.
 
 In good conscience means with your own limits in view. Nothing outstanding is not yet a yes. Read the yes next to each

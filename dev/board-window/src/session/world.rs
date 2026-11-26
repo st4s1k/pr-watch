@@ -11,6 +11,7 @@
 // print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
 // ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
 // one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input; it gets the Gemini key (keychain item prw-gemini-api-key) in its own environment as GEMINI_API_KEY, and a line of its stderr that holds the key is cut to ***.
+use super::agylog::AgyLog;
 use super::chain::Chain;
 use super::company::Company;
 use super::ends::Ends;
@@ -74,9 +75,13 @@ pub struct Real {
 }
 
 impl Real {
+    fn home() -> PathBuf {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+    }
+
     /// A program's full path among the fixed folders, else its name
     fn bin(name: &str) -> PathBuf {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin");
+        let home = Self::home().join(".local/bin");
         let dirs = BIN_DIRS.iter().map(PathBuf::from).chain([home]);
         dirs.map(|dir| dir.join(name))
             .find(|path| path.exists())
@@ -416,7 +421,7 @@ impl World for Real {
 
     /// The MCP servers in the user's ~/.claude.json (none when none or unreadable), but the SonarQube one
     fn mcp(&mut self) -> String {
-        let file = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude.json");
+        let file = Self::home().join(".claude.json");
         let json: Option<Value> = fs::read_to_string(file)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok());
@@ -601,8 +606,24 @@ impl World for Real {
         !self.gemini_key().is_empty()
     }
 
+    fn agy_signed_in(&mut self, answer: &str) -> bool {
+        let sid = self.read(&format!("{answer}.sid"));
+        let Ok(since) = fs::metadata(format!("{answer}.how")).and_then(|how| how.modified()) else {
+            return false;
+        };
+        let conversation = sid.lines().next().unwrap_or("");
+        let Some(log) = AgyLog::signed_in(&AgyLog::dir(&Self::home()), conversation, since) else {
+            return false;
+        };
+        let _ = Switches::antigravity(self.tools(), &["off".to_string()]);
+        let said = "Antigravity ran on the Google sign-in, so it is off now";
+        self.say(&format!("  {said} (agy log {log})"));
+        self.tell(&format!("{said}. Its log is {log}."));
+        true
+    }
+
     fn company(&mut self, text: &str) -> bool {
-        Company::read(&PathBuf::from(std::env::var_os("HOME").unwrap_or_default())).names(text)
+        Company::read(&Self::home()).names(text)
     }
 
     fn agy_note(&mut self) -> String {

@@ -692,6 +692,51 @@ fn a_line_of_agys_stderr_with_the_key_is_cut_and_the_sign_in_settings_stay() {
     );
 }
 
+const SIGNED_IN: &str = r#"#!/bin/sh
+[ "$2" = "/usage" ] && exit 3
+mkdir -p "$HOME/.gemini/antigravity-cli/log"
+printf 'Print mode: conversation=c-1, sending message\nauthMethod=consumer\n' > "$HOME/.gemini/antigravity-cli/log/cli-1.log"
+echo '{"event":"init","conversation_id":"c-1"}'
+exit 3
+"#;
+
+#[test]
+fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
+    let h = home("agy-signedin");
+    let (repo, end) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"":{"source":"antigravity"}}"#,
+    )
+    .unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    program(&h.top.join("bin/agy"), SIGNED_IN);
+    let ran = h.run_with(
+        &["session", "build", &repo, &end, "Do the task."],
+        &[("GEMINI_KEYCHAIN", "gem-made-up")],
+    );
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    let said = "Antigravity ran on the Google sign-in";
+    assert!(
+        !h.tools.join("state/antigravity.on").exists(),
+        "{}",
+        h.log()
+    );
+    assert!(h.log().contains(said), "{}", h.log());
+    assert!(h.out("tell").contains(said), "{}", h.out("tell"));
+    assert!(!h.tools.join("state/antigravity-gemini-until").exists());
+    assert!(!h.out("args").is_empty(), "Claude Code took the task");
+}
+
 #[test]
 fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says_so() {
     let h = home("agy-nokey");

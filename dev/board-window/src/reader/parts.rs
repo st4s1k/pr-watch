@@ -329,7 +329,10 @@ fn part_lines_of(md: &str) -> HashMap<u32, String> {
 /// The "Part N built <date>: <what>" lines by part number: the date ("MM-DD", "" when none) and the words
 fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     let mut lines = HashMap::new();
-    for c in BUILT_WORDS.captures_iter(md) {
+    let notes = BUILT
+        .find_iter(md)
+        .filter_map(|at| BUILT_WORDS.captures(&md[at.start()..]));
+    for c in notes {
         if let Ok(n) = c[1].parse::<u32>() {
             let when = c.get(3).map_or(String::new(), |m| m.as_str().to_string());
             lines.insert(n, (when, words_of(&c[4])));

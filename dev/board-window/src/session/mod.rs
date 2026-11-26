@@ -10,6 +10,7 @@
 // but something a watchdog knows"). Nothing it does shows on the maintainer's screen: its prompt says so and a guard refuses
 // what would (texts.rs). Pure: the runner's world comes in as a `World`, the real one is world.rs.
 pub mod agy;
+pub mod agylog;
 mod asked;
 pub mod chain;
 pub mod cmd;
@@ -138,6 +139,10 @@ pub trait World {
     /// The keychain holds the Gemini API key, read once for this session
     fn agy_key(&mut self) -> bool {
         true
+    }
+    fn agy_signed_in(&mut self, answer: &str) -> bool {
+        let _ = answer;
+        false
     }
     /// The text names company data: a ticket, a repo, the org or a host of the config
     fn company(&mut self, text: &str) -> bool {
@@ -453,6 +458,7 @@ impl Session {
                     if step == Step::Api { "api" } else { "claude" },
                 );
             }
+            let signed_in = on_agy && w.agy_signed_in(&answer);
             let sid_text = w.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
             if !own.is_empty() && !on_agy && !sids.contains(&own) {
@@ -556,7 +562,7 @@ impl Session {
                 break;
             }
             // Antigravity ended with no result: Claude takes the task at once
-            if let Some(p) = pool {
+            if let Some(p) = pool.filter(|_| !signed_in) {
                 if Agy::refused(&err) || w.agy_missed(p) >= 2 {
                     let line = Some(Agy::refusal_line(&err))
                         .filter(|line| !line.is_empty())

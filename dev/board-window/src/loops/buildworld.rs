@@ -138,6 +138,10 @@ impl Real {
 }
 
 impl BuildWorld for Real {
+    fn is_commit(&mut self, sha: &str) -> bool {
+        ShipWorld::is_commit(&mut self.ship, sha)
+    }
+
     fn off_subscription(&mut self) -> bool {
         LaneStart(&self.ship).off_subscription()
     }

@@ -71,6 +71,7 @@ struct Kit {
     shipped_count: usize,
     part_files: Vec<(String, u32, String)>,
     dropped: Vec<(String, u32)>,
+    not_commits: Vec<String>,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -245,6 +246,9 @@ impl PassWorld for Kit {
 }
 
 impl BuildWorld for Kit {
+    fn is_commit(&mut self, sha: &str) -> bool {
+        !self.not_commits.iter().any(|word| word == sha)
+    }
     fn over(&mut self) -> Option<u32> {
         self.over
     }
@@ -2292,5 +2296,34 @@ fn a_held_part_stays_when_its_next_part_cannot_check_here() {
         w.dropped.contains(&("Parts.".to_string(), 2)),
         "{:?}",
         w.dropped
+    );
+}
+
+#[test]
+fn a_plan_that_ends_ready_and_cut_off_ships_nothing() {
+    let mut plan = ended("READY /t/plan.md", "opus");
+    plan.offline = true;
+    let mut w = kit("", &[], vec![plan]);
+    w.raw_work = Some(vec![Pick {
+        size: "M".into(),
+        ..pick("A.", "x")
+    }]);
+    w.stop_after = 1;
+    run(&mut w);
+    assert_eq!(w.count("ship "), 0, "{:?}", w.steps);
+}
+
+#[test]
+fn a_ready_word_that_is_no_commit_ships_nothing_and_is_built_again() {
+    let mut w = kit(
+        "",
+        &["A.", "A.", ""],
+        vec![ready("/t/plan.md", "A."), ready("sha1", "A.")],
+    );
+    w.not_commits = vec!["/t/plan.md".into()];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.starting("ship "), ["ship sha1"]);
+    assert!(
+        w.says("  \"A.\": the READY word /t/plan.md is not a commit: nothing shipped, built again")
     );
 }

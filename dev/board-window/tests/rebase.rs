@@ -294,3 +294,17 @@ fn a_session_that_waits_for_a_source_gives_the_rebase_up_at_once_and_never_waits
     assert_eq!(w.steps.last().unwrap(), &format!("abort {FIX}"));
     assert_eq!(w.said.len(), 1, "{:?}", w.said);
 }
+
+#[test]
+fn a_session_with_a_result_line_is_not_tried_again() {
+    let mut w = Made {
+        rebases: vec![false; 3],
+        sessions: vec![End {
+            offline: true,
+            ..end("FAILED rebase · the network item has no commit")
+        }],
+        ..Made::default()
+    };
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "");
+    assert!(w.slept.is_empty(), "{:?}", w.slept);
+}

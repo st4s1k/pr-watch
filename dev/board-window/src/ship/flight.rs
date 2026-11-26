@@ -66,6 +66,12 @@ impl Flight {
         w.set_flight(folder, next.as_ref());
     }
 
+    pub fn forget(w: &mut dyn World, folder: &str, word: &str) {
+        if let Some(record) = w.flight(folder).filter(|record| record.sha == word) {
+            w.set_flight(folder, record.behind.as_deref());
+        }
+    }
+
     /// What an earlier ship left: items on main still queued
     pub fn settle_left(w: &mut dyn World, folder: &str) {
         if let Some(record) = w.flight(folder).filter(|record| record.pushed) {

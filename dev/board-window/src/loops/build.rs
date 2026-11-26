@@ -8,6 +8,7 @@ use crate::session::End;
 use crate::ship::short;
 
 pub trait BuildWorld: PassWorld {
+    fn is_commit(&mut self, sha: &str) -> bool;
     fn off_subscription(&mut self) -> bool;
     fn lane(&self) -> String;
     fn dev(&self) -> String;

@@ -90,7 +90,7 @@ impl Rebase {
                 return moved.to_string();
             }
             w.abort(&fix);
-            if !end.offline && !end.login {
+            if !end.result.is_empty() || (!end.offline && !end.login) {
                 return String::new();
             }
             if end.login {

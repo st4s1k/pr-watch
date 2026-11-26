@@ -59,8 +59,11 @@ impl PlanBuild {
                 let task = b.plan_task(&file, &wrong);
                 let made = b.session(&task, "plan", &Ask::default());
                 ask.plans.push(Self::name_of(&made.answer));
-                if made.stopped || made.limited || made.offline || made.login || made.credit {
-                    return Some(made);
+                if made.stopped || made.cut_off() {
+                    return Some(End {
+                        result: String::new(),
+                        ..made
+                    });
                 }
                 if EndWords(&made.result).already_built() {
                     return Some(made);

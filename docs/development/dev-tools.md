@@ -92,6 +92,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `plan.rs` is the one place both loops pass through: it runs the plan, the build and, after a READY M, L or XL build, the review (`runner/prompt-review.md`, the Review row of By size), two rounds at most.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, a clash's short session, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
+  A session with a READY, FAILED, WAITING or PARKED line is never read as cut off, whatever its words say. A plan that was cut off gives the loop no result.
+  A READY word that is not a commit is not shipped. The item is built again, and queue.log says so. `prw-dev run ship` with such a word takes no lock and drops its shipping record.
 - `devboard/`: holds only the dev tools' version line (`.claude-plugin/plugin.json`); no hooks, no command, not in the marketplace.
   The one check is `prw-dev run check` (`board-window/src/cmds/check/`). The tools landing runs the check through cargo, with no script.
   It has six parts. They are the settle mod's tests, the type check, the plugin check, the Python left, the window's tests and the strings. The window part also runs the baseline tests (`crates/prw/tests/testsuite`) when the commits change any `.rs` file under `dev/`, `code_shape.json`, or `code_comments.json`. It runs the ticket board's tests (`dev/ticketboard/crates/ticketboard`, out of the workspace, so no other suite runs them) when the commits change `dev/ticketboard/`.

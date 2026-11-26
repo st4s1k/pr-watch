@@ -51,7 +51,7 @@ impl EndWords<'_> {
 
     pub fn failed(end: &End) -> bool {
         let words = EndWords(&end.result);
-        let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
+        let cut = end.stopped || end.cut_off();
         let answered = end.result.starts_with("READY ") || end.result.starts_with("WAITING ");
         !cut && !answered
             && words.cannot_check().is_empty()

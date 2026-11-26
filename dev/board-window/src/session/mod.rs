@@ -612,12 +612,13 @@ impl Session {
         } else {
             step_s.model.clone()
         };
+        let silent = result.is_empty();
         End {
-            limited: Ends::limited(&text, &err),
-            fable_limit: Ends::fable_limited(&text, &err),
-            offline: Ends::offline(&text, &err),
-            login: result.is_empty() && Ends::login_end(&text, &err),
-            credit: Ends::credit_gone(&text, &err),
+            limited: silent && Ends::limited(&text, &err),
+            fable_limit: silent && Ends::fable_limited(&text, &err),
+            offline: silent && Ends::offline(&text, &err),
+            login: silent && Ends::login_end(&text, &err),
+            credit: silent && Ends::credit_gone(&text, &err),
             limit_wait: LimitWait::after(&Ends::limit_line(&text, &err), w.now()),
             result,
             answer,

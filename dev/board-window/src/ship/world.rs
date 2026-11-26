@@ -937,6 +937,14 @@ impl World for Real {
 }
 
 impl ShipWorld for Real {
+    fn is_commit(&mut self, sha: &str) -> bool {
+        (4..=40).contains(&sha.len())
+            && sha.bytes().all(|b| b.is_ascii_hexdigit())
+            && self
+                .git(&["cat-file", "-e", &format!("{sha}^{{commit}}")])
+                .ok()
+    }
+
     fn changed(&mut self, sha: &str) -> Vec<String> {
         self.out(&["diff", "--name-only", &format!("{MAIN}...{sha}")])
             .lines()

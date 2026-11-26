@@ -16,6 +16,12 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Review now on a PR reviews card says "Queuing…" dim in the next frame. It now looks like
   every other press.
 
+### A session's screen says when it keeps the session's own size
+
+- **Fixed** A session started by an older PR Watch takes no size from the screen dialog. The dialog no longer
+  waits for it, and its foot says "Shown at the session's own size".
+- **Fixed** A size that fails writes one line in the log, with the session and the reason.
+
 ### The list row and the card's head say Rebasing…
 - **Fixed** After your yes to Rebase now, the PR's row in My PRs and its card's head say "Rebasing…" at
   once, dim. Before, both kept their old words until the answer came.

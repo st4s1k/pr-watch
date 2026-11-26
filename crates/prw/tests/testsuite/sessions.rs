@@ -1593,6 +1593,22 @@ mod session_screen {
         );
         assert_eq!(sized.code, 404, "{}", sized.body);
         assert_eq!(sized.json()["ok"], false);
+        let log = s.state().join("logs").join("actions.log");
+        let read = || std::fs::read_to_string(&log).unwrap_or_default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !read().contains("not sized") && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let lines: Vec<String> = read()
+            .lines()
+            .filter(|line| line.contains("not sized"))
+            .map(str::to_string)
+            .collect();
+        assert_eq!(lines.len(), 1, "one line for one failed size: {lines:?}");
+        assert!(
+            lines[0].contains("serve: session nobody not sized: no session nobody is running"),
+            "{lines:?}"
+        );
     }
 
     #[test]

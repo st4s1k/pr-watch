@@ -1,4 +1,6 @@
+use prw_core::log;
 use prw_core::session::client::Client;
+use prw_core::session::ClientError;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -72,19 +74,32 @@ impl SessionRoutes {
         let (Some(cols), Some(rows)) = (part("cols"), part("rows")) else {
             return Self::failed(StatusCode::BAD_REQUEST, "The size needs cols and rows.");
         };
+        let asked = id.clone();
         let sized = tokio::task::spawn_blocking(move || {
-            Watched::fits(&id)
-                .then(|| Client::new(&state_dir).resize(&id, cols, rows).ok())
-                .flatten()
+            Watched::fits(&asked).then(|| Client::new(&state_dir).resize(&asked, cols, rows))
         })
         .await
         .ok()
         .flatten();
         match sized {
-            Some((cols, rows)) => {
+            Some(Ok((cols, rows))) => {
                 Json(json!({"ok": true, "was": {"cols": cols, "rows": rows}})).into_response()
             }
-            None => Self::failed(StatusCode::NOT_FOUND, "No such session is running."),
+            Some(Err(why)) => {
+                log::action(&format!("serve: session {id} not sized: {why}"));
+                match why {
+                    ClientError::NotRunning(_) => {
+                        Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
+                    }
+                    _ => Self::failed(StatusCode::CONFLICT, &why.to_string()),
+                }
+            }
+            None => {
+                log::action(&format!(
+                    "serve: session {id:?} not sized: no session has that name"
+                ));
+                Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
+            }
         }
     }
 

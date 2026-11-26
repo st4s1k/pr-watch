@@ -16,6 +16,8 @@ pub enum ClientError {
     },
     #[error("session {0} does not answer as a host")]
     NotAHost(String),
+    #[error("session {0} runs an older host that takes no size")]
+    Older(String),
     #[error("session {0} closed without an answer")]
     NoAnswer(String),
 }

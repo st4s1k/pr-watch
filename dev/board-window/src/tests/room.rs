@@ -15,7 +15,6 @@ fn runner() -> Result<Runner, String> {
     })
 }
 
-/// The features runner (key "queue", settings key "") builds `a` and waits with `b`; the bug runner builds `x`
 fn world(features_on_agy: bool, switch: bool) -> Value {
     let item = |t: &str, building: bool| QueueRow {
         title: t.into(),
@@ -34,7 +33,7 @@ fn world(features_on_agy: bool, switch: bool) -> Value {
     } else {
         Source::Subscription
     });
-    set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription); // the other lane spends the week
+    set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
     json!({
         "runners": {"queue": runner(), "bugs": runner()},
         "queues": {"queue": {"rows": [item("a", true), item("b", false)]}, "bugs": {"rows": [item("x", true)]}},

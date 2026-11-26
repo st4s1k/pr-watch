@@ -1,6 +1,3 @@
-// The bug items' world, read and written for real: the queue's text (the queued items of app, bugs and
-// tests), queue-add in this process, queue.log, flaky.log with its kept days, and tests-job.json. The tests job's world is made
-// of it (world.rs), and a ship queues its flaky tests through it (ship/world.rs). Twin of `bugWorld` in runner/ts/world.mjs.
 use super::bugs::BugWorld;
 use super::item::Item;
 use super::state::{JobFile, Step};
@@ -14,9 +11,8 @@ use jiff::Zoned;
 use std::fs;
 use std::io::Write;
 
-const QUEUES: [&str; 3] = ["app", "bugs", "tests"]; // the lanes a failing test's item may sit in
+const QUEUES: [&str; 3] = ["app", "bugs", "tests"];
 
-/// The bug items' world of that runner or job
 pub struct Bugs<'a>(pub &'a Ship);
 
 impl JobWorld for Bugs<'_> {
@@ -28,7 +24,6 @@ impl JobWorld for Bugs<'_> {
         Ship::line_out(&self.0.q.tools, &self.0.lane.tag, line, self.0.loud);
     }
 
-    /// In this process, with no fold question: the item's file in sessions/, then the add on it
     fn add(&mut self, item: &Item, lane: &str) -> (bool, String) {
         queueadd::add_job(&self.0.q, &item.name, &item.text, lane, false)
     }
@@ -51,7 +46,6 @@ impl BugWorld for Bugs<'_> {
         .write_step(step, tag, test, &Zoned::now());
     }
 
-    /// The kept days too: a test's flaky days are counted across them
     fn flaky_log(&mut self) -> String {
         PastLog {
             path: &self.0.state("flaky.log"),

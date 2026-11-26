@@ -1,9 +1,3 @@
-// The gate's room at now, for the Day view (the maintainer, 2026-10-13: "would be nice to see the hysteresis visualized
-// in the chart"): what the builds running still spend and the next build's cost, in % of the week, as the runners' gate
-// counts them; whether that build fits under the pause line now, and when its room comes when it does not. Only with the
-// resume line off (the maintainer, 2026-10-14: "only show next build fits if resume is off"). In the modes with a line
-// of their own always, against that line (budget: true). A lane on Antigravity spends none of the
-// week. `running` is the one rule for what the builds in flight still spend: the runners' gate (loops/gate.rs) calls it too.
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
 use crate::pause::PauseLine;
@@ -17,25 +11,21 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 
-const RUNNERS: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"]; // the five runners, by their keys in the read
-const CLAIM_MINUTES: i64 = 60; // a claim counts this long at most
+const RUNNERS: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
+const CLAIM_MINUTES: i64 = 60;
 
-/// A title without its extra spaces and one closing full stop, as the board matches "pause here" to an item
 pub(crate) fn plain(t: &str) -> String {
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     t.strip_suffix('.').unwrap_or(&t).to_string()
 }
 
-/// The gate's room for the Day view
 pub struct Room;
 
 impl Room {
-    /// A lane off the subscription spends none of the week (its settings key: "" for the features runner)
     fn off_subscription(read: &Value, lane: &str) -> bool {
         Sources::off_subscription(&settings(read), if lane == "queue" { "" } else { lane })
     }
 
-    /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
     fn still(cost: f64, spent: f64) -> f64 {
         (cost - spent).max(cost / 4.0)
     }
@@ -44,7 +34,6 @@ impl Room {
         Self::still(i.cost.unwrap_or(0.0), i.spent.unwrap_or(0.0))
     }
 
-    /// A claim a runner's build does not show yet, M units: under an hour old, its item still listed and not building
     fn waiting(claim: &Value, rows: &[QueueRow], now: Timestamp) -> f64 {
         let fresh = claim["at"]
             .as_str()
@@ -60,9 +49,6 @@ impl Room {
         }
     }
 
-    /// What the builds in flight still spend, M units: each runner's rows being built, and its claim on room (`claims`, by
-    /// runner: state/.gate-claims.json) until that item builds. The runner `asks` names is left out (its own build is not in its
-    /// way), and one on Antigravity, which spends none of the week
     pub(crate) fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
         let others = RUNNERS
             .iter()
@@ -79,9 +65,6 @@ impl Room {
             .sum()
     }
 
-    /// The next build the gate looks at: the first waiting item of a runner with no build in flight (it asks the gate now),
-    /// else the first waiting item of any, in the runners' order. A runner stopped, off, paused by you or on Antigravity
-    /// takes no turn, and none of its items from its "pause here" on
     fn next_build(read: &Value) -> Option<QueueRow> {
         let (held, own) = (RowState::top_paused(read), holds(read));
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
@@ -115,9 +98,6 @@ impl Room {
         first(true).or_else(|| first(false))?.0.clone()
     }
 
-    /// The room at now as the Day view says it: running, cost, minutes, fits, at, opens (and budget: true against the
-    /// builds' own line); null with the gate off or not pausing (the week's last 12 h), the week's unit not known, or no
-    /// next build in a runner that takes turns
     pub fn of(read: &Value, u: &Usage, tz: &TimeZone) -> Value {
         let Some(unit) = u.week_unit.filter(|n| *n != 0.0) else {
             return Value::Null;
@@ -125,7 +105,6 @@ impl Room {
         let Some(next) = Self::next_build(read) else {
             return Value::Null;
         };
-        // no claims here: a claimed item is the next build this view shows, and would count twice
         let flying = Self::running(read, None, &Value::Null, Timestamp::now());
         let (running, cost) = (flying / unit, next.cost.unwrap_or(0.0) / unit);
         let Some(used) = u
@@ -134,7 +113,7 @@ impl Room {
             .map(|p| p[1])
             .or_else(|| used_of(u))
         else {
-            return Value::Null; // what the week used is not known
+            return Value::Null;
         };
         let opens = u.line().map_or("", |l| l.opens.as_str());
         let room = |fits: bool, at: Option<f64>, budget: bool| {
@@ -146,7 +125,6 @@ impl Room {
             room
         };
         if own_mode(u) {
-            // the room under the builds' own line now, and the week under 100 %; none in the week's last 12 h
             let free = u.line().is_some_and(|l| l.free);
             let (Some(allowed), Some(own)) =
                 (allowed_at(u, 0.0, tz).filter(|_| !free), builds_of(u))
@@ -161,7 +139,6 @@ impl Room {
             };
             return room(fits, at, true);
         }
-        // the pause line: a calendar gate that pauses now, with the resume line off
         let Some(pause) = PauseLine::at(u, 0.0, tz) else {
             return Value::Null;
         };

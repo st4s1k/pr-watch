@@ -1,18 +1,12 @@
-// The tests job's suite: one run of a release in the test checkout (checked out first), by cargo nextest at 4 test threads: the
-// whole workspace; the failed tests rerun by name, 4 at a time too
-// (the maintainer, 2026-10-13: "yes" to rerunning 4 at a time); a run or a rerun the Mac slept through does not count, dark wake
-// too; a run a ticket session's wait for the Mac stopped does not count either. Each step is a queue.log line, as the devboard's
-// reader reads them (src/reader/jobs.rs): "  suite <sha7>". Twin of runner/ts/suite.ts, which is gone.
 use super::bugs::Failed;
 use super::TestsWorld;
 use crate::ship::cargo::Cargo;
 use crate::ship::macwait::MacWait;
 use crate::ship::short;
 
-const MOST_SLEEP: f64 = 60.0; // seconds of sleep a run may hold and still count
-pub const JOBS: u32 = 4; // a run's test threads, and its rerun's
+const MOST_SLEEP: f64 = 60.0;
+pub const JOBS: u32 = 4;
 
-/// How one cargo run ended: its status and its log's lines, or the sessions whose wait for the Mac stopped it
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ran {
     Done { status: i32, lines: Vec<String> },
@@ -27,8 +21,6 @@ pub enum End {
     Yielded,
 }
 
-/// How a suite ended. `failed`: the lines `nextest_failures` reads in the log that stands (the rerun's, or the full run's when
-/// the rerun named none); `log`: that log; `yielded`: the sessions that waited
 pub struct SuiteEnd {
     pub end: End,
     pub log: String,
@@ -37,12 +29,11 @@ pub struct SuiteEnd {
 }
 
 impl SuiteEnd {
-    /// One run of `sha`, checked out already: the whole workspace; the failed tests rerun once, 4 at a time; each test that passes then is a flake (`Failed::queue_flakes`)
     pub fn run(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
         let build = short(sha);
         let log = w.suite_log(sha);
         let label = format!("suite {build}");
-        let t0 = w.seconds(); // the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
+        let t0 = w.seconds();
         let z0 = w.slept();
         let (status, lines) = match w.run(&[], JOBS, &log) {
             Ran::Yielded(yielded) => {
@@ -62,13 +53,13 @@ impl SuiteEnd {
             ));
             return Self::ended(End::Passed, &log, vec![]);
         }
-        let z1 = w.slept(); // the rerun's start too
+        let z1 = w.slept();
         if z1 - z0 > MOST_SLEEP {
             return Self::slept_through(w, &label, "run", &log);
         }
         let failed = Cargo::nextest_failures(&text);
         if failed.is_empty() {
-            let line = Self::build_error(&lines); // a build or doctest error, no test
+            let line = Self::build_error(&lines);
             w.say(&format!(
                 "  {label}: {} (see {log})",
                 &line["FAIL cargo: ".len()..]
@@ -105,7 +96,6 @@ impl SuiteEnd {
         }
         let still = Cargo::nextest_failures(&lines.join("\n"));
         if still.is_empty() {
-            // it could not run the tests: name and queue what the full run found, never "nothing named"
             let why: String = lines
                 .iter()
                 .find(|l| l.contains("could not") || l.contains("error"))
@@ -132,8 +122,6 @@ impl SuiteEnd {
         }
     }
 
-    /// A run the Mac slept through more than a minute (a lid closed mid-run: its timeouts fail tests that are fine): it does not
-    /// count, the job runs the suite again
     fn slept_through(w: &mut dyn TestsWorld, which: &str, run: &str, log: &str) -> SuiteEnd {
         w.say(&format!(
             "  {which}: the Mac slept during the {run}: it does not count, run again"
@@ -141,12 +129,10 @@ impl SuiteEnd {
         Self::ended(End::Slept, log, vec![])
     }
 
-    /// Each failed test and its first error line, in queue.log: a flake is named
     fn named(w: &mut dyn TestsWorld, failed: &[String]) {
         failed.iter().for_each(|line| w.say(&format!("    {line}")));
     }
 
-    /// The crates of failed test names ("prw" of "prw::testsuite::a::b"), each once
     fn crates_of(names: &[String]) -> Vec<&str> {
         let mut crates: Vec<&str> = vec![];
         for name in names
@@ -160,7 +146,6 @@ impl SuiteEnd {
         crates
     }
 
-    /// A failed run that named no test (a build error, a doctest): its first error line, else its last line with words
     fn build_error(lines: &[String]) -> String {
         let error = lines
             .iter()

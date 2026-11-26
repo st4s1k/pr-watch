@@ -2,7 +2,6 @@ use super::*;
 
 #[test]
 fn a_line_is_cut_to_the_day_s_height() {
-    // the calendar from under 0 (the week ahead of it at the day's start) up past the top
     let cut = DayScale::runs(&[[0.0, -2.0], [2.0, 2.0], [4.0, 6.0]], 0.0, 4.0);
     assert_eq!(cut, vec![vec![[1.0, 0.0], [2.0, 2.0], [3.0, 4.0]]]);
     assert!(DayScale::runs(&[[0.0, -2.0], [1.0, -1.0]], 0.0, 4.0).is_empty());
@@ -28,7 +27,6 @@ fn marks(base: f64, high: f64) -> Vec<String> {
 
 #[test]
 fn a_day_ending_at_the_week_s_end_reads_its_real_week_percent() {
-    // the bottom is the week at the day's start, 98 is too near it, 99 stays, the red line is 100
     assert_eq!(marks(97.58, 2.42), ["97.6 %", "99 %", "100 %"]);
     assert!(DayScale::hundred(97.58, 2.42).is_some());
 }
@@ -52,17 +50,14 @@ fn a_day_from_22_to_45_reads_30_and_40() {
 
 #[test]
 fn a_day_with_a_fall_has_a_whole_ten_floor() {
-    // Thu 12 Nov: starts at 30.01 %, falls to 2 %, ends at 20 %
     let f = DayScale::floor(30.01, 2.0 - 30.01);
     assert!((30.01 + f).abs() < 1e-9, "the floor is 0 %: {f}");
     let m = DayScale::y_marks(30.01, f, 20.0 - f);
     assert_eq!(m[0].1, "0 %");
     assert!(!m.iter().any(|(_, l)| l == "30.01 %"));
     assert!((m[0].0 - f).abs() < 1e-9);
-    // a day with no fall keeps its floor at its start level
     assert_eq!(DayScale::floor(30.0, 0.0), 0.0);
     assert_eq!(DayScale::floor(30.0, 5.0), 0.0);
-    // a lowest of 25 % rounds down to 20 %
     assert!((30.0 + DayScale::floor(30.0, -5.0) - 20.0).abs() < 1e-9);
 }
 
@@ -93,7 +88,6 @@ fn the_marks_sit_at_their_heights() {
 
 #[test]
 fn a_day_past_100_has_no_week_percent_marks_above_it() {
-    // above the line the height is extra usage, not week %: no "105 %"
     let m = marks(97.58, 22.42);
     assert!(m.iter().any(|l| l == "100 %"), "{m:?}");
     assert!(!m.iter().any(|l| l == "105 %" || l == "120 %"), "{m:?}");

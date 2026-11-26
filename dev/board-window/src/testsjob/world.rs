@@ -1,12 +1,3 @@
-// The tests job's world, read and written for real: git in the clone and in the test checkout (the work folder `test`) with its
-// index.lock (lock.rs), cargo nextest under the one cargo lock, stopped while a ticket session waits for the Mac (yielding.rs),
-// the clocks (slept.rs), the switches in state/, .scanned-tag, the program's own stamp and the job's start again in its tmux pane.
-// The bug items' world is bugworld.rs. And the two looks after a run, for real: the SonarWorld and the VendorWorld of `Real`.
-// SonarQube's: origin/main's commit, state/sonar-seen.json, the scan (this program's `run sonar-rescan --quiet`, 30 min at most),
-// the issues asked of the server through the sonar CLI, the commit messages since the last scan, an issue marked false positive on
-// the server, the Tests heading's line in tests-job.json. The bundled files': the list and the files in the release's own
-// dashboard/vendor/ (the test checkout), and OSV-Scanner on a lock file in a temp folder (it exits 1 when it finds holes). Twin of
-// runner/ts/testsworld.mjs, sonarworld.mjs and vendorworld.mjs, which are gone; tests/testsjobreal.rs.
 use super::bugs::BugWorld;
 use super::bugworld::Bugs;
 use super::item::Item;
@@ -45,13 +36,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-const STARTED: &str = "sonar: started its stopped container"; // what the scan says when it started the server's container
-const SCAN_LIMIT: Duration = Duration::from_secs(30 * 60); // a scan that takes longer is stuck (Docker hung): scan failed
+const STARTED: &str = "sonar: started its stopped container";
+const SCAN_LIMIT: Duration = Duration::from_secs(30 * 60);
 const SEEN: &str = "sonar-seen.json";
 const OPEN: &str = "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED";
 
-/// The tests job's world of one tools folder. `cargo`: cargo's own folder, ~/.cargo; `asked`: the failed read of the Mac's waits
-/// said last, by a look or during a run
 pub struct Real {
     pub ship: Ship,
     pub cargo: PathBuf,
@@ -67,13 +56,10 @@ impl Real {
         }
     }
 
-    /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
         Real::on(Ship::at(tools, ""))
     }
 
-    /// The full suite on a release's `sha` for the release cut: a cargo slot held around the checkout and the suite
-    /// (`run` takes none: this is its one caller)
     pub fn release_suite(&mut self, sha: &str) -> Suite {
         let what = format!("release suite of {}", short(sha));
         let _slot = self.ship.take_slot(
@@ -85,7 +71,6 @@ impl Real {
         TestsJob::release_suite(self, sha)
     }
 
-    /// The test checkout
     pub(super) fn test(&self) -> PathBuf {
         self.ship.work.join("test")
     }
@@ -101,14 +86,12 @@ impl Real {
         let _ = fs::write(self.ship.state(name), format!("{text}\n"));
     }
 
-    /// A sweep of the build files that failed is a line
     fn swept(&mut self, sweep: Result<String, Error>) {
         if let Err(why) = sweep {
             self.say(&format!("  target-sweep: {why}"));
         }
     }
 
-    /// One command of a run into `log`, stopped while a ticket session waits for the Mac
     fn yielding(&mut self, log: &Path, root: &Path, command: &[String], append: bool) -> Ran {
         let (ship, asked) = (&mut self.ship, &mut self.asked);
         Yielding::run(
@@ -196,7 +179,6 @@ impl TestsWorld for Real {
         LoopCmd::stopped(&self.ship.q.tools)
     }
 
-    /// The top Pause or the job's own, read as they are: a Stop on top never hides one
     fn paused(&mut self) -> bool {
         let paused = Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused;
         paused.contains_key(ALL) || paused.contains_key(&id_of("tests"))
@@ -206,7 +188,6 @@ impl TestsWorld for Real {
         LoopCmd::nap(&self.ship.q.tools, seconds);
     }
 
-    /// A read that fails is said once, whether a look or a run found it
     fn holds(&mut self, hold: &mut Hold) -> bool {
         hold.told.clone_from(&self.asked.told);
         let held = MacWait::holds(&mut self.ship, hold, "tests: ");
@@ -235,16 +216,14 @@ impl TestsWorld for Real {
         self.set_mark(".scanned-tag", tag);
     }
 
-    /// This program's own file: a new build of `prw-dev` is new code
     fn code(&mut self) -> String {
         std::env::current_exe().map_or(String::new(), |program| Pass::stamp_of(&program))
     }
 
-    /// Its pane's process ended and the job started in it afresh
     fn again(&mut self) {
         let command = LoopSessions::retried(&LoopSessions::tests_command(
             &self.ship.q.tools.display().to_string(),
-        )); // the new build may be half written
+        ));
         let _ = Command::new("tmux")
             .args(["respawn-pane", "-k", "-t", TESTS, &command])
             .stdin(Stdio::null())
@@ -253,7 +232,6 @@ impl TestsWorld for Real {
             .status();
     }
 
-    /// The folder is made at its first use (a new Mac's)
     fn checkout(&mut self, sha: &str) -> String {
         let test = self.test();
         if !test.is_dir() {
@@ -297,8 +275,6 @@ impl TestsWorld for Real {
             .to_string()
     }
 
-    /// Under the cargo lock: one full suite at a time on this Mac (DECISIONS). Only a whole run sweeps the build files: a part
-    /// would delete what the rest uses. What killed test processes left in the temp folder goes after every run
     fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran {
         let (tools, test, home) = (self.ship.q.tools.clone(), self.test(), self.cargo.clone());
         let _ = Path::new(log).parent().map(fs::create_dir_all);
@@ -359,7 +335,6 @@ impl SonarWorld for Real {
         })
     }
 
-    /// Never half a file
     fn save_seen(&mut self, seen: &Seen) {
         let _ = put_beside(
             &self.ship.state(SEEN),
@@ -367,7 +342,6 @@ impl SonarWorld for Real {
         );
     }
 
-    /// Exit 3 is skipped: Docker or the server is down. Ended with SIGTERM at the limit (it then revokes its token)
     fn scan(&mut self) -> Scan {
         let Ok(program) = std::env::current_exe() else {
             return Scan {
@@ -380,7 +354,6 @@ impl SonarWorld for Real {
             .env("PR_WATCH_TOOLS", &self.ship.q.tools)
             .stdin(Stdio::null());
         let ended = limited::run(&mut scan, SCAN_LIMIT, &|| false, &mut |child| {
-            // SAFETY: SIGTERM to the child this call started and still waits for
             unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
         });
         let note = ended.log.contains(STARTED).then(|| STARTED.to_string());
@@ -436,7 +409,7 @@ impl SonarWorld for Real {
             .ship
             .git(&["log", "--format=%B%x00", &format!("{from}..{to}")]);
         if !log.ok() {
-            return vec![]; // `from` is gone from main
+            return vec![];
         }
         log.stdout
             .split('\0')
@@ -445,7 +418,6 @@ impl SonarWorld for Real {
             .collect()
     }
 
-    /// The comment first: a refused mark then leaves only a comment
     fn mark_false(&mut self, key: &str, why: &str) -> Result<(), Error> {
         sonar_text(
             &sonar_cli(),
@@ -474,7 +446,7 @@ impl VendorWorld for Real {
     fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
         let dir = self.test().join("dashboard/vendor");
         if !dir.exists() {
-            return Ok((vec![], vec![])); // a release with no such folder: nothing to look at
+            return Ok((vec![], vec![]));
         }
         let list =
             fs::read_to_string(dir.join("VENDORED.json")).at("dashboard/vendor/VENDORED.json")?;

@@ -1,12 +1,3 @@
-// The Jobs card under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
-// each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors, Errors
-// triage, the release cut, the tests job and the Windows and Linux check, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
-// any job I want", "put the pause before the session button", the maintainer, 2026-11-07), then has Session, its state,
-// last run, next run (its time and rule: jobclock.rs; "on Resume" while paused), Run now and its share of
-// the week as a percent; an unreadable clock is a reason in red in place of
-// Last and Next. Run now is the flat Restart icon on every row, greyed with its reason where it cannot act: no bordered
-// button with words sits inside a table (the maintainer, 2026-11-07: "this button style has no place inside a table").
-// Under the table, the card's own Settings part (jobset.rs).
 use crate::cards::{part, section, Head};
 use crate::controls::{dot, Controls};
 use crate::icons::Icon;
@@ -28,11 +19,9 @@ use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-/// The Jobs card (its rows, run buttons and sessions), as one type
 pub struct Jobs;
 
 impl Jobs {
-    /// The Jobs card: its title row, its table, then its own Settings part
     pub fn card(ui: &mut Ui, b: &mut Board) {
         section(
             ui,
@@ -42,7 +31,6 @@ impl Jobs {
             |_, _| {},
             |ui, b| {
                 Self::table(ui, b);
-                // named apart: the runners' Settings part has the same title, and a fold's name must tell them
                 part(
                     ui,
                     b,
@@ -55,7 +43,6 @@ impl Jobs {
         );
     }
 
-    /// The Jobs title's counts: "N running" always, then "N paused" in amber above 0 (the maintainer, 2026-11-14)
     pub fn counts(rows: &[Job]) -> Vec<Fact> {
         let running = rows.iter().filter(|j| j.running).count();
         RowState::tally(
@@ -78,8 +65,6 @@ impl Jobs {
             + 2.0
     }
 
-    /// What Run now does on a job's row: its command, or why it cannot act. Groom and the docs sweep start by hand (not while
-    /// one runs); the others start on their own cause or at their time
     fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
         match key {
             "groom" | "docsweep" if running => Err(Tips::tip("Running", key)),
@@ -96,8 +81,6 @@ impl Jobs {
         }
     }
 
-    /// What a job's Session does: its tmux session's steps opened, the tests job's suite log read (it has no session to show), or why
-    /// it cannot act. The release cut and the systems check run no session of their own
     fn session_cell(ui: &mut Ui, b: &mut Board, key: &str) {
         let tag = tests_job(&b.read).map(|t| t.tag).unwrap_or_default();
         let live = job_session(&b.read, key);
@@ -120,9 +103,8 @@ impl Jobs {
         }
     }
 
-    /// The most the Next run column takes: what the card has left after the other columns, never over 40% of it nor under 90 points
     fn next_room(room: f32, others: [f32; 4]) -> f32 {
-        let taken = others.iter().sum::<f32>() + 3.0 * CONTROL_HIGH + 40.0; // Pause, Session and Run now; the gaps and the inset
+        let taken = others.iter().sum::<f32>() + 3.0 * CONTROL_HIGH + 40.0;
         (room - taken).clamp(90.0, room * 0.4)
     }
 
@@ -154,7 +136,7 @@ impl Jobs {
                 .map(|(j, _)| j.next.clone()),
             0.0,
         )
-        .min(Self::next_room(room, [job_w, state_w, last_min, share_w])); // a time, its line in words and its rule are long: cut, the whole on hover
+        .min(Self::next_room(room, [job_w, state_w, last_min, share_w]));
         egui::ScrollArea::horizontal()
             .id_salt("jobs scroll")
             .show(ui, |ui| {
@@ -166,13 +148,13 @@ impl Jobs {
                         .vscroll(false)
                         .striped(true)
                         .cell_layout(Layout::left_to_right(Align::Center))
-                        .column(Column::exact(CONTROL_HIGH)) // Pause or Resume
-                        .column(Column::exact(CONTROL_HIGH)) // Session
+                        .column(Column::exact(CONTROL_HIGH))
+                        .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(job_w))
                         .column(Column::exact(state_w))
-                        .column(Column::remainder().at_least(last_min).clip(true)) // takes the leftover room, its words cut
+                        .column(Column::remainder().at_least(last_min).clip(true))
                         .column(Column::exact(next_w))
-                        .column(Column::exact(CONTROL_HIGH)) // Run now
+                        .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(share_w))
                         .header(HEAD_HIGH, |mut h| {
                             for name in [
@@ -189,7 +171,6 @@ impl Jobs {
                                     head_cell(ui);
                                     if name == "Job" {
                                         ui.add_space(8.0 + ui.spacing().item_spacing.x);
-                                        // the name starts after its dot
                                     }
                                     ui.add(
                                         egui::Label::new(RichText::new(name).color(TEXT3))
@@ -216,7 +197,7 @@ impl Jobs {
                                             "tests"
                                         } else {
                                             pause_id(&j.key)
-                                        }; // the tests job's Pause is its lane's
+                                        };
                                         Controls::quiet(
                                             ui,
                                             b,

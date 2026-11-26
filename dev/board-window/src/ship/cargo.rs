@@ -10,12 +10,10 @@ use std::process::{Command, Stdio};
 use std::sync::LazyLock;
 use std::time::Instant;
 
-/// The step `cargo` names when the program is not there
 pub const CARGO_MISSING: &str = "cargo missing";
-/// What nextest prints when a signal stops the run: the tests then running did not fail, the rest never ran
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
-const JOBS: &str = "4"; // the rerun's tests at once
+const JOBS: &str = "4";
 const FREE: [(&str, &[&str]); 2] = [
     ("fmt", &["fmt", "--check"]),
     (
@@ -23,13 +21,11 @@ const FREE: [(&str, &[&str]); 2] = [
         &["clippy", "--all-targets", "--", "-D", "warnings"],
     ),
 ];
-/// The test steps, under the lock; nextest runs no doctests; --no-fail-fast: a failure never leaves tests unrun
 const LOCKED: [(&str, &[&str]); 2] = [
     ("test", &["nextest", "run", "--no-fail-fast"]),
     ("doctest", &["test", "--doc"]),
 ];
 
-/// The files that start the check
 static RUST: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
 const GUARD: [(&str, &[&str]); 2] = [
@@ -61,15 +57,12 @@ const GUARD: [(&str, &[&str]); 2] = [
 static FAILED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
 });
-/// A line that starts a failed test's part of nextest's output
 static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[")
         .expect("a fixed pattern")
 });
 
-/// The test steps, run: what they found failing
 pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
-/// What runs the steps: it holds a cargo slot around them
 pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -135,7 +128,6 @@ fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
     all
 }
 
-/// Cargo's runs in one Rust workspace: its folder, the log they say into and the cargo program
 pub struct Cargo<'a> {
     pub root: &'a Path,
     pub log: &'a Path,
@@ -143,7 +135,6 @@ pub struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
-    /// Whether that path starts the whole cargo check (and the check of the three systems)
     pub fn is_rust(path: &str) -> bool {
         RUST.is_match(path)
     }
@@ -152,14 +143,12 @@ impl Cargo<'_> {
         path.starts_with("dev/") && path.ends_with(".rs")
     }
 
-    /// The count in nextest's Summary line ("925 tests run: 925 passed"); none when it has none
     pub fn ran_of(log: &str) -> Option<u64> {
         static RAN: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"(\d{1,9}) tests? run:").expect("a fixed pattern"));
         RAN.captures(log).and_then(|found| found[1].parse().ok())
     }
 
-    /// The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
     pub fn failed_tests(log: &str) -> Vec<String> {
         let mut found: Vec<String> = vec![];
         for name in log
@@ -174,8 +163,6 @@ impl Cargo<'_> {
         found
     }
 
-    /// The nextest filter that picks `name` ("<binary id>::<test>"): its crate, and the test as a lib test, or without its first
-    /// part when that is an integration binary ("prw::testsuite"). No binary_id: nextest rejects the whole filter when none has it
     pub fn nextest_filter(name: &str) -> String {
         let mut parts = name.split("::");
         let package = parts.next().unwrap_or("");
@@ -188,13 +175,10 @@ impl Cargo<'_> {
         format!("package(={package}) & (test(={}){bin})", rest.join("::"))
     }
 
-    /// The command that runs `name` alone
     pub fn alone_of(name: &str) -> String {
         format!("cargo nextest run -E '{}'", Self::nextest_filter(name))
     }
 
-    /// One line per failed test, "FAIL <name>: <error>", the name as nextest's pair joined ("prw::testsuite::status::the_x"): the
-    /// error is the first line with words after the next "panicked at" before the next FAIL line; "(no error line)" when there is none
     pub fn nextest_failures(log: &str) -> Vec<String> {
         let lines: Vec<&str> = log.split('\n').collect();
         let heads: Vec<usize> = (0..lines.len())
@@ -219,7 +203,7 @@ impl Cargo<'_> {
                 })
                 .unwrap_or("");
             match errors.iter_mut().find(|known| known.0 == name) {
-                Some(known) if !error.is_empty() => known.1 = error.to_string(), // nextest names a test again at its end, with its error
+                Some(known) if !error.is_empty() => known.1 = error.to_string(),
                 Some(_) => {}
                 None => errors.push((name, error.to_string())),
             }
@@ -253,7 +237,7 @@ impl Cargo<'_> {
             return None;
         }
         let log = w.log_of("cargo", sha);
-        w.say(&format!("  {build} runs cargo")); // the board names the step Check is on
+        w.say(&format!("  {build} runs cargo"));
         let bad = w.cargo(sha, &log, &checks);
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!("  cargo is not installed for {build}: stopping"));
@@ -267,7 +251,6 @@ impl Cargo<'_> {
         Some((bad, log))
     }
 
-    /// Where a folder's Rust workspace is: the folder itself when its Cargo.toml has `[workspace]`, else rust/
     pub fn rust_root(folder: &Path) -> PathBuf {
         let toml = fs::read_to_string(folder.join("Cargo.toml")).unwrap_or_default();
         if toml.lines().any(|line| line.starts_with("[workspace]")) {
@@ -277,7 +260,6 @@ impl Cargo<'_> {
         }
     }
 
-    /// Cargo's own folder, ~/.cargo: its programs in bin/, and the two cargo slots of this Mac's builds
     pub fn home() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo")
     }
@@ -302,8 +284,6 @@ impl Cargo<'_> {
             .collect()
     }
 
-    /// Those tests alone (cargo nextest, every one run though one fails) in the Rust workspace of `folder`, what it says into
-    /// `log`: whether they passed. Cargo that did not start is said in the log
     pub fn alone(folder: &Path, log: &Path, tests: &[String]) -> bool {
         let cargo = Program::cargo();
         let Ok(out) = fs::File::create(log) else {
@@ -331,7 +311,6 @@ impl Cargo<'_> {
         ran.is_ok_and(|status| status.success())
     }
 
-    /// "took 3m 12s": how long a cargo step ran, so a slow check shows where its time went
     pub fn took(seconds: u64) -> String {
         if seconds < 60 {
             format!("took {seconds}s")
@@ -346,7 +325,6 @@ impl Cargo<'_> {
         }
     }
 
-    /// Whether a signal stopped the run whose output is `part`
     fn stopped(part: &str) -> bool {
         part.contains(STOPPED)
     }
@@ -376,7 +354,7 @@ impl Cargo<'_> {
     ) -> Vec<String> {
         let _ = self.log.parent().map(fs::create_dir_all);
         if let Err(why) = fs::write(self.log, "") {
-            Process::give_up(&format!("{}: {why}", self.log.display())); // no log, no check: a step that cannot write is no failing step
+            Process::give_up(&format!("{}: {why}", self.log.display()));
         }
         if !self.program.exists() {
             Self::add(
@@ -410,8 +388,6 @@ impl Cargo<'_> {
         }
     }
 
-    /// The tests that failed in nextest's run, run once more alone, 4 at a time (the maintainer, 2026-11-02: a loaded Mac failed 10
-    /// tests that passed alone): the ones that fail again. `tests` are "binary name" pairs
     fn rerun_alone(&self, tests: &[String]) -> Vec<String> {
         let filter: Vec<String> = tests
             .iter()
@@ -450,10 +426,9 @@ impl Cargo<'_> {
             tests.to_vec()
         } else {
             still
-        } // it named none (it did not start): the first failures stand
+        }
     }
 
-    /// One step into the log, with its clock time and how long it took: the step and the tests nextest named when it failed
     fn step(&self, name: &str, args: &[String]) -> Vec<String> {
         Self::add(
             self.log,
@@ -489,9 +464,6 @@ impl Cargo<'_> {
             .collect()
     }
 
-    /// The first of `steps` that fails. Failed tests rerun alone once; those that pass then are flakes, and the step passes when
-    /// none fails twice. A run a signal stopped (tests never ran, none failed) runs again whole, no flakes named; stopped twice,
-    /// the step fails alone (the log says why)
     fn first_failing(
         &self,
         steps: &[(&str, Vec<String>)],

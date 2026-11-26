@@ -1,5 +1,3 @@
-// The Tests lane's Test runs part, under its In flight: the tests job's last run and SonarQube note, and its Start, Pause,
-// Resume and Log buttons in the part's title row (the item: the runner is In flight's, the job is this part's).
 use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lanecmd::LaneCmd;
@@ -10,7 +8,6 @@ use crate::theme::{semibold, Tone, BODY, RED, TEXT, TEXT3};
 use crate::{Board, Error};
 use eframe::egui::{RichText, Ui};
 
-/// The Tests lane's Test runs part
 pub struct TestRuns;
 
 impl TestRuns {
@@ -25,7 +22,6 @@ impl TestRuns {
         );
     }
 
-    /// The Test runs part's rows: its last run and the SonarQube note; why it cannot be read, in red
     fn tests_rows(ui: &mut Ui, job: &Result<TestsJob, Error>) {
         grid(ui, "testfix tests job", 2, |ui| match job {
             Err(why) => row(ui, "Last run", |ui| {
@@ -42,7 +38,6 @@ impl TestRuns {
         });
     }
 
-    /// The last run: its release, then how it ended: the tests that failed and how many of them it queued as bug items, or none
     fn last_run(ui: &mut Ui, job: &TestsJob) {
         let (icon, tone, words) = match job.result {
             Some(Outcome::Failed) => (

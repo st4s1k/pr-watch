@@ -1,6 +1,5 @@
 use super::*;
 
-/// A part's command line, as ps shows it
 fn line_of(part: &Command) -> String {
     let words: Vec<String> = part
         .get_args()
@@ -16,7 +15,7 @@ fn line_of(part: &Command) -> String {
 #[test]
 fn the_readers_find_the_parts_this_program_starts_of_its_own() {
     use crate::reader::procs::{sessions_in, ship_run, Proc};
-    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
+    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
     let proc = |pid: &str, words: &[&str]| Proc {
         pid: pid.into(),
         ppid: "1".into(),
@@ -41,7 +40,7 @@ fn the_readers_find_the_parts_this_program_starts_of_its_own() {
         )],
         "the session's live"
     );
-    let life = crate::watchdog::look::Look::life_files(&table, &pids); // the watchdog's ship, in this tools folder
+    let life = crate::watchdog::look::Look::life_files(&table, &pids);
     assert!(
         life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()),
         "{life:?}"
@@ -49,18 +48,18 @@ fn the_readers_find_the_parts_this_program_starts_of_its_own() {
     let doctor = regex::Regex::new(&crate::control::restart::Restarts::doctor_pattern(
         Path::new("/t/dev"),
     ))
-    .unwrap(); // the restart's look for a doctor
+    .unwrap();
     assert!(doctor.is_match(&table[1].command), "{}", table[1].command);
 }
 
 #[test]
 fn a_clash_under_the_ship_lock_names_that_lock_to_its_session() {
-    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
+    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
     assert_eq!(
         w.clash_flags(true).held.as_deref(),
         Some("/t/dev/state/.ship.lock")
     );
-    assert_eq!(w.clash_flags(false).held, None); // the build loop's replay: the lock its own caller holds, if any (HELD)
+    assert_eq!(w.clash_flags(false).held, None);
 }
 
 #[test]

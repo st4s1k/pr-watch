@@ -1,23 +1,3 @@
-// `prw-dev settle save|stop|resume <tools> [session id]`: the save of /handover (skills/handover/SKILL.md), which
-// /settle ends with. The maintainer
-// (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
-// based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
-//
-//     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
-//                           no check, another topic still says "State: open" (one is open at a time), a point
-//                           is no path, or a carried "[Image #N]" has no saved copy (named for `from`, the waiting
-//                           topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
-//     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod), the hook's JSON on stdin
-//                           (session_title, transcript_path): with the flag there, it drops it and prints clear; the
-//                           mod then runs /clear (no key is typed). With no flag it reads the topic files and prints
-//                           settle for the first settled topic not yet asked (kept in state/.settle-asked), in the dev
-//                           chat only; the mod then submits /settle
-//     settle resume <tools> <session id>
-//                           run by the mod at each start after a clear: prints resume only when it takes the grant
-//                           `topics start` left for that session id (the dev chat's clear only), waiting up to 2 s
-//                           for it; of handlers asking at once one takes it; the mod then sends "resume". A word
-//                           after the id (a mod loaded before 2026-11-10 passes the chat's name) is ignored
-//     state/settle-resume.log  one line per grant and per ask
 use crate::cmds::devhome::DevHome;
 use crate::devchat::DevChat;
 use crate::error::IoAt;
@@ -30,7 +10,6 @@ use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
 
-/// The topic as /settle hands it over; a mistyped field is refused, never dropped
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settle {
@@ -38,23 +17,22 @@ pub struct Settle {
     #[serde(default)]
     pub done: bool,
     #[serde(default)]
-    pub points: Vec<String>, // paths only: decisions/<name>.md, the topic file, the queued items
+    pub points: Vec<String>,
     #[serde(default)]
-    pub carried: String, // the maintainer's message that opened a new topic, word for word
+    pub carried: String,
     #[serde(default)]
-    pub from: String, // no new message: the waiting topic whose message is carried
+    pub from: String,
     #[serde(default)]
     pub lessons: Vec<Lesson>,
 }
 
-/// One lesson of the topic and what keeps it from happening again
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lesson {
     pub rule: String,
     pub seen: u32,
     pub fix: Fix,
-    pub by: String, // what enforces it: the check's file, or the DECISIONS or memory line
+    pub by: String,
     pub mistake: String,
 }
 
@@ -67,11 +45,11 @@ pub enum Fix {
 }
 
 const FLAG: &str = "state/.settle-clear";
-const ASKED: &str = "state/.settle-asked"; // the settled topics /settle was asked for, one stem a line
-const STALE_SECS: u64 = 300; // a flag older than this (its reply never ended) clears nothing
-const GRANTS: &str = "state/.settle-grant"; // one empty file per session id whose clear may have its resume
-const LOG: &str = "state/settle-resume.log"; // each grant and each ask, so a missed resume is read, not dug
-const GRANT_WAIT_MS: u64 = 2000; // the maintainer (2026-11-10): "Yes, wait up to 2 s"; the hook runs in its own process
+const ASKED: &str = "state/.settle-asked";
+const STALE_SECS: u64 = 300;
+const GRANTS: &str = "state/.settle-grant";
+const LOG: &str = "state/settle-resume.log";
+const GRANT_WAIT_MS: u64 = 2000;
 const GRANT_STEP_MS: u64 = 50;
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
@@ -106,7 +84,6 @@ fn is_path(point: &str, repo: &Path) -> bool {
     }
 }
 
-/// Why the save is refused, one line each; none: it may save
 pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     let mut said = Vec::new();
     if s.topic.is_empty() || s.topic.contains(['/', '\\']) || s.topic.starts_with('.') {
@@ -146,7 +123,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     {
         said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its decisions/<name>.md file and items"));
     }
-    let owner = if s.from.is_empty() { &s.topic } else { &s.from }; // a carried picture belongs to the topic whose message it is
+    let owner = if s.from.is_empty() { &s.topic } else { &s.from };
     if !s.from.is_empty() {
         let file = DevHome::of(repo.join("dev")).join(format!("topics/{}.md", s.from));
         match fs::read_to_string(&file) {
@@ -179,7 +156,6 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     said
 }
 
-/// The N of each "[Image #N]" in the text, once each
 fn image_numbers(text: &str) -> Vec<u32> {
     let mut found = Vec::new();
     for part in text.split("[Image #").skip(1) {
@@ -193,8 +169,6 @@ fn image_numbers(text: &str) -> Vec<u32> {
     found
 }
 
-/// The hand-over the fresh chat reads after /clear: closed, or handed over with its topic still open; the points,
-/// then the carried message
 pub fn handover(s: &Settle) -> String {
     let mut text = if s.done {
         format!("# Closed: {}\n\nRead when needed:\n", s.topic)
@@ -221,13 +195,12 @@ pub fn handover(s: &Settle) -> String {
     text
 }
 
-/// A table cell: a | or a line break would split the row
 fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
 fn save(tools: &Path) -> Result<(), Error> {
-    let tools = &tools.canonicalize().at(tools.display().to_string())?; // the repo is its parent
+    let tools = &tools.canonicalize().at(tools.display().to_string())?;
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let s: Settle = serde_json::from_str(&input)
@@ -268,7 +241,6 @@ fn save(tools: &Path) -> Result<(), Error> {
     write(&DevHome::of(tools).join(FLAG), "")
 }
 
-/// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; else a settled topic, once
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
     let flag = DevHome::of(tools).join(FLAG);
     let age = fs::metadata(&flag)
@@ -281,15 +253,13 @@ fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
     ask(tools, hook)
 }
 
-/// settle for the first settled topic not yet asked, in the dev chat only; the asked list drops topics that are no
-/// longer settled, so a reopened one is asked again
 fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
     let mut settled: Vec<String> = topics::open(tools)
         .into_iter()
         .filter(|t| topics::state_word(&t.state) == "settled")
         .map(|t| t.stem)
         .collect();
-    settled.sort(); // `open` puts a VIP topic first
+    settled.sort();
     let file = DevHome::of(tools).join(ASKED);
     let before = fs::read_to_string(&file).unwrap_or_default();
     let mut asked: Vec<&str> = before
@@ -306,12 +276,11 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
     }
     let text: String = asked.iter().map(|a| format!("{a}\n")).collect();
     if text != before {
-        let _ = fs::write(&file, text); // a list that cannot be written asks again next time, nothing worse
+        let _ = fs::write(&file, text);
     }
     next.map(|_| "settle")
 }
 
-/// The grant's file of a session id; the id's letters, digits and dashes only, as it names a file
 fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
     let name: String = session
         .chars()
@@ -324,7 +293,6 @@ fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
     })
 }
 
-/// One line of the resume log: the time, the session id, what happened; a log that cannot be written stops nothing
 fn log(tools: &Path, session: &str, what: &str) {
     use std::io::Write;
     let line = format!(
@@ -341,7 +309,6 @@ fn log(tools: &Path, session: &str, what: &str) {
     }
 }
 
-/// Left by the start hook (`topics start`) after a clear in the dev chat: that session id may have one resume
 pub fn grant(tools: &Path, session: &str) {
     let file = grant_file(tools, session);
     let made =
@@ -361,11 +328,9 @@ fn take(file: &Path) -> bool {
     fs::File::open(file).is_ok_and(|held| held.lock().is_ok() && fs::remove_file(file).is_ok())
 }
 
-/// Run by the mod at each start after a clear: true when it takes the session's grant, waiting a moment for the hook
-/// to leave it. One of two handlers wins: [take] locks first, as macOS can say two removes of one file worked
 fn resume(tools: &Path, session: &str) -> bool {
     let file = grant_file(tools, session);
-    let asked = std::time::Instant::now(); // by the clock: a busy Mac stretches each step
+    let asked = std::time::Instant::now();
     let took = loop {
         if take(&file) {
             break true;

@@ -1,7 +1,5 @@
-// The ship lock, held for a step.
 use super::World;
 
-/// The ship lock, held: let go when dropped, so every way out lets go (a lock left behind would stop every push)
 pub(crate) struct Held<'a, W: World + ?Sized = dyn World>(pub &'a mut W);
 
 impl<'a, W: World + ?Sized> Held<'a, W> {

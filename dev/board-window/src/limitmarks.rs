@@ -1,5 +1,3 @@
-// What the picked mode's limits look like on the charts (limits.rs holds their numbers): builds plain data from `Usage`
-// and delegates the drawing to `prw_ui::weekchart::WeekChart`.
 use crate::dayscale::DayScale;
 use crate::gatebox::tenth;
 use crate::paths::Paths;
@@ -12,11 +10,9 @@ use serde_json::Value;
 
 pub use prw_ui::weekchart::AxisTag as Tag;
 
-/// Builds limit marks and axis tags from `Usage`
 pub struct LimitMarks;
 
 impl LimitMarks {
-    /// The limits of the mode on a day of the Day view, cut to the day's height `high`
     pub fn day(p: &mut PlotUi<'_>, d: &Value, high: f64, lit: Option<&str>) {
         let floor = num(d, "floor");
         let pause = DayScale::runs(&points(&d["pause"]), floor, high);
@@ -24,7 +20,6 @@ impl LimitMarks {
         prw_ui::weekchart::WeekChart::day_limits(p, &pause, &go_on, lit);
     }
 
-    /// One tag for each limit line the mode has, at now's x
     pub fn tags(u: &Usage) -> Vec<Tag> {
         let Some(now) = WeekChart::series(u, "points").last().map(|p| p[0]) else {
             return vec![];

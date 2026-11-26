@@ -1,8 +1,3 @@
-// What a run of the tests job needs of the Mac. A cargo run that a ticket session's wait for the Mac stops (the maintainer,
-// 2026-10-21: "ticket flow never waits on the dev pipeline; the dev runners yield"): the run's process group gets TERM, then
-// KILL after 10 s. The run has its own process group (to stop it whole), so when the job itself ends the run is ended too: it
-// never goes on alone, outside the watchdog's view. The seconds this Mac slept are slept.rs. Twin of `runYielding` in
-// runner/ts/macworld.mjs, which is gone.
 use super::suite::Ran;
 use crate::ship::macwait::MacWait;
 use crate::ship::process::Process;
@@ -14,20 +9,15 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
-const KILL_AFTER: Duration = Duration::from_secs(10); // what a stopped run has to end before its group is killed
+const KILL_AFTER: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_millis(200);
-const ENDS: [libc::c_int; 3] = [libc::SIGHUP, libc::SIGTERM, libc::SIGINT]; // how the job ends: its tmux session killed, the board's Stop
+const ENDS: [libc::c_int; 3] = [libc::SIGHUP, libc::SIGTERM, libc::SIGINT];
 
-static RUN: AtomicI32 = AtomicI32::new(0); // the process group of the run that goes, 0 when none does
+static RUN: AtomicI32 = AtomicI32::new(0);
 
-/// The run that goes: its group is ended and the job's own end is as before when this is dropped, on every way out (a panic in
-/// `waits` too: the run never goes on alone)
 pub struct Yielding(i32);
 
 impl Yielding {
-    /// `command` (a program and its arguments) in `folder` into `log` (afresh; with `append`, added to it). Every `every`, `waits` is
-    /// asked, and once it lists a session the run is stopped. The run's status and its log's lines, or the sessions that waited. A
-    /// program that did not start is status 127, said in the log
     pub fn run(
         log: &Path,
         folder: &Path,
@@ -81,7 +71,7 @@ impl Yielding {
             match child.try_wait() {
                 Ok(Some(status)) => break status.code().unwrap_or(1),
                 Ok(None) => {}
-                Err(_) => break 1, // it cannot be asked: no wait without end
+                Err(_) => break 1,
             }
             if yielded.is_empty() && asked.elapsed() >= every {
                 asked = Instant::now();
@@ -97,7 +87,7 @@ impl Yielding {
             }
             std::thread::sleep(LOOK.min(every));
         };
-        RUN.store(0, Ordering::SeqCst); // it ended by itself: `Yielding` signals nobody
+        RUN.store(0, Ordering::SeqCst);
         if yielded.is_empty() {
             Ran::Done {
                 status,
@@ -108,10 +98,8 @@ impl Yielding {
         }
     }
 
-    /// The job's end: the run's group first, then the job as it would end
     extern "C" fn dies(how: libc::c_int) {
         let group = RUN.load(Ordering::SeqCst);
-        // SAFETY: kill, signal and raise may be called from a signal handler
         unsafe {
             if group > 0 {
                 libc::kill(-group, libc::SIGTERM);
@@ -123,13 +111,11 @@ impl Yielding {
 
     fn on_end(handler: libc::sighandler_t) {
         for how in ENDS {
-            // SAFETY: a handler set for this process, `dies` or the default
             unsafe { libc::signal(how, handler) };
         }
     }
 
     fn signal(group: i32, how: libc::c_int) {
-        // SAFETY: a signal to the group of the child this call started; it may be gone already
         unsafe { libc::kill(-group, how) };
     }
 

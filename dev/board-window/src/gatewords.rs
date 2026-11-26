@@ -1,7 +1,3 @@
-// What each choice of "Builds may use" does now, in words (the maintainer, 2026-10-30: "the menu says what each choice
-// does now"): a menu row's note for every choice, whatever is picked, and the line under the dropdown for the picked
-// one. As the terminal board's BuildsMay.tsx noteOf and nowLines, less the go-on time (said once, in the callout). A number
-// the usage does not say is said as not read, never as 0.
 use crate::budget::allowed_of;
 use crate::clock::Clock;
 use crate::curve::shape_of;
@@ -16,11 +12,9 @@ use jiff::tz::TimeZone;
 
 const WAIT: &str = "They wait now.";
 
-/// What each choice of "Builds may use" does now, in words
 pub struct GateWords;
 
 impl GateWords {
-    /// The gate's choices' words in the terminal board's (BuildsMay.tsx LABELS)
     pub fn label(mode: Mode) -> &'static str {
         match mode {
             Mode::Auto => "auto",
@@ -35,8 +29,6 @@ impl GateWords {
         }
     }
 
-    /// What every card says while the gate holds the builds, in grey: "Waits for room · 17:35", else when the gate looks
-    /// again, else just "Waits for room" (the runner sleeps in the wait and the file is gone)
     pub fn hold(p: &GatePause) -> (String, Tone) {
         let words = match (p.until.as_str(), p.next_look.as_str()) {
             ("", "") => "Waits for room".to_string(),
@@ -46,17 +38,14 @@ impl GateWords {
         (words, Tone::Plain)
     }
 
-    /// A number and its %, kept together when a line wraps
     fn pct(n: f64) -> String {
         format!("{}\u{a0}%", tenth(n))
     }
 
-    /// The same in whole numbers, for the lines that compare two
     fn whole(n: f64) -> String {
         format!("{:.0}\u{a0}%", n)
     }
 
-    /// "Fri 17:00": where the builds are free from
     fn free_words(u: &Usage) -> String {
         let sh = shape_of(&u.gate);
         format!(
@@ -66,25 +55,20 @@ impl GateWords {
         )
     }
 
-    /// The reset, "Mon 07:00"; "unknown" with no usage line
     fn reset_of(u: &Usage) -> String {
         u.line()
             .map_or("unknown".to_string(), |l| l.reset().replace(' ', "\u{a0}"))
     }
 
-    /// The week's line's slope, "10.4 %"; "unknown" with no week read
     fn rate_of(u: &Usage, tz: &TimeZone) -> String {
         crate::gate::week_rate(u, tz).map_or("unknown".to_string(), Self::pct)
     }
 
-    /// The work days left, by name; none with no pace line read
     fn days_left(u: &Usage, tz: &TimeZone) -> Option<Vec<String>> {
         let l = pace_ms(u, tz)?;
         Some(Clock::workday_names(l.now, l.to, day_end_of(u), tz))
     }
 
-    /// The share kept for the work days left, % of the week: the work day's share for each, at most all of it; none with
-    /// no pace line read. Under a fixed share: that share
     fn kept(mode: Mode, u: &Usage, tz: &TimeZone) -> Option<f64> {
         if mode == Mode::Share {
             return Some(u.gate.keep);
@@ -93,7 +77,6 @@ impl GateWords {
         Some((u.gate.keep_day * days).min(100.0))
     }
 
-    /// ": pause at 47.2 %" where the pause line is now, nothing when nothing pauses (the week's last 12 h, no calendar)
     pub fn paused(u: &Usage, tz: &TimeZone) -> String {
         match (PauseLine::at(u, 0.0, tz), calendar_of(u, tz)) {
             (Some(_), Some(cal)) => {
@@ -103,7 +86,6 @@ impl GateWords {
         }
     }
 
-    /// The choice's effect now, a menu row's note ("8 % a work day: stop at 84 % now"), from the live week whatever is picked
     pub fn note(mode: Mode, u: &Usage, tz: &TimeZone) -> String {
         let stop = |kept: Option<f64>| {
             kept.map_or(String::new(), |k| {
@@ -159,7 +141,6 @@ impl GateWords {
         }
     }
 
-    /// How far the builds are from their line: "24 % over it" in red, "1 % under it" in green
     fn side(own: f64, allowed: f64) -> (String, Tone) {
         let n = (own.round() - allowed.round()).abs();
         let (word, tone) = if own > allowed {
@@ -175,7 +156,6 @@ impl GateWords {
         (format!("{how} {word} it."), tone)
     }
 
-    /// The line under the dropdown for the picked choice, as sentences each with its tone; the lines that wait say so in red
     pub fn now_line(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
         let plain = |words: String| (words, Tone::Plain);
         let wait = |over: bool| over.then(|| (WAIT.to_string(), Tone::Bad));
@@ -246,7 +226,6 @@ impl GateWords {
         line
     }
 
-    /// Budget's and rate's: "Builds used 37 %; their share by now is 13 %," and how far over or under it; a rate's says "line"
     fn own_line_words(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
         let plain = |words: String| (words, Tone::Plain);
         let Some(own) = builds_of(u) else {
@@ -270,7 +249,6 @@ impl GateWords {
         }
     }
 
-    /// The rate "from now": "8 % a day from now, 31 % by Mon 07:00" (the line's height at the reset, once the gate made its piece)
     pub fn from_now_note(u: &Usage, tz: &TimeZone) -> String {
         let rate = format!("{} a day from now", Self::pct(u.gate.rate));
         match crate::gate::own_line(u, tz) {
@@ -283,8 +261,6 @@ impl GateWords {
         }
     }
 
-    /// The room the line's last piece spreads to the reset, % of the week: its slope over the time from its start (the
-    /// chart's line, from the same pieces); none with no piece or pace line read
     fn piece_room(u: &Usage, tz: &TimeZone) -> Option<f64> {
         let piece = u.pieces.last()?;
         let from = Clock::iso(&piece.at, tz)?;
@@ -292,7 +268,6 @@ impl GateWords {
         Some((piece.per_day * left_days).max(0.0))
     }
 
-    /// Auto (daily)'s sentence, the maintainer's own words
     fn daily(u: &Usage, tz: &TimeZone) -> String {
         let Some(day) = u.auto_day else {
             return "It has not learned your work day yet.".into();
@@ -301,7 +276,7 @@ impl GateWords {
         let (Some(keep), Some(used)) = (u.keep, used_of(u)) else {
             return "The work days left and the week used are not read.".into();
         };
-        let room = Self::piece_room(u, tz).unwrap_or_else(|| (100.0 - used - keep).max(0.0)); // the line's own room, else what is left now
+        let room = Self::piece_room(u, tz).unwrap_or_else(|| (100.0 - used - keep).max(0.0));
         format!(
             "You use about {day:.1}\u{a0}% a work day and {weekend:.1}\u{a0}% a weekend day, and {keep:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until {}, \
              evenly.",

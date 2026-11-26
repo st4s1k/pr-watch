@@ -1,6 +1,3 @@
-// `prw-dev app`: installs PR Watch (Devboard).app in /Applications and writes state/Devboard.dmg.
-// `prw-dev open`: installs the app when it is missing or its link is dead, then opens it.
-// The app's program is a link to this clone's release build, so it always runs the latest build and knows its clone.
 use crate::cmds::devhome::DevHome;
 use crate::program::Program;
 use crate::Error;
@@ -28,7 +25,6 @@ const TYPES: &[(IconType, u32)] = &[
     (IconType::RGBA32_512x512_2x, 1024),
 ];
 
-/// The PR Watch (Devboard) app: made, staged for the DMG, installed and opened
 pub struct Bundle;
 
 impl Bundle {
@@ -71,7 +67,6 @@ impl Bundle {
         Ok(out)
     }
 
-    /// Removes `<dir>/Devboard.app` in each folder when its Info.plist holds `ID`
     pub fn remove_old(dirs: &[&Path]) {
         for dir in dirs {
             let old = dir.join("Devboard.app");
@@ -81,7 +76,6 @@ impl Bundle {
         }
     }
 
-    /// Writes `<apps>/<NAME>.app`; replaces one only when it is the devboard's own
     pub fn make(tools: &Path, apps: &Path) -> Result<PathBuf, Error> {
         let app = apps.join(format!("{NAME}.app"));
         if app.exists() {
@@ -105,7 +99,6 @@ impl Bundle {
         Ok(app)
     }
 
-    /// Stages `<NAME>.app` and an `Applications` link in `dir` for the DMG
     pub fn stage(tools: &Path, dir: &Path) -> Result<PathBuf, Error> {
         fs::create_dir_all(dir)?;
         let app = Self::make(tools, dir)?;
@@ -117,7 +110,6 @@ impl Bundle {
         Ok(app)
     }
 
-    /// Makes the app in `apps` when its program is missing or a dead link, then calls `launch`
     pub fn open_app(
         tools: &Path,
         apps: &Path,
@@ -170,7 +162,6 @@ impl Bundle {
         Ok((app, dmg))
     }
 
-    /// Installs the app when it is missing, then opens it; says what it did
     pub fn open(tools: &Path) -> Result<String, Error> {
         let apps = Path::new("/Applications");
         let made = Self::open_app(tools, apps, |app| {

@@ -1,7 +1,3 @@
-// The world of a replay (rebase.rs), read and written for real (it was the replay's entries of runner/ts/shipworld.mjs, with
-// runner/rebase-resolve.sh): git in the clone, in the folder the item is replayed in and in the fix folder, with the merge
-// drivers; the docs pictures a driver cannot settle; the short session, which the caller gives (world.rs's `replay_in` starts a
-// real one in the clone, a test a made-up one).
 use super::rebase::RebaseWorld;
 use super::world::Real;
 use super::{ShipWorld, World};
@@ -11,18 +7,15 @@ use crate::queue::Queue;
 use crate::session::End;
 use std::path::{Path, PathBuf};
 
-const ROUNDS: usize = 5; // the stops of one rebase the pictures step settles, at most
-const CLASHES: [&str; 7] = ["UU", "AA", "DU", "UD", "AU", "UA", "DD"]; // git status's codes of a file in conflict
+const ROUNDS: usize = 5;
+const CLASHES: [&str; 7] = ["UU", "AA", "DU", "UD", "AU", "UA", "DD"];
 
-/// A replay's world: the shipping's, and the session a clash gets (its task and label)
 pub struct Clash<'a> {
     pub w: &'a mut Real,
     pub session: &'a mut dyn FnMut(&str, &str) -> End,
 }
 
 impl Clash<'_> {
-    /// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
-    /// (runner/changelog.attributes; the drivers are the program's own parts, cmds/mergedrivers.rs)
     pub fn drivers(tools: &Path) -> Vec<String> {
         let (t, run) = (tools.display(), Program::run_line(tools));
         let pairs = [
@@ -37,7 +30,6 @@ impl Clash<'_> {
             .collect()
     }
 
-    /// A rebase stopped in `dir`
     fn going(q: &Queue, dir: &Path) -> bool {
         ["rebase-merge", "rebase-apply"].iter().any(|name| {
             let path = q
@@ -50,11 +42,6 @@ impl Clash<'_> {
         })
     }
 
-    /// A stopped rebase in `dir` finished when every conflict is a docs picture (docs/**/*.png; it was runner/rebase-resolve.sh).
-    /// Releases retake those pictures, so a picture both sides changed keeps main's (the merge driver keepmain does that); here the
-    /// cases a driver cannot: deleted by the item and changed by main: deleted; deleted by main and changed by the item: the item's.
-    /// False: no rebase stopped here (the step before failed some other way), or any other conflict; the rebase is left as it is
-    /// (the caller gives it up)
     fn pictures(q: &Queue, dir: &Path) -> bool {
         let git = |args: &[&str]| q.branch.run(dir, args, "").ok();
         let go_on = || git(&["-c", "core.editor=true", "rebase", "--continue"]);
@@ -85,14 +72,14 @@ impl Clash<'_> {
             }
             for (code, path) in clashes {
                 match code {
-                    "UD" | "DD" => git(&["rm", "-q", "--", path]), // the item deleted it: deleted
+                    "UD" | "DD" => git(&["rm", "-q", "--", path]),
                     "DU" => {
                         git(&["checkout", "-q", "--theirs", "--", path])
                             && git(&["add", "--", path])
-                    } // main deleted it: the item's
+                    }
                     _ => {
                         git(&["checkout", "-q", "--ours", "--", path]) && git(&["add", "--", path])
-                    } // both changed: main's
+                    }
                 };
             }
             go_on();

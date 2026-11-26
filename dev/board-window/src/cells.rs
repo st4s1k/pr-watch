@@ -1,8 +1,3 @@
-// How a table's cells show their words: a row's place, its title (the pause mark before it, a grey note after it, an
-// error's triage line under it), a pill, what explains it, when, a sha; faded from the row where builds pause. An open row (a
-// click opened it in place) has its title whole and wrapped in its own Title cell, the other cells on its first line; the
-// line under the title and what the read has about it go under that, across the table from the Title column's left edge
-// (tables.rs draws them in the last cell).
 use crate::icons::Icon;
 use crate::parts::{cut, pill};
 use crate::reader::parts::PartMark;
@@ -19,11 +14,9 @@ use eframe::egui::{
 };
 use egui_commonmark::CommonMarkViewer;
 
-/// A table row is as high as a control, so a row's button fills it and its words sit in the middle
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
-pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH; // a row with a line under its title: two lines of text and a point of air
+pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH;
 
-/// The cells of one row, faded when the row is past where builds pause
 pub struct Cells<'a> {
     row: &'a Row,
     faded: bool,
@@ -34,8 +27,6 @@ impl<'a> Cells<'a> {
         Self { row, faded }
     }
 
-    /// A pill's tone by its words: a large size, a warning or a parked item amber; an error or a fix that came back red;
-    /// clean and fixed green
     fn pill_tone(words: &str) -> Tone {
         match words {
             "L" | "XL" | "warning" | "parked" => Tone::Warn,
@@ -54,7 +45,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// The pause mark before a title, then the release mark (the teal tag) on the first row the next release leaves out
     fn marks(&self, ui: &mut Ui) {
         let r = self.row;
         if r.pause != PauseMark::None {
@@ -78,7 +68,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// A cell's words cut to the cell; when they are cut, their full text is the one hover text there (not the row's tip too)
     fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) {
         let (res, was_cut) = cut(ui, words, font, colour);
         if was_cut {
@@ -86,7 +75,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// A row's grey note after its title (the maintainer, 2026-11-02: "after <item>" by the title)
     fn note(&self, ui: &mut Ui) {
         let r = self.row;
         let ink = if r.warn { Tone::Warn.colour() } else { TEXT3 };
@@ -100,11 +88,10 @@ impl<'a> Cells<'a> {
             .on_hover_cursor(CursorIcon::PointingHand)
             .clicked()
         {
-            jump_to(ui.ctx(), &r.after); // "after <item>" is a link to the row it names (tables.rs scrolls to it)
+            jump_to(ui.ctx(), &r.after);
         }
     }
 
-    /// A title's colour: plain text; a part still to come is quieter
     fn title_ink(&self) -> Color32 {
         match self.row.mark {
             Some(PartMark::ToCome) => TEXT2,
@@ -112,9 +99,8 @@ impl<'a> Cells<'a> {
         }
     }
 
-    const SPINNER: f32 = 13.0; // the turning arc, centred in the mark's box
+    const SPINNER: f32 = 13.0;
 
-    /// The colour of a part's number and its When words: the part in hand reads in the accent, the rest in the faint grey
     fn time_ink(&self) -> Color32 {
         match self.row.mark {
             Some(PartMark::Hand) => ACCENT,
@@ -122,8 +108,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// A part's mark in a box of its own, a gap, then its number right-aligned: a green check when built, a turning arc when
-    /// in hand, a grey dashed circle to come
     fn part_mark(&self, ui: &mut Ui, number: &str) {
         let faded = self.faded;
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
@@ -147,7 +131,6 @@ impl<'a> Cells<'a> {
         });
     }
 
-    /// The title cut to the room less the note's, then the note
     fn titled(&self, ui: &mut Ui, words: &str) {
         let r = self.row;
         let ink = Self::fade(self.title_ink(), self.faded);
@@ -164,8 +147,6 @@ impl<'a> Cells<'a> {
         self.note(ui);
     }
 
-    /// An open row's Title cell: its marks, its whole title wrapped, its grey note after it, centred in a closed row's height
-    /// at the first line. Gives the height it takes (the row grows to it)
     pub fn open_title(&self, ui: &mut Ui, words: &str) -> f32 {
         let line = ui.ctx().fonts_mut(|f| f.row_height(&regular(BODY)));
         let pad = ((ROW_HIGH - line) / 2.0).max(0.0);
@@ -187,7 +168,6 @@ impl<'a> Cells<'a> {
         ui.min_rect().height()
     }
 
-    /// Draws one cell
     pub fn show(&self, ui: &mut Ui, kind: Cell, words: &str) {
         let (r, faded) = (self.row, self.faded);
         match kind {
@@ -215,7 +195,6 @@ impl<'a> Cells<'a> {
                 if r.under.is_empty() {
                     return self.titled(ui, words);
                 }
-                // the title over its line, the two centred in the row as one block
                 let (top, low) = (regular(BODY), regular(SMALL));
                 let high = ui
                     .ctx()
@@ -268,7 +247,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// An open row's cells, on its first line (`high`, the height a closed row has) as a closed row has them
     pub fn first_line(ui: &mut Ui, high: f32, add: impl FnOnce(&mut Ui)) {
         let line = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), high));
         ui.scope_builder(
@@ -279,7 +257,6 @@ impl<'a> Cells<'a> {
         );
     }
 
-    /// The item's lines stay lines ("Why:", "Expected:", each on its own), as Markdown would join them; code stays as it is
     fn line_breaks(md: &str) -> String {
         let mut code = false;
         let mut out = String::with_capacity(md.len());
@@ -295,9 +272,6 @@ impl<'a> Cells<'a> {
         out
     }
 
-    /// An open row's text, in `area` (under the title, from the Title column's left edge to the table's right edge): the line
-    /// under the title, what the read has, the link, the Parts list, then the item's Markdown. Gives the height it takes: egui_extras wants a
-    /// row's height before it is drawn, so the table keeps it for the next frame
     pub fn open_text(&self, ui: &mut Ui, area: Rect, b: &mut Board) -> f32 {
         let (r, faded) = (self.row, self.faded);
         let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
@@ -306,7 +280,6 @@ impl<'a> Cells<'a> {
                 .max_rect(area)
                 .layout(Layout::top_down(Align::Min)),
             |ui| {
-                // wider than the cell, so far as the table goes, and no higher than the row
                 ui.set_clip_rect(Rect::from_x_y_ranges(
                     area.x_range(),
                     ui.clip_rect().y_range(),
@@ -332,7 +305,7 @@ impl<'a> Cells<'a> {
                     crate::partslist::in_row(ui, b, p);
                 }
                 if !r.md.is_empty() {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap); // the table's cell truncates
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                     CommonMarkViewer::new().show(ui, &mut b.marks, &Self::line_breaks(&r.md));
                 }
                 ui.add_space(pad);

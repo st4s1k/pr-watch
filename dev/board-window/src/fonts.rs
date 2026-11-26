@@ -1,7 +1,3 @@
-// The window's type: the system's own UI font, as native apps use it (San Francisco on macOS, Segoe UI on Windows,
-// the desktop's on Linux), found through fontique as egui's own system font provider does, so nothing names a
-// system's path. It is a variable font: one file gives the body (weight 400), the titles (600) and the big numbers
-// (600 at a display size). The monospace for hashes is the system's too. Without them egui's own fonts stand in.
 use eframe::egui::{
     epaint::text::VariationCoords, Context, FontData, FontDefinitions, FontFamily, FontTweak,
 };
@@ -11,12 +7,9 @@ use fontique::{
 };
 use std::sync::Arc;
 
-/// The semibold family, for titles and figures
 pub use prw_ui::theme::SEMIBOLD;
-/// The semibold family drawn at a display size, for big numbers
 pub const DISPLAY: &str = "display";
 
-/// The monospace faces to try, in order, by system
 const MONO: [&str; 6] = [
     "SF Mono",
     "Menlo",
@@ -26,7 +19,6 @@ const MONO: [&str; 6] = [
     "Liberation Mono",
 ];
 
-/// A font file found on the system: its bytes, shared, and its index in a collection
 type Found = (eframe::egui::epaint::text::Blob, u32);
 
 fn find(
@@ -55,11 +47,9 @@ fn face((blob, index): &Found, weight: f32, optical: f32) -> Arc<FontData> {
     }))
 }
 
-/// The window's fonts
 pub struct Fonts;
 
 impl Fonts {
-    /// Puts the system's fonts first in every family, egui's own after them for what they lack
     pub fn install(ctx: &Context) {
         let mut defs = FontDefinitions::default();
         let mut c = Collection::new(CollectionOptions {

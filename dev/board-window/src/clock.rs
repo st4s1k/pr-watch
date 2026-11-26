@@ -1,12 +1,7 @@
-// Times as the chart's model reads them (it was devboard/hooks/reader/clock.ts iso, gatemode.ts dayStart and workdaysLeft):
-// ms since 1970, and the days of this Mac's time zone. A local time in the hour the clock skips or repeats is
-// the earlier one of a repeat and the later one of a skip, as JavaScript's Date takes it (clock.ts local()'s "later if
-// already past" is not ported).
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan, Zoned};
 
-/// Times and days of this Mac's time zone, as the chart's model reads them
 pub struct Clock;
 
 impl Clock {
@@ -14,18 +9,14 @@ impl Clock {
         Some(Timestamp::from_millisecond(ms).ok()?.to_zoned(tz.clone()))
     }
 
-    /// The day of `ms` in `tz`
     pub fn date_of(ms: i64, tz: &TimeZone) -> Option<Date> {
         Some(Self::zoned(ms, tz)?.date())
     }
 
-    /// 0 for Sunday to 6 for Saturday, as JavaScript's getDay()
     pub fn weekday(ms: i64, tz: &TimeZone) -> Option<i8> {
         Some(Self::date_of(ms, tz)?.weekday().to_sunday_zero_offset())
     }
 
-    /// `secs` seconds after the midnight of `days` days from `date`, in ms (the seconds may run past the day, as JavaScript's
-    /// `new Date(y, m, d + days, 0, 0, secs)`)
     pub fn at(date: Date, days: i64, secs: i64, tz: &TimeZone) -> Option<i64> {
         let dt = date.checked_add(days.days()).ok()?.at(0, 0, 0, 0);
         let zoned = dt
@@ -36,15 +27,13 @@ impl Clock {
         Some(zoned.timestamp().as_millisecond())
     }
 
-    /// The digits of `s` when it is exactly `len` of them
     fn digits(s: &str, len: usize) -> Option<i64> {
         (s.len() == len && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok())?
     }
 
-    /// `s` without its zone ("Z", "+02:00", "-0500") and the zone's seconds east of UTC; none: no zone
     fn zone(s: &str) -> (&str, Option<i64>) {
         if !s.is_ascii() {
-            return (s, None); // not a time: Self::iso() turns it down
+            return (s, None);
         }
         if let Some(body) = s.strip_suffix('Z') {
             return (body, Some(0));
@@ -74,7 +63,6 @@ impl Clock {
         (s, None)
     }
 
-    /// An ISO time ("2026-10-07T14:41", with seconds, a zone or Z) in ms; one with no zone is `tz`'s; none when it is none
     pub fn iso(text: &str, tz: &TimeZone) -> Option<i64> {
         let (body, off) = Self::zone(text.trim());
         if body.len() < 10 || !body.is_ascii() {
@@ -110,7 +98,7 @@ impl Clock {
                 }
             }
         } else if off.is_some() {
-            return None; // a date and a zone only: JavaScript's Date takes it for no time
+            return None;
         }
         let dt = DateTime::new(y as i16, mo as i8, d as i8, h as i8, mi as i8, s as i8, 0).ok()?;
         let local = match off {
@@ -121,7 +109,6 @@ impl Clock {
         Some(at - off.unwrap_or(0) * 1000)
     }
 
-    /// The latest moment up to `now` at the reset's hour and minute: where a rate's day starts
     pub fn day_start(now: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
         let r = Self::zoned(reset, tz)?;
         let secs = i64::from(r.hour()) * 3600 + i64::from(r.minute()) * 60;
@@ -134,8 +121,6 @@ impl Clock {
         }
     }
 
-    /// The days from now to the reset, work days (Mon to Fri) or weekend days (Sat, Sun): today only while it is before the end
-    /// of the work day, `end` hours (to the whole second)
     fn days(now: i64, reset: i64, end: f64, tz: &TimeZone, work: bool) -> Option<Vec<Date>> {
         let n = Self::zoned(now, tz)?;
         let secs = i64::from(n.hour()) * 3600 + i64::from(n.minute()) * 60 + i64::from(n.second());
@@ -154,18 +139,14 @@ impl Clock {
         Some(days)
     }
 
-    /// How many work days are left
     pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
         Some(Self::days(now, reset, end, tz, true)?.len() as i64)
     }
 
-    /// How many weekend days (Sat, Sun) are left
     pub fn weekend_days_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
         Some(Self::days(now, reset, end, tz, false)?.len() as i64)
     }
 
-    /// The share kept for your own work, %: `day` a work day left, `weekend` a weekend day left (none: none kept for them), at
-    /// most `most` (100, or 100 less the builds' floor). The one owner of the kept share
     pub fn kept_left(
         now: i64,
         reset: i64,
@@ -180,7 +161,6 @@ impl Clock {
         Some((work + rest).min(most))
     }
 
-    /// Their names, "Thu"
     pub fn workday_names(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Vec<String> {
         let days = Self::days(now, reset, end, tz, true).unwrap_or_default();
         days.iter().map(|d| d.strftime("%a").to_string()).collect()

@@ -1,13 +1,3 @@
-// The shipping's world, read and written for real (it was the park, release and push parts of runner/ts/shipworld.mjs, with
-// macworld.mjs's `macWaits` and prw.ts's `readOf`; and the ship's own checks and fix session, the ship's entries of it and of
-// parsefile.mjs): git in the clone, the ship lock state/.ship.lock, the queue folder, bin/release.sh in the work folder
-// `release`, a replay over main in the work folder `ship` or onto a fixed item in a build folder (rebase.rs, its world clash.rs;
-// a clash's short session runs in this process), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the
-// sessions that wait (`prw mac-waits --json`, never its files or code). The ship's checks: a commit's files from git, bash -n on
-// a temp file, the fix folder, cargo there under the one cargo lock (~/.cargo/prw-test.lock, the tests job's too:
-// testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The fix session is a
-// process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's (testsjob/bugs.rs),
-// queued in this process.
 use super::cargo::{Cargo, Checks, Run};
 use super::clash::Clash;
 use super::docs::Docs;
@@ -67,16 +57,13 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 pub(crate) const LOCK: &str = ".ship.lock";
-pub(crate) const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
-const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
-const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
+pub(crate) const KIND: &str = ".release-kind";
+const ASK_LIMIT: Duration = Duration::from_secs(10);
+const LOOK: Duration = Duration::from_secs(30);
 const ROOM_LOOK: u64 = 60;
-const DOCS_POLL_SECONDS: u64 = 30; // between two looks at the docs sweep's tmux session
-const DOCS_POLLS: u32 = 240; // so 2 hours at most
+const DOCS_POLL_SECONDS: u64 = 30;
+const DOCS_POLLS: u32 = 240;
 
-/// The real world of one tools folder: its queue (and the git it runs in the clone), the runner that ships and the work folders
-/// (a release is cut in `release` there). `loud`: each queue.log line is printed too; `said`: the lines said so far;
-/// `answer`: the file a ship's fix session writes its answer file's path to ("": none)
 pub struct Real {
     pub q: Queue,
     pub lane: Lane,
@@ -90,9 +77,7 @@ pub struct Real {
 }
 
 impl Real {
-    /// The world of this queue and runner, each line printed
     pub fn on(q: Queue, lane: Lane) -> Real {
-        // the work folders: PR_WATCH_WORK, else pr-watch-work beside the clone; setup's link to pr-watch-work.noindex: the real folder
         let named = std::env::var_os("PR_WATCH_WORK")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from);
@@ -118,7 +103,6 @@ impl Real {
         }
     }
 
-    /// The process that runs a mockup session in the clone to draw a missing picture again
     pub(crate) fn mockup_part(&self, id: &str, brief: &str) -> Command {
         let end =
             crate::queue::pictures::Waits::end_file(&DevHome::of(&self.q.tools).join("state"), id);
@@ -127,12 +111,11 @@ impl Real {
         self.own_part(&["session", "mockup", &repo, &end_path, brief])
     }
 
-    /// Starts a mockup session in the clone to draw a missing picture again, without waiting for it to finish
     pub fn draw_again(&self, id: &str, brief: &str) -> bool {
         let _ = fs::remove_file(crate::queue::pictures::Waits::end_file(
             &DevHome::of(&self.q.tools).join("state"),
             id,
-        )); // an old end is no answer to this one
+        ));
         let mut part = self.mockup_part(id, brief);
         part.stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -141,8 +124,6 @@ impl Real {
             .is_ok()
     }
 
-    /// The world of this tools folder: the runner is LANE's (BUILDER its second builder, WHO another name in a lock); `folder`:
-    /// the queue folder a park looks in, "" for the lane's own
     pub fn at(tools: &Path, folder: &str) -> Real {
         let env = |name: &str| std::env::var(name).unwrap_or_default();
         Real::on(
@@ -151,7 +132,6 @@ impl Real {
         )
     }
 
-    /// `text` with the folders of this clone in it: a session's task, a ship's fix prompt
     pub fn filled(&self, text: &str) -> String {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Texts::fill(
@@ -163,7 +143,6 @@ impl Real {
         )
     }
 
-    /// A message to the dev chat (session/tell.rs), the run in the tools' state folder: why it was not sent, none when it was
     pub fn tell_dev(&self, text: &str) -> Option<String> {
         Tell::send(
             DEV_CHAT,
@@ -178,17 +157,14 @@ impl Real {
         DevHome::of(&self.q.tools).join("state").join(name)
     }
 
-    /// git in the clone
     pub(crate) fn git(&self, args: &[&str]) -> Ran {
         self.q.branch.run(&self.q.branch.repo, args, "")
     }
 
-    /// What that git printed, trimmed
     pub(super) fn out(&self, args: &[&str]) -> String {
         self.git(args).stdout.trim().to_string()
     }
 
-    /// That git in the clone, said as `Branch::quiet` says it
     pub(super) fn quiet(&self, args: &[&str]) -> bool {
         self.q.branch.quiet(&self.q.branch.repo, args, self.loud)
     }
@@ -238,7 +214,6 @@ impl Real {
         )
     }
 
-    /// A queued item's whole text, as node reads it; none when its pair cannot be read
     pub(crate) fn words(&self, folder: &str, name: &str) -> Option<String> {
         let item = self
             .q
@@ -248,8 +223,6 @@ impl Real {
         Some(text_of(&item, &self.q.pairs.md(&item)))
     }
 
-    /// One part of this program (`prw-dev run <words>`), a process of its own in this tools folder. A session it starts is no
-    /// runner: the `QUEUE_BY` this command set for its own queue moves does not reach it
     pub(crate) fn own_part(&self, words: &[&str]) -> Command {
         let mut part = Program::part(&self.q.tools);
         part.args(words);
@@ -265,7 +238,6 @@ impl Real {
             .join(format!("release-{version}.log"))
     }
 
-    /// That queue's lane file, where the list of items a release waits for is kept
     fn freeze_file(&self, folder: &str) -> PathBuf {
         let state = DevHome::of(&self.q.tools).join("state");
         state.join(LaneMark::file_name(&state, folder))
@@ -275,7 +247,6 @@ impl Real {
         self.state(&format!("shipping-{folder}.json"))
     }
 
-    /// The work folder `ship` there and clean: made at its first use, a rebase left there given up, its changes dropped
     fn ship_tree(&self) -> PathBuf {
         let ship = self.work.join("ship");
         if !ship.is_dir() {
@@ -293,9 +264,6 @@ impl Real {
         ship
     }
 
-    /// `sha`'s commits after `from` ("": those not on `onto`) replayed onto `onto` in `dir`, checked out there (rebase.rs's
-    /// `replay`): git's rebase with the merge drivers, the docs pictures settled; any other clash gets one short session in the
-    /// fix folder, which `session` runs (its task and label). The new sha, "" when it could not
     pub fn replay_with(
         &mut self,
         dir: &Path,
@@ -307,8 +275,6 @@ impl Real {
         Rebase::replay(&mut Clash { w: self, session }, dir, sha, onto, from)
     }
 
-    /// What a clash's session is told of its caller. `held`: this process holds the ship lock, so the session does not wait for
-    /// it and no runner's own Pause holds it
     fn clash_flags(&self, held: bool) -> Flags {
         Flags {
             held: held.then(|| self.state(LOCK).display().to_string()),
@@ -316,7 +282,6 @@ impl Real {
         }
     }
 
-    /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
     pub(crate) fn replay_in(
         &mut self,
         dir: &Path,
@@ -345,7 +310,6 @@ impl Real {
         }
     }
 
-    /// A queue.log line with the lane's tag, printed too when `loud`
     pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
         files::say(tools, &format!("{tag}{line}"));
         if loud {
@@ -353,7 +317,6 @@ impl Real {
         }
     }
 
-    /// One queuedir verb on that queue: why it was refused or not pushed
     fn queuedir(&self, words: &[&str]) -> Result<String, Error> {
         queuedir::run_on(
             &self.q,
@@ -368,7 +331,6 @@ impl Real {
         self.work.join(&self.lane.fix)
     }
 
-    /// `dir` a clean worktree of the clone at `sha`; what was left changed there dropped (the runner's own folder)
     fn tree_at(&self, dir: &Path, sha: &str) -> bool {
         if dir.is_dir() {
             return self
@@ -393,7 +355,6 @@ impl Real {
         .ok()
     }
 
-    /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item for each
     fn flaky(&mut self, sha: &str, tests: &[String]) {
         let lines: Vec<String> = tests
             .iter()
@@ -407,7 +368,6 @@ impl Real {
         Failed::queue_flakes(&mut Bugs(self), sha, &lines);
     }
 
-    /// The lane and needs of the item `id` that is not done, from the queue branch's file list `paths`; none for a done or unknown one
     fn not_done_item(&self, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
         let file = format!("{id}.json");
         let rel = paths.lines().find(|p| {
@@ -431,7 +391,7 @@ impl Real {
 
 impl World for Real {
     fn hold(&mut self, what: &str, next: &str) {
-        self.take_lock(&self.state(LOCK), what, next, None); // its holder: this process, so one that died lets go
+        self.take_lock(&self.state(LOCK), what, next, None);
         self.locked = Some((what.to_string(), next.to_string()));
     }
 
@@ -483,7 +443,7 @@ impl World for Real {
             format!("{note}; the maintainer decides")
         } else {
             note
-        }; // a red suite waits on it
+        };
         match queuedir::run_on(&self.q, &["park".to_string(), folder, name, note]) {
             Ok(_) => Some((title, slug)),
             Err(refused) => {
@@ -506,7 +466,7 @@ impl World for Real {
                 sha.to_string(),
             ],
         ) {
-            self.say(&format!("  the last shipped sha was not kept: {why}")); // the next item would move onto an older main
+            self.say(&format!("  the last shipped sha was not kept: {why}"));
         }
     }
 
@@ -547,7 +507,6 @@ impl World for Real {
         };
     }
 
-    /// release.sh's tests: only that its head is `sha` (RELEASE_TESTS); the tests job tests each release. No time limit
     fn cut(&mut self, version: &str, sha: &str) -> bool {
         let lock = self.state(LOCK);
         if fs::read_to_string(lock.join("pid"))
@@ -559,12 +518,12 @@ impl World for Real {
                     "{}\n",
                     LockWorld::note_of(&self.lane.who, &format!("release {version}"))
                 ),
-            ); // its step now
+            );
         }
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
         if !rel.is_dir() {
-            self.git(&["worktree", "add", "-q", "--detach", &folder, sha]); // made at its first use (a new Mac's)
+            self.git(&["worktree", "add", "-q", "--detach", &folder, sha]);
         }
         if self
             .q
@@ -624,7 +583,6 @@ impl World for Real {
         self.git(&["merge-base", "--is-ancestor", a, b]).ok()
     }
 
-    /// Over main in the work folder `ship`, under the ship lock
     fn replay(&mut self, sha: &str) -> Replayed {
         let ship = self.ship_tree();
         self.replay_in(&ship, sha, MAIN, "", true)
@@ -660,7 +618,6 @@ impl World for Real {
             .collect()
     }
 
-    /// In the work folder `ship`, never the test folder
     fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
         let log = DevHome::of(&self.q.tools)
             .join("sessions")
@@ -717,7 +674,6 @@ impl World for Real {
         }
     }
 
-    /// The item files in that folder on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
     fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
         let _ = files::with_lock(&self.state("queue-folder.lock.d"), || {
             self.q.branch.git(&["fetch", "-q", "origin", BRANCH])
@@ -784,7 +740,6 @@ impl World for Real {
     fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
         for id in ids {
             let _ = Vip(&self.q).on(&[folder.into(), id.clone()], who, &Queue::iso_now());
-            // not marked: the item builds in its turn
         }
     }
 
@@ -855,8 +810,6 @@ impl World for Real {
             .then(|| "its Pause is on".into())
     }
 
-    /// The sweep runs in its own tmux session (the board and Run now see it), the cut waits for it to end: the ids of the app docs
-    /// items it queued, when the record queued an app page. A sweep already running (a Run now) is waited for, not started twice
     fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error> {
         let tmux = RealTmux;
         let began = self.seconds();
@@ -885,14 +838,11 @@ impl World for Real {
         }
         let ids = Docs::app_ids(&record, self.queued_now("app").unwrap_or_default())?;
         if !ids.is_empty() {
-            let _ = fs::write(self.state(".docswait"), ""); // the 3 hours count from now
+            let _ = fs::write(self.state(".docswait"), "");
         }
         Ok(ids)
     }
 
-    /// The shipped item leaves the queue with its commit, or takes its part text and stays (it leaves too when that text says
-    /// every part is built); no part text and two or more
-    /// parts left: it stays as it is
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else {
@@ -901,7 +851,7 @@ impl World for Real {
             } else {
                 format!("{} queued items have that title", names.len())
             };
-            self.say(&format!("  could not mark {title} done: {why}")); // a try again cannot help: said, settled
+            self.say(&format!("  could not mark {title} done: {why}"));
             return String::new();
         };
         let words = self.words(folder, name).unwrap_or_default();
@@ -919,11 +869,11 @@ impl World for Real {
             files.remove(n);
             if Parts::more(&text) {
                 return String::new();
-            } // the new text says every part is built: the item is done with this commit
+            }
         } else if Parts::not_last(&words) {
             self.say(&format!(
                 "  '{title}' has parts left and its build wrote no part text: it stays queued"
-            )); // not the last part
+            ));
             return String::new();
         }
         match self.queuedir(&["done", folder, name, &short(sha)]) {
@@ -975,10 +925,8 @@ impl ShipWorld for Real {
             .to_string()
     }
 
-    /// A replay's clash is settled here too (clash.rs)
     fn fix_tree(&mut self, sha: &str) -> bool {
         let fix = self.fix();
-        // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
         if let Some((branch, _)) = self
             .q
             .branch
@@ -989,11 +937,8 @@ impl ShipWorld for Real {
             ));
         }
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok()
-        // no file a session left
     }
 
-    /// fmt, clippy and the tests run under a cargo slot. After them its test binaries and what they started are ended,
-    /// what the killed ones left in the temp folder goes, and the build files this run did not use
     fn cargo(&mut self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&Cargo::home())[0].clone();
@@ -1078,8 +1023,6 @@ impl ShipWorld for Real {
             .map(|_| slug_of(title))
     }
 
-    /// The bugs queued at the last release that are still queued (freeze.rs); 0 for a VIP item's ship (VIP=1) and when the look
-    /// failed (offline, no queue folder here). Only the feature runner's ship asks (shipping.rs)
     fn bugs_queued(&mut self) -> usize {
         if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
             return 0;
@@ -1092,14 +1035,11 @@ impl ShipWorld for Real {
         let mut count = 0;
         for id in left {
             let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();
-            count += usize::from(!Freeze::needs_app_item(&needs, &mut look)); // a bug that waits for an app item does not hold the runner
+            count += usize::from(!Freeze::needs_app_item(&needs, &mut look));
         }
         count
     }
 
-    /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process
-    /// of its own beside this ship; what it says shows on the pane as it comes. The item is looked at before it starts and every
-    /// 30 s after: once it ended, the over file ends the session's wait to start. A session's process that failed ends this ship
     fn fix_session(
         &mut self,
         prompt: &str,
@@ -1123,13 +1063,13 @@ impl ShipWorld for Real {
         if !self.answer.is_empty() {
             part.args(["--started", &self.answer]);
         }
-        part.env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
+        part.env("PRW_SESSION_LOOP", std::process::id().to_string());
         let look = |w: &mut Real| {
             if !over.exists() && Flight::item_ended(w, sha, title, seen).is_some() {
                 let _ = fs::write(&over, "");
             }
         };
-        look(self); // before the start
+        look(self);
         let status = part.spawn().ok().and_then(|mut child| loop {
             match Process::ended_within(&mut child, LOOK) {
                 Some(ended) => break ended,

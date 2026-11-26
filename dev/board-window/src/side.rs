@@ -1,5 +1,3 @@
-// The cards between Usage and the lanes: Sessions (its Log opens under it), Released, as the
-// terminal board's Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{part, section, Column, Head};
 use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
@@ -19,12 +17,9 @@ use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
 
-/// The air above each Sessions subheading (the maintainer, 2026-10-31: "a little bit of space above runners and your
-/// pr-watch sessions"), so it stands with the rows under it
 const SUBHEAD_GAP: f32 = 6.0;
 const AWAY: &str = "OTHER SESSIONS";
 
-/// The Sessions and Released cards
 pub struct Side;
 
 impl Side {
@@ -49,7 +44,6 @@ impl Side {
                 if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
                     b.log = !b.log;
                 }
-                // your idle sessions the read picked (reader/claudes.rs), ended each by its pid and session id
                 let mut ends = vec!["endsession"];
                 for x in &s.cleanup {
                     ends.extend([x.pid.as_str(), x.sid.as_str()]);
@@ -66,7 +60,6 @@ impl Side {
                         vec![],
                     );
                 } else {
-                    // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
                     let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
                     let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
                     Controls::menu_action(
@@ -81,7 +74,6 @@ impl Side {
             },
             |ui, b| {
                 Self::subhead(ui, "Runners");
-                // a record or a ps the read could not make sense of, in red where the rows would be
                 for line in &s.bad {
                     cut(ui, line, regular(BODY), RED);
                 }
@@ -152,9 +144,6 @@ impl Side {
         View::under(ui, b, "SESSIONS");
     }
 
-    /// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first; six rows
-    /// show. The fold is `cards::part`'s, its words in the subheadings' grey (the maintainer, 2026-10-31: "inconsistent
-    /// spoiler, plz use a chevron and not white text")
     fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
         let n = away.len();
         let words = format!(
@@ -172,7 +161,7 @@ impl Side {
                 egui::ScrollArea::vertical()
                     .max_height(6.0 * 22.0)
                     .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
+                        ui.spacing_mut().item_spacing.y = 0.0;
                         ui.spacing_mut().button_padding.y = 2.0;
                         for x in away {
                             let end = cmd(&["endsession", &x.pid, &x.sid]);
@@ -215,7 +204,6 @@ impl Side {
             .iter()
             .map(|x| {
                 let title = x.titles.first().cloned().unwrap_or_default();
-                // open, the rest of what it released, and its page: the release's for PR Watch's own, else the commit's
                 let mut more: Vec<String> = x.titles.iter().skip(1).cloned().collect();
                 let link = match x.made {
                     Made::PrWatch => Links::named("Its release page", Links::release(web, &x.tag)),
@@ -236,7 +224,6 @@ impl Side {
                 }
             })
             .collect();
-        // what it could not read is counted in the head and said in red under the rows (honest state)
         let mut facts = vec![fact(all.today, "today", Tone::Good)];
         if !all.bad.is_empty() {
             facts.push(fact(all.bad.len(), "not read", Tone::Bad));

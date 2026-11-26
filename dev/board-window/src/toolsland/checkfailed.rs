@@ -1,4 +1,3 @@
-/// Why the check did not pass; `clash`: a clash with main, which no fix session mends
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckFailed {
     pub why: String,
@@ -10,7 +9,6 @@ impl CheckFailed {
         Err(CheckFailed { why, clash: false })
     }
 
-    /// The board's word for what failed, from the check's why ("the check failed (tests types)"): "tests, type check"
     pub fn what(why: &str) -> String {
         let all = why.trim_end();
         let named = if all.ends_with(')') {
@@ -29,7 +27,6 @@ impl CheckFailed {
         }
     }
 
-    /// Every "FAILED: <checks>" of the check's output joined (the check runs twice)
     pub fn checks(log: &str) -> String {
         let named: Vec<&str> = log
             .lines()

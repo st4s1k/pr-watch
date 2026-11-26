@@ -1,5 +1,3 @@
-// dev-guard: the dev session's PreToolUse hook (guard.rs). The tool call's JSON on stdin; a refusal's reason on stderr
-// and exit 2 (Claude Code refuses the call; held.rs holds a session message once); else exit 0. `dev-guard --list` prints the rules, one a line.
 use std::io::Read;
 
 fn main() {

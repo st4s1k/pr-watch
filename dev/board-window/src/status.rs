@@ -1,16 +1,3 @@
-// Status in the header bar, in the place "Nothing stuck" had, left of the load (the maintainer, 2026-10-30, on the
-// Runners card's Watchdog row: "a very small line easy to miss, maybe it's place is in the header?", then "maybe a more
-// general name like Status, that opens a (something) when you click it, instead of Nothing stuck"; and "I still to this
-// day don't know what watchdog is"). One small flat button: a green check and "Status" when all is fine, an amber mark
-// and "Status 2" when two things want a look, a red mark and "Status 1" when something is broken. A click opens a popup
-// under it, one row per check with its state in words and colour: what is stuck, the watchdog, where the builds run,
-// whether the read took every value. The number counts what wants a look; the colour is the worst of the checks. Before
-// the first read it is a plain "Status": an empty read is not "the watchdog off".
-// What is stuck is the reader's rows (reader/stuck.rs), the read's problems are the lines of `unread` (one line per value
-// the reader could not take).
-// Builds is the build lock the old board said in its top line, one of its losses back (the maintainer, 2026-10-31,
-// "Build as drawn"): only one Mac's runners build at a time. Another Mac building is normal, so that row is plain and
-// not counted. The lock is read in Rust (reader/originlock.rs).
 use crate::clock::Clock;
 use crate::icons::Icon;
 use crate::read::{build_lock, holds, runner as runner_of, stuck, watchdog as watchdog_of};
@@ -32,20 +19,17 @@ use serde_json::Value;
 
 const ICON: f32 = 16.0;
 
-/// What the watchdog is, on hover of its row
 const WATCHDOG: &str = "The watchdog starts a doctor, a Claude session that fixes things, when a lane stops on its own, a release fails or something is stuck: at most 3 per lane in 12 h.";
 
-/// What the build lock is, on hover of its row
 const BUILDS: &str = "One Mac builds at a time, the one that holds the build lock on origin. While another Mac holds it, no build starts here.";
 
-/// One row of the popup: a check, its state in words, and the lines under the state
 pub struct Check {
     pub name: &'static str,
     pub tone: Tone,
     pub state: String,
-    pub more: String, // after the state, in the dim colour
+    pub more: String,
     pub lines: Vec<String>,
-    pub things: usize, // how many things of this check want a look
+    pub things: usize,
     pub help: &'static str,
 }
 
@@ -53,7 +37,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// The checks, in the popup's order: what is stuck, the watchdog, where the builds run, the read
 pub fn checks(b: &Board) -> Vec<Check> {
     let r = &b.read;
     if r.is_null() {
@@ -67,7 +50,6 @@ pub fn checks(b: &Board) -> Vec<Check> {
     ]
 }
 
-/// Before the first read: every row plain, nothing counted
 fn reading() -> Vec<Check> {
     let plain = |name, help| Check {
         name,
@@ -116,7 +98,6 @@ fn stuck_check(r: &Value) -> Check {
     check
 }
 
-/// The watchdog row's mark, tone and words: On, Off, or the reason ps could not say (never "Off" for that)
 pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     match &w.running {
         Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
@@ -129,9 +110,6 @@ pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     }
 }
 
-/// Off is an alarm while a runner runs: not under your Stop (it ends the watchdog first: the rule of runner::quiet), not when you
-/// switched it off yourself (`unwatch`), and not when nothing runs for it to watch. The reason ps could not say is not counted
-/// here: the Read row counts it
 fn watchdog_check(r: &Value) -> Check {
     let w = watchdog_of(r);
     let (_, mut tone, state) = watchdog_words(&w);
@@ -179,16 +157,11 @@ fn read_check(b: &Board) -> Check {
     }
 }
 
-/// When a Mac took the lock, as pr-watch says a time (14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41); none when the file's
-/// time is no time
 fn since(iso: &str, now: &Zoned) -> Option<String> {
     let at = Timestamp::from_millisecond(Clock::iso(iso, now.time_zone())?).ok()?;
     Some(When::said(at, now))
 }
 
-/// Where the builds run, by what the lock says: this Mac ("Here"), another Mac and since when, no lock held (this Mac took none,
-/// and no build waits for it), or no network. Another Mac building, and no lock held, are normal: plain and not counted. No
-/// network is not: it keeps builds from starting here, amber and counted
 fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
     let mut check = Check {
         name: "Builds",
@@ -200,7 +173,7 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
         help: BUILDS,
     };
     match lock {
-        Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()), // the Read row counts it and says why
+        Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()),
         Ok(BuildLock::NoneHeld) => check.state = "No lock held".into(),
         Ok(BuildLock::Here { .. }) => (check.tone, check.state) = (Tone::Good, "Here".into()),
         Ok(BuildLock::Other { host, since: at }) => {
@@ -223,7 +196,6 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
     check
 }
 
-/// How many things want a look, and the worst tone among the checks
 pub fn summary(b: &Board) -> (usize, Tone) {
     let all = checks(b);
     let worst = if all.iter().any(|c| c.tone == Tone::Bad) {
@@ -236,8 +208,6 @@ pub fn summary(b: &Board) -> (usize, Tone) {
     (all.iter().map(|c| c.things).sum(), worst)
 }
 
-/// The mark of a tone: a check, a triangle, a circle with a stroke, a dashed circle for what is only so (the shape
-/// differs as well as the colour)
 fn mark(tone: Tone) -> Icon {
     match tone {
         Tone::Bad => Icon::Failed,
@@ -259,7 +229,6 @@ fn popup_id() -> Id {
     Id::unique("board-window-status")
 }
 
-/// How wide the button is drawn, from its words: the header's fit counts on it
 pub fn width(ui: &Ui, b: &Board) -> f32 {
     let (things, _) = summary(b);
     let s = ui.spacing();
@@ -273,7 +242,6 @@ pub fn width(ui: &Ui, b: &Board) -> f32 {
     w
 }
 
-/// The part, drawn inside the header's right-to-left layout
 pub fn show(ui: &mut Ui, b: &Board) {
     let (things, tone) = summary(b);
     let open = Popup::is_id_open(ui.ctx(), popup_id());
@@ -289,7 +257,6 @@ pub fn show(ui: &mut Ui, b: &Board) {
     }
     let r = ui
         .scope(|ui| {
-            // open: the button keeps the frame it has under the pointer, as a pressed toggle of IntelliJ's
             if open {
                 let w = &mut ui.visuals_mut().widgets.inactive;
                 w.weak_bg_fill = RAISED;
@@ -322,12 +289,8 @@ pub fn show(ui: &mut Ui, b: &Board) {
         });
 }
 
-/// The names of the checks, so the column of names is as wide as the widest
 const NAMES: [&str; 4] = ["Stuck", "Watchdog", "Builds", "Read"];
 
-/// A row: its mark, its name in the dim colour, its state in the tone's colour and the lines under it. The mark, the name
-/// and the state's first line are each a control high, so they share a middle; the lines go under the state. A check
-/// with a help says it when the pointer is anywhere on its row
 fn row(ui: &mut Ui, c: &Check, name_w: f32) {
     let row = ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;

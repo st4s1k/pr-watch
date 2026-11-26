@@ -1,8 +1,3 @@
-// The flow watch's look (the watchdog hosts it, at most once per 10 min): PR Watch's tables and the last day's moves in, read
-// through prw, the open signals (signal.rs) out, kept in state/flow.json. Each new one is told to the dev chat in one line, once.
-// A chat that cannot be reached leaves them unsaid for the next look. A read that fails is said once in queue.log with its
-// reason, and the signals stay as they were. No AI runs for a look that has nothing new. Twin of runner/ts/flowlook.ts, which
-// is gone; tests/flowlook.rs.
 use super::moves::Move;
 use super::signal::Signal;
 use super::sleep::SLEEP_FILE;
@@ -16,10 +11,9 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{json, Value};
 
-pub const EVERY: i64 = 600; // seconds between two looks
-pub const FILE: &str = "flow.json"; // in state/: the look's time, why its last read failed, the open signals
+pub const EVERY: i64 = 600;
+pub const FILE: &str = "flow.json";
 
-/// What state/flow.json holds: the look's time, why its last read failed ("": it did not), the open signals
 pub struct FlowLook {
     pub at: i64,
     pub failed: String,
@@ -52,14 +46,13 @@ impl FlowLook {
         );
     }
 
-    /// The tables and the moves of this look, or the one reason a read failed
     fn reads(w: &mut dyn WatchWorld, now: Timestamp) -> Result<(Vec<Table>, Vec<Move>), Error> {
         let tables = Table::all_of(&w.tables()?)
             .ok_or_else(|| Error::Unread("prw tables gave no tables list".to_string()))?;
         let yesterday = (now - SignedDuration::from_hours(24))
             .to_zoned(TimeZone::UTC)
             .strftime("%Y-%m-%d")
-            .to_string(); // UTC, as prw reads it
+            .to_string();
         let moves = Move::all_of(&w.moves(&yesterday)?)
             .ok_or_else(|| Error::Unread("prw state moves gave no moves list".to_string()))?;
         Ok((tables, moves))
@@ -77,7 +70,7 @@ impl FlowLook {
             Err(failed) => {
                 let failed = failed.to_string();
                 if failed != saved.failed {
-                    w.say(&format!("watchdog: flow: {failed}")); // said once; the signals stay as they were
+                    w.say(&format!("watchdog: flow: {failed}"));
                 }
                 return FlowLook {
                     at,

@@ -1,5 +1,3 @@
-// dev-live-state: the dev chat's Stop hook (livestate.rs). The hook's JSON on stdin; a reply to send back: its
-// reason on stderr and exit 2 (the reply goes on once); else exit 0. Also in mode remote.
 use std::io::Read;
 
 fn main() {
@@ -9,7 +7,7 @@ fn main() {
         return;
     };
     if !prw_dev::devchat::DevChat::is(&hook) {
-        return; // a worker tab reports to the dev chat: its reply ends as it is
+        return;
     }
     let transcript = hook["transcript_path"]
         .as_str()

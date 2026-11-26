@@ -1,9 +1,3 @@
-// Each day the week chart offers, as the Day view draws it (the terminal board's dayview.ts offered and dayOf, and
-// dayscale.ts, gone with it). A day of the week, the one that holds now or a past one picked on the week chart (the maintainer,
-// 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day"), from the reset's
-// hour to the same hour next day; its height from 0 at the day's first hour (its own use, not a slice of the week: the
-// maintainer, 2026-10-21, frames 9-11: "all looks good") up to the day's use, or the highest point of today's zig-zag,
-// room and ring. Only what the window reads is made. x in % of the week's time, y in % of the week used.
 use crate::budget::{budget_plan, Plan};
 use crate::clock::Clock;
 use crate::curve::{cal_at, HOUR, WEEK_MS};
@@ -21,9 +15,8 @@ use jiff::Timestamp;
 use serde_json::{json, Value};
 
 const HOUR_MS: i64 = 3600 * 1000;
-const DAY: f64 = 24.0 * HOUR; // a day, in % of the week
+const DAY: f64 = 24.0 * HOUR;
 
-/// A day of the week: its first hour and the next day's, in % of the week, and its first hour in ms
 #[derive(Clone, Copy)]
 struct DayAt {
     from: f64,
@@ -31,8 +24,6 @@ struct DayAt {
     start: i64,
 }
 
-/// The reset's hour of the week that started at `start` (ms): the week's start to the nearest hour of this Mac's clock,
-/// and where that is in % of the week
 fn first_hour(start: i64, tz: &TimeZone) -> Option<(i64, f64)> {
     let at = Timestamp::from_millisecond(start)
         .ok()?
@@ -43,7 +34,6 @@ fn first_hour(start: i64, tz: &TimeZone) -> Option<(i64, f64)> {
     Some((first, (first - start) as f64 / WEEK_MS * 100.0))
 }
 
-/// The week's day number `d` (0 to 6): from the reset's hour to the same hour next day
 fn day_at(start: i64, d: i64, tz: &TimeZone) -> Option<DayAt> {
     let (first, off) = first_hour(start, tz)?;
     Some(DayAt {
@@ -58,8 +48,6 @@ fn day_number(start: i64, x: f64, tz: &TimeZone) -> Option<i64> {
     Some((((x - off) / DAY).floor() as i64).clamp(0, 6))
 }
 
-/// The days the week chart offers: the week's first to the one that holds now (a day after now is not offered); none
-/// that ended before `first` (where the used course starts)
 fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt> {
     let n = day_number(start, now_x, tz).unwrap_or(-1);
     (0..=n)
@@ -68,17 +56,16 @@ fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt>
         .collect()
 }
 
-/// What every day of one week reads from
 struct Week<'a> {
     s: &'a WeekSeries,
     pts: Vec<At>,
     start: i64,
     zig: Option<Zig>,
-    over: bool, // builds wait now, or the week ran out
+    over: bool,
     plan: Option<Plan>,
     room: &'a Value,
     keep: Option<Vec<crate::keepsteps::Step>>,
-    limits: Value, // the picked mode's limits (limits.rs)
+    limits: Value,
     tz: &'a TimeZone,
 }
 
@@ -86,8 +73,6 @@ fn lower(by: f64) -> impl Fn(&At) -> At {
     move |p| [p[0], p[1] - by]
 }
 
-/// The builds' line and use within the day, from the week's start on, lowered by their use at the day's first
-/// hour; none outside the modes with a line of their own
 fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     let Some(plan) = &w.plan else {
         return Value::Null;
@@ -119,8 +104,6 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     json!({ "line": line, "used": used.iter().map(&down).collect::<Vec<_>>(), "dot": down(&dot) })
 }
 
-/// The week's limit line `key` ("pause", "go_on") within the day, from `a`, lowered by the day's `base`; null when the
-/// mode has none or it is not in the day
 fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
     let cut = Paths(&points(&w.limits[key])).cut(a, to);
     if cut.is_empty() {
@@ -130,7 +113,6 @@ fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
     }
 }
 
-/// Where the calendar climbs to the day's base: null when it starts at or above it, "never" when that is past the day's end
 pub fn calendar_up(s_from: f64, a: f64, to: f64, base: f64) -> Value {
     if cal_at(s_from, a) >= base {
         return Value::Null;
@@ -143,8 +125,6 @@ pub fn calendar_up(s_from: f64, a: f64, to: f64, base: f64) -> Value {
     }
 }
 
-/// A day as the chart draws it, with the gate's room at now when there is one. `pick`: a day's first hour in ms; a day of
-/// this week before today's gives that day (its use cut at its end; no zig-zag or room), anything else gives today
 fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let now = *w.pts.last()?;
     let current = day_at(w.start, day_number(w.start, now[0], w.tz)?, w.tz)?;
@@ -164,12 +144,12 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let z = w.zig.as_ref().filter(|_| today);
     let over = today && w.over;
     let used = Paths(&Paths(&w.pts).in_day(from)).up_to(to);
-    let met = z.filter(|_| !over).and_then(|z| z.meets.or(z.out)); // its first pause, else where it runs out
+    let met = z.filter(|_| !over).and_then(|z| z.meets.or(z.out));
     let cross = z
         .zip(met)
         .filter(|(_, m)| *m <= to)
         .and_then(|(z, m)| z.path.iter().find(|p| p[0] == m).copied());
-    let a = from.max(0.0); // the day, from the week's start on
+    let a = from.max(0.0);
     let zig = if today {
         Paths(&z.map_or_else(|| vec![now], |z| z.path.clone())).up_to(to)
     } else {
@@ -185,13 +165,13 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let base = Paths(&w.pts).height_at(from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
-    let extra_down: Vec<At> = Paths(&w.s.extra).cut(a, to).iter().map(&down).collect(); // the week's extra line, cut to the day
+    let extra_down: Vec<At> = Paths(&w.s.extra).cut(a, to).iter().map(&down).collect();
     let (zig, cross, ring) = (
         zig.iter().map(&down).collect::<Vec<_>>(),
         cross.as_ref().map(&down),
         ring.as_ref().map(&down),
     );
-    let low = used_down.iter().map(|p| p[1]).fold(0.0, f64::min); // the lowest height of the day, from its start
+    let low = used_down.iter().map(|p| p[1]).fold(0.0, f64::min);
     let floor = crate::dayscale::DayScale::floor(base, low);
     let top = used_down.last().map_or(0.0, |p| p[1]) + spend;
     let high = [1.0, top]
@@ -223,8 +203,6 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     }))
 }
 
-/// The days of the week the chart offers, each as the Day view draws it (null when it cannot be); none before the series
-/// says when the week started
 pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
     let Some(s) = u.series() else {
         return json!([]);

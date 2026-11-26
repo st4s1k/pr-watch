@@ -1,8 +1,3 @@
-// The coverage check before a push, after the cargo check (it was runner/ts/covered.ts; the tools runner's landing refuses a page test through `page_tests`): a
-// feature commit (the feature runner's) ships fully covered by its own tests (the maintainer, 2026-10-26: "no feature build
-// goes untested (fully)"). A commit that changes a dashboard/ui/ component must change or add a Rust test file
-// (crates/*/tests/ or dev/board-window/tests/), and each changed component must be named by a changed test. A bug commit is
-// refused a page test; the other lanes are not checked. A commit that fails starts a fix session (shipping.rs).
 use super::{short, ShipWorld};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -11,20 +6,17 @@ static UI_CODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^dashboard/ui/.*\.js$").expect("a fixed pattern"));
 static TEST_FILE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(crates/[^/]+|dev/board-window)/tests/.*\.rs$").expect("a fixed pattern")
-}); // crates/prw/tests/testsuite/x.rs, tests/x.rs
+});
 
-/// The coverage check of a commit
 pub struct Covered;
 
 impl Covered {
-    /// `text` names the file `name` (not as the end of a longer name: chat.js is not sidechat.js)
     fn names(text: &str, name: &str) -> bool {
         let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
         text.match_indices(name)
             .any(|(at, _)| !text[..at].chars().next_back().is_some_and(word))
     }
 
-    /// The test files among `files` that draw a page: their text has browser:: (browser_group.rs only names the marker)
     pub fn page_tests(
         files: &[String],
         text: &mut dyn FnMut(&str) -> Option<String>,
@@ -41,7 +33,6 @@ impl Covered {
         pages
     }
 
-    /// What `sha` leaves uncovered for the runner of `lane` (LANE), one line each; none when it is covered or nothing applies
     pub fn check(w: &mut dyn ShipWorld, lane: &str, sha: &str) -> Vec<String> {
         if !matches!(lane, "" | "bugs") {
             return vec![];
@@ -51,7 +42,7 @@ impl Covered {
         let kept: Vec<String> = changed
             .into_iter()
             .filter(|f| w.file_at(sha, f).is_some())
-            .collect(); // a file the commit removed has nothing to cover
+            .collect();
         if lane == "bugs" {
             let pages = Self::page_tests(&kept, &mut |f| w.file_at(sha, f));
             if !pages.is_empty() {

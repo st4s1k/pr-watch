@@ -1,7 +1,3 @@
-// The dev chat's second guard (`dev-guard`): a message to a PR Watch session is held once with the refusals of that
-// session's own guard, so a command or path the session's guard would refuse is caught before it is sent. The same call
-// sent again passes (the maintainer, 2026-11-03: "Queue it"). Hooks only stop damage (decisions/hooks-only-stop-damage-style-rules-are-no-hook.md):
-// a quiz is never held.
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
@@ -10,10 +6,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Where things are; the binary fills it from the machine, a test from a made-up world
 pub struct World {
     pub held_dir: PathBuf,
-    /// `prw sessions --json`'s text
     pub sessions: String,
 }
 
@@ -30,7 +24,6 @@ impl World {
         }
     }
 
-    /// The hold's text for this call, or None to let it pass (a call already held once passes)
     pub fn hold(&self, hook: &Value) -> Option<String> {
         if hook.get("tool_name")?.as_str()? != "SendMessage" {
             return None;
@@ -49,8 +42,6 @@ impl World {
     }
 }
 
-// The session's guard hook command out of its live launch, by the session's id
-// None: no such session. Some(None): a session with no guard hook
 fn session_guard(sessions: &str, id: &str) -> Option<Option<String>> {
     let all: Value = serde_json::from_str(sessions).ok()?;
     let session = all
@@ -84,7 +75,6 @@ fn session_guard(sessions: &str, id: &str) -> Option<Option<String>> {
     )
 }
 
-// A `command` in backticks is tried as a Bash call, a path as a Write; the guard's reason for each refusal
 fn session_refusals(message: &str, guard: &str) -> Vec<String> {
     let mut calls: Vec<Value> = message
         .split('`')
@@ -103,15 +93,12 @@ fn session_refusals(message: &str, guard: &str) -> Vec<String> {
         .collect()
 }
 
-// A `<word>` is a blank for the reader to fill in, not a redirect: such a text is not a command to try
 fn has_placeholder(text: &str) -> bool {
     Regex::new(r"<[A-Za-z][\w .-]*>")
         .expect("pattern")
         .is_match(text)
 }
 
-// The trial runs on a state folder of its own, so the guard's refusal record never reaches the installed PR Watch.
-// The one file the guard reads for its answer (`lent.json`, the handed changes) is copied in.
 fn try_guard(guard: &str, call: &Value) -> Option<String> {
     let trial = std::env::temp_dir().join(
         format!(
@@ -156,7 +143,6 @@ fn run_guard(guard: &str, call: &Value, state: &Path) -> Option<std::process::Ou
     child.wait_with_output().ok()
 }
 
-// True when this exact call was held before; else it is marked held
 fn already_held(hook: &Value, dir: &Path) -> bool {
     let mut h = DefaultHasher::new();
     hook["tool_name"].hash(&mut h);

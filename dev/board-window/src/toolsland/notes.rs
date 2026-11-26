@@ -1,19 +1,11 @@
-// The clone's own notes go to main by themselves (it was runner/ts/notesworld.mjs; world.rs's `take_main` calls it): edits
-// under dev/memory (Claude's memory files, written in the clone by hand) are committed as one plain
-// commit in a worktree at main and pushed, so they never keep the clone from taking main (the maintainer, 2026-10-22: "yes").
-// Only that folder, never another path. A file main changed meanwhile is merged with the clone's edits (git merge-file,
-// the base is the clone's HEAD; dev/memory/checks.md, a table of rows, keeps both sides' rows). A same line changed on both
-// sides, or a deletion against a change, is not overwritten: the edits stay as they were, and that is the wait's reason.
 use super::noteedit::NoteEdit;
 use crate::queue::Queue;
 
 use std::fs;
 use std::path::Path;
 
-const BASE: &str = ".notes-base"; // the merge's base, in the worktree while one file is merged
+const BASE: &str = ".notes-base";
 
-/// `q`: the clone's queue (its git), `dirs`: its memory folder from the repo's root, `main`: main as last fetched,
-/// `tree`: a worktree's place for the commit
 pub struct Notes<'a> {
     pub q: &'a Queue,
     pub dirs: &'a [String],
@@ -24,7 +16,6 @@ pub struct Notes<'a> {
 impl Notes<'_> {
     pub const COMMIT: &'static str = "Memory and notes, from the clone";
 
-    /// The clone's edited or new files under `dirs` (git status --porcelain, from the repo's root)
     fn edited(&self) -> Vec<NoteEdit> {
         let (q, dirs) = (self.q, self.dirs);
         let args: Vec<&str> = ["status", "--porcelain", "-uall", "--"]
@@ -35,7 +26,6 @@ impl Notes<'_> {
         lines.lines().filter_map(NoteEdit::of_status).collect()
     }
 
-    /// The clone's edits to `e` merged into main's copy in `tree`; false on a conflict or a deletion on either side
     fn merged_in(&self, e: &NoteEdit) -> bool {
         let (q, tree) = (self.q, self.tree);
         let (mine, theirs, base) = (
@@ -77,7 +67,6 @@ impl Notes<'_> {
         merged
     }
 
-    /// The clone's files copied, merged or removed in `tree`, committed there and pushed: "" or why not
     fn committed(&self, files: &[NoteEdit]) -> String {
         let (q, dirs, main, tree) = (self.q, self.dirs, self.main, self.tree);
         for e in files {
@@ -97,7 +86,7 @@ impl Notes<'_> {
                         "",
                     )
                     .ok()
-            }; // main changed this file meanwhile
+            };
             let (mine, theirs) = (q.branch.repo.join(&e.path), tree.join(&e.path));
             if moved {
                 if !self.merged_in(e) {
@@ -131,7 +120,6 @@ impl Notes<'_> {
         String::new()
     }
 
-    /// "" when there was nothing to commit or it is on main; else why it could not
     pub fn to_main(&self) -> String {
         let (q, main, tree) = (self.q, self.main, self.tree);
         let files = self.edited();
@@ -168,7 +156,6 @@ impl Notes<'_> {
             return why;
         }
         for e in &files {
-            // main has them now: the clone's copies make way for the fast-forward
             if e.fresh {
                 let _ = fs::remove_file(q.branch.repo.join(&e.path));
             } else {

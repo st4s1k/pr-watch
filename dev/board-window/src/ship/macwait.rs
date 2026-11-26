@@ -1,16 +1,11 @@
-// The ticket sessions that wait for the Mac (twin of runner/ts/macwait.ts; the maintainer, 2026-10-21: "ticket flow never waits
-// on the dev pipeline; the dev runners yield"): PR Watch lists them (`prw mac-waits --json`), and while one is listed no release
-// starts. Said in queue.log once per wait: "holds: PRJ-1817 waits for the Mac since 13:17", then "goes on: no ticket waits". A
-// read that fails counts as no wait, its reason said once.
 use super::World;
 use crate::progress::lines::Lines;
 use crate::Error;
 use serde_json::Value;
 
-pub const POLL: u64 = 10; // seconds between two looks while a ticket session waits
+pub const POLL: u64 = 10;
 const GOES_ON: &str = "goes on: no ticket waits";
 
-/// One session that waits: its process, since when (seconds since 1970), its folder and its ticket key
 #[derive(Clone, Debug, PartialEq)]
 pub struct MacWait {
     pub pid: i64,
@@ -19,7 +14,6 @@ pub struct MacWait {
     pub key: Option<String>,
 }
 
-/// The hold's line said last and the failed read said last ("": none)
 #[derive(Default)]
 pub struct Hold {
     pub said: String,
@@ -27,7 +21,6 @@ pub struct Hold {
 }
 
 impl MacWait {
-    /// The sessions in what `prw mac-waits --json` printed
     pub fn list_of(json: &Value) -> Result<Vec<MacWait>, Error> {
         let Some(waits) = json["waits"].as_array() else {
             return Err(Error::Unread(
@@ -43,7 +36,6 @@ impl MacWait {
         Ok(waits.iter().filter(|m| m.is_object()).map(one).collect())
     }
 
-    /// A session by its ticket key, else its folder's name
     fn who(&self) -> &str {
         let folder = self.folder.split('/').rfind(|part| !part.is_empty());
         self.key
@@ -53,7 +45,6 @@ impl MacWait {
             .unwrap_or("a session")
     }
 
-    /// "PRJ-1817 waits for the Mac"; several: the names joined, "wait"
     pub fn who_waits(waits: &[MacWait]) -> String {
         let names: Vec<&str> = waits.iter().map(MacWait::who).collect();
         format!(
@@ -63,7 +54,6 @@ impl MacWait {
         )
     }
 
-    /// "<prefix>holds: PRJ-1817 waits for the Mac since 13:17" (the oldest since)
     pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
         let oldest = waits.iter().filter_map(|m| m.since).min_by(f64::total_cmp);
         let since =
@@ -77,7 +67,6 @@ impl MacWait {
         )
     }
 
-    /// The sessions that wait now: none when none does, or when the read failed (its reason said once)
     pub fn waiting(w: &mut dyn World, h: &mut Hold) -> Vec<MacWait> {
         match w.mac_waits() {
             Ok(list) => {
@@ -95,8 +84,6 @@ impl MacWait {
         }
     }
 
-    /// True while anyone waits, its line said once (again when it changes); false once none does, "goes on" said once after a hold
-    /// that was said
     pub fn holds(w: &mut dyn World, h: &mut Hold, prefix: &str) -> bool {
         let list = Self::waiting(w, h);
         if !list.is_empty() {
@@ -114,7 +101,6 @@ impl MacWait {
         false
     }
 
-    /// Returns once no ticket session waits
     pub fn hold_while(w: &mut dyn World, h: &mut Hold) {
         while Self::holds(w, h, "  ") {
             w.sleep(POLL);

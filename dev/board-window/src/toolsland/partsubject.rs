@@ -1,15 +1,9 @@
-// A part's commit message, set by the runner (the maintainer's pick, 2026-11-14, [add-builder-missing-3]): the subject
-// "<title before its colon>, part N: <what>" which the Parts list reads, and "Part N of M." first in the body, which the update
-// note reads. The words come from the item's "Part N built" line in the text the build wrote. Pure: the world reads and amends.
 use crate::reader::parts::{built_words, head_of, part_said, part_title, parts_of};
 use crate::whatsnew::PARTS;
 
-/// A part's commit message
 pub struct PartSubject;
 
 impl PartSubject {
-    /// The commit message `msg` as the runner sets it for the new item text `md`; none when it already is so, or the text has no
-    /// part built with a total and words (the session's own message stays)
     pub fn part_message(msg: &str, md: &str) -> Option<String> {
         let parts = parts_of(md)?;
         let (n, total) = (parts.built, parts.total?);

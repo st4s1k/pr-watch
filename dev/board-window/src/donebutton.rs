@@ -1,6 +1,3 @@
-// "Done N" in the header bar, between Status and the week (the maintainer, 2026-11-13: top bar button, 13 pt green, since
-// Mark all seen, read only). N is the lanes' done added up (lanehead.rs owns that sum). A click lists each lane: its
-// done and when its Mark all seen was last pressed. The popup only reads; each lane keeps its own Mark all seen.
 use crate::lanehead::LaneHead;
 use crate::read::Lane;
 use crate::theme::{regular, semibold, Tone, BODY, RED, TEXT3};
@@ -8,7 +5,6 @@ use crate::widths::Widths;
 use eframe::egui::{self, Popup, PopupCloseBehavior, RichText, Ui};
 use serde_json::Value;
 
-/// One popup row: the lane's name, its done (`None`: not read) and the words of its mark
 #[derive(Debug, PartialEq)]
 pub struct Row {
     pub lane: &'static str,
@@ -16,7 +12,6 @@ pub struct Row {
     pub since: String,
 }
 
-/// A mark ("2026-11-19 14:05") in words: today shows only its time, another day its day and time, none "never marked"
 pub fn since(mark: Option<&str>, today: &str) -> String {
     match mark {
         None => "never marked".into(),
@@ -25,7 +20,6 @@ pub fn since(mark: Option<&str>, today: &str) -> String {
     }
 }
 
-/// The rows, one per lane in the board's order; `today` as "2026-11-19"
 pub fn rows(r: &Value, lanes: &[Lane], today: &str) -> Vec<Row> {
     lanes
         .iter()
@@ -45,7 +39,6 @@ fn figure(done: Option<usize>) -> (String, egui::Color32) {
     }
 }
 
-/// The room the button takes, for the header's fit
 pub fn width(ui: &Ui, b: &crate::Board) -> f32 {
     let total = LaneHead::done_total(&crate::read::lanes(&b.read));
     let n = total.map_or("?".to_string(), |n| n.to_string());
@@ -54,7 +47,6 @@ pub fn width(ui: &Ui, b: &crate::Board) -> f32 {
         + 3.0 * ui.spacing().button_padding.x
 }
 
-/// The button, drawn inside the header's right-to-left layout
 pub fn show(ui: &mut Ui, b: &crate::Board) {
     let lanes = crate::read::lanes(&b.read);
     let (n, colour) = figure(LaneHead::done_total(&lanes));

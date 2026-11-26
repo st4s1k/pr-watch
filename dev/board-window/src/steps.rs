@@ -1,18 +1,7 @@
-// A Claude session's transcript as steps (the item "The devboard shows a session's steps under its card"): one step for
-// the prompt, for each of Claude's words and thoughts, and for each tool call, which takes its result when it comes. A step is
-// one headline, then lines (a result, an edit's change, the rest of the words). No egui here: sessionview.rs draws them.
-//
-//   18:31 claude  I will fix the read.
-//   18:31 run     tests/run.sh test_x          (the Bash call's description, else its command)
-//                 ok                           (its result)
-//   18:32 edit    /w/a.py
-//                 - a = 1
-//                 + a = 2
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
 
-/// How a line reads: plain, taken out (-) or put in (+)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tone {
     Plain,
@@ -20,8 +9,6 @@ pub enum Tone {
     Plus,
 }
 
-/// One step: its time ("18:31"), its word (claude, run, edit ...), its headline, the whole of what it did (the full command),
-/// the lines under the headline, and whether its result was an error. `id` is the tool call's, which its result names
 #[derive(Clone, Debug, Default)]
 pub struct Step {
     pub id: String,
@@ -33,7 +20,6 @@ pub struct Step {
     pub error: bool,
 }
 
-/// A value as a step shows it: a text as it is, nothing as "", true and false as "True" and "False", else its JSON
 fn text(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
@@ -43,7 +29,6 @@ fn text(v: &Value) -> String {
     }
 }
 
-/// Whether a value counts as given, as JavaScript's `||` reads it: not null, false, 0 or ""
 fn given(v: &Value) -> bool {
     match v {
         Value::Null | Value::Bool(false) => false,
@@ -53,7 +38,6 @@ fn given(v: &Value) -> bool {
     }
 }
 
-/// The step's time, this Mac's: "18:31"; "" when the entry has none
 fn clock(entry: &Value) -> String {
     entry["timestamp"]
         .as_str()
@@ -61,7 +45,6 @@ fn clock(entry: &Value) -> String {
         .map_or(String::new(), crate::progress::lines::Lines::hm)
 }
 
-/// A tool's word: its own, else its name, small, its first 7 letters
 fn word(name: &str) -> String {
     let own = match name {
         "Read" => "read",
@@ -80,12 +63,10 @@ fn word(name: &str) -> String {
 
 static CD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^cd +\S+ *&& *").expect("a regex"));
 
-/// Lines of `said` without the empty end
 fn rows(said: &str) -> Vec<&str> {
     said.trim_end_matches('\n').split('\n').collect()
 }
 
-/// A step of words: the first line is the headline, the rest go under it
 fn of_words(entry: &Value, word: &str, said: &str) -> Step {
     let all = rows(said);
     let lines = all[1..]
@@ -102,7 +83,6 @@ fn of_words(entry: &Value, word: &str, said: &str) -> Step {
     }
 }
 
-/// A tool call's step: its headline and what it did in whole; an edit with its change
 fn tool(entry: &Value, id: &str, name: &str, args: &Value) -> Step {
     let mut step = Step {
         id: id.into(),
@@ -160,7 +140,6 @@ fn tool(entry: &Value, id: &str, name: &str, args: &Value) -> Step {
     step
 }
 
-/// A result's text lines
 fn result(content: &Value) -> Vec<String> {
     let said = match content {
         Value::String(s) => s.clone(),
@@ -179,8 +158,6 @@ fn result(content: &Value) -> Vec<String> {
     }
 }
 
-/// One transcript entry into `steps`: the prompt, Claude's words and thinking and each tool call become steps; a result joins
-/// the step of its call
 pub fn add(steps: &mut Vec<Step>, entry: &Value) {
     let content = &entry["message"]["content"];
     let user = entry["type"].as_str() == Some("user");

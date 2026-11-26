@@ -1,5 +1,3 @@
-// The Usage card's week chart: builds plain `prw_ui::weekchart::WeekPlot` data from `Usage`, calls `prw_ui::weekchart::WeekChart::show`,
-// and handles the devboard's day lighting, click to open the Day view, and hover breakdown.
 use crate::gatebox::tenth;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
@@ -21,13 +19,11 @@ use serde_json::Value;
 
 const DAY_X: f64 = 100.0 / 7.0;
 
-/// The Usage card's week chart and what its pointer shows
 pub struct WeekChart;
 
 impl WeekChart {
-    /// What each line is, for the legend over the chart
     pub fn legend(u: &Usage) -> Vec<Swatch> {
-        let weeks_line = u.gate.mode == Mode::Line; // the one line of the whole week, and no stop of the builds'
+        let weeks_line = u.gate.mode == Mode::Line;
         let mut all = vec![
             Swatch::line("Week used", UsageCard::tone(u).colour()),
             Swatch::line("Builds", BUILDS),
@@ -52,7 +48,7 @@ impl WeekChart {
             }
         }
         if !Self::chart(u)["limits"]["ring"].is_null() {
-            all.push(Swatch::ring("Builds go on", GREEN)); // the ring's own hover name
+            all.push(Swatch::ring("Builds go on", GREEN));
         }
         if !Self::series(u, "extra").is_empty() {
             all.push(Swatch::line(Self::extra_name(u), VIOLET));
@@ -60,7 +56,6 @@ impl WeekChart {
         all
     }
 
-    /// The extra line's name: the account's extra usage with a cap, else a guess
     pub(crate) fn extra_name(u: &Usage) -> &'static str {
         if Self::cap(u).is_some() {
             "Extra usage"
@@ -69,13 +64,10 @@ impl WeekChart {
         }
     }
 
-    /// The monthly cap in dollars when the extra line is the account's extra usage
     fn cap(u: &Usage) -> Option<f64> {
         u.series().and_then(|s| s.extra_cap)
     }
 
-    /// One course of the week hour by hour: "points" (all use), "builds", "extra" (past 100 %) or "prwatch"; none while the
-    /// series is not read
     pub(crate) fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
         u.series().map_or(vec![], |s| match key {
             "points" => s.points.clone(),
@@ -85,18 +77,14 @@ impl WeekChart {
         })
     }
 
-    /// The chart's own numbers (room, steps, plan, days): the window's JSON, made by chart.rs
     fn chart(u: &Usage) -> &Value {
         &u.chart
     }
 
-    /// Where the week runs out at this week's pace, the same path the Day view draws; none before the chart's numbers,
-    /// and when it lasts to the reset
     pub fn runs_out(u: &Usage) -> Option<f64> {
         Self::chart(u)["out"].as_f64()
     }
 
-    /// Where builds stop for the share you keep, as one path: across each step, up to the next at its end
     fn staircase(u: &Usage) -> Vec<[f64; 2]> {
         list(&Self::chart(u)["steps"])
             .iter()
@@ -104,7 +92,6 @@ impl WeekChart {
             .collect()
     }
 
-    /// Today's share of the week: a piece from today's first hour at what was used by then to the next day's first hour
     pub fn allowed_piece(u: &Usage) -> Option<[[f64; 2]; 2]> {
         let day = list(&Self::chart(u)["days"])
             .iter()
@@ -114,14 +101,12 @@ impl WeekChart {
         Some([[start[0], base], [end[0], base + end[1]]])
     }
 
-    /// The day the chart offers at `x`: the week's first to the one that holds now
     fn day_at(u: &Usage, x: f64) -> Option<&Value> {
         list(&Self::chart(u)["days"])
             .iter()
             .find(|d| x >= num(d, "from") && x < num(d, "to").min(100.0))
     }
 
-    /// "Tue 27 Oct" for a day the chart offers
     pub fn day_name(u: &Usage, day: &Value) -> String {
         let d = ((num(day, "from") + 0.01) / DAY_X).floor() as i64;
         WeekAxis::date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
@@ -178,7 +163,6 @@ impl WeekChart {
         let rect = outcome.response.rect;
         record(ui, "WEEK CHART", rect, rect);
         let at = outcome.hover;
-        // the day under the pointer is lit in the next frame: the chart is drawn before the pointer is read
         let hovered = at.and_then(|at| Self::day_at(u, at.x).map(|_| at.x));
         let was = ui
             .ctx()
@@ -214,8 +198,6 @@ impl WeekChart {
         egui::Id::unique("board-window-week-day-lit")
     }
 
-    /// The pointer's day, when the chart offers it: its use against what the week allowed it and who used how much; then
-    /// the hour under the pointer: when, and each line's value in its colour
     pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
         if let Some(d) = day {
             Self::day_split(ui, u, d);
@@ -234,7 +216,7 @@ impl WeekChart {
                         .color(TEXT),
                 )
                 .extend(),
-            ); // one line
+            );
             return;
         };
         let y = |k| at(k).map(|q| q[1]).unwrap_or(0.0);
@@ -250,7 +232,7 @@ impl WeekChart {
             .num_columns(2)
             .spacing([12.0, 2.0])
             .show(ui, |ui| {
-                let yours = (p[1] - y("builds") - y("prwatch")).max(0.0); // the week's use that is neither
+                let yours = (p[1] - y("builds") - y("prwatch")).max(0.0);
                 let mut rows = vec![
                     (
                         "Week used",
@@ -279,7 +261,6 @@ impl WeekChart {
         }
     }
 
-    /// The extra usage at `x` (the level of the step the line is at there), "$12.40 of $50 cap · 25 %"; none with no cap
     fn extra_row(u: &Usage, x: f64) -> Option<(&'static str, String, egui::Color32)> {
         let cap = Self::cap(u)?;
         let line = Self::series(u, "extra");
@@ -287,7 +268,7 @@ impl WeekChart {
         if x < first[0] || x > last[0] {
             return None;
         }
-        let level = line.iter().take_while(|p| p[0] <= x).last()?[1]; // a step: the level after it
+        let level = line.iter().take_while(|p| p[0] <= x).last()?[1];
         let spent = (level - 100.0).max(0.0);
         Some((
             "Extra usage",
@@ -300,7 +281,6 @@ impl WeekChart {
         ))
     }
 
-    /// The reset within 1 % of the week of `x`: the week's level before and after it, "80 % to 32 %"
     fn reset_row(u: &Usage, x: f64) -> Option<String> {
         let fall = u.series()?.falls.iter().find(|f| (f.x - x).abs() < 1.0)?;
         Some(format!(
@@ -311,7 +291,6 @@ impl WeekChart {
         ))
     }
 
-    /// The mode's limits at `x`, one row each: the line's height with the setting it comes from
     fn limit_rows(u: &Usage, x: f64) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
@@ -356,7 +335,6 @@ impl WeekChart {
         rows
     }
 
-    /// A day's use, "11.3 % used, 2.4 % under the 13.7 % allowed", and who used how much
     pub fn day_split(ui: &mut Ui, u: &Usage, d: &Value) {
         let used = d["who"]["total"]["all"]
             .as_f64()

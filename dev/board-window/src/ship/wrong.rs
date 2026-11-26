@@ -1,10 +1,7 @@
-// What a check found wrong, and the fix session's task for it.
-
 use super::cargo::Checks;
 
-const NAMED: usize = 3; // the files a park names, at most
+const NAMED: usize = 3;
 
-/// What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and the log
 pub struct Wrong {
     pub check: &'static str,
     pub said: String,
@@ -14,7 +11,6 @@ pub struct Wrong {
 }
 
 impl Wrong {
-    /// The parse check's
     pub fn not_parsing(sha: &str, bad: &[String], log: &str) -> Wrong {
         Wrong {
             check: "parse",
@@ -40,7 +36,6 @@ impl Wrong {
         }
     }
 
-    /// The coverage check's: a bug commit that adds or changes a page test
     pub fn page_tested(sha: &str, missing: &[String]) -> Wrong {
         Wrong {
             check: "pagetest",
@@ -55,7 +50,6 @@ impl Wrong {
         }
     }
 
-    /// The coverage check's: a feature commit whose own tests leave code untested
     pub fn uncovered(sha: &str, missing: &[String]) -> Wrong {
         Wrong {
             check: "covered",
@@ -72,8 +66,6 @@ impl Wrong {
         }
     }
 
-    /// The fix session's task; `fix` and `dev`: the folders as the session names them (../pr-watch-work/<name>; the session's
-    /// start puts the real work folder there)
     pub fn fix_prompt(&self, fix: &str, dev: &str) -> String {
         format!(
             "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read BUILDING.md's Rules for building. \

@@ -1,7 +1,3 @@
-// The Plan order and the Build order on the Sources card (specs/session-settings.md; the maintainer, 2026-11-06: "I want to
-// be able to configure in settings what I want for plan and for build"): a table each, one row a step. A step has a Source,
-// a Model (Antigravity steps only) and Move up, Move down and Remove; "Add step" under each table. A press runs `set-order`
-// (cmds/setorder.rs). Rows on Order follow these; a source that is used up or off is skipped, never switched off.
 use crate::controls::{sized, Controls};
 use crate::equals::EqualTable;
 use crate::icons::Icon;
@@ -33,18 +29,15 @@ const TABLE_GAP: f32 = 10.0;
 const FOOT_GAP: f32 = 4.0;
 const CHEVRON_WIDE: f32 = 20.0;
 
-/// Column widths shared by the Plan and Build tables so their columns stand on one x
 struct Cols {
     source: f32,
     model: f32,
     exclude: f32,
 }
 
-/// The editable Plan and Build order tables on the Sources card
 pub struct OrdersTable;
 
 impl OrdersTable {
-    /// The word a source's name stands for
     fn word_of(name: &str) -> &'static str {
         SOURCES
             .iter()
@@ -52,8 +45,6 @@ impl OrdersTable {
             .map_or(WORDS[2], |at| WORDS[at])
     }
 
-    /// The Plan table, the Build table, skip lines, the Excluded table, the Equal levels table and the line under them; a file
-    /// that cannot be read shows its reason first, and the tables then hold the defaults, which is what the runners use
     pub fn draw(ui: &mut Ui, b: &mut Board, s: &Settings) {
         if let Some(why) = &s.orders_unread {
             Sources::red_note(ui, why);
@@ -92,14 +83,12 @@ impl OrdersTable {
         });
     }
 
-    /// The Model dropdown's options: every non-excluded model agy lists
     fn model_options(s: &Settings) -> Vec<String> {
         s.agy.names_without(s.orders.excluded_of("antigravity"))
     }
 
-    /// The widths of the Source, Model and Exclude columns, one for both tables so their columns stand on one x
     fn widths(ui: &Ui, s: &Settings, models: &[String]) -> Cols {
-        let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE; // the face's padding and chevron
+        let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
         let source = SOURCES
             .iter()
@@ -128,12 +117,10 @@ impl OrdersTable {
         }
     }
 
-    /// A step's model face: the name agy shows, else the value as stored (red when the step is skipped)
     fn model_face(s: &Settings, model_id: &str) -> String {
         s.agy.name_of(model_id).unwrap_or(model_id).to_string()
     }
 
-    /// The display label for an excluded model id on `source`
     fn excluded_label(s: &Settings, source: &str, model_id: &str) -> String {
         if source == "antigravity" {
             s.agy.name_of(model_id).unwrap_or(model_id).to_string()
@@ -142,7 +129,6 @@ impl OrdersTable {
         }
     }
 
-    /// One skip line formatted for an excluded model on `source`
     fn skip_line(
         s: &Settings,
         owner: &str,
@@ -156,7 +142,6 @@ impl OrdersTable {
         )
     }
 
-    /// Skip lines for excluded Antigravity models still named in Plan or Build
     fn skip_orders(s: &Settings, out: &mut Vec<String>) {
         for (title, steps) in [("Plan", &s.orders.plan), ("Build", &s.orders.build)] {
             for step in steps {
@@ -172,8 +157,6 @@ impl OrdersTable {
         }
     }
 
-    /// Skip lines for excluded steps dropped from one row's chain (a runner stage or job); fixed order steps already
-    /// named by `skip_orders` are not repeated per row
     fn skip_row(
         s: &Settings,
         owner: &str,
@@ -239,7 +222,6 @@ impl OrdersTable {
         }
     }
 
-    /// Skip lines for excluded models still named on a job row
     fn skip_jobs(s: &Settings, out: &mut Vec<String>) {
         for (key, name, _) in JOBS {
             let Some(j) = s.jobs.get(key) else { continue };
@@ -255,7 +237,6 @@ impl OrdersTable {
         }
     }
 
-    /// Skip lines for excluded models still named on a runner's Plan or Build stage
     fn skip_runners(s: &Settings, out: &mut Vec<String>) {
         for ((key, _), lane_name) in RUNNERS.iter().zip(LANE_NAMES) {
             let Some(lane) = s.lanes.get(*key) else {
@@ -281,7 +262,6 @@ impl OrdersTable {
         }
     }
 
-    /// One skip line per excluded model still named in Plan, Build, a job, or a runner
     fn skip_lines(s: &Settings) -> Vec<String> {
         let mut lines = vec![];
         Self::skip_orders(s, &mut lines);
@@ -290,7 +270,6 @@ impl OrdersTable {
         lines
     }
 
-    /// Packs item widths into wrapped lines that fit inside `room` points; each returned range indexes `widths`
     fn wrap_ranges(widths: &[f32], gap: f32, room: f32) -> Vec<Range<usize>> {
         let mut lines = vec![];
         let mut start = 0;
@@ -309,7 +288,6 @@ impl OrdersTable {
         lines
     }
 
-    /// Draws the excluded models and Exclude dropdown belonging to `range` on one horizontal line
     #[allow(clippy::too_many_arguments)]
     fn draw_excluded_line(
         ui: &mut Ui,
@@ -359,7 +337,6 @@ impl OrdersTable {
         }
     }
 
-    /// The Excluded models table: one row per source, wrapping excluded models and the Exclude dropdown to stay inside the card
     fn excluded_table(ui: &mut Ui, b: &mut Board, s: &Settings, cols: &Cols) {
         let models_wide = (ui.available_width() - cols.source - theme::GAP.x).max(cols.exclude);
         let ctx = ui.ctx().clone();
@@ -544,7 +521,7 @@ impl OrdersTable {
                                 cmd(&["set-order", stage, "remove", &n]),
                             );
                         });
-                        row.col(|_| {}); // the filler: every step runs in its place, the ones after Subscription too
+                        row.col(|_| {});
                     });
                 }
                 body.row(CONTROL_HIGH, |mut row| {

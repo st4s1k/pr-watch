@@ -1,7 +1,3 @@
-// The Usage card: up to four figures (the 5-hour window, the week, the calendar, when the week runs out) in a row
-// when each fits in its cell with its name above it, else a column, "Week" or "Day" over the chart with what each line
-// is beside it, the week as a chart (weekchart.rs) or one day of it (dayview.rs), then what the gate lets the builds
-// use: three blocks straight in the section, split by hairlines, none in a box.
 use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
 use crate::controls::Controls;
@@ -19,10 +15,8 @@ use jiff::tz::TimeZone;
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
 use prw_ui::usage::{Figure, FigurePill};
 
-/// The Usage card
 pub struct UsageCard;
 
-/// One row under the chart: its name, its words and their colour
 pub struct SourceRow {
     pub name: String,
     pub words: String,
@@ -39,12 +33,11 @@ impl UsageCard {
             |_, _| {},
             |ui, b| {
                 let u = usage_of(&b.read);
-                // three blocks, split by hairlines: the figures, the chart, the gate
                 Self::figures(ui, &u);
                 split(ui);
                 let day = b.picks.get("chart").is_some_and(|p| p == "Day");
                 if let Err(why) = &u.series {
-                    ui.label(RichText::new(why).color(RED)); // the week hour by hour is not read: no chart, and why
+                    ui.label(RichText::new(why).color(RED));
                 } else if day {
                     crate::dayview::DayView::day(ui, b, &u);
                 } else {
@@ -64,7 +57,6 @@ impl UsageCard {
         );
     }
 
-    /// The rows under the chart: the month's extra usage and the API credit, only those with something to say
     pub fn source_rows(u: &Usage, credit_on: bool) -> Vec<SourceRow> {
         let mut rows = vec![];
         if let Some(line) = u.line() {
@@ -111,7 +103,6 @@ impl UsageCard {
         .collect()
     }
 
-    /// The rows under a hairline; no rows, nothing drawn
     pub fn sources(ui: &mut Ui, rows: &[SourceRow]) {
         if rows.is_empty() {
             return;
@@ -126,7 +117,6 @@ impl UsageCard {
         });
     }
 
-    /// "Week" or "Day": which chart the card shows
     pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
         Controls::pick(
             ui,
@@ -137,22 +127,20 @@ impl UsageCard {
             &[],
             None,
             |_| vec![],
-        ); // the view only
+        );
         if b.picks.get("chart").is_some_and(|p| p == "Week") {
             b.day = None;
         }
         ui.add_space(4.0);
     }
 
-    /// The week's tone, from the number only: red once ahead of the calendar by more than the gate's points, amber when
-    /// ahead, grey when not. The gate's hold is not in it
     pub fn tone(u: &Usage) -> Tone {
         let Some(ahead) = u
             .used()
             .zip(u.line().and_then(|l| l.calendar))
             .map(|(used, calendar)| used - calendar)
         else {
-            return Tone::Plain; // not both known: no claim
+            return Tone::Plain;
         };
         if ahead > u.gate.points {
             Tone::Bad
@@ -163,8 +151,6 @@ impl UsageCard {
         }
     }
 
-    /// The pills beside the week: how far ahead or behind, then the gate's words in grey ("Waits for room · 17:35") while it
-    /// holds the builds; the words say the time, so no hover
     fn week_pills(u: &Usage) -> Vec<FigurePill> {
         let mut all = vec![FigurePill {
             words: u.line().map_or(String::new(), |l| l.pace.clone()),
@@ -182,7 +168,6 @@ impl UsageCard {
         all
     }
 
-    /// The plan's name beside the card's title, when the login said it
     fn plan_fact(u: &Usage) -> Vec<crate::parts::Fact> {
         u.line()
             .filter(|l| !l.plan.is_empty())
@@ -190,7 +175,6 @@ impl UsageCard {
             .unwrap_or_default()
     }
 
-    /// "Out" in red at 100 %; else when the week runs out, red; or "Not before <reset>" in green when it lasts to the reset
     pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
         if u.used().is_some_and(|used| used >= 100.0) {
             return ("Out".into(), Tone::Bad);
@@ -201,7 +185,6 @@ impl UsageCard {
         }
     }
 
-    /// The four figures (the 5-hour window, the week, the calendar, when the week runs out), drawn by `prw_ui::usage::figures`
     pub fn figures(ui: &mut Ui, u: &Usage) {
         let Some(line) = u.line() else {
             if let Err(why) = &u.line {
@@ -211,7 +194,6 @@ impl UsageCard {
         };
         let reset = line.reset();
         let (runs, runs_tone) = Self::runs_words(u, &reset);
-        // a plan with no 5-hour limit has no such figure
         let window = line.window.map(|w| Figure {
             name: "5-hour window".into(),
             value: format!("{w:.0} %"),
@@ -250,8 +232,6 @@ impl UsageCard {
         prw_ui::usage::figures(ui, &all);
     }
 
-    /// Your own sessions' share and PR Watch's: what is left of the week's use after the builds, and PR Watch's line; none while
-    /// the week used or a course is not read: a course not read is not 0
     fn who(u: &Usage) -> Option<(f64, f64)> {
         let s = u
             .series()
@@ -261,7 +241,6 @@ impl UsageCard {
         Some((u.used()? - last(&s.builds) - p, p))
     }
 
-    /// The card's words on who used the week: a share that rounds to 0 says "0", never "-0"
     fn who_line(u: &Usage) -> Option<String> {
         let (s, p) = Self::who(u)?;
         let (s, p) = (GateRun::whole(s), GateRun::whole(p));
@@ -270,15 +249,12 @@ impl UsageCard {
         ))
     }
 
-    /// What the gate lets the builds use, and what it never stops
     fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let tz = TimeZone::system();
         let mode = u.gate.mode;
         let shown = GateWords::label(mode);
         let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
         let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
-        // wrapped: at 640 wide the sentence ran past the card and widened every card under it. A no-break space keeps a
-        // number with its % and a day with its time when a line wraps
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Builds may use").color(TEXT2));
             Controls::pick(
@@ -290,7 +266,6 @@ impl UsageCard {
                 &notes,
                 None,
                 |picked| {
-                    // the gate keeps every number it holds; the pick changes the mode (cmds/gateset.rs)
                     let key = MODES
                         .iter()
                         .find(|m| GateWords::label(**m) == picked)
@@ -299,13 +274,11 @@ impl UsageCard {
                     cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
                 },
             );
-            // while a lane waits for the gate: when the next build is
             let next = next_build(&b.read);
             if !next.is_empty() {
                 ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
             }
         });
-        // gate.json itself or its mode could not be read: why, in red, under the dropdown
         for why in ["gate.json", "mode"]
             .iter()
             .filter_map(|key| u.gate.bad.get(*key))
@@ -329,7 +302,6 @@ impl UsageCard {
     }
 }
 
-/// Dollars as shown: a whole number "$50", else two decimals "$12.40"
 pub fn money(usd: f64) -> String {
     if usd.fract() == 0.0 {
         format!("${usd:.0}")

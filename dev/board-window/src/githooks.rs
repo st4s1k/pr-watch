@@ -1,7 +1,3 @@
-// The four git hooks, in Rust: one program, dev-git-hook (src/bin/dev-git-hook.rs), linked as commit-msg, pre-commit, pre-push and
-// post-merge in state/git-hooks/ by `prw-dev run git-hooks` (prw-dev run setup githooks); core.hooksPath names that folder, so
-// every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
-// `install` refuses while the program is not built.
 use crate::cmds::devhome::DevHome;
 use crate::cmds::strings::Strings;
 use crate::decisionswriting::DecisionsWriting;
@@ -19,7 +15,6 @@ use std::time::Duration;
 const HOOKS: [&str; 4] = ["commit-msg", "pre-commit", "pre-push", "post-merge"];
 const PROGRAM: &str = "board-window/target/release/dev-git-hook";
 
-/// Whether a line is an AI attribution: a Co-Authored-By trailer, Claude Code's session link or its "Generated with" line
 fn is_attribution(line: &str) -> bool {
     let low = line.to_lowercase();
     low.starts_with("co-authored-by:")
@@ -28,12 +23,9 @@ fn is_attribution(line: &str) -> bool {
         || low.contains("generated with [claude code")
 }
 
-/// The git hooks of the clone: what each one does, and the links that install them
 pub struct GitHooks;
 
 impl GitHooks {
-    /// A commit message without its attribution lines (the maintainer, 2026-10-15: "no co-authored plz") and without the blank
-    /// lines left at its end; each line ends in a newline
     pub fn strip_attribution(message: &str) -> String {
         let mut kept: Vec<&str> = message.lines().filter(|l| !is_attribution(l)).collect();
         while kept.last().is_some_and(|l| l.trim().is_empty()) {
@@ -42,7 +34,6 @@ impl GitHooks {
         kept.iter().map(|l| format!("{l}\n")).collect()
     }
 
-    /// commit-msg: the message file is written whole beside itself, then moved over it
     pub fn commit_msg(file: &Path) -> i32 {
         let done = std::fs::read_to_string(file).and_then(|text| {
             let beside = PathBuf::from(format!("{}.strip", file.display()));
@@ -58,9 +49,6 @@ impl GitHooks {
         }
     }
 
-    /// pre-commit: the DECISIONS.md lines it adds pass `prw writing check` (decisionswriting.rs; 2026-11-14: "Queue the commit check"); no personal or company strings in a commit (the strings command: ~/.pr-watch-dev/strings.txt), so a commit to
-    /// dev/, its notes or its memory is refused at once, naming the file and the line. The branch named queue is left alone: its old
-    /// items name company repos, and the check only ever scanned main's tree (2026-11-17; queue-add scrubs each new item itself)
     pub fn pre_commit() -> i32 {
         if git_out(&["rev-parse", "--abbrev-ref", "HEAD"]).as_deref() == Some("queue") {
             return 0;
@@ -97,10 +85,6 @@ impl GitHooks {
         1
     }
 
-    /// pre-push: a push to main by hand waits while the ship lock is held, so a release cut is not lost to a moved main
-    /// (2026-11-06: v1.306.0 failed after four pushes by hand). It says once what it waits for, and goes on when the lock is
-    /// gone or its holder is dead. The holder's own pushes (its pid is an ancestor of this hook) pass at once, and so does a
-    /// push to any other branch. SHIP_LOCK_LOOK: seconds between looks (5)
     pub fn pre_push(stdin: &str) -> i32 {
         if !pushes_main(stdin) {
             return 0;
@@ -114,7 +98,7 @@ impl GitHooks {
         while lock.is_dir() {
             let mut pid = pid_of(&lock);
             if pid.is_empty() {
-                std::thread::sleep(Duration::from_secs(1)); // just made: its pid comes a moment later
+                std::thread::sleep(Duration::from_secs(1));
                 pid = pid_of(&lock);
             }
             if !pid.is_empty() {
@@ -122,7 +106,7 @@ impl GitHooks {
                     .parse::<i32>()
                     .is_ok_and(|n| unsafe { libc::kill(n, 0) } == 0);
                 if !alive || ancestor(&pid) {
-                    return 0; // its holder is gone, or this is the holder's own push
+                    return 0;
                 }
             }
             if !told {
@@ -138,11 +122,6 @@ impl GitHooks {
         0
     }
 
-    /// post-merge: the "Live after prw-dev run setup <parts>" lines of the commits ORIG_HEAD..HEAD start `prw-dev run live-after <sha>
-    /// <parts>` of the main checkout, detached (the merge does not wait), its output appended to dev/state/live-after.log. A pull
-    /// that names no part but changed dev/board-window starts it too, with no part: the program is built, so a tmux line or a
-    /// hook that names it runs main's code. core.hooksPath is shared by every worktree, so a worktree (its git dir is not the
-    /// common one) runs nothing. The exit status is always 0: the merge is done
     pub fn post_merge() -> i32 {
         let Some(dir) = git_out(&["rev-parse", "--path-format=absolute", "--git-dir"]) else {
             return 0;
@@ -187,7 +166,7 @@ impl GitHooks {
             .open(&log)
             .and_then(|out| {
                 let err = out.try_clone()?;
-                Program::part(&tools) // its own folder named, whatever the pull's caller names
+                Program::part(&tools)
                     .args(["live-after", &sha])
                     .args(&parts)
                     .stdin(std::process::Stdio::null())
@@ -208,9 +187,6 @@ impl GitHooks {
         0
     }
 
-    /// `prw-dev run live-after <sha> [part]...`, what post-merge starts: the program built from the code just pulled (cargo's
-    /// words when that fails), then the new program's `setup <parts>`; with no part, the build alone. The exit status: setup's,
-    /// 1 when the build failed, 0 with no part
     pub fn live_after(tools: &Path, args: &[String]) -> i32 {
         let (sha, parts) = args
             .split_first()
@@ -237,7 +213,6 @@ impl GitHooks {
             .unwrap_or(1)
     }
 
-    /// The program, by the name it is called with (its link's name): the exit status
     pub fn main(argv0: &str, args: &[String]) -> i32 {
         let name = Path::new(argv0)
             .file_name()
@@ -259,8 +234,6 @@ impl GitHooks {
         }
     }
 
-    /// `prw-dev run git-hooks`: the links of state/git-hooks, then the clone's core.hooksPath at that folder. Says what
-    /// changed, or that nothing did
     pub fn install(tools: &Path) -> Result<String, Error> {
         let tools = std::path::absolute(tools)?;
         if !tools.join("../.git").is_dir() {
@@ -308,7 +281,6 @@ impl GitHooks {
     }
 }
 
-/// Whether the pushed refs (git's stdin: local ref, local sha, remote ref, remote sha, a line each) include main
 fn formatted(root: &Path) -> bool {
     let staged = git_out(&[
         "diff",
@@ -353,7 +325,6 @@ fn pushes_main(stdin: &str) -> bool {
         .any(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
 }
 
-/// What a push waits for: the lock's note "A: B" gives "A's B", else the holder's pid
 fn waits_for(note: &str, pid: &str) -> String {
     match note.split_once(": ") {
         Some((who, what)) => format!("{who}'s {what}"),
@@ -361,7 +332,6 @@ fn waits_for(note: &str, pid: &str) -> String {
     }
 }
 
-/// The ship lock's folder: SHIP_LOCK (the tests), else dev/state/.ship.lock of the clone this worktree belongs to
 fn ship_lock() -> PathBuf {
     if let Some(lock) = std::env::var_os("SHIP_LOCK") {
         return PathBuf::from(lock);
@@ -376,7 +346,6 @@ fn ship_lock() -> PathBuf {
     DevHome::of(PathBuf::from(common).join("../dev")).join("state/.ship.lock")
 }
 
-/// Whether `pid` is this process or one above it (ps's table once, 50 steps at most; ps failed: no)
 fn ancestor(pid: &str) -> bool {
     let Ok(table) = procs::ps() else { return false };
     let mut at = std::process::id().to_string();
@@ -399,9 +368,6 @@ fn pid_of(lock: &Path) -> String {
         .to_string()
 }
 
-/// The parts a pulled commit asks to run: the words after "Live after prw-dev run setup" at a line's start or right after a
-/// sentence end (". ", "! ", "? "), up to the first word that is no part name or ends a sentence ("board githooks. Until it
-/// runs..." gives board and githooks). A mention in the middle of a sentence ("see Live after ...") is no mark.
 fn live_after_parts(message: &str) -> Vec<String> {
     const MARK: &str = "Live after prw-dev run setup ";
     let mut parts: Vec<String> = Vec::new();
@@ -445,7 +411,6 @@ fn git_out(args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// One link made to point at the program; whether it changed
 fn link(program: &Path, at: &Path) -> Result<bool, Error> {
     if std::fs::read_link(at).is_ok_and(|t| t == program) {
         return Ok(false);

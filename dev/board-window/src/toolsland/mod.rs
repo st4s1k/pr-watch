@@ -1,16 +1,3 @@
-// A tools item from built to landed or parked (it was runner/ts/toolsland.ts; `prw-dev run tools-land`, `ToolsLand::main`). The tools are
-// the pr-watch repo's dev/ (the maintainer, 2026-10-13: "I want to be able to continue development from any github host or
-// machine, so pr-watch-tools has to become part of the repo"): an item builds in its own worktree of the repo,
-// ../pr-watch-work/tools, on a branch from main as GitHub has it (origin/main). The runner's own check (`prw-dev run check`, never
-// the session's word) on a clean worktree, rebased on a main that moved (no new check after a passed one when main gained only
-// words or pr-watch's own files); one fix session when it fails; then under the land lock (Stop now lets it finish) the item's
-// commit pushed to main under the ship lock the other runners push with. A change only under dev/ makes no release. Its file
-// in the queue folder moves to done/tools/ after the push (a part built: its new text replaces the file). Then the clone takes
-// it: a fast-forward of the live folder, which waits while the clone is off main, has commits of its own or edits in the way;
-// runner files changed: the runners restart. A clash with main goes to one short session (ship/rebase.rs; one in the board's version line alone settles
-// itself first: versionclash.rs). Still failing, a clash the session did not settle or a session that asks: its file moves to
-// parked/tools/ (main never moves), its branch kept for a look. Each stage goes to state/tools-flight.json, for the devboard's Tools In flight. The world comes in as a `LandWorld`;
-// the real one is world.rs. The tools loop (loops/tools.rs) calls `ToolsLand::land`, `ToolsLand::park_item` and `ToolsLand::settle_live` in its own process.
 pub mod checkfailed;
 pub mod checkparts;
 pub mod livewait;
@@ -34,134 +21,77 @@ use taken::Taken;
 use versionclash::VersionClash;
 use world::Real;
 
-pub const CUT_WAIT: u64 = 1800; // seconds before the check again after the network cut a fix session
-pub const NAMED: usize = 5; // the files a reason names, at most
+pub const CUT_WAIT: u64 = 1800;
+pub const NAMED: usize = 5;
 
-/// Landed: a change to the runner's own files (its prompts, its charter) restarts the runners after their items. Paths
-/// from the tools root. A change under board-window/ alone restarts none here: the tools loop sees its own program change
-/// between two items (its code stamp, loops/toolsworld.rs)
 pub static RUNNER_FILES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^runner/").expect("a fixed pattern"));
 
-/// Words only, never code: main gaining only these after a passed check lands with no new check (the pr-watch-dev session,
-/// 2026-10-08: one item checked five times in 14 min, each time a queue or spec commit landed on main). The world names only
-/// the tools' own files, so pr-watch's own commits never ask for a new check
 pub static NOTES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)")
         .expect("a fixed pattern")
 });
 
-/// What a landing needs of the world: the item's worktree and its git, the check, the two locks, the queue folder, one fix
-/// session, the clone, the dev chat and the restart (twin of `LandWorld` and `ClashWorld` in node)
 pub trait LandWorld {
-    /// The tools root in the live folder: the clone's dev/
     fn t(&self) -> String;
-    /// The item's worktree: ../pr-watch-work/tools
     fn wt(&self) -> String;
-    /// A queue.log line
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
-    /// tools-flight <args>: the devboard's Tools In flight
     fn flight(&mut self, args: &[&str]);
-    /// One Claude session in the worktree; `retry`: on Opus, high
     fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End;
-    /// "" when none
     fn read(&mut self, path: &str) -> String;
-    /// The sha checked out there
     fn head(&mut self, dir: &str) -> String;
-    /// git fetch origin: main as GitHub has it
     fn fetch(&mut self);
-    /// The worktree's branch, "" when none
     fn branch_now(&mut self) -> String;
-    /// The worktree on `branch`, made at its HEAD
     fn checkout_branch(&mut self, branch: &str);
-    /// The worktree's files changed or new
     fn dirty(&mut self) -> Vec<String>;
-    /// Its commits after main, 0 when it has none or is not there
     fn ahead(&mut self, branch: &str) -> u64;
-    /// The page test files its HEAD adds or changes from main
     fn page_tests(&mut self) -> Vec<String>;
-    /// main (as last fetched) is under the worktree's HEAD
     fn on_main(&mut self) -> bool;
-    /// The worktree's own `prw-dev run check --no-update`, its output in `log`
     fn check(&mut self, log: &str) -> bool;
-    /// The land lock held
     fn hold(&mut self);
     fn let_go(&mut self);
-    /// The ship lock, the one every runner pushes under
     fn hold_ship(&mut self);
     fn let_go_ship(&mut self);
-    /// The worktree's last commit message
     fn message(&mut self) -> String;
-    /// The worktree's last commit amended with this message
     fn reword(&mut self, message: &str);
-    /// The worktree's HEAD pushed to main; false when it could not
     fn push(&mut self) -> bool;
-    /// The item's file in the queue folder, "" when it is not there
     fn item_path(&mut self, item: &str) -> String;
-    /// Where a build writes its item's whole new text (a part built)
     fn part_path(&mut self, item: &str) -> String;
-    /// The item is in parked/ (its park ended the session)
     fn item_parked(&mut self, item: &str) -> bool {
         let _ = item;
         false
     }
-    /// That file removed
     fn drop_part(&mut self, item: &str);
-    /// The item's text in the queue folder, "" when it is not there
     fn item_text(&mut self, item: &str) -> String;
-    /// The item's file moved to done/ on the `queue` branch; false when it could not (said in queue.log)
     fn queue_done(&mut self, item: &str, sha: &str) -> bool;
-    /// The item's file replaced by `file`'s text: a part built, with its commit
     fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool;
-    /// The item's file kept in parked/tools/ with `why`
     fn queue_parked(&mut self, item: &str, why: &str) -> bool;
-    /// The tools' files the worktree's HEAD changes from `sha`, a file moved: both its names; none when git fails
     fn changed_since(&mut self, sha: &str) -> Option<Vec<String>>;
-    /// The worktree gone, and `branch` with it when named
     fn drop_tree(&mut self, branch: &str);
-    /// The worktree as its branch's last commit: a fix cut short left it half done
     fn clean_tree(&mut self);
-    /// A rebase there given up, what it has uncommitted committed on its branch
     fn keep_left(&mut self);
     fn delete_branch(&mut self, branch: &str);
-    /// The live folder fast-forwarded to main, when nothing is in the way
     fn take_main(&mut self) -> Taken;
-    /// state/live-wait.json written: its since (HH:MM), kept while it waits, and whether pr-watch-dev heard this why already
     fn clone_waits(&mut self, why: &str, behind: u64) -> (String, bool);
-    /// This why heard by pr-watch-dev
     fn clone_told(&mut self);
-    /// state/live-wait.json removed: the clone has main
     fn clone_free(&mut self);
-    /// The line sent to the pr-watch-dev session; false when it did not go
     fn tell_dev(&mut self, line: &str) -> bool;
-    /// The restart, each runner after its item: its line (who restarts, who stays stopped)
     fn restart(&mut self) -> String;
-    /// A runner still waits to restart (state/.restart-*)
     fn restarting(&mut self) -> bool;
-    /// The worktree's rebase on main begun: none when it finished; else the files in conflict, the rebase stopped there
     fn rebase_on_main(&mut self) -> Option<Vec<String>>;
-    /// A file in conflict: its text before the item's commit, on main (with the item's commits so far), in the item's commit;
-    /// "" for none
     fn stages(&mut self, path: &str) -> [String; 3];
-    /// The three merged as git would; none: they clash
     fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String>;
-    /// `path` written so, the rebase gone on: as `rebase_on_main`
     fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>>;
-    /// The stopped rebase given up
     fn give_up(&mut self);
-    /// The worktree's clash with main settled by the short session the other lanes use (ship/rebase.rs's Rebase::fix), its branch moved to the result; else the worktree stays on the branch and the last session's end says why
     fn settle_clash(&mut self, branch: &str) -> Result<(), End>;
 }
 
 pub struct ToolsLand;
 
 impl ToolsLand {
-    /// The words after `tools-land`, for the help and a wrong call
     pub const ARGS: &'static str = "land <item> <branch> | park <item> <branch> <why> | settle";
 
-    /// `prw-dev run tools-land <land|park|settle>`: the tools runner's check, landing, park and the clone's take of main, by
-    /// hand. Exit 0 when done, parked too; 2 for a wrong call. The runner is the tools runner, whatever started it
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         std::env::set_var("LANE", "tools");
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -182,7 +112,6 @@ impl ToolsLand {
         files.iter().all(|file| NOTES.is_match(file))
     }
 
-    /// The one fix session's task, word for word as the bash said it
     pub fn fix_prompt(t: &str, wt: &str, item: &str, branch: &str, why: &str, log: &str) -> String {
         format!(
             "You are the tools runner's fix session; nobody is watching. The item \"{item}\" of the \
@@ -197,17 +126,14 @@ impl ToolsLand {
         )
     }
 
-    /// What a session's result line says after its first word ("PARKED the look is not settled": the look is not settled)
     fn said(result: &str) -> &str {
         result.split_once(' ').map_or(result, |(_, rest)| rest)
     }
 
-    /// The check's output: its last line (passed)
     pub fn last_line(log: &str) -> String {
         log.lines().last().unwrap_or("").to_string()
     }
 
-    /// The first files a reason names, a space between them
     fn named(files: &[String]) -> String {
         files
             .iter()
@@ -217,8 +143,6 @@ impl ToolsLand {
             .join(" ")
     }
 
-    /// The branch, rebased on main when main moved, passes the check in its worktree. `passed`: the commit that passed the check
-    /// before, "" when none: only words changed since then, no new check (git failed: checked)
     pub fn verify(
         w: &mut dyn LandWorld,
         branch: &str,
@@ -226,7 +150,7 @@ impl ToolsLand {
         passed: &str,
     ) -> Result<(), CheckFailed> {
         if w.branch_now() != branch {
-            w.checkout_branch(branch); // the session's top commit
+            w.checkout_branch(branch);
         }
         let dirty = w.dirty();
         if !dirty.is_empty() {
@@ -239,7 +163,7 @@ impl ToolsLand {
             return CheckFailed::because(format!("nothing was committed on {branch}"));
         }
         w.fetch();
-        let mut settled = false; // a clash settled by a session: only the check catches a wrong merge
+        let mut settled = false;
         if !w.on_main() {
             if let Some(clash) = VersionClash::rebase_settled(w) {
                 w.flight(&[
@@ -252,7 +176,7 @@ impl ToolsLand {
                         let reason = if end.result.is_empty() {
                             "no result line"
                         } else if end.result.starts_with("READY") {
-                            "its result is not on main" // it said ready, Rebase::fix found the commit not on main
+                            "its result is not on main"
                         } else {
                             Self::said(&end.result)
                         };
@@ -270,7 +194,7 @@ impl ToolsLand {
                         end.limit_wait.seconds
                     } else {
                         CUT_WAIT
-                    }); // a cut waits, as the fix session does
+                    });
                 }
                 settled = true;
             }
@@ -305,9 +229,6 @@ impl ToolsLand {
         CheckFailed::because(format!("the check failed {parts}"))
     }
 
-    /// The worktree's HEAD pushed to main under the ship lock: true; false when main moved meanwhile (its HEAD is no fast-forward
-    /// of main any more: rebase and check again). GitHub not reachable (VPN off, an outage): the push waits for it, 1, 2, 4, 8,
-    /// then every 10 min, as the other runners' pushes (ship/push.rs)
     pub fn push_tools(w: &mut dyn LandWorld) -> bool {
         w.hold_ship();
         let mut tries = 1;
@@ -333,7 +254,6 @@ impl ToolsLand {
         pushed
     }
 
-    /// The checked item lands: pushed to main. The item's sha on main, "" when main moved meanwhile (rebase and check again)
     pub fn land_main(w: &mut dyn LandWorld) -> String {
         let wt = w.wt();
         let sha = short(&w.head(&wt));
@@ -344,7 +264,6 @@ impl ToolsLand {
         }
     }
 
-    /// A part built: the last commit's subject and body set from the build's new item text (partsubject.rs); a rerun changes nothing
     pub fn name_part(w: &mut dyn LandWorld, item: &str) {
         let path = w.part_path(item);
         let md = w.read(&path);
@@ -353,16 +272,13 @@ impl ToolsLand {
         }
     }
 
-    /// The pushed item leaves the queue folder: its file to done/ with its commit, or (a part built: the build wrote the new text
-    /// to its part file) replaced by that text. No part file and two or more parts left: it stays queued. A save that fails is
-    /// said, never a stop: the item is picked again
     pub fn queue_after(w: &mut dyn LandWorld, item: &str, sha: &str) {
         let part = w.part_path(item);
         let replaced = !w.read(&part).is_empty();
         if !replaced && Parts::not_last(&w.item_text(item)) {
             w.say(&format!(
                 "  \"{item}\" has parts left and its build wrote no part text: it stays queued"
-            )); // not the last part
+            ));
             return w.drop_part(item);
         }
         let took = if replaced {
@@ -378,10 +294,6 @@ impl ToolsLand {
         }
     }
 
-    /// What waits before a landed item is live: runner files, every runner's restart after its item (in a tmux session of its own,
-    /// so this runner never waits on itself); none marked (none runs, or each one that runs was stopped by you): live at once, a
-    /// runner started later runs the new files. Else nothing (the maintainer, 2026-10-07: the board is loaded from its folder, and
-    /// Claude Code reloads it when its files change). `flight`: the words that say done
     pub fn after_live(w: &mut dyn LandWorld, changed: &[String], flight: &[&str]) {
         let board = changed.iter().any(|file| file.starts_with("devboard/"));
         let noted = |w: &mut dyn LandWorld, words: &[&str], note: &str| {
@@ -426,8 +338,6 @@ impl ToolsLand {
         );
     }
 
-    /// The live folder takes main, and state/live-wait.json says why when it cannot ("Clone waits: <why> · N behind · since
-    /// 14:23"); pr-watch-dev hears a new why once. The dev checkout fell 111 commits behind unseen, 2026-10-22
     fn take_now(w: &mut dyn LandWorld) -> Taken {
         let live = w.take_main();
         if live.waits.is_empty() {
@@ -446,7 +356,6 @@ impl ToolsLand {
         live
     }
 
-    /// A landed item: the live folder takes main now, or waits for it (the item stays Live, why in its note)
     pub fn goes_live(w: &mut dyn LandWorld) {
         let live = Self::take_now(w);
         if live.waits.is_empty() {
@@ -456,9 +365,6 @@ impl ToolsLand {
         w.flight(&["live", "--note", &format!("waits: {}", live.waits)]);
     }
 
-    /// At each pass: the live folder takes main once nothing is in the way any more (an item waiting for it goes live; the tools'
-    /// files from another Mac come in too, and runner files among them restart the runners); an item that waited for the restart
-    /// is live once no runner waits to restart
     pub fn settle_live(w: &mut dyn LandWorld) {
         let live = Self::take_now(w);
         if !live.waits.is_empty() {
@@ -478,15 +384,12 @@ impl ToolsLand {
         }
     }
 
-    /// The item parked with `why`: its file in the queue folder moves to parked/tools/ on the `queue` branch (main never moves);
-    /// an item with no file is only said. Its branch kept for a look (what the session left uncommitted committed on it first),
-    /// the worktree gone
     pub fn park_item(w: &mut dyn LandWorld, item: &str, branch: &str, why: &str) {
         w.keep_left();
         w.drop_tree("");
         let kept = w.ahead(branch) != 0;
         if !kept {
-            w.delete_branch(branch); // nothing on it to look at
+            w.delete_branch(branch);
         }
         w.say(&format!(
             "  parked \"{item}\": {why}{}",
@@ -518,8 +421,6 @@ impl ToolsLand {
         w.drop_tree("");
     }
 
-    /// The runner's own check, one fix session when it fails (a fix that fails or does not make it pass gets one more, on Opus,
-    /// high, unless it ran on Opus), then the landing; else parked
     pub fn land(w: &mut dyn LandWorld, item: &str, branch: &str) {
         let (t, wt) = (w.t(), w.wt());
         let log = format!(
@@ -527,7 +428,7 @@ impl ToolsLand {
             DevHome::of(&t).display(),
             branch.strip_prefix("tools/").unwrap_or(branch)
         );
-        let (mut fixes, mut last, mut passed) = (0, false, String::new()); // last: the fix session that ran was the last to try (an Opus one)
+        let (mut fixes, mut last, mut passed) = (0, false, String::new());
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);
             let Err(CheckFailed { why, clash }) = Self::verify(w, branch, &log, &passed) else {
@@ -537,7 +438,7 @@ impl ToolsLand {
                 w.hold();
                 let sha = Self::land_main(w);
                 if sha.is_empty() {
-                    w.let_go(); // main moved meanwhile: rebased, checked again unless only words
+                    w.let_go();
                     continue;
                 }
                 w.say(&format!("  pushed {sha} to main"));
@@ -558,7 +459,7 @@ impl ToolsLand {
                     &format!("{why} after a fix session (log: {log})"),
                 );
             }
-            let retry = fixes >= 1; // the first fix did not make it pass
+            let retry = fixes >= 1;
             if retry {
                 w.clean_tree();
             }
@@ -633,7 +534,7 @@ impl ToolsLand {
                 "  the API credit ran out in the fix session: the check again in 30 min".to_string()
             } else if end.login {
                 "  the fix session was cut off (the login): the check again once it works"
-                    .to_string() // the login wait holds its start
+                    .to_string()
             } else {
                 "  the fix session was cut off (the network): the check again in 30 min".to_string()
             });

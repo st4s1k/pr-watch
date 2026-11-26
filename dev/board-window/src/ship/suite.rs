@@ -1,7 +1,3 @@
-// The release's suite and the wait on its red tests. A release runs the full suite on main's head. A red suite queues its failing
-// tests in the tests lane and releases nothing; the next cut waits for those items, then runs the suite again. A test that stays
-// red after two fixes is parked: the maintainer decides, in a topic file the release names. The maintainer, 2026-11-13 03:18:
-// "existing bugs finish, tests run, failed tests are fixed, tests green, release is a go".
 use super::{short, World};
 use crate::loops::batch::BatchItem;
 use crate::testsjob::bugs::Failed;
@@ -9,9 +5,8 @@ use crate::testsjob::item::Item;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
-const LANE: &str = "tests"; // the queue folder the red suite's items go in
+const LANE: &str = "tests";
 
-/// How one suite run on a release ended: green, red with its log and the failing lines, or no result
 #[derive(Clone, Debug, PartialEq)]
 pub enum Suite {
     Green,
@@ -28,8 +23,6 @@ impl Suite {
         }
     }
 
-    /// Why a cut waits on the last red suite's items (none when it does not): one of them is parked (its topic is written once,
-    /// and the maintainer decides), or some are still queued
     pub fn waits(w: &mut dyn World) -> Option<String> {
         let listed = w.freeze(LANE).unwrap_or_default();
         if listed.is_empty() {
@@ -38,7 +31,7 @@ impl Suite {
         let Some(queued) = w.queued_now(LANE) else {
             return Some("  release waits: the tests lane could not be read".to_string());
         };
-        let mut parked = vec![]; // each parked item gets its topic, not only the first
+        let mut parked = vec![];
         for id in listed.iter().filter(|id| !queued.contains(id)) {
             if let Some((title, text)) = w.parked_text(LANE, id) {
                 let name = Self::topic(w, &title, &text);
@@ -57,7 +50,6 @@ impl Suite {
         })
     }
 
-    /// The suite on `head`; none when green (the release goes), else the line that says why it waits
     pub fn run(w: &mut dyn World, head: &str) -> Option<String> {
         let sha = short(head);
         let again = w.freeze(LANE).is_some_and(|ids| !ids.is_empty());
@@ -71,17 +63,17 @@ impl Suite {
                 None
             }
             Self::Red { log, failed } => {
-                let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&Failed::of(line).test)).collect(); // a page test is no bug
+                let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&Failed::of(line).test)).collect();
                 if failed.is_empty() {
                     w.say(&format!("  suite on {sha}: only page tests failed, which are not queued: release goes"));
                     return None;
                 }
-                let before = w.queued_now(LANE); // none: the look failed, so no fix can be told new
+                let before = w.queued_now(LANE);
                 w.queue_failures(head, &log, &failed);
                 let now = w.queued_now(LANE).unwrap_or_default();
                 if let Some(before) = before {
                     let new: Vec<String> = now.iter().filter(|id| !before.contains(id)).cloned().collect();
-                    w.mark_vip(LANE, &new, "the release"); // a red main holds the release: its fixes build first
+                    w.mark_vip(LANE, &new, "the release");
                 }
                 w.keep_freeze(LANE, &now);
                 Some(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
@@ -90,7 +82,6 @@ impl Suite {
         }
     }
 
-    /// The topic of a test that stays red: written once, its name returned (a file there is the maintainer's: never overwritten)
     fn topic(w: &mut dyn World, title: &str, text: &str) -> String {
         let test = title.split_whitespace().next().unwrap_or(title);
         let name = Item::name_of("red", test);
@@ -118,7 +109,6 @@ impl Suite {
         name
     }
 
-    /// The lines of a parked item that say why it parked: each "Retry alone:" and "Parked:" line
     fn notes_of(text: &str) -> impl Iterator<Item = &str> {
         text.lines()
             .filter(|l| l.starts_with("Retry alone:") || l.starts_with("Parked:"))

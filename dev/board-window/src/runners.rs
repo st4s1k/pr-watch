@@ -1,8 +1,3 @@
-// The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, then
-// Settings: settings.rs), and the callout that says builds wait. The watchdog is a row of the header's Status (status.rs).
-// A runner's Pause and Session are icons at its row's start, Session greyed while no session of its lane runs (the maintainer,
-// 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's
-// (Runners.tsx, Now.tsx, Banner.tsx). The header bar is header.rs.
 use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
 use crate::controls::{dot, Controls, Kind};
@@ -28,7 +23,6 @@ use egui_extras::{Column, TableBuilder};
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
-/// The runners in Now's and Settings' order: their key in the read, their name on the board (the lane's, as Settings names them)
 pub const RUNNERS: [(&str, &str); 5] = [
     ("", "Features"),
     ("bugs", "Bugs"),
@@ -37,8 +31,6 @@ pub const RUNNERS: [(&str, &str); 5] = [
     ("refactor", "Refactor"),
 ];
 
-/// A runner session's name on every row and question: a job's own name ("Errors triage"), else its lane's and its label
-/// ("Features build"); a builder 2 or more is its lane
 pub fn session_name(lane: &str, label: &str) -> String {
     if let Some((_, name, _)) = crate::reader::settings::JOBS
         .iter()
@@ -56,7 +48,7 @@ pub fn session_name(lane: &str, label: &str) -> String {
         } else {
             b.row.1
         }
-    }); // Features is the empty key
+    });
     let lane = RUNNERS
         .iter()
         .find(|(key, _)| *key == lane)
@@ -71,15 +63,12 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         true,
         Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
         |ui, b| {
-            // Stop asks how, and Start takes its place once stopped; Pause is Resume while every runner is paused by you
-            // (switches.ts). The words say "all": the buttons act on every runner
             if holds(&b.read).stop.is_none() {
                 let ways = vec![
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
                 ];
                 match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
-                    // Stop now cuts the builds off and they start again from scratch: it asks first (confirm.rs)
                     Some((way, cmd)) if way == "Stop now" => {
                         confirm::ask(ui.ctx(), stop_now(b, cmd))
                     }
@@ -133,7 +122,6 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     );
 }
 
-/// What Resume all calls: under the top Pause one `resume` ends it; else each runner's own pause is ended
 pub fn resume_calls(r: &Value) -> Cmd {
     if RowState::top_paused(r) {
         cmd(&["resume"])
@@ -145,13 +133,11 @@ pub fn resume_calls(r: &Value) -> Cmd {
     }
 }
 
-/// The question before Stop now: the runner sessions it ends, named as the Sessions card names them, and what is lost
 pub(crate) fn stop_now(b: &Board, cmd: Cmd) -> Ask {
     let (title, lines) = stop_now_words(&b.read);
     Ask::new(&title, lines, "Stop now", Icon::Stop, cmd)
 }
 
-/// The question's title and lines (the window's and the menu bar icon's)
 pub fn stop_now_words(r: &Value) -> (String, Vec<String>) {
     let ending: Vec<String> = sessions(r)
         .runner
@@ -175,15 +161,12 @@ pub fn stop_now_words(r: &Value) -> (String, Vec<String>) {
     ("Stop all runners now?".into(), vec![ends, lost.into()])
 }
 
-/// A runner's share of the week as the Share column says it: its words, the bar's length, and why it is not known when it is
-/// not (red, with the reason as its hover)
 pub(crate) struct Share {
     pub(crate) words: String,
     pub(crate) bar: f32,
     pub(crate) why: Option<String>,
 }
 
-/// The largest share bar across the runners, the jobs and Others, at least 1.0
 pub(crate) fn most_share(shares: &Shares) -> f32 {
     RUNNERS
         .iter()
@@ -194,7 +177,6 @@ pub(crate) fn most_share(shares: &Shares) -> f32 {
         .fold(1.0, f32::max)
 }
 
-/// A runner's row: its key, its name, its state, its share of the week, and whether it runs
 type NowRow<'a> = (
     &'a str,
     &'a str,
@@ -204,7 +186,6 @@ type NowRow<'a> = (
     Option<String>,
 );
 
-/// Why a runner that waits has nothing to build (its lane's words), then the usage gate's line
 fn idle_hover(r: &Value, lane: &str) -> String {
     let u = usage_of(r);
     let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system())
@@ -230,7 +211,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
             let runner = runner_of(&b.read, lane);
             let (words, tone, building) = RowState::of(&b.read, lane, &runner);
             let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
-                && words.starts_with("Waiting"); // not while paused
+                && words.starts_with("Waiting");
             let idle = waits.then(|| idle_hover(&b.read, lane));
             let state = (
                 words,
@@ -243,7 +224,6 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .collect();
     let others = share(&shares, "others");
     let most = most_share(&shares);
-    // the share column takes what is left of the card: a scroll area has no end, so the table is told where the card's is
     let label_w = rows
         .iter()
         .map(|x| x.3.words.as_str())
@@ -260,7 +240,6 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .id_salt("now scroll")
         .show(ui, |ui| {
             ui.set_max_width(room);
-            // inside the scroll area, so the stripes' half-gap past the cells is not cut off by its edge
             inset(ui, |ui| {
                 TableBuilder::new(ui)
                     .id_salt("now")
@@ -270,7 +249,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                     .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
                     .column(Column::auto().at_least(100.0))
                     .column(Column::auto().at_least(110.0))
-                    .column(Column::remainder().at_least(100.0).clip(true)) // clipped: its bar must not widen it
+                    .column(Column::remainder().at_least(100.0).clip(true))
                     .header(HEAD_HIGH, |mut h| {
                         for name in ["", "Runner", "State", "Share of use"] {
                             h.col(|ui| {
@@ -305,7 +284,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                         body.row(CONTROL_HIGH, |mut row| {
                             row.col(|_| {});
                             row.col(|ui| {
-                                ui.add_space(14.0); // a dot and the gap after it
+                                ui.add_space(14.0);
                                 ui.label(RichText::new("Other").color(TEXT2));
                             });
                             row.col(|_| {});
@@ -316,12 +295,8 @@ fn now(ui: &mut Ui, b: &mut Board) {
         });
 }
 
-/// A runner's share of the week as a thin bar, the largest share filling it, and its words at the bar's right end,
-/// the numbers lined up there. The bar is as long as the column leaves, so a wide card has a long bar (the same
-/// length for every row: the words' slot is as wide as the widest). No track behind the bar: a track reads as a
-/// scale to 100 %, and these only compare the runners
 pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
-    let label_w = label_w + 4.0; // a point or two of air at the right edge, which would cut the % sign
+    let label_w = label_w + 4.0;
     let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(6.0);
     ui.scope(|ui| {
         ui.visuals_mut().extreme_bg_color = egui::Color32::TRANSPARENT;
@@ -339,8 +314,6 @@ pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) 
     );
 }
 
-/// A share's words, red with the reason on hover when it is not known; the cell's right edge keeps a little air, which
-/// would cut the % sign. In a right-to-left layout
 pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
     ui.add_space(4.0);
     let (colour, hover) = match &share.why {
@@ -353,8 +326,6 @@ pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
     }
 }
 
-/// A runner's part of the use the week counted (its units over all counted units, so every row and Others add to 100 %); "reading" until every
-/// session of the week was read once, and "unknown" in red, with the reason, when the shares cannot be said
 pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
     let unknown = |why: String| Share {
         words: "unknown".into(),
@@ -384,7 +355,6 @@ pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
     }
 }
 
-/// While the file says the gate holds the builds: the one word, "Waits for room · 17:35"
 pub fn band(ui: &mut Ui, b: &mut Board) {
     if let Some(p) = usage_of(&b.read).held {
         let (words, tone) = GateWords::hold(&p);
@@ -392,7 +362,6 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
     }
 }
 
-/// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session
 fn row_buttons(
     ui: &mut Ui,
     b: &mut Board,
@@ -435,7 +404,6 @@ fn row_buttons(
     }
     if Controls::quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
         if let Some(s) = runner_session(&b.read, lane) {
-            // under the lane's card, which opens if it was folded
             if let Some(l) = lanes(&b.read).iter().find(|l| l.key == lane) {
                 b.folded.remove(l.title);
             }

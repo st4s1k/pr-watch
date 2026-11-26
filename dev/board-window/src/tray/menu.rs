@@ -1,11 +1,8 @@
-// The menu bar icon's words and presses, with no window or AppKit in them (the tests use this file). `Shown::of` is what the
-// icon and its rows say; when it changes, the menu is made again. The words are the Runners card's and the lanes' own.
 use crate::lanehead::LaneHead;
 use crate::read::{holds, lanes};
 use crate::rowstate::RowState;
 use serde_json::Value;
 
-/// How the icon looks: lit while runners run, paused while all are paused by you, dim when none runs
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     Lit,
@@ -13,7 +10,6 @@ pub enum Look {
     Dim,
 }
 
-/// What a menu item does
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
     Open,
@@ -26,7 +22,6 @@ pub enum Press {
 }
 
 impl Press {
-    /// The item's id in the menu, and back
     pub fn id(self) -> &'static str {
         match self {
             Press::Open => "open",
@@ -53,7 +48,6 @@ impl Press {
         .find(|p| p.id() == id)
     }
 
-    /// The `prw-dev run` calls of the press: the Runners card's own
     pub fn calls(&self, r: &Value) -> Vec<Vec<String>> {
         match self {
             Press::PauseAll => crate::run::cmd(&["pause"]),
@@ -65,16 +59,14 @@ impl Press {
     }
 }
 
-/// One line of the menu, top to bottom
 #[derive(Debug, PartialEq)]
 pub enum Entry {
     Row(String),
     Separator,
-    Item(Press, &'static str, bool), // the press, its words, whether it is on
+    Item(Press, &'static str, bool),
     Sub(&'static str, Vec<(Press, &'static str)>),
 }
 
-/// What the icon and its menu show now
 #[derive(Debug, PartialEq)]
 pub struct Shown {
     pub look: Look,
@@ -85,7 +77,7 @@ pub struct Shown {
 
 impl Shown {
     pub fn of(r: &Value) -> Shown {
-        let runs = holds(r).stop.is_none(); // the Runners card's own test: Stop all until a Stop holds
+        let runs = holds(r).stop.is_none();
         let all_paused = RowState::all_paused(r);
         let look = if !runs {
             Look::Dim
@@ -114,7 +106,6 @@ impl Shown {
         }
     }
 
-    /// The menu: the rows, greyed; Open; Pause or Resume all; Stop all or Start all; Quit
     pub fn entries(&self) -> Vec<Entry> {
         let mut out: Vec<Entry> = self.rows.iter().cloned().map(Entry::Row).collect();
         out.push(Entry::Separator);

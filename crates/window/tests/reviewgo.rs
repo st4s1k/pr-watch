@@ -316,6 +316,19 @@ fn a_busy_answer_asks_and_a_pick_sends_review_busy_once() {
 }
 
 #[test]
+fn a_busy_pick_says_starting_the_review_before_the_answer() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_now_answers(vec![Ok(asking(busy()))]);
+    let mut harness = go_window("reviewgo-busy-pick.json", prw.holding_presses());
+    link(&harness, "Review now").click();
+    harness.run_steps(8);
+    button(&harness, "Add another worker and start it").click();
+    harness.run_steps(6);
+    harness.get_by_label("Starting the review\u{2026}");
+    assert_eq!(seen.lock().unwrap().held.len(), 1, "no answer yet");
+}
+
+#[test]
 fn do_this_every_time_keeps_the_answer() {
     let (prw, seen) = Watching::new();
     let prw = prw.review_now_answers(vec![Ok(asking(busy()))]);

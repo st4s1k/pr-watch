@@ -777,15 +777,36 @@ fn approve_is_sent_once_with_its_head() {
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
-    harness.run_steps(4);
-    harness
-        .get_by_role_and_label(egui::Role::Link, "Approve")
-        .click();
-    harness.run_steps(4);
+    harness.step();
+    harness.step();
+    harness.get_by_label("Approving\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Approve")
+        .is_none());
     assert_eq!(
         presses(&seen),
         [approve_press()],
         "once while it is in flight, at the head `prw` named"
+    );
+}
+
+#[test]
+fn a_refused_approve_puts_the_link_back_with_its_reason() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-approve-refused.json", prw.holding_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Approve")
+        .click();
+    harness.run_steps(4);
+    let answer = seen.lock().unwrap().held.remove(0);
+    answer.send(Err("no token".into())).unwrap();
+    harness.run_steps(6);
+    harness.get_by_role_and_label(egui::Role::Link, "Approve");
+    assert!(harness.query_by_label("Approving\u{2026}").is_none());
+    assert_eq!(
+        harness.query_all_by_label("no token").count(),
+        2,
+        "in the card's bar and in the status bar"
     );
 }
 

@@ -1,6 +1,7 @@
 use crate::ask::Ask;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
+use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::sessionrow::SessionRowView;
 use crate::sessions::{SessionRow, SessionsAnswer, SessionsState};
@@ -21,6 +22,7 @@ pub enum SessionsGo {
 
 pub struct SessionsPane<'a> {
     pub state: &'a mut SessionsState,
+    pub pending: &'a Pending,
 }
 
 impl SessionsPane<'_> {
@@ -98,7 +100,7 @@ impl SessionsPane<'_> {
         }
         let now = clock::now();
         for row in &answer.rows {
-            if let Some(open) = Self::row(ui, row, now) {
+            if let Some(open) = Self::row(ui, row, now, self.pending) {
                 *go = Some(open);
             }
         }
@@ -107,9 +109,9 @@ impl SessionsPane<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, row: &SessionRow, now: i64) -> Option<SessionsGo> {
+    fn row(ui: &mut Ui, row: &SessionRow, now: i64, pending: &Pending) -> Option<SessionsGo> {
         crate::profile_fn!();
-        let painted = SessionRowView { row, now }.show(ui);
+        let painted = SessionRowView { row, now, pending }.show(ui);
         if let Some(press) = painted.pressed.and_then(|n| row.presses.get(n)) {
             let action = row.action(press);
             return Some(match &press.ask {

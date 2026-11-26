@@ -142,11 +142,11 @@ impl CardAction {
             CardAction::AutoPush { key, .. } => (Control::AutoPush, key.clone()),
             CardAction::RepoAutoReview { repo, .. } => (Control::RepoAutoReview, repo.clone()),
             CardAction::Press { key, word: w, .. } => word(w, key),
-            CardAction::Session { id, word: w, .. } => word(w, id),
-            CardAction::Busy { key, .. } => word("busy", key),
+            CardAction::Session { id, word: w, .. } => (Control::Session(w.clone()), id.clone()),
+            CardAction::Busy { key, .. } => (Control::Review("busy".into()), key.clone()),
             CardAction::HeldMine { key } => word("held-mine", key),
             CardAction::Start { key, .. } => word("start", key),
-            CardAction::Approve { key, .. } => word("approve", key),
+            CardAction::Approve { key, .. } => (Control::Review("approve".into()), key.clone()),
             CardAction::Mine {
                 press: MinePress::Rebase { keys },
                 ..
@@ -177,13 +177,14 @@ impl CardAction {
                 ..
             } => Some(Intent::On(*on)),
             CardAction::Mine { press, .. } => press.intent(),
-            CardAction::Press { word, .. } => Some(Intent::Words(Self::pressing(word))),
+            CardAction::Press { word, .. } | CardAction::Session { word, .. } => {
+                Some(Intent::Words(Self::pressing(word)))
+            }
             CardAction::Start { .. } => Some(Intent::Words("Starting\u{2026}")),
-            CardAction::Approve { .. }
-            | CardAction::Session { .. }
-            | CardAction::Busy { .. }
-            | CardAction::HeldMine { .. }
-            | CardAction::Ticket { .. } => None,
+            CardAction::Approve { .. } => Some(Intent::Words("Approving\u{2026}")),
+            CardAction::Busy { how, .. } if how == "wait" => Some(Intent::Words("Queuing\u{2026}")),
+            CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
+            CardAction::HeldMine { .. } | CardAction::Ticket { .. } => None,
         }
     }
 
@@ -195,6 +196,9 @@ impl CardAction {
             "check-again" => "Trying the fix again\u{2026}",
             "pr-push" => "Pushing\u{2026}",
             "pr-ready" => "Marking it ready\u{2026}",
+            "review-stop" => "Stopping\u{2026}",
+            "review-close" | "end-rogue" => "Ending\u{2026}",
+            "export" => "Exporting\u{2026}",
             _ => "Sending\u{2026}",
         }
     }

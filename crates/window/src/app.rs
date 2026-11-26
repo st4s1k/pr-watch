@@ -488,12 +488,16 @@ impl App {
 
     fn poll_sessions(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Sessions);
-        self.state.sessions.poll(&*self.prw, now, shown);
+        if self.state.sessions.poll(&*self.prw, now, shown) {
+            self.state.pending.listed(Listed::Sessions);
+        }
     }
 
     fn poll_reviews(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Reviews);
-        self.state.reviews.poll(&*self.prw, now, shown);
+        if self.state.reviews.poll(&*self.prw, now, shown) {
+            self.state.pending.listed(Listed::Reviews);
+        }
     }
 
     fn poll_queue(&mut self) {
@@ -1059,6 +1063,7 @@ impl App {
         let mut ticket_pressed = false;
         let mut reviews_pressed = false;
         let mut queue_pressed = false;
+        let mut sessions_pressed = false;
         for Ended { action, result } in self.state.pending.poll() {
             refresh = true;
             ticket_pressed |= matches!(action, CardAction::Ticket { .. });
@@ -1070,6 +1075,7 @@ impl App {
                     | CardAction::HeldMine { .. }
             );
             queue_pressed |= matches!(action, CardAction::Press { .. } | CardAction::Busy { .. });
+            sessions_pressed |= matches!(action, CardAction::Session { .. });
             match result {
                 Ok(words) => {
                     if !words.is_empty() {
@@ -1088,6 +1094,9 @@ impl App {
                     self.said = why;
                 }
             }
+        }
+        if sessions_pressed {
+            self.state.sessions.refresh(&*self.prw);
         }
         if refresh {
             self.read_my_prs_fresh();

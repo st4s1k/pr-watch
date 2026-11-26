@@ -1,5 +1,3 @@
-// The test for company data (src/session/company.rs): it reads ~/.pr-watch/config.json once and says whether a text names a
-// company ticket, repo, org or host, so that text never goes to Antigravity. Every name here is made up, the real config is never read.
 use prw_dev::session::company::Company;
 use std::fs;
 use std::path::{Path, PathBuf};

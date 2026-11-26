@@ -399,22 +399,6 @@ impl Board {
         ));
     }
 
-    /// The Quota popup opened: reads Antigravity's quota on a thread of its own (a read under a minute old is used again), then
-    /// asks for a read of the state
-    pub fn read_quota(&self) {
-        let (Some(tools), Some(live)) = (self.tools.clone(), &self.live) else {
-            return;
-        };
-        let wake = live.wake.clone();
-        std::thread::spawn(move || {
-            crate::quota_read::QuotaRead::read_live(
-                &tools,
-                &crate::reader::agy::key().unwrap_or_default(),
-            );
-            let _ = wake.send(());
-        });
-    }
-
     pub fn stage_open(&self, at: &str, name: StageName) -> bool {
         let named = self
             .stage

@@ -1,5 +1,3 @@
-// The chain of steps one session tries (src/session/chain.rs): from the stage's order, the row's pick, the switches, the key, the
-// company test and the model. Pure, no world.
 use prw_dev::reader::agy::{self, AgyCatalog};
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{EqualRow, EqualSide, Orders, Step};
@@ -727,13 +725,11 @@ fn a_poolless_antigravity_step_is_ready_when_switch_is_on() {
     {
         let step = agy("gemini-pro-orchestrator-g1-pro");
         assert!(!Chain::ready(&step, &dir, now), "switch off: {step:?}");
-        assert!(!Chain::can_run(&step, &dir, now), "switch off: {step:?}");
     }
     std::fs::write(dir.join("antigravity.on"), "x").unwrap();
     {
         let step = agy("gemini-pro-orchestrator-g1-pro");
         assert!(Chain::ready(&step, &dir, now), "switch on: {step:?}");
-        assert!(Chain::can_run(&step, &dir, now), "switch on: {step:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

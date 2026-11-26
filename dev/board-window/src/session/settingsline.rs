@@ -263,7 +263,7 @@ impl SettingsLine {
             .and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
-        let ready = |step: &Step| Chain::can_run(step, &state, now); // the session's own rule
+        let ready = |step: &Step| Chain::ready(step, &state, now); // the session's own rule
         Self::line_in(
             args,
             json.as_ref(),

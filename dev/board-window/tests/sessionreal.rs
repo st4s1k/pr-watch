@@ -42,8 +42,6 @@ printf '%s\n' "$@" > "$OUT/own-words"
 exec "$PRW_DEV" "$@"
 "#;
 
-/// A stand-in for the keychain: its words kept in $OUT, then $KEYCHAIN (the API credit's key) or $GEMINI_KEYCHAIN (the Gemini
-/// key) is what it gives, none when empty
 const SECURITY: &str = r#"#!/bin/sh
 echo "$*" >> "$OUT/security"
 case "$*" in
@@ -59,11 +57,8 @@ const ANT: &str = r#"#!/bin/sh
 echo "$ANT_TOKEN"
 "#;
 
-/// A stand-in for agy: its model, its last word (the effort), the keys it got and its --settings kept in $OUT, its words in
-/// agy-args, then (when $LEAK is set) a line that holds the Gemini key and a real refusal's words (2026-10-30), exit 3. The
-/// quota read the session makes first (`agy -p /usage`, df2f25311) is no model call: not kept
 const AGY: &str = r#"#!/bin/sh
-[ "$2" = "/usage" ] && exit 3
+[ "$2" = "/usage" ] && { echo "$*" >> "$OUT/agy-usage"; exit 3; }
 for word; do [ "$last" = "--model" ] && model=$word; [ "$last" = "--settings" ] && settings=$word; last=$word; done
 echo "$model $last key=${GEMINI_API_KEY-none} api=${ANTHROPIC_API_KEY-none} settings=${settings-none}" >> "$OUT/agy"
 printf '%s\n' "$@" >> "$OUT/agy-args"
@@ -502,7 +497,7 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     .unwrap();
     fs::write(h.tools.join("state/sources.json"), r#"{"plan":["subscription"],"build":["antigravity gemini-4-neon","antigravity gemini-4-argon","subscription"]}"#).unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
-    fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // the API credit is on too: agy gets its own key only
+    fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
     fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap(); // room is open: no real repo scan in the test
     let ran = h.run_with(
         &[
@@ -523,7 +518,6 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
-    // Neon, then Argon, each with the Gemini key and no API key; then Claude Code takes the task at once, told a first session stopped
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(h.out("agy"), format!("gemini-4-neon high key=gem-made-up api=none {settings}\ngemini-4-argon high key=gem-made-up api=none {settings}\n"));
     assert!(h.out("agy-prompt").starts_with("A first session stopped partway: look at the folder's state, then go on.\n\n# Who does what") && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"), "{}", h.out("agy-prompt"));
@@ -557,6 +551,10 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         assert!(log.contains(said), "{said}: {log}");
     }
     assert!(!log.contains("cut off"), "{log}");
+    assert!(
+        !h.out.join("agy-usage").exists(),
+        "nothing reads the plan's quota"
+    );
     // each message went to the dev chat's own socket, between the messenger's two lines of dashes
     let told = h.out("tell");
     let sent: Vec<&str> = told
@@ -592,7 +590,6 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         "{sources:?}"
     ); // the Claude run after a refusal: out till then
 
-    // the key was read once for the session, from the service and account the keychain names, and is in agy's environment only
     let user = std::env::var("USER").unwrap_or_default();
     assert_eq!(
         h.out("security")
@@ -693,7 +690,6 @@ fn a_line_of_agys_stderr_with_the_key_is_cut_and_the_sign_in_settings_stay() {
 }
 
 const SIGNED_IN: &str = r#"#!/bin/sh
-[ "$2" = "/usage" ] && exit 3
 mkdir -p "$HOME/.gemini/antigravity-cli/log"
 printf 'Print mode: conversation=c-1, sending message\nauthMethod=consumer\n' > "$HOME/.gemini/antigravity-cli/log/cli-1.log"
 echo '{"event":"init","conversation_id":"c-1"}'

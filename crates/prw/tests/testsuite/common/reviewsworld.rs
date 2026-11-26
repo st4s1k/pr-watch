@@ -75,7 +75,8 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
     let issue_comments = format!("repos/acme/{repo}/issues/{number}/comments");
     let dismissals = format!("{reviews}/9001/dismissals");
     let dismissed = format!("{reviews}/9001");
-    let open = format!("open\th{number}\t{author}\tmain\n");
+    let open = json!({"state": "open", "head": format!("h{number}"), "author": author, "base": "main", "default_branch": "main"})
+        .to_string();
     vec![
         answer(&["api", &pr], &[], open),
         answer(

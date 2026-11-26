@@ -462,7 +462,9 @@ mod news {
             answer(
                 &["api", "repos/acme/orders/pulls/201"],
                 &[],
-                format!("open\t{head}\tann\tmain\n"),
+                format!(
+                    r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#
+                ),
             ),
         ];
         answers.extend(pass_201().into_iter().skip(1));
@@ -1294,7 +1296,9 @@ mod reviews_fold_old {
             answer(
                 &["api", "repos/acme/orders/pulls/301"],
                 &[],
-                format!("open\t{HEAD}\tann\tmain\n"),
+                format!(
+                    r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#
+                ),
             ),
             answer(
                 &["api", "graphql"],
@@ -1732,7 +1736,7 @@ mod reviews_lock_note {
         s.config(CONFIG);
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], format!("open\t{HEAD}\tann\tmain\n")),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], format!(r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#)),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
@@ -5135,7 +5139,7 @@ mod reviews_second_pass_words {
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}")],
                 &[],
-                format!("open\th{number}\t{by}\tmain\n"),
+                format!(r#"{{"state":"open","head":"h{number}","author":"{by}","base":"main","default_branch":"main"}}"#),
             ));
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}/reviews")],
@@ -5520,7 +5524,7 @@ mod reviews_words {
     fn world(s: &Sandbox, more: Vec<Value>) {
         let mut answers = more;
         answers.extend([
-        answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
         answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
         answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
         answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
@@ -5963,7 +5967,7 @@ mod reviews_words {
         let mut refusing = vec![
             json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "", "stderr": "422 Could not edit", "code": 1}),
         ];
-        refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": "open\th301\tann\tmain\n"}));
+        refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#}));
         s.world(&json!({"answers": refusing}).to_string());
         let file = note(&s, "Nothing outstanding.");
         prw(
@@ -6501,7 +6505,7 @@ mod reviews_workers {
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open.into()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/201"], &[], format!("open\t{head}\tann\tmain\n")),
+            answer(&["api", "repos/acme/orders/pulls/201"], &[], format!(r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#)),
             answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", "repos/acme/orders/pulls/201/reviews/9001"], &[], "{}".into()),
@@ -8724,7 +8728,7 @@ mod lock_by_hand {
             answer(
                 &["api", "repos/acme/orders/pulls/301"],
                 &[],
-                format!("{pr_state}\th301\tann\tmain\n"),
+                format!(r#"{{"state":"{pr_state}","head":"h301","author":"ann","base":"main","default_branch":"main"}}"#),
             ),
             answer(
                 &["api", REVIEWS],
@@ -8732,7 +8736,7 @@ mod lock_by_hand {
                 "9001\n".into(),
             ),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "ACTIVE\n".into()),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "CHANGES_REQUESTED\n".into()),
             answer(
                 &["api", "repos/acme/orders/issues/301/comments"],
                 &[],
@@ -8857,7 +8861,7 @@ mod leftovers_locks {
         s.world(
         &json!({"answers": [
             dismissal,
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
@@ -9015,9 +9019,12 @@ mod act_review_post {
     }
 
     fn world_on(s: &Sandbox, threads: Value, bases: &str) {
+        let (base, default_branch) = bases
+            .split_once('\t')
+            .expect("a base and the default branch");
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], format!("open\th301\tann\t{bases}\n")),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], json!({"state": "open", "head": "h301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),

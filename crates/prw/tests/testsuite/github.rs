@@ -29,6 +29,11 @@ mod github_owner {
         s
     }
 
+    pub(crate) fn facts(state: &str, head: &str) -> String {
+        json!({"state": state, "head": head, "author": "ann", "base": "main", "default_branch": "main"})
+            .to_string()
+    }
+
     pub(crate) fn seen(s: &Sandbox) -> Vec<String> {
         s.gh_calls()
             .into_iter()
@@ -178,7 +183,7 @@ mod github_owner_first {
     use prw_core::github::{Github, Wrote};
     use serde_json::json;
 
-    use crate::github::github_owner::{repo, sandbox, seen};
+    use crate::github::github_owner::{facts, repo, sandbox, seen};
 
     const NOTE: &str = "<!-- pr-watch:rebase -->\nRebased on main";
 
@@ -208,7 +213,9 @@ mod github_owner_first {
 
     #[test]
     fn a_note_on_a_merged_pr_is_not_posted() {
-        let s = sandbox(json!([view(json!({"state": "MERGED"}))]));
+        let s = sandbox(json!([view(
+            json!({"state": "MERGED", "mergeCommit": {"oid": "m167"}})
+        )]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(github.pr(&repo(), 167).comment_once(NOTE), Wrote::Already);
         assert_eq!(posts(&s), 0);
@@ -266,7 +273,10 @@ mod github_owner_first {
 
     #[test]
     fn no_reviewer_is_asked_on_a_merged_or_closed_pr() {
-        assert_eq!(asked(json!({"state": "MERGED"})), Wrote::Already);
+        assert_eq!(
+            asked(json!({"state": "MERGED", "mergeCommit": {"oid": "m167"}})),
+            Wrote::Already
+        );
         assert_eq!(asked(json!({"state": "CLOSED"})), Wrote::Already);
     }
 
@@ -295,21 +305,21 @@ mod github_owner_first {
 
     #[test]
     fn a_review_dismissed_by_hand_is_not_dismissed_again() {
-        let (wrote, calls) = dismissed("DISMISSED\n", "open\tabc\tann\tmain\n");
+        let (wrote, calls) = dismissed("DISMISSED\n", &facts("open", "abc"));
         assert_eq!(wrote, Wrote::Already);
         assert!(calls.iter().all(|call| !call.contains("dismissals")));
     }
 
     #[test]
     fn a_review_on_a_closed_pr_is_not_dismissed() {
-        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", "closed\tabc\tann\tmain\n");
+        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("closed", "abc"));
         assert_eq!(wrote, Wrote::Already);
         assert!(calls.iter().all(|call| !call.contains("dismissals")));
     }
 
     #[test]
     fn an_active_review_on_an_open_pr_is_dismissed_once() {
-        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", "open\tabc\tann\tmain\n");
+        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("open", "abc"));
         assert!(matches!(wrote, Wrote::Done(_)));
         assert_eq!(
             calls
@@ -335,7 +345,7 @@ mod github_owner_first {
     fn an_approval_at_the_head_is_not_given_twice() {
         let reviews = json!([{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"}]);
         assert_eq!(
-            approved("open\tabc\tann\tmain\n", reviews),
+            approved(&facts("open", "abc"), reviews),
             (Wrote::Already, 0)
         );
     }
@@ -343,10 +353,17 @@ mod github_owner_first {
     #[test]
     fn an_approval_is_not_given_on_a_head_that_moved_or_a_pr_that_ended() {
         let none = json!([]);
-        let (moved, posted) = approved("open\tdef\tann\tmain\n", none.clone());
+        let (moved, posted) = approved(&facts("open", "def"), none.clone());
         assert!(matches!(moved, Wrote::Refused(_)) && posted == 0);
-        let (ended, posted) = approved("closed\tabc\tann\tmain\n", none);
+        let (ended, posted) = approved(&facts("closed", "abc"), none);
         assert!(matches!(ended, Wrote::Refused(_)) && posted == 0);
+    }
+
+    #[test]
+    fn an_approval_is_not_given_when_the_facts_answer_is_cut() {
+        let whole = facts("open", "abc");
+        let (wrote, posted) = approved(&whole[..whole.len() - 1], json!([]));
+        assert!(matches!(wrote, Wrote::Refused(_)) && posted == 0);
     }
 
     #[test]
@@ -355,7 +372,7 @@ mod github_owner_first {
             {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "old"},
             {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abc"}
         ]);
-        let (wrote, posted) = approved("open\tabc\tann\tmain\n", reviews);
+        let (wrote, posted) = approved(&facts("open", "abc"), reviews);
         assert_eq!(wrote, Wrote::Done("81".into()));
         assert_eq!(posted, 1);
     }
@@ -654,11 +671,11 @@ mod github_owner_reviews {
     use prw_core::github::{Github, Inline, PrState, Standing, Wrote};
     use serde_json::json;
 
-    use crate::github::github_owner::{repo, sandbox, seen};
+    use crate::github::github_owner::{facts, repo, sandbox, seen};
 
     #[test]
     fn the_facts_of_a_pr_are_one_rest_read() {
-        let s = sandbox(json!([{"args": ["api"], "stdout": "open\tabc\tann\tmain\n"}]));
+        let s = sandbox(json!([{"args": ["api"], "stdout": &facts("open", "abc")}]));
         let github = Github::find().expect("the fake gh");
         let facts = github.pr(&repo(), 167).facts().expect("the facts");
         assert!(facts.open);
@@ -672,7 +689,7 @@ mod github_owner_reviews {
         );
         assert_eq!(
         seen(&s),
-        ["api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv"]
+        ["api repos/acme/orders/pulls/167 --jq {state,head:.head.sha,author:.user.login,base:.base.ref,default_branch:.base.repo.default_branch}"]
     );
     }
 
@@ -740,7 +757,7 @@ mod github_owner_reviews {
         seen(&s),
         [
             "api repos/acme/orders/pulls/167/reviews/55 --jq .state",
-            "api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv",
+            "api repos/acme/orders/pulls/167 --jq {state,head:.head.sha,author:.user.login,base:.base.ref,default_branch:.base.repo.default_branch}",
             "api repos/acme/orders/pulls/167/reviews/55/dismissals -X PUT -f event=DISMISS -f message=released"
         ]
     );

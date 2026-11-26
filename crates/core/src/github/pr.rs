@@ -134,13 +134,13 @@ impl GithubPr<'_> {
     }
 
     pub fn approve(&self, head: &str) -> Wrote {
-        if let Ok(facts) = self.facts() {
-            if !facts.open {
-                return refused("the PR is merged or closed");
-            }
-            if facts.head != head {
+        match self.facts() {
+            Ok(facts) if !facts.open => return refused("the PR is merged or closed"),
+            Ok(facts) if facts.head != head => {
                 return refused(&format!("the head moved to {}", facts.head));
             }
+            Err(garbled @ Error::Garbled { .. }) => return refused(&garbled.to_string()),
+            Ok(_) | Err(_) => {}
         }
         if self.approved_at(head) {
             return Wrote::Already;
@@ -197,7 +197,7 @@ impl GithubPr<'_> {
     }
 
     pub fn ready(&self) -> Wrote {
-        if let Ok(now) = self.view("state,isDraft") {
+        if let Ok(now) = self.view("state,isDraft,mergeCommit") {
             match PrState::parse(&now) {
                 PrState::Merged { .. } => {
                     return Wrote::Refused(Why("PR is already merged".into()));
@@ -264,17 +264,10 @@ impl GithubPr<'_> {
 
     pub fn facts(&self) -> Result<Facts, Error> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
-        let jq = "[.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv";
-        let out = self.github.read(self.repo, &["api", &path, "--jq", jq])?;
-        let mut parts = out.trim().split('\t').map(str::to_string);
-        let mut next = || parts.next().unwrap_or_default();
-        Ok(Facts {
-            open: next() == "open",
-            head: next(),
-            author: next(),
-            base: next(),
-            default_branch: next(),
-        })
+        let out = self
+            .github
+            .read(self.repo, &["api", &path, "--jq", Facts::JQ])?;
+        Facts::read(&out)
     }
 
     pub fn review(&self, event: &str, head: &str, body: &str, inline: &[Inline]) -> Wrote {
@@ -315,8 +308,7 @@ impl GithubPr<'_> {
             .github
             .read(self.repo, &["api", &path, "--jq", ".state"])
         {
-            Ok(state) if state.trim() == "DISMISSED" => Ok(Standing::Dismissed),
-            Ok(_) => Ok(Standing::Active),
+            Ok(state) => Standing::read(&state),
             Err(Error::Gone(_)) => Ok(Standing::Gone),
             Err(
                 why @ (Error::NoGh

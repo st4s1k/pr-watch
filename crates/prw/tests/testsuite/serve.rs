@@ -2234,7 +2234,7 @@ mod status_threads {
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], json!({"state": "open", "head": "h301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),

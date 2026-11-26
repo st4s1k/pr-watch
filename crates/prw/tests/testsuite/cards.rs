@@ -3380,7 +3380,7 @@ mod cards_rounds {
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
@@ -5254,7 +5254,7 @@ mod my_prs_band {
             let num_str = number.to_string();
             s.world(
                 &json!({"answers": [
-                    {"args": ["pr", "view", num_str], "stdout": format!(r#"{{"state":"{gh_state}","isDraft":true}}"#)},
+                    {"args": ["pr", "view", num_str], "stdout": format!(r#"{{"state":"{gh_state}","isDraft":true,"mergeCommit":null}}"#)},
                 ]})
                 .to_string(),
             );

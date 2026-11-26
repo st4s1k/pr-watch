@@ -1,6 +1,3 @@
-// The menu-bar panel's data: the wire types of `GET /api/panel` (the icon's look and count, the state in full, the four tiles
-// with their first rows, the switches and the check interval's choices). `prw` works all of it out (`Panel` of prw-cards); the
-// window draws it and works out nothing.
 use crate::logrow::LogRow;
 use crate::menuicon::IconLook;
 use crate::myprs::null_default;
@@ -9,7 +6,6 @@ use serde::Deserialize;
 use std::borrow::Cow;
 use std::time::Duration;
 
-/// The colour `prw` gives a word of the panel: a state, a row's right-hand words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PanelTone {
@@ -18,7 +14,6 @@ pub enum PanelTone {
     Green,
     Amber,
     Red,
-    /// No colour of its own, which is how `prw` says none.
     #[default]
     #[serde(other)]
     Plain,
@@ -37,7 +32,6 @@ impl PanelTone {
     }
 }
 
-/// The state in full, as the panel's second line says it: "2 min ago", "Checking", "Shut down since 21:50".
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelChip {
@@ -64,7 +58,6 @@ impl PanelChip {
     }
 }
 
-/// The right-hand words of a row and their colour.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelRight {
@@ -74,7 +67,6 @@ pub struct PanelRight {
     pub tone: PanelTone,
 }
 
-/// One line of a tile's list: the repo, the title, how it stands and the PR's address.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelRow {
@@ -90,7 +82,6 @@ pub struct PanelRow {
     pub right: PanelRight,
 }
 
-/// One of the four tiles: `me`, `reviewing`, `queued` or `mine`. `more` is how many rows past the first five there are.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelTile {
@@ -108,7 +99,6 @@ pub struct PanelTile {
     pub rows: Vec<PanelRow>,
 }
 
-/// One switch of the panel's menu: `id` is the page's word without `-on` or `-off`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelSwitch {
@@ -120,7 +110,6 @@ pub struct PanelSwitch {
     pub on: bool,
 }
 
-/// One choice of the check interval: "manual", "1 min", "5 min".
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelPreset {
@@ -136,7 +125,6 @@ impl AsRef<str> for PanelPreset {
     }
 }
 
-/// The open errors the menu's Errors row counts.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelErrors {
@@ -145,7 +133,6 @@ pub struct PanelErrors {
     pub worst: Option<String>,
 }
 
-/// A release that waits.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelUpdate {
@@ -153,7 +140,6 @@ pub struct PanelUpdate {
     pub version: String,
 }
 
-/// The press that sets the interval a pause from before had: "Back to 5 min".
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelBack {
@@ -163,7 +149,6 @@ pub struct PanelBack {
     pub text: String,
 }
 
-/// The note under the top bar once a pause from before has become Manual.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelPauseNote {
@@ -172,20 +157,16 @@ pub struct PanelPauseNote {
     pub back: Option<PanelBack>,
 }
 
-/// The press a banner offers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BannerButton {
-    /// Open Settings.
     Settings,
-    /// Run it from here: the watcher of another copy comes to this one.
     Take,
     #[default]
     #[serde(other)]
     None,
 }
 
-/// The one line under the top bar: a config with a typo, a watcher that runs from another copy, GitHub out of reach.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelBanner {
@@ -193,14 +174,12 @@ pub struct PanelBanner {
     pub text: String,
     #[serde(deserialize_with = "null_default")]
     pub detail: String,
-    /// `red`, or `amber` for a trouble that goes by itself.
     #[serde(deserialize_with = "null_default")]
     pub tone: PanelTone,
     #[serde(deserialize_with = "null_default")]
     pub button: BannerButton,
 }
 
-/// A line of a check's step, amber when it needs a look.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PanelLine {
@@ -210,13 +189,11 @@ pub struct PanelLine {
     pub amber: bool,
 }
 
-/// One step of the check: Read GitHub, Write the cards, Act on each PR, Read Jira.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PanelStep {
     #[serde(deserialize_with = "null_default")]
     pub name: String,
-    /// `done`, `running`, `waiting`, `failed` or `skipped`.
     #[serde(deserialize_with = "null_default")]
     pub state: String,
     #[serde(deserialize_with = "null_default")]
@@ -228,7 +205,6 @@ pub struct PanelStep {
     pub lines: Vec<PanelLine>,
 }
 
-/// The check the status chip opens: its head (title and times), its steps and its foot (when the next one is).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct PanelCheck {
@@ -240,7 +216,6 @@ pub struct PanelCheck {
     pub foot: String,
 }
 
-/// The whole `GET /api/panel` answer.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PanelAnswer {
@@ -250,15 +225,12 @@ pub struct PanelAnswer {
     pub your_turn: usize,
     #[serde(deserialize_with = "null_default")]
     pub needs_you: usize,
-    /// The number after the icon: your turn and what needs your call.
     #[serde(deserialize_with = "null_default")]
     pub count: usize,
     #[serde(deserialize_with = "null_default")]
     pub look: IconLook,
-    /// The icon's hover.
     #[serde(deserialize_with = "null_default")]
     pub tip: String,
-    /// "2 need your call · 1 PR: your turn", or why there is none.
     #[serde(deserialize_with = "null_default")]
     pub line: String,
     #[serde(deserialize_with = "null_default")]
@@ -277,11 +249,9 @@ pub struct PanelAnswer {
     pub switches: Vec<PanelSwitch>,
     #[serde(deserialize_with = "null_default")]
     pub errors: PanelErrors,
-    /// The review passes this Mac runs, "api #209": Quit and Shut down name them first.
     #[serde(deserialize_with = "null_default")]
     pub running: Vec<String>,
     pub update: Option<PanelUpdate>,
-    /// The version this copy runs, "v1.261.17": the top bar's button.
     #[serde(deserialize_with = "null_default")]
     pub version: String,
     pub pause_note: Option<PanelPauseNote>,
@@ -295,7 +265,6 @@ impl PanelAnswer {
         serde_json::from_str(body)
     }
 
-    /// "it" for the one review that runs, "them" for several.
     pub fn them(&self) -> &'static str {
         if self.running.len() == 1 {
             "it"
@@ -319,24 +288,12 @@ impl PanelAnswer {
     }
 }
 
-/// A press of the panel that `prw` answers: Power on, Shut down, a check interval, a switch, or one of the notices under the top
-/// bar. Check now is the window's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PanelPress {
     PowerOn,
-    /// Shut down; `review` is what a review that runs does (`finish` or `stop`), none when none runs.
-    Shutdown {
-        review: Option<String>,
-    },
-    Interval {
-        seconds: i64,
-    },
-    Switch {
-        id: String,
-        on: bool,
-    },
-    /// The note of a pause from before is read: it goes (the page's `pause-note-seen`).
+    Shutdown { review: Option<String> },
+    Interval { seconds: i64 },
+    Switch { id: String, on: bool },
     PauseNoteSeen,
-    /// The watcher of another copy comes to this one (the page's `take-watcher`).
     TakeWatcher,
 }

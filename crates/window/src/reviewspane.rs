@@ -1,8 +1,3 @@
-// The PR reviews pane: the open PRs of others, band by band as `prw` works them out (Your turn, Ready for your approval,
-// Reviewing now, Queued, Author's turn, Quiet and Not reviewed), each PR a two-line row. A head line with the count and the
-// refresh icon, the offline cover over the list only, then each band under a heading that folds. A click on a row opens its
-// card under it (Your turn and Ready show theirs always). It draws what `prw` gave and returns what was pressed; the window
-// does it. A Quiet row of a PR held by hand has Back to Your turn.
 use crate::ask::Ask;
 use crate::did::DidPanel;
 use crate::folds::Folds;
@@ -22,56 +17,44 @@ use prw_core::clock;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
-/// What the PR reviews pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReviewsGo {
-    /// The refresh icon: read again.
     Refresh,
-    /// Retry on the offline cover: a check of everything.
     CheckNow,
-    /// A click on a row of a band whose cards stay closed: opens its card, or folds it again. The window keeps it.
-    Open { key: String },
-    /// "+2 more" or "Show less" on a card: shows every failing check, or the first three. The window keeps it.
-    Checks { key: String },
-    /// A press of a card `prw` does: Approve, Move to Quiet, Back to Your turn, Open in my session, or Pause and Stop of a
-    /// running review.
+    Open {
+        key: String,
+    },
+    Checks {
+        key: String,
+    },
     Card(CardAction),
-    /// Review now or Go first on the card of `key`, the PR `repo` #`number`: `prw` queues a full review at the front.
     ReviewNow {
         key: String,
         repo: String,
         number: u32,
     },
-    /// Copy as prompt: the line a session of yours runs, to the clipboard.
     Copy(String),
-    /// A press that asks first (Stop): the question to show.
     Ask(Ask),
-    /// Open terminal: the session whose screen the Sessions pane shows.
     Watch(Watch),
-    /// Stages on a row: the map of the PR `key` in its dialog.
-    Stages { key: String },
-    /// What it did on a card: the pass's panel of the PR `repo` #`number` in its dialog.
+    Stages {
+        key: String,
+    },
     Did {
         repo: String,
         number: u32,
         panel: Box<DidPanel>,
     },
-    /// A press on the Merged list under the bands.
     Merged(MergedGo),
 }
 
-/// The PR reviews pane over the window's state.
 pub struct ReviewsPane<'a> {
     pub state: &'a ReviewsState,
-    /// What is open: a band's heading press is kept here, over the start `prw` says
     pub folds: &'a mut Folds,
-    /// The merged PRs of others, which close the list
     pub merged: &'a MergedState,
     pub pending: &'a Pending,
 }
 
 impl ReviewsPane<'_> {
-    /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -104,7 +87,6 @@ impl ReviewsPane<'_> {
         go
     }
 
-    /// "PR reviews N": the name and how many PRs of others are open.
     fn title(t: &theme::Palette, answer: Option<&Reviews>) -> LayoutJob {
         let mut job = LayoutJob::default();
         let name = TextFormat::simple(theme::semibold(theme::BODY), t.text);
@@ -117,7 +99,6 @@ impl ReviewsPane<'_> {
         job
     }
 
-    /// The bands, or why there are none: nothing until the first answer, no repo watched, no card read yet.
     fn body(&mut self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
         let Some(answer) = &self.state.answer else {
@@ -154,8 +135,6 @@ impl ReviewsPane<'_> {
         }
     }
 
-    /// One band: its heading, and under it its rows (or its empty words) while it is open. A row of a band whose cards
-    /// stay closed opens its card on a click; Your turn and Ready draw theirs under every row.
     fn band(&mut self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -192,7 +171,6 @@ impl ReviewsPane<'_> {
         go
     }
 
-    /// One row, and its card under it while it shows.
     fn row(&self, ui: &mut Ui, band: &ReviewBand, row: &ReviewRow, now: i64) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let state = self.state;

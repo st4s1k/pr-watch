@@ -1,7 +1,3 @@
-// What an opened row of a My PRs card's Not ready fold shows, as `prw` words it (`opens` of the row): a finding in full with
-// its debate, Send to my session and its mark; a teammate's comment with its mark and the reply to Post; a failing check with its
-// Re-run; the conflict and behind lines with Solve and Rebase now; a wait with its Clear; a handed change; Merge's line. The
-// window draws the words and presses the buttons `prw` offers; it works out none of them.
 use crate::cardouts::Outs;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
@@ -18,21 +14,18 @@ use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::Value;
 
-/// One choice of a mark box, as `prw` lists it: the value it sends and the words it shows.
 #[derive(serde::Deserialize)]
 struct Choice {
     value: String,
     label: String,
 }
 
-/// The `state` `prw` gives a step of the conflict and behind lines: someone is on it, it runs, or its button shows.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Step {
     On,
     Running,
     Button,
-    /// No state, or one this window does not draw.
     #[serde(other)]
     Nothing,
 }
@@ -46,7 +39,6 @@ impl Step {
 pub struct FoldBody;
 
 impl FoldBody {
-    /// The body of `row`, under it, and the press it gave when one of its buttons was pressed.
     pub fn show(ui: &mut Ui, card: &Card, row: &FoldRow, outs: &mut Outs) -> Option<CardAction> {
         let opens = &row.opens;
         if opens.is_null() {
@@ -99,7 +91,6 @@ impl FoldBody {
         }
     }
 
-    /// A press of this card, as the page sends it.
     fn press(card: &Card, press: MinePress) -> CardAction {
         CardAction::Mine {
             key: card.key.clone(),
@@ -109,7 +100,6 @@ impl FoldBody {
         }
     }
 
-    /// Blue words that act, named for a screen reader and for the controls list: the words say "Clear", the name says what.
     fn button(ui: &mut Ui, words: &str, name: &str, tip: &str) -> Response {
         let response = widgets::link(ui, words, false);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
@@ -154,7 +144,6 @@ impl FoldBody {
         }
     }
 
-    /// A mark box of `name`: the choices `prw` lists, shown as the one held. The value of the one picked, when one is.
     fn mark_box(
         ui: &mut Ui,
         name: &str,
@@ -185,7 +174,6 @@ impl FoldBody {
             .map(|one| one.value)
     }
 
-    /// A finding's debate and its row: where, Send to my session, its mark, then the fix.
     fn finding(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         Self::finding_words(ui, card, opens, outs.folds);
@@ -197,7 +185,6 @@ impl FoldBody {
         pressed
     }
 
-    /// What a finding says: the problem, how it came out and its replies.
     fn finding_words(ui: &mut Ui, card: &Card, opens: &Value, folds: &mut Folds) {
         let t = theme::tokens(ui.ctx());
         for (field, ink) in [("problem", t.text), ("how", t.muted)] {
@@ -209,8 +196,6 @@ impl FoldBody {
         Self::settled_replies(ui, card, &opens["replies"], folds);
     }
 
-    /// The row at the foot of a finding: where it is, Send to my session (when `prw` offers it, `send`) and its mark box,
-    /// where it stands: the value of a mark picked goes to `prw`.
     fn side(
         ui: &mut Ui,
         card: &Card,
@@ -252,8 +237,6 @@ impl FoldBody {
         pressed
     }
 
-    /// A settled finding's replies behind a fold the window keeps (`replies f1`): its words over the replies while it is
-    /// open. It starts closed.
     fn settled_replies(ui: &mut Ui, card: &Card, replies: &Value, folds: &mut Folds) {
         let Some(part) = replies["part"].as_str().filter(|part| !part.is_empty()) else {
             return;
@@ -270,8 +253,6 @@ impl FoldBody {
         }
     }
 
-    /// A teammate's comment: its words, where it is, its mark box (here only: nothing changes on GitHub) and the reply your
-    /// session drafted, with Post once its fix is pushed.
     fn comment(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         Replies::line(ui, &opens["first"]);
@@ -324,7 +305,6 @@ impl FoldBody {
         pressed
     }
 
-    /// A failing check: its name and when it failed, Re-run while the check can run again, what ran and what was found.
     fn check(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let required = opens["required"].as_bool().unwrap_or(false);
@@ -406,8 +386,6 @@ impl FoldBody {
         pressed
     }
 
-    /// The conflict and behind lines: the red line (grey: Base moved), Solve or who is on it, Rebase now (the question
-    /// comes first) and why Auto-rebase skipped it, the suggested resolution and the commits note.
     fn behind(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let quiet = opens["quiet"].as_bool().unwrap_or(false);
@@ -488,7 +466,6 @@ impl FoldBody {
         pressed
     }
 
-    /// A wait: a PR kept after one that closed unmerged, and the mark of someone it waits for, each with its Clear.
     fn wait(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
@@ -537,7 +514,6 @@ impl FoldBody {
         pressed
     }
 
-    /// A handed change: what was said, its files, its command, who handed it and why.
     fn change(ui: &mut Ui, opens: &Value) {
         let t = theme::tokens(ui.ctx());
         if let Some(said) = opens["said"].as_str().filter(|s| !s.is_empty()) {

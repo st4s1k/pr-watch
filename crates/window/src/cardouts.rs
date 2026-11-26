@@ -1,6 +1,3 @@
-// What an opened My PRs card can ask of the window besides a press for `prw`: a fold kept, a question over the window, the
-// screen of a session, a Stages map, What it did, a Rebase question, the form of a wait. The card draws; the window does these
-// once a frame, after the panes (`App`). These are the window's own state borrowed for the frame the card is drawn in.
 use crate::ask::Ask;
 use crate::did::DidPanel;
 use crate::folds::Folds;
@@ -17,9 +14,7 @@ pub struct Outs<'a> {
     pub asking: &'a mut Option<Ask>,
     pub watch: &'a mut Option<Watch>,
     pub show: &'a mut Option<Show>,
-    /// What it did pressed: the PR and the pass's panel `prw` worded.
     pub did_wanted: &'a mut Option<(String, u32, DidPanel)>,
-    /// The PRs Rebase now or Rebase all behind was pressed for.
     pub rebase: &'a mut Option<Vec<String>>,
     pub wait: &'a mut Option<WaitForm>,
     pub pending: &'a Pending,

@@ -1,7 +1,3 @@
-// Waits for someone: the small form of a PR that waits for an answer outside GitHub (a question on Slack, a decision to come).
-// Who, what, an optional link, and what it holds: this PR and the ones on it, or the whole story. Set is there once who and what
-// are filled. The PRs it holds show it and Merge holds them until the mark is cleared. Cancel, Escape and a click outside set
-// nothing. Set gives the press to send.
 use crate::minepress::MinePress;
 use crate::myprs::Card;
 use crate::prw::CardAction;
@@ -10,7 +6,6 @@ use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 
-/// The most a name and a line of words take, as the page's form takes them.
 const WHO_MAX: usize = 60;
 const WHAT_MAX: usize = 300;
 const LINK_MAX: usize = 2000;
@@ -22,7 +17,6 @@ enum Answer {
     Cancel,
 }
 
-/// The form of one PR's wait while it is open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitForm {
     key: String,
@@ -32,14 +26,11 @@ pub struct WaitForm {
     pub who: String,
     pub what: String,
     pub link: String,
-    /// Whether the mark holds the whole story, not this PR and the ones on it.
     pub story: bool,
-    /// Not drawn yet: the first field takes the focus in its first frame only.
     fresh: bool,
 }
 
 impl WaitForm {
-    /// The form for `card`, whose ticket `prw` named.
     pub fn new(card: &Card) -> Self {
         WaitForm {
             key: card.key.clone(),
@@ -54,13 +45,10 @@ impl WaitForm {
         }
     }
 
-    /// Whether Set can be pressed: who and what are there.
     pub fn filled(&self) -> bool {
         !self.who.trim().is_empty() && !self.what.trim().is_empty()
     }
 
-    /// Draws the form while one is open. Set closes it and gives back the press to send; Cancel, Escape and a click outside
-    /// close it and send nothing.
     pub fn show(ctx: &Context, slot: &mut Option<WaitForm>) -> Option<CardAction> {
         let form = slot.as_mut()?;
         let modal = Modal::new(Id::unique("prw-wait-form")).show(ctx, |ui| form.body(ui));
@@ -145,7 +133,6 @@ impl WaitForm {
         .inner
     }
 
-    /// One labelled line, cut at `max` characters.
     fn field(ui: &mut Ui, name: &str, hint: &str, value: &mut String, max: usize, focus: bool) {
         let t = theme::tokens(ui.ctx());
         let label = ui.label(RichText::new(name).color(t.muted));

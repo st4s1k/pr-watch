@@ -1,21 +1,14 @@
-// What the Settings tools keep of what `prw` answers: `Feed` is one tool's last answer with the read that brings it (one read in
-// flight at a time, one more after it when asked meanwhile), and `Presses` the presses in flight with the words each left
-// under its control. A tool draws what the feed holds and sends what a press asks; it works out nothing.
 use crate::prw::Told;
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-/// One tool's answer and its read.
 pub struct Feed<T> {
     pub answer: Option<Arc<T>>,
-    /// Why the last read did not come, shown until one does.
     pub failed: Option<String>,
     reading: Option<Receiver<Told>>,
-    /// A read asked for while another ran: it goes out when that one is in.
     again: bool,
-    /// Whether the first read was asked for.
     asked: bool,
 }
 
@@ -32,7 +25,6 @@ impl<T> Default for Feed<T> {
 }
 
 impl<T: DeserializeOwned> Feed<T> {
-    /// Reads once, the first time it is asked for.
     pub fn ensure(&mut self, read: impl FnOnce() -> Receiver<Told>) {
         if !self.asked {
             self.asked = true;
@@ -40,7 +32,6 @@ impl<T: DeserializeOwned> Feed<T> {
         }
     }
 
-    /// Reads now, or after the read in flight.
     pub fn reread(&mut self, read: impl FnOnce() -> Receiver<Told>) {
         self.asked = true;
         if self.reading.is_some() {
@@ -54,7 +45,6 @@ impl<T: DeserializeOwned> Feed<T> {
         self.reading.is_some() || self.again
     }
 
-    /// Takes the answer that came and goes on with a read asked meanwhile; whether a new answer landed.
     pub fn poll(&mut self, read: impl FnOnce() -> Receiver<Told>) -> bool {
         let mut landed = false;
         if let Some(receiver) = &self.reading {
@@ -95,14 +85,12 @@ impl<T: DeserializeOwned> Feed<T> {
     }
 }
 
-/// What a press said: whether it was done, and its words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Said {
     pub ok: bool,
     pub words: String,
 }
 
-/// The presses of a tool in flight, each under the key of the control it came from, and what the last one of each key said.
 #[derive(Default)]
 pub struct Presses {
     flying: Vec<(String, Receiver<Told>)>,
@@ -110,7 +98,6 @@ pub struct Presses {
 }
 
 impl Presses {
-    /// Sends the press under `key`; one press of a key at a time (a second is not sent). Its words clear.
     pub fn send(&mut self, key: &str, send: impl FnOnce() -> Receiver<Told>) -> bool {
         if self.is_flying(key) {
             return false;
@@ -128,17 +115,14 @@ impl Presses {
         !self.flying.is_empty()
     }
 
-    /// What the last press of `key` said.
     pub fn said(&self, key: &str) -> Option<&Said> {
         self.says.get(key)
     }
 
-    /// Forgets what `key` said.
     pub fn forget(&mut self, key: &str) {
         self.says.remove(key);
     }
 
-    /// The presses that finished, each with its key and what `prw` answered; their words are kept under the key.
     pub fn poll(&mut self) -> Vec<(String, Told)> {
         let mut done = Vec::new();
         let mut flying = Vec::with_capacity(self.flying.len());

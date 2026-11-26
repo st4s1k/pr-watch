@@ -1,8 +1,3 @@
-// Settings › Repos & rules in the window: the repos you watch (their Auto review switch, details and Stop watching), the team
-// presets, the rules by kind, the effective settings, the groups and the reference repos. Each reads through `prw`
-// (`GET /api/settings/repos`) and each change is one press saved at once (`POST /api/settings/repos`, `{do: ...}`); a refusal
-// says its rule under the control and keeps what was typed. Tested over a `prw` that answers with a world and keeps what it was
-// pressed. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{window, Seen, Watching};
@@ -49,7 +44,6 @@ fn world() -> Value {
     serde_json::from_str(common::watching::REPOS_WORLD).unwrap()
 }
 
-/// What `prw` answers a refused press with: its words, the errors by key and the view after it.
 fn refused(words: &str, errors: Value) -> Told {
     Told {
         ok: false,
@@ -82,7 +76,6 @@ fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
     harness.run_steps(4);
 }
 
-/// Types `text` in the box named `name` and leaves it with Enter.
 fn type_in(harness: &mut Harness<'static, App>, role: Role, name: &str, text: &str) {
     harness.get_by_role_and_label(role, name).scroll_to_me();
     harness.run_steps(3);

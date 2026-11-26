@@ -1,7 +1,3 @@
-// The question before Rebase now and Rebase all behind: `prw` reads from GitHub what the rebase would do (each PR's branch, how
-// far behind it is, the approvals a push may drop, the PRs built on it) and the window asks with those words. A push may drop
-// approvals, so the answer is a red Rebase, and Cancel sends nothing. The window sends the read when the control is pressed,
-// and the question appears when `prw` has answered.
 use crate::ask::Ask;
 use crate::minepress::MinePress;
 use crate::myprs::null_default;
@@ -9,7 +5,6 @@ use crate::prw::{CardAction, Prw};
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// A PR built on the one that is rebased: it follows onto the new head.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Follow {
@@ -19,7 +14,6 @@ pub struct Follow {
     pub branch: String,
 }
 
-/// One PR the rebase would push.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct RebasePr {
@@ -27,12 +21,10 @@ pub struct RebasePr {
     pub key: String,
     #[serde(deserialize_with = "null_default")]
     pub branch: String,
-    /// What it is rebased on: `main`, or the branch of the PR it is built on.
     #[serde(deserialize_with = "null_default")]
     pub base: String,
     #[serde(deserialize_with = "null_default")]
     pub behind: u64,
-    /// Whose approvals the push may dismiss.
     #[serde(deserialize_with = "null_default")]
     pub approvals: Vec<String>,
     #[serde(deserialize_with = "null_default")]
@@ -40,12 +32,10 @@ pub struct RebasePr {
 }
 
 impl RebasePr {
-    /// "api #7": the key as people say it.
     fn named(&self) -> String {
         self.key.replacen('#', " #", 1)
     }
 
-    /// The PRs built on it: " · api #8 follows".
     fn follows(&self) -> String {
         if self.follow.is_empty() {
             return String::new();
@@ -63,7 +53,6 @@ impl RebasePr {
         format!(" · {} {verb}", names.join(", "))
     }
 
-    /// The question's line of this PR.
     fn line(&self) -> String {
         let drops = match self.approvals.is_empty() {
             true => String::new(),
@@ -79,7 +68,6 @@ impl RebasePr {
     }
 }
 
-/// `prw`'s answer to the ask: the PRs it would rebase, and those it leaves alone with why.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct RebaseFacts {
@@ -94,7 +82,6 @@ impl RebaseFacts {
         serde_json::from_str(body)
     }
 
-    /// What was said of `key`'s refusal: its own line, else the first, else that there is nothing to rebase.
     pub fn refusal_of(&self, key: &str) -> String {
         let own = format!("{}: ", key.replacen('#', " #", 1));
         self.refused
@@ -105,7 +92,6 @@ impl RebaseFacts {
             .unwrap_or_else(|| "Nothing to rebase".into())
     }
 
-    /// The question: its title, its lines and the red button's words. None when there is nothing to rebase.
     pub fn question(&self) -> Option<(String, String, &'static str)> {
         let first = self.prs.first()?;
         let (title, words) = match self.prs.len() {
@@ -126,7 +112,6 @@ impl RebaseFacts {
 
 type Reading = Receiver<Result<RebaseFacts, String>>;
 
-/// The ask in flight: what was pressed, until `prw` has said what the rebase would do.
 #[derive(Default)]
 pub struct RebaseState {
     reading: Option<(Vec<String>, Reading)>,
@@ -150,7 +135,6 @@ impl RebaseState {
             .is_some_and(|(keys, _)| keys.iter().any(|one| one == key))
     }
 
-    /// The answer when it has come and the ask is refused: each asked key with its own reason.
     pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<Vec<(String, String)>> {
         let (_, receiver) = self.reading.as_ref()?;
         let result = match receiver.try_recv() {

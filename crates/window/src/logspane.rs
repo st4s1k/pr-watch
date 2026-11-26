@@ -1,6 +1,3 @@
-// The Logs pane: a bar with the log picked (Events or Errors) and its filters, then the log's lines newest first under their
-// day, "Show older", and the foot with the file. It draws `LogsState` and returns what was pressed that `prw` or the window
-// does; the filters, the "N new" link and the scroll are the pane's own.
 use crate::errors::Severity;
 use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
@@ -14,32 +11,24 @@ use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-/// What an empty log says, and what a log says when the filters hide every line.
 const NO_MATCH: &str = "Nothing matches these filters.";
 const NO_EVENTS: &str = "Nothing logged yet. What the watcher sees on GitHub shows here.";
 const NO_ERRORS: &str = "No error yet. Each time something fails, it shows here as it happened.";
 
-/// What the Logs pane asks of the window in a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogsGo {
-    /// The other log: read at once.
     Pick(LogName),
-    /// Show older.
     Older,
-    /// Show the file in Finder.
     ShowFile(LogName),
-    /// The link to the Errors tab.
     OpenErrors,
 }
 
-/// The Logs pane over the window's state. `errors_open` is how many errors are open, as the Errors tab counts them.
 pub struct LogsPane<'a> {
     pub state: &'a mut LogsState,
     pub errors_open: usize,
 }
 
 impl LogsPane<'_> {
-    /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<LogsGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -58,7 +47,6 @@ impl LogsPane<'_> {
         go
     }
 
-    /// The log picked and its filters, and the link to the Errors tab at the right.
     fn bar(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) -> bool {
         let t = theme::tokens(ui.ctx());
         let chevron = |ui: &Ui, rect: egui::Rect, open: bool| {
@@ -178,7 +166,6 @@ impl LogsPane<'_> {
         changed
     }
 
-    /// Why the last read failed, and the link to the lines that came on top while the view was further down.
     fn says(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let follow = self.state.follow();
@@ -192,8 +179,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// The lines, newest first under their day, then Show older and the foot. The view holds still while lines come on
-    /// top of it, when it is scrolled down.
     fn list(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) {
         let name = self.state.picked;
         let mut area = ScrollArea::vertical()
@@ -251,7 +236,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// One day: its heading, then its lines.
     fn day(
         ui: &mut Ui,
         name: LogName,
@@ -278,7 +262,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// An event: "repo #12: what it says", then when, how long ago and the details. A click opens its PR.
     fn event(ui: &mut Ui, line: &LogLine, now: i64) {
         let (icon, tone) = Self::event_look(&line.kind);
         let what = match (&line.repo, line.number) {
@@ -307,7 +290,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// An error: its message, then when, how long ago, its severity, source and repo, and a Details fold under it.
     fn error(ui: &mut Ui, line: &LogLine, now: i64, details: &mut HashSet<i64>) {
         let severity = Severity::of(&line.severity);
         let (icon, tone) = match severity {
@@ -345,7 +327,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// The icon of an event by its kind, and its colour.
     fn event_look(kind: &str) -> (Icon, Tone) {
         match kind {
             "comment" => (Icon::Comment, Tone::Amber),
@@ -357,8 +338,6 @@ impl LogsPane<'_> {
         }
     }
 
-    /// The foot, kept at the bottom of the pane while the lines scroll above it: "events.log · 120 lines · newest first",
-    /// and Show the file at the right. None until the first answer has named the file.
     fn foot(&self, ui: &mut Ui, go: &mut Option<LogsGo>) {
         let t = theme::tokens(ui.ctx());
         let follow = self.state.follow();

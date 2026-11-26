@@ -1,6 +1,3 @@
-// A draft a question names, its text in a fold under the question: "Draft · <file name>", closed at first. Open, the file's text
-// as written and Copy, which puts the whole text on the clipboard and says "Copied" for two seconds. The text is read when the
-// fold opens (`GET /api/tickets/draft`); a file that is gone says "Draft not found: <name>".
 use crate::folds::Folds;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::DraftRef;
@@ -9,16 +6,13 @@ use prw_ui::theme;
 use prw_ui::widgets;
 use std::time::Duration;
 
-/// How long Copy says "Copied".
 const COPIED_FOR: Duration = Duration::from_secs(2);
 
-/// The fold of one draft.
 pub struct DraftFold<'a> {
     pub draft: &'a DraftRef,
 }
 
 impl DraftFold<'_> {
-    /// Draws the fold. Opening it asks for the draft to be read.
     pub fn show(&self, ui: &mut Ui, folds: &mut Folds, asks: &mut TicketAsks) {
         let DraftRef { key, name } = self.draft;
         let fold = Folds::draft(key, name);
@@ -55,7 +49,6 @@ impl DraftFold<'_> {
         });
     }
 
-    /// "Draft · name" with its caret: true when it was pressed.
     fn header(&self, ui: &mut Ui, name: &str, open: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let words = format!("Draft \u{b7} {name}");
@@ -85,7 +78,6 @@ impl DraftFold<'_> {
         response.clicked()
     }
 
-    /// Copy, saying "Copied" for a moment after it was pressed.
     fn copy(ui: &mut Ui, text: &str) {
         let id = ui.make_persistent_id(("draft copied", text));
         let now = ui.input(|i| i.time);

@@ -1,5 +1,3 @@
-// The UI kit pane: a left index of every `prw-ui` part grouped by kind, and a right wiki page with four blocks
-// (What it is, Made of and Used in, Settings, How it looks) where each shown state has live editable fields.
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, Stroke, Ui};
 use prw_ui::kit::{Catalog, Fixture, Part, PartKind, PartState, Setting, SettingValue, StateEntry};
 use prw_ui::parts;
@@ -13,7 +11,6 @@ struct FixtureKey {
     state: PartState,
 }
 
-/// In-memory state of the UI kit pane; never saved to disk
 pub struct UiKitState {
     catalog: Catalog,
     selected: &'static str,
@@ -52,7 +49,6 @@ impl Default for UiKitState {
     }
 }
 
-/// The dockable UI kit pane
 pub struct UiKit<'a> {
     pub state: &'a mut UiKitState,
 }

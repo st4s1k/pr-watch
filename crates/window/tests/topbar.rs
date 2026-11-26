@@ -1,6 +1,3 @@
-// The top bar's Power and check interval (part 35b), which work through `prw` as the menu-bar panel's do: Power asks before
-// Shut down (and offers finish or stop for a review that runs), Power on is pressed at once, and the chip says the state `prw`
-// gives and picks the interval. Drawn headless by egui_kittest over a `prw` that answers the panel and keeps its presses.
 #[path = "common/panelled.rs"]
 mod panelled;
 
@@ -19,7 +16,6 @@ use std::sync::{Arc, Mutex};
 const WORLD: &str = include_str!("worlds/panel.json");
 const OFF: &str = include_str!("worlds/panel-off.json");
 
-/// The world with a review running on this Mac.
 fn running() -> String {
     let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
     world["running"] = serde_json::json!(["api #7"]);
@@ -31,7 +27,6 @@ fn open(name: &str, world: &str) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
     open_over(name, &[world])
 }
 
-/// The window over a `prw` that answers each read of the panel with the next world (the last again).
 fn open_over(name: &str, worlds: &[&str]) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
     let (prw, asked) = Panelled::new(worlds);
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -51,7 +46,6 @@ fn presses(asked: &Arc<Mutex<Asked>>) -> Vec<PanelPress> {
     asked.lock().unwrap().presses.clone()
 }
 
-/// The button of the top bar (the first of its name), or the answer of the question (the last).
 fn button<'h>(
     harness: &'h Harness<'static, App>,
     name: &'h str,
@@ -140,7 +134,6 @@ fn a_choice_of_the_interval_is_pressed() {
     assert_eq!(presses(&asked), [PanelPress::Interval { seconds: 300 }]);
 }
 
-/// The world with `change` made to its JSON.
 fn changed(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
     change(&mut world);
@@ -171,7 +164,6 @@ fn the_chip_opens_the_checks_steps_with_their_times_and_the_next_check() {
 
 #[test]
 fn a_pause_note_says_so_and_ok_sends_it_away() {
-    // `prw` reads the panel again once the press is answered, and then has no note
     let (mut harness, asked) = open_over("note-ok.json", &[&paused(), WORLD]);
     harness.get_by_label_contains("Pause is now Manual");
     harness.get_by_role_and_label(Role::Button, "OK").click();
@@ -268,8 +260,6 @@ fn the_bell_turns_notifications_off_as_the_panels_switch_does() {
     );
 }
 
-/// Which of the bell's two drawings the top bar draws now: each icon is loaded under its own `bytes://icon-<name>.svg` when painted,
-/// so the loaded ones are forgotten and one frame says which comes back (the first frames draw it before the panel answered).
 fn bell_drawn(harness: &mut Harness<'static, App>, name: &str) -> bool {
     harness.ctx.forget_all_images();
     harness.run_steps(2);
@@ -291,10 +281,6 @@ fn the_bell_is_crossed_while_notifications_are_off_and_plain_while_on() {
     assert!(!bell_drawn(&mut off, "Bell"), "off: not the plain one");
 }
 
-/// With `PRW_PICTURES=<folder>` the pictures of part 35b: the top bar with the interval's list (`topbar-interval.png`), the check's
-/// steps (`topbar-check-steps.png`), the notices under it (`topbar-notices.png`), the bell on and off (`topbar-bell-on.png`, `topbar-bell-off.png`), the theme menu (`topbar-theme-menu.png`),
-/// What's new (`topbar-whats-new.png`) and the question Power asks (`topbar-shut-down-asks.png`, and
-/// `topbar-shut-down-review-runs.png`). Without it nothing is drawn.
 #[test]
 fn topbar_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {

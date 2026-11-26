@@ -1,6 +1,3 @@
-// The description of a New ticket draft in the new window (part 30): an edit's body as a diff, with the count line `prw`
-// works out, the removed and added lines, the marked words and a fold for each run of unchanged lines; a new ticket's body
-// whole. Drawn headless by egui_kittest, one view in a bare Ui; nothing opens a window.
 use eframe::egui::{self, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::SPRING_NIGHT;
@@ -16,7 +13,6 @@ fn body(world: &str) -> DraftBody {
     DraftBody::parse(world).expect("valid draft world fixture")
 }
 
-/// The body drawn in a bare Ui of the window's size, its open folds kept between frames as the window keeps them.
 fn drawn(world: &str) -> Harness<'static> {
     let draft = body(world);
     let mut open = HashSet::new();

@@ -1,6 +1,3 @@
-// The notices under the top bar: the note a pause from before leaves (it is Manual now: OK, or Back to the old interval) and the
-// banner (a config with a typo, a watcher that runs from another copy, GitHub out of reach). `prw` words both (`PanelPauseNote`,
-// `PanelBanner`); this draws them and gives the press that was made.
 use crate::pane::Pane;
 use crate::panel::{BannerButton, PanelAnswer, PanelTone};
 use crate::panelstate::PanelGo;
@@ -8,18 +5,15 @@ use eframe::egui::{Align, Frame, Layout, Margin, RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The notices of one answer.
 pub struct Notices<'a> {
     pub answer: &'a PanelAnswer,
 }
 
 impl Notices<'_> {
-    /// Whether there is a note or a banner to draw.
     pub fn any(&self) -> bool {
         self.answer.pause_note.is_some() || self.answer.banner.is_some()
     }
 
-    /// Draws the notices; gives the press made.
     pub fn ui(&self, ui: &mut Ui) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -72,7 +66,6 @@ impl Notices<'_> {
         go
     }
 
-    /// One line over the panes, filled with `fill`.
     fn strip(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
         Frame::new()
             .fill(fill)

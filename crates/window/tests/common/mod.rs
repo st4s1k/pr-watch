@@ -1,6 +1,3 @@
-// What the My tickets test files share: the worlds (`prw`'s `/api/tickets` answers), a `prw` that answers each read of
-// the tickets with the next answer it was given and keeps what it was asked and pressed, and the window built over it.
-// Each test file uses some of it, so what a file leaves alone is not dead.
 #![allow(dead_code)]
 pub mod fixed;
 pub mod watching;
@@ -36,14 +33,11 @@ const WAITING_WORLD: &str = include_str!("../worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("../worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("../worlds/my-tickets-actions.json");
 const STAGES_WORLD: &str = include_str!("../worlds/my-tickets-stages.json");
-/// The Stages answers `prw-cards` writes from its own fixtures (`the_windows_worlds_are_what_stages_answers`).
 pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
 pub const STAGES_TICKET: &str = include_str!("../worlds/stages-ticket.json");
 pub const STAGES_PR: &str = include_str!("../worlds/stages-pr.json");
 const COMMENTS: &str = include_str!("../worlds/ticket-comments.json");
-/// The world of tickets that ask: a question to answer, a plan to build, a dialog to pick in, a question for others.
 pub const ASKS_WORLD: &str = include_str!("../worlds/my-tickets-asks.json");
-/// The asks for a ticket, as `GET /api/newticket/needed` gives them.
 pub const NEEDED_WORLD: &str = include_str!("../worlds/needed.json");
 const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
 
@@ -53,22 +47,18 @@ pub fn world() -> Tickets {
     Tickets::parse(WORLD).expect("valid my-tickets world fixture")
 }
 
-/// Tickets with work started: a ticket at Build with its plan and Stop, and a story that works its subtask API-182.
 pub fn started_world() -> Tickets {
     Tickets::parse(STARTED_WORLD).expect("valid my-tickets-started world fixture")
 }
 
-/// The same tickets with two rows that wait for you, standing in the band above the first sprint.
 pub fn waiting_world() -> Tickets {
     Tickets::parse(WAITING_WORLD).expect("valid my-tickets-waiting world fixture")
 }
 
-/// Tickets with a button of every weight: Start, Resume, Give back, Move, the note, Start in my session, Open terminal.
 pub fn actions_world() -> Tickets {
     Tickets::parse(ACTIONS_WORLD).expect("valid my-tickets-actions world fixture")
 }
 
-/// Tickets with a step kept: a story with two subtasks that have maps, and a ticket with none, each opening whole in Expand.
 pub fn stages_world() -> Tickets {
     Tickets::parse(STAGES_WORLD).expect("valid my-tickets-stages world fixture")
 }
@@ -83,34 +73,20 @@ pub fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// A `prw` that answers each read of the tickets with the next answer it was given (the last one again when they run
-/// out) and keeps the kinds of read it was asked for. My PRs answers with Jira signed in or out; the rest never answers.
 pub struct Jira {
     signed_in: bool,
     answers: Mutex<VecDeque<Answer>>,
     last: Mutex<Answer>,
     reads: Arc<Mutex<Vec<TicketsRead>>>,
-    /// The presses sent to `prw`, each answered at once.
     pub actions: Arc<Mutex<Vec<CardAction>>>,
-    /// What a press is answered with: "done", or why it was refused; None holds it, with no answer until one is sent in
-    /// `held`.
     pub answer_press: Arc<Mutex<Option<PressAnswer>>>,
-    /// The way to answer each press that was held, in the order they came.
     pub held: Held,
-    /// The ids of the sessions whose screens were asked for, in order. A screen is answered at once, and it has ended.
     pub screens: Arc<Mutex<Vec<String>>>,
-    /// The keys of the maps whose Stages were asked for, in order (`ticket:KEY` or `repo#number`). Each is answered at once from
-    /// the stages worlds, or with why there is none.
     pub stages: Arc<Mutex<Vec<String>>>,
-    /// The keys of the tickets whose comments were asked for, in order. They are answered at once from the comments world.
     pub comments: Arc<Mutex<Vec<String>>>,
-    /// What `GET /api/newticket/needed` answers: no ask unless a test gives the world some.
     pub needed: Arc<Mutex<&'static str>>,
-    /// The presses through the tools' door (a question for others, a decision, Open a ticket, Not needed), each with its body.
     pub posts: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
-    /// What such a press is answered with: done, unless a test says it was refused.
     pub told: Arc<Mutex<Told>>,
-    /// The addresses the tools' door was asked to read, each with its query.
     pub tool_reads: Arc<Mutex<Vec<String>>>,
 }
 
@@ -337,9 +313,7 @@ impl Prw for Jira {
 
 pub type Reads = Arc<Mutex<Vec<TicketsRead>>>;
 pub type Actions = Arc<Mutex<Vec<CardAction>>>;
-/// What `prw serve` says to a press: its words, or why it refused.
 pub type PressAnswer = Result<String, String>;
-/// The way to answer each press that was held.
 pub type Held = Arc<Mutex<Vec<Sender<PressAnswer>>>>;
 
 pub fn reads_of(reads: &Reads) -> Vec<TicketsRead> {
@@ -356,48 +330,36 @@ pub fn window_at(layout: PathBuf, prw: Jira) -> Harness<'static, App> {
     harness
 }
 
-/// The window with Jira signed in and the My tickets pane shown, and what its `prw` was asked.
 pub fn tickets_window(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Reads) {
     let (harness, reads, _) = window_with(name, answers);
     (harness, reads)
 }
 
-/// The same window, and what its `prw` was asked to press as well.
 pub fn window_with(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Reads, Actions) {
     let (harness, reads, handles) = window_answering(name, answers);
     (harness, reads, handles.actions)
 }
 
-/// How a test reaches the `prw` the window was built over: what it was pressed, and how a press is answered.
 pub struct Handles {
     pub actions: Actions,
     pub answer: Arc<Mutex<Option<PressAnswer>>>,
     pub held: Held,
-    /// The ids of the sessions whose screens were asked for.
     pub screens: Arc<Mutex<Vec<String>>>,
-    /// The keys of the maps whose Stages were asked for.
     pub stages: Arc<Mutex<Vec<String>>>,
-    /// The keys of the tickets whose comments were asked for.
     pub comments: Arc<Mutex<Vec<String>>>,
-    /// What `GET /api/newticket/needed` answers.
     pub needed: Arc<Mutex<&'static str>>,
-    /// The presses through the tools' door, with their bodies.
     pub posts: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
-    /// What such a press is answered with.
     pub told: Arc<Mutex<Told>>,
-    /// The addresses the tools' door was asked to read.
     pub tool_reads: Arc<Mutex<Vec<String>>>,
 }
 
 impl Handles {
-    /// Answers the press `held` that came first, as `prw serve` would when it is done.
     pub fn answer_first_held(&self, answer: PressAnswer) {
         let sender = self.held.lock().unwrap().remove(0);
         sender.send(answer).unwrap();
     }
 }
 
-/// The same window, with the handles to change how its `prw` answers a press.
 pub fn window_answering(
     name: &str,
     answers: Vec<Answer>,

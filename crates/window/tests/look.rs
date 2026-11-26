@@ -1,34 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The window's pictures, drawn headless by egui_kittest. With `PRW_PICTURES=<folder>` it writes `frame.png` (the
-// default layout, three panes docked, one split and one tabbed), `ui-kit.png` (Plain button, Table parts and
-// Step bar in their five states), `icon.png` (the 512 px SVG icon),
-// `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list) and
-// `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop) and
-// `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
-// card and No ticket), `add-repo.png` (the Add repo dialog over the window, filtered to "api"),
-// `settings-github.png` (Settings › GitHub), `settings-jira-signed-out.png` (Settings › Jira while signed out),
-// `settings-keys.png` (Settings › Keys with one key changed), `settings-keys-conflict.png` (the question a key that
-// another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row), `welcome-jira-token.png`
-// (the Welcome tab with the Jira row only), `search-actions.png` (the search popup over the window, on "tab") and
-// `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets) and
-// `my-tickets.png` (the My tickets pane from a test world, its first story opened), `my-tickets-waiting.png` (the
-// band of rows that wait for you) and `my-tickets-started-no-pr.png` (a started ticket opened to its five steps, its
-// plan and Stop, and a started story with the bar of its worked subtask above its subtasks), `my-tickets-buttons.png`
-// (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane),
-// `errors.png` (the Errors tab: Health all green, two open errors, the resolved ones and a row's details) and `health.png`
-// (the same tab after Check again: one check turned red, lit, with its fix), `activity.png` (the Activity tab on its
-// first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
-// with a row of each kind), `session-screen.png` (a live session's screen open in its dialog) and `reviews.png` (the PR
-// reviews pane with a band of each kind), `reviews-card.png` (an opened Author's turn card, a Ready card with Approve) and
-// `claim-row.png` (My tickets rows of a claim: by a session that is idle, by one that works, by a terminal),
-// `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
-// every busy worker asks, over a queued card's line) and `review-queue.png` (the Review queue: a review that runs, one a
-// Pause holds, two PRs that wait and one of yours) and `usage.png` (Usage: the lines, the sessions, the week chart and the
-// limits), `usage-day.png` (the same pane on the day view) and `draft-diff.png` (a New ticket edit's body as a diff).
-// `update-line.png`, `update-button.png` and `update-dialog.png` (the top bar's update line and button, and the dialog a press
-// opens).
-// Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
-// Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 mod common;
 
 use common::fixed::*;
@@ -255,7 +225,6 @@ fn settings_jira_signed_out_picture() {
         .unwrap();
 }
 
-/// The My tickets pane drawn from `tickets` (a world file), with the rows of `opened` open, saved as `picture`.
 fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]) {
     tickets_shot(tickets, picture, move |app| {
         for key in opened {
@@ -264,7 +233,6 @@ fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]
     });
 }
 
-/// The same pane, set up by `set_up` before its first frame.
 fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut App) + 'static) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
@@ -323,9 +291,6 @@ fn ticket_start_picture() {
     });
 }
 
-/// The Errors tab over the errors world, set up by `set_up` before its first frame, then `press` on the drawn window.
-/// A picture of the window with `pane` shown: `set_up` changes the window before its first frames, `press` the harness after
-/// them. The clock is fixed, so the days and ages in it read the same on every run.
 fn pane_shot(
     picture: &str,
     pane: Pane,
@@ -341,7 +306,6 @@ fn pane_shot(
     );
 }
 
-/// `pane_shot` in a window of this size.
 fn sized_shot(
     picture: &str,
     pane: Pane,
@@ -352,7 +316,6 @@ fn sized_shot(
     reviews_shot(picture, pane, size, REVIEWS_WORLD, set_up, press);
 }
 
-/// `sized_shot` with this world as what `/api/reviews` gives.
 fn reviews_shot(
     picture: &str,
     pane: Pane,
@@ -395,7 +358,6 @@ fn errors_shot(
     pane_shot(picture, Pane::Errors, set_up, press);
 }
 
-/// Two open errors and the resolved ones folded open, the first with its details; Health all green.
 #[test]
 fn errors_picture() {
     errors_shot(
@@ -408,7 +370,6 @@ fn errors_picture() {
     );
 }
 
-/// After Check again: the skills check turned red (lit, with its fix), and the line says one changed.
 #[test]
 fn health_picture() {
     errors_shot(
@@ -418,14 +379,11 @@ fn health_picture() {
     );
 }
 
-/// Activity on its first page: both filters, the week's models open, a row of each kind and the pager.
 #[test]
 fn activity_picture() {
     pane_shot("activity.png", Pane::Activity, |_| {}, |_| {});
 }
 
-/// Logs on Events in a low window, the list scrolled a little down: three days of rows under their days, and "3 new" over
-/// them, as the lines that came on top while the view was further down.
 #[test]
 fn logs_picture() {
     sized_shot(
@@ -444,8 +402,6 @@ fn logs_picture() {
     );
 }
 
-/// PR reviews with room for every band: Your turn with two PRs, Reviewing now with a calm review, a stuck lock and a
-/// paused one, Queued with a long title, Author's turn with red checks, and Quiet and Not reviewed folded at the foot.
 #[test]
 fn reviews_picture() {
     sized_shot(
@@ -460,8 +416,6 @@ fn reviews_picture() {
     );
 }
 
-/// PR reviews with an Author's turn card opened (a change request, a conflict, three failing checks and "+2 more", how the
-/// last review ended and Approve again) above a Ready card with its Approve, and Your turn showing its card.
 #[test]
 fn reviews_card_picture() {
     reviews_shot(
@@ -479,8 +433,6 @@ fn reviews_card_picture() {
     );
 }
 
-/// PR reviews with the question every busy worker asks over the window: Pause the review that started last, Add another
-/// worker or Wait at the front, "Do this every time" and Cancel, above a queued card's line and its Queued word.
 #[test]
 fn reviews_busy_picture() {
     let way = |title: &str, text: &str| {
@@ -520,7 +472,6 @@ fn reviews_busy_picture() {
     );
 }
 
-/// PR reviews with a running review opened: its checks that run, its facts, the nine steps and Pause, Stop and Open terminal.
 #[test]
 fn reviews_running_picture() {
     reviews_shot(
@@ -537,8 +488,6 @@ fn reviews_running_picture() {
     );
 }
 
-/// Sessions with room for the world's rows: a running review with its watch line, an open private review, a rogue host in
-/// red, a session of yours and an ended review, then the pager.
 #[test]
 fn sessions_picture() {
     sized_shot(
@@ -553,9 +502,6 @@ fn sessions_picture() {
     );
 }
 
-/// The Review queue: PR reviews with a review that runs (its "Next" line, Pause and Stop), one a Pause holds (Resume and Stop),
-/// a PR that waits for its author and one a limit holds (Copy as prompt, Open in my session), and My PRs with one PR queued,
-/// the notes under both, and the status bar's two items.
 #[test]
 fn review_queue_picture() {
     sized_shot(
@@ -570,7 +516,6 @@ fn review_queue_picture() {
     );
 }
 
-/// The room Usage has in its pictures: the panes beside it and the strip under it closed.
 fn usage_room(app: &mut App) {
     for pane in [
         Pane::List,
@@ -583,8 +528,6 @@ fn usage_room(app: &mut App) {
     }
 }
 
-/// Usage on the week view: the lines `prw` words, the sessions' table, the chart (the budget line, the go-on line, the use so
-/// far, the path at its usual pace and a ring where passes pause and go on) and the limits, with the resume row on.
 #[test]
 fn usage_picture() {
     sized_shot(
@@ -596,7 +539,6 @@ fn usage_picture() {
     );
 }
 
-/// Usage on the day view, picked in the chart's dropdown: this Mac's Monday hour by hour, and what the day says.
 #[test]
 fn usage_day_picture() {
     sized_shot(
@@ -611,12 +553,11 @@ fn usage_day_picture() {
             harness.run_steps(3);
             harness.get_by_label("Day").click();
             harness.run_steps(2);
-            harness.event(eframe::egui::Event::PointerGone); // no hairline from where the click was
+            harness.event(eframe::egui::Event::PointerGone);
         },
     );
 }
 
-/// A live screen open in its dialog over the window: coloured text, a dim run, an underlined link and a lit word.
 #[test]
 fn session_screen_picture() {
     pane_shot(
@@ -632,7 +573,6 @@ fn session_screen_picture() {
     );
 }
 
-/// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.
 fn keys_window(name: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
@@ -686,7 +626,6 @@ fn settings_keys_conflict_picture() {
     );
 }
 
-/// The Welcome tab in the window, drawn from `rows`, the answer `prw` gave (`Fixed` answers no Welcome read).
 fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
@@ -732,7 +671,6 @@ fn welcome_jira_token_picture() {
     save_picture(&mut harness, Path::new(&folder), "welcome-jira-token.png");
 }
 
-/// The window with the search popup open on `scope` and `query` typed. `data` is what My PRs reads.
 fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
@@ -777,7 +715,6 @@ fn search_mixed_picture() {
 }
 
 #[cfg(feature = "dev")]
-/// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 23).
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
     state.select(part_id);
@@ -801,7 +738,6 @@ fn ui_kit_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    // Spring Night (dark) only; light themes ship in Part 13.
     let shots: Vec<RgbaImage> = ["plain-button", "table-parts", "dropdown", "step-bar"]
         .into_iter()
         .map(ui_kit_shot)
@@ -832,8 +768,6 @@ fn icon_picture() {
     svg_img.save(Path::new(&folder).join("icon.png")).unwrap();
 }
 
-/// An edit's New ticket draft body as a diff: the count line, a fold of three unchanged lines, a reworded line with its
-/// changed word marked on both sides, four added lines, and the unchanged lines between and after.
 #[test]
 fn draft_diff_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -858,8 +792,6 @@ fn draft_diff_picture() {
         .unwrap();
 }
 
-/// The Stages map or Expand of a ticket over My tickets: the window opens on the world of the stages worlds, `show` is the
-/// press on the row's Stages or Expand, and `press` presses on the drawn window, as a person would, before the picture.
 fn stages_picture(
     picture: &str,
     show: Show,
@@ -921,8 +853,6 @@ fn my_tickets_stages_picture() {
     tickets_picture(STAGES_TICKETS_WORLD, "my-tickets-stages.png", &["API-212"]);
 }
 
-/// The window with the update `line` from `prw` already in, its dialog open when `open`: the top bar's line (or button) and
-/// the dialog with the release's notes.
 fn update_shot(picture: &str, size: eframe::egui::Vec2, line: UpdateLine, open: bool) {
     pane_shot_over(picture, size, move |app| {
         app.state.update.answer = Some(line);
@@ -932,7 +862,6 @@ fn update_shot(picture: &str, size: eframe::egui::Vec2, line: UpdateLine, open: 
     });
 }
 
-/// The window at `size` in its first layout, set up by `set_up` before its first frame.
 fn pane_shot_over(
     picture: &str,
     size: eframe::egui::Vec2,
@@ -959,7 +888,6 @@ fn pane_shot_over(
     save_picture(&mut harness, Path::new(&folder), picture);
 }
 
-/// A release that waits: the top bar's line, a green download icon, "v1.261.17 available" and the reason in grey.
 #[test]
 fn update_line_picture() {
     let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
@@ -971,7 +899,6 @@ fn update_line_picture() {
     );
 }
 
-/// Auto-update off: the Update button stays in the top bar, with no reason.
 #[test]
 fn update_button_picture() {
     let line = UpdateLine {
@@ -987,7 +914,6 @@ fn update_button_picture() {
     );
 }
 
-/// A press on the line: the dialog "Update available" over the window, with the reason and the notes of two releases.
 #[test]
 fn update_dialog_picture() {
     let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
@@ -999,7 +925,6 @@ fn update_dialog_picture() {
     );
 }
 
-/// Settings on `section` with its Advanced fold open, drawn `height` tall: the pane alone, with the world's fields read.
 fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
     let mut state = prw_window::settings::SettingsState::new();
     state.section = section;
@@ -1026,7 +951,6 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
     harness.render().expect("draw Settings")
 }
 
-/// Every section of Settings that `prw` fills, each with its Advanced fold open, in two columns.
 #[test]
 fn settings_all_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -1066,9 +990,6 @@ fn settings_all_picture() {
         .unwrap();
 }
 
-/// PR reviews closed by the merged PRs of others, as `/api/merged` gives them: today's lines and the older fold open, one line
-/// whose branch is gone, one whose branch `prw` could not delete, and (the pointer on it, so its Delete branch shows) one an
-/// open PR is on, so its Delete branch cannot work.
 #[test]
 fn merged_list_picture() {
     merged_shot(
@@ -1080,8 +1001,6 @@ fn merged_list_picture() {
     );
 }
 
-/// The same list with the pointer on a line whose branch can go: its red Delete branch (with the commits pushed after the
-/// merge) and ×.
 #[test]
 fn merged_hover_picture() {
     merged_shot(
@@ -1093,7 +1012,6 @@ fn merged_hover_picture() {
     );
 }
 
-/// Delete merged branches… asks once: each branch it deletes, each it keeps and why, Cancel focused.
 #[test]
 fn merged_delete_picture() {
     merged_shot(
@@ -1107,7 +1025,6 @@ fn merged_delete_picture() {
     );
 }
 
-/// My PRs closed by the merged PRs of yours.
 #[test]
 fn merged_mine_picture() {
     pane_shot(
@@ -1123,7 +1040,6 @@ fn merged_mine_picture() {
     );
 }
 
-/// PR reviews at 1600 x 900 with the older fold of the merged list open, then `press` in the harness.
 fn merged_shot(
     picture: &str,
     press: impl FnOnce(&mut Harness<'static, App>),
@@ -1142,7 +1058,6 @@ fn merged_shot(
             ] {
                 app.close_pane(pane);
             }
-            // the bands fold, so the merged list stands in view
             for band in ["me", "reviewing", "queued", "author", "done", "skipped"] {
                 app.state.folds.keep(&Folds::band(band), false);
             }
@@ -1153,8 +1068,6 @@ fn merged_shot(
     );
 }
 
-/// Recent in the strip under the panes, with a line of each look: a new PR, a push, a failed one with a path cut to its file
-/// (the whole text on hover), a released hold and an update, and the pager of three pages.
 #[test]
 fn recent_picture() {
     sized_shot(
@@ -1170,7 +1083,6 @@ fn recent_picture() {
     );
 }
 
-/// Settings on `section` over the world of every tool, drawn `height` tall: the pane alone, each tool read as `prw` words it.
 fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool) -> RgbaImage {
     use prw_window::prw::Told;
     let told = |text: &str| Told {
@@ -1226,8 +1138,6 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
     harness.render().expect("draw Settings")
 }
 
-/// Repos & rules, Claude Code, Phone and Undo last save's dialog, each over the world of its tool: `settings-repos.png`,
-/// `settings-claude.png`, `settings-phone.png` and `settings-undo.png`.
 #[test]
 fn settings_tools_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -1252,9 +1162,6 @@ fn settings_tools_pictures() {
     }
 }
 
-/// My tickets over the world of tickets that ask: the question of the first opened with its draft, the plan with Build it, the
-/// dialog of the third opened, the question for others opened at the top and the asks for a ticket under their rows. `press` presses
-/// on the drawn window, as a person would, before the picture.
 fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 'static) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
@@ -1307,7 +1214,6 @@ fn ticket_decision_picture() {
     });
 }
 
-/// PR reviews with Stages pressed on its first row: the dialog of that PR's map, its rounds under Reviewing now.
 #[test]
 fn reviews_stages_picture() {
     reviews_shot(
@@ -1329,8 +1235,6 @@ fn reviews_stages_picture() {
     );
 }
 
-/// What the review did, pressed on a finished review's card: its steps, the picked step's rows (the app's own faint) and the
-/// picker over the PR's runs.
 #[test]
 fn reviews_did_picture() {
     reviews_shot(
@@ -1351,7 +1255,6 @@ fn reviews_did_picture() {
     );
 }
 
-/// The Review queue with a raise asked: what a worker would cost, and Cancel or the yes.
 #[test]
 fn review_queue_raise_picture() {
     sized_shot(
@@ -1368,7 +1271,6 @@ fn review_queue_raise_picture() {
     );
 }
 
-/// The question Uninstall PR Watch asks first.
 #[test]
 fn settings_uninstall_picture() {
     sized_shot(

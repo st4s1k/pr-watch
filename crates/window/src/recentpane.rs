@@ -1,7 +1,3 @@
-// The Recent pane, a tab of the strip under the panes: what happened, five a page, newest first. A line is its kind's icon, its
-// words (a file's path cut to the file's name, the whole text on hover) and under them "14:41 · 5 min ago" and "· by James
-// Okafor". A line with an address opens that PR on GitHub; an update line opens the Update available dialog. The pager shows
-// only past one page. It draws what `prw` gave and returns what was pressed.
 use crate::logrow::LogRow;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
@@ -11,16 +7,12 @@ use prw_core::clock;
 use prw_ui::theme;
 use std::borrow::Cow;
 
-/// What the Recent pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecentGo {
-    /// Another page, counted from 1.
     Page(usize),
-    /// An update line: the Update available dialog.
     Update,
 }
 
-/// The Recent pane over the window's state.
 pub struct RecentPane<'a> {
     pub state: &'a RecentState,
 }
@@ -61,7 +53,6 @@ impl RecentPane<'_> {
         go
     }
 
-    /// One line; its press when it opens something.
     fn line(ui: &mut Ui, item: &RecentItem, now: i64) -> Option<RecentGo> {
         crate::profile_fn!();
         let kind = item.kind();

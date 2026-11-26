@@ -1,6 +1,3 @@
-// What's new: the dialog the top bar's version button opens, with the notes of the version this copy runs. `prw` reads them from
-// the changelog (`GET /api/whatsnew?at=<version>`); the dialog draws them as the update's dialog does and shuts on Close,
-// Escape or a click outside.
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::updateline::{Note, UpdateDialog};
@@ -10,7 +7,6 @@ use prw_ui::widgets;
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The `GET /api/whatsnew` answer: the notes asked for, or why not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct WhatsNew {
@@ -28,7 +24,6 @@ impl WhatsNew {
     }
 }
 
-/// The dialog while it is open: the version it names and the read of its notes.
 pub struct WhatsNewState {
     version: String,
     reading: Option<Receiver<Result<WhatsNew, String>>>,
@@ -36,7 +31,6 @@ pub struct WhatsNewState {
 }
 
 impl WhatsNewState {
-    /// Opens the dialog for `version` and reads its notes.
     pub fn open(version: &str, prw: &dyn Prw) -> Self {
         WhatsNewState {
             version: version.into(),
@@ -60,11 +54,9 @@ impl WhatsNewState {
     }
 }
 
-/// The dialog "What's new" over the window.
 pub struct WhatsNewDialog;
 
 impl WhatsNewDialog {
-    /// Draws the dialog while one is open. Close, Escape and a click outside shut it.
     pub fn show(ctx: &Context, open: &mut Option<WhatsNewState>) {
         let Some(state) = open.as_mut() else {
             return;
@@ -76,7 +68,6 @@ impl WhatsNewDialog {
         }
     }
 
-    /// The head, the notes and Close; gives whether Close was pressed.
     fn body(ui: &mut Ui, state: &WhatsNewState) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);

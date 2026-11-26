@@ -1,4 +1,3 @@
-// The question before Rebase now and Rebase all behind, worded from what `prw` read.
 use prw_window::rebaseask::{Follow, RebaseFacts, RebasePr};
 
 fn pr(key: &str, behind: u64) -> RebasePr {

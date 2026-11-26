@@ -1,8 +1,3 @@
-// The Sessions pane in the new window: every session `prw` lists, a row each, and a click on a row that opens its screen, view
-// only, in a dialog (`GET /api/sessions`, `GET /api/sessions/screen`). The types are tested alone (the world's rows, how long a
-// row ran, the reads the state asks for, a screen read once or again), then the window over a `prw` that records what it was
-// asked: the pane draws every row, a page is asked once, a row opens its screen, Escape closes it, and the status bar counts.
-// Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::scrolled_click;
@@ -20,7 +15,6 @@ use prw_window::sessions::{ScreenView, SessionRow, SessionsAnswer, SessionsState
 use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
 use std::sync::{Arc, Mutex};
 
-/// The window with the Sessions pane shown and read, with all the room the panes above it leave.
 fn sessions_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -38,7 +32,6 @@ fn screens(seen: &Arc<Mutex<Seen>>) -> Vec<String> {
     seen.lock().unwrap().screens.clone()
 }
 
-/// The status bar's Sessions item: the one of that name that is not the icon bar's button.
 fn status_item(harness: &Harness<'static, App>, name: &str) -> Option<String> {
     harness
         .query_all_by_label_contains(name)
@@ -100,7 +93,7 @@ fn every_row_draws_its_name_facts_and_what_it_does() {
 
 #[test]
 fn a_row_says_how_long_it_has_run() {
-    fix_clock(); // 14:46 on 23 November 2026
+    fix_clock();
     let now = prw_core::clock::now();
     let answer = sessions_world();
     let ran: Vec<String> = answer.rows.iter().map(|row| row.ran(now)).collect();
@@ -594,7 +587,6 @@ fn the_status_bars_sessions_item_opens_the_pane() {
     assert!(harness.state().on_screen(Pane::Sessions));
 }
 
-/// The presses sent to `prw`, in order.
 fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
     seen.lock().unwrap().presses.clone()
 }
@@ -620,7 +612,6 @@ fn click_link(harness: &mut Harness<'static, App>, words: &str, nth: usize) {
     nth_link(harness, words, nth).click();
 }
 
-/// The `nth` link of these words, counted from the top of the list.
 fn nth_link<'a>(
     harness: &'a Harness<'static, App>,
     words: &'a str,

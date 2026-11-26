@@ -1,8 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The chat dock's pictures (part 35f), drawn headless by egui_kittest. With `PRW_PICTURES=<folder>` it writes `chat.png` (the
-// New ticket chat with its draft's row), `chat-draft.png` (the Draft pane beside it) and `chat-states.png` (a thread of every kind:
-// a working line, a silent session, a message not sent). Without it nothing is drawn, so a plain test run opens no GPU and writes
-// nothing. Dark only: Spring Night is the one theme until part 37.
 mod common;
 
 use common::watching::{window, Watching, CHAT_DRAFT_WORLD, CHAT_WORLD};
@@ -24,7 +20,6 @@ fn told(change: impl FnOnce(&mut Value)) -> Told {
     Told { ok: true, body }
 }
 
-/// The window with the chat open, and the Draft pane too when `draft`.
 fn shown(name: &str, prw: Watching, draft: bool) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     if !draft {

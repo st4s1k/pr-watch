@@ -1,6 +1,3 @@
-// The search popup: one list of what can be found, shown in groups as you type. It is made from the key table's actions,
-// the Settings sections, the PRs of the last My PRs read and your tickets (only while Jira is signed in). Enter, or a click,
-// gives the pick to the window, which opens it. The popup reads the tickets once when it opens; the window checks nothing.
 use crate::keys::{Act, KeyTable};
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
@@ -14,7 +11,6 @@ use eframe::egui::{
 use prw_ui::{theme, widgets};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// What kind a find is: the groups of the list, in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FoundKind {
     Actions,
@@ -41,21 +37,16 @@ impl FoundKind {
     }
 }
 
-/// One thing that can be found, and what Enter does with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
-    /// Runs the action.
     Action(Act),
-    /// Opens Settings on the section.
     Setting(Section),
-    /// Opens the PR's card in the detail pane. `key` is the card's key ("repo#number").
     Pr {
         key: String,
         number: u32,
         title: String,
         repo: String,
     },
-    /// Shows the ticket's row in My tickets.
     Ticket(TicketLine),
 }
 
@@ -69,7 +60,6 @@ impl Found {
         }
     }
 
-    /// The words the row shows, and its accessible label.
     fn name(&self) -> String {
         match self {
             Found::Action(act) => act.label(),
@@ -108,22 +98,15 @@ impl PartialEq<Found> for Find {
     }
 }
 
-/// What a search looks through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// Everything: actions, settings, PRs and tickets.
     All,
-    /// PRs and tickets.
     Work,
-    /// PRs.
     Prs,
-    /// Settings.
     Settings,
 }
 
 impl Scope {
-    /// What "Find in this pane" looks through for the pane last clicked: My PRs and its detail find PRs, Settings finds
-    /// settings, any other pane (or none) finds everything.
     pub fn of_pane(pane: Option<Pane>) -> Scope {
         match pane {
             Some(Pane::List | Pane::Detail) => Scope::Prs,
@@ -141,7 +124,6 @@ impl Scope {
         }
     }
 
-    /// The field's hint: what is looked through (tickets only while Jira is signed in).
     fn hint(self, jira_signed_in: bool) -> &'static str {
         match (self, jira_signed_in) {
             (Scope::All, true) => "Search actions, settings, PRs and tickets",
@@ -153,14 +135,11 @@ impl Scope {
     }
 }
 
-/// Everything that can be found right now, each with its words in lower case.
 pub struct Findable {
     rows: Vec<Find>,
 }
 
 impl Findable {
-    /// The actions of `table` (but the ones that open this popup), the Settings sections, the PRs of `cards`, and the
-    /// tickets while Jira is signed in.
     pub fn of(
         table: &KeyTable,
         cards: &[Card],
@@ -188,8 +167,6 @@ impl Findable {
         Findable { rows }
     }
 
-    /// The finds in `scope` whose words hold every word of `query`, case ignored, in groups: actions, settings, PRs, then
-    /// tickets, each in its own order. A group with no find is left out; an empty query finds everything in scope.
     pub fn find(&self, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<&Find>)> {
         let query = query.to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
@@ -211,7 +188,6 @@ impl Findable {
     }
 }
 
-/// What the window gives the popup to look through.
 pub struct Sources<'a> {
     pub table: &'a KeyTable,
     pub cards: &'a [Card],
@@ -252,16 +228,13 @@ impl FindableKey {
 
 type TicketsAnswer = Result<Tickets, String>;
 
-/// Where the read of the tickets stands.
 enum Reading {
-    /// Not asked: it is asked in the first frame that Jira is signed in and the scope holds tickets.
     Wanted,
     Waiting(Receiver<TicketsAnswer>),
     Done,
     Failed(String),
 }
 
-/// The keys the field must not see: read before it is drawn.
 #[derive(Clone, Copy)]
 struct Steps {
     up: bool,
@@ -283,16 +256,13 @@ impl Steps {
     }
 }
 
-/// The popup: what was typed, what it looks through, which find is picked, and the tickets read.
 pub struct Search {
     pub query: String,
     pub scope: Scope,
-    /// The find Enter gives, counted over the groups in the order they show.
     pub picked: usize,
     lines: Vec<TicketLine>,
     findable: Option<(FindableKey, Findable)>,
     tickets: Reading,
-    /// The field has not had the focus yet: it takes it once, when the popup opens.
     fresh: bool,
 }
 
@@ -309,7 +279,6 @@ impl Search {
         }
     }
 
-    /// Whether the tickets are still being read.
     pub fn is_reading(&self) -> bool {
         matches!(self.tickets, Reading::Waiting(_))
     }
@@ -379,7 +348,6 @@ impl Search {
         }
     }
 
-    /// The field, then the groups. The find that was picked, when Enter or a click gave one.
     fn body(
         &mut self,
         ui: &mut Ui,
@@ -442,7 +410,6 @@ impl Search {
         pick
     }
 
-    /// Moves the pick with Up and Down over `count` finds, round the ends, and keeps it among them.
     fn step(&mut self, steps: Steps, count: usize) {
         if count == 0 {
             self.picked = 0;
@@ -455,7 +422,6 @@ impl Search {
         }
     }
 
-    /// The line under the list while the tickets are read, or when they could not be.
     fn say_tickets(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         match &self.tickets {
@@ -467,7 +433,6 @@ impl Search {
         }
     }
 
-    /// One find: its name at the left, its note (an action's key, a PR's repo) at the right. The picked one is marked.
     fn row(ui: &mut Ui, find: &Find, table: &KeyTable, picked: bool) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -495,7 +460,6 @@ impl Search {
         response
     }
 
-    /// What stands at the right of a find: an action's key as the system writes it, a PR's repo, else nothing.
     fn note(ui: &Ui, found: &Found, table: &KeyTable) -> String {
         match found {
             Found::Action(act) => table

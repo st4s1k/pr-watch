@@ -1,13 +1,9 @@
-// Undo last save, drawn: a dialog over the window that lists only what the undo changes back ("Checking · Check PRs every: 15 min
-// → 5 min"), with Cancel and a red Undo these changes; or "Nothing to undo" and why. Escape, a click outside and Cancel change
-// nothing.
 use crate::undo::UndoState;
 use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
 use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 
-/// What the person answered this frame.
 #[derive(PartialEq, Eq)]
 enum Answer {
     Waiting,
@@ -15,11 +11,9 @@ enum Answer {
     Undo(String),
 }
 
-/// The dialog over its state.
 pub struct UndoDialog;
 
 impl UndoDialog {
-    /// Draws the dialog while it is open; the mark of the list to undo, when Undo was pressed.
     pub fn show(ctx: &Context, state: &mut UndoState) -> Option<String> {
         if !state.open {
             return None;
@@ -107,7 +101,6 @@ impl UndoDialog {
         )
     }
 
-    /// The foot: Cancel (Close when there is nothing to undo) and, with a list, Undo these changes in red.
     fn foot(ui: &mut Ui, mark: Option<&str>, undoing: bool, refused: Option<&str>) -> Answer {
         let t = theme::tokens(ui.ctx());
         if let Some(why) = refused {

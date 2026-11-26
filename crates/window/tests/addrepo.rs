@@ -1,6 +1,3 @@
-// Add repo in the new window: the answer `prw serve` gives, the filter, a pick asking `prw` once, a watched repo that cannot
-// be picked, a failed read and a failed add that say why, and the + on the sidebar's Repos line. Drawn headless by
-// egui_kittest with a `prw` that records what it was asked; nothing opens a window.
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
@@ -34,8 +31,6 @@ fn repos() -> Vec<SeenRepo> {
     ]
 }
 
-/// A `prw` that answers the reads it is given in turn and records each add; an add answers at once with `add_reply`, or
-/// never (`add_reply` None) so the dialog stays busy.
 struct Fake {
     reads: Mutex<VecDeque<Seen>>,
     asked: Arc<Mutex<usize>>,
@@ -207,7 +202,6 @@ impl Prw for Fake {
     }
 }
 
-/// The dialog over a window, with the words it gave back.
 struct World {
     slot: Option<AddRepo>,
     prw: Fake,
@@ -519,7 +513,6 @@ fn the_sidebar_lists_no_repo_before_the_first_read() {
     assert!(harness.query_by_label("web").is_none());
 }
 
-/// A `prw` whose My PRs read lists the repos it watches, and which watches `acme/ledger` once it was added.
 struct Whole {
     added: Arc<AtomicBool>,
 }

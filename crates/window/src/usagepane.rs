@@ -1,8 +1,3 @@
-// The Usage pane: how much of your Claude plan PR Watch uses. The switch that reads the plan, the lines `prw` words (PR Watch's
-// share, the plan's head, its use against its limits, what holds a pass), the sessions' table, the chart of the week and the
-// day, and the limits that hold its passes (what it may use, where it stops, the resume gap). A head line with the refresh
-// icon, drawn over `UsageState`. It draws what `prw` gave and returns what was pressed; the window does it. A limit is saved
-// the moment it is picked or typed in, and a refused one says its rule under it.
 use crate::folds::Folds;
 use crate::panehead::PaneHead;
 use crate::usage::{ChartView, UsageAnswer, UsageKey, UsageLimits, UsageState};
@@ -17,29 +12,21 @@ use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
 
-/// What the Usage pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UsageGo {
-    /// The refresh icon: read again.
     Refresh,
-    /// A limit picked or typed in: its key and value (empty clears it), saved at once.
     Save(UsageKey, String),
-    /// The gap as it is typed, kept until focus leaves the field.
     Gap(Option<String>),
-    /// The chart's other view.
     View(ChartView),
-    /// "Model per review ›": Settings on Reviews, with its Advanced fold open, where the model of each kind of session is.
     Models,
 }
 
-/// The Usage pane over the window's state.
 pub struct UsagePane<'a> {
     pub state: &'a UsageState,
     pub folds: &'a mut Folds,
 }
 
 impl UsagePane<'_> {
-    /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<UsageGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -77,7 +64,6 @@ impl UsagePane<'_> {
         go
     }
 
-    /// Everything under the head, or the words of the wait before the first answer.
     fn body(&mut self, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
@@ -125,12 +111,10 @@ impl UsagePane<'_> {
         }
     }
 
-    /// The value a switch shows: the one being saved, else the saved one.
     fn on(&self, key: UsageKey, saved: bool) -> bool {
         self.state.shown(key).map_or(saved, |shown| shown == "true")
     }
 
-    /// A name, then what is wrong with its last save, in red.
     fn refusal(&self, ui: &mut Ui, key: UsageKey) {
         let t = theme::tokens(ui.ctx());
         if let Some(rule) = self.state.refusals.get(&key) {
@@ -152,7 +136,6 @@ impl UsagePane<'_> {
         ui.label(RichText::new(words).color(t.muted));
     }
 
-    /// "Read my plan's usage", the switch that gates the rest: whether it is on.
     fn read_row(&self, ui: &mut Ui, answer: &UsageAnswer, go: &mut Option<UsageGo>) -> bool {
         let mut on = self.on(UsageKey::Read, answer.read);
         ui.horizontal(|ui| {
@@ -173,8 +156,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         on
     }
 
-    /// Your plan's numbers: why the plan cannot be read, the lines `prw` words (the first the lead while the plan is read),
-    /// PR Watch's use against its limits, what holds a pass, and the sessions' table with its note.
     fn numbers(ui: &mut Ui, answer: &UsageAnswer, read: bool, go: &mut Option<UsageGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -246,7 +227,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         });
     }
 
-    /// The chart: its view dropdown (Week or Day), the legend, the picture and the words under it.
     fn chart(&self, ui: &mut Ui, chart: &crate::usage::UsageChart, go: &mut Option<UsageGo>) {
         crate::profile_fn!();
         let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
@@ -275,7 +255,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         UsageChartView { view: shown }.show(ui);
     }
 
-    /// The two lists of a limit, the 5-hour window then the week, each under its name.
     fn lists(
         &self,
         ui: &mut Ui,
@@ -294,7 +273,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         self.refusal(ui, week.key);
     }
 
-    /// "PR Watch may use": its budget of the 5-hour window and of the week.
     fn budget(&self, ui: &mut Ui, limits: &UsageLimits, go: &mut Option<UsageGo>) {
         crate::profile_fn!();
         Self::name(ui, "PR Watch may use");
@@ -321,7 +299,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         );
     }
 
-    /// "Stop PR Watch when I'm at": where it stops itself, in the 5-hour window and in the week.
     fn stops(&self, ui: &mut Ui, limits: &UsageLimits, go: &mut Option<UsageGo>) {
         crate::profile_fn!();
         Self::name(ui, "Stop PR Watch when I'm at");
@@ -352,7 +329,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         );
     }
 
-    /// "Resume and its gap": the switch, and the gap in % of the week while it is on.
     fn resume(&self, ui: &mut Ui, limits: &UsageLimits, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         Self::name(ui, "Resume and its gap");
@@ -379,8 +355,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         self.refusal(ui, UsageKey::Gap);
     }
 
-    /// The gap's field: what is typed in, else the value being saved, else the saved one or its default. It is saved when
-    /// focus leaves it with a changed value.
     fn gap(
         &self,
         ui: &mut Ui,

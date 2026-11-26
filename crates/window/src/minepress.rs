@@ -1,31 +1,33 @@
-// The presses of a My PRs card that `prw` takes as the page sent them: a finding's mark and Send to my session, the session's
-// moves, Rebase now, a check's Re-run, a teammate's comment's mark and Post, and the waits. Each is posted to its address
-// with the PR it is for; the window works out none of them, it only says which one was pressed.
 use crate::pending::{Control, Intent};
 use serde_json::{json, Value};
 
-/// One press of a card, besides the switches and the buttons `prw` names itself (`CardAction::Press`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MinePress {
-    /// A finding's mark box: `mark` is the value of the choice (`done`, `not relevant`, `pick:review`, ... or empty for Open).
-    Mark { id: String, mark: String },
-    /// Send to my session: one finding's `id`, or every open one not told yet with none (Send all).
-    Send { id: Option<String> },
-    /// A move of the telling row: `how` is `start`, `stop`, `again`, `keep` or `throw`, with the session told, if any.
+    Mark {
+        id: String,
+        mark: String,
+    },
+    Send {
+        id: Option<String>,
+    },
     Tell {
         how: String,
         session: String,
         name: String,
     },
-    /// Rebase now (one key) or Rebase all behind (several), after the question.
-    Rebase { keys: Vec<String> },
-    /// Re-run on a failing check's pill: run the check's failed jobs again on GitHub.
-    Rerun { check: String },
-    /// A teammate's comment's mark: here only, nothing changes on GitHub.
-    TeamMark { id: String, mark: String },
-    /// Post the reply your session drafted on a teammate's thread.
-    TeamPost { id: String },
-    /// Waits for someone: who, what, an optional link and whether it holds the whole story.
+    Rebase {
+        keys: Vec<String>,
+    },
+    Rerun {
+        check: String,
+    },
+    TeamMark {
+        id: String,
+        mark: String,
+    },
+    TeamPost {
+        id: String,
+    },
     WaitSet {
         ticket: String,
         who: String,
@@ -33,14 +35,13 @@ pub enum MinePress {
         link: String,
         story: bool,
     },
-    /// Clear the mark of someone the PRs wait for.
-    WaitClear { ticket: String },
-    /// Clear the wait for a PR of the ticket that closed unmerged.
+    WaitClear {
+        ticket: String,
+    },
     AfterClear,
 }
 
 impl MinePress {
-    /// The address and the body of the page's own press that this is, for the PR `repo` #`number`.
     pub fn wire(&self, repo: &str, number: u32) -> (&'static str, Value) {
         let act = |word: &str, more: Value| {
             let mut body = json!({"action": word, "repo": repo, "pr": number});

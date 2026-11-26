@@ -1,4 +1,3 @@
-// The sidebar: the repos with their switches and counts. The icon bar's other buttons open tabs, not lists here.
 use crate::addrepo::AddRepo;
 use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
@@ -8,7 +7,6 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The sidebar pane, over the window's state
 pub struct Sidebar<'a> {
     pub state: &'a mut State,
 }
@@ -38,7 +36,6 @@ impl Sidebar<'_> {
                 ui.label(RichText::new("Auto review").color(t.muted).size(11.5));
             });
         });
-        // All repos
         let picked = self.state.repo_filter.is_none();
         let (rect, response) = Self::item(ui, "All repos", picked);
         Icon::Repos.paint(
@@ -78,7 +75,6 @@ impl Sidebar<'_> {
                 Pos2::new(rect.right() - 22.0, rect.center().y),
                 egui::vec2(28.0, 16.0),
             );
-            // `prw` keeps the repo's switch: a flip is sent as a press, and the switch shows what the read says
             let mut on = match pending.intent(&Control::RepoAutoReview, &repo.repo) {
                 Some(Intent::On(on)) => on,
                 _ => repo.auto_review,
@@ -114,7 +110,6 @@ impl Sidebar<'_> {
         }
     }
 
-    /// A 22 px item of the list, lit when picked. Its name starts after the icon's room.
     fn item(ui: &mut Ui, name: &str, picked: bool) -> (Rect, egui::Response) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());

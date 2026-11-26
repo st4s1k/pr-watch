@@ -1,22 +1,14 @@
-// The check's steps: what the top bar's status chip opens. The page's panel of the same name: "Last check" (or "This check" while
-// one runs) with its times, one row for each step in the order the check runs them (a dot for its state, its words and its
-// seconds, an amber line for what needs a look), and a foot that says when the next check is, with Check now. `prw` words all of
-// it (`PanelCheck`); this draws it and gives whether Check now was pressed. A row for each repo of Read GitHub, which the page
-// opens to its calls and PRs, is not here yet.
 use crate::panel::{PanelCheck, PanelStep};
 use eframe::egui::{Align, Layout, RichText, Ui};
 use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
 
-/// The steps panel.
 pub struct CheckSteps<'a> {
     pub check: &'a PanelCheck,
-    /// A check runs: Check now waits for it.
     pub checking: bool,
 }
 
 impl CheckSteps<'_> {
-    /// The colour a state has: done is green, running blue, failed red, the rest quiet.
     fn tone(state: &str) -> Tone {
         match state {
             "done" => Tone::Green,
@@ -26,7 +18,6 @@ impl CheckSteps<'_> {
         }
     }
 
-    /// Draws the panel; gives whether Check now was pressed.
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.set_min_width(theme::DIALOG_WIDTH);
@@ -55,7 +46,6 @@ impl CheckSteps<'_> {
         now
     }
 
-    /// One step: its dot, its name and summary, the seconds at the right, and its lines under it.
     fn row(ui: &mut Ui, step: &PanelStep) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());

@@ -1,14 +1,9 @@
-// Start on a ticket asks how far PR Watch goes, in a dialog over the window: "Start KEY · title", two choices and Cancel and
-// Start. "Build it, then I decide": the session plans, builds and opens the PR, and its findings wait for you in My PRs.
-// "Fully automatic": the same, and its PRs get Auto-fix and Auto-push from their first push. It opens on the choice `prw`
-// gives (`Tickets::start_full`); Escape, a click outside and Cancel start nothing. Start gives the press to send.
 use crate::prw::{CardAction, TicketPress};
 use eframe::egui::{self, Align, Context, Id, Layout, Modal, RichText, Ui};
 use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 
-/// The two choices: whether PR Watch goes the whole way, the name and the line that says what it means.
 const CHOICES: [(bool, &str, &str); 2] = [
     (
         false,
@@ -22,7 +17,6 @@ const CHOICES: [(bool, &str, &str); 2] = [
     ),
 ];
 
-/// What the person answered this frame.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Answer {
     Waiting,
@@ -30,20 +24,16 @@ enum Answer {
     Cancel,
 }
 
-/// The question of one ticket's Start, while it is open: `version` is the ticket's kept step's, which the press sends.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartAsk {
     key: String,
     title: String,
     version: String,
-    /// The choice now: whether PR Watch goes the whole way.
     full: bool,
-    /// Not drawn yet: Start takes the focus in its first frame only, so Tab can move off it.
     fresh: bool,
 }
 
 impl StartAsk {
-    /// The question of `key` (its `title` is shown), open on `full`.
     pub fn new(key: &str, title: &str, version: &str, full: bool) -> Self {
         StartAsk {
             key: key.into(),
@@ -54,8 +44,6 @@ impl StartAsk {
         }
     }
 
-    /// Draws the question while one is open. Start closes it and gives back the press to send; Cancel, Escape and a click
-    /// outside close it and send nothing.
     pub fn show(ctx: &Context, asking: &mut Option<StartAsk>) -> Option<CardAction> {
         let ask = asking.as_mut()?;
         let modal = Modal::new(Id::unique("prw-start-ask")).show(ctx, |ui| ask.body(ui));
@@ -80,7 +68,6 @@ impl StartAsk {
         }
     }
 
-    /// The question's body: its heading, the two choices, and the foot.
     fn body(&mut self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);

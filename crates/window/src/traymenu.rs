@@ -1,9 +1,5 @@
-// The menu a right click on the menu-bar icon opens (the Swift app's plain menu): the state in a line, the update when one waits,
-// Open PR Watch, Check Now, Power On, Settings…, Open at Login, Uninstall and Quit. A left click opens the panel instead. The
-// entries are worked out here from what `prw` says; the Mac's menu (`macbar.rs`) draws them and sends back the choice.
 use crate::panel::PanelAnswer;
 
-/// What a row of the menu does when it is chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     OpenWindow,
@@ -18,25 +14,19 @@ pub enum Choice {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
-    /// The state, as words that cannot be chosen.
     Line(String),
     Item {
         choice: Choice,
         title: String,
         enabled: bool,
-        /// A tick, for a switch; none for a plain row.
         checked: Option<bool>,
     },
     Separator,
 }
 
-/// What the menu is made from.
 pub struct TrayMenu<'a> {
-    /// What `prw` last said; none while it has said nothing.
     pub answer: Option<&'a PanelAnswer>,
-    /// Why it said nothing, when that is known.
     pub lost: Option<&'a str>,
-    /// A check runs.
     pub checking: bool,
     pub login_on: Option<bool>,
 }
@@ -102,7 +92,6 @@ impl Choice {
         Choice::Quit,
     ];
 
-    /// The id a menu row carries, which the Mac's menu hands back when it is chosen.
     pub fn name(self) -> &'static str {
         match self {
             Choice::OpenWindow => "open-window",
@@ -116,7 +105,6 @@ impl Choice {
         }
     }
 
-    /// The choice a row's id stands for.
     pub fn named(id: &str) -> Option<Choice> {
         Choice::ALL.into_iter().find(|choice| choice.name() == id)
     }

@@ -1,6 +1,3 @@
-// Add repo: a dialog over the window that lists your GitHub repos with a filter. A click watches one with the defaults.
-// `prw` works out the list (which repos you can see, which are watched already) and does the adding; the dialog only draws
-// what it was given and asks, once per pick. It reads the list when it opens, and a failed read or add says why.
 use crate::prw::Prw;
 use eframe::egui::{
     self, Align2, Button, Id, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui, Vec2,
@@ -14,7 +11,6 @@ use prw_ui::theme;
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// A repo you can see, from `GET /api/repos/seen`: whether it is private, and whether `prw` watches it already.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct SeenRepo {
@@ -23,7 +19,6 @@ pub struct SeenRepo {
     pub watched: bool,
 }
 
-/// Why `/api/repos/seen`'s answer did not give a repo list.
 #[derive(Debug, thiserror::Error)]
 pub enum SeenError {
     #[error("could not read the repos answer: {0}")]
@@ -35,7 +30,6 @@ pub enum SeenError {
 }
 
 impl SeenRepo {
-    /// The repos of `/api/repos/seen`'s answer, or why `prw` could not read them.
     pub fn parse(body: &str) -> Result<Vec<SeenRepo>, SeenError> {
         #[derive(Default, Deserialize)]
         #[serde(default)]
@@ -55,16 +49,13 @@ impl SeenRepo {
 
 type Seen = Result<Vec<SeenRepo>, String>;
 
-/// Where the list stands.
 enum Reading {
-    /// Not asked yet: the first frame asks.
     Wanted,
     Waiting(Receiver<Seen>),
     Done,
     Failed(String),
 }
 
-/// A press of the dialog, found while it was drawn.
 enum Pressed {
     Nothing,
     Pick(String),
@@ -72,16 +63,12 @@ enum Pressed {
     Cancel,
 }
 
-/// The Add repo dialog: what you typed, the repos `prw` gave, and the add on its way.
 pub struct AddRepo {
     pub filter: String,
     pub list: Vec<SeenRepo>,
     reading: Reading,
-    /// The repo being added and `prw`'s answer to come.
     adding: Option<(String, Receiver<Result<String, String>>)>,
-    /// Why the last add failed.
     said: Option<String>,
-    /// The filter has not had the focus yet: it takes it once, when the list first allows typing.
     fresh: bool,
 }
 
@@ -103,7 +90,6 @@ impl AddRepo {
         }
     }
 
-    /// The rows whose name holds every word of the filter, case ignored.
     pub fn shown(&self) -> Vec<&SeenRepo> {
         let filter = self.filter.to_lowercase();
         let words: Vec<&str> = filter.split_whitespace().collect();
@@ -116,8 +102,6 @@ impl AddRepo {
             .collect()
     }
 
-    /// Draws the dialog while one is open. Its answer is `prw`'s words once an add worked: the dialog closes then. Cancel,
-    /// Escape and a click outside close it too, but not while an add is on its way.
     pub fn show(ctx: &egui::Context, slot: &mut Option<AddRepo>, prw: &dyn Prw) -> Option<String> {
         let dialog = slot.as_mut()?;
         let added = dialog.poll(prw);
@@ -137,7 +121,6 @@ impl AddRepo {
         None
     }
 
-    /// Asks for the list when it is wanted, and takes an answer that has come: of the list, or of the add (its words).
     fn poll(&mut self, prw: &dyn Prw) -> Option<String> {
         if matches!(self.reading, Reading::Wanted) {
             self.reading = Reading::Waiting(prw.seen_repos());
@@ -175,7 +158,6 @@ impl AddRepo {
         self.adding.is_some()
     }
 
-    /// Posts the add of `repo`: one at a time, so a second pick while one is on its way sends nothing.
     pub fn add(&mut self, repo: String, prw: &dyn Prw) {
         if self.adding.is_some() {
             return;
@@ -250,7 +232,6 @@ impl AddRepo {
         pressed
     }
 
-    /// What an empty list says: that `prw` found no repo for you, or that the filter's words fit none.
     fn none_words(&self) -> &'static str {
         if self.list.is_empty() {
             "No repo found on your GitHub account."
@@ -259,7 +240,6 @@ impl AddRepo {
         }
     }
 
-    /// A line that waits: the turning mark and the words.
     fn busy(ui: &mut Ui, words: &str) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
@@ -268,8 +248,6 @@ impl AddRepo {
         });
     }
 
-    /// The rows in a list that scrolls: the repo's name, "private" or "watched" at the right, or `none` when there are no rows.
-    /// The repo picked, if one was.
     fn rows(ui: &mut Ui, shown: &[&SeenRepo], none: &str) -> Option<String> {
         if shown.is_empty() {
             let t = theme::tokens(ui.ctx());
@@ -290,7 +268,6 @@ impl AddRepo {
         picked
     }
 
-    /// One row of the list: true when it was picked. A watched repo is greyed and cannot be picked.
     fn row(ui: &mut Ui, one: &SeenRepo) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());

@@ -1,4 +1,3 @@
-// The app icon and menu-bar template glyph, rendered from the bundled SVGs via resvg.
 use eframe::egui;
 use image::codecs::ico::{IcoEncoder, IcoFrame};
 use image::codecs::png::PngEncoder;
@@ -11,7 +10,6 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
-/// Apple ICNS PNG chunk types and their pixel sizes, in standard iconset order.
 const ICNS_CHUNKS: [([u8; 4], u32); 10] = [
     (*b"icp4", 16),
     (*b"icp5", 32),
@@ -25,14 +23,11 @@ const ICNS_CHUNKS: [([u8; 4], u32); 10] = [
     (*b"ic10", 1024),
 ];
 
-/// Windows ICO frame sizes in pixels.
 const ICO_SIZES: [u32; 4] = [16, 32, 48, 256];
 
-/// Default side length in pixels for `.png` output and `egui::IconData`.
 const DEFAULT_PNG_SIZE: u32 = 1024;
 const WINDOW_ICON_SIZE: u32 = 256;
 
-/// Why rendering or writing an app icon file failed.
 #[derive(Debug)]
 pub enum IconError {
     InvalidSize(u32),
@@ -91,16 +86,12 @@ impl From<std::io::Error> for IconError {
     }
 }
 
-/// Renders PR Watch's app icon and menu-bar template glyph from the bundled SVGs.
 pub struct AppIcon;
 
 impl AppIcon {
-    /// The app icon SVG: white pull-request glyph on a blue-to-teal rounded square.
     pub const SVG: &str = include_str!("../assets/icon.svg");
-    /// The menu-bar template SVG: black pull-request glyph alone.
     pub const TEMPLATE_SVG: &str = include_str!("../assets/icon-template.svg");
 
-    /// Renders `svg` at `size x size` pixels and returns straight (non-premultiplied) RGBA bytes.
     pub fn render_rgba(svg: &str, size: u32) -> Result<Vec<u8>, IconError> {
         if size == 0 {
             return Err(IconError::InvalidSize(size));
@@ -114,7 +105,6 @@ impl AppIcon {
         );
         resvg::render(&tree, transform, &mut pixmap.as_mut());
 
-        // tiny_skia stores premultiplied RGBA; demultiply so edges keep true colour in PNG/ICO/IconData.
         let mut rgba = Vec::with_capacity(pixmap.data().len());
         for pixel in pixmap.pixels() {
             if pixel.alpha() == 0 {
@@ -127,7 +117,6 @@ impl AppIcon {
         Ok(rgba)
     }
 
-    /// Renders `svg` at `size x size` pixels as an encoded PNG byte buffer.
     pub fn render_png(svg: &str, size: u32) -> Result<Vec<u8>, IconError> {
         let rgba = Self::render_rgba(svg, size)?;
         let mut out = Vec::new();
@@ -135,7 +124,6 @@ impl AppIcon {
         Ok(out)
     }
 
-    /// The eframe window icon, rendered from `Self::SVG` at 256 px.
     pub fn window_icon() -> egui::IconData {
         let rgba =
             Self::render_rgba(Self::SVG, WINDOW_ICON_SIZE).expect("bundled app icon SVG renders");
@@ -146,13 +134,11 @@ impl AppIcon {
         }
     }
 
-    /// Writes `Self::SVG` as a `size x size` PNG file at `path`.
     pub fn write_png(path: &Path, size: u32) -> Result<(), IconError> {
         let png = Self::render_png(Self::SVG, size)?;
         Self::save_bytes(path, &png)
     }
 
-    /// Writes `Self::SVG` as a macOS `.icns` file containing PNG chunks for every iconset size.
     pub fn write_icns(path: &Path) -> Result<(), IconError> {
         let mut rendered: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         for (_, size) in ICNS_CHUNKS {
@@ -177,7 +163,6 @@ impl AppIcon {
         Self::save_bytes(path, &out)
     }
 
-    /// Writes `Self::SVG` as a multi-size `.ico` file (16, 32, 48, and 256 px).
     pub fn write_ico(path: &Path) -> Result<(), IconError> {
         let mut frames = Vec::with_capacity(ICO_SIZES.len());
         for size in ICO_SIZES {
@@ -194,7 +179,6 @@ impl AppIcon {
         Self::save_bytes(path, &out)
     }
 
-    /// Writes `Self::SVG` to `path`, choosing `.icns`, `.ico`, or `.png` (default 1024 px) from its extension.
     pub fn write_file(path: &Path, size: Option<u32>) -> Result<(), IconError> {
         let ext = path
             .extension()

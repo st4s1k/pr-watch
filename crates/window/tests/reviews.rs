@@ -1,8 +1,3 @@
-// The PR reviews pane in the new window: the open PRs of others in the bands `prw` works out, a two-line row each
-// (`GET /api/reviews`), each band folding at its heading. The types are tested alone (the world's bands and rows, how long a
-// row waited, whose move a mark says, the reads the state asks for), then the window over a `prw` that records what it was
-// asked: the pane draws every row of an open band, reads once as it shows, a band press goes out once and flips at once, a
-// failed read keeps the rows and says why. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{
@@ -22,7 +17,6 @@ use prw_window::reviews::{
 };
 use std::sync::{Arc, Mutex};
 
-/// The window with the PR reviews pane shown and read, with all the room the panes beside it leave.
 fn reviews_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -40,7 +34,6 @@ fn presses(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
     seen.lock().unwrap().presses.clone()
 }
 
-/// The world with these words where its rows would stand: a pane that says why there is none.
 fn without_rows(bands: Bands) -> Reviews {
     Reviews {
         band: bands,
@@ -94,7 +87,7 @@ fn an_empty_answer_parses_and_a_band_with_no_pr_has_no_count() {
 
 #[test]
 fn a_row_says_how_long_it_waited_and_who_wrote_it() {
-    fix_clock(); // 14:46 on 23 November 2026
+    fix_clock();
     let now = prw_core::clock::now();
     let answer = reviews_world();
     let first = &answer.band.bands[0].rows[0];
@@ -246,8 +239,6 @@ fn a_refresh_while_a_read_runs_reads_once_that_one_is_in() {
     assert_eq!(reads(&seen), 2, "and no more");
 }
 
-/// Whether the band `name` draws open in the answer the state holds, with no press kept: it starts open, or a link opened
-/// it.
 fn band_open(state: &ReviewsState, name: &str) -> bool {
     let answer = state.answer.as_ref().expect("an answer is in");
     let band = answer.band.bands.iter().find(|b| b.name == name).unwrap();
@@ -373,7 +364,6 @@ fn a_band_press_stays_when_an_older_read_lands() {
     let mut harness = reviews_window("reviews-press-late.json", prw.holding_presses());
     let quiet = reviews_world().band.bands[4].rows[0].label();
 
-    // a read is on its way: it left before the press
     seen.lock().unwrap().holding_reviews = true;
     harness.get_by_label("Refresh PR reviews").click();
     harness.run_steps(4);
@@ -381,7 +371,6 @@ fn a_band_press_stays_when_an_older_read_lands() {
     harness.run_steps(4);
     assert!(harness.query_by_label(&quiet).is_some(), "open at once");
 
-    // it lands with Quiet folded, as `prw` starts it
     let late = seen.lock().unwrap().held_reviews.remove(0);
     late.send(Ok(reviews_world())).unwrap();
     harness.run_steps(4);
@@ -443,7 +432,6 @@ fn a_band_starts_as_prw_folds_it_and_a_press_wins() {
 
     harness.get_by_label("Quiet").click();
     harness.run_steps(4);
-    // `prw` still says Quiet starts folded: a start, which the press wins over
     harness.get_by_label("Refresh PR reviews").click();
     harness.run_steps(4);
     assert!(
@@ -502,9 +490,6 @@ fn the_tab_opens_beside_my_prs_and_the_view_menu_lists_it() {
     assert!(harness.state().on_screen(Pane::Reviews));
 }
 
-// ---------- the opened card: its pills, its lines, Approve and a running review's steps ----------
-
-/// The window with PR reviews over the cards world, with all the room the panes beside it leave.
 fn cards_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let prw = prw.review_answers(vec![Ok(cards_world())]);
     reviews_window(name, prw)

@@ -1,7 +1,3 @@
-// What the window keeps of the chat dock: the chat open and its last thread (`GET /api/chat`, every few seconds while the pane
-// shows), what you have seen of it (the "New" divider and the "↓ new" button), the box, what `prw` refused, and the calls in
-// flight. A send, Stop, End chat session and Undo go to `prw` as the page sends them; `prw` keeps what you have seen in the
-// chat's folder, so the phone and the ticket's Chat button know it. One chat at a time, as the page's side column.
 use crate::chat::{ChatRecord, Thread, NEW_TICKET, TICKET};
 use crate::chatinput::ChatInput;
 use crate::draftstate::DraftState;
@@ -12,12 +8,10 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-/// Seconds between reads of the thread while the pane shows.
 const READ_EVERY: f64 = 3.0;
 
 type Answer = Receiver<Told>;
 
-/// A use of the chat: which chat opens, and what the pane is titled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatUse {
     pub spec: &'static str,
@@ -26,7 +20,6 @@ pub struct ChatUse {
 }
 
 impl ChatUse {
-    /// The chat that drafts a Jira ticket.
     pub fn new_ticket() -> ChatUse {
         ChatUse {
             spec: NEW_TICKET,
@@ -35,8 +28,6 @@ impl ChatUse {
         }
     }
 
-    /// The chat that drafts the ticket a session asked for (the ask's `id`): `prw` opened it with the press, so opening it again
-    /// is the same chat.
     pub fn needed(ask: &str) -> ChatUse {
         ChatUse {
             spec: NEW_TICKET,
@@ -45,7 +36,6 @@ impl ChatUse {
         }
     }
 
-    /// The chat of one ticket, with its own session.
     pub fn ticket(key: &str) -> ChatUse {
         ChatUse {
             spec: TICKET,
@@ -55,13 +45,10 @@ impl ChatUse {
     }
 }
 
-/// A call in flight, and what its answer does.
 enum Doing {
     Open,
     Send,
-    /// Stop, End chat session, Undo: the chat's own call, one at a time.
     Act(&'static str),
-    /// A button of a card of the Ticket chat.
     Card(&'static str),
     Seen,
 }
@@ -71,43 +58,32 @@ struct Pressing {
     answer: Answer,
 }
 
-/// What an answer asks of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
     Ended,
-    /// A card sent you to My tickets: the ticket it opened is there.
     Tickets,
 }
 
-/// The chat dock while the window runs. Nothing here is saved.
 pub struct ChatState {
     pub using: Option<ChatUse>,
     pub id: Option<String>,
     pub thread: Option<Arc<Thread>>,
     pub failed: Option<String>,
-    /// What `prw` refused, under the thread.
     pub note: String,
     pub input: ChatInput,
     pub draft: DraftState,
-    /// The thread is scrolled to its end, as far as the last frame says.
     pub at_end: bool,
-    /// A message came while you were reading above: "↓ new".
     pub away: bool,
-    /// "↓ new" was pressed: the next frame scrolls down.
     pub scroll_down: bool,
-    /// What you typed in a chat you left, by its id.
     kept: BTreeMap<String, String>,
     reading: Option<Answer>,
     again: bool,
     next: f64,
     pressing: Vec<Pressing>,
-    /// The last number told to `prw` as seen.
     told: i64,
-    /// What `prw` said you had seen when the chat opened: the "New" stays until you send.
     since: Option<i64>,
     seen: Option<i64>,
     last: i64,
-    /// The end of the thread was in view and `prw` has not been told: it is, at the next poll.
     owed: Option<i64>,
 }
 
@@ -139,14 +115,12 @@ impl Default for ChatState {
 }
 
 impl ChatState {
-    /// The chat is being opened.
     pub fn is_opening(&self) -> bool {
         self.pressing
             .iter()
             .any(|pressing| matches!(pressing.doing, Doing::Open))
     }
 
-    /// A send runs: Send waits.
     pub fn is_sending(&self) -> bool {
         self.pressing
             .iter()
@@ -189,14 +163,12 @@ impl ChatState {
             .is_some_and(|using| using.spec == NEW_TICKET)
     }
 
-    /// What the pane is titled.
     pub fn title(&self) -> String {
         self.using
             .as_ref()
             .map_or_else(|| "Chat".to_string(), |using| using.title.clone())
     }
 
-    /// Opens the chat of `using`; the one open already for another use is left, its draft words kept.
     pub fn open(&mut self, prw: &dyn Prw, using: ChatUse) {
         if self.using.as_ref() == Some(&using) && (self.id.is_some() || self.is_opening()) {
             return;
@@ -211,7 +183,6 @@ impl ChatState {
         });
     }
 
-    /// Leaves the chat open: what you typed is kept for it, and nothing of it stays on screen.
     fn leave(&mut self) {
         if let Some(id) = self.id.take() {
             if !self.input.text.is_empty() {
@@ -224,12 +195,10 @@ impl ChatState {
         };
     }
 
-    /// The chat is over for the window: the pane goes, and the chat is forgotten.
     pub fn close(&mut self) {
         self.leave();
     }
 
-    /// Reads the thread; asked while a read runs, it reads again once that one is in.
     pub fn read(&mut self, prw: &dyn Prw) {
         let Some(id) = &self.id else { return };
         if self.reading.is_some() {
@@ -250,7 +219,6 @@ impl ChatState {
         self.pressing.push(Pressing { doing, answer });
     }
 
-    /// Send: the words and what goes with them, when the box is on and no send runs.
     pub fn send(&mut self, prw: &dyn Prw) {
         let off = self.record().is_some_and(|chat| !chat.off().is_empty());
         if !self.input.ready(off, self.is_sending()) {
@@ -260,26 +228,22 @@ impl ChatState {
         self.post(prw, "/api/chat/send", Doing::Send, body);
     }
 
-    /// Send again, or Start the session and send: the session starts first and what could not go goes.
     pub fn start_again(&mut self, prw: &dyn Prw) {
         if !self.is_sending() {
             self.post(prw, "/api/chat/send", Doing::Send, json!({"start": true}));
         }
     }
 
-    /// The chat's own call (Stop, End chat session, Undo), one at a time.
     pub fn act(&mut self, prw: &dyn Prw, path: &'static str, extra: Value) {
         if !self.is_acting() {
             self.post(prw, path, Doing::Act(path), extra);
         }
     }
 
-    /// Undo on message `n`.
     pub fn undo(&mut self, prw: &dyn Prw, n: i64) {
         self.act(prw, "/api/chat/undo", json!({"n": n}));
     }
 
-    /// A button of a card the session put in the Ticket chat.
     pub fn card(&mut self, prw: &dyn Prw, n: i64, label: &str) {
         let Some(message) = self
             .thread
@@ -326,7 +290,6 @@ impl ChatState {
         });
     }
 
-    /// You have read up to message `n`: told to `prw` once for each number.
     pub fn mark(&mut self, prw: &dyn Prw, n: i64) {
         if n <= self.told || self.id.is_none() {
             return;
@@ -335,8 +298,6 @@ impl ChatState {
         self.post(prw, "/api/chat/seen", Doing::Seen, json!({"n": n}));
     }
 
-    /// The thread's last frame: whether it ends in view. At its end you have seen everything, a "↓ new" goes and `prw` is told at
-    /// the next poll.
     pub fn scrolled(&mut self, at_end: bool) {
         self.at_end = at_end;
         if at_end {
@@ -346,8 +307,6 @@ impl ChatState {
         }
     }
 
-    /// The number of the message the "New" divider stands before: the first of the session's after what you had seen, while
-    /// that is something.
     pub fn divider(&self) -> Option<i64> {
         let seen = match self.since {
             Some(since) if since >= 0 => Some(since),
@@ -382,8 +341,6 @@ impl ChatState {
         }
     }
 
-    /// Takes the answers that have come: the thread, the opened chat, each press. Reads again every few seconds while the pane
-    /// shows (`shown`); the draft is read with it while a chat that drafts is open. What an answer asks of the window comes back.
     pub fn poll(
         &mut self,
         prw: &dyn Prw,
@@ -442,7 +399,6 @@ impl ChatState {
         event
     }
 
-    /// Seconds until the next read is due while a pane of the chat shows; none while a read runs or no chat is open.
     pub fn next_wait(&self, now: f64, shown: bool, draft_shown: bool) -> Option<f64> {
         let chat = (shown && self.id.is_some() && self.reading.is_none())
             .then(|| (self.next - now).max(0.0));

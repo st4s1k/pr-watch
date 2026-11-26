@@ -1,8 +1,3 @@
-// The Usage pane's chart: PR Watch's use of the week against its budget, in one of two views (the week, or the day from this
-// Mac's midnight), drawn from what `prw` worked out (`UsageView`, every curve and every time said). It draws with the
-// toolkit's chart parts (`prw_ui::weekchart`, `area`, `usage`) as the devboard's Usage card does: the budget line dashed
-// amber, the go-on line dashed green, the use so far green over its area, the path from now at PR Watch's usual pace
-// dotted, a ring where passes pause and go on, a red line where the week runs out and a grey one where the budget catches up.
 use crate::usage::{UsageMark, UsageView};
 use eframe::egui::{self, pos2, Align2, RichText, Stroke, Ui};
 use egui_plot::{
@@ -14,17 +9,13 @@ use prw_ui::usage::{legend, Swatch};
 use prw_ui::weekchart::{WeekChart, AXIS};
 use std::cell::Cell;
 
-/// How near a number on the axis is to the pointer's, in %, before it is left out: about their half heights together.
 const NEAR: f64 = 0.06;
 
-/// One view of the chart.
 pub struct UsageChartView<'a> {
     pub view: &'a UsageView,
 }
 
 impl UsageChartView<'_> {
-    /// What each line of the picture is, in its colour: the budget, the go-on line only while the resume row is on, the use,
-    /// the usual pace and the rings.
     pub fn swatches(&self, ui: &Ui) -> Vec<Swatch> {
         let t = theme::tokens(ui.ctx());
         let view = self.view;
@@ -42,7 +33,6 @@ impl UsageChartView<'_> {
         all
     }
 
-    /// The legend, the picture and the words under it.
     pub fn show(&self, ui: &mut Ui) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -59,7 +49,6 @@ impl UsageChartView<'_> {
         }
     }
 
-    /// A time of the picture, on its line at the top: where the week runs out in red, where the budget catches up in grey.
     fn time_on(p: &mut egui_plot::PlotUi<'_>, mark: &UsageMark, top: f64, colour: egui::Color32) {
         WeekChart::dashed_line(p, vec![[mark.x, 0.0], [mark.x, top]], colour, 1.0);
         let at = Align2::CENTER_TOP;

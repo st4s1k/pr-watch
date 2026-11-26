@@ -1,20 +1,13 @@
-// The link to where a decision was made, which a question for others and Add a decision need before they send: a decision is
-// cited by its link, never a name alone. A field for it, and the check `prw` makes too: an address starting `http://` or
-// `https://`, with no space.
 use eframe::egui::{accesskit::Role, TextEdit, Ui, WidgetInfo};
 use prw_ui::theme;
 
-/// The name of the field.
 pub const NAME: &str = "Link to where it was decided";
 
-/// What is said when a send has no link.
 pub const MISSING: &str = "Add the link to where it was decided: a decision is cited by its link";
 
-/// The link field.
 pub struct LinkField;
 
 impl LinkField {
-    /// Draws the field over `link`.
     pub fn show(ui: &mut Ui, link: &mut String) {
         let field = ui.add(
             TextEdit::singleline(link)
@@ -29,7 +22,6 @@ impl LinkField {
         ui.add_space(theme::ROW_GAP);
     }
 
-    /// Whether `link` is an address: `http` or `https`, then no space.
     pub fn is_link(link: &str) -> bool {
         let link = link.trim();
         let rest = link
@@ -38,7 +30,6 @@ impl LinkField {
         rest.is_some_and(|rest| !rest.is_empty()) && !link.contains(char::is_whitespace)
     }
 
-    /// The host of an address, else the address: what a link to where it was decided is called.
     pub fn host(link: &str) -> String {
         link.split("://")
             .nth(1)

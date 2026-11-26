@@ -1,5 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// Tests for PR Watch's SVG app icon, template glyph, encoded icon files, and window options.
 use image::codecs::ico::IcoDecoder;
 use image::{ImageDecoder, ImageFormat};
 use prw_window::icon::AppIcon;
@@ -27,7 +26,6 @@ fn window_icon_and_template_svg_render_expected_pixels() {
         [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
     };
 
-    // Corners outside the rounded square are transparent.
     for (x, y) in [(0, 0), (255, 0), (0, 255), (255, 255)] {
         assert_eq!(
             px(&icon.rgba, 256, x, y)[3],
@@ -36,7 +34,6 @@ fn window_icon_and_template_svg_render_expected_pixels() {
         );
     }
 
-    // Top of the tile is blue (#1C63ED), bottom is teal (#0DA6A3).
     let top = px(&icon.rgba, 256, 128, 36);
     assert_eq!(top[3], 255, "top of tile opaque");
     assert!(top[2] > 200 && top[0] < 60, "top of tile is blue: {top:?}");
@@ -48,14 +45,12 @@ fn window_icon_and_template_svg_render_expected_pixels() {
         "bottom of tile is teal: {bottom:?}"
     );
 
-    // Left vertical stem of the white pull-request glyph (x=39.44%, y=50%).
     let stem = px(&icon.rgba, 256, 101, 128);
     assert!(
         stem[0] > 240 && stem[1] > 240 && stem[2] > 240 && stem[3] == 255,
         "glyph stem is opaque white: {stem:?}"
     );
 
-    // Template SVG draws black glyph on transparent background.
     let template = AppIcon::render_rgba(AppIcon::TEMPLATE_SVG, 36).expect("render template SVG");
     assert_eq!(template.len(), 36 * 36 * 4);
     assert_eq!(px(&template, 36, 0, 0)[3], 0, "template corner transparent");
@@ -76,7 +71,6 @@ fn window_icon_and_template_svg_render_expected_pixels() {
 fn write_file_produces_valid_png_ico_and_icns() {
     let work = temp_dir("formats");
 
-    // Default PNG (1024 px) and custom PNG (128 px).
     let png_default = work.join("default.png");
     AppIcon::write_file(&png_default, None).expect("write default png");
     let decoded = image::open(&png_default).expect("decode default png");
@@ -87,7 +81,6 @@ fn write_file_produces_valid_png_ico_and_icns() {
     let decoded_small = image::open(&png_small).expect("decode 128 px png");
     assert_eq!((decoded_small.width(), decoded_small.height()), (128, 128));
 
-    // Multi-size ICO (16, 32, 48, 256 px).
     let ico_path = work.join("app.ico");
     AppIcon::write_file(&ico_path, None).expect("write ico");
     let ico_bytes = std::fs::read(&ico_path).expect("read ico");
@@ -111,7 +104,6 @@ fn write_file_produces_valid_png_ico_and_icns() {
     }
     assert_eq!(ico_sizes, vec![16, 32, 48, 256]);
 
-    // ICNS with all 10 PNG chunks.
     let icns_path = work.join("AppIcon.icns");
     AppIcon::write_file(&icns_path, None).expect("write icns");
     let icns_bytes = std::fs::read(&icns_path).expect("read icns");
@@ -178,7 +170,6 @@ fn write_file_produces_valid_png_ico_and_icns() {
         }
     }
 
-    // Unknown extension is refused.
     assert!(AppIcon::write_file(&work.join("icon.bmp"), None).is_err());
     assert!(AppIcon::write_file(&work.join("icon"), None).is_err());
 

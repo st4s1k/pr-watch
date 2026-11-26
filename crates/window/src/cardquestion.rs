@@ -1,7 +1,3 @@
-// What a started ticket's session asks you, on its opened card: "In its window", Claude Code's own question dialog with one
-// button for each choice, and "Question", each question the session asks with the drafts it names, then the box to answer it in
-// and Send your answer. Once the answer went, its line takes the box's place. A round of questions is read here and answered
-// in its session. The window draws what `prw` gave and sends the press; it works out nothing.
 use crate::answerbox::{AnswerBox, HINT};
 use crate::draftfold::DraftFold;
 use crate::folds::Folds;
@@ -12,18 +8,15 @@ use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The name of the answer box, and of its Send.
 const FIELD: &str = "Your answer";
 const SEND: &str = "Send your answer";
 
-/// The questions of one card: whose card it is and the version of its kept step, which a press sends.
 pub struct CardQuestions<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
 }
 
 impl CardQuestions<'_> {
-    /// Draws the dialog and the questions the card holds. The press made, if any.
     pub fn show(
         &self,
         ui: &mut Ui,
@@ -53,7 +46,6 @@ impl CardQuestions<'_> {
         ui.label(RichText::new(words).color(t.muted).strong());
     }
 
-    /// The press `press` on the ticket `key`, whose kept step is at `version`.
     fn action(key: &str, version: &str, press: TicketPress) -> CardAction {
         CardAction::Ticket {
             key: key.to_string(),
@@ -62,8 +54,6 @@ impl CardQuestions<'_> {
         }
     }
 
-    /// "In its window": the question, and a button for each choice. A question that takes several choices is answered in the
-    /// window itself.
     fn dialog(&self, ui: &mut Ui, dialog: &CardDialog) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         Self::heading(ui, "In its window");
@@ -103,8 +93,6 @@ impl CardQuestions<'_> {
         pressed
     }
 
-    /// One question: its key when the card holds several, what the session replied, its words and drafts, then your answer: its
-    /// line once it went, else the box.
     fn question(
         &self,
         ui: &mut Ui,
@@ -144,7 +132,6 @@ impl CardQuestions<'_> {
         self.answer_box(ui, q, asks)
     }
 
-    /// One question of a round, with the answer `prw` recommends or the answer it got.
     fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion) {
         let t = theme::tokens(ui.ctx());
         ui.label(RichText::new(&one.text).color(t.text));
@@ -158,7 +145,6 @@ impl CardQuestions<'_> {
         }
     }
 
-    /// The box for your answer: what `prw` kept unsent starts it. Send takes the words out and sends them.
     fn answer_box(
         &self,
         ui: &mut Ui,

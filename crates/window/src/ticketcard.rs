@@ -1,7 +1,3 @@
-// The opened card of a started ticket on My tickets, under its row: the five-step bar with the names under it, the plan's
-// criteria, the Fully automatic switch, and the foot: Stop, which asks first, Open terminal while a session of PR Watch's
-// runs on it, then the row's own buttons (Resume where Stop stood). A story's card shows the bar of the subtask being worked; its subtasks follow in the list. The window draws
-// what `prw` gave: the parts, their states, the question Stop asks and the buttons.
 use crate::ask::Ask;
 use crate::cardquestion::CardQuestions;
 use crate::detail::criterion;
@@ -20,21 +16,16 @@ use prw_ui::widgets;
 
 type Ink = fn(&Palette) -> Color32;
 
-/// What the bar is: its label says how many parts are done.
 const BAR: &str = "Ticket steps";
 
-/// The card's switch: its name, which is also its accessible name.
 const AUTO: &str = "Fully automatic";
 
-/// A part by the state `prw` names it in: its segment of the bar, the colour of its name and whether the name is
-/// bold. A state that is not here is still to come.
 const PARTS: [(&str, Seg, Ink, bool); 3] = [
     ("done", Seg::Done, |t| t.green, false),
     ("run", Seg::Now, |t| t.blue, true),
     ("you", Seg::Held, |t| t.amber, true),
 ];
 
-/// The segment of a part for the bar.
 fn seg_of(part: &WorkPart) -> Seg {
     PARTS
         .iter()
@@ -42,7 +33,6 @@ fn seg_of(part: &WorkPart) -> Seg {
         .map_or(Seg::Wait, |(_, seg, ..)| *seg)
 }
 
-/// The words of one name under the bar: a done part carries a tick, a part to come is faint.
 fn name_of(part: &WorkPart, t: &Palette) -> RichText {
     match PARTS.iter().find(|(state, ..)| *state == part.state) {
         Some((state, _, ink, bold)) => {
@@ -62,21 +52,14 @@ fn name_of(part: &WorkPart, t: &Palette) -> RichText {
     }
 }
 
-/// What a press on the card gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pressed {
-    /// A button of the foot, by its place in the card's `actions`.
     Action(usize),
-    /// The Fully automatic switch, now on or off.
     Auto(bool),
-    /// Open terminal: the session whose screen the Sessions pane shows.
     Watch(Watch),
-    /// An answer to the question the ticket asks, or a choice of its dialog: the press to send.
     Ticket(CardAction),
 }
 
-/// The card of the row `row`: `version` is its kept step's, which Stop and the switch send. `indent` is a subtask's row,
-/// whose card stands one caret further in. `actions` are the row's buttons, which stand at the foot while the card is open.
 pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
@@ -86,8 +69,6 @@ pub struct TicketCardView<'a> {
 }
 
 impl TicketCardView<'_> {
-    /// Draws the card. Stop does not send: it puts its question into `asking`. A press on the switch or a button is the
-    /// answer.
     pub fn show(
         &self,
         ui: &mut Ui,
@@ -131,7 +112,6 @@ impl TicketCardView<'_> {
         pressed
     }
 
-    /// The bar, and under it the ticket worked when it is not the row's own, then the five names.
     fn steps(&self, ui: &mut Ui, work: &Work) {
         let t = theme::tokens(ui.ctx());
         let segs: Vec<Seg> = work.parts.iter().map(seg_of).collect();
@@ -147,7 +127,6 @@ impl TicketCardView<'_> {
         });
     }
 
-    /// The plan: its criteria, or why it has none.
     fn plan(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let Some(card) = &self.row.card else {
@@ -162,7 +141,6 @@ impl TicketCardView<'_> {
         }
     }
 
-    /// The Fully automatic switch, while the ticket has a card: its PRs get Auto-fix and Auto-push at their first push.
     fn flow(&self, ui: &mut Ui) -> Option<bool> {
         let card = self.row.card.as_ref()?;
         let t = theme::tokens(ui.ctx());
@@ -188,13 +166,10 @@ impl TicketCardView<'_> {
         pressed
     }
 
-    /// The session of PR Watch's that works on the ticket now, when `prw` names one.
     fn session(&self) -> Option<&Watch> {
         self.row.card.as_ref().and_then(|card| card.term.as_ref())
     }
 
-    /// The foot, one line: Stop (a red word, while `prw` offers it, which asks first), Open terminal (while a session runs),
-    /// then the row's buttons. The press is Some. Resume stands where Stop stood, as the two are never offered together.
     fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
         let stop = self.row.stop && self.row.stop_ask.is_some();
         let session = self.session();
@@ -220,7 +195,6 @@ impl TicketCardView<'_> {
         .inner
     }
 
-    /// Stop: a press asks first.
     fn stop(&self, ui: &mut Ui, asking: &mut Option<Ask>) {
         let Some(ask) = &self.row.stop_ask else {
             return;

@@ -1,9 +1,3 @@
-// The Merged lists in the new window: yours close My PRs, those of others close PR reviews (`GET /api/merged`, worded and
-// planned by `prw`). A line is its title and "web #75 · sam · 14:41"; hovering shows Delete branch and ×. × takes a line off at
-// once and nothing changes on GitHub, and comes back with its reason if `prw` says no. Clear all does the same for the whole
-// list and asks nothing. Delete branch and Delete merged branches… ask first, and send nothing before their yes. These tests
-// are of what the window does with what `prw` gave: it draws the lines, keeps the older fold, sends each press once and asks
-// before it deletes. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{merged_world, window, Answer, Seen, Watching};
@@ -16,14 +10,12 @@ use prw_window::merged::{Can, MergedAnswer, MergedPr, MergedPress};
 use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
 
-/// The window with My PRs, which yours close, and the merged lists read.
 fn mine_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.run_steps(6);
     harness
 }
 
-/// The window with PR reviews, which those of others close.
 fn reviews_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -48,7 +40,6 @@ fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.query_by_label(label).is_some()
 }
 
-/// Hovers the title of a line, so its Delete branch and × show.
 fn hover(harness: &mut Harness<'static, App>, title: &str) {
     harness.get_by_label(title).hover();
     harness.run_steps(3);
@@ -129,7 +120,6 @@ fn what_merged_before_today_folds_and_the_fold_stays_as_you_left_it() {
         .state
         .folds
         .open(&Folds::merged("prs"), false));
-    // a read after it does not fold it again
     let before = seen.lock().unwrap().merged_reads.len();
     harness.state_mut().read_my_prs();
     harness.run_steps(8);
@@ -342,7 +332,6 @@ fn the_yes_deletes_the_branch_once_and_the_line_reads_deleting_while_it_runs() {
         deleting.accesskit_node().is_disabled(),
         "it cannot be pressed twice"
     );
-    // prw says no: the button is back and the line says why
     let send = seen.lock().unwrap().held_merged.remove(0);
     send.send(Err("Protected branch (HTTP 422)".into()))
         .unwrap();
@@ -384,7 +373,6 @@ fn delete_merged_branches_asks_once_with_what_it_deletes_and_what_it_keeps() {
         ])],
         "one PR for each branch"
     );
-    // the heading's button and the three lines whose branches go all read Deleting…, and none can be pressed
     let running: Vec<_> = harness
         .query_all_by_role_and_label(egui::Role::Link, "Deleting\u{2026}")
         .collect();

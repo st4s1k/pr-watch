@@ -1,8 +1,3 @@
-// The Stages map's picture, drawn from the boxes and arrows `prw` gives (`stages::Picture`), already lit. Every length is in the
-// picture's own units and `Place` turns it into screen points: the picture fits its pane, centred, and larger than its own
-// size when the pane is larger; the buttons zoom it from the fitted size up to 400 %, a pinch or Cmd/Ctrl + scroll zooms
-// where the pointer is, and zoomed in a drag, the wheel or two fingers pan it. A box under the pointer says its when, by
-// whom and why; a press on one gives its name to the list. Nothing here decides what is done or to go: the marks say it.
 use crate::stages::{ArrowLabel, ArrowMark, BoxMark, Frame, MapArrow, MapBox, Picture, Zoom};
 use eframe::egui::{
     self, containers::Sides, epaint::TextShape, Color32, FontId, Pos2, Rect, Role, Sense, Shape,
@@ -13,27 +8,20 @@ use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 use std::f32::consts::FRAC_PI_2;
 
-/// How far a baseline stands under the top of a line of words, as a share of its size.
 const BASELINE: f32 = 0.82;
-/// A box's words stand this far in from its edge, and its title this far down (in picture units).
 const TEXT_X: f32 = 12.0;
 const TITLE_Y: f32 = 23.0;
 const OWNER_Y: f32 = 42.0;
 const NOTE_Y: f32 = 58.0;
 const NOTE_Y_NO_OWNER: f32 = 42.0;
 const NOTE_LINE: f32 = 16.0;
-/// A subtask's key stands this far under its box, and the next this far under that one.
 const KEY_DROP: f32 = 14.0;
 const KEY_LINE: f32 = 13.0;
-/// The wrap of an arrow's words, one line to the next.
 const LABEL_LINE: f32 = 13.0;
-/// The tag in a box's top right corner.
 const TAG_X: f32 = 8.0;
 const TAG_Y: f32 = 15.0;
-/// How many points a corner is drawn with when the edge is dashed.
 const ARC: usize = 5;
 
-/// Where the picture stands on the screen: the screen point of its top left corner, and how many points one unit is.
 #[derive(Clone, Copy)]
 struct Place {
     origin: Pos2,
@@ -53,20 +41,17 @@ impl Place {
         units * self.scale
     }
 
-    /// The words of `units` high at this scale, never smaller than a word can be read.
     fn size(&self, units: f32) -> f32 {
         (units * self.scale).max(theme::MAP_MIN_TEXT)
     }
 }
 
-/// The picture in its pane, with its zoom.
 pub struct Diagram<'a> {
     pub picture: &'a Picture,
     pub zoom: &'a mut Zoom,
 }
 
 impl Diagram<'_> {
-    /// The zoom buttons, then the picture filling what is left of `ui`. Gives the id of the box pressed.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<String> {
         crate::profile_fn!();
         self.controls(ui);
@@ -101,7 +86,6 @@ impl Diagram<'_> {
         picked
     }
 
-    /// −, the zoom in percent, + and Fit, at the top right of the picture.
     fn controls(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         Sides::new().show(
@@ -122,8 +106,6 @@ impl Diagram<'_> {
         );
     }
 
-    /// Where the picture stands in `pane`: fitted and centred at the zoom's level, moved by its pan. A pinch or Cmd/Ctrl + scroll
-    /// zooms about the pointer; when zoomed in, a drag or the wheel moves it.
     fn place(&mut self, ui: &Ui, pane: Rect, response: &egui::Response) -> Place {
         let [left, top, width, height] = self.picture.view;
         let room = pane.shrink(theme::MAP_PAD);
@@ -156,7 +138,6 @@ impl Diagram<'_> {
         place
     }
 
-    /// The place at the zoom's level and pan, the pan held so the picture never leaves its pane.
     fn stand(zoom: &mut Zoom, fit: f32, room: Rect, view: [f32; 4]) -> Place {
         let scale = fit * zoom.level;
         let size = Vec2::new(view[2], view[3]) * scale;
@@ -186,7 +167,6 @@ impl Diagram<'_> {
         painter.galley(at, galley, t.muted);
     }
 
-    /// The outline of `rect` with corners of `radius`, as points a dashed line follows.
     fn rounded(rect: Rect, radius: f32) -> Vec<Pos2> {
         let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
         let corners = [
@@ -206,7 +186,6 @@ impl Diagram<'_> {
         points
     }
 
-    /// The colours of an arrow: its line, and how much of it shows.
     fn arrow(painter: &egui::Painter, place: &Place, t: &Palette, arrow: &MapArrow) {
         let line = t.muted.gamma_multiply(0.7);
         let (colour, width, dashed, fade) = match arrow.mark {
@@ -245,7 +224,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// The arrowhead: a small triangle at `end`, pointing the way the last stretch runs.
     fn head(painter: &egui::Painter, place: &Place, before: Pos2, end: Pos2, colour: Color32) {
         let run = end - before;
         if run.length() < 1.0 {
@@ -263,7 +241,6 @@ impl Diagram<'_> {
         ));
     }
 
-    /// An arrow's words, a line each, anchored as `prw` says; turned to run down a vertical arrow.
     fn words(painter: &egui::Painter, place: &Place, label: &ArrowLabel, ink: Color32) {
         let font = theme::regular(place.size(theme::MAP_SMALL));
         for (n, line) in label.lines.iter().enumerate() {
@@ -291,7 +268,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// A box: its edge and fill by how it is lit, its title, its owner and notes, and the subtask keys under it.
     fn draw_box(
         ui: &Ui,
         painter: &egui::Painter,
@@ -389,7 +365,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// The mark in a box's top right corner: a tick on a done one, "now" on the one it is in.
     fn tag(ui: &Ui, painter: &egui::Painter, place: &Place, t: &Palette, one: &MapBox, tone: &str) {
         let right = one.x + one.w - TAG_X;
         match one.mark {
@@ -417,7 +392,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// The press on a box: its name is the stage, its tooltip says what it did or what comes.
     fn touch(ui: &mut Ui, one: &MapBox, area: Rect) -> egui::Response {
         let id = ui.make_persistent_id(("stage-box", &one.id));
         let response = ui.interact(area, id, Sense::click());
@@ -431,7 +405,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// The colour of the box it is in: amber while it waits, blue while it runs, green once it ended.
     fn tone(t: &Palette, tone: &str) -> Color32 {
         match tone {
             "run" => t.blue,
@@ -440,7 +413,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// How a box is lit: its fill, the colour and width of its edge, and whether the edge is dashed.
     fn lit(t: &Palette, one: &MapBox, tone: &str) -> Lit {
         let edge = if one.kind == "session" {
             t.blue
@@ -477,7 +449,6 @@ impl Diagram<'_> {
         }
     }
 
-    /// How many points one unit of the picture is when it fits `room`, whole.
     fn fitted(view: [f32; 4], room: Rect) -> f32 {
         (room.width() / view[2].max(1.0))
             .min(room.height() / view[3].max(1.0))
@@ -485,7 +456,6 @@ impl Diagram<'_> {
     }
 }
 
-/// How a box is painted: fill, edge, edge width in picture units and whether the edge is dashed.
 struct Lit {
     fill: Color32,
     edge: Color32,

@@ -1,9 +1,3 @@
-// The Review row of an opened My PRs card while its review runs: the thin bar of nine parts, the nine step rows `prw`
-// names (Next check, Queue, Get code, Lock, Ticket, Code, Find, Comments, Verdict) and the presses beside them, Pause
-// (Resume once paused) and Stop, then Open terminal while the review has a session. The window draws what `prw` gives
-// (`ReviewRun`, in the cards' crate); a press that asks first, Stop, sets the question and sends nothing until it is
-// answered. They need no network: they press `prw`. Open terminal presses nothing: it asks the window to show the
-// session's screen.
 use crate::ask::Ask;
 use crate::myprs::{Card, FoldPress, Run, RunState, RunStep};
 use crate::openterminal::OpenTerminal;
@@ -15,7 +9,6 @@ use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The PR a running review belongs to: what a press beside its steps names.
 pub struct PrOf<'a> {
     pub key: &'a str,
     pub repo: &'a str,
@@ -32,11 +25,9 @@ impl<'a> PrOf<'a> {
     }
 }
 
-/// The steps of a review that runs, under the Review row of a My PRs card or on its own under a PR reviews card.
 pub struct Running;
 
 impl Running {
-    /// The Review row of a My PRs card: its title, then the steps (`body`).
     pub fn show(
         ui: &mut Ui,
         on: PrOf<'_>,
@@ -56,8 +47,6 @@ impl Running {
         Self::body(ui, on, run, asking, watch)
     }
 
-    /// The bar, the nine rows and the presses. A press sends at once unless `prw` gave it a question: that goes into
-    /// `asking` and the red button of the question sends it. Open terminal sets `watch`. Nothing while no step is known.
     pub fn body(
         ui: &mut Ui,
         on: PrOf<'_>,
@@ -78,9 +67,6 @@ impl Running {
         Self::presses(ui, on, run, asking, watch)
     }
 
-    /// The presses `prw` gave a running review, each a link in the line `ui` lays out: a red word for one that asks first
-    /// (Stop). A press that asks sets `asking`, and the red button of the question sends it; any other is returned, to be
-    /// sent. A card and a Review queue row draw them alike.
     pub fn press_line(
         ui: &mut Ui,
         on: &PrOf<'_>,
@@ -121,7 +107,6 @@ impl Running {
         }
     }
 
-    /// One step: its dot, its name, its words, and "working" or "paused" after the words of the step that runs.
     fn row(ui: &mut Ui, step: &RunStep) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -154,8 +139,6 @@ impl Running {
         });
     }
 
-    /// Pause or Resume, then Stop (a press that asks first is the red one), then Open terminal while the review has a
-    /// session.
     fn presses(
         ui: &mut Ui,
         on: PrOf<'_>,

@@ -1,5 +1,3 @@
-// The scenes of the bars around the panes: the top bar and the status bar. The top bar's Power, interval, bell, status chip,
-// notices and version are read from the panel's answer (`/api/panel`), so these scenes run over a world that has one.
 use crate::common::fixed::Fixed;
 use crate::scene::{Scene, Target};
 use crate::scenes_panel::PanelScenes;
@@ -13,7 +11,6 @@ use prw_window::panel::{
 pub struct BarScenes;
 
 impl BarScenes {
-    /// The window over the panel's working-day answer, changed by `change`.
     fn over(change: fn(&mut PanelAnswer)) -> Fixed {
         let mut fixed = PanelScenes::working_day();
         change(fixed.panel.as_mut().expect("the panel world has an answer"));

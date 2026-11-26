@@ -1,7 +1,3 @@
-// The window's themes: the look `prw` keeps recolours the whole window, System follows the look of the system it is given,
-// Settings › Appearance keeps a pick at once and gives it back when `prw` refuses it. Drawn headless by egui_kittest; nothing
-// opens a window. With `PRW_PICTURES=<folder>` it writes `themes-all.png` (the window in every theme) and `theme-picker.png`
-// (Settings › Appearance with the Dark theme list open).
 use eframe::egui::{self, Role, Theme};
 use egui_kittest::{kittest::Queryable, Harness};
 use image::{imageops, RgbaImage};
@@ -28,8 +24,6 @@ fn answered<T>(answer: T) -> Receiver<T> {
     receive
 }
 
-/// A `prw` that keeps a look: it answers the read with `read` (never, with None), notes each keep, and answers each with
-/// `reply`.
 struct Looking {
     read: Option<Appearance>,
     reply: Result<String, String>,
@@ -202,7 +196,6 @@ impl Opened {
         self.keeps.lock().unwrap().clone()
     }
 
-    /// Opens the list `name` and picks `words` in it.
     fn pick(&mut self, name: &str, words: &str) {
         self.harness
             .get_by_role_and_label(Role::ComboBox, name)
@@ -213,8 +206,6 @@ impl Opened {
     }
 }
 
-/// The window over a `prw` that holds `read` and answers a keep with `reply`; with `settings` it is on Settings ›
-/// Appearance.
 fn open(
     name: &str,
     read: Option<Appearance>,
@@ -362,7 +353,6 @@ fn each_list_holds_its_own_sides_themes_only() {
     assert!(window.harness.query_by_label("Darcula").is_none());
 }
 
-/// The window on `scheme`, its tab bar and My PRs drawn, as a picture.
 fn frame_in(scheme: &Scheme) -> RgbaImage {
     let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
     let name = format!("frame-{}.json", scheme.id);

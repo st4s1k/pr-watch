@@ -1,7 +1,4 @@
 #![cfg(target_os = "macos")]
-// A click on the Dock icon (part 35b): winit's application delegate has no `applicationShouldHandleReopen:hasVisibleWindows:`,
-// so `Dock::listen` adds it. Here a delegate class named as winit's stands in for it, and the message macOS sends on a Dock click
-// is sent to an instance: the click reaches the window and the answer is YES. No window opens and no event loop runs.
 use eframe::egui::Context;
 use objc2::runtime::{AnyObject, Bool, ClassBuilder, NSObject};
 use objc2::{msg_send, sel, ClassType};

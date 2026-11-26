@@ -1,8 +1,3 @@
-// A Merged list under My PRs or PR reviews: a heading (the merge icon in violet, "Merged today N", Clear all at its right and
-// Delete merged branches… beside it while a branch can go), then a line each, newest first, and what merged before today
-// folded under "N more from yesterday". A line is its title (it opens the PR on GitHub) and under it "web #75 · sam · 14:41"
-// with the repo in bold. Hovering a line shows Delete branch (a red word) and ×. It draws what `prw` gave and returns what
-// was pressed; the window does it.
 use crate::folds::Folds;
 use crate::merged::{Can, MergedList, MergedRow, Which};
 use crate::mergedstate::MergedState;
@@ -14,30 +9,22 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
-/// What a Merged list asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MergedGo {
-    /// ×: the line of this key goes off the list.
     Remove(String),
-    /// Clear all.
     Clear(Which),
-    /// Delete branch on the line of this key: asks first.
     Branch(String),
-    /// Delete merged branches… on a list: asks first.
     Branches(Which),
 }
 
-/// One list, over the window's state.
 pub struct MergedView<'a> {
     pub which: Which,
     pub list: &'a MergedList,
     pub state: &'a MergedState,
-    /// What is open: the older lines' fold is kept here.
     pub folds: &'a mut Folds,
 }
 
 impl MergedView<'_> {
-    /// The heading and the lines; what a press asked for, when there was one this frame. Nothing when every line is off.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<MergedGo> {
         crate::profile_fn!();
         let state = self.state;
@@ -88,7 +75,6 @@ impl MergedView<'_> {
         go
     }
 
-    /// "Merged today 3" with Clear all, and Delete merged branches… while a branch can go.
     fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -164,7 +150,6 @@ impl MergedView<'_> {
         go
     }
 
-    /// One line, and under it the reasons a press was refused.
     fn row(&self, ui: &mut Ui, row: &MergedRow) -> Option<MergedGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -211,7 +196,6 @@ impl MergedView<'_> {
             title,
             ink,
         );
-        // a title cut with "…" shows its whole text on hover
         let link = if cut {
             link.on_hover_text(&row.title)
         } else {
@@ -259,7 +243,6 @@ impl MergedView<'_> {
         go
     }
 
-    /// The words of the line's Delete branch: none when the line offers none.
     fn delete_label(&self, row: &MergedRow, deleting: bool) -> Option<String> {
         let delete = row.delete.as_ref()?;
         if deleting {
@@ -268,7 +251,6 @@ impl MergedView<'_> {
         (delete.can != Can::No).then(|| delete.label.clone())
     }
 
-    /// "web #75 · sam · 14:41 · branch deleted", the repo in bold.
     fn meta(&self, ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
@@ -295,7 +277,6 @@ impl MergedView<'_> {
         ui.painter().layout_job(job)
     }
 
-    /// Delete branch (a red word; it cannot work while an open PR is on the branch, and its hover names those PRs) and ×.
     fn acts(
         &self,
         ui: &mut Ui,

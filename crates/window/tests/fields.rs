@@ -1,10 +1,3 @@
-// The other sections of Settings in the new window: General, Checking, Automation, Reviews, My PRs, Tickets, Updates and
-// Advanced, drawn from what `prw` gives (`GET /api/settings/fields`) and saved through `prw` at once. The wire types are
-// tested alone, then the window over a `prw` that records what it was asked and saved: each section reads as Settings
-// opens, a switch, a list, a time and a text each send their key and value, a refused change says its rule and shows the
-// old value, a part hung on a switch is greyed while it is off, the Advanced fold is closed at first and stays as it was
-// left, and Usage keeps Resume under its own Advanced fold and a link to the model of each kind of session. Drawn headless
-// by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{fields_world, usage_world, window, Seen, Watching};
@@ -20,7 +13,6 @@ use prw_window::pane::Pane;
 use prw_window::settings::Section;
 use std::sync::{Arc, Mutex};
 
-/// The window with Settings on `section`, with all the room the panes beside it leave.
 fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -43,7 +35,6 @@ fn pair(key: &str, value: &str) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
-/// What the list `name` shows.
 fn shown(harness: &Harness<'static, App>, name: &str) -> String {
     harness
         .get_by_role_and_label(Role::ComboBox, name)
@@ -53,7 +44,6 @@ fn shown(harness: &Harness<'static, App>, name: &str) -> String {
         .to_string()
 }
 
-/// Opens the list `name` and picks `words` in it.
 fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
     harness
         .get_by_role_and_label(Role::ComboBox, name)
@@ -65,12 +55,10 @@ fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
     harness.run_steps(4);
 }
 
-/// Opens the Advanced fold of the section on screen.
 fn open_advanced(harness: &mut Harness<'static, App>) {
     press_advanced(harness);
 }
 
-/// The fold header Advanced, the second of that name after the index's own entry.
 fn press_advanced(harness: &mut Harness<'static, App>) {
     harness
         .get_all_by_label("Advanced")
@@ -80,7 +68,6 @@ fn press_advanced(harness: &mut Harness<'static, App>) {
     harness.run_steps(3);
 }
 
-/// Whether something on screen is named `name`.
 fn has(harness: &Harness<'static, App>, name: &str) -> bool {
     harness.query_all_by_label(name).next().is_some()
 }
@@ -162,7 +149,7 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
         let (prw, _) = Watching::new();
         let mut harness = settings_window("fields-each.json", section, prw);
         if section == Section::Tickets {
-            open_advanced(&mut harness); // Jira moves and Open groups need Jira statuses: only what is under Advanced stands
+            open_advanced(&mut harness);
         }
         harness.run_steps(2);
         assert!(has(&harness, name), "{name}");

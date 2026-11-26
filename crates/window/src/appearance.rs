@@ -1,7 +1,3 @@
-// The window's look: dark, light or the system's, and the theme picked for each side. `prw` keeps the three in
-// `<state_dir>/ui.json`, beside the page's own theme and `motion` (`mode`, `darkTheme`, `lightTheme`). It is a look, not a
-// setting: a pick is kept at once, and there is no Save and no Undo. The window reads it at start and works with Spring
-// Night until it has come; a refused pick goes back and says why.
 use crate::prw::Prw;
 use crate::settings::{SettingsAsk, SettingsState};
 use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
@@ -12,7 +8,6 @@ use prw_ui::widgets;
 use serde_json::{json, Value};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// What `prw` keeps of the look: the mode and the id of the theme of each side.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Appearance {
     pub mode: Mode,
@@ -21,7 +16,6 @@ pub struct Appearance {
 }
 
 impl Default for Appearance {
-    /// The look of a window that has kept none: the system's, with the first theme of each side.
     fn default() -> Self {
         Appearance {
             mode: Mode::System,
@@ -32,8 +26,6 @@ impl Default for Appearance {
 }
 
 impl Appearance {
-    /// The look in `GET /api/ui`'s answer, `{"ui": {...}}`. A key `prw` has not kept, or one this window does not know,
-    /// is the default's.
     pub fn parse(body: &str) -> Result<Appearance, serde_json::Error> {
         let answer: Value = serde_json::from_str(body)?;
         let ui = &answer["ui"];
@@ -46,22 +38,18 @@ impl Appearance {
         })
     }
 
-    /// What `POST /api/ui` is sent to keep it.
     pub fn body(&self) -> Value {
         json!({"mode": self.mode.word(), "darkTheme": self.dark, "lightTheme": self.light})
     }
 
-    /// The theme of the side `dark`.
     pub fn of_side(&self, dark: bool) -> &'static Scheme {
         Scheme::pick(if dark { &self.dark } else { &self.light }, dark)
     }
 
-    /// The theme the window shows, given the look the system is in.
     pub fn shown(&self, system: Option<egui::Theme>) -> &'static Scheme {
         self.of_side(self.mode.is_dark(system))
     }
 
-    /// This look with the theme `id` on the side `dark`.
     pub fn with_theme(&self, dark: bool, id: &str) -> Appearance {
         let mut next = self.clone();
         if dark {
@@ -73,7 +61,6 @@ impl Appearance {
     }
 }
 
-/// The look in use, and what is going on with it: the read and the keep in flight.
 #[derive(Default)]
 pub struct AppearanceState {
     pub look: Appearance,
@@ -85,14 +72,12 @@ pub struct AppearanceState {
 }
 
 impl AppearanceState {
-    /// Reads the look from `prw`. One at a time: a second ask while one runs does nothing.
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_none() {
             self.reading = Some(prw.look());
         }
     }
 
-    /// Keeps `next`. It shows at once; when `prw` refuses, the look before comes back with the reason.
     pub fn keep(&mut self, next: Appearance, prw: &dyn Prw) {
         if self.keeping.is_some() || next == self.look {
             return;
@@ -102,7 +87,6 @@ impl AppearanceState {
         self.keeping = Some((before, prw.keep_look(next)));
     }
 
-    /// Takes the answers of the read and of the keep when they have come.
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
             match rx.try_recv() {
@@ -136,8 +120,6 @@ impl AppearanceState {
         }
     }
 
-    /// Installs the palette the look shows, when it is not the one in the context. Until the look has been read the window
-    /// keeps the one it started with, so it never flashes through a theme the maintainer did not pick.
     pub fn apply(&self, ctx: &Context) {
         if !self.loaded && self.keeping.is_none() {
             return;
@@ -150,8 +132,6 @@ impl AppearanceState {
     }
 }
 
-/// Settings › Appearance drawn over `SettingsState`: three dropdowns, Mode and the theme of each side, each theme with its
-/// colours and where they come from.
 pub struct AppearanceSection<'a> {
     pub settings: &'a mut SettingsState,
 }
@@ -215,7 +195,6 @@ impl AppearanceSection<'_> {
         widgets::caret(ui, rect.center(), open);
     }
 
-    /// The Mode dropdown: Dark, Light or System.
     fn mode(ui: &mut Ui, shown: Mode) -> Option<Mode> {
         let words: Vec<&str> = Mode::ALL.iter().map(|mode| mode.label()).collect();
         let picked = Self::row(ui, "Mode", |ui| {
@@ -233,7 +212,6 @@ impl AppearanceSection<'_> {
         Mode::ALL.into_iter().find(|mode| mode.label() == picked)
     }
 
-    /// The dropdown of one side's themes, with the picked theme's colours and its source beside it.
     fn theme(ui: &mut Ui, name: &str, shown: &Scheme, dark: bool) -> Option<&'static str> {
         let t = theme::tokens(ui.ctx());
         let names: Vec<&str> = Scheme::of_side(dark).map(|scheme| scheme.name).collect();
@@ -257,7 +235,6 @@ impl AppearanceSection<'_> {
             .map(|scheme| scheme.id)
     }
 
-    /// The theme's ground with its text and four state colours on it.
     fn swatch(ui: &mut Ui, scheme: &Scheme) {
         let p = scheme.palette;
         let (rect, response) = ui.allocate_exact_size(theme::SWATCH, Sense::hover());

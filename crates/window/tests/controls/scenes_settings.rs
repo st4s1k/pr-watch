@@ -1,5 +1,3 @@
-// The scenes of Settings, the sidebar's Repos view and Add repo: a switch or a field saves its key at once, and the sign-in, the
-// access check and the Jira login send what the page's buttons sent.
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
 use eframe::egui::Role;
@@ -8,7 +6,6 @@ use prw_window::pane::Pane;
 pub struct SettingsScenes;
 
 impl SettingsScenes {
-    /// A switch of the section `section`, pressed by its label.
     fn switch(key: &'static str, section: &'static str, saves: &'static str) -> Scene {
         Scene::of(key, Pane::Settings, Worlds::prs)
             .after(&[Target::label(section)])

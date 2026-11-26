@@ -1,7 +1,3 @@
-// The New ticket chat's draft in the new window: its row above the chat's box (Create in Jira, where, the title, what Jira
-// still needs, Open › and the one button that writes), and the Draft pane that Open › shows (the fields, the links with a ×, the
-// title you edit, the body). Nothing is written to Jira before Create it; each press goes to `prw` once with the version of the
-// draft you saw, and what `prw` says (created, refused, a possible duplicate) shows. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{window, Seen, Watching, CHAT_DRAFT_WORLD};
@@ -285,7 +281,6 @@ fn a_refusal_goes_stale_when_the_draft_moves_on_but_a_made_ticket_stays() {
 #[test]
 fn undo_in_the_draft_takes_back_the_change_the_session_made() {
     let (prw, seen) = Watching::new();
-    // the chat's thread has no changed line of its own, so the only Undo is the draft's
     let mut quiet: Value = serde_json::from_str(common::watching::CHAT_WORLD).unwrap();
     quiet["messages"]
         .as_array_mut()

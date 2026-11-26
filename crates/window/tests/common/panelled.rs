@@ -1,5 +1,3 @@
-// A `prw` that answers only the menu-bar panel: `/api/panel` with a world (each read gives the next one it was given, the last
-// again), and it keeps every press of the panel it was sent. Every other read never answers.
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -20,7 +18,6 @@ use std::sync::{Arc, Mutex};
 
 type Reply<T> = Receiver<Result<T, String>>;
 
-/// What the fake was asked.
 #[derive(Default)]
 pub struct Asked {
     pub panel_reads: usize,

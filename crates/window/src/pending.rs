@@ -51,7 +51,6 @@ enum Stage {
     Failed(String, u8),
 }
 
-/// The lists that read after a failure while its reason stays: the one after the press, then it is out of date.
 const READS_A_REASON_STAYS: u8 = 1;
 
 #[derive(Clone, Debug)]

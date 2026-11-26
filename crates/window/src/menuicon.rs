@@ -1,19 +1,12 @@
-// The menu-bar icon: part 4's template glyph with the marks the Swift app's icon drew (its `menuBarIcon`, gone with part 36a), made as one SVG and
-// rendered with resvg. A plain icon is a template image the menu bar tints. One with a badge (shut down) or a dot (a critical
-// error) keeps its red in both menu-bar looks, so it draws its own glyph in the menu bar's text colour, with a ring cut out of
-// the glyph round each mark. `prw` works out which marks stand (`Panel` of prw-cards); this only draws them.
 use crate::icon::{AppIcon, IconError};
 use serde::Deserialize;
 
-/// What stands at the bottom right of the icon: shut down is a red power badge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Badge {
     Off,
 }
 
-/// What `prw` says the icon shows: a badge, a red dot at the top right for a critical error, and grey for shut down, Manual
-/// and no network.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct IconLook {
@@ -22,37 +15,27 @@ pub struct IconLook {
     pub grey: bool,
 }
 
-/// The colour of the menu bar's text, which an icon with a mark draws its glyph in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Ink {
-    /// Black text, on a light menu bar.
     #[default]
     Dark,
-    /// White text, on a dark menu bar.
     Light,
 }
 
-/// The menu-bar icon.
 pub struct MenuIcon;
 
-/// The red of a badge and of the dot.
 const RED: &str = "#e6544a";
-/// How much of its colour a greyed glyph keeps.
 const GREY: &str = "0.45";
-/// A ring cut out of the glyph round the badge and round the dot, in the 100 by 100 grid of the glyph.
 const BADGE_RING: &str = r#"<circle cx="80" cy="80" r="23"/>"#;
 const DOT_RING: &str = r#"<circle cx="86" cy="12" r="14.5"/>"#;
 
 impl MenuIcon {
-    /// Pixels on a side at 2x: the menu bar's 18 points.
     pub const SIDE: u32 = 36;
 
-    /// Whether the menu bar tints it: a plain icon is a template, one with a mark keeps its colours.
     pub fn template(look: &IconLook) -> bool {
         look.badge.is_none() && !look.dot
     }
 
-    /// The icon as an SVG on an 18 by 18 box, the glyph 15 wide at 1.5 from each edge, as the Swift icon draws it.
     pub fn svg(look: &IconLook, ink: Ink) -> String {
         let colour = match (Self::template(look), ink) {
             (true, _) | (_, Ink::Dark) => "#000000",
@@ -80,7 +63,6 @@ impl MenuIcon {
         )
     }
 
-    /// The icon's pixels, `side` on a side, straight (not premultiplied) RGBA.
     pub fn rgba(look: &IconLook, ink: Ink, side: u32) -> Result<Vec<u8>, IconError> {
         AppIcon::render_rgba(&Self::svg(look, ink), side)
     }

@@ -1,5 +1,3 @@
-// What the window keeps while it runs, apart from the layout: the last My PRs read,
-// which PR the detail pane shows. The panes read and change it; only `folds` is saved, with the layout.
 use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
@@ -36,47 +34,47 @@ use crate::whatsnew::WhatsNewState;
 
 pub struct State {
     pub jira_signed_in: bool,
-    pub repo_filter: Option<String>, // the repo picked in the Repos list by its name, None: all repos
-    pub auto_review: bool,           // the switch of all repos
-    pub my_prs: Option<MyPrs>,       // the last /api/my-prs answer
-    pub read_failed: Option<String>, // why the last /api/my-prs read failed
-    pub read_at: Option<f64>,        // egui input time of the last /api/my-prs answer
-    pub folds: Folds,                // what is open or closed, kept with the layout
-    pub selected: Option<String>,    // the card the detail pane shows, by card key
-    pub asking: Option<Ask>, // a question over the window, answered before its press is sent
-    pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
-    pub show: Option<Show>, // a Stages or an Expand pressed this frame: the map or the ticket to open in its dialog
-    pub stages: Option<StagesView>, // the Stages map open in its dialog
-    pub did: Option<DidView>, // What the review did, open in its dialog
-    pub expand: Option<ExpandView>, // the ticket open whole in its dialog
-    pub did_wanted: Option<(String, u32, DidPanel)>, // What it did pressed on a My PRs card this frame: its PR and the pass's panel
+    pub repo_filter: Option<String>,
+    pub auto_review: bool,
+    pub my_prs: Option<MyPrs>,
+    pub read_failed: Option<String>,
+    pub read_at: Option<f64>,
+    pub folds: Folds,
+    pub selected: Option<String>,
+    pub asking: Option<Ask>,
+    pub watch: Option<Watch>,
+    pub show: Option<Show>,
+    pub stages: Option<StagesView>,
+    pub did: Option<DidView>,
+    pub expand: Option<ExpandView>,
+    pub did_wanted: Option<(String, u32, DidPanel)>,
     pub pending: Pending,
-    pub rebase_wanted: Option<Vec<String>>, // Rebase now or Rebase all behind pressed this frame: the PRs to ask about
-    pub repo_switch: Option<CardAction>, // a repo's Auto review switch flipped in the sidebar this frame: the press to send
-    pub rebase: RebaseState,             // the ask of what the rebase would do, in flight
-    pub wait_form: Option<WaitForm>, // the form of Waits for someone over the window, while it is open
-    pub starting: Option<StartAsk>,  // Start's question over the window: how far PR Watch goes
-    pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
-    pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
-    pub search: Option<Search>, // the search popup over the window, while it is open
+    pub rebase_wanted: Option<Vec<String>>,
+    pub repo_switch: Option<CardAction>,
+    pub rebase: RebaseState,
+    pub wait_form: Option<WaitForm>,
+    pub starting: Option<StartAsk>,
+    pub busy: Option<BusyAsk>,
+    pub add_repo: Option<AddRepo>,
+    pub search: Option<Search>,
     #[cfg(feature = "dev")]
     pub ui_kit: UiKitState,
-    pub settings: SettingsState, // in-memory state of the Settings pane; never saved
-    pub welcome: WelcomeState,   // the last /api/welcome answer, and the one read in flight
-    pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
-    pub errors: ErrorsState, // the last /api/errors answer, the filters, the checks of Health and the press in flight
-    pub activity: ActivityState, // the last /api/activity answer, what it was asked, and the read in flight
-    pub logs: LogsState, // the rows of the events and errors logs, the filters and where the list is scrolled
-    pub sessions: SessionsState, // the last /api/sessions answer, the read in flight, and the screen open in its dialog
-    pub reviews: ReviewsState,   // the last /api/reviews answer, and the read in flight
-    pub queue: QueueState,       // the last /api/queue answer, and the read in flight
-    pub panel: PanelState,       // the last /api/panel answer: the menu-bar icon and its panel
-    pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
-    pub update: UpdateState, // the last /api/update/line answer, its dialog and Update now
-    pub whats_new: Option<WhatsNewState>, // the What's new dialog over the window, while it is open
-    pub merged: MergedState, // the last /api/merged answer, the lines taken off at once, the presses and the question
-    pub recent: RecentState, // the last /api/recent answer, its page and repo, and the read in flight
-    pub chat: ChatState, // the chat open, its thread, the box, the draft of a New ticket chat and the calls in flight
+    pub settings: SettingsState,
+    pub welcome: WelcomeState,
+    pub tickets: TicketsState,
+    pub errors: ErrorsState,
+    pub activity: ActivityState,
+    pub logs: LogsState,
+    pub sessions: SessionsState,
+    pub reviews: ReviewsState,
+    pub queue: QueueState,
+    pub panel: PanelState,
+    pub usage: UsageState,
+    pub update: UpdateState,
+    pub whats_new: Option<WhatsNewState>,
+    pub merged: MergedState,
+    pub recent: RecentState,
+    pub chat: ChatState,
 }
 
 impl State {
@@ -127,8 +125,6 @@ impl State {
         }
     }
 
-    /// Updates whether Jira is signed in, and returns whether it changed. A sign-in
-    /// makes the tickets read again what they answered while signed out.
     pub fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
         let changed = self.jira_signed_in != signed_in;
         self.jira_signed_in = signed_in;

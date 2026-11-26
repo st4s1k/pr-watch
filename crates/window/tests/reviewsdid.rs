@@ -1,7 +1,3 @@
-// Stages and What it did on PR reviews, in the new window. A row of a PR of someone else has Stages, which opens that PR's map
-// in the dialog the tickets use (`prw` works the ten states and the rounds out); a card that has a pass with steps has What it
-// did, which opens the pass's panel: its steps at the left, the picked step's rows at the right, and a picker over the PR's
-// runs. `prw` words all of it; these tests are of what the window does with its words. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{cards_world, window, Seen, Watching};

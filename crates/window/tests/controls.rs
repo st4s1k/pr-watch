@@ -1,13 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The window's controls list (`dev/specs/controls-list.md`, DECISIONS "The window's controls list is its feature map: one test
-// presses each listed control by label"). Each control line of the list names the pane and the label of its control in the
-// window (`· window: <pane> › <label>`), or says the window drops it on purpose (`· window: dropped · DECISIONS "<title>"`),
-// or says it is not built yet (`· window: missing`). This test reads the list and walks it: it opens the control's pane over
-// the test worlds with `Fixed`, finds the control by its label, presses it and checks that the request the line names reached
-// `prw`. A line marked `asks first` must show its question before anything is sent, and Cancel sends nothing. A control the
-// list names that the pane does not have fails with its line, and so does a line with no window segment. It proves a control
-// is there and sends what its line says; the look stays with the UX sweep. Drawn headless by egui_kittest; nothing opens a
-// window.
 mod common;
 #[path = "controls/list.rs"]
 mod list;
@@ -146,14 +137,12 @@ fn no_listed_control_is_missing_from_the_window() {
     );
 }
 
-/// The walk itself: what it says when a line and the window do not agree.
 mod walk {
     use super::*;
     use crate::scene::{Scene, Target};
     use crate::worlds::Worlds;
     use prw_window::pane::Pane;
 
-    /// The scene `scene` walked for the first control of `line`.
     fn walked(line: &str, scene: Scene) -> Result<(), String> {
         let listed = Listed::of(line);
         let control = listed.controls().remove(0);

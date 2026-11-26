@@ -1,4 +1,3 @@
-// The scenes of the menu-bar panel, which has its own surface: Power, the check interval and its switches.
 use crate::common::fixed::Fixed;
 use crate::scene::{Scene, Target};
 use prw_window::panel::PanelAnswer;
@@ -15,12 +14,10 @@ impl PanelScenes {
         fixed
     }
 
-    /// The answer on a working day (`worlds/panel.json`): the watcher runs, a check ended 2 min ago, every minute.
     pub fn working_day() -> Fixed {
         Self::world(WORLD)
     }
 
-    /// The answer while PR Watch is shut down (`worlds/panel-off.json`).
     pub fn shut_down() -> Fixed {
         Self::world(OFF)
     }

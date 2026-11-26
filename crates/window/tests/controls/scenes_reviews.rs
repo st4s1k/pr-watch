@@ -1,5 +1,3 @@
-// The scenes of PR reviews, the Review queue and Sessions: the presses of a card of someone else's PR, of a queue row and of a
-// session's row.
 use crate::common::fixed::{REVIEWS_CARDS_WORLD, REVIEWS_GO_WORLD};
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;

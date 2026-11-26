@@ -1,9 +1,3 @@
-// Questions for others, the band at the top of My tickets: what a ticket's session needs someone else to decide. A head line
-// with the count of the ones still open and its note, then a row for each question: a caret, the key, what it blocks, the
-// question, who decides and how long ago it was asked. Opened, its parts (Why, Case, each Rule with its link, Today, the
-// Choices one per line, the Pick, what it Blocks and what was searched first), Copy and Copy for Jira, and "Their answer": the
-// box and the link to where it was decided, which Send to the session needs. Once sent it says so, with Answer again.
-// The words are `prw`'s; the window draws them and sends the press.
 use crate::answerbox::{AnswerBox, HINT};
 use crate::folds::Folds;
 use crate::linkfield::{LinkField, MISSING};
@@ -27,13 +21,11 @@ const KIND: [(&str, &str); 2] = [
     ("built", "Built as the ticket says"),
 ];
 
-/// The band over the questions `prw` listed.
 pub struct OthersBand<'a> {
     pub questions: &'a [OtherQuestion],
 }
 
 impl OthersBand<'_> {
-    /// Draws the band; nothing when there is no question.
     pub fn show(&self, ui: &mut Ui, folds: &mut Folds, asks: &mut TicketAsks) {
         if self.questions.is_empty() {
             return;
@@ -51,7 +43,6 @@ impl OthersBand<'_> {
         }
     }
 
-    /// "Questions for others 2" and its note.
     fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let waiting = self.questions.iter().filter(|q| q.answer.is_none()).count();
@@ -86,7 +77,6 @@ impl OthersBand<'_> {
             });
     }
 
-    /// One question's row. True when it was pressed.
     fn row(ui: &mut Ui, q: &OtherQuestion, open: bool) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -154,12 +144,10 @@ impl OthersBand<'_> {
         response.clicked()
     }
 
-    /// How long ago it was asked: "4 min", "2 h", "3 d".
     fn age(at: &str) -> String {
         clock::parse(at).map_or_else(String::new, |asked| clock::span(clock::now() - asked))
     }
 
-    /// An opened question: its parts, the two copies and the answer.
     fn opened(ui: &mut Ui, q: &OtherQuestion, folds: &mut Folds, asks: &mut TicketAsks) {
         Frame::new()
             .inner_margin(Margin::symmetric(
@@ -184,7 +172,6 @@ impl OthersBand<'_> {
             });
     }
 
-    /// A part: its name in bold, its words beside it.
     fn part(ui: &mut Ui, name: &str, words: &str) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
@@ -230,7 +217,6 @@ impl OthersBand<'_> {
         ui.label(RichText::new(format!("Searched first: {}", p.checked)).color(t.faint));
     }
 
-    /// "Their answer": the box and the link, or, once it went, what the session reads and Answer again.
     fn answer(ui: &mut Ui, q: &OtherQuestion, folds: &mut Folds, asks: &mut TicketAsks) {
         let t = theme::tokens(ui.ctx());
         let press = AskPress::Question {

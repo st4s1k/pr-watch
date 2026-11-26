@@ -1,7 +1,3 @@
-// The Logs pane in the new window: the events log and the errors log, as `prw` keeps them (`GET /api/logs`). The state is
-// tested alone over a `prw` that records what it was asked (the first read, the follows, Show older, a reset, a failed
-// follow, the days and the filters), then the window: a switch reads the other log, the link opens the Errors tab, Show
-// the file posts its word once. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
@@ -24,7 +20,6 @@ fn ask(name: LogName, which: Which) -> LogsAsk {
     LogsAsk { name, which }
 }
 
-/// A line of the events log.
 fn event(n: i64, at: &str, repo: &str, text: &str) -> LogLine {
     LogLine {
         n,
@@ -37,7 +32,6 @@ fn event(n: i64, at: &str, repo: &str, text: &str) -> LogLine {
     }
 }
 
-/// What a follow answers: these lines, and where the next one starts.
 fn lines(lines: Vec<LogLine>, end: i64) -> LogsAnswer {
     LogsAnswer {
         name: "events".into(),
@@ -48,7 +42,6 @@ fn lines(lines: Vec<LogLine>, end: i64) -> LogsAnswer {
     }
 }
 
-/// A state that has read the events world, over a `prw` that gives these answers next.
 fn followed(next: Vec<Result<LogsAnswer, String>>) -> (LogsState, Watching, Arc<Mutex<Seen>>) {
     fix_clock();
     let (prw, seen) = Watching::new();
@@ -507,7 +500,6 @@ fn show_the_file_posts_its_log_once() {
 fn show_older_is_a_button_while_older_lines_are_kept() {
     let (prw, seen) = Watching::new();
     let mut harness = logs_window("logs-older.json", prw);
-    // the strip is short: scroll to its end, where the button stands under the lines
     harness.state_mut().state.logs.scroll.to = Some(10_000.0);
     harness.run_steps(3);
     harness.get_by_label("Show older").click();
@@ -527,13 +519,11 @@ fn the_view_holds_still_under_new_rows_and_the_new_link_takes_you_up() {
     let (prw, seen) = Watching::new();
     let prw = prw.log_answers(LogName::Events, vec![Ok(events_world()), Ok(new)]);
     let mut harness = logs_window("logs-hold.json", prw);
-    // the strip is short: scroll a little down, away from the newest row
     harness.state_mut().state.logs.scroll.to = Some(60.0);
     harness.run_steps(3);
     let before = harness.state().state.logs.scroll;
     assert!(before.is_down(), "scrolled down: {before:?}");
 
-    // the next follow brings two rows on top
     let mut steps = 0;
     while asked(&seen).len() < 2 && steps < 400 {
         harness.step();

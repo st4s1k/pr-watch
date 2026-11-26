@@ -1,7 +1,3 @@
-// The Activity tab in the new window: what PR Watch did under your name, as `prw` keeps it (`GET /api/activity`). The types
-// are tested alone (the world's rows, the kinds listed, what a row opens, the reads the state asks for), then the window
-// over a `prw` that records what it was asked: the status bar opens it, a page is asked once, a failed read
-// keeps the rows. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::scrolled_click;
@@ -19,7 +15,6 @@ fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
     harness.state().on_screen(pane)
 }
 
-/// The window with the Activity tab shown and read.
 fn activity_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().focus_pane(Pane::Activity);
@@ -358,8 +353,6 @@ fn status_bar_activity_opens_the_tab() {
 
 #[test]
 fn a_my_prs_round_reads_activity_no_more_while_the_tab_shows() {
-    // each read of Activity opens the Claude Code log of every pass of the week for "Models this week", so only
-    // coming into view and a press read it; the My PRs round (every 10 s, Check now) does not
     let (prw, seen) = Watching::new();
     let mut harness = window("activity-no-round.json", prw);
     harness.state_mut().focus_pane(Pane::Activity);

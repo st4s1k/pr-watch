@@ -1,4 +1,3 @@
-// What is open: a fold never pressed shows its start, a press wins over the start, and a press changes no other fold.
 use prw_window::folds::Folds;
 
 #[test]

@@ -1,5 +1,3 @@
-// The window's type: the system's own UI font (found through fontique, so no path is named), regular and semibold from
-// the one variable font. egui's own fonts stay behind for what it lacks. Copied from dev/board-window/src/fonts.rs, trimmed.
 use eframe::egui::{
     epaint::text::{Blob, VariationCoords},
     Context, FontData, FontDefinitions, FontFamily, FontTweak,
@@ -11,7 +9,6 @@ use fontique::{
 use prw_ui::theme::SEMIBOLD;
 use std::sync::Arc;
 
-/// The system UI font, in its regular and semibold cuts
 pub struct SystemFont;
 
 impl SystemFont {
@@ -22,7 +19,6 @@ impl SystemFont {
         }))
     }
 
-    /// The system font first in the proportional family, plus a semibold family; egui's fonts stay behind
     pub fn install(ctx: &Context) {
         let mut defs = FontDefinitions::default();
         let mut semibold = defs.families[&FontFamily::Proportional].clone();
@@ -33,8 +29,6 @@ impl SystemFont {
         ctx.set_fonts(defs);
     }
 
-    /// Noto Sans Symbols and Symbols 2 (SIL OFL, `assets/fonts/OFL.txt`) behind Hack in the monospace family: Claude
-    /// Code's spinner and tool marks, which Hack lacks
     fn add_symbols(defs: &mut FontDefinitions) {
         let faces: [(&str, &'static [u8]); 2] = [
             (
@@ -56,7 +50,6 @@ impl SystemFont {
         }
     }
 
-    /// Adds the system UI font to the proportional family and its semibold cut to `semibold`
     fn add(defs: &mut FontDefinitions, semibold: &mut Vec<String>) {
         let mut collection = Collection::new(CollectionOptions {
             shared: false,

@@ -1,7 +1,3 @@
-// The Stages map and Expand on My tickets, drawn headless by egui_kittest over `prw`'s own answers (the stages worlds are
-// written by `prw-cards` from the real `Stages`, `the_windows_worlds_are_what_stages_answers`): which rows have the Stages chip
-// and the Expand icon, what each dialog shows, what a press on each control does, and that a story's map keeps every box and
-// arrow readable. Each press is the real widget pressed.
 mod common;
 
 use common::*;
@@ -27,7 +23,6 @@ fn press(harness: &mut Harness<'static, App>, words: &str) {
     harness.run_steps(4);
 }
 
-/// Presses the Expand icon that stands on the row of the ticket titled `title`.
 fn expand_on(harness: &mut Harness<'static, App>, title: &str) {
     let row = harness
         .get_by_role_and_label(egui::Role::Button, title)
@@ -40,7 +35,6 @@ fn expand_on(harness: &mut Harness<'static, App>, title: &str) {
     harness.run_steps(4);
 }
 
-/// The rows of the open map that show their detail (which is painted, not a widget of its own).
 fn shown(harness: &Harness<'static, App>) -> Vec<String> {
     let view = harness
         .state()
@@ -77,7 +71,6 @@ fn a_row_with_a_step_kept_has_stages_and_every_row_has_expand() {
         "Expand ticket".to_string(),
         Weight::Icon(prw_ui::icons::Icon::Expand),
     );
-    // every row also has Chat, the ticket's own chat (tests/chat.rs)
     let chat = ("Chat".to_string(), Weight::Word);
     assert_eq!(
         views("API-212"),
@@ -485,7 +478,6 @@ fn comments_are_threads_one_level_deep_and_none_is_lost() {
     );
 }
 
-/// Show names the views a row's buttons open.
 #[test]
 fn the_buttons_open_the_views_of_their_row() {
     let tickets = stages_world();

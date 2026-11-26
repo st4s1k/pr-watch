@@ -1,9 +1,3 @@
-// The opened card of one PR of someone else in the PR reviews pane, under its row: what `prw` works out and gives it (the
-// cards' crate, `ReviewCard`). In order: what the background does next, the facts of a running review, the pills (stale
-// main, a change request, a conflict, each failing check with "+2 more", the checks that run, the base and the level),
-// the facts of its session, the line that says a review dropped your approval, how the last review ended, Approve (or
-// Approve again), and while a review runs its steps with Pause, Stop and Open terminal. The window draws it and returns the
-// press; a pill with a page opens it, and "+2 more" shows every failing check.
 use crate::inplace::InPlace;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
@@ -18,21 +12,17 @@ use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Sense, Stroke, Ui};
 use prw_ui::spin::Spin;
 use prw_ui::{parts, theme, widgets};
 
-/// A card, with whether it shows every failing check and whether its row has a caret before its mark.
 pub struct ReviewCardView<'a> {
     pub row: &'a ReviewRow,
     pub card: &'a ReviewCard,
     pub all_checks: bool,
     pub caret: bool,
-    /// Review now was pressed and `prw` has not answered yet: the bar says "Queuing…".
     pub queuing: bool,
-    /// Why `prw` did not start the review, while the card is what it was at the press.
     pub refused: Option<&'a str>,
     pub pending: &'a Pending,
 }
 
 impl ReviewCardView<'_> {
-    /// Draws the card across the free width, with a line at its foot. What was pressed, when something was.
     pub fn show(&self, ui: &mut Ui) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -94,8 +84,6 @@ impl ReviewCardView<'_> {
         }
     }
 
-    /// The line of a review that was asked for: when it starts, or why it cannot, with the two words `prw` gives for a pass a
-    /// limit holds (Copy as prompt, Open in my session). Else why Review now did not start one, in red.
     fn waits(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
         if let Some(line) = &self.card.queued {
@@ -123,8 +111,6 @@ impl ReviewCardView<'_> {
         });
     }
 
-    /// The bar, one line of blue words: Approve (or Approve again), Review now (Queuing… while `prw` answers, Queued once it
-    /// is in line, Go first while it waits for a worker) and Move to Quiet.
     fn bar(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let (card, row) = (self.card, self.row);
         let words = card.approve.is_some()
@@ -190,8 +176,6 @@ impl ReviewCardView<'_> {
         });
     }
 
-    /// The bar's review word: "Queuing…" while the press waits, else what `prw` offers. A word that cannot be pressed (Queued)
-    /// says why on hover.
     fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         if self.busy().draw(ui) {
             return;
@@ -228,8 +212,6 @@ impl ReviewCardView<'_> {
         )
     }
 
-    /// The pills, wrapped, in the order `prw` gave them: "+2 more" (every check and "Show less" once pressed) stands right
-    /// after the failing checks.
     fn pills(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let card = self.card;
         if card.pills.is_empty() {
@@ -251,7 +233,6 @@ impl ReviewCardView<'_> {
         });
     }
 
-    /// One pill: its click opens its page when `prw` names one.
     fn pill(ui: &mut Ui, pill: &CardPill) {
         let drawn = parts::pill(ui, &pill.words, pill.tone.pill(), pill.busy);
         let url = pill.url.as_deref().filter(|url| !url.is_empty());
@@ -268,7 +249,6 @@ impl ReviewCardView<'_> {
         }
     }
 
-    /// The pill that shows or folds the failing checks past the third; whether it was pressed.
     fn more(&self, ui: &mut Ui, more: &MorePill) -> bool {
         let (words, tip) = match self.all_checks {
             true => (&more.less, &more.less_tip),
@@ -280,7 +260,6 @@ impl ReviewCardView<'_> {
             .clicked()
     }
 
-    /// A line of runs of words joined by " · ": each in its tone, with its hover text. Nothing for no run.
     fn said_line(ui: &mut Ui, said: &[Said]) {
         if said.is_empty() {
             return;

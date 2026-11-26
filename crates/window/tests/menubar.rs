@@ -1,6 +1,3 @@
-// The window as a menu-bar app (part 35b): closing the main window hides it and the app goes on, with its icon and its panel;
-// the panel's Open PR Watch and a click on the Dock icon show it again; Quit ends it. Drawn headless by egui_kittest, which
-// never opens a window: the harness reads the commands the app sends to its window.
 #[path = "common/panelled.rs"]
 mod panelled;
 
@@ -31,14 +28,12 @@ fn open(name: &str) -> Harness<'static, App> {
     harness
 }
 
-/// What the app told its window in the last frame.
 fn told(harness: &Harness<'static, App>) -> Vec<ViewportCommand> {
     harness.output().viewport_output[&ViewportId::ROOT]
         .commands
         .clone()
 }
 
-/// The close button (or Cmd+W) pressed: the window says it was asked to close.
 fn close_asked(harness: &mut Harness<'static, App>) {
     harness
         .input_mut()
@@ -77,7 +72,6 @@ fn a_hidden_window_asks_for_one_pass_of_ui_at_each_wake_so_the_icon_and_the_pane
     let paint_asked = |commands: Option<&Vec<ViewportCommand>>| {
         commands.is_some_and(|c| c.contains(&ViewportCommand::RequestPaintWhileHidden))
     };
-    // a pass that ran `ui` at `time`: the app's `logic` first, then its `ui`
     let pass = |presence: &mut Presence, time: f64| {
         let input = RawInput {
             time: Some(time),
@@ -90,7 +84,6 @@ fn a_hidden_window_asks_for_one_pass_of_ui_at_each_wake_so_the_icon_and_the_pane
         out.textures_delta.clear();
         paint_asked(Some(&out.viewport_output[&ViewportId::ROOT].commands))
     };
-    // a wake that ran no pass: only the app's `logic`
     let wake = |presence: &mut Presence| {
         let out = ctx.run_logic(&RawInput::default(), |ctx| presence.keep_running(ctx));
         paint_asked(out.viewport_commands.get(&ViewportId::ROOT))

@@ -1,6 +1,3 @@
-// The Activity tab's data: the wire types of `GET /api/activity` (what PR Watch did under your name, newest first, a page at
-// a time, filtered by `prw`) and the state that asks for it. The window works nothing out: the count of each kind, the
-// pages and the words of "Models this week" are what `prw` gave.
 use crate::prw::Prw;
 use crate::query::Query;
 use prw_ui::icons::Icon;
@@ -9,7 +6,6 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The kinds of row Activity filters by, in the order `prw` lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityKind {
     Guard,
@@ -26,12 +22,10 @@ impl ActivityKind {
         ActivityKind::Config,
     ];
 
-    /// The kind a word of `prw` names; none for a word this window does not know.
     pub fn of(key: &str) -> Option<ActivityKind> {
         Self::ALL.into_iter().find(|kind| kind.key() == key)
     }
 
-    /// The word `prw` keeps it under.
     pub fn key(self) -> &'static str {
         match self {
             ActivityKind::Guard => "guard",
@@ -41,7 +35,6 @@ impl ActivityKind {
         }
     }
 
-    /// Its name in the Kind filter.
     pub fn word(self) -> &'static str {
         match self {
             ActivityKind::Guard => "Old Stale-main guard",
@@ -70,17 +63,12 @@ impl ActivityKind {
     }
 }
 
-/// Where a click on a row goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowGo<'a> {
-    /// The row's page, such as its PR on GitHub.
     Open(&'a str),
-    /// A settings change shows Settings.
     Settings,
 }
 
-/// One row: when it happened (the log's own stamp), its kind, the PR it is about, what it says in short, the log's own
-/// line, and the page it opens.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ActivityRow {
@@ -98,8 +86,6 @@ impl ActivityRow {
         ActivityKind::of(&self.kind)
     }
 
-    /// Where a click goes: its page when it has one, else Settings for a settings change. An update opens nothing until
-    /// What's new has moved to the window.
     pub fn go(&self) -> Option<RowGo<'_>> {
         match (
             self.url.as_deref().filter(|url| !url.is_empty()),
@@ -112,8 +98,6 @@ impl ActivityRow {
     }
 }
 
-/// One line of "Models this week": a kind of session and the model it ran with, and the facts of its week as `prw` words
-/// them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ModelLine {
@@ -122,21 +106,15 @@ pub struct ModelLine {
     pub facts: String,
 }
 
-/// The whole `GET /api/activity` answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ActivityAnswer {
-    /// The rows of this page.
     pub items: Vec<ActivityRow>,
     pub page: usize,
     pub pages: usize,
-    /// How many rows the filters let through.
     pub total: usize,
-    /// How many rows each kind has in all, whatever the filters.
     pub kinds: BTreeMap<String, usize>,
-    /// Each repo that has a row, once.
     pub repos: Vec<String>,
-    /// The folder `prw` keeps the logs in.
     pub path: String,
     pub models: Vec<ModelLine>,
 }
@@ -146,17 +124,14 @@ impl ActivityAnswer {
         serde_json::from_str(body)
     }
 
-    /// How many rows a kind has in all.
     pub fn count(&self, kind: ActivityKind) -> usize {
         self.kinds.get(kind.key()).copied().unwrap_or(0)
     }
 
-    /// How many rows the log has in all: the filters aside.
     pub fn all(&self) -> usize {
         self.kinds.values().sum()
     }
 
-    /// The kinds the Kind filter lists: the old guard's only while it has rows or is the one picked.
     pub fn listed(&self, picked: Option<ActivityKind>) -> Vec<ActivityKind> {
         ActivityKind::ALL
             .into_iter()
@@ -167,7 +142,6 @@ impl ActivityAnswer {
     }
 }
 
-/// What Activity is asked for: a kind and a repo to show (None for all), and the page, counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActivityAsk {
     pub kind: Option<ActivityKind>,
@@ -186,7 +160,6 @@ impl Default for ActivityAsk {
 }
 
 impl ActivityAsk {
-    /// The address's query: the kind and the repo when they are set, and the page.
     pub fn query(&self) -> String {
         let mut parts = Vec::new();
         if let Some(kind) = self.kind {
@@ -200,32 +173,24 @@ impl ActivityAsk {
     }
 }
 
-/// What the Activity tab asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ActivityGo {
-    /// The refresh icon: read again.
     Read,
     Kind(Option<ActivityKind>),
     Repo(Option<String>),
-    /// Another page, counted from 1.
     Page(usize),
-    /// A row's page.
     Open(String),
     Settings,
 }
 
 type Reading = Receiver<Result<ActivityAnswer, String>>;
 
-/// What the window keeps of Activity: the last answer and why a read failed, what it was asked, whether "Models this week"
-/// is open, and the one read in flight. Nothing here is saved.
 pub struct ActivityState {
     pub answer: Option<ActivityAnswer>,
     pub failed: Option<String>,
     pub ask: ActivityAsk,
-    /// The "Models this week" fold: open at start, and kept as you leave it through each read.
     pub models_open: bool,
     reading: Option<Reading>,
-    /// A read asked for while another ran: it goes out when that one is in, so it asks what was picked meanwhile.
     again: bool,
     was_shown: bool,
 }
@@ -249,7 +214,6 @@ impl ActivityState {
         self.reading.is_some()
     }
 
-    /// Reads the page asked for. Asked while one runs, it reads again when that one is in.
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_some() {
             self.again = true;
@@ -258,7 +222,6 @@ impl ActivityState {
         }
     }
 
-    /// Reads once as Activity comes into view.
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
         if shown && !self.was_shown {
             self.read(prw);
@@ -266,28 +229,23 @@ impl ActivityState {
         self.was_shown = shown;
     }
 
-    /// A kind picked: its first page.
     pub fn pick_kind(&mut self, prw: &dyn Prw, kind: Option<ActivityKind>) {
         self.ask.kind = kind;
         self.ask.page = 1;
         self.read(prw);
     }
 
-    /// A repo picked: its first page.
     pub fn pick_repo(&mut self, prw: &dyn Prw, repo: Option<String>) {
         self.ask.repo = repo;
         self.ask.page = 1;
         self.read(prw);
     }
 
-    /// A page picked, counted from 1.
     pub fn page(&mut self, prw: &dyn Prw, page: usize) {
         self.ask.page = page.max(1);
         self.read(prw);
     }
 
-    /// Takes the answer that has come. A failed read keeps the last rows. The page `prw` answered stays the page asked,
-    /// unless another read waits: `prw` clamps a page past the last, and a later pick must not be undone by an older answer.
     pub fn poll(&mut self, prw: &dyn Prw) {
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {

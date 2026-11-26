@@ -1,5 +1,3 @@
-// Settings › Keys and the key table: the keys `prw` keeps over the defaults, recording a new key, the question a held key
-// asks, Reset, and the keys working as they are set. Drawn headless by egui_kittest; nothing opens a window.
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Event, Key, Modifiers, RawInput};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -32,8 +30,6 @@ fn answered<T>(answer: T) -> Receiver<T> {
     receive
 }
 
-/// A `prw` that keeps keys: it answers the read with `read`, counts the reads and the checks, notes each keep, and
-/// answers each with `reply`
 struct Keyed {
     read: Result<BTreeMap<String, String>, String>,
     reply: Result<String, String>,
@@ -174,7 +170,6 @@ impl Prw for Keyed {
     }
 }
 
-/// The window on Settings › Keys, and what its `prw` was asked
 struct Opened {
     harness: Harness<'static, App>,
     reads: Arc<AtomicUsize>,
@@ -191,7 +186,6 @@ impl Opened {
         self.checks.load(Ordering::SeqCst)
     }
 
-    /// Records `modifiers` + `key` on the row of `name` (as the row's face is clicked, then the key pressed)
     fn record(&mut self, name: &str, modifiers: Modifiers, key: Key) {
         self.harness.get_by_label(&format!("Key of {name}")).click();
         self.harness.run_steps(2);
@@ -213,12 +207,10 @@ fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// The window open on Settings › Keys, `kept_now` being what `prw` holds and `reply` how it answers a keep
 fn open(name: &str, kept_now: &[(&str, &str)], reply: Result<String, String>) -> Opened {
     open_reading(name, Ok(kept(kept_now)), reply)
 }
 
-/// The window open on Settings › Keys, `read` being how `prw` answers the read of the keys
 fn open_reading(
     name: &str,
     read: Result<BTreeMap<String, String>, String>,
@@ -265,8 +257,6 @@ fn kept_ok() -> Result<String, String> {
 
 #[test]
 fn keys_that_could_not_be_read_show_why_and_have_no_row_to_change() {
-    // Not red first: the window already held its rows back until a read landed. Together with the 500 that `prw serve`
-    // now answers for a failed read, it keeps a change from replacing the keys kept before.
     let why = "pr-watch.db: no such table: memory";
     let world = open_reading("unread.json", Err(why.into()), kept_ok());
     assert!(
@@ -384,7 +374,6 @@ fn every_key_the_window_records_is_one_the_kept_map_accepts() {
 #[test]
 fn off_the_mac_ctrl_and_cmd_are_one_key() {
     let windows = OperatingSystem::Windows;
-    // `egui` gives a Ctrl press off the Mac as ctrl and command
     let ctrl = Modifiers {
         ctrl: true,
         command: true,
@@ -491,7 +480,6 @@ fn a_table_gives_back_what_differs_from_the_defaults() {
     );
 }
 
-/// The actions `table` runs when `modifiers` and `key` are pressed in one frame
 fn acts_pressed(table: &KeyTable, modifiers: Modifiers, key: Key) -> Vec<Act> {
     let ctx = egui::Context::default();
     let press = Event::Key {
@@ -526,8 +514,6 @@ fn the_most_specific_key_runs_alone() {
 
 #[test]
 fn a_key_with_cmd_and_ctrl_runs_before_the_one_with_cmd_or_ctrl() {
-    // On a Mac, `egui` matches a Cmd+R or a Ctrl+R pattern against a Cmd+Ctrl+R press, so the key with both goes first,
-    // whatever its place in the table.
     let table = KeyTable::defaults_on(OperatingSystem::Mac)
         .with(Act::Tab(1), Shortcut::parse("Ctrl+R"))
         .with(Act::Tab(2), Shortcut::parse("Cmd+Ctrl+R"));

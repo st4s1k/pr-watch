@@ -1,8 +1,3 @@
-// The Review queue pane in the new window: the two queues `prw` works out (`GET /api/queue`), a row each, the reviews that run
-// first. The wire types are tested alone (the world's queues, rows, marks and presses), then the window over a `prw` that
-// records what it was asked and pressed: every row draws, the queue is read with each My PRs round and as the pane comes on
-// screen, a failed read keeps the rows, Pause sends once and Stop asks first, a click on a row shows its card where it
-// lives, and the status bar says both queues. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{fix_clock, queue_world, window, with_row_in, Seen, Watching};
@@ -17,7 +12,6 @@ use prw_window::prw::CardAction;
 use prw_window::queue::{QueueMark, QueueOpens, QueueState};
 use std::sync::{Arc, Mutex};
 
-/// The window with the Review queue shown and read, with all the room the panes above it leave.
 fn queue_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -39,7 +33,6 @@ fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
     harness.state().on_screen(pane)
 }
 
-/// The `nth` link of these words, counted from the top of the list.
 fn nth_link<'a>(
     harness: &'a Harness<'static, App>,
     words: &'a str,
@@ -52,7 +45,6 @@ fn nth_link<'a>(
     found.swap_remove(nth)
 }
 
-/// What a screen reader hears of the rows of the world, in the order they stand.
 const RUNNING: &str =
     "web #77 · 120 lines, Reviewing now · step 3 of 6 · since 14:15, Next: review again, after this pass";
 const PAUSED: &str = "web #75 · 310 lines, paused at 14:20 · goes on next, in its own session";
@@ -112,7 +104,6 @@ fn the_world_parses_into_two_queues_with_their_rows_marks_and_presses() {
 fn every_row_of_both_queues_draws_with_its_title_workers_and_notes() {
     let (prw, _) = Watching::new();
     let harness = queue_window("queue-rows.json", prw);
-    // the icon bar has a button of each name, so the titles are looked up as the labels they are
     harness.get_by_role_and_label(Role::Label, "PR reviews");
     harness.get_by_label("2 workers · 1 busy");
     harness.get_by_role_and_label(Role::Label, "My PRs");
@@ -283,7 +274,6 @@ fn a_click_on_a_row_that_moved_since_pr_reviews_was_read_opens_the_band_it_stand
         Ok(with_row_in("queued", true)),
     ]);
     let mut harness = queue_window("queue-open-theirs-moved.json", prw);
-    // PR reviews was read once, with the PR in Author's turn, and the tab of the Review queue hides it since
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(6);
     harness.state_mut().focus_pane(Pane::Queue);
@@ -400,7 +390,6 @@ fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<(String, serde_json::Value)> {
     seen.lock().unwrap().tool_posts.clone()
 }
 
-/// The nodes of this label, from the top of the pane down.
 fn buttons<'a>(harness: &'a Harness<'static, App>, label: &'a str) -> Vec<egui_kittest::Node<'a>> {
     let mut found: Vec<_> = harness.query_all_by_label(label).collect();
     found.sort_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y));

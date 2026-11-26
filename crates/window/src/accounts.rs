@@ -1,9 +1,6 @@
-// The wire types of `GET /api/settings` and `POST /api/settings/github/access`: the GitHub and Claude Code accounts,
-// a running device sign-in and the GitHub access check, parsed straight from `prw serve`.
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 
-/// Deserialises `null` as the type's default, so an unset JSON key never fails to parse.
 fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -12,7 +9,6 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-/// The whole `GET /api/settings` answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Accounts {
@@ -30,7 +26,6 @@ impl Accounts {
     }
 }
 
-/// Settings › GitHub: the saved host and login, who `gh` is signed in as, whether `gh` got an answer, and a device sign-in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct GithubAccount {
@@ -50,7 +45,6 @@ pub struct GithubAccount {
 }
 
 impl GithubAccount {
-    /// The host `gh` asks: the saved host, or `host_default` ("github.com") while it is empty.
     pub fn effective_host(&self) -> &str {
         if !self.host.is_empty() {
             &self.host
@@ -62,7 +56,6 @@ impl GithubAccount {
     }
 }
 
-/// A running or finished `gh auth login --web`: the one-time code, the device link, and what `gh` printed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SignIn {
@@ -78,7 +71,6 @@ pub struct SignIn {
     pub said: Vec<String>,
 }
 
-/// Settings › Credentials: the logins PR Watch uses beside GitHub and Jira.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Credentials {
@@ -86,7 +78,6 @@ pub struct Credentials {
     pub claude: Login,
 }
 
-/// Settings › Jira: the saved site and team, saved work email, whether an API token is saved, and whether Jira is signed in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct JiraAccount {
@@ -102,7 +93,6 @@ pub struct JiraAccount {
     pub signed_in: bool,
 }
 
-/// One login of Credentials: whether it is signed in, or why not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Login {
@@ -112,8 +102,6 @@ pub struct Login {
     pub why: String,
 }
 
-/// What `POST /api/settings/github/access` answers: `message` when all is well, else field errors (`github_host`, `me`)
-/// and repo or host lines.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Access {

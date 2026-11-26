@@ -1,7 +1,3 @@
-// "A ticket is needed": what a ticket's session says needs a ticket of its own, drawn under the row of its story. "A ticket is
-// needed" in amber with its age at the right, the what in bold, why and where it comes from, then Open a ticket (the New
-// ticket chat drafts at once), Chat about it (it talks first and drafts when you say) and Not needed. Once a chat has it, or the
-// ticket is made, one line with a green dot says so, and `hide` takes it away once the ticket is made. The words are `prw`'s.
 use crate::ticketasks::{AskPress, NeededAsk, TicketAsks};
 use crate::tickets::Tickets;
 use eframe::egui::{Frame, Margin, RichText, Ui};
@@ -12,7 +8,6 @@ use std::collections::BTreeMap;
 
 const HINT: &str = "Open a ticket: the chat drafts at once. Chat about it: it talks first and drafts when you say. The ticket's session goes on with its own work.";
 
-/// One ask, drawn.
 pub struct NeededCard<'a> {
     pub ask: &'a NeededAsk,
 }
@@ -33,7 +28,6 @@ impl NeededCard<'_> {
         found
     }
 
-    /// Draws the ask: its buttons put a press in `asks`.
     pub fn show(&self, ui: &mut Ui, asks: &mut TicketAsks) {
         let t = theme::tokens(ui.ctx());
         let ask = self.ask;

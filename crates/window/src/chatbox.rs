@@ -1,7 +1,3 @@
-// The reply box of a chat: your words, what you attach, Send. Return sends the message; Shift+Return adds a line. The plus
-// opens a menu: Picture or file… (a file dropped on the chat is read whole, up to 8 MB) and Text… (its own field
-// and an optional name, so a long text stays out of the message). A paste over 500 characters becomes a text row at once; its
-// "Keep it in the message" puts it back as you typed. Each attachment is a row above the words: show (a text) and ×.
 use crate::chatinput::{AddText, ChatInput, Row, LONG};
 use crate::sendkey::SendKey;
 use eframe::egui::{Align, Event, Frame, Id, Layout, Margin, RichText, TextEdit, Ui};
@@ -9,13 +5,11 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// What the box asks: nothing, or a send.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoxGo {
     Send,
 }
 
-/// The box over the chat's input. `off` is why the box is off ("" while it is on), `busy` that a send runs.
 pub struct ChatBox<'a> {
     pub input: &'a mut ChatInput,
     pub off: &'a str,
@@ -23,7 +17,6 @@ pub struct ChatBox<'a> {
 }
 
 impl ChatBox<'_> {
-    /// The field's id, so that a Quote can give it the focus.
     pub fn id() -> Id {
         Id::unique("chat_box_field")
     }
@@ -92,7 +85,6 @@ impl ChatBox<'_> {
         go
     }
 
-    /// The plus and its menu.
     fn attach(&mut self, ui: &mut Ui) {
         let on = self.off.is_empty();
         let plus = ui
@@ -130,7 +122,6 @@ impl ChatBox<'_> {
         }
     }
 
-    /// The rows above the words: a text or a file, with what each can do.
     fn rows(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let mut remove = None;
@@ -176,7 +167,6 @@ impl ChatBox<'_> {
         }
     }
 
-    /// The "Add a text" panel.
     fn adding(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (mut attach, mut cancel) = (false, false);

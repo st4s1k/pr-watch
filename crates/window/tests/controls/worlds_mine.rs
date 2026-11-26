@@ -1,30 +1,23 @@
-// The worlds of the My PRs card's own controls: the plain band with its first card changed where a control needs a state the file
-// does not hold (a finding with its mark box, a failing check that can run again, a conflict, a wait, a teammate's comment, a
-// session to tell). `prw` gives these in its words; the test gives the same words in the shape `prw` gives them.
 use crate::common::fixed::*;
 use crate::worlds::Worlds;
 use prw_window::did::DidPanel;
 use prw_window::myprs::{Card, FoldRow, Go, Tell, TellMove, TicketStop};
 use serde_json::{json, Value};
 
-/// The marks a finding or a comment lists, as `prw` gives them in one string.
 const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
 
-/// The pass a card's What it did opens, as `prw` words it.
 fn panel() -> DidPanel {
     let world: Value = serde_json::from_str(DID_RUN_WORLD).expect("a valid run world");
     serde_json::from_value(world["panel"].clone()).expect("a pass's panel")
 }
 
 impl Worlds {
-    /// My PRs whose first card is changed by `patch`.
     pub fn mine(patch: impl FnOnce(&mut Card)) -> Fixed {
         let mut world = Self::my_prs();
         patch(&mut world.band.cards[0]);
         Fixed::new(world, TICKETS_WORLD, REVIEWS_WORLD)
     }
 
-    /// The first card offers `word` as its review button, in `words`.
     pub fn going(word: &str, words: &str) -> Fixed {
         Self::mine(|card| {
             card.go = Some(Go {
@@ -36,7 +29,6 @@ impl Worlds {
         })
     }
 
-    /// The first card's first finding opens to a body with Send to my session and a mark box.
     pub fn finding_marked() -> Fixed {
         Self::mine(|card| {
             let opens = &mut card.fold.as_mut().expect("a fold").rows[0].opens;
@@ -46,12 +38,10 @@ impl Worlds {
         })
     }
 
-    /// The first card has an open finding not told yet, so Send all shows.
     pub fn sending_all() -> Fixed {
         Self::mine(|card| card.send_all = true)
     }
 
-    /// The first card has a session told, with these moves (`do`, words) and files an earlier session left.
     pub fn telling(moves: &[(&str, &str)], leftovers: &[&str]) -> Fixed {
         let moves = moves.to_vec();
         Self::mine(|card| {
@@ -71,7 +61,6 @@ impl Worlds {
         })
     }
 
-    /// The first card has a row of this kind in its fold, open to `opens`.
     pub fn with_row(id: &str, kind: &str, title: &str, opens: Value) -> Fixed {
         let (id, kind, title) = (id.to_string(), kind.to_string(), title.to_string());
         Self::mine(move |card| {
@@ -85,7 +74,6 @@ impl Worlds {
         })
     }
 
-    /// A card behind main with Solve and Rebase now.
     pub fn behind() -> Fixed {
         Self::with_row(
             "behind-1",
@@ -100,14 +88,12 @@ impl Worlds {
         )
     }
 
-    /// Two cards behind main: Rebase all behind shows over the list.
     pub fn behind_all() -> Fixed {
         let mut world = Self::my_prs();
         world.band.rebase_all = vec!["api#221".into(), "api#214".into()];
         Fixed::new(world, TICKETS_WORLD, REVIEWS_WORLD)
     }
 
-    /// A failing check that can run again.
     pub fn failing_check() -> Fixed {
         Self::with_row(
             "check:test",
@@ -120,7 +106,6 @@ impl Worlds {
         )
     }
 
-    /// A PR kept after one that closed unmerged, and the mark of someone it waits for.
     pub fn waiting() -> Fixed {
         Self::with_row(
             "wait-1",
@@ -134,12 +119,10 @@ impl Worlds {
         )
     }
 
-    /// The first card can set a wait on its ticket.
     pub fn waitable() -> Fixed {
         Self::mine(|card| card.wait_ticket = "API-12".into())
     }
 
-    /// A teammate's comment with its mark box and the reply your session drafted, ready to post.
     pub fn commented() -> Fixed {
         Self::with_row(
             "t1",
@@ -155,7 +138,6 @@ impl Worlds {
         )
     }
 
-    /// The first card has a ticket whose session can be stopped.
     pub fn stoppable() -> Fixed {
         Self::mine(|card| {
             card.ticket_stop = Some(TicketStop {
@@ -165,7 +147,6 @@ impl Worlds {
         })
     }
 
-    /// The first card's review has a finished pass kept, so What it did shows.
     pub fn reviewed() -> Fixed {
         Self::mine(|card| card.did = Some(panel()))
     }

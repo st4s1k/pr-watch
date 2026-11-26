@@ -1,12 +1,9 @@
-// Settings › Updates › Check for updates: a link that looks for a new release now (`POST /api/update/check`) and says what `prw`
-// found under it: "up to date", "v1.2.0 is available", or why the look failed. A second press while one runs does nothing.
 use crate::prw::Prw;
 use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The look for an update: the one in flight and what the last one said.
 #[derive(Default)]
 pub struct UpdateCheck {
     running: Option<Receiver<Result<String, String>>>,
@@ -14,7 +11,6 @@ pub struct UpdateCheck {
 }
 
 impl UpdateCheck {
-    /// Looks for a release, unless a look runs.
     pub fn press(&mut self, prw: &dyn Prw) {
         if self.running.is_none() {
             self.said = None;
@@ -22,7 +18,6 @@ impl UpdateCheck {
         }
     }
 
-    /// Takes the answer when it has come.
     pub fn poll(&mut self) {
         let Some(receiver) = &self.running else {
             return;
@@ -37,7 +32,6 @@ impl UpdateCheck {
         self.running = None;
     }
 
-    /// The link, and under it "Looking for updates…" or what the last look found; gives whether the link was pressed.
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         let pressed = widgets::link(ui, "Check for updates", false)

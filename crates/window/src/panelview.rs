@@ -1,7 +1,3 @@
-// The menu-bar panel, drawn: Power at the far left and, at the right, the check interval and Check now; the state in full under a
-// line; four count tiles that pick the list under them (one line a row: repo, title, how it stands); then native-menu rows: the
-// switches, the window's panes and Quit. A question (Shut down, Quit) stands in place of the state and the tiles. It draws what
-// `prw` says (`PanelAnswer`) and hands back what was pressed; `PanelState` does it.
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelRow, PanelTile};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
@@ -15,12 +11,9 @@ use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 use std::borrow::Cow;
 
-/// The panel's picture.
 pub struct PanelView;
 
 impl PanelView {
-    /// Draws the panel in `ui` (as wide as `theme::PANEL_WIDTH`) and gives what a press asked. `checking` is a check that runs:
-    /// Check now waits for it.
     pub fn show(ui: &mut Ui, state: &PanelState, checking: bool) -> Option<PanelGo> {
         crate::profile_fn!();
         let fill = ui.visuals().panel_fill;
@@ -53,7 +46,6 @@ impl PanelView {
         go
     }
 
-    /// Before the first answer: nothing to show yet, or why not.
     fn waiting(ui: &mut Ui, failed: Option<&str>) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::WIDE_GAP);
@@ -64,12 +56,10 @@ impl PanelView {
         ui.add_space(theme::WIDE_GAP);
     }
 
-    /// A row of the panel's own width.
     fn row(ui: &mut Ui, height: f32) -> (Rect, Response) {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click())
     }
 
-    /// Line one, buttons only: Power at the far left, the interval and Check now at the right. Shut down: Power alone.
     fn tool(ui: &mut Ui, answer: &PanelAnswer, checking: bool) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -118,7 +108,6 @@ impl PanelView {
         go
     }
 
-    /// The check interval's dropdown: the one in force, then the presets.
     fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<i64> {
         let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
         let picked = controls::dropdown_with(
@@ -134,7 +123,6 @@ impl PanelView {
         answer.seconds_of(&picked)
     }
 
-    /// Line two: the state in full under a line, a dot in its colour, and what waits for you under it.
     fn status(ui: &mut Ui, answer: &PanelAnswer, failed: Option<&str>) {
         let t = theme::tokens(ui.ctx());
         ui.separator();
@@ -170,7 +158,6 @@ impl PanelView {
         ui.separator();
     }
 
-    /// The four tiles: a count and its word each; a click picks the list under them.
     fn tiles(ui: &mut Ui, answer: &PanelAnswer, pick: &str) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -238,7 +225,6 @@ impl PanelView {
         go
     }
 
-    /// Whether a PR of yours has findings open (`prw` marks the tile by the state it says).
     fn findings(answer: &PanelAnswer) -> bool {
         answer
             .tiles
@@ -248,7 +234,6 @@ impl PanelView {
             .any(|row| row.right.tone == crate::panel::PanelTone::Amber)
     }
 
-    /// The picked tile's caption and its first rows, then "+3 more".
     fn list(ui: &mut Ui, tile: &PanelTile) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -295,7 +280,6 @@ impl PanelView {
         go
     }
 
-    /// One PR: its repo, its title cut to what is left and how it stands at the right. A click opens it on GitHub.
     fn pr_row(ui: &mut Ui, row: &PanelRow) -> Option<String> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -353,7 +337,6 @@ impl PanelView {
         response.clicked().then(|| row.url.clone())
     }
 
-    /// The switches: its name at the left, the switch at the right.
     fn switches(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
         let mut go = None;
         ui.separator();
@@ -376,7 +359,6 @@ impl PanelView {
         go
     }
 
-    /// The window's own rows: PR Watch's window, Errors with its count, Settings and Quit.
     fn menu(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -453,7 +435,6 @@ impl PanelView {
         go
     }
 
-    /// The question that stands in place of the state and the tiles: its title, what goes, and one row for each answer.
     fn ask(ui: &mut Ui, ask: PanelAsk, answer: &PanelAnswer) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let (title, sub) = ask.words(answer);

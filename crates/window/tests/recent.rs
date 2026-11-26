@@ -1,9 +1,3 @@
-// The Recent pane in the new window, a tab of the strip under the panes: what happened, five a page, newest first
-// (`GET /api/recent`, paged and worded by `prw`). A line is its kind's icon, its words and "14:41 · 5 min ago" with
-// "· by James Okafor"; a line with an address opens that PR, an update line opens the Update available dialog. The types are
-// tested alone (a kind each, the line under the words), then the window over a `prw` that records what it was asked: the
-// pager shows only past one page, the page is kept across reads, goes back to 1 when another repo is picked and falls to the
-// last page when pages go. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{fix_clock, recent_world, window, Answer, Seen, Watching};
@@ -14,7 +8,6 @@ use prw_window::pane::Pane;
 use prw_window::recent::{Doer, RecentAnswer, RecentAsk, RecentItem, RecentKind};
 use std::sync::{Arc, Mutex};
 
-/// The window with Recent shown and read, with all the room the panes beside it leave.
 fn open(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     for pane in [Pane::List, Pane::Detail, Pane::Logs, Pane::Sessions] {
@@ -165,7 +158,6 @@ fn older_asks_the_next_page_and_the_page_is_kept_across_reads() {
     harness.run_steps(6);
     harness.get_by_label("Page 2 of 3");
     assert_eq!(asked(&seen).last().unwrap().page, 2);
-    // the round that reads My PRs reads Recent again: the page it asks is the one on show
     harness.state_mut().read_my_prs();
     harness.run_steps(8);
     assert_eq!(asked(&seen).last().unwrap().page, 2, "the page is kept");
@@ -204,7 +196,6 @@ fn the_page_falls_to_the_last_when_pages_go() {
         harness.run_steps(6);
     }
     harness.get_by_label("Page 3 of 3");
-    // fewer pages now: prw answers the last of them, and that is the page asked from here on
     seen.lock().unwrap().recent_pages = Some(2);
     harness.state_mut().read_my_prs();
     harness.run_steps(8);
@@ -247,7 +238,6 @@ fn a_line_with_an_address_is_a_link_and_one_without_is_not() {
     let (prw, _) = with_world();
     let harness = open("recent-links.json", prw);
     harness.get_by_role_and_label(eframe::egui::Role::Link, NEW);
-    // the update line has no address: its press opens the dialog, so it is a link too, but a plain "other" line is not
     let (prw, _) = with_world();
     let plain = RecentAnswer {
         items: vec![RecentItem {
@@ -267,7 +257,6 @@ fn a_line_with_an_address_is_a_link_and_one_without_is_not() {
     harness.get_by_label("web held it");
 }
 
-/// A `prw` that answers Recent with the world, as the first page of three.
 fn with_world() -> (Watching, Arc<Mutex<Seen>>) {
     let (prw, seen) = Watching::new();
     (prw.recent_answers(vec![]), seen)

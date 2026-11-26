@@ -1,5 +1,3 @@
-// What a scene draws: the window over a `prw`, or the menu-bar panel over one. Both are an egui_kittest harness, so a control is
-// found by its accessible label and pressed the same way on each.
 use crate::common::fixed::Fixed;
 use crate::scene::{Nth, Surface, Target};
 use eframe::egui;
@@ -44,7 +42,6 @@ pub enum Shown {
 }
 
 impl Shown {
-    /// The surface `surface` names, over `prw`; `name` makes the window's layout file its own.
     pub fn of(surface: Surface, name: &str, prw: Fixed) -> Shown {
         match surface {
             Surface::Pane(pane) => Self::window(pane, name, prw),
@@ -74,7 +71,6 @@ impl Shown {
         Shown::Window(Box::new(harness))
     }
 
-    /// The panel as the menu-bar icon opens it, over the answer `prw` gives it.
     fn panel(prw: Fixed) -> Shown {
         let state = Rc::new(RefCell::new(PanelState::default()));
         state.borrow_mut().poll(&prw, 0.0);
@@ -88,7 +84,6 @@ impl Shown {
                 let go = PanelView::show(ui, &shared.borrow(), false);
                 if let Some(go) = go {
                     let outside = shared.borrow_mut().go(go, &prw);
-                    // what the panel asks the window to do is no request of `prw`, but it is what the press did
                     if let Some(words) = outside.as_ref().and_then(Self::said) {
                         calls.lock().unwrap().push(words);
                     }
@@ -98,7 +93,6 @@ impl Shown {
         Shown::Panel(Box::new(harness))
     }
 
-    /// The words a press of the panel that is for the window to do goes by in the controls list: "the window shows Logs".
     fn said(outside: &Outside) -> Option<String> {
         match outside {
             Outside::Pane(pane) => Some(format!("the window shows {}", pane.title())),
@@ -192,7 +186,6 @@ impl Shown {
         }
     }
 
-    /// The pointer rests on the node labelled `label`.
     pub fn hover(&mut self, label: &str) {
         match self {
             Shown::Window(harness) => harness.get_by_label(label).hover(),
@@ -207,7 +200,6 @@ impl Shown {
         }
     }
 
-    /// The labels the surface offers now (the last ones), to say what a missing control could be.
     pub fn labels(&self) -> String {
         let labels = |root: egui_kittest::Node<'_>| -> Vec<String> {
             root.children_recursive()

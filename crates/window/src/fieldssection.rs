@@ -1,7 +1,3 @@
-// The Settings sections that `GET /api/settings/fields` fills: General, Checking, Automation, Reviews, My PRs, Tickets,
-// Updates and Advanced. Each setting is its name, the control of each part (a switch, a list, a text, a number, a time of
-// day) and its help under it; the ones the page keeps under Advanced stand in a fold, closed at first, kept with the layout.
-// A change is saved at once through `SettingsState`, as GitHub's and Jira's are, and a refused one says its rule.
 use crate::claudesection::ClaudeSection;
 use crate::fields::{FieldKind, FieldPart, FieldSetting};
 use crate::folds::Folds;
@@ -20,11 +16,9 @@ use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
 
-/// One section's settings, drawn over the state.
 pub struct FieldsSection<'a> {
     pub settings: &'a mut SettingsState,
     pub folds: &'a mut Folds,
-    /// The section's key in `GET /api/settings/fields`.
     pub key: &'static str,
 }
 
@@ -49,7 +43,6 @@ impl FieldsSection<'_> {
         }
         ui.add_space(theme::KIT_SECTION_GAP);
         let fold = Folds::advanced(self.key);
-        // a search that keeps an Advanced setting shows it, whatever the fold was left as
         let was = self.folds.open(&fold, false) || finding;
         let mut open = was;
         widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
@@ -77,7 +70,6 @@ impl FieldsSection<'_> {
         }
     }
 
-    /// A setting: its name, its parts in a row and the help under them. A lone switch stands beside its name.
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -92,7 +84,6 @@ impl FieldsSection<'_> {
         if tools {
             let label = name(ui);
             ui.add_space(theme::ROW_GAP);
-            // the plain keys of the setting (the Jira moves' statuses and hows) in a table, its tools under them
             if setting.parts.iter().any(|part| !part.kind.is_tool()) {
                 self.table(ui, setting, label.id, asks);
                 for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
@@ -132,8 +123,6 @@ impl FieldsSection<'_> {
         ui.label(RichText::new(&setting.help).color(t.muted));
     }
 
-    /// The plain keys of a setting as a table: a part's label "Start · status" says its row (the step) and its column
-    /// (what of the step), both in the order `prw` gives them.
     fn table(
         &mut self,
         ui: &mut Ui,
@@ -163,7 +152,6 @@ impl FieldsSection<'_> {
         TableParts::inset(ui, |ui| {
             let mut table = TableParts::builder(ui, &format!("{} keys", setting.name))
                 .sense(Sense::hover())
-                // the step names give way (cut, whole on hover) before a picker runs past the pane's edge
                 .column(
                     Column::remainder()
                         .at_least(theme::STEP_NAME_MIN)
@@ -204,8 +192,6 @@ impl FieldsSection<'_> {
         });
     }
 
-    /// One part's control, with its label before it when its setting has several; a change asks to save its key.
-    /// A part hung on a switch that is off is greyed.
     fn part(
         &mut self,
         ui: &mut Ui,
@@ -230,7 +216,6 @@ impl FieldsSection<'_> {
             .map_or(part.value.as_str(), String::as_str)
     }
 
-    /// One part's control and its unit, named by its setting and label, and by `label` for a screen reader.
     fn control(
         &mut self,
         ui: &mut Ui,
@@ -318,7 +303,6 @@ impl FieldsSection<'_> {
 }
 
 impl FieldsSection<'_> {
-    /// A tool of the section, by its key: each draws over the state its tool keeps, and what it asks is sent as a `ToolAsk`.
     fn tool_part(
         &mut self,
         ui: &mut Ui,
@@ -401,7 +385,6 @@ impl FieldsSection<'_> {
     }
 }
 
-/// A column's name with its first letter capital: "status" heads Status.
 fn capital(words: &str) -> String {
     let mut chars = words.chars();
     chars.next().map_or_else(String::new, |first| {

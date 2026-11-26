@@ -1,5 +1,3 @@
-// The small parts the Settings tools share: a list to pick from, a line of muted or red words, and what a press said under
-// its control.
 use crate::toolfeed::Said;
 use eframe::egui::{Rect, RichText, Ui};
 use prw_ui::controls::{self, Barred};
@@ -23,19 +21,16 @@ pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) 
     )
 }
 
-/// A line of words in the muted colour.
 pub fn muted(ui: &mut Ui, words: impl Into<String>) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(words).color(t.muted));
 }
 
-/// A line of words in red.
 pub fn red(ui: &mut Ui, words: impl Into<String>) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(words).color(t.red));
 }
 
-/// What a press said, under its control: red when it was refused, muted when it was done and had words.
 pub fn said(ui: &mut Ui, said: Option<&Said>) {
     let Some(said) = said.filter(|said| !said.words.is_empty()) else {
         return;
@@ -48,8 +43,6 @@ pub fn said(ui: &mut Ui, said: Option<&Said>) {
     }
 }
 
-/// A one-line text named `name`, showing what is typed (its draft under `key`) else `saved`, `hint` while it is empty. Enter or a
-/// click elsewhere leaves it: a changed text comes back to be kept, an unchanged one drops its draft.
 pub fn typed(
     ui: &mut Ui,
     drafts: &mut std::collections::BTreeMap<String, String>,
@@ -90,7 +83,6 @@ pub fn typed(
     None
 }
 
-/// What the person answered to a question that asks before it acts.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     Waiting,
@@ -98,7 +90,6 @@ pub enum Answer {
     No,
 }
 
-/// A question in its own line, with the red words that do it (`yes`) and Cancel in a line under it.
 pub fn confirm(ui: &mut Ui, question: &str, yes: &str) -> Answer {
     muted(ui, question);
     ui.horizontal(|ui| {

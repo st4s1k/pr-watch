@@ -1,7 +1,3 @@
-// What My tickets lets you answer: the question a ticket's session asks and its draft, the dialog it has open in its window, Build
-// it on a plan that is ready, the questions for others at the top of the pane, Add a decision in Expand, and the asks for a
-// ticket under their story. Each press sends what its words name, with the version of the ticket's kept step where the page
-// sends it; a refusal says why under the control and keeps what was written. Drawn headless by egui_kittest.
 mod common;
 
 use common::*;
@@ -93,7 +89,7 @@ fn a_choice_of_the_dialog_sends_the_dialog_the_question_and_the_choice() {
 fn your_answer_says_it_is_sending_until_prw_answers_and_a_refusal_brings_the_box_back_with_its_words(
 ) {
     let (mut harness, handles) = window("asks-answer.json");
-    *handles.answer.lock().unwrap() = None; // the press is held
+    *handles.answer.lock().unwrap() = None;
     click(&mut harness, "Refund after check-in");
     type_into(&mut harness, "Your answer", "Both, Voided and Cancelled");
     click(&mut harness, "Send your answer");
@@ -308,7 +304,6 @@ fn a_press_that_went_reads_the_list_and_the_asks_again() {
     );
 }
 
-/// The first control of this label: the rows each have an Expand ticket.
 fn first<'a>(harness: &'a Harness<'static, App>, label: &'a str) -> egui_kittest::Node<'a> {
     harness
         .query_all_by_label(label)

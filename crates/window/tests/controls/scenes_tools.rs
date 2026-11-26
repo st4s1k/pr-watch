@@ -1,6 +1,3 @@
-// The scenes of the Settings sections that are tools: Repos & rules, Claude Code, Phone and the Jira lists of Tickets, and Undo
-// last save and Search settings, which every section has. A press of a tool is one address with the press named in its body, so
-// a request here reads `POST /api/settings/repos preset.use`.
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
 use eframe::egui::Role;

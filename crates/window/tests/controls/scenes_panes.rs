@@ -1,4 +1,3 @@
-// The scenes of the panes that read and show: Errors and Health, Logs, Activity, Usage, Sessions, and the Merged lists.
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
 use prw_window::pane::Pane;

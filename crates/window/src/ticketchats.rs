@@ -1,6 +1,3 @@
-// What a ticket's Chat button shows: whether the ticket has a chat and whether its session wrote since you last looked, from
-// `GET /api/ticketchat?keys=` (at most every 30 seconds while My tickets shows, the page's own pace). A row's Chat opens the ticket's
-// chat in the Chat pane; with new words it reads "Chat, new messages". `prw` works out what each ticket's chat says.
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
@@ -9,32 +6,25 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// Seconds between two reads of the same tickets.
 const AGAIN: f64 = 30.0;
 
-/// The words of a Chat button that has something new.
 pub const NEW_MESSAGES: &str = "Chat, new messages";
 
-/// What `prw` says of one ticket's chat.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TicketChat {
     #[serde(deserialize_with = "null_default")]
     pub id: String,
-    /// Its session runs.
     #[serde(deserialize_with = "null_default")]
     pub on: bool,
-    /// The chat's last line, or the ask that waits for you.
     #[serde(deserialize_with = "null_default")]
     pub line: String,
     #[serde(deserialize_with = "null_default")]
     pub waits: bool,
-    /// The session said something since you looked.
     #[serde(deserialize_with = "null_default")]
     pub unread: bool,
 }
 
-/// The chats of the tickets of the list, as last read.
 #[derive(Default)]
 pub struct TicketChats {
     chats: BTreeMap<String, TicketChat>,
@@ -48,17 +38,14 @@ impl TicketChats {
         self.reading.is_some()
     }
 
-    /// The chat of the ticket `key`, when it has one.
     pub fn of(&self, key: &str) -> Option<&TicketChat> {
         self.chats.get(key)
     }
 
-    /// The buttons are read again at the next poll: the chat was opened, so what you have seen changed.
     pub fn refresh(&mut self) {
         self.read_at = None;
     }
 
-    /// A row's Chat button says it has new words, when it has.
     pub fn label(&self, actions: &mut [RowAction], key: &str) {
         if !self.of(key).is_some_and(|chat| chat.unread) {
             return;
@@ -92,7 +79,6 @@ impl TicketChats {
         }
     }
 
-    /// An answer that does not read keeps what was known.
     fn took(&mut self, told: &Told) {
         if !told.ok {
             return;

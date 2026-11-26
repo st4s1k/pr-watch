@@ -1,4 +1,3 @@
-// The presses of a My PRs card as `prw` takes them: each is the page's own request, with the PR it is for.
 use prw_window::minepress::MinePress;
 use prw_window::pending::{Control, Intent};
 use serde_json::json;

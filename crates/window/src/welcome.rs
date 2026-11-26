@@ -1,5 +1,3 @@
-// The Welcome tab: the wire type of `GET /api/welcome` (what PR Watch lacks, one row each, as `prw` finds it), the state
-// that reads it and says when the tab opens or closes, and the pane that draws the rows. The window checks nothing itself.
 use crate::prw::Prw;
 use crate::settings::Section;
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
@@ -7,7 +5,6 @@ use prw_ui::{theme, widgets};
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The whole `GET /api/welcome` answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Welcome {
@@ -20,8 +17,6 @@ impl Welcome {
     }
 }
 
-/// One thing that is missing: a title and what to do, then the fix as a button, a download link, or a line that says
-/// why it waits (`after`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MissingRow {
@@ -33,17 +28,13 @@ pub struct MissingRow {
     pub after: String,
 }
 
-/// Where a row's button leads inside the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Go {
-    /// Open Settings on a section.
     Settings(Section),
-    /// Open the Add repo dialog.
     AddRepo,
 }
 
 impl MissingRow {
-    /// Where the button leads; none for a row whose fix is a download page (`link`).
     pub fn go(&self) -> Option<Go> {
         [
             ("login", Go::Settings(Section::Github)),
@@ -56,7 +47,6 @@ impl MissingRow {
     }
 }
 
-/// What the tab does after an answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     Open,
@@ -64,7 +54,6 @@ pub enum Shown {
     Keep,
 }
 
-/// What the window keeps of the Welcome tab: the last answer, why a read failed, and the one read in flight.
 #[derive(Default)]
 pub struct WelcomeState {
     pub answer: Option<Welcome>,
@@ -79,28 +68,22 @@ impl WelcomeState {
         Self::default()
     }
 
-    /// Reads `/api/welcome`. One at a time: a second ask while one runs does nothing.
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_none() {
             self.reading = Some(prw.welcome());
         }
     }
 
-    /// Reads for a tab the person asked for (Help › Welcome): it stays, whatever the answer says.
     pub fn read_by_hand(&mut self, prw: &dyn Prw) {
         self.answered_once = true;
         self.had_rows = false;
         self.read(prw);
     }
 
-    /// True until the first answer has come: a failed read is asked again, with the tab shut.
     pub fn awaits_first_answer(&self) -> bool {
         !self.answered_once
     }
 
-    /// Takes the answer when it has come. The tab opens on the first answer with rows and is removed on the first with
-    /// none, even from a kept layout; later it closes only when the rows go from some to none, so a tab opened by hand
-    /// on a computer that lacks nothing stays.
     pub fn poll(&mut self) -> Shown {
         let Some(receiver) = &self.reading else {
             return Shown::Keep;
@@ -133,13 +116,11 @@ impl WelcomeState {
     }
 }
 
-/// The Welcome pane drawn over `WelcomeState`.
 pub struct WelcomePane<'a> {
     pub state: &'a WelcomeState,
 }
 
 impl WelcomePane<'_> {
-    /// The pane; the press of a row's button, when there was one this frame.
     pub fn ui(&self, ui: &mut Ui) -> Option<Go> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -181,7 +162,6 @@ impl WelcomePane<'_> {
         pressed
     }
 
-    /// One row: its title, what to do, then its fix.
     fn row(ui: &mut Ui, row: &MissingRow) -> Option<Go> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());

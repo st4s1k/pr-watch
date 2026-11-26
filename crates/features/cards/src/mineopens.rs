@@ -59,7 +59,12 @@ pub fn opened(mut fold: Value, pr: &Value, answer: &Value, now: i64) -> Value {
                 "merge" => json!({"kind": "merge", "line": opens.merge()}),
                 _ => Value::Null,
             };
-            row["opens"] = body;
+            if text(&row["kind"]) == "ended" && body["parts"].as_array().is_none_or(Vec::is_empty) {
+                row["body"] = json!(false);
+                row["opens"] = Value::Null;
+            } else {
+                row["opens"] = body;
+            }
         }
     };
     fill(fold.get_mut("rows"));
@@ -275,14 +280,20 @@ impl<'a> Opens<'a> {
     }
 
     fn ended(&self) -> Value {
-        let items = MineItems::of(self.pr.0).open();
-        let open = items
+        let mut parts: Vec<Value> = list(&self.pr["endedFix"])
             .iter()
-            .filter(|item| item.kind == "comment" && !item.call);
-        let parts: Vec<Value> = open
-            .filter_map(|item| self.thread_of(&item.id))
-            .map(|t| self.one(t))
+            .filter(|session| !text(&session["id"]).is_empty())
+            .map(|session| {
+                let id = text(&session["id"]);
+                json!({
+                    "kind": "session",
+                    "id": id,
+                    "name": id,
+                    "endedAt": said(&session["endedAt"], self.now),
+                })
+            })
             .collect();
+        parts.extend(self.pr.open_comments().into_iter().map(|t| self.one(t)));
         json!({"kind": "ended", "parts": parts})
     }
 

@@ -130,7 +130,7 @@ impl<'a> MineFold<'a> {
                 continue;
             }
             let made = match yours && kind == "calls" {
-                true => vec![Self::call_row(point)],
+                true => vec![self.call_row(point)],
                 false => self.points_rows(kind, point, &own),
             };
             for mut line in made {
@@ -164,6 +164,7 @@ impl<'a> MineFold<'a> {
         };
         match named || !found.is_empty() {
             true => found,
+            false if kind == "calls" => vec![self.call_row(point)],
             false => vec![Self::ready_row(point)],
         }
     }
@@ -237,10 +238,34 @@ impl<'a> MineFold<'a> {
         }
     }
 
-    fn call_row(point: &Value) -> Line {
+    fn call_row(&self, point: &Value) -> Line {
         let say = text(&point["say"]);
         let ends = format!(" · {}", text(&point["owner"]));
-        let title = say.strip_suffix(ends.as_str()).unwrap_or(say);
+        let bare = say.strip_suffix(ends.as_str()).unwrap_or(say);
+        let comments = self.pr.open_comments().len() as u32;
+        let sessions = list(&self.pr["endedFix"]).len() as u32;
+        let ended_word = || format!("{} ended", crate::ready::plural(sessions, "fix session"));
+        let title = if comments > 0 && (sessions > 0 || bare.contains("ended")) {
+            let ended = if sessions > 0 {
+                ended_word()
+            } else {
+                bare.split(',').next().unwrap_or(bare).to_string()
+            };
+            format!(
+                "{ended}, {} still open",
+                crate::ready::plural(comments, "comment")
+            )
+        } else if comments == 0
+            && (bare.contains("comment still open") || bare.contains("comments still open"))
+        {
+            if sessions > 0 {
+                ended_word()
+            } else {
+                "Waits for your call".to_string()
+            }
+        } else {
+            bare.to_string()
+        };
         let number = point["point"].as_i64().unwrap_or(0);
         let named = usize::try_from(number - 1)
             .ok()
@@ -248,7 +273,7 @@ impl<'a> MineFold<'a> {
         let item = Item {
             reference: named.map_or("ended", |name| *name).to_string(),
             call: true,
-            ..Item::new("ended", "ended".to_string(), "act", title.to_string())
+            ..Item::new("ended", "ended".to_string(), "act", title)
         };
         let link = point["link"].clone();
         Line {

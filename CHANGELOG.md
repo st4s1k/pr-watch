@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Detail Not ready rows stay inside the panel, list what they count, and wrap step cells by word
+
+- **Fixed** Long owner text in Detail Not ready rows truncates inside the panel, and four-step cells wrap by word without stretched spacing.
+- **Fixed** An opened fix-sessions-ended row lists each ended fix session with a link and every open comment, including your-call threads.
+
 ### Ticket sessions read Repo / Service lines and prefer sibling PR repos over title words
 
 - **Fixed** A ticket's repo is read from a `Repo / Service:` line as well as `Repo / Module:`.

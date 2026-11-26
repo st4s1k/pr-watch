@@ -299,11 +299,23 @@ impl<'a> Ready<'a> {
         if let Some(item) = self.session_call_point() {
             return item;
         }
-        let comments = self.card.pic.teammate_comments;
+        let comments = if self.card.pic.threads.is_empty() {
+            self.card.pic.teammate_comments
+        } else {
+            self.card
+                .pic
+                .threads
+                .iter()
+                .filter(|thread| thread.open())
+                .count() as u32
+        };
         if self.card.state != Pr::YourCall || comments == 0 {
             return plain(7, "calls", "Waits for your call · you", "you");
         }
-        let ended = match self.card.fix_starts {
+        let count = (!self.card.ended_fixes.is_empty())
+            .then_some(self.card.ended_fixes.len() as u32)
+            .or(self.card.fix_starts);
+        let ended = match count {
             Some(count) => format!("{} ended", plural(count, "fix session")),
             None => "Fix sessions ended".to_string(),
         };

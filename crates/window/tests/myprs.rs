@@ -2084,6 +2084,57 @@ fn a_call_with_nothing_to_start_offers_nothing() {
         .is_none());
 }
 
+#[test]
+fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
+    let mut ended = call_row(true, "");
+    ended.body = true;
+    ended.opens = serde_json::json!({
+        "kind": "ended",
+        "parts": [
+            {
+                "kind": "session",
+                "id": "PRJ-191-api-191-fix",
+                "name": "PRJ-191-api-191-fix",
+                "endedAt": "17:50"
+            },
+            {
+                "kind": "comment",
+                "id": "PRRT_1",
+                "first": reply("lena", "17:40", serde_json::json!([text_part("Did anyone set it up?")])),
+                "thread": {"label": "", "part": "", "older": 0, "newest": []},
+                "place": {"text": "src/a.rs:12", "url": "https://github.com/acme/api/pull/191#discussion_r1"},
+                "state": {"said": {"look": "call", "text": "your call · Did anyone change it?"}},
+                "mark": {"choices": "[]", "label": "Mark", "value": ""},
+                "draft": null
+            }
+        ]
+    });
+    let card = card_with_rows(vec![ended]);
+    let (prw, _, _) = FakePrw::with(vec![], Ok(world_with(card)));
+    let screens = prw.screens.clone();
+    let mut harness = harness("call-ended-parts.json", prw);
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+
+    harness.get_by_role_and_label(egui::Role::Link, "PRJ-191-api-191-fix");
+    harness.get_by_label("ended 17:50");
+    harness.get_by_label("Did anyone set it up?");
+    harness.get_by_label("your call · Did anyone change it?");
+    harness
+        .get_by_role_and_label(egui::Role::Link, "src/a.rs:12")
+        .click();
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "PRJ-191-api-191-fix")
+        .click();
+    harness.run_steps(3);
+    assert_eq!(
+        *screens.lock().unwrap(),
+        ["PRJ-191-api-191-fix"],
+        "the ended fix session opens when clicked"
+    );
+}
+
 fn text_piece(text: &str) -> serde_json::Value {
     serde_json::json!({"kind": "text", "text": text})
 }

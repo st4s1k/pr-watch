@@ -4372,6 +4372,7 @@ dependencies = [
  "prw-core",
  "prw-pr",
  "prw-reviews",
+ "prw-sessions",
  "prw-settings",
  "prw-tickets",
  "serde_json",

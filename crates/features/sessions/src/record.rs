@@ -304,6 +304,14 @@ impl Record {
         rows.collect::<Result<_, _>>().map_err(Error::Db)
     }
 
+    pub fn ended_fixes_of_pr(conn: &Connection, pr: &str) -> Result<Vec<Record>, Error> {
+        let mut query = conn.prepare(&format!(
+            "SELECT {COLUMNS} FROM sessions WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id"
+        ))?;
+        let rows = query.query_map([pr], Self::read)?;
+        rows.collect::<Result<_, _>>().map_err(Error::Db)
+    }
+
     pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(

@@ -1,4 +1,3 @@
-//! `prw state move | list | moves | forget`: the door, for any table. The call is parsed in prw-core (`State`).
 use prw_core::action::{Parsed, State};
 use prw_core::clock;
 use prw_core::door::{self, Call, Moved};
@@ -14,7 +13,6 @@ pub struct StateWords<'a> {
 }
 
 impl StateWords<'_> {
-    /// Do one word of the door. A call in a wrong shape says its line once the db is open.
     pub fn run(&self, said: Parsed<State>) -> Reply {
         let args = self.args;
         let mut conn = self.app.open()?;

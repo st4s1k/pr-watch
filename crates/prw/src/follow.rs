@@ -1,6 +1,3 @@
-//! `prw events --follow`: the stream tools read. The stream is versioned (PR Watch's public interface): a line of JSON
-//! each, `kind` says what: `follow` (the stream is open), `move` (a key moved), `error` (an occurrence of an error),
-//! `session` (a session's event).
 use std::io::Write;
 use std::time::Duration;
 
@@ -13,7 +10,6 @@ use crate::app::App;
 
 const LOOK: Duration = Duration::from_millis(100);
 
-/// The numbers the stream goes on from: the last move, the last occurrence of an error and the last session event.
 pub struct Seen {
     moves: i64,
     errors: i64,
@@ -74,7 +70,6 @@ impl Seen {
         Ok(out)
     }
 
-    /// `prw events --follow`: prints until its reader goes away.
     pub fn follow(app: &App) -> Reply {
         let conn = app.open()?;
         let mut seen = Seen::of(&conn);

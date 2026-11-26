@@ -1,5 +1,3 @@
-//! The small words: version, db, paths, tables, logs rotate and open, cards and tickets.
-
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_core::table::{Limit, StateDef, TableDef};
@@ -43,7 +41,6 @@ impl Words<'_> {
         })
     }
 
-    /// The config file, then the state folder, one per line.
     pub fn paths(&self) -> String {
         let state_dir = self.app.state_dir();
         let config = state_dir.config();
@@ -96,7 +93,6 @@ impl Words<'_> {
         out
     }
 
-    /// A state's limit as one phrase: its minutes, "reminds", "waits: <reason>", or none for an end.
     fn limit_words(state: &StateDef, settings: &Settings) -> String {
         match (state.limit, state.minutes(settings)) {
             (_, Some(minutes)) => format!("{minutes} min"),
@@ -133,7 +129,6 @@ impl Words<'_> {
         Ok(format!("{line}\n"))
     }
 
-    /// `prw logs open events|actions`.
     pub fn open_log(&self, name: &str) -> Reply {
         if ![log::EVENTS, log::ACTIONS].contains(&name) {
             return Err(usage("usage: prw logs open events|actions"));
@@ -150,7 +145,6 @@ impl Words<'_> {
         Ok(format!("{}\n", file.display()))
     }
 
-    /// `prw cards --json`: the cards of the PRs prw keeps, versioned, for tools outside PR Watch.
     pub fn cards(&self) -> Reply {
         let conn = self.app.open()?;
         let cards = prw_cards::public(self.app.state_dir(), &conn, self.app.registry())?;
@@ -161,8 +155,6 @@ impl Words<'_> {
         })
     }
 
-    /// `prw tickets [--json]`: My tickets as the tab draws them, from the kept read of Jira. What reads Jira is the
-    /// check.
     pub fn tickets(&self) -> Reply {
         let conn = self.app.open()?;
         let answer = prw_tickets::Tab::answer(self.app.state_dir(), &conn);

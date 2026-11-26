@@ -1,5 +1,3 @@
-//! The words of the install: `install` and `uninstall`. What each does is in prw-install; this file turns
-//! words into calls and answers into text or JSON.
 use prw_core::wire::{self, refused, Args, Reply};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
@@ -27,7 +25,6 @@ impl InstallWords<'_> {
             .collect()
     }
 
-    /// The lines of a run that changes things, with the line that says whether it did.
     fn finished(mut lines: Vec<String>, dry: bool) -> String {
         lines.push(
             if dry {
@@ -40,8 +37,6 @@ impl InstallWords<'_> {
         Self::bullets(&lines)
     }
 
-    /// `prw install [--check] [--dry-run] [--skills [--force]] [--ticket-workflow] [--session-list]
-    /// [--fix <tool>] [--host <host>] [--repo <owner/name>]...`
     pub fn install(&self) -> Reply {
         let (state_dir, args) = (self.app.state_dir(), self.args);
         if let Some(tool) = args.flag("--fix") {
@@ -73,7 +68,6 @@ impl InstallWords<'_> {
         Ok(Self::finished(lines, ask.dry))
     }
 
-    /// `prw install --switch [--dry-run]`: prw takes over from the old app, once (what it does is in prw-switch).
     pub fn switch(&self) -> Reply {
         let dry = self.args.has("--dry-run");
         let lines = prw_switch::Switch::new(self.app.state_dir(), self.app.registry())
@@ -82,7 +76,6 @@ impl InstallWords<'_> {
         Ok(Self::finished(lines, dry))
     }
 
-    /// `prw install --old-files [--dry-run]`: the first update after the switch does this by itself; this does it now.
     pub fn old_files(&self) -> Reply {
         let dry = self.args.has("--dry-run");
         let lines = prw_switch::OldFiles::new(self.app.state_dir())
@@ -91,7 +84,6 @@ impl InstallWords<'_> {
         Ok(Self::finished(lines, dry))
     }
 
-    /// `prw uninstall [--keep] [--dry-run] [--leave-app]`
     pub fn uninstall(&self) -> Reply {
         let (state_dir, args) = (self.app.state_dir(), self.args);
         let ask = Ask {

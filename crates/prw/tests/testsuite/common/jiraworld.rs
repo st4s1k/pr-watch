@@ -1,4 +1,3 @@
-//! The Jira world the tickets' tests share: a sprint's issues, the routes every world has, a sandbox that reads them.
 #![allow(dead_code)]
 use serde_json::{json, Value};
 use testkit::{FakeJira, Sandbox};
@@ -28,7 +27,6 @@ pub fn page(issues: &[Value]) -> String {
     json!({"issues": issues, "isLast": true}).to_string()
 }
 
-/// The routes every world has: who you are, the field names, the project's statuses, and the sprint's three tickets.
 pub fn base(mine: &[Value]) -> Vec<(String, String)> {
     vec![
         ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
@@ -39,8 +37,6 @@ pub fn base(mine: &[Value]) -> Vec<(String, String)> {
     ]
 }
 
-/// The board of sprint 42: its columns To Do | In Progress | Pending | Ready to Test | Verified on Dev | Closed, one
-/// status each; "Blocked" is on no column.
 pub fn board() -> Vec<(String, String)> {
     let columns: Vec<Value> = [
         ("To Do", "1"),
@@ -77,7 +73,6 @@ pub fn sandbox(jira: &FakeJira, moves: Value) -> Sandbox {
     sandbox_full(jira, moves, false)
 }
 
-/// The same with the top Fully automatic switch (`tickets.auto_full`) set to `full`.
 pub fn sandbox_full(jira: &FakeJira, moves: Value, full: bool) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.config(

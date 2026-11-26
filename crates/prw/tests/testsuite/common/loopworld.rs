@@ -1,4 +1,3 @@
-//! The world of the loop tests: the page served at a fixed time, the log and error readers, a GitHub that is slow or fails.
 #![allow(dead_code)]
 use std::path::PathBuf;
 
@@ -44,7 +43,6 @@ pub fn pause(s: &Sandbox) {
     s.world(&down.to_string());
 }
 
-/// The fake gh's world of one PR of orders; the list of open PRs answers after `slow_ms`, the PR itself fails with `bad`.
 pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
     let mut list = answer(
         &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
@@ -65,7 +63,6 @@ pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
     json!({"answers": [list, read]}).to_string()
 }
 
-/// The open errors as `prw errors --json` gives them.
 pub fn open_errors(s: &Sandbox) -> Vec<Value> {
     let run = s.prw(&["errors", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);

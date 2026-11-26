@@ -1,5 +1,3 @@
-//! `prw serve` end to end (part 1): its token, the saved port, the event stream and the phone's listener. `prw` runs as a
-//! program in the testkit's sandbox; the test speaks plain HTTP to it.
 use crate::common;
 
 use std::path::Path;
@@ -17,10 +15,8 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     s.config(r#"{"title": "Test <PR> Watch"}"#);
     let first = Server::start(&s, &[]);
 
-    // The token: every address needs it.
     assert_eq!(first.ask("GET", "/api/ui", &[], "").code, 403);
     assert_eq!(first.ask("GET", "/", &[], "").code, 403);
-    // A POST needs PR Watch's own Origin.
     let theme = json!({"theme": "cosmic"});
     let url = format!("/api/ui?t={}", first.token);
     let other = [("Origin", "http://evil.example")];
@@ -41,7 +37,6 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     assert_eq!(nothing.code, 404);
     assert!(nothing.json()["message"].as_str().unwrap().len() > 3);
 
-    // The same port and token after a stop, and after prw quit.
     let line = first.line.clone();
     first.stop();
     let again = Server::start(&s, &[]);
@@ -53,8 +48,6 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
         again.child.wait().unwrap().success(),
         "prw quit ends prw serve"
     );
-    // A port still taken after the wait stops serve with one line naming the port.
-    // (something else holds the port while no prw serve runs)
     let port = line
         .split(':')
         .nth(2)
@@ -74,7 +67,6 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     let third = Server::start(&s, &[]);
     assert_eq!(third.line, line);
 
-    // The stream: one small event per change another process makes.
     let event = third.heard_after(false, "", || {
         let body =
             json!({"pictures": [{"key": "orders#1", "mine": true, "head": "h", "base": "main"}]});
@@ -87,7 +79,6 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     phone(&s);
 }
 
-/// The phone's listener: this computer's local address (::1 stands for it here), a private client in its range.
 fn phone(s: &Sandbox) {
     let network = s.state().join("network.json");
     std::fs::write(
@@ -146,7 +137,6 @@ fn phone(s: &Sandbox) {
     );
     server.stop();
 
-    // A client outside a private range is refused, with the switch still on after a restart.
     let env = [("PRW_NETWORK", net.as_str()), ("PRW_PHONE_EVERY", "0.2")];
     let server = Server::start(s, &env);
     std::thread::sleep(Duration::from_millis(800));
@@ -160,8 +150,6 @@ fn phone(s: &Sandbox) {
     assert!(stops_listening(&to), "the listener is stopped");
     server.stop();
 }
-
-// ---------- part 2: the cards from the kept states ----------
 
 const T0: &str = "2026-11-02T10:00:00Z";
 
@@ -184,7 +172,6 @@ fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
-/// Three PRs: yours with two findings (orders#167), yours behind main (orders#170), one to review (auth#9).
 fn world(s: &Sandbox) {
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/auth", "name": "auth"}], "check_interval": 0,
         "auto_review": {"on": false}}"#);
@@ -208,7 +195,6 @@ fn world(s: &Sandbox) {
     ]}).to_string());
 }
 
-/// orders#170 merges: the next check reads it by its number and keeps it merged.
 fn merged(s: &Sandbox) {
     let orders = json!({"data": {"repository": {
         "pr167": node(167, "me", "ORD-5 Add the thing", json!({})),
@@ -259,7 +245,6 @@ fn prw_serve_gives_the_cards() {
         assert_eq!(moved.code, 0, "{}", moved.err);
     }
     world(&s);
-    // Behind main moves the card at the second check
     for _ in 0..2 {
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -267,7 +252,6 @@ fn prw_serve_gives_the_cards() {
     let server = Server::start(&s, &[("PRW_NOW", T0)]);
     let get = |path: &str| server.api("GET", path, &json!({}));
 
-    // /api/status: each card's state and owner as one name, with the fields the page reads.
     let status = get("/api/status").json();
     reads(&status, "status");
     let fixing = card(&status, "orders#167");
@@ -286,7 +270,6 @@ fn prw_serve_gives_the_cards() {
     );
     assert_eq!(fixing["ready"]["ready"], false);
 
-    // The teammates' comments in groups per author, and the ticket's steps under the card.
     let from = &fixing["fromReviewers"];
     assert_eq!(from["count"], 3);
     assert_eq!(from["threads"].as_array().unwrap().len(), 3);
@@ -328,14 +311,12 @@ fn prw_serve_gives_the_cards() {
     );
     assert_eq!(auth["prs"][0]["url"], "https://github.com/acme/auth/pull/9");
 
-    // /api/summary: no GitHub call; auth#9 is the one PR new to you.
     let calls = s.gh_calls().len();
     let summary = get("/api/summary").json();
     reads(&summary, "summary");
     assert_eq!(summary["yourTurn"], 1);
     assert_eq!(s.gh_calls().len(), calls, "the cards never call GitHub");
 
-    // /api/map: the PR's moves, and `prw cards --json` agrees with the page.
     let map = get("/api/map?repo=orders&number=167").json();
     reads(&map, "map");
     assert_eq!(map["now"]["state"], "Fixing");
@@ -345,7 +326,6 @@ fn prw_serve_gives_the_cards() {
     );
     assert_eq!(get("/api/map?repo=orders&number=999").code, 404);
 
-    // A ticket's map: its steps, and the PRs it has.
     let ticket = get("/api/map?ticket=ORD-5").json();
     reads(&ticket, "mapticket");
     assert_eq!(ticket["now"]["state"], "Planning");
@@ -368,7 +348,6 @@ fn prw_serve_gives_the_cards() {
     assert_eq!(same["ready"], fixing["ready"]);
     assert_eq!(public["cards"].as_array().unwrap().len(), 3);
 
-    // A merged PR of yours is on the Merged list with its title and branch.
     assert_eq!(status["merged"]["mine"], json!([]));
     merged(&s);
     let after = get("/api/status").json();
@@ -422,8 +401,6 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
 }
 
 mod serve_once {
-    //! `prw serve` runs once per settings folder: a second start prints the running one's address (the app takes it) and
-    //! opens nothing, a terminal or not.
     use crate::common;
 
     use std::fs;
@@ -435,8 +412,6 @@ mod serve_once {
 
     #[test]
     fn a_second_serve_started_by_the_app_hands_it_the_running_ones_address() {
-        // the maintainer, 2026-10-31: the menu-bar panel stayed on "Starting…" and a page opened in the browser: the app
-        // started prw serve again, the second one opened a tab and ended, and the app never learnt the address
         let s = Sandbox::new(PRW);
         let first = Server::start(&s, &[]);
         let log = s.root().join("opened.log");
@@ -474,8 +449,6 @@ mod serve_once {
 }
 
 mod ground_and_door {
-    //! The Rust ground and the door, end to end: `prw` run as a program in the testkit's sandbox (a temp state folder, a
-    //! config.json, the fake gh answering from a world file). One scenario, walking the item's parts in order.
     use std::fs;
     use std::thread;
 
@@ -496,7 +469,6 @@ mod ground_and_door {
     fn the_ground_and_the_door() {
         let sandbox = Sandbox::new(PRW);
 
-        // The ground: version, usage errors, libfile, paths, db.
         let version = sandbox.prw(&["version", "--json"]);
         assert_eq!(version.code, 0);
         let version = version.json();
@@ -536,7 +508,6 @@ mod ground_and_door {
         assert!(db["path"].as_str().unwrap().ends_with("pr-watch.db"));
         assert!(sandbox.state().join("pr-watch.db").exists());
 
-        // The door: a move the table has no row for is refused, one line, and parks the key.
         let seen = sandbox.prw(&[
             "state",
             "move",
@@ -571,7 +542,6 @@ mod ground_and_door {
             "{machine}"
         );
 
-        // A stale version is refused, and nothing moves.
         let stale = sandbox.prw(&[
             "state",
             "move",
@@ -598,7 +568,6 @@ mod ground_and_door {
         ]);
         assert_eq!(right.code, 0, "{}", right.err);
 
-        // The same event twice changes nothing.
         for _ in 0..2 {
             assert_eq!(
                 sandbox
@@ -626,11 +595,9 @@ mod ground_and_door {
         };
         assert_eq!(of("orders#170"), 1);
 
-        // A word no table knows parks its key with one line, never a panic.
         let odd = sandbox.prw(&["state", "move", "pr", "orders#171", "dance", "--by", "app"]);
         assert_eq!((odd.code, odd.err.lines().count()), (1, 1), "{}", odd.err);
 
-        // Two processes moving one key 100 times each give 200 moves, none lost.
         for event in ["found", "debate"] {
             assert_eq!(
                 sandbox
@@ -678,7 +645,6 @@ mod ground_and_door {
         let item = sandbox.prw(&["state", "list", "item", "--json"]).json();
         assert_eq!(item["states"][0]["version"], 202);
 
-        // The moves since a day, and the tables, as the public interface.
         let later = sandbox
             .prw(&["state", "moves", "--since", "2999-01-01", "--json"])
             .json();
@@ -728,7 +694,6 @@ mod ground_and_door {
             .unwrap()
             .ends_with("state-machine.log"));
 
-        // forget, and the daily step: a key's rows go N days after its end state.
         assert_eq!(
             sandbox.prw(&["state", "forget", "pr", "orders#171"]).code,
             0
@@ -778,7 +743,6 @@ mod ground_and_door {
         let after = sandbox.prw(&["state", "list", "item", "--json"]).json();
         assert_eq!(names(&after["states"], "key"), ["orders#167/f1"]);
 
-        // The logs: yesterday's actions.log goes to the archive, a day past the keep days is deleted.
         let archive = state.join("logs/archive");
         let logs = sandbox.prw_at("2026-12-01", &["logs", "rotate"]);
         assert_eq!(logs.code, 0, "{}", logs.err);
@@ -803,7 +767,6 @@ mod ground_and_door {
             "7 days is kept"
         );
 
-        // The fakes: gh answers from its world file and logs the call; claude plays a script; Jira answers; git.
         sandbox.world(r#"{"answers": [{"args": ["pr", "list"], "stdout": "[]\n"}]}"#);
         let gh = sandbox.gh(&["pr", "list", "--json", "number"]);
         assert_eq!((gh.code, gh.out.as_str()), (0, "[]\n"));
@@ -848,10 +811,6 @@ mod ground_and_door {
 }
 
 mod status_header {
-    //! The header's parts of /api/status (the switch, part 2): the watcher's chip and picker, the Auto review switch with its
-    //! limits and hours, Auto-rebase and Private review, each repo's Automatic review, the Errors and Sessions badges, the
-    //! look and What's new. Every press of the page is answered with the whole status, which the page puts in place of its
-    //! own. `prw` runs as a program with the testkit's fake tools.
     use crate::common;
 
     use common::server::Server;
@@ -864,7 +823,6 @@ mod status_header {
     "auto_review": {"max_lines": 400, "max_per_day": 5, "mine": {"on": false}}, "auto_rebase": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing", "auto_review": false}]}"#;
 
-    /// A time inside the working hours, so a Manual interval stays Manual whatever the hour the test runs at.
     const WORKING: [(&str, &str); 2] = [
         ("PRW_NOW", "2026-11-02T12:00:00Z"),
         ("PRW_ZONE_OFFSET_MINUTES", "0"),
@@ -1019,7 +977,6 @@ mod status_header {
     #[test]
     fn automatic_review_turned_on_for_a_repo_starts_a_check_at_once() {
         let w = World::new(&CONFIG.replace(r#""check_interval": 0"#, r#""check_interval": 3600"#));
-        // a tenth of the clock's time: the loop looks every half second, and the next check is 6 minutes away
         let server = Server::start(
             &w.s,
             &[
@@ -1083,8 +1040,6 @@ mod status_header {
         assert_eq!(status(&server)["autoRebase"]["running"], json!([]));
     }
 
-    /// The old server's numbers (`LOCK_SLOW`, `LOCK_STUCK`, `AGE_OLD`): a quiet review lock is slow after 5 minutes and
-    /// stuck after 10, a card's age turns amber after 3 hours.
     #[test]
     fn the_status_sends_the_old_server_s_limits() {
         let w = World::new(CONFIG);
@@ -1097,10 +1052,6 @@ mod status_header {
 }
 
 mod status_reviews {
-    //! The review queue's parts of /api/status (the switch, part 3): what the page reads of the background reviews
-    //! (`background`: whether they start by themselves, who runs, the workers), of a PR of someone else in the queue (`turn`
-    //! queued or reviewing, its place in its own queue, your order, Review now, a pause) and of a review that offers its
-    //! approval (`turn` ready, which draws Approve). `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1124,7 +1075,6 @@ mod status_reviews {
         said.json()
     }
 
-    /// The card of PR `number` of orders, as the page reads it.
     fn pr(state: &Value, number: u64) -> Value {
         state["repos"][0]["prs"]
             .as_array()
@@ -1149,7 +1099,6 @@ mod status_reviews {
         check(&w, T1);
         let server = serve(&w, T1);
 
-        // who runs, who waits, and the workers the page draws its steppers from
         let state = status(&server);
         reads(&state, "status");
         let background = &state["background"];
@@ -1168,10 +1117,8 @@ mod status_reviews {
         assert_eq!(running["background"]["phase"], "reviewing");
         assert_eq!(running["background"].get("paused"), None);
         assert_eq!(next["turn"], "queued", "{next}");
-        // the Stages map says the same as the bands
         assert_eq!(map_now(&server, "orders", 201)["state"], "Reviewing now");
         assert_eq!(map_now(&server, "orders", 202)["state"], "Queued");
-        // a full review carries none of a short pass's marks
         for kind in ["checks", "conflict"] {
             assert_eq!(running["background"].get(kind), None, "{running}");
             assert_eq!(next["queued"].get(kind), None, "{next}");
@@ -1181,7 +1128,6 @@ mod status_reviews {
         assert_eq!(after["queued"]["place"], 2);
         assert_eq!(next["queued"].get("placed"), None, "no order of yours yet");
 
-        // your order: placed, each one's index in it, the places follow
         press(
             &server,
             json!({"action": "queue-order", "order": ["orders#204", "orders#202"]}),
@@ -1212,7 +1158,6 @@ mod status_reviews {
         );
         assert_eq!(pr(&state, 204)["queued"].get("order"), None);
 
-        // Review now sends it ahead: asked
         press(
             &server,
             json!({"action": "review-now", "repo": "orders", "pr": 204}),
@@ -1226,7 +1171,6 @@ mod status_reviews {
         );
         assert_eq!(pr(&state, 204)["queued"]["place"], 1);
 
-        // a pause: still reviewing for the page, with the time it paused and that it goes on next
         press(
             &server,
             json!({"action": "review-pause", "repo": "orders", "pr": 201}),
@@ -1247,7 +1191,6 @@ mod status_reviews {
         );
         server.stop();
 
-        // outside the working hours the entry says so and has no place; Review now ignores the hours
         check(&w, T2);
         let server = serve(&w, T2);
         let state = status(&server);
@@ -1423,9 +1366,6 @@ mod status_reviews {
 }
 
 mod status_runs {
-    //! The run picker's parts (the switch, part 6): a pass keeps its steps and every row it did, `GET /api/runs` lists the
-    //! passes of a PR and gives one with `?at=`, a running card carries its steps (`background.progress`) and a finished
-    //! one shows What it did (`past.reviewed`). `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1447,14 +1387,12 @@ mod status_runs {
         said.json()
     }
 
-    /// A word of the review session at `now`, as its Claude runs it.
     fn say(w: &World, now: &str, words: &[&str]) {
         *w.now.borrow_mut() = now.into();
         let run = w.run(&[("PR_WATCH_BACKGROUND", session_name())], "", words);
         assert_eq!(run.code, 0, "{words:?}: {}", run.err);
     }
 
-    /// The hook of a tool call the session made at `now`.
     fn tool(w: &World, now: &str, name: &str, input: Value) {
         *w.now.borrow_mut() = now.into();
         let hook = json!({"tool_name": name, "tool_input": input}).to_string();
@@ -1512,7 +1450,6 @@ mod status_runs {
         let note = w.s.home().join("note.md");
         std::fs::write(&note, "Two things to fix.").unwrap();
 
-        // the pass at work: each step with the rows its session did in it
         say(
             &w,
             "2026-11-02T10:00:10Z",
@@ -1555,8 +1492,6 @@ mod status_runs {
             json!({"pattern": "unwrap", "description": "looking for a panic"}),
         );
 
-        // a running card carries its steps: the one it is at works, the ones behind it are done.
-        // One server for the whole test: a second start binds the kept port again, which another test may hold by then.
         let server = serve(&w, "2026-11-02T10:06:00Z");
         let progress = pr_201(&get(&server, "/api/status"))["background"]["progress"].clone();
         assert_eq!(
@@ -1590,7 +1525,6 @@ mod status_runs {
             "{progress}"
         );
 
-        // the end: the findings go up, the verdict is posted
         beat(&w, "2026-11-02T10:04:00Z", "5", "posting comments");
         tool(
             &w,
@@ -1638,7 +1572,6 @@ mod status_runs {
             ],
         );
 
-        // the list: one run, in the words the picker shows
         let list = get(&server, "/api/runs?repo=orders&pr=201");
         reads(&list, "runs");
         let at = "2026-11-02T10:05:30Z";
@@ -1647,7 +1580,6 @@ mod status_runs {
             json!([{"at": at, "head": "h201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])
         );
 
-        // the window's picker: the same run worded for it, and the one to show while none runs
         let did = get(&server, "/api/did?repo=orders&pr=201");
         let label = did["runs"][0]["label"].as_str().unwrap();
         assert!(label.ends_with(" \u{b7} h201 \u{b7} 2 findings"), "{did}");
@@ -1675,7 +1607,6 @@ mod status_runs {
             400
         );
 
-        // the run: six steps with their counts, and every row in the order it ran, a repeat merged
         let one = get(&server, &format!("/api/runs?repo=orders&pr=201&at={at}"));
         reads(&one, "run");
         let run = &one["run"];
@@ -1779,7 +1710,6 @@ mod status_runs {
             "a PR no pass ran on"
         );
 
-        // once its session closed, the card's What it did is the run
         let closed = server.api(
             "POST",
             "/api/action",
@@ -1868,7 +1798,6 @@ mod status_runs {
             json!({"file_path": "src/a.rs"}),
         );
 
-        // seven minutes after its newest row: the lock is slow (300 s; stuck from 600 s), with the progress under the old names
         let server = serve(&w, "2026-11-02T10:09:10Z");
         let pr = pr_201(&get(&server, "/api/status"));
         let (lock, progress) = (&pr["lock"], &pr["background"]["progress"]);
@@ -1892,9 +1821,6 @@ mod status_runs {
 }
 
 mod status_sessions {
-    //! The sessions' parts of what the page reads (the switch, part 4): the Sessions sheet as the page draws it (a row for
-    //! each session, live first, what it can do, the rogue ones and End it), and a card's `live` (the line of the session
-    //! working on it) and `past` (its review session once it has closed). `prw` runs as a program with the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -1959,7 +1885,6 @@ mod status_sessions {
     }
 
     fn end(w: &World, id: &str) {
-        // a program that ends with no done is started again once, then the session is over
         for round in 0..2 {
             w.s.prw(&["send", id, "quit"]);
             assert!(
@@ -1997,7 +1922,6 @@ mod status_sessions {
             start("review", "review", "122", &review_folder, &[])["id"],
             review_id()
         );
-        // the fix session says what it does: its words at its stop, its newest tool call
         let said = json!({"last_assistant_message": "Fixing the name"}).to_string();
         assert_eq!(w.event("fix", fix_id(), "stop", &said).code, 0);
         let tool = json!({"tool_name": "Bash", "tool_input": {"description": "Run the tests"}})
@@ -2005,7 +1929,6 @@ mod status_sessions {
         assert_eq!(w.event("fix", fix_id(), "tool", &tool).code, 0);
         let server = Server::start(&w.s, &[]);
 
-        // the sheet: a row for each session, the page's words for what it is and what its buttons do
         let sessions = sheet(&server);
         assert_eq!(
             (sessions["live"].as_u64(), sessions["rogue"].as_u64()),
@@ -2052,7 +1975,6 @@ mod status_sessions {
             "a running review is stopped from its row: {review}"
         );
 
-        // a card: the line of the fix session working on it, and no past while a session of its PR runs
         let state = get(&server, "/api/status");
         reads(&state, "status");
         let (mine, other) = (pr(&state, "myPrs", 121), pr(&state, "repos", 122));
@@ -2083,7 +2005,6 @@ mod status_sessions {
         );
         assert_eq!(other["past"], Value::Null, "its session still runs");
 
-        // a review session that closed: its row is ended and cannot be opened or stopped; its card says when it was
         end(&w, review_id());
         let closed = row(&sheet(&server), review_id()).expect("the ended row");
         assert_eq!(closed["state"], "ended");
@@ -2105,7 +2026,6 @@ mod status_sessions {
             "{other}"
         );
 
-        // a host no record owns is a red row; End it names it by the window's name and ends it; a session of PR Watch is not ended so
         let rogue = w.s.prw(&["host", "rogue1", "--", "claude"]);
         assert_eq!(rogue.code, 0, "{}", rogue.err);
         let sessions = sheet(&server);
@@ -2130,8 +2050,6 @@ mod status_sessions {
         assert!(wait(|| row(&sheet(&server), "rogue1").is_none()), "ended");
         server.stop();
     }
-
-    // ---- a conflict row names the session that solves it, and the base it conflicts with
 
     fn conflicting(w: &World, number: u32, branch: &str, base: &str, conflicts: bool) {
         let one = json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": base, "branch": branch,
@@ -2210,7 +2128,6 @@ mod status_sessions {
             Some(json!(id))
         );
 
-        // the session is over: the row keeps its old words and Solve comes back
         end(&w, &id);
         let card = pr(&get(&server, "/api/status"), "myPrs", 172);
         assert_eq!(card["solve"], Value::Null, "{card}");
@@ -2260,8 +2177,6 @@ mod status_sessions {
 }
 
 mod status_threads {
-    //! What the page reads of a review that took your approval (Approve again) and of the session lines of a PR of yours
-    //! (the switch, part 5). `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -2297,7 +2212,6 @@ mod status_threads {
         json!({"author": {"login": "me"}, "state": state, "commit": {"oid": "h301"}})
     }
 
-    /// GitHub's world: PR 301 of ann, with these reviews of yours on it, and what a pass posts.
     fn github(w: &World, reviews: Vec<Value>) {
         let prs = [(
             301,
@@ -2358,7 +2272,6 @@ mod status_threads {
         let before = pr(&status(&server), 301);
         assert_eq!(before["approvalDropped"], Value::Null, "{before}");
 
-        // a pass puts its lock over your approval and ends with no verdict: the approval is gone, the card says so
         review(&w, &["review", "start-pass", "orders", "301"]);
         review(
             &w,
@@ -2389,7 +2302,6 @@ mod status_threads {
         let card = pr(&state, 301);
         assert_eq!(card["approvalDropped"], "h301", "{card}");
 
-        // Approve again posts your approval once, at that head, and the card stops offering it
         assert_eq!(approvals(&w), 0);
         assert_eq!(approve(&server)["ok"], true);
         assert_eq!(approvals(&w), 1);
@@ -2397,7 +2309,6 @@ mod status_threads {
         assert_eq!(approvals(&w), 1);
         assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
 
-        // GitHub counts your approval again: nothing was dropped
         github(&w, [lock.to_vec(), vec![mine_at("APPROVED")]].concat());
         check(&w);
         assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
@@ -2418,7 +2329,6 @@ mod status_threads {
         );
         assert_eq!(approvals(&w), 0);
 
-        // the pass asks for changes: that request stands, so the approval is not offered again
         review(
             &w,
             &["review", "limit", "orders", "301", "checked nothing more"],
@@ -2459,7 +2369,6 @@ mod status_threads {
         session_id(Kind::Fix, "ORD-5", "orders", "167")
     }
 
-    /// GitHub's world: PR 167 of yours with a finding of yours and a comment of a teammate.
     fn mine_github(w: &World) {
         let thread = |id: &str, by: &str, body: &str| {
             json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
@@ -2536,7 +2445,6 @@ mod status_threads {
             ],
         );
 
-        // nobody is on the PR: its items wait for a session
         let server = serve(&w, T0);
         let waiting = card(&server);
         assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
@@ -2544,7 +2452,6 @@ mod status_threads {
         assert_eq!(waiting["thread"]["owners"]["c1"]["kind"], "waits");
         server.stop();
 
-        // a fix session holds the PR and is told its work at the next check: sent, with the time
         let folder = w.folder("fix");
         w.start(
             "fix",
@@ -2594,7 +2501,6 @@ mod status_threads {
             "{sent}"
         );
 
-        // it reads f1: on it since then; the comment it has not read stays sent
         at(&w, T3, &["ack", "orders", "167", "f1"]);
         let reading = card(&server);
         let on = &reading["thread"]["owners"]["f1"];
@@ -2609,7 +2515,6 @@ mod status_threads {
             "a teammate's comment goes by its own words"
         );
 
-        // 29 minutes with no answer: stuck, and the first one carries the move
         server.stop();
         let server = serve(&w, T30);
         let stuck = card(&server);
@@ -2628,7 +2533,6 @@ mod status_threads {
             "acked at T3, no beat since: the bug of orders#209, \"on it\" for 42 idle minutes"
         );
 
-        // the page names a comment by its label: sending c1 finds the comment, and an id of no work finds none
         let send = |ids: Value| {
             server
                 .api(
@@ -2655,7 +2559,6 @@ mod status_threads {
         );
         assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
 
-        // you stop telling it: the items wait, and Tell again goes back
         assert_eq!(
             tell(
                 &server,
@@ -2681,12 +2584,10 @@ mod status_threads {
         );
         assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
 
-        // Auto-fix off for the PR: nothing goes to a session by itself
         at(&w, T6, &["switch", "orders#167", "auto_fix", "off"]);
         assert_eq!(card(&server)["thread"]["tell"]["state"], "off");
         at(&w, T6, &["switch", "orders#167", "auto_fix", "on"]);
 
-        // the ticket's own session hears none of the PR's work: the fix session still holds it
         w.start(
             "plan",
             "plan",
@@ -2782,7 +2683,6 @@ mod status_threads {
         w.start("fix", "fix", &start);
         at(&w, T1, &["check", "--once"]);
         at(&w, T3, &["ack", "orders", "167", "f1"]);
-        // the session works at T4: the watch (a tick of the server) has kept its beat
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT INTO serve (name, value) VALUES (?1, '1793613840')",
@@ -2795,7 +2695,6 @@ mod status_threads {
         assert_eq!(owner["kind"], "on it", "it beat at T4: {owner}");
     }
 
-    /// GitHub's world: PR 167 of yours with no finding and no comment of a teammate.
     fn quiet_github(w: &World) {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", json!({})))];
         w.s.world(
@@ -2818,7 +2717,6 @@ mod status_threads {
         assert!(quiet["thread"]["tell"].is_null(), "{quiet}");
         server.stop();
 
-        // one open comment: the work waits for a session, Auto-fix is on and none is told
         mine_github(&w);
         at(&w, T1, &["check", "--once"]);
         let server = serve(&w, T1);
@@ -2827,7 +2725,6 @@ mod status_threads {
         server.stop();
     }
 
-    /// GitHub's world: PR 167 with one open comment of a teammate.
     fn one_comment(w: &World) {
         let say = |by: &str, body: &str, at: &str| {
             json!({"author": {"login": by, "name": by}, "body": body,
@@ -2854,7 +2751,6 @@ mod status_threads {
         at(&w, T0, &["check", "--once"]);
         at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         let server = serve(&w, T0);
-        // you closed it by hand: no work for a session
         let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "done"});
         assert_eq!(
             server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
@@ -2893,7 +2789,6 @@ mod status_threads {
         std::fs::remove_file(held).unwrap();
     }
 
-    /// The tell of PR 167's card at `now`.
     fn tell_at(w: &World, now: &str) -> Value {
         let server = serve(w, now);
         let tell = card(&server)["thread"]["tell"].clone();
@@ -2918,11 +2813,9 @@ mod status_threads {
     }
 }
 
-/// Serve keeps its app: it opens the app when no app stream is held for a minute (here half a second).
 mod app_kept {
     use super::*;
 
-    /// A fake app in the sandbox, and a serve started with `words` on it, a minute being `60 / scale` seconds.
     fn serve_on_app(s: &Sandbox, scale: &str, words: &[&str]) -> (Server, String) {
         let app = s.root().join("Apps/PR Watch.app");
         let release = app.join("Contents/Resources/pr-watch");
@@ -2997,8 +2890,6 @@ mod app_kept {
     }
 }
 
-/// The window's themes: the look `prw` keeps beside the page's theme (`mode`, `darkTheme`, `lightTheme`), read by
-/// `GET /api/ui` and changed by `POST /api/ui`.
 mod window_look {
     use super::*;
 
@@ -3041,7 +2932,6 @@ mod window_look {
     }
 }
 
-/// The window's changed keys: `GET /api/keys` and `POST /api/keys`, kept by `prw` in the page's small memory.
 mod window_keys {
     use super::*;
 
@@ -3104,8 +2994,6 @@ mod window_keys {
 }
 
 mod json_answers {
-    //! Every POST under /api/ that answers 2xx answers JSON: the page reads the answer as JSON, and one that is not counts
-    //! as done only as a safety net (`api.post` in `dashboard/ui/api.js`). `prw` runs as a program in the testkit's sandbox.
     use crate::common;
 
     use common::server::Server;
@@ -3186,7 +3074,6 @@ mod json_answers {
         "/api/waits/set",
     ];
 
-    /// Addresses with a real effect on any body, and why they stay out of the walk.
     const SKIPPED: &[(&str, &str)] = &[
         ("/api/quit", "stops the server"),
         ("/api/settings/github/sign-in", "starts a device sign-in"),
@@ -3210,7 +3097,6 @@ mod json_answers {
         let (mut gets, mut posts) = (Vec::new(), Vec::new());
         for entry in std::fs::read_dir(src).unwrap() {
             let path = entry.unwrap().path();
-            // the guard's list and the quit client name addresses without registering them
             if path.extension().is_none_or(|e| e != "rs")
                 || path.ends_with("guard.rs")
                 || path.ends_with("quit.rs")
@@ -3300,7 +3186,6 @@ mod json_answers {
         );
     }
 
-    /// Sends `{}` to each address: it checks the routes that answer 2xx to an empty request; one that refuses `{}` is not reached.
     #[test]
     fn every_post_that_answers_2xx_answers_json() {
         let s = Sandbox::new(PRW);
@@ -3320,7 +3205,6 @@ mod json_answers {
     }
 }
 
-/// The window's Welcome tab: `GET /api/welcome` lists what PR Watch lacks, one row each, as `prw`'s own checks find it.
 mod welcome_rows {
     use super::*;
 
@@ -3365,7 +3249,6 @@ mod welcome_rows {
         );
     }
 
-    /// The tab reads again every 10 s: it asks git, gh and the sign-in only, and starts no `docker`.
     #[test]
     fn the_welcome_asks_only_the_three_checks_it_uses() {
         let s = Sandbox::new(PRW);

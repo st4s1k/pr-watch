@@ -1,8 +1,3 @@
-//! Settings › Usage in prw, end to end: `prw` run as a program in the sandbox with the fake gh, the fake claude, and a
-//! fake usage address (`PRW_PLAN_ADDRESS`, the testkit's HTTP server). With the read off nothing asks the address; turning
-//! it on picks the first limits; the tab's numbers come from the address and the Claude Code logs here (a reply counts
-//! once); a pass over the week budget waits, its card says so, one notification a day says PR Watch waits, and a session
-//! of any kind is refused; a failed read is estimated for an hour, then says why and gives one Errors record.
 use crate::common;
 use crate::common::server::Server;
 use crate::common::session_id;
@@ -34,7 +29,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     let fake = FakeJira::start(&[(&format!("GET {PATH}"), PLAN)]);
     let address = format!("{}{PATH}", fake.url);
 
-    // a pass of PR Watch's, and Claude Code logs: its own (3700 units) and yours (7400)
     let folder = w.folder("orders-201");
     let started = w.start(
         "a",
@@ -55,7 +49,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     plant_log(&w, &claude, 740);
     plant_log(&w, "yours", 1480);
 
-    // the read is off: the tab says what PR Watch used, and nothing asks the address
     let server = usage_server(&w, T0, &address);
     let off = api(&server, "/api/usage");
     assert_eq!(off["read"], false);
@@ -72,7 +65,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     assert!(fake.seen().is_empty(), "the read is off");
 
-    // turning it on with no limit set picks the first ones
     let form = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
         "auto_review": {"on": true, "max_lines": 1000}, "usage": {"read": true}});
     let saved = server
@@ -94,7 +86,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     assert!(usage["window"].is_null(), "{usage}");
 
-    // the tab's numbers come from the address; a reply counts once; the reading is kept 5 minutes
     let tab = api(&server, "/api/usage");
     assert_eq!(tab["read"], true);
     assert_eq!(
@@ -114,7 +105,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "PR Watch: week 12 % of its 20 % · under the budget line, now at 13 %"
     );
     assert_eq!(tab["limits"]["week"], 20);
-    // the choices of the limits' lists are the answer's, so the window offers what a save takes
     assert_eq!(tab["limits"]["shares"], json!([5, 10, 20, 30, 50]));
     assert_eq!(tab["limits"]["stops"], json!([70, 80, 90]));
     assert_eq!(tab["failed"], Value::Null);
@@ -126,7 +116,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "the plan read names itself like Claude Code"
     );
 
-    // the week budget is full for one more pass: the review waits, its card says why, one notification a day
     let (args, log) = (w.log("b-args"), w.log("b"));
     let mut env = tag_env(&args, &log).to_vec();
     let (notify, zone) = (w.log("notified"), "0");
@@ -156,7 +145,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "{card}"
     );
     assert_eq!(held["until"], "2026-11-07T12:00:00Z");
-    // the page reads the same hold as usageWait, with the line a session of yours runs, and no place in the queue
     let page = api(&server, "/api/status");
     let waiting = page["repos"][0]["prs"]
         .as_array()
@@ -189,7 +177,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         .unwrap()
         .contains("PR Watch waits for its week budget until about Sat 12:00"));
 
-    // a session of any kind is refused the same way
     let refused = w.run(
         &env,
         "",
@@ -212,7 +199,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         refused.err
     );
 
-    // a chat's session is held by the same limit: it does not start and the refusal names the limit
     let chat = w.run(
         &env,
         "",
@@ -233,8 +219,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         chat.err
     );
 
-    // Open in my session: your own session on the held PR, in your folder of the repo, started with the line a pass
-    // would run; the limit does not hold it, and the PR's pass stays in line
     let yours = w.folder("orders-yours");
     let config = w.s.state().join("config.json");
     let mut kept: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
@@ -285,7 +269,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     server.stop();
 
-    // the read fails: estimated for an hour, then it says why, with one Errors record
     let broken = FakeJira::start(&[]);
     let down = format!("{}{PATH}", broken.url);
     let server = usage_server(&w, T_6, &down);
@@ -315,7 +298,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         server.stop();
     }
 
-    // a read that works again clears it
     let server = usage_server(&w, T_80, &address);
     let tab = api(&server, "/api/usage");
     assert_eq!(tab["failed"], Value::Null);
@@ -330,7 +312,6 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
 fn a_plan_read_that_never_answers_ends_at_its_limit_and_the_checks_go_on() {
     let w = World::new(CONFIG);
     world(&w);
-    // an address that takes the call and never answers
     let hang = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}{PATH}", hang.local_addr().unwrap());
     let form = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
@@ -365,9 +346,6 @@ fn a_plan_read_that_never_answers_ends_at_its_limit_and_the_checks_go_on() {
 }
 
 mod usage_plans {
-    //! Settings › Usage follows the plan, end to end: `prw serve` reading a fake usage address. A plan with no 5-hour limit
-    //! (its answer has no `five_hour`, or null) is no failed read and has no 5-hour line; the plan's name (Claude Code's
-    //! login names it) comes first; a plan with both limits shows both, and with no name shows none.
     use crate::common;
 
     use common::usageworld::{api, usage_server_of, PATH};
@@ -382,7 +360,6 @@ mod usage_plans {
     const WINDOW: &str =
         r#""five_hour": {"utilization": 52, "resets_at": "2026-11-04T14:00:00.000000+00:00"}"#;
 
-    /// The tab's head line for an answer made of `parts`, read as a plan of `plan_type`.
     fn head_of(parts: &[&str], plan_type: Option<&str>) -> String {
         let w = World::new(CONFIG);
         let answer = format!("{{{}}}", parts.join(", "));
@@ -396,22 +373,18 @@ mod usage_plans {
     #[test]
     fn the_tab_shows_only_the_limits_the_plan_has_with_its_name() {
         let week = "Your whole week: 37 % used · resets Sun 00:00";
-        // Ultra: the answer has no 5-hour figure
         assert_eq!(
             head_of(&[WEEK], Some("ultra")),
             format!("Ultra · {week} · read 12:00")
         );
-        // the 5-hour figure is null
         assert_eq!(
             head_of(&[r#""five_hour": null"#, WEEK], Some("max")),
             format!("Max · {week} · read 12:00")
         );
-        // both limits, and the name
         assert_eq!(
             head_of(&[WINDOW, WEEK], Some("pro")),
             format!("Pro · {week} · 5 h window 52 % · read 12:00")
         );
-        // both limits, no name: as before
         assert_eq!(
             head_of(&[WINDOW, WEEK], None),
             format!("{week} · 5 h window 52 % · read 12:00")

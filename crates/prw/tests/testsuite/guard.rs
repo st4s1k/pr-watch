@@ -1,6 +1,3 @@
-//! Sessions in prw, part 2 end to end: `prw guard <limits>` is the PreToolUse hook of a session (the tool call's JSON on
-//! stdin; exit 2 and one line on stderr refuse it), the kind's word table gives the first prompt's block and the
-//! permission rules, and a heavy build waits while the computer is loaded (`prw mac-waits`).
 use std::fs;
 use std::path::Path;
 use std::process::Stdio;
@@ -41,7 +38,6 @@ fn a_session_may_list_its_own_words_and_run_no_other_guard_call() {
     assert!(refused(&bash(&s, &review, &folder, "prw guard words fix")));
 }
 
-/// A plan session lists a commit's CI runs to see whether they passed; nothing that changes a run.
 #[test]
 fn a_plan_session_may_list_a_commits_ci_runs_and_not_rerun_one() {
     let (s, folder) = world();
@@ -56,7 +52,6 @@ fn a_plan_session_may_list_a_commits_ci_runs_and_not_rerun_one() {
     assert!(refused(&bash(&s, &plan, &folder, "gh run rerun 12")));
 }
 
-/// A plan session reads the diff of its ticket's PR; `--web` opens a page, so it stays refused.
 #[test]
 fn a_plan_session_may_read_a_prs_diff_and_not_open_its_page() {
     let (s, folder) = world();
@@ -71,7 +66,6 @@ fn a_plan_session_may_read_a_prs_diff_and_not_open_its_page() {
     assert!(refused(&bash(&s, &plan, &folder, "gh pr diff 221 --web")));
 }
 
-/// A plan session names its remotes (`-v`, `get-url`); adding or changing one stays refused.
 #[test]
 fn a_plan_session_may_read_its_remotes_and_not_change_them() {
     let (s, folder) = world();
@@ -104,7 +98,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     let fix = limits("fix", &folder, &[]);
     let review = limits("review", &folder, &[]);
 
-    // git: PR Watch pushes, a session reads
     let push = bash(&s, &fix, &folder, "git push origin HEAD");
     assert!(refused(&push), "{}", push.err);
     assert!(push.err.contains("prw fixes-staged"), "{}", push.err);
@@ -115,7 +108,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     assert!(refused(&bash(&s, &fix, &folder, "git -C /etc status")));
     assert!(refused(&bash(&s, &fix, &folder, "git diff --output=x")));
 
-    // prw: only the words of the kind's table
     assert_eq!(bash(&s, &fix, &folder, "prw fixes-staged").code, 0);
     assert!(refused(&bash(&s, &review, &folder, "prw fixes-staged")));
     assert!(refused(&bash(&s, &fix, &folder, "prw serve")));
@@ -133,7 +125,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         "prw read nothing orders 12"
     )));
 
-    // one plain command per call
     for command in [
         "cat a | grep b",
         "ls && ls",
@@ -145,10 +136,8 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         assert!(refused(&bash(&s, &fix, &folder, command)), "{command}");
     }
 
-    // gh: reads only
     assert_eq!(bash(&s, &fix, &folder, "gh pr view 12").code, 0);
     assert!(refused(&bash(&s, &fix, &folder, "gh pr merge 12")));
-    // no kind edits a PR: PR Watch does, on `prw pr-edit`
     for kind in [
         "review", "fix", "conflict", "check", "plan", "build", "watch",
     ] {
@@ -168,7 +157,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         "gh api -X POST repos/o/r/merges"
     )));
 
-    // files: only inside the folders
     let inside = format!("{folder}/a.txt");
     let read = |path: &str| {
         hook(
@@ -193,7 +181,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     assert!(refused(&write("/etc/hosts")));
     assert!(refused(&bash(&s, &fix, &folder, "cat /etc/hosts")));
 
-    // a merge or a Jira write through a tool
     let merge = hook(
         &s,
         &fix,
@@ -201,7 +188,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     );
     assert!(refused(&merge));
 
-    // a call it cannot read is refused
     assert!(refused(&s.prw_with(&[], "not json", &["guard", &fix])));
     assert!(refused(&s.prw_with(
         &[],
@@ -287,7 +273,6 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     assert!(refused(&jira));
 }
 
-/// `prw <word> --help` writes nothing: prw answers it before any action, so the guard asks for no Jira key.
 #[test]
 fn a_session_may_ask_any_of_its_words_for_help() {
     let (s, folder) = world();
@@ -296,7 +281,6 @@ fn a_session_may_ask_any_of_its_words_for_help() {
         "prw jira qa --help",
         "prw jira comment --help",
         "prw jira transition --help",
-        // bare: prw prints its usage and writes nothing
         "prw jira comment",
         "prw jira qa",
     ] {
@@ -309,7 +293,6 @@ fn a_session_may_ask_any_of_its_words_for_help() {
         "prw jira qa qa.md",
         "prw jira qa PRJ-9 qa.md",
         "prw jira row PRJ-9 orders#1 row.md",
-        // after `--` it is a path, not the flag: prw would post
         "prw jira comment PRJ-9 note.md -- --help",
         "prw nonsense --help",
     ] {
@@ -353,7 +336,6 @@ fn a_jira_refusal_names_each_key_once_the_ticket_first() {
     );
 }
 
-/// A form the guard allows after `prw read` that prw does not answer is a refusal nobody can see until a pass hits it.
 #[test]
 fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {
     let (s, _) = world();
@@ -383,8 +365,6 @@ fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {
     }
 }
 
-/// Claude Code names a skill of the session-only plugin `prw:<name>`; a bare `Skill(prw-pr-fix)` rule does not match it,
-/// and a session in don't-ask mode is refused (2026-11-08). A skill of the user's own keeps its name.
 #[test]
 fn a_session_only_skill_is_allowed_by_its_plugin_name() {
     let (s, _) = world();
@@ -409,8 +389,6 @@ fn a_session_only_skill_is_allowed_by_its_plugin_name() {
     }
 }
 
-/// A shipped skill is `prw-<name>`; the plain name is your own small skill that loads it, so a session may call both.
-/// The session-only ones have no small skill: only their plugin name is allowed.
 #[test]
 fn a_shipped_skill_is_allowed_by_its_prw_name_and_by_your_small_skill_of_the_plain_name() {
     let (s, _) = world();
@@ -511,7 +489,6 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
     let fix = limits("fix", &folder, &[]);
     let call = json!({"tool_name": "Bash", "tool_input": {"command": "cargo test"}, "cwd": folder});
 
-    // not loaded: no wait, no mark
     let quick = s.prw_with(&[("PRW_LOAD", "0.1")], &call.to_string(), &["guard", &fix]);
     assert_eq!(quick.code, 0);
     assert!(s.prw(&["mac-waits", "--json"]).json()["waits"]
@@ -519,7 +496,6 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
         .unwrap()
         .is_empty());
 
-    // loaded: it waits, leaves a mark, and goes on at the limit
     let mut command = s.command(Path::new(PRW));
     command
         .args(["guard", &fix])
@@ -552,7 +528,6 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
         .unwrap()
         .is_empty());
 
-    // a command that is no build does not wait: it ends by itself, well inside a cap (the load is 9999, the limit 600 s)
     let mut ls = s.command(Path::new(PRW));
     ls.args(["guard", &fix])
         .env("PRW_LOAD", "9999")
@@ -590,7 +565,6 @@ fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
     let limits =
         |kind: &str| json!({"kind": kind, "folders": [folder], "tickets_dir": "~/t"}).to_string();
     let write = |kind: &str, path: &Path| {
-        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may write in
         let call = json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder});
         s.prw_with(
             &[("TMPDIR", "/var/empty")],
@@ -614,7 +588,6 @@ fn a_review_may_edit_its_own_skill_and_no_other_skill_or_kind() {
     fs::create_dir_all(skills.join("prw-pr-fix")).expect("another skill");
     let write = |kind: &str, path: &Path| {
         let limits = json!({"kind": kind, "folders": [folder]}).to_string();
-        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may write in
         let call = json!({"tool_name": "Edit", "tool_input": {"file_path": path}, "cwd": folder});
         s.prw_with(
             &[("TMPDIR", "/var/empty")],
@@ -646,7 +619,6 @@ fn a_review_reads_the_teams_team_file_and_nothing_else_of_that_skill() {
         let limits = json!({"kind": kind, "folders": [folder]}).to_string();
         let call =
             json!({"tool_name": tool, "tool_input": {"file_path": team.join(file)}, "cwd": folder});
-        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
         s.prw_with(
             &[("TMPDIR", "/var/empty")],
             &call.to_string(),
@@ -671,7 +643,6 @@ fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
     for kind in KINDS {
         let limits = limits(kind, &folder, &[]);
         let run = |tool: &str, path: &Path| {
-            // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
             let call = json!({"tool_name": tool, "tool_input": {"file_path": path},
                 "cwd": folder, "session_id": "s1"});
             s.prw_with(
@@ -718,8 +689,6 @@ fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
     }
 }
 
-/// A review saves a CI job's log with `prw read job`, into its own scratchpad only; a redirect stays refused and the
-/// refusal names the word.
 #[test]
 fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
     let (s, folder) = world();
@@ -811,7 +780,6 @@ fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
     fs::create_dir_all(s.home().join("t/X")).expect("a ticket folder");
     fs::create_dir_all(s.home().join("t-beside")).expect("a folder beside it");
     let limits = json!({"kind": "review", "folders": [folder], "tickets_dir": "~/t"}).to_string();
-    // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
         s.prw_with(
@@ -926,7 +894,6 @@ fn a_build_session_makes_a_script_executable_in_its_folder_and_nothing_else() {
     )));
 }
 
-/// A refused `mv` tells a kind that may run `git mv` to use it; a kind with no git writes is told of none.
 #[test]
 fn a_refused_mv_is_told_to_use_git_mv_by_the_kind_that_may() {
     let (s, folder) = world();
@@ -992,7 +959,6 @@ fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
     }
 }
 
-/// A session sees how long a process it started has run: `ps` with -o, -O and -p only; no environment dump.
 #[test]
 fn a_session_may_look_at_one_process_with_ps_o_and_p_only() {
     let (s, folder) = world();
@@ -1082,7 +1048,6 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
     }
 }
 
-/// The names on a kind's skills list, as its session calls them, without the plugin's prefix.
 fn listed_skills(s: &Sandbox, kind: &str) -> Vec<String> {
     words(s, kind)["skills"]
         .as_array()
@@ -1099,7 +1064,6 @@ fn a_review_session_reads_the_code_style_rules_skill_its_own_skill_sends_it_to()
     let skills = s.home().join(".claude/skills");
     fs::create_dir_all(skills.join("code-style-rules/tests")).expect("the skill");
     fs::create_dir_all(skills.join("prw-pr-conflict")).expect("a skill not on the review's list");
-    // the launch opens the folder of each skill the kind lists
     let read: Vec<String> = listed_skills(&s, "review")
         .iter()
         .map(|skill| format!("~/.claude/skills/{skill}"))
@@ -1126,7 +1090,6 @@ fn a_review_session_reads_the_code_style_rules_skill_its_own_skill_sends_it_to()
     assert!(refused(&run("Read", "prw-pr-conflict/SKILL.md")));
 }
 
-/// The markdown files of a shipped skill, its step files too.
 fn skill_texts(dir: &Path, into: &mut Vec<String>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
@@ -1138,8 +1101,6 @@ fn skill_texts(dir: &Path, into: &mut Vec<String>) {
     }
 }
 
-/// A skill a kind's own skill names for a step that kind never reaches: a plan session shares prw-pr-implement with
-/// the build session and stops before its Test step.
 const NEVER_REACHED: [(&str, &str); 2] =
     [("plan", "prw-verify-changes"), ("plan", "verify-changes")];
 
@@ -1153,7 +1114,6 @@ fn every_skill_a_shipped_skill_says_to_read_first_is_on_its_kinds_list() {
         .collect();
     let known: Vec<&String> = lists.iter().flat_map(|(_, list)| list).collect();
     for (kind, list) in &lists {
-        // a kind's own skill is the first on its list; the shared ones also speak to other kinds
         let mut texts = Vec::new();
         skill_texts(&shipped.join(&list[0]), &mut texts);
         for line in texts.iter().flat_map(|text| text.lines()) {
@@ -1204,7 +1164,6 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
     }
     assert_eq!(refusal_records(&s), 0, "an old word leaves no record");
 
-    // a word that was never the kind's is refused as before, with the list and a record
     let other = bash(&s, &review, &folder, "prw comment orders 195 t1 fixed");
     assert!(refused(&other), "{}", other.err);
     assert!(
@@ -1222,7 +1181,6 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
     assert_eq!(refusal_records(&s), 2);
 }
 
-/// The Errors record whose message names `step`.
 fn refusal_record(s: &Sandbox, step: &str) -> Value {
     let listed = s.prw(&["errors", "--json"]).json();
     let records = listed["errors"].as_array().expect("the records").clone();
@@ -1234,7 +1192,6 @@ fn refusal_record(s: &Sandbox, step: &str) -> Value {
     found.unwrap_or_else(|| panic!("no record of {step}"))
 }
 
-/// The record of a refused step with nothing to add to a list: info, and its hint says so.
 fn nothing_to_add(s: &Sandbox, step: &str) -> String {
     let record = refusal_record(s, step);
     assert_eq!(record["severity"], "info", "{record}");
@@ -1244,7 +1201,6 @@ fn nothing_to_add(s: &Sandbox, step: &str) -> String {
     hint
 }
 
-/// A step kept off on purpose is no gap in the list: info, nothing to add. A step the list lacks stays a warning.
 #[test]
 fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
     let (s, folder) = world();
@@ -1265,8 +1221,6 @@ fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_wa
     assert!(hint.contains("lacks it"), "{hint}");
 }
 
-/// A prw word typed with a form it does not take is the session's wrong word: info, nothing to add. The refusal names
-/// the forms it takes.
 #[test]
 fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     let (s, folder) = world();
@@ -1280,9 +1234,7 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     assert_eq!(refusal_records(&s), 1);
 }
 
-/// A live review session on `orders#12`; the hook runs a Bash `command` as that session and answers its stderr.
 fn review_says(s: &Sandbox, folder: &str, command: &str) -> Run {
-    // the first command makes the database
     let run = s.prw(&["state", "list", "pr", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
     let id = session_id(Kind::Review, "", "orders", "12");
@@ -1301,7 +1253,6 @@ fn review_says(s: &Sandbox, folder: &str, command: &str) -> Run {
     )
 }
 
-/// `ls`, `show`, `grep`, `diff` and `permalink` live under `prw read refs`: the refusal names that call.
 #[test]
 fn a_refs_form_typed_without_refs_names_prw_read_refs() {
     let (s, folder) = world();
@@ -1323,7 +1274,6 @@ fn a_refs_form_typed_without_refs_names_prw_read_refs() {
     nothing_to_add(&s, "prw read ls");
 }
 
-/// The session's own repo is not a reference repo: the refusal sends it to its checkout.
 #[test]
 fn a_refs_form_on_the_sessions_own_repo_names_its_checkout() {
     let (s, folder) = world();
@@ -1346,7 +1296,6 @@ fn a_refs_form_on_the_sessions_own_repo_names_its_checkout() {
     }
 }
 
-/// A pattern that is the repo's name, or a valued option, is not the repo: grep reads its words as `refs grep` does.
 #[test]
 fn a_grep_pattern_that_looks_like_the_own_repo_is_not_its_repo() {
     let (s, folder) = world();
@@ -1367,7 +1316,6 @@ fn a_grep_pattern_that_looks_like_the_own_repo_is_not_its_repo() {
     }
 }
 
-/// The row keys the repo by its config name; the session may type the full name or `owner/name` as well.
 #[test]
 fn a_refs_form_on_the_own_repo_by_its_full_name_names_its_checkout() {
     let (s, folder) = world();
@@ -1388,7 +1336,6 @@ fn a_refs_form_on_the_own_repo_by_its_full_name_names_its_checkout() {
     }
 }
 
-/// PR Watch edits a PR, so `gh pr edit` is kept off for every kind: its record asks for nothing.
 #[test]
 fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
     let (s, folder) = world();
@@ -1402,7 +1349,6 @@ fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
     assert_eq!(refusal_records(&s), 1);
 }
 
-/// The step is on the list and only its quotes were refused: info. In single quotes it runs and leaves no record.
 #[test]
 fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     let (s, folder) = world();
@@ -1420,13 +1366,11 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     assert!(hint.contains("use single quotes"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
 
-    // no list allows a pipe: the session's own shell form, so nothing to add
     let pipe = bash(&s, &fix, &folder, "cat build.log | wc -l");
     assert!(refused(&pipe), "{}", pipe.err);
     nothing_to_add(&s, "cat build.log");
 }
 
-/// A pipe or an open quote is the session's own shell slip: info. A step no list has is still a warning.
 #[test]
 fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() {
     let (s, folder) = world();
@@ -1461,8 +1405,6 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
         .contains("lacks it"));
 }
 
-/// PR Watch fetches origin, so `git fetch` is kept off for every kind: the session hears what to read, and its
-/// record asks for nothing.
 #[test]
 fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
     let (s, folder) = world();
@@ -1498,7 +1440,6 @@ fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
     assert_eq!(refusal_records(&s), 3, "one record per kind");
 }
 
-/// A fix session puts a file back as HEAD has it, in its own folder; any other checkout stays refused.
 #[test]
 fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else() {
     let (s, folder) = world();
@@ -1535,7 +1476,6 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
     )));
 }
 
-/// A refused `cp` is kept off on purpose: info, with the line that names the Read and Write tools.
 #[test]
 fn a_refused_cp_is_info_and_names_the_scratchpad() {
     let (s, folder) = world();
@@ -1560,7 +1500,6 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, "x").unwrap();
     }
-    // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may read
     let run = |kind: &str, tool: &str, input: Value| {
         let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
         s.prw_with(
@@ -1582,7 +1521,6 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     ] {
         assert!(cache.err.contains(want), "{}", cache.err);
     }
-    // a search starts at the cache's root
     let root = run(
         "review",
         "Bash",
@@ -1590,7 +1528,6 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     );
     assert!(refused(&root), "{}", root.err);
     assert!(root.err.contains("prw libfile"), "{}", root.err);
-    // a guessed version that is not there still names the word
     let guess = run(
         "review",
         "Bash",
@@ -1627,10 +1564,6 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
 }
 
 mod guard_gh_api {
-    //! `gh api` for a session is a read. A GET is a read whichever way it is written (`-X GET`, `-XGET`, `--method GET`,
-    //! `--method=GET`), with or without `-f` and `-F` fields, because with GET they are query parameters; a search path
-    //! with `-f` fields is a read. Every other method, `--input`, a `-f` field on any other path and a mutation stay
-    //! refused.
     use crate::common::guardworld::{bash, limits, refused, world, KINDS};
 
     #[test]
@@ -1680,10 +1613,6 @@ mod guard_gh_api {
 }
 
 mod guard_own_output {
-    //! A session reads, with the programs it may run (cat, head, tail, grep, rg), the output Claude Code saved for it:
-    //! a big tool result in `~/.claude/projects/<project>/<session>/tool-results/` and a background Bash command's output in
-    //! `claude-<uid>/<project>/<session>/tasks/` under the temp folder, in every kind of session. Another session's folders
-    //! stay refused, and nothing there is written.
     use std::fs;
 
     use serde_json::json;
@@ -1706,7 +1635,6 @@ mod guard_own_output {
             let run = |command: &str| {
                 let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
                 "cwd": folder, "session_id": "s1"});
-                // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
                 s.prw_with(
                     &[("TMPDIR", "/var/empty")],
                     &call.to_string(),
@@ -1760,9 +1688,6 @@ mod guard_own_output {
 }
 
 mod leftovers_guard {
-    //! Two guard rules the old app had (dev/specs/rust-parity.md, the `guard` and `handgrants` rows): a session writes in the
-    //! memory folder Claude Code gives it, and a handed change that names `git rebase --onto` or `git cherry-pick` lends it
-    //! to the PR's sessions in the PR's worktree. `prw` runs as a program with the fake gh.
     use std::fs;
 
     use serde_json::json;
@@ -1772,7 +1697,6 @@ mod leftovers_guard {
     use crate::common::guardworld::{bash, limits, refused, world};
     use crate::common::World;
 
-    /// GitHub's world: PR 167 of yours with a finding of yours open.
     fn github(w: &World) {
         let fields = json!({"headRefOid": "abc1234def5678", "reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it")]}});
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
@@ -1802,7 +1726,6 @@ mod leftovers_guard {
             })
             .collect();
         let projects = s.home().join(".claude/projects");
-        // the sandbox lives in the temp folder, which a session may write in: give the hook another one
         let apart = tempfile_free(&s);
         let write = |path: String| {
             let call = json!({"tool_name": "Write", "tool_input": {"file_path": path, "content": "x"}, "cwd": folder});
@@ -1892,7 +1815,6 @@ mod leftovers_guard {
         );
     }
 
-    /// A folder of its own, outside the sandbox, for the hook's temp folder.
     fn tempfile_free(s: &testkit::Sandbox) -> String {
         let apart = s.root().join("apart");
         fs::create_dir_all(&apart).unwrap();

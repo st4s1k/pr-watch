@@ -1,6 +1,4 @@
 mod app_root {
-    //! `prw` builds its root type, `App`, on every call. Here it does so over a state folder with nothing in it, and the
-    //! check of the empty database does nothing. `prw` runs as a program in the testkit's sandbox.
     use crate::common;
 
     use common::PRW;
@@ -30,20 +28,15 @@ mod app_root {
 }
 
 mod code_layout {
-    //! The layout counts of the shape ratchet (DECISIONS "The code is types with methods", its Then of 2026-11-13): per
-    //! crate, the source files that declare no type, and the impl blocks that sit outside the file of their type.
-    //! The counts only go down.
     use super::code_shape::{board_sources, code, sources};
     use std::collections::BTreeMap;
 
-    /// Files that list modules only, so they hold no type by their job.
     const LISTS: [&str; 3] = ["lib.rs", "main.rs", "mod.rs"];
 
     fn is_ident(byte: u8) -> bool {
         byte.is_ascii_alphanumeric() || byte == b'_'
     }
 
-    /// The identifier that starts at `i`.
     fn ident_at(b: &[u8], i: usize) -> &str {
         let end = (i..b.len()).find(|k| !is_ident(b[*k])).unwrap_or(b.len());
         std::str::from_utf8(&b[i..end]).unwrap_or("")
@@ -63,7 +56,6 @@ mod code_layout {
         i
     }
 
-    /// The type an impl header names: `impl<T> Trait for Type<T> where ...` gives `Type`.
     fn impl_target(header: &str) -> &str {
         let mut rest = header
             .trim_start()
@@ -93,19 +85,14 @@ mod code_layout {
         path.rsplit("::").next().unwrap_or("")
     }
 
-    /// What one file declares: the types it defines and the impl blocks it holds (target, line).
     #[derive(Default)]
     pub(crate) struct Declared {
         pub types: Vec<String>,
         pub impls: Vec<(String, usize)>,
-        /// The file holds nothing but `use`, `mod` and attributes.
         pub thin: bool,
-        /// The file holds a test module in its own text, not a `mod tests;` line.
         pub inline_tests: bool,
     }
 
-    /// Whether the raw text has a test module in its own text: a `#[cfg(...test...)]` attribute, then a `mod name {` at
-    /// column 0 (`pub` allowed). A `mod tests;` line, and a module that is no test, do not count.
     fn has_inline_tests(text: &str) -> bool {
         let mut after_test_cfg = false;
         for line in text.lines() {
@@ -127,7 +114,6 @@ mod code_layout {
         false
     }
 
-    /// The types and impl blocks at module level of one file's text.
     pub(crate) fn declared(text: &str) -> Declared {
         let code = &code(text);
         let b = code.as_bytes();
@@ -173,7 +159,6 @@ mod code_layout {
         found
     }
 
-    /// Whether the blanked code is only `use` and `mod` items and attributes: a `lib.rs` of that is its module list.
     fn is_thin(code: &str) -> bool {
         let b = code.as_bytes();
         let (mut bare, mut i) = (Vec::new(), 0);
@@ -210,7 +195,6 @@ mod code_layout {
         })
     }
 
-    /// An `impl` item at `i`: the word, not a `-> impl Trait` or `x: impl Trait`, so an item start comes before it.
     fn starts_impl(b: &[u8], i: usize) -> bool {
         let word = starts_word(b, i, "impl")
             || (b[i..].starts_with(b"impl<") && (i == 0 || !is_ident(b[i - 1])));
@@ -218,7 +202,6 @@ mod code_layout {
         word && matches!(before, None | Some(b'}' | b';' | b']'))
     }
 
-    /// The layout counts of one crate: each place is `file:line name`.
     #[derive(Default)]
     pub(crate) struct Layout {
         pub files_without_type: Vec<String>,
@@ -227,7 +210,6 @@ mod code_layout {
         pub inline_tests: Vec<String>,
     }
 
-    /// The layout counts per crate.
     pub(crate) fn layouts() -> BTreeMap<String, Layout> {
         let mut by_crate: BTreeMap<String, Vec<(String, Declared)>> = BTreeMap::new();
         for (key, path, text) in sources().into_iter().chain(board_sources()) {
@@ -375,11 +357,6 @@ mod code_layout {
 }
 
 mod code_shape {
-    //! The code's shape holds a ratchet (DECISIONS "The code is types with methods", "The architecture check is never raised"):
-    //! per crate, the loose functions that take the state folder, a connection, a `Ctx`, a repo or a card first; the
-    //! collection aliases; the functions that take a tuple; and the layout (`code.rs` block `code_layout`): the files that hold no type and
-    //! the impl blocks outside the file of their type; and the functions that return `Result<_, String>` (DECISIONS
-    //! "Errors are typed inside a crate and carried with context at the edge"). The counts only go down.
     use serde_json::Value;
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
@@ -405,7 +382,6 @@ mod code_shape {
             .collect()
     }
 
-    /// The crate key (its folder name) and the file's path for a tracked source file, none for the rest.
     fn crate_of(path: &str) -> Option<String> {
         let parts: Vec<&str> = path.split('/').collect();
         let (name, rest) = match parts.as_slice() {
@@ -417,14 +393,12 @@ mod code_shape {
         (in_src && !is_test_path(rest)).then(|| name.to_string())
     }
 
-    /// Whether a path's parts name test code: a `tests` folder or a `tests.rs` file.
     fn is_test_path(parts: &[&str]) -> bool {
         parts
             .iter()
             .any(|part| *part == "tests" || *part == "tests.rs")
     }
 
-    /// Crate key, file path and text of each tracked source file under `crates/*/src` and `crates/features/*/src`.
     pub(crate) fn sources() -> Vec<(String, String, String)> {
         tracked()
             .into_iter()
@@ -436,9 +410,6 @@ mod code_shape {
             .collect()
     }
 
-    /// Every raw read of Jira's parent in the sources (outside `claimed.rs`, the one story rule), by file: each is a
-    /// reason of its own (a row's parent, a creation's parent), never the story: the story is `claimed::story_in`, as a
-    /// Task under an epic has no story. The counts only go down; a new read is a failing test.
     const PARENT_READS: [(&str, usize); 16] = [
         ("crates/features/jira/src/create.rs", 2),
         ("crates/features/newticket/src/plan.rs", 1),
@@ -480,8 +451,6 @@ mod code_shape {
         }
     }
 
-    /// The devboard's `src` files under the key `board-window`: the layout counts read them, the other shape counts do not
-    /// (its string errors stay in `dev/board-window/tests/string_errors.json`, one owner).
     pub(crate) fn board_sources() -> Vec<(String, String, String)> {
         tracked()
             .into_iter()
@@ -507,7 +476,6 @@ mod code_shape {
         byte.is_ascii_alphanumeric() || byte == b'_'
     }
 
-    /// The end of the string, comment or char that starts at `i`, or none when `i` starts none of them.
     pub(crate) fn literal_end(c: &[u8], i: usize) -> Option<usize> {
         let n = c.len();
         let find = |from: usize, stop: &dyn Fn(usize) -> bool| (from..n).find(|k| stop(*k));
@@ -544,7 +512,6 @@ mod code_shape {
         }
     }
 
-    /// The index after the `}` that closes the first `{` from `from`, or after a `;` that comes first.
     fn item_end(c: &[u8], from: usize) -> usize {
         let mut depth = 0;
         for (k, byte) in c.iter().enumerate().skip(from) {
@@ -563,7 +530,6 @@ mod code_shape {
         c.len()
     }
 
-    /// The text with comments, strings and chars blanked to spaces, and each `#[cfg(test)]` item gone; lines are kept.
     pub(crate) fn code(text: &str) -> String {
         let mut bytes = text.as_bytes().to_vec();
         let source = bytes.clone();
@@ -616,7 +582,6 @@ mod code_shape {
         }
     }
 
-    /// What the shape scan found: each place is `file:line name`.
     #[derive(Default)]
     pub(crate) struct Counts {
         pub context_first: Vec<String>,
@@ -649,7 +614,6 @@ mod code_shape {
         std::str::from_utf8(&b[i..end]).unwrap_or("")
     }
 
-    /// The text of the parens that open at `open`, and the index after the closing one.
     fn parens(b: &[u8], open: usize) -> (&str, usize) {
         let mut depth = 0;
         for k in open..b.len() {
@@ -667,7 +631,6 @@ mod code_shape {
         ("", b.len())
     }
 
-    /// Split at the commas that sit outside every bracket and `<>`.
     fn top_level_split(text: &str, sep: u8) -> Vec<&str> {
         let b = text.as_bytes();
         let (mut depth, mut from, mut parts) = (0i32, 0, Vec::new());
@@ -691,7 +654,6 @@ mod code_shape {
         parts
     }
 
-    /// The type or pattern without its `&`, lifetime and `mut`.
     fn bare(text: &str) -> (bool, &str) {
         let mut rest = text.trim();
         let by_ref = rest.starts_with('&');
@@ -722,7 +684,6 @@ mod code_shape {
         }
     }
 
-    /// Whether a return type is `Result<_, String>`: two arguments, the second a plain `String`.
     fn is_string_error(ret: &str) -> bool {
         let Some((head, args)) = ret.trim().trim_start_matches("->").split_once('<') else {
             return false;
@@ -747,7 +708,6 @@ mod code_shape {
             .any(|w| w == word)
     }
 
-    /// A `fn` at `at`: its name, params and the text of its return type, or none when it is a pointer type.
     fn signature(code: &str, at: usize) -> Option<(&str, Vec<&str>, &str)> {
         let b = code.as_bytes();
         let start = skip_space(b, at + 2);
@@ -789,7 +749,6 @@ mod code_shape {
             .collect()
     }
 
-    /// The counts of one file's blanked code.
     pub(crate) fn shape(file: &str, code: &str) -> Counts {
         let b = code.as_bytes();
         let (mut found, mut stack, mut head, mut line) = (Counts::default(), Vec::new(), 0, 1);
@@ -856,13 +815,11 @@ mod code_shape {
         found
     }
 
-    /// What the maintainer must read when a count is off.
     pub(crate) const NOBODY: &str = "Write the type, not the function: a method on the type that owns the state folder, \
 connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). An error is the crate's `Error` enum \
 made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
 \"The architecture check is never raised\").";
 
-    /// A failure line for one count: above its baseline names the first three places, below says to lower it.
     pub(crate) fn off_line(
         name: &str,
         what: &str,
@@ -1212,27 +1169,19 @@ const C: char = '/';
 }
 
 mod crates_layout {
-    //! The usual Rust layout (the maintainer, 2026-11-06 12:46): `Cargo.toml` and `Cargo.lock` at the repo's root, the
-    //! parts under `crates/`. No file outside `crates/` names the old `rust/` folder as a path, and `cargo metadata` at
-    //! the root lists the five parts.
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    /// What was under `rust/`: a path that starts with one of these after `rust/` is the old layout.
     const OLD_PARTS: &[&str] = &[
         "prw", "features", "core", "host", "testkit", "Cargo", "target", ".config",
     ];
 
-    /// Files that keep the old name on purpose: the released notes (CHANGELOG.md and the files of changelog/) are history, and
-    /// the sweep deletes the build files an old worktree still holds under it.
     const HISTORY: &[&str] = &[
         "CHANGELOG.md",
         "changelog/",
         "dev/board-window/src/cmds/targetsweep/mod.rs",
     ];
 
-    /// Names kept on purpose, as "<file>: <old path>": the target sweep deletes the `rust/target` that worktrees older
-    /// than the move still hold.
     const LEFTOVERS: &[&str] = &["dev/board-window/src/cmds/targetsweep/mod.rs: rust/target"];
 
     fn root() -> PathBuf {
@@ -1255,7 +1204,6 @@ mod crates_layout {
             .collect()
     }
 
-    /// The old paths in a text: `rust/<part>` that is not the tail of a longer path (`rust-fix/rust/target`).
     fn old_paths(text: &str) -> Vec<String> {
         let mut found = Vec::new();
         for (at, _) in text.match_indices("rust/") {
@@ -1380,8 +1328,6 @@ mod crates_layout {
 }
 
 mod fakes_build {
-    //! Under nextest the fakes are built once by its setup script: no test process runs cargo again (a second build links
-    //! each fake over again: a missing file, a host killed by SIGKILL, a wait on cargo's lock). A sandbox's fake is a symlink to that one built program.
 
     use std::env;
     use std::fs;
@@ -1422,9 +1368,6 @@ mod fakes_build {
 }
 
 mod nothing_real {
-    //! A test lets nothing real out: the sandbox points the system's opener at a log, finds only the fake claude, and
-    //! ends every session host the test left, also when the test fails (the maintainer, 2026-10-31: 68 Finder windows,
-    //! 278 real `claude` processes).
     use crate::common::server::Server;
     use crate::common::PRW;
 
@@ -1474,7 +1417,6 @@ mod nothing_real {
             assert_eq!(started.code, 0, "{}", started.err);
             let listed = s.prw(&["sessions", "--json"]).json();
             listed["sessions"][0]["pid"].as_u64().expect("a pid")
-            // the sandbox drops here, as when a test fails or panics
         };
         let ends = Instant::now() + Duration::from_secs(10);
         while alive(pid) && Instant::now() < ends {
@@ -1483,8 +1425,6 @@ mod nothing_real {
         assert!(!alive(pid), "pr-watch-session {pid} outlived its test");
     }
 
-    /// A host outlives its `prw host`, so launchd becomes its parent; the dev watchdog kills such an orphan when its
-    /// folder is under the work folders (the crate folder a test runs in). The host stays in the sandbox's folder.
     #[cfg(unix)]
     #[test]
     fn a_session_host_runs_in_its_sandboxs_folder() {
@@ -1515,7 +1455,6 @@ mod nothing_real {
 }
 
 mod one_program {
-    //! `prw`'s tests stay one program: a top-level `.rs` file in `crates/prw/tests` would be a second one.
 
     use std::path::Path;
 
@@ -1557,9 +1496,6 @@ mod one_program {
 }
 
 mod owners {
-    //! The crate graph and the text a closed set leaks (DECISIONS "The code is one tree of types under `App`"): the
-    //! graph's depth and edges, and per crate the matches on `.as_str()`, the `.contains(&x.as_str())` lists and the `_ =>`
-    //! arms on our own enums. Nothing rises, and what falls is written down.
     use super::code_shape::{code, sources, NOBODY};
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1570,7 +1506,6 @@ mod owners {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// Each normal dependency between two workspace packages, as `"prw-serve -> prw-health"`, sorted.
     fn edges() -> Vec<String> {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let out = Command::new(cargo)
@@ -1604,7 +1539,6 @@ mod owners {
         found.into_iter().collect()
     }
 
-    /// The most edges on one chain that ends at `prw-core`.
     fn depth(edges: &[String]) -> usize {
         let mut deps: HashMap<&str, Vec<&str>> = HashMap::new();
         for edge in edges {
@@ -1620,7 +1554,7 @@ mod owners {
                 return Some(0);
             }
             if let Some(known) = seen.get(node) {
-                return *known; // a cycle in progress counts as no way
+                return *known;
             }
             seen.insert(node, None);
             let best = deps
@@ -1641,7 +1575,6 @@ mod owners {
 
     const TEXTS: [&str; 3] = ["match_as_str", "contains_as_str", "wildcard_own_enum"];
 
-    /// Our own enums' names, from every source.
     fn enum_names(sources: &[(String, String, String)]) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         for (_, _, text) in sources {
@@ -1656,7 +1589,6 @@ mod owners {
         names
     }
 
-    /// The places of each text count in one file's blanked code: `file:line`.
     fn text_places(
         file: &str,
         blanked: &str,
@@ -1664,7 +1596,7 @@ mod owners {
     ) -> BTreeMap<&'static str, Vec<String>> {
         let mut found: BTreeMap<&'static str, Vec<String>> =
             TEXTS.iter().map(|t| (*t, Vec::new())).collect();
-        let mut arms: Vec<(usize, String)> = Vec::new(); // the last arm head at each indent
+        let mut arms: Vec<(usize, String)> = Vec::new();
         for (n, line) in blanked.lines().enumerate() {
             let trimmed = line.trim();
             let place = format!("{file}:{}", n + 1);
@@ -1862,17 +1794,11 @@ enum Which { A }
 }
 
 mod python_gone {
-    //! The old Python app stays gone (the maintainer, 2026-11-02: "The Python goes"): no tracked `.py` file outside the
-    //! kept list, no `skills/` folder, no script in `bin/` but the two the release uses, and no build, check or document
-    //! that names a deleted file. `dev/` and `plugins/` are other plans'.
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    /// Python files that may stay outside `dev/`: none. A file that must stay is named here with its reason.
     const KEPT_PYTHON: &[&str] = &[];
 
-    /// What `bin/` keeps: the app's build and the release cut. Both are shell for now (the dev tools' scripts move to Rust
-    /// in their own plan); the built `prw` and the session host are not tracked.
     const KEPT_BIN: &[&str] = &["bin/build-app.sh", "bin/release.sh"];
 
     pub(super) fn root() -> PathBuf {
@@ -1895,7 +1821,6 @@ mod python_gone {
             .collect()
     }
 
-    /// The tracked files of the app itself: `dev/` (the dev tools) and `plugins/` are left out.
     pub(super) fn the_app() -> Vec<String> {
         tracked()
             .into_iter()
@@ -1948,7 +1873,6 @@ mod python_gone {
         );
     }
 
-    /// The words of a file that name a Python file, the old test runner or the old installers.
     fn names_a_deleted_file(text: &str) -> Vec<String> {
         text.split(|c: char| !(c.is_alphanumeric() || "/._-".contains(c)))
             .map(|word| word.trim_matches('.'))
@@ -1999,9 +1923,6 @@ mod python_gone {
 }
 
 mod swift_gone {
-    //! The Swift app stays gone (part 36 of the egui window): `PR Watch.app` starts `prw window --app`, its program a copy of
-    //! `prw`. No tracked `.swift` file outside `dev/` (the dev tools' picture readers are theirs), no `app/` folder, no build or
-    //! release script that names `swiftc`, and the bundle's program is `prw`.
     use super::python_gone::{root, the_app};
 
     #[test]
@@ -2036,9 +1957,6 @@ mod swift_gone {
 }
 
 mod run_leftovers {
-    //! What a test run leaves in the temp folder ends with the run: the `prw-alone-<pid>` folder goes with its sandbox, and
-    //! the testkit's sweep removes the folders of a dead test process and ends the sessions it started. A folder whose
-    //! owner still runs stays, and so does every folder when the process list cannot be read.
     use crate::common::session_id;
     use crate::common::{wait, World, CONFIG, PRW};
     use prw_core::session::Kind;
@@ -2049,10 +1967,8 @@ mod run_leftovers {
     use std::time::Duration;
     use testkit::{processes, sweep, Process, Sandbox};
 
-    /// Where the waiting child writes its sandbox folder and its host's pid.
     const FILE: &str = "PRW_LEFTOVERS_FILE";
 
-    /// The pid of a process that has ended.
     fn dead_pid() -> u32 {
         let mut child = Command::new(PRW).arg("version").spawn().unwrap();
         let pid = child.id();
@@ -2060,8 +1976,6 @@ mod run_leftovers {
         pid
     }
 
-    /// A folder inside the sandbox that stands for the temp folder, with one folder named for a dead pid and one for a
-    /// live one.
     fn temp_with(s: &Sandbox, name: impl Fn(u32) -> String) -> (PathBuf, PathBuf, PathBuf) {
         let temp = s.root().join("temp");
         let (dead, live) = (
@@ -2130,7 +2044,7 @@ mod run_leftovers {
     fn a_killed_test_process_leaves_no_session() {
         let s = Sandbox::new(PRW);
         let file = s.root().join("waiting.txt");
-        let temp = env::temp_dir(); // the real one: a session cannot start under a longer path
+        let temp = env::temp_dir();
         let mut child = Command::new(env::current_exe().unwrap())
             .args([
                 "code::run_leftovers::a_world_that_waits",
@@ -2153,16 +2067,14 @@ mod run_leftovers {
         let host: u32 = lines.next().expect("the host's pid").parse().unwrap();
         assert!(root.starts_with(&temp), "{root:?}");
 
-        // the killed process left its folder, its host and the host's program
         assert!(root.exists() && listed(host), "the host outlives its test");
         let programs = children(host);
         assert!(!programs.is_empty(), "the host runs a program");
 
-        // a sweep that cannot read the process list touches nothing
         sweep(&temp, || None);
         assert!(root.exists() && listed(host), "an unknown owner is kept");
 
-        sweep(&temp, processes); // another run's sweep may take it first: only the end counts
+        sweep(&temp, processes);
         assert!(!root.exists(), "the dead owner's sandbox is gone");
         let ended = wait_5s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
         assert!(ended, "the host and its program have ended");
@@ -2179,7 +2091,6 @@ mod run_leftovers {
         false
     }
 
-    /// Not a test of its own: `a_killed_test_process_leaves_no_session` starts it, reads its file and kills it.
     #[test]
     #[ignore = "the child of a_killed_test_process_leaves_no_session"]
     fn a_world_that_waits() {
@@ -2202,7 +2113,7 @@ mod run_leftovers {
                 folder.to_str().unwrap(),
             ],
         );
-        w.launched("fix121"); // its program runs
+        w.launched("fix121");
         let host = w
             .session(session_id(Kind::Fix, "PRJ-1", "orders", "121"))
             .expect("a host")["pid"]
@@ -2216,7 +2127,6 @@ mod run_leftovers {
 }
 
 mod server_ends {
-    //! The sandbox's `prw serve` ends with its test: when it passes and when it panics.
     use crate::common;
 
     use common::server::Server;
@@ -2261,24 +2171,6 @@ mod server_ends {
 }
 
 mod table_senders {
-    //! Every row of the PR and ticket tables (`pr`, `item`, `step`, `question`) has a sender, and every sender names a
-    //! row. `TableDef::check` reads a table against itself; this test reads it against the code that sends its moves. It
-    //! reports what it finds and fixes nothing: a word with no sender waits for one that never comes (two PRs sat in
-    //! Fixing over an hour), and a sender with no row is a parked key at run time.
-    //!
-    //! How a sender is found (a future sender is found by the same rule):
-    //! - A sender file is a source file under `crates/` outside its tests that calls the door: `call.send(`,
-    //!   `move_as(`, `.press(`, `.advance(` (a machine's `advance(event, who)`, the ticket's or an item's) or `.enter(`
-    //!   (a PR into a state). A file that defines a table (`pub fn table()`) is not one. A typed event (`PrEvent::Word`,
-    //!   `StepEvent::Word`, `ItemEvent::Word`, `QuestionEvent::Word`) stands in its text for the quoted word it keeps.
-    //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
-    //!   word, a move by name), or, for the `pr` table, when the lookup of `PullRequest::enter` picks it: for each `who`
-    //!   of the row that some `.enter(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session(` in a file
-    //!   that calls `.enter(`), `PrEvent::between(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
-    //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
-    //!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or its own
-    //!   `self.machine.advance(` (spaces ignored), or a typed event among the arguments of an `.advance(`, up to its
-    //!   first `)`; the table is the `tbl` of the Call, the table of the function or the table of the event's type.
     use std::collections::{BTreeMap, BTreeSet};
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -2294,12 +2186,8 @@ mod table_senders {
 
     const TABLES: [&str; 5] = ["pr", "item", "step", "question", "comment"];
 
-    /// The calls that move a PR through `PullRequest::enter`: it, and the methods that name where it goes.
     const ENTERS: [&str; 4] = [".enter(", ".fall_behind(", ".fix_again(", ".start_review("];
 
-    /// Rows kept with no sender, and senders kept with no row. Each is (table, word, reason). The build of 2026-11-08
-    /// put here what the test found and did not fix (the maintainer: report them, one topic or item each). A word that
-    /// gets a sender, or a sender that gets its row, fails the test until its line is taken off.
     const KEPT: &[(&str, &str, &str)] = &[
     (
         "pr",
@@ -2346,8 +2234,6 @@ mod table_senders {
         }
     }
 
-    /// The typed events of the four tables: (the name in the code, its table, the word it keeps), as
-    /// (`ItemEvent::Carried`, `item`, `carried`).
     fn typed() -> Vec<(String, &'static str, &'static str)> {
         fn of<E: Event>(
             table: &'static str,
@@ -2366,12 +2252,10 @@ mod table_senders {
             of::<CommentEvent>("comment", "CommentEvent"),
         ]
         .concat();
-        // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
         events.sort_by_key(|(name, ..)| std::cmp::Reverse(name.len()));
         events
     }
 
-    /// The text of a source file before its tests, comment lines out.
     fn source_of(path: &Path) -> String {
         let text = fs::read_to_string(path).unwrap();
         let text = text.split("#[cfg(test)]").next().unwrap_or_default();
@@ -2386,7 +2270,6 @@ mod table_senders {
         code
     }
 
-    /// The source of a file, each typed event as the quoted word it keeps.
     fn code_of(path: &Path) -> String {
         let mut code = source_of(path);
         for (name, _, word) in typed() {
@@ -2395,7 +2278,6 @@ mod table_senders {
         code
     }
 
-    /// Every source file that sends a move: (its name, its code).
     fn senders() -> Vec<(String, String)> {
         let mut files = Vec::new();
         rust_files(&root(), &mut files);
@@ -2416,12 +2298,10 @@ mod table_senders {
             .collect()
     }
 
-    /// The quoted words of a text.
     fn quoted(text: &str) -> Vec<&str> {
         text.split('"').skip(1).step_by(2).collect()
     }
 
-    /// The sender sites that name an event: (table, word, file).
     fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
         let by_function = [
             (".advance((conn, reg), (", "step"),
@@ -2484,7 +2364,6 @@ mod table_senders {
         sites
     }
 
-    /// The `who`s a file that calls `.enter(` names.
     fn entered_as(files: &[(String, String)]) -> Vec<Who<'static>> {
         [
             (Who::You, "Who::You"),
@@ -2502,7 +2381,6 @@ mod table_senders {
         .collect()
     }
 
-    /// True when `PullRequest::enter` picks the row's event for one of its `who`s.
     fn picked_by_lookup(
         table: &TableDef,
         (from, event, to): (&str, &str, &str),
@@ -2527,7 +2405,6 @@ mod table_senders {
         registry
     }
 
-    /// What the test finds, one line each: `<table> · <word> · no sender` or `<table> · <word> · no row, sent in <file>`.
     fn found() -> BTreeSet<(String, String, String)> {
         let registry = registry();
         let files = senders();
@@ -2618,9 +2495,6 @@ mod table_senders {
 }
 
 mod page_gone {
-    //! The web page stays gone (part 36 of the egui window): the window is drawn by `prw` itself, so no tracked file of
-    //! `dashboard/` (the page and its UI kit), no `crates/features/pages` (its templates and routes), and nothing in the
-    //! Rust sources that looks for the page's folder.
     use std::path::{Path, PathBuf};
     use std::process::Command;
 

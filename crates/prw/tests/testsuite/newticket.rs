@@ -1,8 +1,3 @@
-//! The New ticket chat, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake claude and the
-//! fake gh. The chat's session drafts with `prw ticket-draft`; the draft shows in /api/newticket/draft; the fake Jira
-//! sees nothing before your press of Create, and Create sends the body converted for Jira. A subtask under your story is
-//! yours, a sibling's label is not copied, the Ticket chat may only edit its own ticket and its subtasks, and a ticket
-//! a session asked for is closed by that session alone.
 use crate::common;
 use crate::common::session_id;
 use prw_core::session::Kind;
@@ -65,7 +60,6 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert_eq!(body.code, 0, "{}", body.err);
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
 
-    // the draft, as the page reads it: one Changed line per call, with its Undo
     let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
     assert_eq!(draft["ok"], true, "{draft}");
     assert_eq!(draft["type"], "Sub-task");
@@ -94,7 +88,6 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         jira.writes()
     );
 
-    // Undo of the body's Changed line puts the draft back as it was; a second press finds nothing to undo
     let undone = post(
         &server,
         "/api/chat/undo",
@@ -113,7 +106,6 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     let again = run(&["ticket-draft", &id, "body", BODY]);
     assert_eq!(again.code, 0, "{}", again.err);
     let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
-    // what you have read is kept, and it only rises
     let last = thread_len(&server, &id);
     assert_eq!(
         post(
@@ -128,7 +120,6 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         last
     );
 
-    // a press on a preview that is out of date goes nowhere
     let stale = post(
         &server,
         "/api/newticket/create",
@@ -137,7 +128,6 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert_eq!(stale["ok"], false, "{stale}");
     assert!(jira.writes().is_empty());
 
-    // your press sends one create: the body converted, the parent, you as the assignee, only the labels it names
     let made = post(
         &server,
         "/api/newticket/create",
@@ -338,7 +328,6 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let listed = get(&server, "/api/newticket/needed");
     assert_eq!(listed["asks"].as_array().unwrap().len(), 2, "{listed}");
 
-    // Open a ticket…: the chat of that ask drafts a subtask of the story, yours
     let opened = post(
         &server,
         "/api/newticket/needed/open",
@@ -351,14 +340,12 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     assert_eq!(draft["assignee"], "me");
     assert!(draft["lines"].to_string().contains("PRJ-2121"), "{draft}");
 
-    // Not needed
     for id in [&first, &second] {
         let gone = post(&server, "/api/newticket/needed/dismiss", &json!({"id": id}));
         assert_eq!(gone["ok"], true, "{gone}");
     }
     assert_eq!(stage(&w, "PRJ-2121")["needed"], Value::Null);
 
-    // a third ask, taken back by its own story's session: it leaves My tickets at once
     let third = asked(&w, session, "Add the report");
     let refused = say(
         &w,
@@ -1046,8 +1033,6 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
 }
 
 mod body_diff {
-    //! An edit's description as a diff (the egui window's New ticket draft view, part 30): the count line, the lines with
-    //! their marked words, one line of context and a fold for each run of unchanged lines.
     use prw_newticket::bodydiff::BodyDiff;
     use serde_json::{json, Value};
 

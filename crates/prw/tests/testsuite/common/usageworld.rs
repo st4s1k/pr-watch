@@ -1,5 +1,3 @@
-//! What the tests of Settings › Usage share: one watched repo with one open PR, a fake plan address, and Claude Code
-//! logs with replies of a known size (5 units to an output token).
 use std::fs;
 use std::io::Write;
 use std::time::{Duration, SystemTime};
@@ -10,14 +8,11 @@ use super::ghworld::{answer, node, world_for};
 use super::server::Server;
 use super::{tag_env, World};
 
-/// 2026-11-04T11:00:00Z, when the logs were last written.
 pub const WRITTEN: u64 = 1_793_790_000;
 pub const PATH: &str = "/api/oauth/usage";
-/// 37 % of the week (resets Sunday 00:00, so now is half-way), 52 % of the 5-hour window (since 09:00).
 pub const PLAN: &str = r#"{"five_hour": {"utilization": 52, "resets_at": "2026-11-04T14:00:00.000000+00:00"},
     "seven_day": {"utilization": 37, "resets_at": "2026-11-08T00:00:00+00:00"}}"#;
 
-/// GitHub's answers for one watched repo, `acme/orders`, with one open PR of a teammate's.
 pub fn world(w: &World) {
     let pr = node(
         202,
@@ -52,8 +47,6 @@ fn written(file: &std::path::Path) {
         .unwrap();
 }
 
-/// A Claude Code log with one reply of `output` tokens (5 units each) written twice, as Claude Code writes a reply's
-/// usage on each of its blocks; its time stamp is in the week and the window.
 pub fn plant_log(w: &World, name: &str, output: u64) {
     let folder = w.s.home().join(".claude/projects/-work");
     fs::create_dir_all(&folder).unwrap();
@@ -63,7 +56,6 @@ pub fn plant_log(w: &World, name: &str, output: u64) {
     written(&file);
 }
 
-/// One more reply of `output` tokens, called `id`, in the log `name` planted.
 pub fn add_reply(w: &World, name: &str, id: &str, output: u64) {
     let file =
         w.s.home()
@@ -79,12 +71,10 @@ pub fn api(server: &Server, path: &str) -> Value {
     server.api("GET", path, &json!(null)).json()
 }
 
-/// `prw serve` at `now`, reading the plan from `address`.
 pub fn usage_server(w: &World, now: &str, address: &str) -> Server {
     usage_server_of(w, now, address, None)
 }
 
-/// The same, with the plan type Claude Code's login names (`PRW_PLAN_TYPE`, the stand-in for its `subscriptionType`).
 pub fn usage_server_of(w: &World, now: &str, address: &str, plan_type: Option<&str>) -> Server {
     let notify = w.log("notified");
     let (args, log) = (w.log("yours-args"), w.log("yours"));

@@ -1,11 +1,3 @@
-//! Updates (part 7 of the first run, Settings and install), end to end: `prw` runs as a program in the sandbox with the
-//! fake gh (the release list and the downloads), real git on temp remotes for a checkout, a fake `codesign`, and a
-//! session the fake claude keeps running as the job an update waits for. The app is a folder tree under the sandbox;
-//! its release is a zip of the new tree with its `.sha256`.
-//! App: a newer release is found and offered (a beta is not), a running job and `ask` change nothing, a bad SHA-256
-//! refuses the swap with one line, the good one swaps the app, merges the skills (a clash waits as `.new`, said once in
-//! Errors) and writes one line in actions.log; What's new lists the sections. Auto: it waits for a job, then installs
-//! and says so. Checkout: local changes refuse, else it is fast-forwarded to the newest release tag.
 use crate::common;
 
 use std::fs;
@@ -23,8 +15,6 @@ const SKILL: &str = "---\nname: prw-pr-fix\n---\n# prw-pr-fix\nline one\nline tw
 const NOTES: &str = "shared line\n";
 const LOG: &str = "# Changelog\n\n## Unreleased\n\n### Not yet\n\n- **Added** later\n\n";
 
-/// The changelog as an app carries it: CHANGELOG.md is the index (Unreleased on top, a line for each release) and each release
-/// is a file under changelog/. (path under the release folder, text)
 fn changelog(newest: &str) -> Vec<(String, String)> {
     let new = (
         "v1.1.0",
@@ -65,7 +55,6 @@ fn changelog(newest: &str) -> Vec<(String, String)> {
     files
 }
 
-/// The changelog files of `changelog(newest)` written under `dir`.
 fn put_changelog(dir: &Path, newest: &str) {
     for (path, text) in changelog(newest) {
         fs::create_dir_all(dir.join(&path).parent().unwrap()).unwrap();
@@ -73,7 +62,6 @@ fn put_changelog(dir: &Path, newest: &str) {
     }
 }
 
-/// The files of one release of the app: (path under the release folder, text).
 fn release_files(version: &str) -> Vec<(&'static str, String)> {
     let new = version == "v1.1.0";
     let mut files = vec![
@@ -115,7 +103,6 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
 
 const INSIDE: &str = "Contents/Resources/pr-watch";
 
-/// The app of `version` as folders under `apps`.
 fn put_app(apps: &Path, version: &str) -> PathBuf {
     let app = apps.join("PR Watch.app");
     for (path, text) in release_files(version) {
@@ -126,7 +113,6 @@ fn put_app(apps: &Path, version: &str) -> PathBuf {
     app
 }
 
-/// The release's zip of the new app, and its `.sha256` (the digest `wrong` when asked).
 fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf) {
     fs::create_dir_all(folder).unwrap();
     let archive = folder.join("PR-Watch-v1.1.0.zip");
@@ -154,7 +140,6 @@ fn asset(name: &str) -> Value {
     json!({"name": name, "browser_download_url": format!("https://example.test/{name}")})
 }
 
-/// The fake gh's world: the release list (a beta on top) and the downloads of v1.1.0.
 fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
     let entry = |tag: &str, beta: bool, body: &str| {
         json!({"tag_name": tag, "draft": false, "prerelease": beta, "published_at": "2026-10-30T10:00:00Z",
@@ -189,7 +174,6 @@ struct Setup {
 impl Setup {
     fn new(config: &str) -> Setup {
         let w = World::new(config);
-        // the install makes the plugin folder itself: no launch here needs the one World made
         fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
         w.s.install("fake-installer", "codesign");
         let app = put_app(&w.s.root().join("Apps"), "v1.0.0");
@@ -213,9 +197,7 @@ impl Setup {
         fs::read_to_string(self.w.s.state().join("logs/actions.log")).unwrap_or_default()
     }
 
-    /// A fix session on a PR: the job an update waits for.
     fn job(&self) {
-        // the plugin folder, unless an install already made it
         if !self.w.s.state().join("session-skills").exists() {
             self.w.install_session_skills();
         }
@@ -266,7 +248,6 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     let links = s.home().join(".claude/skills");
     fs::create_dir_all(&links).unwrap();
     let state = s.state();
-    // A retired skill still installed, and a folder of your own named like a skill the release brings.
     for top in ["skills", "skills-base"] {
         let folder = state.join(top).join("simple-message");
         fs::create_dir_all(&folder).unwrap();
@@ -287,14 +268,12 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
         steps.contains("1 installed, 1 removed, 0 kept as yours"),
         "{steps}"
     );
-    // The new skill: its copy, its base and its link.
     assert!(state.join("skills/pr-new/SKILL.md").is_file());
     assert!(state.join("skills-base/pr-new/SKILL.md").is_file());
     assert_eq!(
         fs::read_link(links.join("pr-new")).unwrap(),
         state.join("skills/pr-new")
     );
-    // The optional one and the folder of your own stay as they were.
     assert!(!state.join("skills/ticket-workflow").exists());
     assert!(fs::symlink_metadata(links.join("prw-ticket-workflow")).is_err());
     assert_eq!(
@@ -302,7 +281,6 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
         "mine\n"
     );
     assert!(!state.join("skills/pr-mine").exists());
-    // The retired one: link, copy and base gone.
     assert!(fs::symlink_metadata(links.join("simple-message")).is_err());
     assert!(!state.join("skills/simple-message").exists());
     assert!(!state.join("skills-base/simple-message").exists());
@@ -313,7 +291,6 @@ fn update_skills_merges_the_installed_skills_again_and_names_a_skill_with_no_bas
     let up = Setup::new(CONFIG);
     let s = &up.w.s;
     assert_eq!(up.prw(&["install", "--skills"]).code, 0);
-    // A copy of yours, and a base lost (as when a release renamed its skill).
     let copy = s.state().join("skills/prw-pr-fix");
     fs::write(copy.join("SKILL.md"), "mine\n").unwrap();
     fs::remove_dir_all(s.state().join("skills-base/prw-pr-fix")).unwrap();
@@ -341,7 +318,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     let files = put_archive(&s.root().join("assets"), false);
     gh_world(s, &files);
 
-    // Your copy of a skill, edited; the release changed other lines of one file and the same line of the other.
     assert_eq!(up.prw(&["install", "--skills"]).code, 0);
     let copy = s.state().join("skills/prw-pr-fix");
     fs::write(
@@ -351,7 +327,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     .unwrap();
     fs::write(copy.join("NOTES.md"), "shared line of mine\n").unwrap();
 
-    // The newer release is found and offered; the beta above it is not.
     let looked = up.prw(&["update", "check", "--json"]);
     assert_eq!(looked.code, 0, "{}", looked.err);
     let answer = looked.json();
@@ -364,10 +339,8 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     assert_eq!(answer["message"], "v1.1.0 is available");
     assert!(found["checkedAt"].is_string(), "{found}");
 
-    // A running session does not hold Update: the bad archive below is refused for its SHA-256 alone.
     up.job();
 
-    // A bad SHA-256 refuses the swap with one line; the old app stays and no download is left.
     gh_world(s, &put_archive(&s.root().join("assets"), true));
     let bad = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(bad["ok"], false, "{bad}");
@@ -381,7 +354,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
         .collect();
     assert!(left.is_empty(), "the download is swept: {left:?}");
 
-    // The good one: swapped, the skills merged, one line in actions.log.
     gh_world(s, &put_archive(&s.root().join("assets"), false));
     let done = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(done["ok"], true, "{done}");
@@ -441,7 +413,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
         "{errors}"
     );
 
-    // Again: nothing to do.
     let again = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(
         (again["ok"].clone(), again["updated"].clone()),
@@ -449,7 +420,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
         "{again}"
     );
 
-    // The page's addresses: the check, the status and What's new, from the new release's changelog.
     let env = [("PRW_RELEASE_DIR", up.release.as_str())];
     let server = Server::start(s, &env);
     let checked = server.api("POST", "/api/update/check", &json!({}));
@@ -475,7 +445,6 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     server.stop();
 }
 
-/// `prw quit` when the test ends: the serve an update started is nobody's child, so it would outlive the test.
 struct QuitAtEnd<'a>(&'a Setup);
 
 impl Drop for QuitAtEnd<'_> {
@@ -484,7 +453,6 @@ impl Drop for QuitAtEnd<'_> {
     }
 }
 
-/// A server on the sandbox with the newer release found, ready for the page's Update.
 fn serve_with_update(up: &Setup, wrong: bool) -> Server {
     let s = &up.w.s;
     gh_world(s, &put_archive(&s.root().join("assets"), wrong));
@@ -509,7 +477,6 @@ fn after_the_app_swapped_prw_serve_starts_again_from_the_new_app_on_the_same_por
     assert_eq!(done.json()["restarting"], true, "{}", done.body);
     assert_eq!(up.marker(), "new");
 
-    // The old process ends; another answers on the same port with the same token, on the new version.
     assert!(
         common::wait(|| server.child.try_wait().ok().flatten().is_some()),
         "the old prw serve ended"
@@ -539,7 +506,6 @@ fn nothing_restarts_when_the_swap_is_refused() {
     assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
     assert_eq!(up.marker(), "old");
 
-    // Past the second a restart would wait: the same process still serves.
     std::thread::sleep(std::time::Duration::from_secs(3));
     assert!(server.child.try_wait().unwrap().is_none(), "it still runs");
     assert_eq!(server.page("/api/status").code, 200);
@@ -718,7 +684,6 @@ fn a_checkout_refuses_local_changes_and_is_fast_forwarded_to_the_newest_release(
     );
 }
 
-/// What an old install left of a skill: the copy (one line yours), its base, and the link PR Watch made at the plain name.
 fn old_install(s: &Sandbox, plain: &str, link: &Path) {
     let old = |name: &str| {
         format!("---\nname: {name}\n---\nline one\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\n")
@@ -738,8 +703,6 @@ fn old_install(s: &Sandbox, plain: &str, link: &Path) {
     std::os::unix::fs::symlink(s.state().join("skills").join(plain), link).unwrap();
 }
 
-/// The release that ships `prw-<plain>`: its first line changed, a small skill beside it for a skill that is not
-/// session-only.
 fn prw_release(up: &Setup, plain: &str, small: bool) {
     let folder = Path::new(&up.release)
         .join("skills")
@@ -802,7 +765,6 @@ fn an_update_moves_an_installed_skill_to_its_prw_name_with_your_edits() {
         "a session-only skill has no small skill"
     );
 
-    // Again: nothing moves, nothing merges, your small skill is as it was.
     fs::write(small.join("SKILL.md"), "mine now\n").unwrap();
     let again = up.prw(&["update", "skills", "--json"]).json();
     assert!(
@@ -859,7 +821,6 @@ fn an_update_keeps_a_switched_off_skill_off_and_links_the_one_a_folder_of_yours_
     let release_skills = Path::new(&up.release).join("skills");
     fs::remove_dir_all(release_skills.join("prw-pr-fix")).unwrap();
     let links = s.home().join(".claude/skills");
-    // pr-review: switched off (copy and base, no link). tests: a real folder of yours where the link was.
     old_install(s, "pr-review", &links.join("pr-review"));
     fs::remove_file(links.join("pr-review")).unwrap();
     old_install(s, "tests", &links.join("tests"));
@@ -889,8 +850,6 @@ fn an_update_keeps_a_switched_off_skill_off_and_links_the_one_a_folder_of_yours_
 }
 
 mod update_branch {
-    //! "Update from branch" (`update_branch`): a git checkout installs the releases in the history of that branch, fetched
-    //! from its remote; empty, the branch it tracks.
     use crate::common;
 
     use common::PRW;
@@ -917,7 +876,6 @@ mod update_branch {
         git_in(&seed, &["add", "."]);
         git_in(&seed, &["commit", "--quiet", "-m", "first"]);
         git_in(&seed, &["tag", "v1.0.0"]);
-        // v1.1.0 is on the branch `next` only
         git_in(&seed, &["checkout", "--quiet", "-b", "next"]);
         std::fs::write(
             seed.join("CHANGELOG.md"),
@@ -970,9 +928,6 @@ mod update_branch {
 }
 
 mod release_cut {
-    //! `bin/release.sh` without Python (the maintainer, 2026-11-02: "The Python goes"): it cuts a release from a clone of a
-    //! local bare remote with a stub `gh` that records its calls, and it refuses a version or a changelog that is not
-    //! ready before it pushes anything. Unix only: the script is bash and the dev runner cuts releases on this Mac.
     #![cfg(unix)]
     use crate::common::PRW;
 
@@ -1001,13 +956,11 @@ mod release_cut {
         out
     }
 
-    /// An executable bash script at `path`.
     fn program(path: &Path, body: &str) {
         fs::write(path, format!("#!/bin/bash\n{body}")).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
-    /// Everything a run printed, stdout then stderr.
     fn printed(out: &Output) -> String {
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
     }
@@ -1016,8 +969,6 @@ mod release_cut {
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
-    /// A clone of a bare remote, level with it: `bin/release.sh` as it is in the repo, CHANGELOG.md `changes`, the tag
-    /// `v1.0.0`. Beside it a `gh` that answers `auth status` and records every call in `gh.log`.
     struct World {
         s: Sandbox,
         work: PathBuf,
@@ -1040,7 +991,6 @@ mod release_cut {
                 work.join("bin/release.sh"),
             )
             .unwrap();
-            // the desktop app's build, as far as the cut looks: the four files the updater takes
             program(
             &work.join("bin/build-app.sh"),
             "v=$2 out=$4\nfor f in PR-Watch-$v.dmg PR-Watch-$v.zip PR-Watch-$v.zip.sha256 prw-$v; do \
@@ -1054,7 +1004,6 @@ mod release_cut {
             git(&work, &["push", "-q", "-u", "origin", "main", "v1.0.0"]);
             let stub = s.root().join("stub");
             fs::create_dir_all(&stub).unwrap();
-            // gh fails its call `$GH_FAIL` ("release upload") the first `$GH_FAIL_TIMES` times, as when GitHub drops
             program(
             &stub.join("gh"),
             &format!(
@@ -1067,7 +1016,6 @@ mod release_cut {
                 count = s.root().join("gh.failed").display()
             ),
         );
-            // `prw report` is recorded, so a failing cut never writes to the real app's Errors
             program(
                 &stub.join("prw"),
                 &format!(
@@ -1075,7 +1023,7 @@ mod release_cut {
                     s.root().join("prw.log").display()
                 ),
             );
-            program(&stub.join("cargo"), "exit 0\n"); // the DMG cut only asks that it exists
+            program(&stub.join("cargo"), "exit 0\n");
             World { s, work, remote }
         }
 
@@ -1083,8 +1031,6 @@ mod release_cut {
             self.release_with(args, &[])
         }
 
-        /// A cut with the stub `gh` told what to fail (`GH_FAIL`, `GH_FAIL_TIMES`) and the probe replaced
-        /// (`RELEASE_REACH`); it never waits a real minute.
         fn release_with(&self, args: &[&str], env: &[(&str, &str)]) -> Output {
             let path = format!(
                 "{}:{}",
@@ -1113,7 +1059,6 @@ mod release_cut {
             fs::read_to_string(self.s.root().join("gh.log")).unwrap_or_default()
         }
 
-        /// How many of gh's calls started with `call`.
         fn gh_calls(&self, call: &str) -> usize {
             let log = self.gh_log();
             log.lines().filter(|line| line.starts_with(call)).count()
@@ -1131,7 +1076,6 @@ mod release_cut {
         let log = printed(&out);
         assert!(out.status.success(), "{log}");
         assert_eq!(w.remote_tags(), "v1.0.0\nv1.1.0");
-        // the pushed commit has the release in a file of its own, under its heading, and one line for it in the index under its month
         let file = said(&git(&w.remote, &["show", "v1.1.0:changelog/v1.1.0.md"]));
         assert!(file.starts_with("## v1.1.0 · 20"), "{file}");
         assert!(
@@ -1161,7 +1105,6 @@ mod release_cut {
             said(&git(&w.remote, &["log", "-1", "--format=%s", "main"])),
             "Release v1.1.0"
         );
-        // GitHub got the release, with the section as its notes
         let calls = w.gh_log();
         assert!(
             calls.contains("release create v1.1.0 --title v1.1.0 --notes-file"),
@@ -1217,7 +1160,6 @@ mod release_cut {
             1,
             "{calls}"
         );
-        // the log says it waits once, not once per try
         let waits = log.matches("GitHub is not reachable: trying again every 1 min");
         assert_eq!(waits.count(), 1, "{log}");
     }
@@ -1417,8 +1359,6 @@ fn after_the_swap_the_app_opens_once_after_its_old_pid_has_gone() {
     );
 }
 
-/// The menu bar app's four posts. Its client must send serve's own Origin: the guard refuses a POST without it (`Running::request`
-/// sends it). This cannot fail first: the guard is unchanged; it pins the rule the app meets.
 #[test]
 fn the_apps_posts_need_serves_own_origin() {
     let s = Sandbox::new(PRW);
@@ -1439,7 +1379,6 @@ fn the_apps_posts_need_serves_own_origin() {
         let refused = server.ask("POST", &bare, &headers, &body.to_string());
         assert_eq!(refused.code, 403, "{path} {body} without Origin");
         let sent = server.api("POST", path, &body);
-        // 409 is the loop's "did not do it" answer, still past the guard
         let ok = sent.code == 200 || (path == "/api/action" && sent.code == 409);
         assert!(ok, "{path} {body} with Origin: {} {}", sent.code, sent.body);
     }

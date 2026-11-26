@@ -1,4 +1,3 @@
-//! The world of the fix-session tests: PR 167 of yours with threads, a finding told to its fix session, the clock.
 #![allow(dead_code)]
 use super::session_id;
 use prw_core::session::Kind;
@@ -24,7 +23,6 @@ pub fn thread(id: &str, by: &str, body: &str) -> Value {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
 }
 
-/// GitHub's world: PR 167 of yours with a finding of yours and a comment of a teammate.
 pub fn mine_github(w: &World) {
     mine_github_with(
         w,
@@ -35,7 +33,6 @@ pub fn mine_github(w: &World) {
     );
 }
 
-/// GitHub's world: PR 167 of yours with the threads given.
 pub fn mine_github_with(w: &World, threads: Vec<Value>) {
     let fields = json!({"reviewThreads": {"nodes": threads}});
     let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
@@ -60,12 +57,10 @@ pub fn my_card(w: &World, now: &str) -> Value {
     found
 }
 
-/// A world with the PR checked once, a finding f1 and a fix session told about it.
 pub fn told() -> World {
     told_on(mine_github)
 }
 
-/// `told()` on the GitHub world that `github` sets up.
 pub fn told_on(github: impl Fn(&World)) -> World {
     let w = World::new(FIXING);
     super::auto_on(&w.s, "orders#167");

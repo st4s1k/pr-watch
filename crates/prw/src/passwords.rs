@@ -1,8 +1,3 @@
-//! The words of a review session: `prw review claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|
-//! status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end|finish|tidy`, and the plan's
-//! `ask|answer|searched|limit`. The call is parsed in prw-core (`Pass`). They say what the pass does on GitHub, in
-//! the lines the pr-review skill reads; the doing is in prw-reviews.
-
 use prw_core::action::{Parsed, Pass, PassMove};
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -18,8 +13,6 @@ pub struct PassWords<'a> {
 }
 
 impl PassWords<'_> {
-    /// Do one word of a review session. A call in a wrong shape says its line once the db is open; a word on a PR says
-    /// it after its repo, its PR and its session are checked.
     pub fn run(&self, said: Parsed<Pass>) -> Reply {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);

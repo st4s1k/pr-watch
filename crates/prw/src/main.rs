@@ -1,6 +1,3 @@
-//! prw: PR Watch's own commands, one word each. This file only starts: the guard's hook and `libfile` answer at
-//! once; any other call is read with its state folder, the log starts, and the `App` built over that folder does it.
-//! Everything that touches the outside is in prw-core.
 mod acts;
 mod app;
 mod appshell;
@@ -51,7 +48,6 @@ fn main() -> ExitCode {
         return prw_libfile::run(rest);
     }
     match rest.first() {
-        // the hook answers at once; a refusal keeps one error record
         Some(limits) if first_is(&raw, Word::Guard) && limits.starts_with('{') => {
             prw_guard::hook(limits, in_cache_usage)
         }
@@ -59,19 +55,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// The usage of `prw libfile`, when `path` is in a package cache: what the guard names in a refused read.
 fn in_cache_usage(path: &str, home: &str, dir: &Path) -> Option<&'static str> {
     prw_libfile::in_a_cache(path, home, dir).then_some(prw_libfile::USAGE)
 }
 
-/// Is the first word of the call `word`?
 fn first_is(raw: &[String], word: Word) -> bool {
     raw.first().and_then(|first| Word::parse(first)) == Some(word)
 }
 
 fn run(raw: &[String]) -> Reply {
-    // only `prw host <id> -- <command>` takes a command after `--`; after any other word it starts paths
-    // (`prw read refs grep <pattern> <repo> -- <path>`)
     let (raw, command) = if first_is(raw, Word::Host) {
         split_command(raw)
     } else {

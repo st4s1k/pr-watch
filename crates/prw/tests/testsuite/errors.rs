@@ -1,8 +1,4 @@
 pub(crate) mod errors_health {
-    //! Errors, Health, Activity and Logs end to end (part 2 of the check loop): `prw` runs as a program in the testkit's
-    //! sandbox with the fake gh, the clock fixed (`PRW_NOW`), a stand-in for the notifications (`PRW_NOTIFY_LOG`) and one
-    //! for the system's opener (`PRW_OPEN_LOG`). One scenario in six worlds: the records and their announcing, a stopped
-    //! check, the health check, the activity sheet, the logs with the support bundle, and the stream of events.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -47,7 +43,6 @@ pub(crate) mod errors_health {
             .collect()
     }
 
-    /// `prw <words>` with the clock at `now` and the two stand-ins.
     fn prw(s: &Sandbox, now: &str, session: &str, words: &[&str]) -> Run {
         let (notify, open) = (s.home().join("notified.log"), s.home().join("opened.log"));
         let mut env = vec![
@@ -80,7 +75,6 @@ pub(crate) mod errors_health {
         server.api("POST", path, &body).json()
     }
 
-    /// The fake gh's world: PR 167 of orders, quiet.
     fn quiet_world(slow_ms: u64) -> String {
         let mut list = answer(
             &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
@@ -96,7 +90,6 @@ pub(crate) mod errors_health {
         .to_string()
     }
 
-    /// The fake gh's world for the health check: who gh is, and whether the repo reads.
     pub(crate) fn health_world(login: (i32, &str), repo: (i32, &str)) -> String {
         let one = |args: &[&str], (code, said): (i32, &str)| {
             if code == 0 {
@@ -144,7 +137,6 @@ pub(crate) mod errors_health {
         assert_eq!(first.json()["version"], 1);
         assert_eq!(first.json()["error"]["new"], true);
 
-        // It shows in Errors with who reported it, what it is about, and the token blanked out.
         let listed = get(&server, "/api/errors");
         let errors = listed["errors"].as_array().unwrap();
         assert_eq!(errors.len(), 1, "{listed}");
@@ -164,7 +156,6 @@ pub(crate) mod errors_health {
         assert_eq!(listed["summary"], json!({"open": 1, "worst": "error"}));
         assert_eq!(notified(&s).len(), 1, "announced when it first happens");
 
-        // The same cause a minute later counts up, and is not announced again.
         let again = prw(
             &s,
             T1_LATER,
@@ -183,7 +174,6 @@ pub(crate) mod errors_health {
         assert_eq!(listed["errors"][0]["count"], 2);
         assert_eq!(notified(&s).len(), 1, "announced once");
 
-        // Acknowledged: it leaves the open ones.
         let id = listed["errors"][0]["id"].as_str().unwrap().to_string();
         let acked = post(&server, "/api/errors/acknowledge", json!({"ids": [id]}));
         assert_eq!(
@@ -203,7 +193,6 @@ pub(crate) mod errors_health {
             1
         );
 
-        // The same cause after it was quiet for an hour is back: open again, announced again.
         let back = prw(
             &s,
             T2,
@@ -223,7 +212,6 @@ pub(crate) mod errors_health {
         assert_eq!(listed["summary"]["open"], 1);
         assert_eq!(notified(&s).len(), 2);
 
-        // Acknowledged from the command line; the page's own failure is a record of its own.
         let id = listed["errors"][0]["id"].as_str().unwrap();
         assert_eq!(s.prw(&["errors-ack", id]).code, 0);
         assert_eq!(s.prw(&["errors", "--json"]).json()["summary"]["open"], 0);
@@ -242,7 +230,6 @@ pub(crate) mod errors_health {
         assert!(sources.contains(&json!("dashboard")), "{sources:?}");
         assert_eq!(s.prw(&["errors-ack", "--all"]).code, 0);
 
-        // Every occurrence is a line of the Logs sheet's Errors tab.
         let history = get(&server, "/api/logs?name=errors");
         assert_eq!(history["lines"].as_array().unwrap().len(), 4, "{history}");
         assert_eq!(history["lines"][0]["message"], said);
@@ -285,7 +272,6 @@ pub(crate) mod errors_health {
         assert_eq!(s.prw(&["health"]).out, "PR Watch: green\n");
         assert_eq!(get(&server, "/api/health")["green"], true);
 
-        // gh is logged out on the host: red, and the line names the host.
         s.world(&health_world(
             (1, "HTTP 401: Bad credentials"),
             (0, "acme/orders\n"),
@@ -301,12 +287,10 @@ pub(crate) mod errors_health {
         );
         assert_eq!(get(&server, "/api/health?fresh=1")["green"], false);
 
-        // A repo that does not read is named too.
         s.world(&health_world((0, "me\n"), (1, "HTTP 404: Not Found")));
         let text = s.prw(&["health"]).out;
         assert!(text.contains("acme/orders"), "{text}");
 
-        // A config that does not parse gives only its own line.
         s.config("{");
         let broken = s.prw(&["health", "--json"]).json();
         assert_eq!(broken["problems"].as_array().unwrap().len(), 1, "{broken}");
@@ -317,8 +301,6 @@ pub(crate) mod errors_health {
         server.stop();
     }
 
-    /// A slow probe (gh hangs 4 s) does not hold the page: the plain call gives the last result at once, only
-    /// `fresh=1` waits for a new run.
     fn health_answers_at_once_from_the_last_result() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
@@ -332,13 +314,10 @@ pub(crate) mod errors_health {
         slow["answers"][0]["sleep_ms"] = json!(4000);
         s.world(&slow.to_string());
         let plain = get(&server, "/api/health");
-        // the last result, not a new run (that would wait for the 4 s probe): the same time stamp
         assert_eq!(plain["at"], first["at"], "{plain}");
         server.stop();
     }
 
-    /// A new run says which checks moved since the run before it, so the window only draws it: the first run has nothing
-    /// to compare with, the plain call gives the last result as it was, and a run that finds the same says none.
     fn a_new_run_says_which_checks_moved() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
@@ -376,8 +355,6 @@ pub(crate) mod errors_health {
         server.stop();
     }
 
-    /// The tab reads `checks[]` (id, level, name, text, fix); a logged-out Claude is one red line, and `claude` is
-    /// asked once in ten minutes.
     fn the_health_tab_gets_its_checks_and_claude_login() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
@@ -413,7 +390,6 @@ pub(crate) mod errors_health {
         assert!(red[0]["text"].as_str().unwrap().contains("not logged in"));
         assert!(!red[0]["fix"].as_str().unwrap().is_empty());
 
-        // Automatic review off: Claude is not asked.
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0, "auto_review": {"on": false}}"#);
         let off = s.prw_with(
             &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
@@ -432,7 +408,6 @@ pub(crate) mod errors_health {
             post(&server, "/api/action", json!({"action": "run"}))["ok"],
             true
         );
-        // A review of the old kind, as the actions log words it, and a Settings change from the settings log.
         for (log, line) in [
         ("actions", "2026-11-02T10:05:00Z orders PR 167: background review finished; tmux review-orders-167 · https://github.com/acme/orders/pull/167#pullrequestreview-9\n"),
         ("settings", "2026-11-02T10:06:00Z config changed: check every 5 min (page)\n"),
@@ -486,7 +461,6 @@ pub(crate) mod errors_health {
     .unwrap();
         let server = serve(&s, &[]);
 
-        // The Logs sheet follows a log from where its last answer ended.
         let first = get(&server, "/api/logs?name=events");
         assert_eq!(first["lines"][0]["n"], 0);
         assert_eq!(first["lines"][0]["number"], 167);
@@ -502,7 +476,6 @@ pub(crate) mod errors_health {
         assert_eq!(next["lines"].as_array().unwrap().len(), 1, "{next}");
         assert_eq!(next["lines"][0]["kind"], "approval");
 
-        // `prw logs open` opens the log through the system's opener (here the stand-in).
         let run = prw(&s, T1, "", &["logs", "open", "actions"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(
@@ -522,7 +495,6 @@ pub(crate) mod errors_health {
             .unwrap()
             .ends_with("events.log"));
 
-        // The support bundle: the logs, the records and config.json; no token anywhere in it.
         let made = post(&server, "/api/action", json!({"action": "support-bundle"}));
         assert_eq!(made["ok"], true, "{made}");
         let found: Vec<PathBuf> = std::fs::read_dir(s.state().join("support"))
@@ -581,7 +553,6 @@ pub(crate) mod errors_health {
             (json!(1), json!("follow"))
         );
 
-        // Another process moves a key and reports an error: each is a line as it happens.
         let moved = s.prw(&[
             "state",
             "move",
@@ -611,7 +582,6 @@ pub(crate) mod errors_health {
 }
 
 mod errors_release {
-    //! Each error record carries the release it last happened on (`prw errors --json`, shape version 2).
     use crate::common::PRW;
     use testkit::Sandbox;
 

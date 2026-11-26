@@ -1,7 +1,4 @@
 mod writing_tells {
-    //! `prw writing check` also reports the AI tells of the unslop rules a program can find, each with its line and the
-    //! rule's id (`unslop 13`), and exits 1 while one is left. Code spans, fenced code and quotes are skipped, a proper
-    //! name in a heading passes, and writing-std's own text passes its own check.
     use crate::common;
 
     use std::fs;
@@ -10,7 +7,6 @@ mod writing_tells {
     use common::PRW;
     use testkit::Sandbox;
 
-    /// A line that has the tell: (the rule's id, the file's text). The tell is on line 3.
     const TELLS: &[(u32, &str)] = &[
         (26, "# Title\n\nThis is the nexus of the change.\n"),
         (26, "# Title\n\nNexus of the change is here.\n"),
@@ -66,7 +62,6 @@ mod writing_tells {
         (19, "# Title\n\nThe \u{201C}cache\u{201D} is fixed.\n"),
     ];
 
-    /// Text with no tell: the rules' examples in quotes and code, a proper name, a label that adds news.
     const PLAIN: &[&str] = &[
     "# Title\n\nWe push the jar to Sonatype Nexus.\n",
     "# Title\n\nAvoid \"utilize\" and \"leverage\" and \"in the event that\" here.\n",
@@ -164,7 +159,6 @@ mod writing_tells {
         assert!(!run.out.contains("unslop"), "{}", run.out);
     }
 
-    /// The label lines of a plan.md, as the pr-implement skill asks for them: no full stop ends a line.
     const LABEL_LINES: &str = "# Title\n\nRepo: team-repo-orders\nWhy this repo: the story names team-repo-orders, module orders-api\nBase: main, nothing it needs is only in an open PR\nAlso in: web: the order page's Cancel button\nTests not run here: the IT suite\nNot run by CI: the contract tests\n";
 
     #[test]
@@ -174,7 +168,6 @@ mod writing_tells {
         assert!(!out.contains("unslop 14"), "{out}");
     }
 
-    /// A review file in JSON: the keys' colons are syntax, not labels.
     const REVIEW_JSON: &str = "{\n  \"verdict\": \"approve\",\n  \"body\": \"The cache is plain and small.\",\n  \"note\": \"Nothing else to add.\"\n}\n";
 
     #[test]

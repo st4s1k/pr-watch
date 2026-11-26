@@ -1,5 +1,3 @@
-//! What the chat tests share: a server whose clock is fixed, chats opened and read as the page does, and a Jira that
-//! answers the create screen of PRJ's Sub-task and Task types.
 #![allow(dead_code)]
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -9,7 +7,6 @@ use super::server::Server;
 use super::ticketworld::{post, CHECKS};
 use super::{tag_env, World};
 
-/// A server whose sessions log under `tag` and whose clock stands at `now`.
 pub fn serve_at(w: &World, tag: &str, now: &str) -> Server {
     serve_with(w, tag, now, &[])
 }
@@ -22,7 +19,6 @@ pub fn serve_with(w: &World, tag: &str, now: &str, more: &[(&str, &str)]) -> Ser
     Server::start(&w.s, &env)
 }
 
-/// The chat of `spec` with `args`, opened on the page's address: its id.
 pub fn open(server: &Server, spec: &str, args: Value) -> String {
     let opened = post(
         server,
@@ -33,7 +29,6 @@ pub fn open(server: &Server, spec: &str, args: Value) -> String {
     opened["chat"]["id"].as_str().expect("an id").to_string()
 }
 
-/// The chat of `spec` with `args`, opened and its session started the way the page does: by `start`.
 pub fn open_started(server: &Server, spec: &str, args: Value) -> String {
     let id = open(server, spec, args);
     let started = post(server, "/api/chat/send", &json!({"id": id, "start": true}));
@@ -41,14 +36,12 @@ pub fn open_started(server: &Server, spec: &str, args: Value) -> String {
     id
 }
 
-/// `GET /api/chat?id=`: the page's whole answer.
 pub fn chat(server: &Server, id: &str) -> Value {
     server
         .api("GET", &format!("/api/chat?id={id}&since=0"), &json!({}))
         .json()
 }
 
-/// The thread of chat `id`.
 pub fn thread(server: &Server, id: &str) -> Vec<Value> {
     chat(server, id)["messages"]
         .as_array()
@@ -56,7 +49,6 @@ pub fn thread(server: &Server, id: &str) -> Vec<Value> {
         .clone()
 }
 
-/// The thread's messages of this kind.
 pub fn of_kind(server: &Server, id: &str, kind: &str) -> Vec<Value> {
     thread(server, id)
         .into_iter()
@@ -64,18 +56,14 @@ pub fn of_kind(server: &Server, id: &str, kind: &str) -> Vec<Value> {
         .collect()
 }
 
-/// `GET path` as the page does.
 pub fn get(server: &Server, path: &str) -> Value {
     server.api("GET", path, &json!({})).json()
 }
 
-/// A story of yours in project PRJ, its create screen, and a sibling that carries the label "team-alpha". The check reads
-/// it `CHECKS` times; every other route answers once and then repeats.
 pub fn jira_with_create(mine: &[Value]) -> FakeJira {
     jira_with_create_and(mine, &[])
 }
 
-/// `jira_with_create`, with `first` routes put before the others: a route listed again answers next.
 pub fn jira_with_create_and(mine: &[Value], first: &[(&str, &str)]) -> FakeJira {
     let mut routes: Vec<(String, String)> = first
         .iter()
@@ -133,7 +121,6 @@ pub fn jira_with_create_and(mine: &[Value], first: &[(&str, &str)]) -> FakeJira 
     start(&routes)
 }
 
-/// Your story of the sprint.
 pub fn story(key: &str, title: &str) -> Value {
     issue(key, title, "Story", ("To Do", "new"), Some("active"))
 }

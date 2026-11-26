@@ -1,6 +1,3 @@
-//! The words of a session's host and your terminal: `host`, `attach`, `send`, `screen`, `sessions` and the job's
-//! `sessions start` and `sessions tell`. The work is prw-core's session module and prw-sessions; this file turns words
-//! into calls and answers into text or JSON.
 use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
@@ -28,7 +25,6 @@ pub struct SessionsWords<'a> {
 }
 
 impl SessionsWords<'_> {
-    /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
     pub fn host(&self, id: &str, command: &[String]) -> Reply {
         let args = self.args;
         let job = start::Job {
@@ -42,7 +38,6 @@ impl SessionsWords<'_> {
         Ok(format!("session {id} started\n"))
     }
 
-    /// `prw attach <id>`: ends when you detach; exits with the program's own code when it ended.
     pub fn attach(&self, id: &str) -> Reply {
         match Attach::new(self.app.state_dir()).run(id).map_err(refused)? {
             Some(0) | None => Ok(String::new()),
@@ -50,7 +45,6 @@ impl SessionsWords<'_> {
         }
     }
 
-    /// `prw send <id> <text>`
     pub fn send(&self, id: &str, text: &str) -> Reply {
         Client::new(self.app.state_dir())
             .send(id, text)
@@ -58,7 +52,6 @@ impl SessionsWords<'_> {
         Ok(format!("sent to {id}\n"))
     }
 
-    /// `prw screen <id> [--json]`
     pub fn screen(&self, id: &str) -> Reply {
         let screen = Client::new(self.app.state_dir())
             .screen(id)
@@ -73,8 +66,6 @@ impl SessionsWords<'_> {
             .collect())
     }
 
-    /// `prw sessions [--all] [--json]`: id, job, ticket, PR, since, attached or not; with `--all` every session prw
-    /// started, live or ended, and any host no record knows (the Sessions sheet).
     pub fn list(&self) -> Reply {
         let (state_dir, conn) = (self.app.state_dir(), self.app.open()?);
         let sessions = if self.args.has("--all") {
@@ -110,7 +101,6 @@ impl SessionsWords<'_> {
             .collect())
     }
 
-    /// `prw sessions start <kind> [--repo ..] [--pr ..] [--ticket ..] [--folder ..] [--input ..]`: the session of a job.
     pub fn start_job(&self, kind: &str) -> Reply {
         let args = self.args;
         let jobs = Kind::ALL.into_iter().filter(|kind| *kind != Kind::Mine);
@@ -150,7 +140,6 @@ impl SessionsWords<'_> {
         Ok(json(json!({ "result": result, "id": id })))
     }
 
-    /// `prw sessions tell <repo#pr> <text>`: a message for a PR goes to the session whose record holds it.
     pub fn tell(&self, pr: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
         End::of(state_dir).reap(&mut conn).map_err(usage)?;
@@ -163,8 +152,6 @@ impl SessionsWords<'_> {
         Ok(format!("told {}\n", session.id))
     }
 
-    /// `prw sessions restart <id> <text>`: the session's program is closed and its conversation goes on (`claude --resume`),
-    /// hearing `text` first. A session that moves to another repo cannot do it itself: its helper does, after it.
     pub fn restart(&self, id: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
         let session = Record::get(&conn, id)
@@ -173,7 +160,6 @@ impl SessionsWords<'_> {
         let went = End::of(state_dir)
             .close(&mut conn, &session)
             .and_then(|()| {
-                // nobody waits on this helper: on a busy Mac the old host gets longer to go than a resume's own wait
                 End::of(state_dir).wait_gone(&session.host, std::time::Duration::from_secs(30));
                 Launcher::of(state_dir).resume_with(id, text)
             });
@@ -190,14 +176,12 @@ impl SessionsWords<'_> {
         Ok(format!("{id} goes on\n"))
     }
 
-    /// `prw event <session> stop|approval|idle|end|tool`: the hook of a session, its JSON on stdin.
     pub fn event(&self, id: &str, word: &str) -> Reply {
         Event::of(self.app.state_dir(), id)
             .apply(word, &Self::hook_input())
             .map_err(usage)
     }
 
-    /// `prw session-start [--watched-only] | --install`: the hook of a Claude you open yourself.
     pub fn session_start(&self) -> Reply {
         let state_dir = self.app.state_dir();
         if self.args.has("--install") {
@@ -222,7 +206,6 @@ impl SessionsWords<'_> {
         }))
     }
 
-    /// The card of an open PR as the hook of a Claude of yours reads it.
     fn open_pr(card: Card) -> OpenPr {
         OpenPr {
             findings: card.items.open_finding_ids(),
@@ -238,7 +221,6 @@ impl SessionsWords<'_> {
         }
     }
 
-    /// What a hook gets on its standard input; nothing when it is a terminal.
     fn hook_input() -> String {
         let mut text = String::new();
         if !std::io::stdin().is_terminal() {

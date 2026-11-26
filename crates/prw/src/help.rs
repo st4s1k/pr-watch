@@ -1,11 +1,8 @@
-//! The words of prw as a list, and `prw <word> --help`: it answers whether the word exists. A word a session may run
-//! says what it does in its kind's table (`prw guard words <kind>`); the others say where to read the list.
 use prw_core::action::Word;
 use prw_core::wire::{usage, Reply};
 
 use crate::settingswords::SettingsWords;
 
-/// The variable a launch sets to the kind of its session (`review`, `fix`, ...).
 pub const KIND_VAR: &str = "PRW_SESSION_KIND";
 
 const UNLISTED: [(Word, &str); 5] = [
@@ -28,18 +25,15 @@ const UNLISTED: [(Word, &str); 5] = [
     ),
 ];
 
-/// The words of a call, asked about.
 pub struct Help<'a> {
     pub(crate) words: &'a [&'a str],
 }
 
 impl Help<'_> {
-    /// Whether `word` is a word of prw that `help` lists, or a switch (`<id>-on`, `<id>-off`; `prw switches` lists them).
     pub fn known(word: &str) -> bool {
         Word::parse(word).is_some_and(Word::listed) || SettingsWords::is_switch(word)
     }
 
-    /// The line that says a word is not one of prw's, with the list.
     pub fn unknown(&self) -> String {
         let listed: Vec<&str> = Word::ALL
             .iter()
@@ -53,12 +47,10 @@ impl Help<'_> {
         )
     }
 
-    /// `prw <word> --help`: exit 0 for a word of prw, with what it does where a session's table says.
     pub fn answer(&self) -> Reply {
         self.answer_for(std::env::var(KIND_VAR).ok().as_deref())
     }
 
-    /// Bare `prw help`: a session's own words, as `prw guard words <kind>` prints them; with no kind, the list of prw's.
     fn usage_for(kind: Option<&str>) -> String {
         match kind.and_then(prw_guard::parse_kind) {
             Some(kind) => prw_guard::KindWords(kind).block(),
@@ -66,7 +58,6 @@ impl Help<'_> {
         }
     }
 
-    /// The same for a session of `kind` (the launch sets `PRW_SESSION_KIND`): the closing line names that kind.
     fn answer_for(&self, kind: Option<&str>) -> Reply {
         if matches!(self.words, [] | ["help"] | ["-h"]) {
             return Ok(Self::usage_for(kind));

@@ -1,7 +1,3 @@
-//! `prw wait-build`: a build session waits until no other session's build runs. Only the process list tells: a build is
-//! a Maven launcher or a program the guard counts as a build, and the caller's own session (its Claude Code and all
-//! below it) is not "another session".
-
 use std::collections::HashSet;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,15 +6,10 @@ use prw_core::wire::{refused, Failure, Reply};
 
 use crate::processes::{Processes, Running};
 
-/// The whole word that makes a command Maven.
 const LAUNCHER: &str = "org.codehaus.plexus.classworlds.launcher.Launcher";
-/// The programs that only look at builds: their arguments may hold the pattern.
 const LOOKERS: [&str; 4] = ["ps", "pgrep", "grep", "prw"];
-/// The programs that run a script: the build tool is the word after them.
 const INTERPRETERS: [&str; 3] = ["sh", "bash", "zsh"];
-/// The program of a session's Claude Code.
 const SESSION: &str = "claude";
-/// What cargo runs for `cargo nextest`: the guard's list holds only `cargo`, which ends at once.
 const NEXTEST: &str = "cargo-nextest";
 
 pub struct BuildWait {
@@ -45,7 +36,6 @@ impl BuildWait {
         Processes::list().map(|processes| processes.0)
     }
 
-    /// A script or a Python shows in `ps` as its interpreter, so the word after it is the program.
     fn is_build(command: &str) -> bool {
         let mut words: Vec<&str> = command.split_whitespace().collect();
         let mut name = Processes::program(command).to_lowercase();
@@ -69,7 +59,6 @@ impl BuildWait {
         rest.contains(&LAUNCHER) || prw_guard::starts_build(&name, rest)
     }
 
-    /// A shell script (`sh -c …`) that holds a looker among its words only looks for builds.
     fn looks(words: &[&str]) -> bool {
         words.iter().any(|word| {
             let word = word.trim_matches(|c: char| !c.is_alphanumeric());
@@ -77,8 +66,6 @@ impl BuildWait {
         })
     }
 
-    /// The builds outside the caller's tree: the word, its ancestors and all below the session's Claude Code (below
-    /// the parent when no ancestor is one).
     fn others(&self, all: Vec<Running>) -> Vec<Running> {
         let own = std::process::id();
         let processes = Processes(all);
@@ -110,7 +97,7 @@ impl BuildWait {
     }
 
     fn wait(&self, list: impl Fn() -> Result<Vec<Running>, Failure>) -> Reply {
-        #[allow(clippy::disallowed_methods)] // the wait times real seconds, no state
+        #[allow(clippy::disallowed_methods)]
         let began = Instant::now();
         let mut last: Option<Running> = None;
         loop {

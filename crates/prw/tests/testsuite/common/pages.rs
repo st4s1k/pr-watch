@@ -1,7 +1,5 @@
-//! Reading Settings' pages: the names a section lists, and whether its Advanced fold is open.
 #![allow(dead_code)]
 
-/// The names a section shows before its Advanced fold, and those inside it, as typed (an apostrophe unescaped; a line that waits for Jira is not one).
 pub fn names(html: &str) -> (Vec<String>, Vec<String>) {
     let items = |part: &str| -> Vec<String> {
         part.split("<div class=\"field")
@@ -22,7 +20,6 @@ pub fn is_open(html: &str) -> bool {
         .is_some_and(|(_, fold)| fold.split('>').next().unwrap().contains(" open"))
 }
 
-/// A page of the server with its token.
 pub fn page(server: &super::server::Server, path: &str) -> super::server::Reply {
     server.get(&format!(
         "{path}{}t={}",
@@ -42,7 +39,6 @@ fn encode(text: &str) -> String {
         .collect()
 }
 
-/// A post as htmx sends a form: from the page's own origin, with the fields as pairs in order.
 pub fn post(
     server: &super::server::Server,
     path: &str,

@@ -1,8 +1,3 @@
-//! `prw install` and `prw uninstall`, run as programs in a temp HOME with the fake gh, a fake installer
-//! (brew or winget) and a release folder of three small skills. `prw install` writes config.json and the skill links,
-//! and a second install changes nothing; `--check` names what is missing and changes nothing; `--session-list` adds
-//! the waiting-PRs hook after a backup; `prw uninstall --keep` keeps config.json and takes the hook out; `--dry-run`
-//! writes nothing; the window's Uninstall answers with what it did.
 use crate::common;
 
 use std::collections::BTreeMap;
@@ -14,7 +9,6 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
-/// The fake gh's world: signed in as octo, acme/api readable.
 fn signed_in() -> String {
     json!({"answers": [
         {"args": ["auth", "status"], "stdout": "Logged in"},
@@ -31,10 +25,8 @@ fn signed_out() -> String {
     .to_string()
 }
 
-/// The file a release keeps beside a skill: the small skill an install writes at the plain name.
 const THIN: &str = "THIN-SKILL.example.md";
 
-/// A sandbox with no config.json, a release folder, and a PATH that holds only the fakes and the system's.
 struct World {
     s: Sandbox,
     env: Vec<(String, String)>,
@@ -103,7 +95,6 @@ impl World {
     }
 }
 
-/// Every file of the state folder (but its logs and db) and of HOME with its bytes, a link with its target.
 fn snapshot(s: &Sandbox) -> BTreeMap<String, String> {
     fn walk(root: &Path, at: &Path, found: &mut BTreeMap<String, String>) {
         for entry in fs::read_dir(at).into_iter().flatten().flatten() {
@@ -149,7 +140,6 @@ fn an_earlier_link_of_a_session_only_skill_moves_to_its_prw_name_once_and_its_ed
     let w = World::new(&signed_in());
     let first = w.prw(&["install", "--skills", "--repo", "acme/api"]);
     assert_eq!(first.code, 0, "{}{}", first.out, first.err);
-    // an install before the prw- names: the copy and its base under the plain name, the link in ~/.claude/skills
     let (copy, now) = (
         w.s.state().join("skills/pr-fix"),
         w.s.state().join("skills/prw-pr-fix"),
@@ -163,7 +153,6 @@ fn an_earlier_link_of_a_session_only_skill_moves_to_its_prw_name_once_and_its_ed
     fs::write(copy.join("SKILL.md"), "edited by me\n").unwrap();
     fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
     std::os::unix::fs::symlink(&copy, skill_link(&w, "pr-fix")).unwrap();
-    // a link of your own to somewhere else stays
     let own = w.s.root().join("mine");
     fs::create_dir_all(&own).unwrap();
     std::os::unix::fs::symlink(&own, skill_link(&w, "pr-check")).unwrap();
@@ -205,7 +194,6 @@ fn install_and_uninstall_change_what_they_say_and_nothing_else() {
 
 fn install_writes_the_config_and_the_skills_once() {
     let w = World::new(&signed_in());
-    // a write-ticket of your own
     let own = skill_link(&w, "write-ticket");
     fs::create_dir_all(&own).unwrap();
     fs::write(own.join("SKILL.md"), "mine\n").unwrap();
@@ -218,7 +206,6 @@ fn install_writes_the_config_and_the_skills_once() {
     assert_eq!(config["me"], "octo");
     assert_eq!(config["github_host"], "github.com");
     assert_eq!(config["repos"][0]["repo"], "acme/api");
-    // a session-only skill is not in ~/.claude/skills: PR Watch's sessions get it from the plugin folder
     assert!(
         fs::symlink_metadata(skill_link(&w, "prw-pr-fix")).is_err(),
         "prw-pr-fix is not linked for your own sessions"
@@ -282,7 +269,6 @@ fn install_writes_the_config_and_the_skills_once() {
     );
     assert_eq!(snapshot(&w.s), before, "a second install changes nothing");
 
-    // the extra, on its flag; the release's other files come with it
     let extra = w.prw(&["install", "--ticket-workflow"]);
     assert_eq!(extra.code, 0, "{}{}", extra.out, extra.err);
     assert!(w
@@ -294,7 +280,6 @@ fn install_writes_the_config_and_the_skills_once() {
         .is_file());
     assert!(skill_link(&w, "prw-ticket-workflow").exists());
 
-    // not signed in: no config, one line why
     let out = World::new(&signed_out());
     let refused = out.prw(&["install"]);
     assert_eq!(refused.code, 1, "{}{}", refused.out, refused.err);
@@ -326,7 +311,6 @@ fn the_check_names_what_is_missing_and_changes_nothing() {
     assert!(checked.out.contains("fix: prw install"), "{}", checked.out);
     assert_eq!(snapshot(&w.s), before);
 
-    // a ready computer: nothing needed is missing
     let ready = World::new(&signed_in());
     assert_eq!(ready.prw(&["install", "--repo", "acme/api"]).code, 0);
     let ok = ready.prw(&["install", "--check"]);
@@ -425,7 +409,6 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
     let config = fs::read_to_string(w.s.state().join("config.json")).unwrap();
     assert!(config.contains("\"session_list\": true"), "{config}");
 
-    // again: nothing is copied or changed
     let before = snapshot(&w.s);
     let again = w.prw(&["install", "--session-list"]);
     assert!(
@@ -435,7 +418,6 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
     );
     assert_eq!(snapshot(&w.s), before);
 
-    // uninstall --keep: the hook and the links go, config.json and the copies stay
     let gone = w.prw(&["uninstall", "--keep"]);
     assert_eq!(gone.code, 0, "{}{}", gone.out, gone.err);
     let settings = w.settings();
@@ -453,7 +435,6 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
         "the link is gone"
     );
 
-    // without --keep: your settings, the state folder and the logs go too
     let all = w.prw(&["uninstall"]);
     assert_eq!(all.code, 0, "{}{}", all.out, all.err);
     assert!(!w.s.state().exists());
@@ -510,7 +491,6 @@ fn a_missing_tool_is_installed_by_the_systems_installer() {
     };
     assert!(said.contains(wanted), "{said}");
 
-    // the check offers the same fix, as the line a person can run
     let checked = w.prw(&["install", "--check"]);
     assert!(
         checked.out.contains("Claude Code") && checked.out.contains(wanted),
@@ -597,7 +577,6 @@ fn the_ticket_board_flags_are_refused_as_unknown() {
     }
 }
 
-/// Guards the removal: an install never writes the board's folder in `~/.claude` and leaves a developer's link alone.
 #[cfg(unix)]
 #[test]
 fn an_install_leaves_the_ticketboard_folder_alone() {
@@ -635,7 +614,6 @@ fn an_install_leaves_the_ticketboard_folder_alone() {
 }
 
 mod first_run {
-    //! What the first run's check says when it fails (the window's Welcome tab reads the same words).
     use serde_json::json;
 
     #[test]
@@ -773,7 +751,6 @@ mod the_waiting_prs_hook_of_the_real_home {
 
     const STALE: &str = r#"{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "\"/x/prw\" session-start --watched-only --state-dir \"/private/tmp/gone/mine\""}]}]}}"#;
 
-    /// A home outside every temp folder: the user's real one, as far as the guard can tell.
     fn real_home(name: &str) -> std::path::PathBuf {
         let home =
             Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));

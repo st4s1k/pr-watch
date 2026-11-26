@@ -1,8 +1,3 @@
-//! The controls of the page that `prw serve` still answers (the switch, parts 1 and 7): the controls list
-//! (`dev/specs/controls-list.md`) has `prw serve` answering each backticked request under Cards. The controls the switch
-//! built (`hours`, `thread-autopush`, `conflict-solve` and the two words that went with the LaunchAgent) work. `prw` runs
-//! as a program in the testkit's sandbox; the test reads the list as a file. The window's own test of the list is
-//! `crates/window/tests/controls.rs`.
 use crate::common;
 use crate::common::session_id;
 use prw_core::session::Kind;
@@ -18,20 +13,17 @@ use common::{World, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-/// What prw serve says for an address it does not have (`routes::not_yet`).
 const NOT_YET: &str = "not built into this prw yet";
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The list file, its text.
 fn list() -> String {
     fs::read_to_string(repo().join("dev/specs/controls-list.md"))
         .expect("dev/specs/controls-list.md")
 }
 
-/// The text of one `## <name>` section of the list.
 fn section(text: &str, name: &str) -> String {
     let from = text
         .find(&format!("\n## {name}"))
@@ -41,7 +33,6 @@ fn section(text: &str, name: &str) -> String {
     rest[..end].to_string()
 }
 
-/// What the lines of a section send: the backticked `GET /api/x`, `POST /api/x` and `POST /api/action word`.
 fn tokens(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut addresses, mut words) = (BTreeSet::new(), BTreeSet::new());
     for part in text.split('`').skip(1).step_by(2) {
@@ -77,7 +68,6 @@ fn prw_serve_answers_every_listed_control() {
         |reply: &common::server::Reply| reply.code == 404 && reply.body.contains(NOT_YET);
     let mut lacking = Vec::new();
     for address in &addresses {
-        // an address that takes a POST answers a GET with 405: it is there; one it lacks answers 404 with its line
         let reply = server.api("GET", address, &json!({}));
         if not_built(&reply) {
             lacking.push(address.clone());
@@ -118,7 +108,6 @@ fn the_controls_built_for_the_switch_work() {
     };
     let card = || server.api("GET", "/api/status", &json!({})).json()["myPrs"][0].clone();
 
-    // Working hours: the times and the switch, a wrong time refused with nothing saved
     let set = press(json!({"action": "hours", "from": "09:00", "to": "17:30", "on": true}));
     assert_eq!(set.code, 200, "{}", set.body);
     assert_eq!(
@@ -133,7 +122,6 @@ fn the_controls_built_for_the_switch_work() {
     assert_eq!(wrong.code, 400, "{}", wrong.body);
     assert_eq!(config()["working_hours"]["from"], "09:00", "nothing saved");
 
-    // Auto-push: the card's own switch, which needs the card's Auto-fix
     let fix_on =
         press(json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": true}));
     assert_eq!(fix_on.code, 200, "{}", fix_on.body);
@@ -152,7 +140,6 @@ fn the_controls_built_for_the_switch_work() {
         press(json!({"action": "thread-autopush", "repo": "orders", "pr": 999, "on": true}));
     assert_eq!(nobody.json()["ok"], false);
 
-    // Solve on a conflict's row: the conflict session starts, once, though the global switch is off
     assert!(w
         .session(session_id(Kind::Conflict, "ORD-5", "orders", "167"))
         .is_none());
@@ -168,7 +155,6 @@ fn the_controls_built_for_the_switch_work() {
     let none = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 999}));
     assert_eq!(none.json()["ok"], false);
 
-    // A copy of the watcher elsewhere and the note of an older pause have no meaning in prw: answered, nothing to do
     for word in ["take-watcher", "pause-note-seen"] {
         let said = press(json!({"action": word}));
         assert_eq!(said.code, 200, "{word}: {}", said.body);
@@ -288,11 +274,6 @@ fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
 }
 
 mod controls_own {
-    //! The controls the list (`dev/specs/controls-list.md`) once covered only by the check that `prw serve` answers them
-    //! (the switch, part 7): Wait for someone, the Jira comments of a story, Stop and End chat session, take a link off a
-    //! new ticket, the rules' check, the Logs folder. `prw` runs as a program in the
-    //! sandbox; each press is made as the page makes it and read back from the page's own addresses. They cover what
-    //! the code already did, so none of them could fail first.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -329,7 +310,6 @@ mod controls_own {
         assert_eq!(card["cards"][0]["wait"]["mark"]["who"], "Lena");
         assert_eq!(card["cards"][0]["merge"]["text"], "held: waits for Lena");
 
-        // nobody named, or no PR: refused, the mark stays
         for bad in [
             json!({"repo": "orders", "pr": 167}),
             json!({"repo": "orders", "who": "Lena"}),

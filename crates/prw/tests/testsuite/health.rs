@@ -1,7 +1,4 @@
 mod health_flow {
-    //! The flow rules `missed` and `truth` of Health, end to end with the clock set by `PRW_NOW`: a kept move that
-    //! expects a later one which does not come in its time (a merged PR whose ticket's step does not finish), and a kept
-    //! state GitHub or Jira contradicts. (`late` is in `sessions.rs`'s block `sessions_end_and_flow`.)
     use crate::common;
 
     use common::jiraworld::issue;
@@ -17,7 +14,6 @@ mod health_flow {
             .json()
     }
 
-    /// The problem of `rule` Health lists, if any.
     fn found(s: &Sandbox, now: &str, rule: &str) -> Option<String> {
         health(s, now)["problems"]
             .as_array()
@@ -59,7 +55,6 @@ mod health_flow {
         }
     }
 
-    /// A ticket's step in PR open: read, plan, written, build, test, the PR.
     const TO_PR: [&str; 6] = ["read", "plan", "written", "build_it", "test", "pr_opened"];
 
     #[test]
@@ -70,7 +65,6 @@ mod health_flow {
         pictures(&s, T0, &[open(182, "PRJ-5")]);
         pictures(&s, T0, &[merged(182, "PRJ-5")]);
 
-        // within the 10 minutes nothing is missed
         assert_eq!(found(&s, "2026-11-02T09:10:00Z", "missed"), None);
         let line = found(&s, "2026-11-02T09:11:00Z", "missed").expect("missed");
         assert_eq!(
@@ -78,10 +72,8 @@ mod health_flow {
             "PRJ-5 pr Merged since 09:00 UTC: no step Finishing after 10 min · app · missed"
         );
 
-        // the step finishes (late): the move came, and nothing is missed any more
         step(&s, "2026-11-02T09:12:00Z", "PRJ-5", &["merged"]);
         assert_eq!(found(&s, "2026-11-02T09:30:00Z", "missed"), None);
-        // after a day it is no longer looked at
         assert_eq!(found(&s, "2026-11-03T10:00:00Z", "missed"), None);
     }
 
@@ -91,7 +83,6 @@ mod health_flow {
         s.config(CONFIG);
         step(&s, T0, "PRJ-8", &TO_PR);
         pictures(&s, T0, &[open(187, "PRJ-8")]);
-        // the ticket is claimed (Not yours): its table has no way into Finishing from there
         let run = s.prw_with(
             &[("PRW_NOW", T0)],
             "",
@@ -106,7 +97,6 @@ mod health_flow {
     fn a_merged_pr_expects_no_step_while_its_ticket_has_another_pr_open_or_has_no_step() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        // PRJ-6 has a second PR still open; PRJ-7 has no step at all; a PR with no ticket has none to finish
         step(&s, T0, "PRJ-6", &TO_PR);
         pictures(
             &s,
@@ -135,7 +125,6 @@ mod health_flow {
     fn a_pr_state_github_contradicts_is_a_truth_problem_once_it_is_over_10_minutes_old() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        // kept Merged, while GitHub still says open
         pictures(&s, T0, &[open(190, "")]);
         let moved = s.prw_with(
             &[("PRW_NOW", T0)],
@@ -151,19 +140,15 @@ mod health_flow {
             ],
         );
         assert_eq!(moved.code, 0, "{}{}", moved.out, moved.err);
-        // a kept state under 10 minutes old is left for the next look
         pictures(&s, "2026-11-02T09:05:00Z", &[open(190, "")]);
         assert_eq!(found(&s, "2026-11-02T09:08:00Z", "truth"), None);
-        // GitHub's word is 10 minutes old or less, the state is older
         pictures(&s, "2026-11-02T09:20:00Z", &[open(190, "")]);
         let line = found(&s, "2026-11-02T09:22:00Z", "truth").expect("truth");
         assert_eq!(
             line,
             "orders#190: the app says Merged since 09:00 UTC: GitHub says open · app · truth"
         );
-        // GitHub's word is old: no facts, no problem
         assert_eq!(found(&s, "2026-11-02T09:40:00Z", "truth"), None);
-        // a state that holds what GitHub says is no problem
         pictures(&s, "2026-11-02T09:45:00Z", &[merged(190, "")]);
         assert_eq!(found(&s, "2026-11-02T09:46:00Z", "truth"), None);
     }
@@ -182,7 +167,6 @@ mod health_flow {
         ];
         let jira = jira_of(&tickets);
         let w = world(&jira);
-        // the app keeps PRJ-2 in Finishing; Jira has it in To Do
         step(
             &w.s,
             T0,
@@ -197,7 +181,6 @@ mod health_flow {
                 "merged",
             ],
         );
-        // a session of PR Watch's is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
         let folder = w.folder("plan").display().to_string();
         w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
         check(&w, "2026-11-02T09:20:00Z");
@@ -208,7 +191,6 @@ mod health_flow {
         );
     }
 
-    /// A kept `Merged` on a PR GitHub still says is open: the truth problem, when it is looked at from `now`.
     fn merged_while_open(s: &Sandbox, kept_at: &str, github_at: &str, now: &str) -> Option<String> {
         pictures(s, kept_at, &[open(190, "")]);
         let moved = s.prw_with(
@@ -258,7 +240,6 @@ mod health_flow {
         s.config(CONFIG);
         pictures(&s, T0, &[failing(191, false)]);
         pictures(&s, "2026-11-02T09:20:00Z", &[failing(191, false)]);
-        // the teammate's PR waits for GitHub (the author's turn), whatever its checks say
         assert_eq!(found(&s, "2026-11-02T09:22:00Z", "truth"), None);
         let listed = s.prw_with(&[("PRW_NOW", T0)], "", &["state", "list", "pr", "--json"]);
         let states: Vec<(String, String)> = listed.json()["states"]
@@ -280,9 +261,6 @@ mod health_flow {
 }
 
 mod health_red_rows {
-    //! Two false red rows of Health: the login row after an update (the server kept the folder of the bundle the update
-    //! deleted, so `claude auth status` could not run), and its fix, which a login does not give for any failure but
-    //! Claude saying it is logged out. Plus the server moving to its own folder at start.
     use crate::common::server::Server;
     use crate::common::PRW;
     use serde_json::Value;
@@ -292,7 +270,6 @@ mod health_red_rows {
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#;
 
-    /// `prw <args>` from a folder that was deleted under it, as a restarted server sees its old bundle.
     fn from_deleted_folder(s: &Sandbox, env: &[(&str, &str)], args: &[&str]) -> Run {
         let mut command = s.command(Path::new("/bin/sh"));
         command
@@ -344,9 +321,8 @@ mod health_red_rows {
     #[test]
     fn a_check_that_fails_with_no_answer_gives_open_logs_and_a_logout_still_gives_the_login() {
         let s = setup();
-        // a claude that fails without saying anything of a login
         let broken = s.bin().join("claude");
-        s.remove("claude"); // the fake is a link: write a new file, never through it
+        s.remove("claude");
         std::fs::write(&broken, "#!/bin/sh\necho boom >&2\nexit 1\n").unwrap();
         let mut perms = std::fs::metadata(&broken).unwrap().permissions();
         std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
@@ -354,7 +330,6 @@ mod health_red_rows {
         let red = background(&s.prw(&["health", "--json"]).json()).expect("a red row");
         assert_eq!(red["fix"], "Open Logs.", "{red}");
 
-        // Claude says it is logged out: the login fix (a fresh state, the first answer is kept 10 minutes)
         let s = setup();
         let out = s.prw_with(
             &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
@@ -406,9 +381,6 @@ mod health_red_rows {
 }
 
 mod health_stream {
-    //! Health in Rust, part 3, end to end: `prw serve` runs as a program with the fake gh and the fake claude. The stream
-    //! sends the `session` slice (a reviewing card's lock moves in place) and the `errors` slice (the toast of a new
-    //! error); /api/status carries the toasts (`notices`) and /api/activity the week's line per kind and model (`models`).
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -445,7 +417,6 @@ mod health_stream {
         said.json()
     }
 
-    /// A word `prw` runs at T1, as the review session's Claude when `session` is given.
     fn prw(w: &World, session: &str, words: &[&str]) {
         *w.now.borrow_mut() = T1.into();
         let notify = w.log("notified");
@@ -457,7 +428,6 @@ mod health_stream {
         assert_eq!(run.code, 0, "{words:?}: {}", run.err);
     }
 
-    /// The page's stream, open.
     struct Events {
         stream: TcpStream,
         seen: String,
@@ -493,12 +463,10 @@ mod health_stream {
             }
         }
 
-        /// The first event of `kind` that came, waiting up to 10 s.
         fn of_kind(&mut self, kind: &str) -> Value {
             self.of_kind_where(kind, |_| true)
         }
 
-        /// The first event of `kind` that `fits`, waiting up to 10 s.
         fn of_kind_where(&mut self, kind: &str, fits: impl Fn(&Value) -> bool) -> Value {
             let find = |seen: &str| {
                 seen.lines()
@@ -519,7 +487,6 @@ mod health_stream {
         let server = serve(&w);
         let mut events = Events::open(&server);
 
-        // the pass says its step: the card's lock comes in the stream, for the page to put in place
         prw(
             &w,
             session_name(),
@@ -547,7 +514,6 @@ mod health_stream {
         assert_eq!(card["lock"]["detail"], "reading the ticket", "{session}");
         assert!(card["reason"].is_string(), "{session}");
 
-        // a new error: its toast comes in the stream, and /api/status has it for a page that opens now
         prw(&w, "", &["report", "something broke"]);
         let errors = events.of_kind("errors");
         assert_eq!(errors["errors"], json!({"open": 1, "worst": "error"}));
@@ -562,7 +528,6 @@ mod health_stream {
         assert_eq!(state["notices"], errors["notices"]);
         assert_eq!(state["errors"], errors["errors"]);
 
-        // Activity's week: the pass's line, its model and use from its Claude Code log (740 output tokens: 3700 units)
         let claude = w.session(session_name()).expect("the review session")["claude"]
             .as_str()
             .unwrap()

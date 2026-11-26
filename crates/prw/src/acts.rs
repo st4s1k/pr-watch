@@ -1,14 +1,9 @@
-//! What each switch did in the act step, one line per PR it moved: told from the lines the step wrote in the actions
-//! log. A new switch is a new row of `SWITCHES`, and its rule is a function of `Switch`.
 use prw_core::prkey::PrKey;
 use prw_pr::check::Said;
 
-/// The logs of the act step, one per switch, in the order of `SWITCHES`.
 pub struct Acts(pub [Vec<String>; 4]);
 
 impl Acts {
-    /// One line per switch and PR: "Auto-rebase: orders #12 pushed", amber for one that needs a look; a switch that did
-    /// nothing says so. `queued`: the reviews waiting in line.
     pub fn lines(&self, queued: usize) -> Vec<Said> {
         let mut found = Vec::new();
         for (switch, log) in SWITCHES.iter().zip(&self.0) {
@@ -25,10 +20,8 @@ impl Acts {
     }
 }
 
-/// One row of `SWITCHES`: a switch, what it says when it did nothing, and how its log is told.
 struct Switch {
     name: &'static str,
-    /// What it says when it did nothing.
     nothing: &'static str,
     said: fn(&[String], usize) -> Vec<Said>,
 }
@@ -57,7 +50,6 @@ const SWITCHES: [Switch; 4] = [
 ];
 
 impl Switch {
-    /// "orders#12: rebased" as ("orders #12", "rebased"); a line that is no PR's gives nothing.
     fn split(line: &str) -> Option<(String, &str)> {
         let (key, said) = line.split_once(": ")?;
         let pr = key.parse::<PrKey>().ok()?;
@@ -106,7 +98,6 @@ impl Switch {
         }
     }
 
-    /// "orders #12, api #3 started · 2 in line".
     fn reviews(lines: &[String], queued: usize) -> Vec<Said> {
         let started: Vec<String> = lines
             .iter()

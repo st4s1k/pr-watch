@@ -1,6 +1,3 @@
-//! The words of the review queue: `prw review-now <repo> <pr>`, `prw review-stop <repo> <pr>` and `prw queue-order
-//! [<repo>#<pr> ... | --auto]`. The call is parsed in prw-core (`ReviewQueue`). They say what the page's presses say,
-//! in one line; what they do is in prw-reviews.
 use prw_core::action::{Parsed, ReviewQueue};
 use prw_core::wire::{refused, Reply};
 use prw_reviews::{Press, Said};
@@ -20,7 +17,6 @@ impl ReviewWords<'_> {
         }
     }
 
-    /// Do one word of the review queue. A call in a wrong shape says its line once the db is open.
     pub fn run(&self, said: Parsed<ReviewQueue>) -> Reply {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);

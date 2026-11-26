@@ -1,8 +1,3 @@
-//! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | claims | yield | step | pr-staged | ask | unask |
-//! question | decided | decision | repo | ticket-needed | ticket-needed-done | ticket-reopen | ticket-start`. The last two run only in
-//! the ticket's own Ticket chat, on your ask. The call is parsed in prw-core (`Ticket`); here
-//! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
-//! PR Watch sets in every session it starts.
 use prw_core::action::{Parsed, Ticket};
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
@@ -28,8 +23,6 @@ impl TicketWords<'_> {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
 
-    /// Who runs `claim-ticket`: the session PR Watch started (`PR_WATCH_BACKGROUND`), else the tool `PR_WATCH_BY` names,
-    /// else the session of yours whose Claude Code runs this word (found by its process), else a terminal.
     fn claimer(conn: &store::Connection) -> Holder {
         if let Some(session) = Some(Self::session()).filter(|who| !who.is_empty()) {
             return Holder::Session(session);
@@ -48,7 +41,6 @@ impl TicketWords<'_> {
         })
     }
 
-    /// `prw claims`: every ticket claim, who holds it, since when and whether that session runs.
     pub fn claims(&self) -> Reply {
         let conn = self.app.open()?;
         let records = Record::all(&conn).map_err(usage)?;
@@ -61,21 +53,17 @@ impl TicketWords<'_> {
         Ok(prw_tickets::Claims::list(&claims, &records, &running))
     }
 
-    /// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`
-    /// or a `question` says it after its ticket is checked.
     pub fn run(&self, said: Parsed<Ticket>) -> Reply {
         let args = self.args;
         let (state_dir, registry) = (self.app.state_dir(), self.app.registry());
         let mut conn = self.app.open()?;
         let (me, now) = (Self::session(), clock::now());
         let said = said?;
-        // a ticket you are on stops its session before its next word
         if let Some(line) =
             Self::stops_on(&said).and_then(|key| prw_tickets::Claims::held(&conn, key))
         {
             return Err(Failure { code: 3, line });
         }
-        // a ticket that left My tickets opens no PR
         let still_here = |conn: &store::Connection, key: &str| {
             prw_tickets::Left { state_dir }
                 .stop(conn, key)
@@ -167,7 +155,6 @@ impl TicketWords<'_> {
                 now,
             ),
             Ticket::NeededDone { key, id } => {
-                // the ticket of the session that runs it speaks for its story
                 let own = || {
                     let kept = Record::get(&conn, &me).ok().flatten();
                     kept.map(|own| own.key).unwrap_or_default()
@@ -207,7 +194,6 @@ impl TicketWords<'_> {
             })
     }
 
-    /// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.
     fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
         match said {
             Ticket::Step { key, .. }
@@ -229,8 +215,6 @@ impl TicketWords<'_> {
         }
     }
 
-    /// The questions of `prw ask <KEY> <words>`: a text starts a question, --recommended and --why set the question just
-    /// before them. None for no question, or a flag with no question before it or no value.
     fn round_of(&self) -> Option<Vec<Asked>> {
         let args = self.args;
         let mut asked: Vec<Asked> = args.words()[2..]
@@ -242,7 +226,6 @@ impl TicketWords<'_> {
             .collect();
         for name in ["--recommended", "--why"] {
             for (before, value) in args.placed(name) {
-                // the words before the flag include `ask` and the key: the question just before it is one after those
                 let one = asked.get_mut(before.checked_sub(3)?)?;
                 let value = value?.to_string();
                 if name == "--recommended" {

@@ -1,9 +1,3 @@
-//! Settings in prw, part 1, end to end: `prw` run as a program in the sandbox with the fake gh. GET /api/config gives
-//! the saved values with their defaults and rules; a save with an unreadable repo is refused with the field's error and
-//! writes nothing; a good save writes config.json and config.json.bak; Undo shows what changes back and Rollback
-//! restores it; a preset preview writes nothing; the switch words change config.json; `prw config` prints its values;
-//! `prw rules` prints the permission rules and "Add them for me" keeps a backup; a reference repo is fetched and read at
-//! origin's main; and a save of a risky key from the phone is refused.
 use crate::common;
 
 use std::fs;
@@ -70,7 +64,6 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
-/// The output of a git call in `dir`, without its last newline.
 fn git_out(dir: &Path, args: &[&str]) -> String {
     let run = Command::new("git")
         .args(args)
@@ -88,7 +81,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     world(&s);
     let server = Server::start(&s, &[]);
 
-    // GET /api/config: as saved, the defaults it leaves out, the rules, what is wrong now
     let read = server.api("GET", "/api/config", &json!({})).json();
     assert_eq!(read["config"]["me"], "me");
     assert_eq!(read["config"]["check_interval"], 90);
@@ -108,7 +100,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         .unwrap()
         .contains("Bash("));
 
-    // a field that breaks its rule, and a repo gh cannot read: refused, nothing written
     let before = config_file(&s);
     let bad = save(&server, &orders(json!({"check_interval": 5})), false);
     assert_eq!(bad["ok"], false);
@@ -129,12 +120,10 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(config_file(&s), before, "a refused save writes nothing");
     assert!(!s.state().join("config.json.bak").exists());
 
-    // check=true stops after the checks
     let checked = save(&server, &orders(json!({"check_interval": 200})), true);
     assert_eq!(checked["ok"], true);
     assert_eq!(config_file(&s), before);
 
-    // a good save: the file and its backup; a field left out takes its default
     let good = save(
         &server,
         &orders(json!({"check_interval": 120, "title": ""})),
@@ -148,7 +137,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
             .unwrap();
     assert_eq!(backup["check_interval"], 90);
 
-    // Undo shows what changes back, and Rollback restores it
     let undo = server.api("GET", "/api/config/undo", &json!({})).json();
     let rows = undo["changes"].as_array().unwrap();
     let row = rows
@@ -173,7 +161,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(back.json()["ok"], true, "{}", back.body);
     assert_eq!(saved(&s)["check_interval"], 90);
 
-    // presets: yours are kept in presets.json, a preview writes nothing
     let preset = json!({"title": "Billing", "host": "github.com", "jira_team": "",
         "repos": [{"repo": "acme/billing", "name": "billing", "auto_review": true, "evidence": ""}]});
     let made = server
@@ -215,7 +202,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         .iter()
         .all(|p| p["title"] != "Billing"));
 
-    // the switch words change config.json and /api/config shows it
     assert_eq!(s.prw(&["auto-fix-off"]).code, 0);
     assert_eq!(saved(&s)["auto_fix"]["on"], false);
     let shown = server.api("GET", "/api/config", &json!({})).json();
@@ -263,7 +249,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(one["auto_fix"]["on"], false);
     assert_eq!(one["auto_merge"]["on"], false);
 
-    // `prw config`
     assert_eq!(s.prw(&["config", "me"]).out, "me\n");
     assert_eq!(s.prw(&["config", "services"]).out, "orders\n");
     assert_eq!(
@@ -272,7 +257,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     );
     assert_eq!(s.prw(&["config", "nonsense"]).code, 1);
 
-    // the permission rules, and "Add them for me" with a backup first
     let rules = s.prw(&["rules"]);
     assert!(
         rules.out.contains("Bash(") && rules.out.contains(":*)"),
@@ -297,7 +281,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     let again = server.api("POST", "/api/setup/rules", &json!({})).json();
     assert_eq!(again["status"], "present");
 
-    // reference repos: fetched into a cache, read at origin's main
     let bare = s.home().join("ref.git");
     let work = s.home().join("arch");
     git(
@@ -325,7 +308,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     git(&work, &["add", "."]);
     git(&work, &["commit", "--quiet", "-m", "adr"]);
     git(&work, &["push", "--quiet", "origin", "HEAD:main"]);
-    // a second file in a second commit: a path after `--` keeps `grep` and `diff` to it
     let first = git_out(&work, &["rev-parse", "HEAD"]);
     fs::create_dir_all(work.join("src")).unwrap();
     fs::write(work.join("src/other.md"), "the queue in src\n").unwrap();
@@ -395,7 +377,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     );
     server.stop();
 
-    // a save of a risky key from the phone is refused; another key goes through
     let network = s.state().join("network.json");
     fs::write(
         &network,
@@ -454,7 +435,6 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
         "{refused}"
     );
 
-    // a folder with no git saves, and syncs as a docs folder
     let plain = s.home().join("team-notes");
     fs::create_dir_all(&plain).unwrap();
     fs::write(plain.join("onboarding.md"), "start here\n").unwrap();
@@ -473,7 +453,6 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
     server.stop();
 }
 
-/// What a repo's row says when its read got no answer.
 const UNCHECKED: &str = "not checked, GitHub does not answer";
 
 #[test]
@@ -585,9 +564,6 @@ fn the_working_hours_are_switched_off_and_on_by_their_word_and_keep_their_times(
 }
 
 mod settings_keep {
-    //! Settings keep what you set (the parity gap of 2026-10-31): a config with groups, rules, reference repos and a repo
-    //! with every switch, its short name, folder and host, saved from a form that leaves them out, comes back equal; the
-    //! switch leaves it as it is, and so does the first run's start for a repo it ticks again.
     use crate::common;
 
     use std::fs;
@@ -597,7 +573,6 @@ mod settings_keep {
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    /// A config as Save writes it, everything the form may leave out set.
     fn full(s: &Sandbox) -> Value {
         let reference = s.home().join("arch");
         let folder = s.home().join("orders-work");
@@ -654,7 +629,6 @@ mod settings_keep {
             assert_eq!(after[key], before[key], "{key} after the save");
         }
 
-        // a key the form names empty is cleared: only a key left out is kept
         let cleared = json!({"me": "me", "groups": {}, "rules": [], "reference_repos": [],
         "repos": [{"repo": "acme/orders", "name": "orders"}]});
         let done = server
@@ -690,10 +664,6 @@ mod settings_keep {
 }
 
 mod act_rules_write {
-    //! The one write of Settings outside prw's state folder: "Add them for me" puts prw's permission rules into
-    //! `permissions.allow` of `~/.claude/settings.json`. A file that is not JSON is left as it is and nothing else is
-    //! written; a good one is copied to the state folder's `backups/` first and keeps everything else in it; a second press
-    //! adds nothing and copies nothing; with no file there is nothing to copy.
     use crate::common;
 
     use std::fs;
@@ -718,14 +688,12 @@ mod act_rules_write {
         let server = Server::start(&s, &[]);
         let file = s.home().join(".claude").join("settings.json");
 
-        // no file yet: made, with nothing to copy
         let made = press(&server);
         assert_eq!(made["ok"], true, "{made}");
         assert_eq!(made["status"], "added");
         assert_eq!(backups(&s), 0);
         fs::remove_file(&file).unwrap();
 
-        // a file that is not JSON: refused, left as it is, no backup
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, "{ not json").unwrap();
         let refused = press(&server);
@@ -737,7 +705,6 @@ mod act_rules_write {
         assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
         assert_eq!(backups(&s), 0);
 
-        // a file that is not Claude Code's shape: refused too
         fs::write(&file, r#"{"permissions": {"allow": "all"}}"#).unwrap();
         assert_eq!(press(&server)["ok"], false);
         assert_eq!(
@@ -745,7 +712,6 @@ mod act_rules_write {
             r#"{"permissions": {"allow": "all"}}"#
         );
 
-        // a good file: copied first, everything else kept
         let old = r#"{"permissions": {"allow": ["Bash(ls:*)"]}, "model": "x"}"#;
         fs::write(&file, old).unwrap();
         let added = press(&server);
@@ -767,7 +733,6 @@ mod act_rules_write {
         assert_eq!(now["permissions"]["allow"][0], "Bash(ls:*)");
         assert_eq!(now["permissions"]["allow"].as_array().unwrap().len(), 2);
 
-        // pressed again: nothing added, nothing copied
         let again = press(&server);
         assert_eq!(again["status"], "present");
         assert_eq!(backups(&s), 1);
@@ -810,7 +775,6 @@ fn a_set_saves_one_key_and_keeps_the_rest() {
     );
     server.stop();
 
-    // setting github_host and clearing it back to "" on a config without me or repos
     let empty = Sandbox::new(PRW);
     empty.config("{}");
     world(&empty);
@@ -981,8 +945,6 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     let expected_https = jira.url.replace("http://", "https://");
     assert_eq!(saved(&s)["jira_site"], expected_https);
 
-    // Note: FakeJira listens over http://, so test `jira/test` against `jira.url` directly, and
-    // verify `jira_site` validation / trailing slash trimming via `jira_site` above and setting `jira_site` to `https://acme.atlassian.net/` below.
     let set_acme = server.api(
         "POST",
         "/api/settings/set",

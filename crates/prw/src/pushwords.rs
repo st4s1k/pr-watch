@@ -1,6 +1,3 @@
-//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw pr-edit`, `prw switch`. The
-//! PR is parsed in prw-core; here they print the answer; what they do is in prw-push. A number that is none is said
-//! where each word read it before: after the db opens, and for `pr-edit` after the session is known.
 use prw_core::action::Parsed;
 use prw_core::github::Edit;
 use prw_core::keep;
@@ -15,7 +12,6 @@ use serde_json::json;
 
 use crate::app::App;
 
-/// The switches a card keeps.
 const SWITCHES: [&str; 5] = [
     "auto_push",
     "auto_fix",
@@ -37,7 +33,6 @@ impl PushWords<'_> {
         Ok(format!("{}\n", folder.display()))
     }
 
-    /// `prw checkout-keep` and `prw checkout-throw`: the unsaved changes of a PR's checkout that no session works in.
     pub fn checkout_press(&self, pr: Parsed<PrKey>, how: Press) -> Reply {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
@@ -93,18 +88,14 @@ impl PushWords<'_> {
         let mut ctx = self.app.ctx(&mut conn);
         let on = pr?;
         prw_fix::taken::Taken(&on).refuse_yours(&ctx)?;
-        // the ids of one answer, comma between: each gets it
         id.split(',')
             .map(|id| prw_fix::items::Items::reply(&mut ctx, &on, id, text))
             .collect()
     }
 
-    /// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
-    /// its PR: one PR Watch started, or from a plain shell the session of yours that holds the PR.
     pub fn pr_edit(&self, pr: Parsed<PrKey>) -> Reply {
         let args = self.args;
         let session = std::env::var("PR_WATCH_BACKGROUND").ok();
-        // the key as PR Watch stores it, `<short name>#<number>`, whichever way the repo was typed
         let pr = pr?;
         let pr = match self.app.watched(pr.repo()) {
             Ok(repo) => PrKey::new(repo.name, pr.number()),
@@ -130,7 +121,6 @@ impl PushWords<'_> {
         })
     }
 
-    /// `prw reply <repo> <pr> <id> --drop`: the reply drafted for a teammate's comment is taken back.
     pub fn reply_drop(&self, pr: Parsed<PrKey>, id: &str, text: &[&str]) -> Reply {
         if !text.is_empty() {
             return Err(usage(

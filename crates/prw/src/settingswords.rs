@@ -1,7 +1,3 @@
-//! The words of Settings: the switch words (`auto-fix-on`, `auto-review-off orders`, ...), `auto-review-hours`,
-//! `notify-test`, `switches <repo> <pr>`, `config <key>`, `rules` and `read refs ...`. What each does is in prw-settings.
-//! `auto-review-hours` and `read refs` are parsed in prw-core (`Hours`, `Refs`).
-
 use prw_core::action::{Hours, Parsed, Refs};
 use prw_core::notify;
 use prw_core::prkey::PrKey;
@@ -20,7 +16,6 @@ pub struct SettingsWords<'a> {
 }
 
 impl SettingsWords<'_> {
-    /// A switch word: `<id>-on` or `<id>-off`.
     pub fn is_switch(word: &str) -> bool {
         Switch::of_word(word).is_some()
     }
@@ -50,7 +45,6 @@ impl SettingsWords<'_> {
         .map_err(refused)
     }
 
-    /// `notify-on`, `notify-off` are switch words; this is the test notification.
     pub fn notify_test() -> Reply {
         notify::send(
             "PR Watch",

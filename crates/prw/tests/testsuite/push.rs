@@ -1,11 +1,6 @@
 mod pushes {
-    //! The pushes of prw: rebases, fix pushes and their sessions, team comments and wait marks, the conflict replay.
-    //! Settled by running prw with real git on a temp remote and the fake gh. A test that fails is ignored and names the
-    //! item that un-ignores it.
 
     mod comments {
-        //! Parity check, part 2 (dev/specs/rust-parity.md): the team comments and the wait marks of the pushes group, settled
-        //! by running prw with the fake gh (and the fake Jira for the story).
         use crate::common;
 
         use common::ghworld::{node, open_prs};
@@ -24,7 +19,6 @@ mod pushes {
         "url": format!("https://github.com/acme/orders/pull/167#r{id}"), "createdAt": "2026-11-02T09:00:00Z"})
         }
 
-        /// The thread as GitHub answers the query: all its comments, and its `last` three.
         fn thread(id: &str, resolved: bool, comments: Vec<Value>) -> Value {
             let last = comments
                 .iter()
@@ -37,7 +31,6 @@ mod pushes {
         "comments": {"nodes": comments}, "last": {"nodes": last}})
         }
 
-        /// GitHub's world: PR 167 of yours at `head` with these review threads.
         fn github(w: &World, head: &str, threads: Vec<Value>) {
             let fields = json!({"headRefOid": head, "reviewThreads": {"nodes": threads}});
             open_prs(&w.s, &[(167, node(167, "me", TITLE, fields))]);
@@ -150,7 +143,6 @@ mod pushes {
             }
         }
 
-        /// Merge on, so the card's merge line says why a PR is held.
         fn merge_on(w: &World) {
             let path = w.s.state().join("config.json");
             let mut config: Value =
@@ -173,7 +165,6 @@ mod pushes {
             let server = Server::start(&w.s, &[]);
             set_mark(&w, "you");
             assert_eq!(card(&server, 167)["merge"]["text"], "held: your go");
-            // the login of the config, the GitHub name the card read (Name of me), and its first word
             for who in ["me", "Name of me", "Name"] {
                 set_mark(&w, who);
                 assert_eq!(
@@ -228,8 +219,6 @@ mod pushes {
         }
     }
     mod fixes {
-        //! Parity check, part 2 (dev/specs/rust-parity.md): the fix pushes and the fix sessions of the pushes group, settled by
-        //! running prw with real git on a temp remote, the fake gh and the fake claude.
         use crate::common;
         use crate::common::session_id;
         use prw_core::session::Kind;
@@ -263,7 +252,6 @@ mod pushes {
             std::fs::read_to_string(w.log(tag)).unwrap_or_default()
         }
 
-        /// A world with PR 167 in Fixing (the picture's findings), a plan session of ORD-5 running, and a fix staged.
         fn staged_world() -> (World, Remote) {
             let w = World::new(CONFIG);
             common::auto_on(&w.s, "orders#167");
@@ -435,7 +423,6 @@ mod pushes {
             let told = review_reads(&w, &remote, json!([]));
             assert!(told.contains("+the fix"), "{told}");
 
-            // it read them: the next check pushes, with the lease
             at(&w, T1, &["check", "--once"]);
             assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
             assert_ne!(remote.branch_head(&w.s), remote.head);
@@ -768,7 +755,6 @@ mod pushes {
             server.stop();
         }
 
-        /// GitHub's world: PR 167 of yours with a teammate's comment (`ann`, t-1) and a finding of yours.
         fn github(w: &World, remote: &Remote, comment: bool) {
             github_at(w, &remote.head, comment);
         }
@@ -869,12 +855,10 @@ mod pushes {
             at(&w, T10, &["check", "--once"]);
             assert!(w.session(fix_id()).is_some(), "the fix session started");
 
-            // it ends with work waiting: started once more
             end(&w);
             at(&w, T10, &["check", "--once"]);
             assert!(w.session(fix_id()).is_some(), "started again, once");
 
-            // that one ends too: nothing starts by itself a third time
             end(&w);
             at(&w, T10, &["check", "--once"]);
             assert!(
@@ -916,7 +900,6 @@ mod pushes {
                 !heard.contains("f1"),
                 "the ticket's plan session was told the finding: {heard:?}"
             );
-            // the PR's own fix session starts at that check, and it is the one that hears the finding
             assert!(
                 wait(|| w.session(fix_id()).is_some()),
                 "the fix session started for the finding"
@@ -967,7 +950,6 @@ mod pushes {
             assert_eq!(w.start("conflict", "conflict", &flags)["result"], "started");
             assert!(w.session(conflict_id()).is_some(), "{:?}", w.sessions());
 
-            // later: the conflict session hears nothing, and no fix session starts beside it
             at(&w, T10, &["check", "--once"]);
             std::thread::sleep(Duration::from_secs(2));
             let heard = log_of(&w, "conflict");
@@ -988,7 +970,6 @@ mod pushes {
             );
         }
 
-        /// The state of item `id` of PR 167.
         fn item_state(w: &World, id: &str) -> String {
             let list = w.s.prw(&["state", "list", "item", "--json"]).json();
             list["states"]
@@ -1029,7 +1010,6 @@ mod pushes {
                 let run = w.s.prw(&item);
                 assert_eq!(run.code, 0, "{event}: {}", run.err);
             }
-            // the finding is all that is left: GitHub has no finding and no comment that waits
             let only =
                 json!({"ticket": "ORD-5", "findings": 0, "threads": [], "teammate_comments": 0});
             send(&w.s, vec![picture(&remote.head, only)]);
@@ -1062,7 +1042,6 @@ mod pushes {
                 ])
             };
 
-            // each refusal on the way names the word
             let disputed =
                 w.s.prw(&["settled", "orders", "167", "f1", "no-change", "It is in."]);
             assert_ne!(disputed.code, 0);
@@ -1078,7 +1057,6 @@ mod pushes {
                 "{}",
                 nothing.err
             );
-            // a change that is not staged is no fix in the head
             std::fs::write(worktree.join("b.txt"), "half a fix\n").unwrap();
             let dirty = fixed("Half.");
             assert_ne!(dirty.code, 0);
@@ -1115,8 +1093,6 @@ mod pushes {
         }
     }
     mod rebase {
-        //! Parity check, part 2 (dev/specs/rust-parity.md): the rebase lines of the pushes group, settled by running prw with
-        //! real git on a temp remote. A test that fails is ignored and names the item that un-ignores it.
         use crate::common;
 
         use std::path::Path;
@@ -1141,7 +1117,6 @@ mod pushes {
             assert_eq!(run.code, 0, "{}", run.err);
         }
 
-        /// A second branch of the teammate, off main as it is now (one commit adding e.txt); its head.
         fn second_branch(s: &Sandbox, remote: &Remote) -> String {
             git(
                 s,
@@ -1157,7 +1132,6 @@ mod pushes {
             head
         }
 
-        /// Two PRs of yours behind main (167 and 169, built on main), main moved once.
         fn two_behind(s: &Sandbox) -> (Remote, String) {
             let remote = remote(s);
             let other = second_branch(s, &remote);
@@ -1190,7 +1164,6 @@ mod pushes {
             check(&s);
             let server = Server::start(&s, &[]);
 
-            // the cards carry what the page's "Rebase all behind (2)" button is built from
             let cards = status(&server);
             for number in [167, 169] {
                 let card = cards["myPrs"]
@@ -1220,7 +1193,6 @@ mod pushes {
                 asked.body
             );
 
-            // the press: one answer, both branches rebased and pushed
             let go = server.api(
                 "POST",
                 "/api/action",
@@ -1236,7 +1208,6 @@ mod pushes {
             assert_ne!(remote.head_of(&s, OTHER), other);
             assert_eq!(remote.commits_over(&s, "main", OTHER), 1);
             assert_eq!(kept(&s, "orders#169")["state"], "in_review");
-            // each PR's own worktree sits at the pushed head
             let at = |n: &str| s.state().join("checkouts").join(format!("orders-{n}"));
             assert_eq!(
                 git(&s, &at("167"), &["rev-parse", "HEAD"]),
@@ -1261,7 +1232,6 @@ mod pushes {
             assert_ne!(remote.branch_head(&s), remote.head, "the rebase ran");
             let server = Server::start(&s, &[]);
             let card = status(&server)["myPrs"][0].clone();
-            // the page draws `pr.rebase.state === "rebased"` with its text and time under the card
             assert_eq!(
                 card["rebase"]["state"],
                 "rebased",
@@ -1303,7 +1273,6 @@ mod pushes {
             );
         }
 
-        /// A `git` first on the PATH that logs the start and end of each `git rebase` and holds it for one second.
         fn slow_rebase(s: &Sandbox) -> std::path::PathBuf {
             use std::os::unix::fs::PermissionsExt;
             let trace = s.home().join("rebase-trace.log");
@@ -1331,11 +1300,9 @@ mod pushes {
             let s = Sandbox::new(PRW);
             s.config(SERVING);
             let (remote, other) = two_behind(&s);
-            // first check records both PRs as behind main, so the watcher's first check rebases 167 at once
             check(&s);
             let trace = slow_rebase(&s);
             let server = Server::start(&s, &[]);
-            // the watcher's first check rebases 167 (it sleeps in git); the press for 169 comes while that runs
             assert!(wait(|| trace.exists()), "the watcher's rebase started");
             let go = server.api(
                 "POST",
@@ -1352,8 +1319,6 @@ mod pushes {
         }
     }
     mod replay {
-        //! Parity check, part 2 (dev/specs/rust-parity.md): the conflict replay, the failing-check pass of others' PRs and the
-        //! session's grants of the pushes group, settled by running prw.
         use crate::common;
 
         use common::ghworld::{mine, node, open_prs};
@@ -1374,7 +1339,6 @@ mod pushes {
             let w = World::new(ON);
             let s = &w.s;
             let remote = remote(s);
-            // a second PR adds the same b.txt as the first, cut from main before main changes it
             git(
                 s,
                 &remote.teammate,
@@ -1392,7 +1356,6 @@ mod pushes {
             git(s, &remote.teammate, &["checkout", "-q", BRANCH]);
             remote.main_moves(s, "b.txt", "main's version\n");
 
-            // the first conflict is solved by the session's words
             open_prs(s, &[mine(167, (&remote.head, BRANCH, "main"), "conflict")]);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -1404,7 +1367,6 @@ mod pushes {
             assert_eq!(solved.code, 0, "{}", solved.err);
             assert_eq!(remote.file(s, "b.txt"), "both");
 
-            // the same conflict on the other PR: the resolution seen before is replayed, no session is asked
             open_prs(s, &[mine(169, (&other, OTHER, "main"), "conflict")]);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -1439,7 +1401,6 @@ mod pushes {
             );
         }
 
-        /// The guard as the launch's settings name it, called with a Jira comment on `key`: its exit code.
         fn comment(w: &World, launched: &Value, key: &str) -> i32 {
             let args = launched["args"].as_array().unwrap();
             let settings: Value = serde_json::from_str(flag(args, "--settings")).unwrap();
@@ -1500,7 +1461,6 @@ mod pushes {
             w.plant_log(flag(first["args"].as_array().unwrap(), "--session-id"), &[]);
             assert_eq!(comment(&w, &first, "ORD-5"), 0, "no check since its start");
 
-            // it ends, and the next check removes its keys
             w.s.prw(&["send", &id, "quit"]);
             assert!(common::wait(|| w.session(&id).is_none()), "it ended");
             tickets_check(&w, "2026-11-02T09:05:00Z");
@@ -1509,7 +1469,6 @@ mod pushes {
                 .lines()
                 .count();
 
-            // told the merge, it goes on, and writes on its story before any check
             let (args, log) = (w.log("build-args"), w.log("build"));
             let told = w.run(
                 &common::tag_env(&args, &log),
@@ -1534,10 +1493,6 @@ mod pushes {
 }
 
 mod pr_push {
-    //! What prw does to a PR, part 1 end to end: the git adapter and Pushing. `prw` runs as a program in the testkit's
-    //! sandbox with real git on a temp bare remote and the fake gh. One scenario: the PR's worktree, Auto-push off keeps
-    //! the fixes staged, on pushes them at the next check, a word that has no fix job is refused, and a merged PR's
-    //! worktree is gone at the next check.
     use crate::common;
 
     use common::ghworld::{answer, node, thread_quiet, world_for};
@@ -1548,7 +1503,6 @@ mod pr_push {
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-    /// GitHub's world: PR 167 as `extra` changes it, and the thread reply's answer.
     fn github(s: &Sandbox, remote: &Remote, extra: Value) {
         let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH});
         for (name, value) in extra.as_object().expect("extra") {
@@ -1585,7 +1539,6 @@ mod pr_push {
         let remote = remote(&s);
         github(&s, &remote, json!({}));
 
-        // a PR prw knows nothing of has no worktree and no fix to stage
         let none = s.prw(&["checkout", "orders", "167"]);
         assert_eq!(
             (none.code, none.err.lines().count()),
@@ -1595,7 +1548,6 @@ mod pr_push {
         );
         assert_eq!(s.prw(&["fixes-staged", "orders", "167"]).code, 1);
 
-        // a word of the fix job with no fix job running is refused with one line, and nothing is staged
         send(
             &s,
             vec![picture(
@@ -1612,7 +1564,6 @@ mod pr_push {
         );
         assert!(idle.err.contains("fix"), "{}", idle.err);
 
-        // the PR gets findings: Fixing. Its worktree is the one place the fix is made, at the head that was read.
         send(&s, vec![picture(&remote.head, json!({}))]);
         assert_eq!(kept(&s, "orders#167")["state"], "fixing");
         let run = s.prw(&["checkout", "orders", "167"]);
@@ -1623,7 +1574,6 @@ mod pr_push {
             remote.head
         );
 
-        // Auto-push off for this PR: the fixes stay staged and say so, nothing is pushed
         let off = s.prw(&["switch", "orders#167", "auto_push", "off"]);
         assert_eq!(off.code, 0, "{}", off.err);
         let reply = s.prw(&["reply", "orders", "167", "t-1", "Fixed: renamed it."]);
@@ -1651,14 +1601,12 @@ mod pr_push {
             text.code, 1,
             "a second word with nothing running is refused"
         );
-        // a check with Auto-push off pushes nothing either
         github(&s, &remote, json!({}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "staged");
         assert_eq!(remote.branch_head(&s), remote.head);
         assert_eq!(posted(&s), 0);
 
-        // switched on, the next check pushes the staged fix in the PR's one commit, then posts the reply
         let on = s.prw(&["switch", "orders#167", "auto_push", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         let check = s.prw(&["check", "--once"]);
@@ -1668,7 +1616,6 @@ mod pr_push {
         assert_eq!(kept(&s, "orders#167")["state"], "in_review");
         assert_eq!(posted(&s), 1);
 
-        // the push is the Push step's line once GitHub shows the new head: its sha, the items it fixed and nothing held
         let pushed = remote.branch_head(&s);
         github(&s, &remote, json!({"headRefOid": pushed}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -1681,7 +1628,6 @@ mod pr_push {
             "{line}"
         );
 
-        // merged: the worktree is gone at the next check
         assert!(checkout_dir(&s).exists());
         github(&s, &remote, json!({"merged": true}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -1701,7 +1647,6 @@ mod pr_push {
         send(&s, vec![picture(&remote.head, json!({}))]);
         assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
         let clone = s.state().join("checkouts").join(".repos").join("orders");
-        // what Throw away saves, of this PR, of PR 16 (its number starts the same) and one of the maintainer's own
         let stash = |name: &str, message: &str| {
             let folder = checkout_dir(&s);
             std::fs::write(folder.join(name), "left\n").unwrap();
@@ -1737,9 +1682,6 @@ mod pr_push {
 }
 
 mod push_local {
-    //! Your own checkout of a repo (the repo's `folder`) and PR Watch's push of a PR's branch, end to end with real git on a
-    //! temp remote: a clean local branch at the pushed-over head follows the push; commits not on GitHub or uncommitted
-    //! changes in your checkout hold the push, the card says why, and the push goes at the next check once they are gone.
     use crate::common;
 
     use common::ghworld::{mine, open_prs_with};
@@ -1748,7 +1690,6 @@ mod push_local {
     use serde_json::json;
     use testkit::Sandbox;
 
-    /// The sandbox with the remote, your clone of it with the PR's branch checked out, PR 167 fixing and a fix staged.
     fn world() -> (Sandbox, Remote, std::path::PathBuf) {
         let s = Sandbox::new(PRW);
         let remote = remote(&s);
@@ -1802,7 +1743,6 @@ mod push_local {
     #[test]
     fn a_local_branch_that_is_not_at_the_old_head_is_left_alone_after_the_push() {
         let (s, remote, yours) = world();
-        // behind the head the push read, on GitHub already: nothing holds the push, and nothing of yours is moved
         git(&s, &yours, &["reset", "-q", "--hard", "HEAD~1"]);
         let older = git(&s, &yours, &["rev-parse", "HEAD"]);
         let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
@@ -1815,7 +1755,6 @@ mod push_local {
     #[test]
     fn a_local_branch_at_the_head_a_rebase_started_from_does_not_hold_the_rebased_push() {
         let (s, remote, yours) = world();
-        // the rebase is made in the PR's worktree; your own clone stays at origin's head
         remote.main_moves(&s, "c.txt", "from main\n");
         let folder = s.prw(&["checkout", "orders", "167"]).out.trim().to_string();
         let folder = std::path::Path::new(&folder);
@@ -1853,11 +1792,9 @@ mod push_local {
             "the card says why: {says}"
         );
 
-        // a check while it is still so pushes nothing
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(remote.branch_head(&s), remote.head);
 
-        // your commit gone, the next check pushes
         git(
             &s,
             &yours,
@@ -1887,8 +1824,6 @@ mod push_local {
 }
 
 mod push_moved_mergeable {
-    //! A rebase's push ends the conflict GitHub reported for the old head: the kept picture says so, and a review pass is
-    //! told "mergeable: unknown" until the next check reads GitHub. Any other push leaves what the last check read.
     use prw_core::statedir::StateDir;
     use prw_core::table::Registry;
     use prw_core::{keep, store};
@@ -1901,7 +1836,6 @@ mod push_moved_mergeable {
 
     const KEY: &str = "orders#196";
 
-    /// The `mergeable:` line of a PR that GitHub read in conflict at head `old`, after PR Watch pushed head `new`.
     fn mergeable_after_push(level: bool) -> String {
         let s = Sandbox::new(PRW);
         let mut conn = store::open(&s.state().join("pr-watch.db")).unwrap();
@@ -1944,8 +1878,6 @@ mod push_moved_mergeable {
 }
 
 mod push_refused {
-    //! A push GitHub refuses stops at once and the PR is your call with git's text; a push that fails on the network is
-    //! tried again at the next check. `prw` as a program with real git on a temp remote whose hook refuses, and the fake gh.
     use crate::common;
 
     use crate::fix::pr_fix::{github, prw, CONFIG, T0, T10};
@@ -2017,7 +1949,6 @@ mod push_refused {
         assert_eq!(staged_rows(&w), 1, "the staged row stays");
         assert_eq!(remote.branch_head(&w.s), remote.head, "nothing went up");
 
-        // no later check tries again
         assert_eq!(prw(&w, T10, &["check", "--once"]).code, 0);
         assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
     }
@@ -2075,9 +2006,6 @@ mod push_refused {
 }
 
 mod act_push_lease {
-    //! The act of a git push with a lease, on its own: `prw` run as a program with real git on a temp bare remote. The
-    //! staged fix is folded into the PR's one commit and pushed with --force-with-lease on the head its owner read; a
-    //! teammate's push first refuses it, and the remote stays as it was.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -2109,7 +2037,6 @@ mod act_push_lease {
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(run.json()["outcome"], "pushed");
 
-        // one commit over main, its message kept, the fix in it, and it is not the head that was read
         assert_ne!(remote.branch_head(&s), remote.head);
         assert_eq!(remote.over_main(&s), (1, TITLE.to_string()));
         assert_eq!(remote.file(&s, "fix.txt"), "the fix");
@@ -2117,7 +2044,6 @@ mod act_push_lease {
         assert_eq!(kept(&s, "orders#167")["state"], "in_review");
     }
 
-    /// The PR's two patches on origin (a teammate's push), its worktree on them, and main moved on.
     fn two_patches_and_main_moved(
         s: &Sandbox,
     ) -> (common::gitworld::Remote, String, std::path::PathBuf) {
@@ -2249,7 +2175,6 @@ mod act_push_lease {
         assert_eq!(kept(&s, "orders#167")["state"], "in_review");
         let none = git(&s, &remote.dir, &["ls-tree", "--name-only", &theirs]);
         assert!(!none.contains("fix.txt"), "{none}");
-        // the card says so, until the next check reads the teammate's head
         let card = s.prw(&["cards", "--json"]).json()["cards"][0].clone();
         assert_eq!(
             card["fixPush"]["line"]["text"], "not pushed: pushed meanwhile",
@@ -2290,7 +2215,6 @@ mod act_push_lease {
         let said = s.prw(&["reply", "orders", "167", "t-1", "Fixed: renamed it."]);
         assert_eq!(said.code, 0, "{}", said.err);
         stage(&s, "fix.txt", "the fix\n");
-        // the app's own rebase push: origin moved and the picture read it
         let theirs = remote.teammate_pushes(&s);
         send(&s, vec![picture(&theirs, json!({}))]);
 
@@ -2319,9 +2243,6 @@ mod act_push_lease {
 }
 
 mod act_push_note {
-    //! The act of the push note, a GitHub comment: `prw fixes-staged --note <file>` keeps the session's note with the
-    //! staged fixes, and the push that lands (Auto-push at once, your Push at the next check) posts it as one PR comment
-    //! whose first line is PR Watch's mark. No push, no comment; a lost lease keeps the note for the push that does land.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -2333,13 +2254,11 @@ mod act_push_note {
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const NOTE: &str = "1. Renamed the helper.\n2. Ran `OrdersTest`, green.\n";
 
-    /// GitHub's world: PR 167 clean at `head`, and the comment's post accepted.
     fn github(s: &Sandbox, head: &str) {
         let post = answer(&["api"], &["issues/167/comments"], "{}".into());
         open_prs_with(s, &[mine(167, (head, BRANCH, "main"), "clean")], vec![post]);
     }
 
-    /// The sandbox with the remote, PR 167 fixing, a fix staged in its worktree and the note written to a file.
     fn staged(s: &Sandbox) -> (Remote, String) {
         s.config(CONFIG);
         let remote = remote(s);
@@ -2352,7 +2271,6 @@ mod act_push_note {
         (remote, file.to_string_lossy().into_owned())
     }
 
-    /// The calls that post a comment in PR 167's conversation.
     fn comments(s: &Sandbox) -> Vec<String> {
         s.gh_calls()
             .iter()
@@ -2392,7 +2310,6 @@ mod act_push_note {
         let pushed = remote.branch_head(&s);
         assert_ne!(pushed, remote.head);
 
-        // the checks after it say nothing more
         github(&s, &pushed);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(comments(&s).len(), 1);
@@ -2417,7 +2334,6 @@ mod act_push_note {
         );
         assert_eq!(remote.branch_head(&s), remote.head);
 
-        // Auto-push on is the yes: the next check pushes and the note goes up with the push
         let on = s.prw(&["switch", "orders#167", "auto_push", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -2438,7 +2354,6 @@ mod act_push_note {
         assert_eq!(run.json()["outcome"], "lease_lost");
         assert_eq!(comments(&s).len(), 0, "{:?}", comments(&s));
 
-        // a fix session stages again with no note of its own: the kept one goes up
         send(&s, vec![picture(&theirs, json!({}))]);
         stage(&s, "second.txt", "again\n");
         let again = s.prw(&["fixes-staged", "orders", "167", "--json"]);
@@ -2473,10 +2388,6 @@ mod act_push_note {
 }
 
 mod act_no_push {
-    //! The act of a GitHub post with no push: a fix that is no commit (the files are outside the repo, or only the
-    //! description). `prw` run as a program with real git and the fake gh logging every call: the session says its fixes
-    //! are staged, nothing is staged, the replies it wrote go up once in their threads, the finding it fixed is done, and
-    //! the branch on GitHub stays where it was.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -2505,7 +2416,6 @@ mod act_no_push {
             .map_or(String::new(), |item| item["state"].as_str().unwrap().into())
     }
 
-    /// The sandbox with PR 167 in Fixing and its worktree with nothing staged.
     fn base() -> (Sandbox, common::gitworld::Remote) {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
@@ -2522,8 +2432,6 @@ mod act_no_push {
         (s, remote)
     }
 
-    /// The base, a finding f1 that the session answers with a diff of a file on this Mac (not of the repo), and a draft
-    /// reply to Ann's comment.
     fn world() -> (Sandbox, common::gitworld::Remote) {
         let (s, remote) = base();
         let job = kept(&s, "orders#167")["job"].as_str().unwrap().to_string();
@@ -2595,7 +2503,6 @@ mod act_no_push {
         assert_eq!(remote.branch_head(&s), remote.head, "no push");
         assert_eq!(remote.over_main(&s).0, 1);
 
-        // a later check posts nothing again
         let again = s.prw(&["check", "--once"]);
         assert_eq!(again.code, 0, "{}", again.err);
         assert_eq!(posts(&s).len(), 1);

@@ -2,7 +2,6 @@ use super::*;
 use std::io::Read;
 use std::net::TcpListener;
 
-/// An app over a state folder of its own, in a copy that is no checkout and no app.
 fn app_over(name: &str) -> (AppAround, StateDir, PathBuf) {
     let folder = std::env::temp_dir().join(format!("prw-appshell-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -36,7 +35,7 @@ fn leaving_tells_serve_this_apps_pid_and_whether_its_window_was_open() {
         keep.serve_put("token", "tok").unwrap();
     }
     let serving = std::thread::spawn(move || {
-        let _ = listener.accept().unwrap(); // the look at the port
+        let _ = listener.accept().unwrap();
         let (mut stream, _) = listener.accept().unwrap();
         let mut request = vec![0u8; 2048];
         let read = stream.read(&mut request).unwrap();
@@ -71,7 +70,6 @@ fn quit_with_no_dashboard_running_says_so_and_stops_the_keeping_of_it() {
 #[test]
 fn a_failure_of_the_apps_own_is_kept_in_errors_as_reported_by_pr_watch() {
     let (app, state_dir, folder) = app_over("report");
-    // the error is announced as a notification: into a file, never into the installed app
     std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
     app.report("Open at Login could not be turned on", "no bundle");
     let conn = prw_core::store::open(&state_dir.db()).unwrap();

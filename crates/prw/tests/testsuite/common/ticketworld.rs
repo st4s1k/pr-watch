@@ -1,5 +1,3 @@
-//! The tickets' world the end-to-end tests share: a Jira that answers each check with the same pages, a sandbox that
-//! reads it, GitHub's open and merged PRs of yours, and the kept step and the tab's row of a ticket.
 #![allow(dead_code)]
 use serde_json::{json, Value};
 use testkit::{FakeJira, Run};
@@ -16,12 +14,10 @@ pub const MOVES: &str = r#"{"start": {"status": "—", "how": "auto"}, "pr": {"s
     "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "ask"},
     "hand": {"status": "—", "how": "auto"}}"#;
 
-/// A Jira that answers `checks` checks with the same two pages: your tickets, and the family's.
 pub fn jira_of(mine: &[Value]) -> FakeJira {
     jira_with(mine, &[])
 }
 
-/// `jira_of`, and these routes too.
 pub fn jira_with(mine: &[Value], more: &[(&str, &str)]) -> FakeJira {
     let mut routes = base(mine);
     routes.extend(more.iter().map(|(a, b)| (a.to_string(), b.to_string())));
@@ -35,7 +31,6 @@ pub fn world(jira: &FakeJira) -> World {
     world_of(jira, &[("acme/orders", "orders")])
 }
 
-/// The same with these watched repos, (full name, name).
 pub fn world_of(jira: &FakeJira, repos: &[(&str, &str)]) -> World {
     let repos: Vec<Value> = repos
         .iter()
@@ -64,12 +59,10 @@ pub fn sub(key: &str, status: (&str, &str), parent: &str) -> Value {
     one
 }
 
-/// GitHub's world: these PRs of yours are open or merged, each named for its ticket.
 pub fn github(w: &World, prs: &[(u32, &str, &str)]) {
     github_with(w, prs, &json!({}));
 }
 
-/// `github`, with these fields added to each PR.
 pub fn github_with(w: &World, prs: &[(u32, &str, &str)], more: &Value) {
     let nodes: Vec<(u32, Value)> = prs
         .iter()
@@ -85,7 +78,6 @@ pub fn github_with(w: &World, prs: &[(u32, &str, &str)], more: &Value) {
             )
         })
         .collect();
-    // no branch on origin names any ticket
     let none = answer(
         &["api", "graphql"],
         &["refPrefix"],
@@ -101,7 +93,6 @@ pub fn check(w: &World, now: &str) -> Value {
     run.json()
 }
 
-/// A check whose sessions (started or resumed) log under `tag`.
 pub fn check_with(w: &World, now: &str, tag: &str) -> Value {
     *w.now.borrow_mut() = now.into();
     let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
@@ -126,7 +117,6 @@ pub fn row(w: &World, key: &str) -> Value {
     row_in(&tab, key)
 }
 
-/// The row of `key` in a tab's answer.
 pub fn row_in(tab: &Value, key: &str) -> Value {
     tab["groups"]
         .as_array()
@@ -141,18 +131,15 @@ pub fn row_in(tab: &Value, key: &str) -> Value {
         .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
 }
 
-/// A story of yours that is not started.
 pub fn ticket(key: &str, title: &str) -> Value {
     issue(key, title, "Story", ("To Do", "new"), Some("active"))
 }
 
-/// A sandbox with two watched repos (only orders has a remote), the tickets read.
 pub fn setup(tickets: &[Value]) -> (World, FakeJira) {
     let (w, jira, _remote) = setup_with_remote(tickets);
     (w, jira)
 }
 
-/// `setup`, and the remote of orders it made.
 pub fn setup_with_remote(tickets: &[Value]) -> (World, FakeJira, gitworld::Remote) {
     let jira = jira_of(tickets);
     let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
@@ -161,15 +148,12 @@ pub fn setup_with_remote(tickets: &[Value]) -> (World, FakeJira, gitworld::Remot
     (w, jira, remote)
 }
 
-/// `setup`, then these `tickets` settings (switches and numbers) and these working hours (none: always working) are
-/// saved: the first read of Jira starts nothing.
 pub fn setup_with(tickets: &[Value], settings: Value, hours: Option<Value>) -> (World, FakeJira) {
     let (w, jira) = setup(tickets);
     save_tickets(&w, &jira, settings, hours);
     (w, jira)
 }
 
-/// These `tickets` settings and working hours saved again, as the Settings screen would.
 pub fn save_tickets(w: &World, jira: &FakeJira, settings: Value, hours: Option<Value>) {
     let repos = [("acme/ops", "ops"), ("acme/orders", "orders")];
     let mut block = settings;
@@ -182,7 +166,6 @@ pub fn save_tickets(w: &World, jira: &FakeJira, settings: Value, hours: Option<V
     w.s.config(&config.to_string());
 }
 
-/// The prompts the programs started under `tag` were given that hold `needle`.
 pub fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
     let text = std::fs::read_to_string(w.log(&format!("{tag}-args"))).unwrap_or_default();
     text.lines()
@@ -192,7 +175,6 @@ pub fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
         .collect()
 }
 
-/// A server whose sessions log under `tag`.
 pub fn serve(w: &World, tag: &str) -> Server {
     let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
     Server::start(&w.s, &tag_env(&args, &log))
@@ -202,7 +184,6 @@ pub fn post(server: &Server, path: &str, body: &Value) -> Value {
     server.api("POST", path, body).json()
 }
 
-/// `prw <words>` as the session `id` runs it, a program it starts logging under `tag`.
 pub fn say(w: &World, (id, tag): (&str, &str), words: &[&str]) -> Run {
     let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
     let [a, b, c] = tag_env(&args, &log);
@@ -213,7 +194,6 @@ pub fn stage(w: &World, key: &str) -> Value {
     row(w, key)["stage"].clone()
 }
 
-/// The first prompt of the `start`th launch under `tag`.
 pub fn prompt(w: &World, tag: &str, start: usize) -> String {
     let launched = w.launches(tag, start + 1).remove(start);
     launched["args"]

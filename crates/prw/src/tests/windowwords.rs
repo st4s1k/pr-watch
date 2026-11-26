@@ -16,12 +16,9 @@ fn served(state_dir: StateDir) -> Served {
     }
 }
 
-/// A state folder whose `prw serve` is a socket in this test: it answers the one request the window sends with `status`
-/// (such as `200 OK`) and `body`, as JSON.
 struct Answering {
     state_dir: StateDir,
     folder: PathBuf,
-    /// The thread that answers; it gives back the request it was sent.
     handle: JoinHandle<String>,
 }
 
@@ -43,7 +40,6 @@ impl Answering {
                 .unwrap();
         }
         let handle = std::thread::spawn(move || {
-            // Running::find connects once to check the port, then request connects to send the call.
             let _ = listener.accept().unwrap();
             let (mut stream, _) = listener.accept().unwrap();
             let request = Self::read_request(&mut stream);
@@ -61,7 +57,6 @@ impl Answering {
         }
     }
 
-    /// The request as it came: its head, then its body, read to the length the head names.
     fn read_request(stream: &mut std::net::TcpStream) -> String {
         let mut request = Vec::new();
         let mut buf = [0u8; 512];
@@ -89,7 +84,6 @@ impl Answering {
         }
     }
 
-    /// Waits for the socket's thread, removes the folder, and gives the request the window sent.
     fn finish(self) -> String {
         let request = self.handle.join().unwrap();
         std::fs::remove_dir_all(&self.folder).unwrap();
@@ -838,7 +832,6 @@ fn session_screen_asks_its_id() {
         "200 OK",
         r#"{"ok":true,"live":true,"ended":"","rows":[[{"text":"ready","fg":{"ansi":2},"bg":"ground","bold":false,"dim":false,"italic":false,"under":false}]]}"#,
     );
-    // an id with a `/` and a space is one value of the query, not two
     let screen = served(serving.state_dir.clone())
         .session_screen("a/b c".into())
         .recv()
@@ -1503,7 +1496,6 @@ fn the_apps_own_program_starts_the_window_as_the_app() {
         WindowWords::as_the_app(program, raw(&[])),
         raw(&["window", "--app"])
     );
-    // an update's relaunch, and the `-psn_` an older macOS adds
     assert_eq!(
         WindowWords::as_the_app(program, raw(&["-psn_0_123", "--relaunched", "hidden"])),
         raw(&["window", "--app", "--relaunched", "hidden"])

@@ -1,5 +1,3 @@
-//! The world of the review tests: a repo with four PRs of others waiting for a pass, the hours and limits that hold them,
-//! and `prw` run at a given time with the fake claude.
 #![allow(dead_code)]
 use super::session_id;
 use prw_core::session::Kind;
@@ -19,12 +17,10 @@ pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo":
     "working_hours": {"on": true, "from": "09:00", "to": "17:00"},
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 
-/// GitHub's world: the PRs of others, as `size` lines each (ann 12, bob 20, cy 500, dee 30).
 pub fn github(w: &World) {
     github_with(w, json!({"additions": 12, "deletions": 0}));
 }
 
-/// `github`, with PR 201 as `pr_201` says (for example, with a lock review of yours standing on it).
 pub fn github_with(w: &World, pr_201: Value) {
     let pr = |number: u32, by: &str, lines: u32| {
         (
@@ -42,7 +38,6 @@ pub fn github_with(w: &World, pr_201: Value) {
         pr(202, "bob", 20),
         pr(203, "cy", 500),
         pr(204, "dee", 30),
-        // reviewed by you at its head: nothing new
         (
             205,
             node(
@@ -70,12 +65,10 @@ pub fn github_with(w: &World, pr_201: Value) {
     w.s.world(&json!({ "answers": answers }).to_string());
 }
 
-/// What ending a pass on PR 201 reads and posts.
 pub fn pass_201() -> Vec<serde_json::Value> {
     pass_answers("orders", 201, "ann")
 }
 
-/// What ending a pass on PR `number` of `repo` (by `author`) reads and posts.
 pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Value> {
     let pr = format!("repos/acme/{repo}/pulls/{number}");
     let reviews = format!("{pr}/reviews");
@@ -97,7 +90,6 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
     ]
 }
 
-/// `prw <words>` at `now`, in the zone of UTC, with the files of the fake claude.
 pub fn prw(w: &World, now: &str, words: &[&str]) -> Run {
     *w.now.borrow_mut() = now.into();
     let (args, log) = (w.log("rev-args"), w.log("rev"));
@@ -111,8 +103,6 @@ pub fn check(w: &World, now: &str) {
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
-/// The session's own first prompt word comes from its host a moment after the start: wait for it, or it lands after a
-/// later idle and the session is working again.
 pub fn prompted(w: &World, id: &str) {
     assert!(
         super::wait(|| w.state_of(id) == "working"),
@@ -121,8 +111,6 @@ pub fn prompted(w: &World, id: &str) {
     );
 }
 
-/// The session watch (`prw serve` runs it) has told session `id` its open items and looked at it: what it leaves in
-/// `watchsign`. Until then an idle session with work open is held, its pass is not ended idle.
 pub fn watch_looked(w: &World, id: &str) {
     let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
     let began: i64 = db
@@ -140,7 +128,6 @@ pub fn watch_looked(w: &World, id: &str) {
     .unwrap();
 }
 
-/// The ids of the review sessions that run.
 pub fn running(w: &World) -> Vec<String> {
     let mut ids: Vec<String> = w
         .sessions()
@@ -163,7 +150,6 @@ pub fn status(server: &Server) -> Value {
     server.api("GET", "/api/status", &json!({})).json()
 }
 
-/// The card of PR `number` of orders in the repo list.
 pub fn card(state: &Value, number: u64) -> Value {
     state["repos"][0]["prs"]
         .as_array()
@@ -174,7 +160,6 @@ pub fn card(state: &Value, number: u64) -> Value {
         .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
 }
 
-/// A teammate's PR's Stages map as `/api/map/review` answers it.
 pub fn map_of(server: &Server, repo: &str, number: u64) -> Value {
     let reply = server.api(
         "GET",
@@ -185,12 +170,10 @@ pub fn map_of(server: &Server, repo: &str, number: u64) -> Value {
     reply.json()
 }
 
-/// The `now` of that map.
 pub fn map_now(server: &Server, repo: &str, number: u64) -> Value {
     map_of(server, repo, number)["now"].clone()
 }
 
-/// GitHub's world: PR 205 of eve, reviewed by you at its head at 09:00, as `extra` changes it.
 pub fn reviewed_pr(w: &World, extra: Value) {
     let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
         {"id": "r1", "state": "COMMENTED", "body": "Looks fine, one thing to watch.", "submittedAt": "2026-11-02T09:00:00Z",

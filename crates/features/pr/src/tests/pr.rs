@@ -17,7 +17,6 @@ fn the_tables_are_whole() {
     }
 }
 
-/// One picture for each thing the priority can pick, and a quiet one.
 fn pictures() -> Vec<Picture> {
     let with = |change: fn(&mut Picture)| {
         let mut p = mine();
@@ -295,7 +294,6 @@ fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
 
 #[test]
 fn a_done_job_does_not_move_into_conflicts_or_behind_main_on_one_read() {
-    // acme-orders#401: Fixing, one stale CONFLICTING read, then the fix session ends with nothing to push.
     let once = Picture {
         conflicts: true,
         ..mine()

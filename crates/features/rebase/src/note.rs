@@ -1,23 +1,13 @@
-//! The one short comment on a PR after PR Watch pushed its rebase: what it is on and why, the heads, whether the changes
-//! moved and the check when one ran; nothing about PR Watch or its settings.
 use prw_push::rangediff::Compared;
 
-/// The files the comment names at most, then "and N more".
 const FILES: usize = 5;
 
-/// The first line of the note: hidden on GitHub, it tells PR Watch which of the PR's notes are rebase notes, so only the
-/// newest stays shown. It is not a footer: it shows nothing.
 pub const MARKER: &str = "<!-- pr-watch:rebase -->";
 
-/// Why the PR moved.
 pub enum Why {
-    /// Onto the base's new head.
     Main,
-    /// The PR under it merged.
     Merged(u64),
-    /// The PR under it squash-merged and the PR was on main already: its base was not changed.
     Squashed(u64),
-    /// The PR under it was rebased: onto that one's new head.
     Moved(u64),
 }
 
@@ -26,7 +16,6 @@ impl Why {
         sha.get(..7).unwrap_or(sha)
     }
 
-    /// What the rebase did, in a sentence: the base and its head `onto`, the PR's head `was` and `now`.
     pub fn words(&self, base: &str, onto: &str, was: &str, now: &str) -> String {
         let (onto, was, now) = (Self::short(onto), Self::short(was), Self::short(now));
         match self {
@@ -40,7 +29,6 @@ impl Why {
         }
     }
 
-    /// `text` as inline code, its fence longer than any run of backticks in it.
     fn code(text: &str) -> String {
         let longest = text
             .split(|c| c != '`')
@@ -55,7 +43,6 @@ impl Why {
         }
     }
 
-    /// In plain words, whether the PR's own changes moved with the rebase.
     pub fn patches(&self, compared: &Compared) -> String {
         match (compared.same, compared.files.as_slice()) {
             (Some(true), _) if matches!(self, Why::Main) => {
@@ -86,7 +73,6 @@ impl Why {
         }
     }
 
-    /// The line the PR's ticket's session hears: what the PR moved onto, its new head and the patches word.
     pub fn session_line(
         &self,
         key: &str,
@@ -113,8 +99,6 @@ impl Why {
         format!("PR Watch: {key} {moved}, new head {now}, {patches}")
     }
 
-    /// The comment's text: the marker, the words, whether the patches moved, and `check` (the repo's check command) when it
-    /// ran and passed.
     pub fn text(words: &str, patches: &str, check: &str) -> String {
         let after = if check.is_empty() {
             String::new()

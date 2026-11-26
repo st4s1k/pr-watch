@@ -1,7 +1,3 @@
-//! The review queue's presses on the page (`POST /api/action`): Review now, Stop, Close, Pause, Resume, the busy
-//! question's answer, your own order, how many passes run at once, and Move to Quiet and Back to Your turn. They answer `{"ok", "message"}` and what else
-//! the page reads (`busy`, `ask`); 400 when the press did not do it, but for the question a raise asks. Every answer carries the state in `status`, a refused one too.
-
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -11,7 +7,6 @@ use serde_json::{json, Value};
 use crate::app::App;
 use crate::cardbuttons::CardButtons;
 
-/// The presses of the review queue.
 pub struct ReviewPress;
 
 impl ReviewPress {

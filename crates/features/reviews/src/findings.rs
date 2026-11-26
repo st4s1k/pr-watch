@@ -1,5 +1,3 @@
-//! The findings of a private review kept as items of the PR (kind finding): the item holds the state, a note beside it
-//! holds what the card shows (where, the point, the problem, the fix, how bad).
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -17,39 +15,30 @@ use crate::press::{Press, Said};
 use crate::textpass::TextPass;
 use prw_sessions::record::Record;
 
-/// One finding as the session writes it in its findings file.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Found {
     pub file: String,
     pub line: u32,
-    /// A finding about the PR's description or title has this in place of a file and a line.
     #[serde(rename = "where")]
     pub area: String,
     pub title: String,
     pub problem: String,
     pub fix: String,
-    /// False when the fix only narrows the problem: `self-end` refuses it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub closes: Option<bool>,
-    /// A smaller fix or a fallback, only beside the full fix; `stays` is what it leaves open.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fallback: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stays: String,
     pub severity: String,
-    /// The criterion of the ticket it is about, when it is about one.
     pub ac: String,
-    /// The finding is on a line the PR did not change: shown as Already there, it holds no approval and no merge.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub existing: bool,
-    /// The id of the earlier finding that is still there.
     #[serde(skip_serializing)]
     pub earlier: String,
 }
 
-/// What a pass read, and so what it may settle: a full pass settles every finding, a short pass on a reference repo
-/// settles none, one on the title and description only the findings about the text.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Read {
     Code,
@@ -57,9 +46,6 @@ pub enum Read {
     Text,
 }
 
-// The best fix: each finding's "fix" is checked to close the problem. A fix that only narrows it is never offered as
-// the fix, and a fallback ("name it in the CHANGELOG", "out of scope") goes only beside the full fix, saying what it
-// leaves open. The findings file's words are in the pr-review skill; `self-end` checks them here.
 const NARROWS: &str = "a fix that only narrows the problem is not the fix: write the one that closes it in \"fix\" (a smaller one may go in \"fallback\", with what it leaves open in \"stays\")";
 const NO_STAYS: &str = "a \"fallback\" needs \"stays\": what it leaves open";
 const ALONE: &str = "a \"fallback\" goes only beside the full fix: write that in \"fix\"";
@@ -73,7 +59,6 @@ impl Found {
         }
     }
 
-    /// What the card shows of a finding; empty fields while nothing was kept.
     pub fn detail(ctx: &Ctx, key: &str, id: &str) -> Result<Self, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(DETAIL, &format!("{key}/{id}"))?
@@ -81,7 +66,6 @@ impl Found {
             .unwrap_or_default())
     }
 
-    /// One line of an earlier finding for the session: its id, place, mark and point.
     pub fn line(ctx: &Ctx, key: &str, row: &ItemRow) -> Result<String, Failure> {
         let found = Self::detail(ctx, key, &row.item)?;
         let mark = match mark_of(&row.state) {
@@ -96,8 +80,6 @@ impl Found {
         ))
     }
 
-    /// The lines that tell a pass which findings your session answered and has not heard the review's verdict on, with
-    /// its answer; empty when none is in Debating.
     pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         let rows = prw_pr::debate::Debate::of(key).debating(ctx)?;
         if rows.is_empty() {
@@ -147,7 +129,6 @@ impl Found {
         Ok(())
     }
 
-    /// Why a finding of the findings file breaks the rule, or none when it keeps it.
     fn fix_problem(&self) -> Option<&'static str> {
         let (fallback, fix) = (
             !self.fallback.trim().is_empty(),
@@ -164,10 +145,6 @@ impl Found {
         }
     }
 
-    /// Keep what a pass found: a new finding is an item, one that is still there stays (its note says it again), one
-    /// settled by your mark is never raised again, and one the pass does not name again is fixed (as far as `read` says it
-    /// read what the finding is about). The review is private and its pass is the session's: the items are kept even when
-    /// a check gave the PR to another job meanwhile.
     pub fn keep_all(
         ctx: &mut Ctx,
         key: &str,
@@ -217,8 +194,6 @@ impl Found {
         if read == Read::References {
             return Ok(());
         }
-        // What the pass read and does not name is fixed, agreed or not: an agreed finding whose fix is still owed is
-        // named. A finding fixed locally is fixed too once nothing is staged and no session works on the PR.
         let waits = ctx.picture(key)?.staged_fixes || Self::worked_on(ctx, key)?;
         for row in rows.iter().filter(|row| !named.contains(&row.item)) {
             if read == Read::Text && Self::detail(ctx, key, &row.item)?.area.is_empty() {

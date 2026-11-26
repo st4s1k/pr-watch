@@ -1,8 +1,3 @@
-//! The Claude plan's limit, met by a pass. Claude Code answers "You've hit your session limit · resets 9pm" and nothing
-//! more until the plan's window resets: the pass cannot go on. The app reads that answer (the last thing in the session's
-//! log, else on its screen), stops the pass without a try, puts it back in its queue at its place and holds every start
-//! until the reset, 1 h when the answer names none. One plan per Mac: one hold for every queue. The Fable limit ("You've
-//! reached your Fable limit") is not the plan's: the pass stops the same, but only Fable is marked limited (`fable`).
 use std::path::Path;
 
 use prw_core::clock::{self, Civil};
@@ -27,30 +22,21 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::screen::Screen;
 
-/// The reset the plan holds every start until (key: `all`), as seconds.
 const HOLD: &str = "plan-until";
-/// The reset a stopped pass waits for (key: the PR): its lock says it goes on after it.
 const STOPPED: &str = "plan-stopped";
-/// The Errors line of a limit; it recovers at the reset.
 const SOURCE: &str = "plan-limit";
 
-/// The end of a session's log holds its last answer.
 const TAIL: u64 = 64 * 1024;
-/// The last lines of its screen: the answer, the prompt box and its footer.
 const LAST_LINES: usize = 15;
-/// An answer that names no reset: tried again 1 h after it.
 const NO_TIME: i64 = 3600;
-/// A week's limit at most: a later time is misread.
 const LONGEST: i64 = 8 * clock::DAY;
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
 
-/// What Claude's plan limit does to the passes.
 pub struct PlanLimit;
 
 impl PlanLimit {
-    /// The reset every start waits for, while it is ahead.
     pub fn until(conn: &Connection, now: i64) -> Result<Option<i64>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(HOLD, "all")?
@@ -58,7 +44,6 @@ impl PlanLimit {
             .filter(|until| *until > now))
     }
 
-    /// The reset the stopped pass of `key` waits for, if the plan stopped it.
     pub fn stopped_until(conn: &Connection, key: &str) -> Option<i64> {
         keep::Keep::on(conn)
             .note_get(STOPPED, key)
@@ -67,7 +52,6 @@ impl PlanLimit {
             .and_then(|text| text.parse().ok())
     }
 
-    /// The pass of `key` runs again: it waits for no reset.
     pub fn forget(conn: &mut Connection, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(STOPPED, key)
     }
@@ -78,7 +62,6 @@ impl PlanLimit {
             || lower.contains("limit reached")
     }
 
-    /// A line that is Claude Code's own answer, not Claude's words ("⏺ …") or a diff's: it starts with it.
     fn starts(line: &str) -> bool {
         let lower = line.to_lowercase();
         lower.starts_with("you've hit your")
@@ -88,7 +71,6 @@ impl PlanLimit {
                 .is_some_and(|(before, _)| before.split_whitespace().count() <= 2)
     }
 
-    /// The limit line near the end of a session's screen, under "⎿" or alone at the start of its line.
     pub fn on_screen(lines: &[String]) -> Option<String> {
         let shown: Vec<&str> = lines
             .iter()
@@ -115,9 +97,6 @@ impl PlanLimit {
         .to_string()
     }
 
-    /// The answer and when the log wrote it, when the plan's limit is the last thing the session said (an assistant's or a
-    /// user's entry; a tool's answer counts as a user's). Claude's own words that name a limit are no answer of Claude Code's:
-    /// those have no `isApiErrorMessage`.
     pub fn in_log(path: &Path) -> Option<(String, Option<i64>)> {
         use std::io::{Read, Seek, SeekFrom};
         let mut file = std::fs::File::open(path).ok()?;
@@ -128,7 +107,7 @@ impl PlanLimit {
         let text = String::from_utf8_lossy(&bytes);
         for line in text.lines().rev() {
             let Ok(entry) = serde_json::from_str::<Value>(line) else {
-                continue; // the first line, cut by the seek
+                continue;
             };
             if !matches!(entry["type"].as_str(), Some("assistant" | "user")) {
                 continue;
@@ -144,9 +123,6 @@ impl PlanLimit {
         None
     }
 
-    /// When the plan's window resets, read from the answer written at `since`: `since` + 1 h when it names no time or one
-    /// past a week (misread). It may be past already: an answer read late. A zone it names is this Mac's: Claude Code prints
-    /// the zone of the Mac it runs on.
     pub fn reset_at(said: &str, since: i64) -> i64 {
         Self::named(said, since)
             .filter(|at| *at > since && *at <= since + LONGEST)
@@ -208,12 +184,10 @@ impl PlanLimit {
                 let year = Civil::of_days(today).year;
                 let on = |year: i64| -> Option<i64> {
                     let midnight = clock::parse(&format!("{year:04}-{month:02}-{day:02}"))?;
-                    // "Feb 30": the date moved to another month, so it does not exist
                     (Civil::of_days(midnight / clock::DAY) == Civil { year, month, day })
                         .then_some(midnight + from_midnight)
                 };
                 let wall = on(year)?;
-                // "Jan 2" read on 30 Dec is next year's
                 if wall < here - clock::DAY {
                     on(year + 1)?
                 } else {
@@ -224,7 +198,6 @@ impl PlanLimit {
         Some(wall - offset)
     }
 
-    /// The plan's answer in the pass `key`'s session: (the answer, when its log wrote it).
     fn met(
         ctx: &Ctx,
         state_dir: &StateDir,
@@ -244,8 +217,6 @@ impl PlanLimit {
         Ok(Self::on_screen(&lines).map(|said| (said, None)))
     }
 
-    /// Every Running pass that met the limit stops, goes back in its queue at its place and waits for the reset; a reset that
-    /// passed lets the starts go and marks its Errors line recovered.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         if keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some()
             && Self::until(ctx.conn, ctx.now)?.is_none()
@@ -259,7 +230,6 @@ impl PlanLimit {
             };
             let reset = Self::reset_at(&said, written.unwrap_or(ctx.now));
             if fable::is_fable(&said) {
-                // Fable only: its starts run on Opus, the plan's own hold stays off
                 Fable::mark(ctx.conn, reset)?;
             } else {
                 Self::hold(ctx, state_dir, &said, reset)?;
@@ -269,7 +239,6 @@ impl PlanLimit {
         Ok(())
     }
 
-    /// No pass starts until `reset`; one Errors line per reset.
     fn hold(ctx: &mut Ctx, state_dir: &StateDir, said: &str, reset: i64) -> Result<(), Failure> {
         let kept = keep::Keep::on(ctx.conn).note_get(HOLD, "all")?;
         if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
@@ -285,8 +254,6 @@ impl PlanLimit {
         Ok(())
     }
 
-    /// The pass ends (no try), and waits in its queue where it was: asked for by hand it stays asked, else in the order its
-    /// time and size give.
     fn stop(ctx: &mut Ctx, state_dir: &StateDir, key: &str, reset: i64) -> Result<(), Failure> {
         let began = door::Kept::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
         let review = ReviewPass::of(key);

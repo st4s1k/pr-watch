@@ -1,6 +1,3 @@
-//! What the app does after each check: the rebases of PRs in Behind main whose switches are on, and the conflict
-//! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
-
 use prw_core::check::{Place, Round};
 use prw_core::checkouts::{Checkouts, Refused};
 use prw_core::config::Settings;
@@ -21,27 +18,22 @@ use crate::told::Told;
 use crate::trial::Trial;
 use crate::Error;
 
-/// What the app does to each PR after a check.
 pub(crate) struct Act;
 
 impl Act {
     pub(crate) fn run(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        // a fix session that has ended is known as ended before its PR is looked at
         let _ = prw_sessions::end::End::of(state_dir).reap(ctx.conn);
         if let Err(why) = Self::each(ctx, state_dir) {
             log::action(&format!("rebase: {}", why.line));
         }
     }
 
-    /// A global switch and the card's own, which is on until its owner flips it.
     fn on(ctx: &Ctx, global: bool, key: &str, name: &str) -> Result<bool, Failure> {
         Ok(global && keep::Keep::on(ctx.conn).switch(key, name)?.unwrap_or(true))
     }
 
-    /// A PR in Fixing whose fix session has ended and that is behind main: it goes to Behind main, to be rebased. A fix
-    /// session that still holds the PR, or fixes staged, keep it where it is.
     fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
         let key = pr.key();
         if pr.kept().state != "fixing" {
@@ -62,10 +54,6 @@ impl Act {
         PullRequest::read(ctx, key)
     }
 
-    /// A PR in Conflicts with main whose base is the branch of a merged PR of yours (GitHub says DIRTY once that branch is
-    /// gone, and no trial merge or conflict session can fetch it), or whose base is main and has the squash-merged PR of
-    /// yours in its history: its base is set to main (for the first), it moves to Behind main and the rebase
-    /// takes only its own commits. True when it did.
     fn move_off_merged(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -98,7 +86,6 @@ impl Act {
     fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let mut keys = PullRequest::open_keys(ctx)?;
         keys.sort();
-        // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
         let settings = Settings::of(state_dir);
         let working = settings.working_at(ctx.now);
         for key in keys {
@@ -114,7 +101,6 @@ impl Act {
                 if let Some(claim) =
                     Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir)
                 {
-                    // your hold is no refusal of PR Watch's: Health does not list it
                     Refused::clear(ctx.conn, &key);
                     let told = Told {
                         state_dir,
@@ -162,15 +148,12 @@ impl Act {
     }
 }
 
-/// What the check did to one PR: its line when it went through (none when the rebase wrote its own), or the refusal
-/// with its reason.
 struct Did<'a> {
     key: &'a str,
     line: Result<Option<String>, Error>,
 }
 
 impl Did<'_> {
-    /// Into the actions log. A refusal is counted for Health (`Refused`) until a check goes through.
     fn said(self, ctx: &mut Ctx) {
         match self.line {
             Ok(line) => {
@@ -188,12 +171,9 @@ impl Did<'_> {
     }
 }
 
-/// The switch of each card (`auto_rebase`) and the one for the conflict session (`solve_conflicts`).
 const REBASE_SWITCH: &str = "auto_rebase";
 const SOLVE_SWITCH: &str = "solve_conflicts";
 
-/// Each check trial-merges the PRs it read before their cards are written, reads a PR past its limit again at the end of
-/// the check (after the fix step noted who holds a PR), and Auto-rebase acts in its turn among the switches.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Read, Trial::run);
     registry.add_step(Place::After, Reread::run);

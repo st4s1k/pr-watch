@@ -1,5 +1,3 @@
-//! `prw serve`: its token, the event stream and the phone's listener. The addresses of the cards are in prw-cards; what
-//! this crate serves is the `/api/...` addresses the window reads and presses.
 mod accountspress;
 mod action;
 mod address;

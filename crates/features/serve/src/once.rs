@@ -1,6 +1,3 @@
-//! One `prw serve` per settings folder: a lock file the running one holds until it ends (the system drops it with the
-//! process, so a lock left by a dead one never blocks). A second start prints the running one's address, as a first
-//! start does, so the app that started it takes that one.
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -8,7 +5,6 @@ use std::time::{Duration, Instant};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 
-/// The serve lock of one settings folder.
 pub struct Once<'a>(&'a StateDir);
 
 const SAID: &str = "PR Watch is already running.\n";
@@ -20,10 +16,7 @@ impl<'a> Once<'a> {
         Self(state_dir)
     }
 
-    /// The lock, or the words to print when another prw serve of this folder runs: its address is printed. A holder that
-    /// does not answer (it is ending, as in a restart) is waited for up to 10 s. `restarted`: this start was made by the serve
-    /// that ends after an update, so it waits for that one's lock to drop and never takes its address for a running one.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn take(&self, restarted: bool) -> Result<Result<File, &'static str>, Failure> {
         std::fs::create_dir_all(self.0).map_err(|why| usage(why.to_string()))?;
         let file = OpenOptions::new()

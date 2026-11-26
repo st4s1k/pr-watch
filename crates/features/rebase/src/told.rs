@@ -1,6 +1,3 @@
-//! A conflict, or a fall Behind main, on a PR that a session of yours holds is told to that session once, and PR Watch
-//! starts no rebase and no conflict session there. For a conflict the session rebases and runs `prw fixes-staged`;
-//! PR Watch pushes with a lease. For a fall Behind main it rebases and pushes.
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
@@ -16,8 +13,6 @@ pub(crate) struct Told<'a> {
 }
 
 impl Told<'_> {
-    /// Tell the session of yours that holds the PR of its conflict, once per base head (as an item of the holder's told notes). True when a session of yours
-    /// is on the PR and was told now or before; false when none can be told (the check logs it left alone).
     pub(crate) fn conflict(&self, ctx: &mut Ctx) -> bool {
         let Some(one) = self.holder(ctx) else {
             return false;
@@ -41,8 +36,6 @@ impl Told<'_> {
         self.once(ctx, &one, format!("conflict-{tip}"), &text, &said)
     }
 
-    /// Tell the session of yours that holds the PR of its fall Behind main, once per stay (`stay` is when the stay
-    /// began). A session at a prompt is not told: the first check after the prompt does.
     pub(crate) fn behind(&self, ctx: &mut Ctx, stay: i64) -> bool {
         let Some(one) = self.holder(ctx) else {
             return false;
@@ -78,7 +71,6 @@ impl Told<'_> {
         )
     }
 
-    /// Send `text` under `id` unless it was told before. True when it was told now or before.
     fn once(&self, ctx: &mut Ctx, one: &Listed, id: String, text: &str, said: &str) -> bool {
         let key = self.key;
         if Once::at(ctx.conn, key, &id).is_some() {

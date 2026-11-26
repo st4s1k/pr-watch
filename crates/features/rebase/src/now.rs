@@ -1,8 +1,3 @@
-//! Rebase now, `POST /api/action {"action": "rebase-now", "prs": ["api#199", ...]}`: the rebase of the PRs you pressed
-//! it on, whatever the switches say. With `ask`, it only says what it would do, for the dialog that asks first. A PR it
-//! would not rebase is named with why. A rebase that stops on a clash starts the conflict session at once, whatever
-//! the Solve conflicts switch says.
-
 use prw_core::checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -20,17 +15,14 @@ use crate::retarget::Under;
 use crate::unsaved::Worktree;
 use crate::Error;
 
-/// PRs in one press.
 const MOST: usize = 20;
 
-/// One PR of a press: its key and how the toast names it.
 pub struct Pressed<'a> {
     pub key: &'a str,
     pub nice: &'a str,
 }
 
 impl Pressed<'_> {
-    /// The answer to a press on the PRs of `keys`: (did it, the body). With `ask` it only says what it would do.
     pub fn press(ctx: &mut Ctx, state_dir: &StateDir, keys: &[&str], ask: bool) -> (bool, Value) {
         if keys.is_empty() {
             return (false, json!({"ok": false, "message": "which PR?"}));
@@ -108,8 +100,6 @@ impl Pressed<'_> {
         line
     }
 
-    /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
-    /// that fails is the refusal, and the PR stays in Conflicts with main.
     fn rebased(
         &self,
         ctx: &mut Ctx,
@@ -140,7 +130,6 @@ impl Pressed<'_> {
         )
     }
 
-    /// Why Rebase now leaves this PR alone, or None.
     fn refusal(
         &self,
         ctx: &Ctx,
@@ -161,7 +150,6 @@ impl Pressed<'_> {
             _ => false,
         };
         let staged = "fixes are staged: the push comes first";
-        // real leftover files: refused here, before `lift`, so the PR never goes to Behind main and back
         let leftovers = || {
             let pr: PrKey = key.parse().ok()?;
             let tree = Worktree { state_dir, pr: &pr };
@@ -173,7 +161,6 @@ impl Pressed<'_> {
                 )
             })
         };
-        // in Conflicts with main the refusal names who is on the PR
         let who_is_on = || {
             let pr: PrKey = key.parse().ok()?;
             Some((Worktree { state_dir, pr: &pr }).who_is_on(ctx))
@@ -196,8 +183,6 @@ impl Pressed<'_> {
         }
     }
 
-    /// The squash-merged PR of yours in the history of a PR on main in Conflicts with main, when no session holds it.
-    /// None: no such PR. An error: no answer about it (the refusal says so). Nothing is written to GitHub.
     fn under(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<Option<Under>, Failure> {
         let Ok(pr) = PullRequest::load(ctx, self.key) else {
             return Ok(None);
@@ -215,7 +200,6 @@ impl Pressed<'_> {
         Under::in_history(ctx, state_dir, self.key)
     }
 
-    /// What to do when a PR behind main sits in a state Rebase now does not take.
     fn what_to_press(state: Pr) -> &'static str {
         match state {
             Pr::Fixing => "wait for its fix session to end, or stop it",
@@ -223,8 +207,6 @@ impl Pressed<'_> {
         }
     }
 
-    /// A PR in Your call or Merge refused goes to Behind main first, as you (`rebase_again`); so does one in Conflicts
-    /// with main that has a merged PR of yours in its history (`merged`); in any other state nothing moves.
     fn lift(&self, ctx: &mut Ctx, merged: bool) -> Result<(), Failure> {
         let key = self.key;
         let pr = PullRequest::load(ctx, key)?;
@@ -235,8 +217,6 @@ impl Pressed<'_> {
         Ok(())
     }
 
-    /// What Rebase now would do to one PR, for the dialog: the branch and its head, main and how far the branch is behind
-    /// it, the approvals a push may drop, and the PRs of yours built on it that follow.
     fn facts(&self, ctx: &Ctx, state_dir: &StateDir) -> Result<Value, Error> {
         let key = self.key;
         let picture = ctx.picture(key)?;
@@ -279,7 +259,6 @@ impl Pressed<'_> {
         by
     }
 
-    /// Your open PRs built on this one's branch.
     fn follow(ctx: &Ctx, picture: &Picture) -> Vec<Value> {
         PullRequest::open_keys(ctx)
             .unwrap_or_default()

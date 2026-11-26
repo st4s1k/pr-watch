@@ -1,5 +1,3 @@
-//! What a PR's sessions and its folder say, gathered for the read of a PR (`prw_pr::reread::World`): a PR past its
-//! limit is read again, and the app reads once more before it puts a PR in Your call itself (`yourcall`).
 use prw_core::checkouts::Checkouts;
 use prw_core::claimed;
 use prw_core::git::Git;
@@ -11,11 +9,9 @@ use prw_sessions::record::Record;
 
 use crate::checkout::Checkout;
 
-/// The world of one PR.
 pub struct WorldOf<'a>(pub &'a PrKey);
 
 impl WorldOf<'_> {
-    /// The ticket of the PR and its story: a build session is started on the ticket with no PR, so it is found by them.
     fn tickets_of(ctx: &Ctx, key: &str) -> Vec<String> {
         let ticket = ctx
             .picture(key)
@@ -29,7 +25,6 @@ impl WorldOf<'_> {
             .collect()
     }
 
-    /// Whether `one` is a session of the `owner` kind on the PR `key`: a build session by its ticket, the others by the PR.
     fn works(one: &Record, owner: Option<Kind>, key: &str, tickets: &[String]) -> bool {
         match owner {
             Some(Kind::Build) => one.kind == Kind::Build && tickets.contains(&one.key),
@@ -38,14 +33,10 @@ impl WorldOf<'_> {
         }
     }
 
-    /// Whether `one` began for the stay kept since `since`. A build session is started on the ticket and not on a state, so
-    /// any build session of the ticket counts: one that began and then ended is the watch's, not a session never started.
     fn began_for(one: &Record, since: i64) -> bool {
         one.kind == Kind::Build || one.began >= since
     }
 
-    /// What the PR's sessions and its folder say (a session in the folder that is the owner is no other), for a state
-    /// kept since `since` that a session of `owner` works.
     pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> World {
         let key = self.0.to_string();
         let tickets = Self::tickets_of(ctx, &key);

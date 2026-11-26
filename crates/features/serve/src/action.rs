@@ -1,6 +1,3 @@
-//! `POST /api/action {"action": ...}`: the one address of the page's buttons. The request is parsed once into a
-//! `Button` (prw-core) with its PR and its own fields, and `press` does it by one call on the file that owns it. A word
-//! no item has built yet answers 404 with one line. `GET /api/check-steps` is the header's status panel.
 use std::time::Duration;
 
 use axum::extract::State;
@@ -21,10 +18,8 @@ use crate::reviewpress::ReviewPress;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
 
-/// A press that takes this long or longer gets a line in the actions log.
 const SLOW: Duration = Duration::from_secs(2);
 
-/// The page's buttons: one address that does what each button names.
 pub struct Buttons;
 
 impl Buttons {
@@ -34,7 +29,6 @@ impl Buttons {
             .route("/api/check-steps", get(Self::steps))
     }
 
-    /// An answer of the check loop, with the whole state: 409 when it says it did not do it (the page's way).
     async fn loop_answer(app: &App, mut answer: Value) -> Response {
         let code = if answer["ok"] == true {
             StatusCode::OK
@@ -56,7 +50,6 @@ impl Buttons {
         answer
     }
 
-    /// One line in the actions log for a press that took over `SLOW`: which press, which PR, how long, what status.
     fn slow(request: &Value, took: Duration, status: StatusCode) {
         if took < SLOW {
             return;
@@ -78,7 +71,6 @@ impl Buttons {
     async fn dispatch(app: &App, request: &Value) -> Response {
         match Button::parse(request) {
             Some(button) => Self::press(app, button, request).await,
-            // the switches are the settings' own words, `<id>-on`, `<id>-off` and `repo-<id>-on|off`
             None => match SettingsPress::switch(app, request).await {
                 Some(answer) => answer,
                 None => crate::routes::Routes::not_yet().await,
@@ -86,7 +78,6 @@ impl Buttons {
         }
     }
 
-    /// Do one button: each arm is one call on the file that owns it.
     async fn press(app: &App, button: Button<'_>, request: &Value) -> Response {
         let watcher = &app.shared.watcher;
         match button {
@@ -114,8 +105,6 @@ impl Buttons {
         }
     }
 
-    /// The presses that hold the database lock for as long as they work (a `gh` call, a git run): on a thread that may
-    /// block, so the server goes on answering while one runs.
     async fn off_thread(app: &App, request: &Value) -> Response {
         let (app, request) = (app.clone(), request.clone());
         tokio::task::spawn_blocking(move || match Button::parse(&request) {
@@ -148,8 +137,6 @@ impl Buttons {
         }
     }
 
-    /// A word of the page that belonged to the LaunchAgent's watcher, which prw serve replaces: `said` is why nothing is
-    /// left to do. The page's part for it goes with its next edit.
     fn retired(said: &str) -> Response {
         Json(json!({"ok": true, "message": said})).into_response()
     }

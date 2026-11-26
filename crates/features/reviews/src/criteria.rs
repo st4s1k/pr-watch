@@ -1,14 +1,3 @@
-//! The ticket, criterion by criterion, in a private review of your own PR: the "Ticket vs PR" table a pass writes into
-//! its findings file (`acs`: each criterion met, partly, missed or out of scope, with where in the code and the test
-//! it is met), kept for the card ("AC 6 of 7 met · 1 partly"). A first or full review (the file names `acs_from`, the
-//! heading the ticket gives them) makes the table again; a recheck writes again only the rows its change touches, the
-//! others stay. Every criterion partly met or missed needs a finding about the code that names it (`ac`), critical.
-//! The criteria are only what the ticket, or with none its parent, lists as such; the table keeps that heading, the
-//! ticket and whether it numbers them, or that it has none, so the card never shows "AC 3 of 3 met" for criteria the
-//! ticket never had.
-//!
-//! Why (the maintainer, 2026-10-10): every critical issue about the ticket should be caught in the first review run;
-//! a criterion's gap on a PR came only on the 4th pass.
 use prw_core::keep;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
@@ -19,13 +8,11 @@ use serde_json::{json, Value};
 use crate::findings::Found;
 
 const VERDICTS: [&str; 4] = ["met", "partly", "missed", "out of scope"];
-/// The verdicts that need a finding about the code.
 const GAPS: [&str; 2] = ["partly", "missed"];
 const ROW: &str =
     "each row of \"acs\" needs an \"ac\" and a \"verdict\": met, partly, missed or out of scope";
 const NONE: &str = "\"acs\" written for a ticket with no criteria: write their heading in \"acs_from\", or leave \"acs\" empty";
 
-/// One criterion as the file writes it and the card shows it.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Row {
@@ -45,7 +32,6 @@ impl Row {
         *line == 0
     }
 
-    /// This row as the card keeps it: its name and verdict made plain, its words cut.
     fn checked(&self) -> Result<Self, Failure> {
         let (ac, verdict) = (
             Criteria::label(&self.ac),
@@ -64,14 +50,11 @@ impl Row {
         })
     }
 
-    /// The rows of a kept table.
     fn all_of(kept: &Value) -> Vec<Self> {
         serde_json::from_value(kept["acs"].clone()).unwrap_or_default()
     }
 }
 
-/// What the findings file says of the criteria: `acs` is none when the file leaves it out; `from` is none when the pass
-/// did not read the ticket (a recheck, or a fetch that failed).
 #[derive(Default)]
 pub struct Draft {
     pub acs: Option<Vec<Row>>,
@@ -80,11 +63,9 @@ pub struct Draft {
     pub numbered: bool,
 }
 
-/// The criteria of a private review: the names, the table a pass keeps and what it prints of it.
 pub struct Criteria;
 
 impl Criteria {
-    /// A criterion's name as the card shows it after "AC": "AC 3", "AC-3", "Acceptance criterion 3" and "3" are "3".
     pub fn label(value: &str) -> String {
         let words = value.trim();
         let lower = words.to_lowercase();
@@ -109,16 +90,12 @@ impl Criteria {
         text.trim().chars().take(limit).collect()
     }
 
-    /// The table kept for the PR, as the card reads it, when it is of this ticket.
     fn earlier(ctx: &Ctx, key: &str, ticket: &str) -> Option<Value> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(ctx.conn).note_get(CRITERIA, key).ok()??).ok()?;
         (kept["ticket"] == ticket).then_some(kept)
     }
 
-    /// The criteria of the PR after this pass, from the file's `draft` over the earlier table, with each finding about a
-    /// criterion partly met or missed made critical; none when nothing is to be kept (no ticket, or a pass on the text).
-    /// Refused when the file breaks a rule, before anything is kept.
     pub fn next(
         ctx: &Ctx,
         key: &str,
@@ -179,8 +156,6 @@ impl Criteria {
         Ok(Some(table))
     }
 
-    /// Each finding about the code that names a criterion partly met or missed is critical; a gap with no such finding
-    /// refuses the file.
     fn gaps(rows: &[Row], found: &mut [Found]) -> Result<(), Failure> {
         for gap in rows
             .iter()
@@ -204,13 +179,10 @@ impl Criteria {
         Ok(())
     }
 
-    /// Keep the table `next` made.
     pub fn keep_table(ctx: &mut Ctx, key: &str, table: &Value) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_put(CRITERIA, key, &table.to_string())
     }
 
-    /// What `self-start` prints of the table a recheck keeps up to date: its rows, or that the ticket has none. Nothing
-    /// when there is no table of this ticket (the pass reads the ticket) or the pass makes it again.
     pub fn start_lines(ctx: &Ctx, key: &str, ticket: &str, again: bool) -> Vec<String> {
         let Some(kept) = Self::earlier(ctx, key, ticket).filter(|_| !again) else {
             return Vec::new();

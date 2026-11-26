@@ -1,5 +1,3 @@
-//! `GET /api/runs?repo=&pr=`: the passes of a PR, newest first, for the run picker of What it did; with `&at=` (a
-//! pass's end) the whole pass: its steps and every row it did.
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -15,7 +13,6 @@ use serde_json::json;
 use crate::app::App;
 use crate::error::Read;
 
-/// The addresses of a PR's passes, for the run picker.
 pub struct RunPicker;
 
 impl RunPicker {
@@ -25,9 +22,6 @@ impl RunPicker {
             .route("/api/did", get(Self::did))
     }
 
-    /// `GET /api/did?repo=&pr=`: the PR's passes as the native window's picker words them, `{runs: [{at, label, tone,
-    /// findings}], pick}` (`pick` is the pass shown while none runs: the newest with findings, else the newest); with `&at=` the
-    /// pass's panel, `{panel}`, worded as a card's What it did is (`prw_cards::Did`).
     async fn did(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let Some(number) = get("pr")
@@ -61,7 +55,6 @@ impl RunPicker {
         }
     }
 
-    /// The runs as the picker lists them, newest first: "yesterday 20:10 · 9c5502d · 2 findings", amber with findings.
     fn picker(listed: &[serde_json::Value], now: i64) -> serde_json::Value {
         let text =
             |run: &serde_json::Value, name: &str| run[name].as_str().unwrap_or("").to_string();
@@ -86,7 +79,6 @@ impl RunPicker {
         json!({"runs": runs, "pick": pick})
     }
 
-    /// One run as the panel of What it did: its steps and rows, with its outcome as the result.
     fn panel(key: &str, run: &serde_json::Value, now: i64) -> serde_json::Value {
         let done = json!({
             "steps": run["steps"], "did": run["did"], "title": run["title"],
@@ -103,7 +95,6 @@ impl RunPicker {
         (code, Json(json!({"ok": false, "message": message}))).into_response()
     }
 
-    /// A repo's name is a folder's: no slash, and not "." or "..".
     fn is_name(text: &str) -> bool {
         !text.starts_with('.')
             && !text.is_empty()

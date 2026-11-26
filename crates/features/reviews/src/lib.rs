@@ -1,5 +1,3 @@
-//! A review pass: its state table (queued, running, paused, ended), when passes start and in what order. The queue's
-//! presses (`Press`) are the page's Review now, Stop, Pause and the rest; `Act` is what the app does after each check.
 #![deny(clippy::wildcard_enum_match_arm)]
 mod act;
 mod approve;

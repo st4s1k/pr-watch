@@ -1,6 +1,3 @@
-//! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
-//! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
-
 use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::github::{Facts, Github, Inline, Thread};
@@ -27,8 +24,6 @@ use crate::standing::Standing;
 
 type Said = Result<String, Failure>;
 
-/// What a session says at a heartbeat: the step it is at, the words about it, what it waits for, the steps it skips
-/// (`<step>=<why in a few words>`, each given again keeps the same).
 pub struct Beat<'a> {
     pub session: &'a str,
     pub step: Option<&'a str>,
@@ -37,7 +32,6 @@ pub struct Beat<'a> {
     pub skips: Vec<&'a str>,
 }
 
-/// The words a review session runs; each answers a line or more.
 pub struct SessionWords;
 
 impl SessionWords {
@@ -45,14 +39,12 @@ impl SessionWords {
         result.map_err(|e| refused(e.to_string()))
     }
 
-    /// The session this call runs in.
     fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
         Claim::held(ctx.conn, key, ctx.now)?
             .filter(|claim| claim.session == session)
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
     }
 
-    /// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
     fn reviewable(
         state_dir: &StateDir,
         repo: &Repo,
@@ -101,7 +93,6 @@ impl SessionWords {
         Ok(format!("{key}: claimed at {head}\n"))
     }
 
-    /// The claim, the lock and what the pass needs: the head, the lock's id, the level and what it may end with.
     pub fn start_pass(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -112,7 +103,6 @@ impl SessionWords {
     ) -> Said {
         let key = pr.to_string();
         let facts = Self::reviewable(state_dir, repo, pr, full)?;
-        // a pass for news takes the head its earlier pass reviewed
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
         Claim::take(
@@ -122,7 +112,6 @@ impl SessionWords {
             full || news,
         )?;
         let level = Level::of(state_dir, &repo.name, &facts.author);
-        // the lock is a change request: it takes the place of your approval at this head, and the card offers it back
         let approved = ctx
             .picture(&key)
             .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
@@ -143,7 +132,6 @@ impl SessionWords {
         {
             prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
         }
-        // the old app's status loop pushes the running body at once after the lock goes up: the same two edits
         if let Err(why) = lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir) {
             prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
         }
@@ -204,7 +192,6 @@ impl SessionWords {
                 .parse()
                 .map_err(|_| usage(format!("{step} is not a step (1 to 6)")))?;
         }
-        // a step the pass skips counts as the next one it does not
         while lock.step < 6 && lock.skips.iter().any(|(one, _)| *one == lock.step as usize) {
             lock.step += 1;
         }
@@ -270,7 +257,6 @@ impl SessionWords {
         )
     }
 
-    /// `resolve` for a review session: only a thread the session's own login began.
     pub fn resolve_own(repo: &Repo, thread: &str) -> Said {
         let began = Github::find()
             .and_then(|github| github.thread_starter(repo, thread))
@@ -293,7 +279,6 @@ impl SessionWords {
         )
     }
 
-    /// The findings of the pass, one comments review: never a change request, never an approval.
     pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -> Said {
         let key = pr.to_string();
         let claim = Self::held(ctx, &key, session)?;
@@ -320,7 +305,6 @@ impl SessionWords {
                     .landed()
             })
             .map_err(|e| refused(e.to_string()))?;
-        // a finding written in the review body, with no inline comment, is one finding too
         let findings = if inline.is_empty() && !body.trim().is_empty() {
             1
         } else {
@@ -332,7 +316,6 @@ impl SessionWords {
         ))
     }
 
-    /// The text of an inline comment; one on a line the PR did not change starts with "Already there".
     fn said_body(one: &Value) -> String {
         let body = one["body"].as_str().unwrap_or_default();
         if one["existing"] == true {
@@ -342,7 +325,6 @@ impl SessionWords {
         }
     }
 
-    /// The pass ends early: its lock comes off, its claim is free, its worker too.
     pub fn release(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -385,9 +367,6 @@ impl SessionWords {
         ))
     }
 
-    /// Every lock: one whose pass is gone comes off with its final body (a lock with no id is adopted first: its post may
-    /// have landed); one that runs is refreshed once a minute.
-    /// Then the postings nobody finished are done. How many locks came off.
     pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
         let mut off = 0;
         let settings = Settings::of(state_dir);
@@ -430,14 +409,10 @@ impl SessionWords {
         }
     }
 
-    // A reviewing lock a pass could not take off holds the merge. The sweep tries it again at each check; while GitHub still
-    // refuses, it is one error in Errors, per PR, with the PR's link, and it works again once the lock is off.
-
     fn lock_error_source(key: &str) -> String {
         format!("end-pass:{key}:lock")
     }
 
-    /// The one more try failed: the lock still blocks the merge.
     fn lock_still_on(state_dir: &StateDir, repo: &Repo, pr: &PrKey, why: &str) {
         let (key, number) = (&pr.to_string(), pr.number());
         let what = format!("{} PR {number}", repo.name);
@@ -459,7 +434,6 @@ impl SessionWords {
         ));
     }
 
-    /// The lock is off: its error works again.
     fn lock_recovered(state_dir: &StateDir, key: &str) {
         prw_errors::Record::recovered(state_dir, &Self::lock_error_source(key));
     }

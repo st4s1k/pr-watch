@@ -1,6 +1,3 @@
-//! The private review of your own PR: nothing of it goes to GitHub. Review now moves the PR In review, the pass starts
-//! like any other, and the session runs `prw review self-start` (the head, the earlier findings and the staged work it
-//! reads) and `prw review self-end` (its findings file becomes items of the PR, and its done moves the PR on).
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -36,13 +33,10 @@ use crate::view::View;
 use crate::{criteria, runs};
 use prw_push::treeread::TreeRead;
 
-/// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
 const DECIDED_LINE: &str = "decisions: changed since the last review ({say}): the ticket's text is the same; read the decisions above first";
 
-/// `git range-diff` pairs each commit with its old self, however much its patch changed.
 const PAIRED: &str = "--creation-factor=100";
-/// How much of one staged change the review reads.
 const READ_AT_MOST: usize = 20_000;
 
 #[derive(Deserialize)]
@@ -52,8 +46,6 @@ struct Written {
     summary: String,
     #[serde(default)]
     findings: Vec<Found>,
-    /// The ticket's criteria, one by one (`criteria`): the rows, the heading the ticket gives them, the ticket they are
-    /// in and whether it numbers them.
     #[serde(default)]
     acs: Option<Vec<criteria::Row>>,
     #[serde(default)]
@@ -62,16 +54,13 @@ struct Written {
     acs_key: String,
     #[serde(default)]
     acs_numbered: bool,
-    /// Its verdict on each decision of the story: {id, verdict (agree, doc lag or against), says, link}.
     #[serde(default)]
     decisions: Vec<serde_json::Value>,
 }
 
-/// The private review of your own PR.
 pub struct PrivateReview;
 
 impl PrivateReview {
-    /// The first words of a private review's prompt, after the skill's.
     pub fn first_words(repo: &str, gh_repo: &str, number: &str) -> String {
         format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
@@ -83,8 +72,6 @@ impl PrivateReview {
     )
     }
 
-    /// Review now on your own PR: the PR can be In review, or why it cannot be (another owner holds it). Moves nothing:
-    /// the move waits for the review's start (`take_for_review`).
     pub fn can_review(ctx: &Ctx, key: &str) -> Result<(), Failure> {
         let pr = PullRequest::load(ctx, key)?;
         if pr.is_in_review() {
@@ -93,7 +80,6 @@ impl PrivateReview {
         Self::review_mover(ctx, &pr.kept().state).map(|_| ())
     }
 
-    /// Who moves the PR In review from `state`, or why nobody may.
     fn review_mover(ctx: &Ctx, state: &str) -> Result<Who<'static>, Failure> {
         let table = ctx.table()?;
         [Who::You, Who::App]
@@ -107,7 +93,6 @@ impl PrivateReview {
             })
     }
 
-    /// The private review of your own PR starts: the PR is In review.
     pub fn take_for_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let pr = PullRequest::load(ctx, key)?;
         if pr.is_in_review() {
@@ -118,7 +103,6 @@ impl PrivateReview {
         Ok(())
     }
 
-    /// The job of the review you run: the PR's own while In review, else the session's (a check moved the PR on while it ran).
     fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
         let kept = PullRequest::load(ctx, key)?.into_kept();
         if !ctx.picture(key)?.mine {
@@ -133,7 +117,6 @@ impl PrivateReview {
             .flatten()
             .is_some_and(|one| one.kind == Kind::Review)
         {
-            // a job id starts with its kind (`done` reads it); a session's name no longer does
             Ok(format!("review-{session}"))
         } else {
             Err(refused(format!(
@@ -143,13 +126,11 @@ impl PrivateReview {
         }
     }
 
-    /// The session you answer to: the ticket's plan or build session that runs.
     fn yours(ctx: &Ctx, ticket: &str) -> String {
         let found = Record::story_of(ctx.conn, ticket).ok().flatten();
         found.map_or_else(|| "nobody".into(), |session| session.id)
     }
 
-    /// Where the staged fixes of the PR are: the places its fix items name, and the worktree they were staged in.
     fn places(ctx: &Ctx, key: &str, rows: &[ItemRow]) -> Result<Vec<String>, Failure> {
         let mut found: Vec<String> = Vec::new();
         for row in rows
@@ -191,13 +172,10 @@ impl PrivateReview {
         }
     }
 
-    /// Where the session writes its findings.
     fn file_of(state_dir: &StateDir, session: &str) -> PathBuf {
         state_dir.join("jobs").join(session).join("findings.json")
     }
 
-    /// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads. `ticket_lines` gives
-    /// the lines of a ticket for a PR in a repo: the review's parent hands it over, as the tickets own those words.
     pub fn start(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -239,7 +217,6 @@ impl PrivateReview {
     );
         let pr_key: PrKey = key.parse()?;
         if !short {
-            // a mark took the reviewed head away; a change of the decisions alone kept it, and keeps the criteria
             let since = if picture.private_head.is_empty() {
                 decided_at.as_deref().unwrap_or_default()
             } else {
@@ -316,9 +293,6 @@ impl PrivateReview {
         Ok(said)
     }
 
-    /// `prw review self-end`: the findings file read into items, the head marked read, the job done. `ask_architect` asks
-    /// the architect on a ticket about the verdicts of the review of a PR, and answers the ids asked: the review's parent
-    /// hands it over, as the tickets own their questions.
     pub fn end<E: std::fmt::Display>(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -409,7 +383,7 @@ impl PrivateReview {
                 how,
             },
         );
-        View::write(ctx, state_dir)?; // after the done: the cards read the pass as ended
+        View::write(ctx, state_dir)?;
         Ok(format!(
             "{key}: reviewed at {head}, {} open finding(s){}\n",
             open.len(),
@@ -430,7 +404,6 @@ impl PrivateReview {
         TreeRead::end(ctx, key, &unnamed)
     }
 
-    /// The findings still open, each with its state, as the end line names them: ": f1 (Agreed), f2 (Open)".
     fn named(open: &[items::ItemRow]) -> String {
         let each: Vec<String> = open
             .iter()
@@ -445,18 +418,6 @@ impl PrivateReview {
         &sha[..sha.len().min(7)]
     }
 
-    /// What a private pass is, in the lines `self-start` prints: the first review of the PR, a full review again
-    /// (Review now at a head reviewed before, or no head kept while a review was done here), or a recheck since the head the last review read, with the range to read.
-    /// A recheck reads that range and the code it calls and that calls it, checks each earlier finding, and raises a new
-    /// one outside the range only for a real defect. A recheck at the head reviewed before has no range: the story's
-    /// decisions changed, the code did not.
-    ///
-    /// Why (the maintainer, 2026-10-10): after a fix the private review always found something else, because each push
-    /// got a fresh full review that looked at what the last one did not.
-    ///
-    /// The `pass:` line, and a recheck's `range:` line. `since`: the head the last private review read (none: the PR was
-    /// never reviewed here); `head`: the head now; `base`: the PR's base branch; `decided`: the story's decisions changed
-    /// since that review; `found`: a review was done here (earlier findings stand, or a mark took its head away).
     pub fn recheck_lines(
         repo: &Repo,
         pr: &PrKey,

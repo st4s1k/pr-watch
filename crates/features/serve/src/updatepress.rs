@@ -1,7 +1,3 @@
-//! The update's addresses: POST /api/update/check (a look now), POST /api/update (install the newest release; when the
-//! app swapped, this prw serve ends a second after the answer and a new one starts from the new app on the same port) and GET
-//! /api/whatsnew, and GET /api/update/line (what the window shows of a found release). The loop that looks on its interval
-//! and tries the automatic update runs here too (`follow`); a swap it makes restarts serve the same way.
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,11 +12,8 @@ use tokio::sync::watch;
 
 use crate::app::{App, Shared};
 
-/// How often the update's turn comes: the look when it is due, the automatic update between checks.
-/// The update's turn, in the clock's seconds.
 const TURN: f64 = 60.0;
 
-/// The update's addresses and its loop.
 pub struct UpdatePress;
 
 impl UpdatePress {
@@ -49,7 +42,6 @@ impl UpdatePress {
         (code, Json(answer)).into_response()
     }
 
-    /// The window's update line: the Update button, or why a found release waits, with the dialog's notes.
     async fn line(State(app): State<App>) -> Json<Value> {
         let dir = app.shared.state_dir.clone();
         Json(
@@ -75,10 +67,6 @@ impl UpdatePress {
         (code, Json(answer)).into_response()
     }
 
-    /// This serve ends a second after now and the new app's serve takes its place on the same port and token, whether or
-    /// not the app's window runs (a window that runs starts its own as well: the second start finds the first). The old
-    /// app's word that it leaves, and its exit, are waited for (10 s at most): the new serve opens the app again, with the
-    /// window the old one had.
     fn restart(shared: Arc<Shared>) {
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -94,7 +82,6 @@ impl UpdatePress {
         Json(Self::work(move || prw_updates::WhatsNew::answer(&ask)).await)
     }
 
-    /// The update's turns until Quit.
     pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
             let dir = shared.state_dir.clone();

@@ -1,5 +1,3 @@
-//! `prw state job <key> <job> take|give`: the owner asks before each job. Fixes staged or pushing own the branch: no
-//! rebase starts; a rebase that lands anyway (yours) parks the push with one line.
 use prw_core::door;
 use prw_core::keep;
 use prw_core::wire::{usage, Failure};
@@ -32,7 +30,6 @@ impl Reply {
         }
     }
 
-    /// The owner asks before each job: take or give.
     pub fn ask(
         ctx: &mut Ctx,
         key: &str,

@@ -1,7 +1,3 @@
-//! What stops a rebase before it starts or before it pushes: someone else's commits on the branch, your own checkout
-//! with unpushed or unsaved work, and the repo's check command (`auto_rebase.check`) failing. Each is a skip, not an
-//! error: the PR stays in Behind main, its card says "not rebased: <why>", and the rebase tries again once the PR's
-//! head or its base moves.
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -13,14 +9,10 @@ use prw_push::local::Local;
 use crate::rebase::Rebase;
 use crate::Error;
 
-/// The check command runs at most this long.
 const CHECK_LIMIT: Duration = Duration::from_secs(1800);
-/// The last lines of a failed check kept for the card.
 const TAIL: usize = 20;
-/// The line the wrapper prints after the command: its exit code.
 const EXIT: &str = "prw-exit:";
 
-/// A rebase left alone: `why` is a word for the card, `text` says it, `detail` is more for the card's details.
 pub struct Skip {
     pub why: &'static str,
     pub text: String,
@@ -36,9 +28,6 @@ impl Skip {
         }
     }
 
-    /// Why the PR's branch is not rebased now, if it is not: your own checkout holds work the push would not carry
-    /// (`folder` is the PR's worktree, which has the commits on GitHub), or someone else made commits on it. A read of the
-    /// commits that fails is an error: nothing is pushed over commits that were not looked at.
     pub fn before(rebase: &Rebase) -> Result<Option<Skip>, Error> {
         let Rebase {
             git,
@@ -64,8 +53,7 @@ impl Skip {
         }))
     }
 
-    /// The repo's check command, run with sh in the worktree before the push. None: it passed (or there is none).
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     pub fn check(command: &str, folder: &Path) -> Option<Skip> {
         if command.is_empty() {
             return None;
@@ -95,8 +83,6 @@ impl Skip {
     }
 }
 
-/// The logins (or emails) of commits on the PR by someone else: a commit whose GitHub author is another login, or one
-/// with no GitHub author whose email none of your commits there has.
 fn foreign(people: &[(String, String)], me: &str) -> Vec<String> {
     let mine: Vec<&str> = people
         .iter()

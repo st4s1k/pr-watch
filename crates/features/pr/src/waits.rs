@@ -1,6 +1,3 @@
-//! A story, a PR or a PR of its ticket can wait for someone outside GitHub: the mark holds the merge. A mark on a ticket
-//! (`--story`) holds every PR of it, a mark on a PR holds it and the PRs of yours built on it, and a PR may merge only
-//! after another PR of its ticket. Each is a note; a mark goes when it is cleared.
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
@@ -12,49 +9,40 @@ use crate::picture::Picture;
 
 const MARK: &str = "wait";
 const AFTER: &str = "after";
-/// How far down a stack of PRs a mark on the base reaches.
 const DEPTH: usize = 8;
 
-/// Who or what the merge waits for, as the card says it.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Mark {
     pub who: String,
     pub what: String,
     pub link: String,
-    /// Who set it: `you`, or the session that ran `prw wait`.
     pub by: String,
-    /// When it was set, as `2026-10-31T09:30:00Z`.
     pub at: String,
 }
 
 impl Mark {
-    /// Keep the mark under `key`.
     pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(why.to_string()))?;
         keep::Keep::on(conn).note_put(MARK, key, &text)
     }
 
-    /// Take a mark off. True when there was one.
     pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
         let had = keep::Keep::on(conn).note_get(MARK, key)?.is_some();
         keep::Keep::on(conn).note_del(MARK, key)?;
         Ok(had)
     }
 
-    /// Keep that the PR `key` merges only after `other`.
     pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(AFTER, key, other)
     }
 
-    /// Take the "merges after" off. True when there was one.
     pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
         let had = keep::Keep::on(conn).note_get(AFTER, key)?.is_some();
         keep::Keep::on(conn).note_del(AFTER, key)?;
         Ok(had)
     }
 
-    /// A mark on you: the word "you", or your login, your GitHub name or its first word (on a PR of yours).
     fn is_you(&self, conn: &Connection, picture: &Picture) -> bool {
         let who = self.who.trim();
         if who.eq_ignore_ascii_case("you") {
@@ -82,7 +70,6 @@ impl Mark {
         }
     }
 
-    /// A PR that is no longer open takes its marks with it, and its story's mark once no PR of the story is open.
     pub fn clear_closed(conn: &mut Connection, picture: &Picture) -> Result<(), Failure> {
         if !(picture.merged || picture.closed) {
             return Ok(());
@@ -113,19 +100,15 @@ impl Mark {
     }
 }
 
-/// Why a PR's merge is held: the words of its card, and the mark when it is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub text: String,
     pub mark: Option<Mark>,
-    /// The key the mark is kept under: the PR it was set on, or the story's key. Empty with no mark.
     pub place: String,
-    /// The PR it merges after, when that is why.
     pub after: Option<String>,
 }
 
 impl Held {
-    /// Why `picture`'s merge is held by a wait, or None.
     pub fn of(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
         if let Some((place, mark)) = Self::marked(conn, picture)? {
             return Ok(Some(Held {
@@ -152,8 +135,6 @@ impl Held {
         }))
     }
 
-    /// The mark that holds `picture` and the key it is kept under: its own, its ticket's, its story's, or one on a PR of
-    /// yours it is built on.
     fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
         let marks = keep::Keep::on(conn).notes(MARK)?;
         if marks.is_empty() {

@@ -1,5 +1,3 @@
-//! What an owner's done says. Each job lists its own outcomes (`Job::outcomes`); a word names one of them.
-
 macro_rules! outcomes {
     ($name:ident { $($variant:ident = $word:literal),+ $(,)? }) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]

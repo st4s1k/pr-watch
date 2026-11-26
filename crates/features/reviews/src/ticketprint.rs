@@ -1,10 +1,3 @@
-//! The ticket a private review read, and what changed in Jira since (bin/myprs/ticketchange.py is the reference). The
-//! pass keeps a print of its ticket and the ticket's story at its start: a short hash of the text (summary and
-//! description), one of the comments (how many, each one's id and last edit) and the count, PR Watch's own comments
-//! left out. Each check compares it with Jira now; a change marks the review out of date ("ABC-123 edited") and the
-//! head is no longer reviewed, so the next pass is a recheck, which reads the ticket again and takes a new print.
-//! The print of the story's decisions names its story: a ticket whose story the kept read of your tickets no longer
-//! names has no decisions to compare, so it marks nothing.
 use std::collections::BTreeMap;
 
 use prw_core::jira::Jira;
@@ -19,26 +12,19 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 
-/// The note of a PR's print of its ticket: `{keys: {key: print}}`.
 const READ: &str = "ticket-read";
-/// The note of what changed since (key: the PR): the card's words.
 pub const CHANGED: &str = "ticket-changed";
-/// The note of the head a review read, kept when only its story's decisions changed since (key: the PR).
 const DECIDED_AT: &str = "ticket-decided-at";
 const FIELDS: [&str; 5] = ["summary", "description", "comment", "parent", "issuetype"];
 const CHUNK: usize = 100;
-/// Jira's answer to a search naming a key that is gone or not yours to see.
 const GONE: u16 = 400;
 
-/// The decisions a review read: their story and their print.
 pub struct Decided {
     story: String,
     print: String,
 }
 
 impl Decided {
-    /// The head the review of `key` read, when only its story's decisions changed since: the next pass is a recheck
-    /// from that head, and the criteria it made stay.
     pub fn at(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
         keep::Keep::on(conn)
             .note_get(DECIDED_AT, key)
@@ -46,7 +32,6 @@ impl Decided {
             .flatten()
     }
 
-    /// Mark the review of `key` for a change of these decisions' story, keeping the head it read.
     fn mark(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         if let Some(head) = keep::Keep::on(ctx.conn).note_get(PRIVATE, key)? {
             keep::Keep::on(ctx.conn).note_put(DECIDED_AT, key, &head)?;
@@ -54,7 +39,6 @@ impl Decided {
         TicketPrint::mark(ctx, key, &format!("{}'s decisions changed", self.story))
     }
 
-    /// From a review's note; none for a note of an older build, which names no story and marks no decision change.
     fn kept(note: &Value) -> Option<Self> {
         Some(Decided {
             story: note["story"].as_str()?.into(),
@@ -62,17 +46,13 @@ impl Decided {
         })
     }
 
-    /// The decisions of the same story are others now. A ticket whose story is another now (the kept read of your
-    /// tickets lost it, or the subtask moved) has nothing to compare.
     fn changed(&self, conn: &prw_core::store::Connection, now: &Story) -> bool {
         self.story == now.key && self.print != TicketPrint::decisions_print(conn, now)
     }
 }
 
-/// What the review of `key` read, as its note holds it: the Jira prints and the decisions.
 type Read = (BTreeMap<String, Value>, Option<Decided>);
 
-/// The prints of the tickets a private review read, and what changed in them.
 pub struct TicketPrint;
 
 impl TicketPrint {
@@ -84,7 +64,6 @@ impl TicketPrint {
             .collect()
     }
 
-    /// One issue's print from its fields.
     fn print_of(fields: &Value, own: &OwnComments) -> Value {
         let listed = fields["comment"]["comments"]
             .as_array()
@@ -110,8 +89,6 @@ impl TicketPrint {
         })
     }
 
-    /// `{key: print}` of the issues Jira finds of `keys`, one search per CHUNK keys; a search Jira refuses for a key gone or
-    /// hidden asks key by key and leaves that key out. Any other failure is the whole read's.
     fn prints(
         jira: &Jira,
         keys: &[String],
@@ -150,7 +127,6 @@ impl TicketPrint {
         Some((jira, me))
     }
 
-    /// The prints of `ticket` and of its story when it is a subtask; none with no Jira login or a Jira that fails.
     fn read_tickets(ctx: &Ctx, state_dir: &StateDir, ticket: &str) -> BTreeMap<String, Value> {
         let Some((jira, me)) = Self::jira_for(state_dir) else {
             return BTreeMap::new();
@@ -170,7 +146,6 @@ impl TicketPrint {
         found
     }
 
-    /// A short hash of the story's decisions the review reads, "" with none: a new one makes the review out of date.
     fn decisions_print(conn: &prw_core::store::Connection, story: &Story) -> String {
         let found: Vec<Value> = story
             .standing(conn)
@@ -184,9 +159,6 @@ impl TicketPrint {
         }
     }
 
-    /// The print of `ticket` and of its story when it is a subtask, with that of the story's decisions, kept as what this
-    /// review read. A review with no ticket keeps none, nor one whose Jira cannot be read and that has no decision (and the
-    /// mark of an earlier change goes either way).
     pub fn take(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -209,7 +181,6 @@ impl TicketPrint {
         keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())
     }
 
-    /// What changed in `now` since the prints `read` were taken, per key ("ABC-123 edited, ABC-100 new comment"), or "".
     fn changes(read: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> String {
         let mut said = Vec::new();
         for (key, was) in read {
@@ -225,20 +196,16 @@ impl TicketPrint {
         said.join(", ")
     }
 
-    /// The words of the change that marks the review of `key`, if any.
     pub fn marked(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
-    /// Mark the review of `key` out of date for `said`: its head is no longer reviewed.
     fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_put(CHANGED, key, said)?;
         keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
     }
-    /// Each check: a reviewed own PR whose ticket or story decisions changed since its pass read them is marked, and its
-    /// head is no longer reviewed. One Jira read for all of the tickets; a Jira that fails marks no ticket change.
     pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let mut due: Vec<(String, Read)> = Vec::new();
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {

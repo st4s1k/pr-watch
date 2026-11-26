@@ -1,6 +1,3 @@
-//! The Sessions sheet's addresses: every session prw started, live or ended, and any host no record knows, with
-//! End it for a host nothing owns, and a session's screen for the window (view only). The sessions' state is read from
-//! pr-watch.db, which the hooks write.
 use prw_core::session::client::Client;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -21,10 +18,8 @@ use tokio::sync::watch;
 use crate::app::{App, Shared};
 use crate::error::Read;
 
-/// How often the sessions are looked over: hosts gone, sessions idle too long.
 const TICK: Duration = Duration::from_secs(30);
 
-/// The Sessions sheet's addresses and its watch.
 pub struct SessionRoutes;
 
 impl SessionRoutes {
@@ -39,7 +34,6 @@ impl SessionRoutes {
         (code, Json(json!({"ok": false, "message": message}))).into_response()
     }
 
-    /// `GET /api/sessions?page=`: one page of the Sessions sheet, as the page draws it.
     async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let page = ask
             .get("page")
@@ -55,9 +49,6 @@ impl SessionRoutes {
         }
     }
 
-    /// `GET /api/sessions/screen?id=`: a session's screen as rows of runs with their hues and marks, as the window draws it;
-    /// the host's while it runs, else the last one it kept. View only: nothing here sends a key. 404 for a session with
-    /// no screen.
     async fn screen(
         State(app): State<App>,
         Query(ask): Query<HashMap<String, String>>,
@@ -74,9 +65,6 @@ impl SessionRoutes {
         }
     }
 
-    /// `POST /api/sessions/size {id, cols, rows}`: sizes the session's terminal to the window's dialog, so its program draws
-    /// at that width, and answers the size it had (`was`), which the window gives back when the dialog closes. No key is
-    /// sent. 404 for a session that does not run.
     async fn size(State(app): State<App>, Json(ask): Json<serde_json::Value>) -> Response {
         let state_dir = app.shared.state_dir.clone();
         let id = ask["id"].as_str().unwrap_or_default().to_string();
@@ -100,8 +88,6 @@ impl SessionRoutes {
         }
     }
 
-    /// `POST /api/action {"action": "end-rogue", "tmux"}`: ends the host in the window `id`, one no live record knows.
-    /// A host with a live record is never called rogue.
     pub async fn end_rogue(app: &App, id: &str) -> Response {
         let sheet = app.shared.reader().and_then(|conn| {
             View::of(&app.shared.state_dir, &conn)
@@ -130,8 +116,6 @@ impl SessionRoutes {
         }
     }
 
-    /// Looks the sessions over every `TICK` until Quit: a record whose host is gone ends, an idle one is closed, and the
-    /// session watch takes its minute's turn.
     pub async fn tick(shared: std::sync::Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
             tokio::select! {

@@ -1,6 +1,3 @@
-//! Conflicts with main, owned by the conflict session (kind conflict, pr-conflict) when Solve conflicts is on. The
-//! rebase stops in the PR's worktree and the session solves the files there; its words end the job: `prw
-//! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
@@ -23,11 +20,9 @@ use crate::start::Start;
 use crate::unsaved::Worktree;
 use crate::Error;
 
-/// The conflict session's job on a PR: its start, its two words and the press that starts it.
 pub struct ConflictJob;
 
 impl ConflictJob {
-    /// The job the conflict session runs on `key` (its id), or why none runs.
     fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         let pr = PullRequest::load(ctx, key)?;
         if pr.is_solving_conflict() {
@@ -45,7 +40,6 @@ impl ConflictJob {
         Ok(folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(&pr), PathBuf::from))
     }
 
-    /// The words the session starts from: where the rebase stopped and what to run.
     fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
         let (repo, number) = (key.repo(), key.number());
         format!(
@@ -56,8 +50,6 @@ impl ConflictJob {
         )
     }
 
-    /// Start the conflict session of `key`: the rebase is tried in its worktree first (git replays what `rerere` knows,
-    /// and a clean one is pushed at once); a stopped one is the session's to solve. Says what it did.
     pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, Error> {
         let job = Self::job_of(ctx, key)?;
         let picture = ctx.picture(key)?;
@@ -122,8 +114,6 @@ impl ConflictJob {
         }
     }
 
-    /// Solve on a conflict's row: a PR of yours in Conflicts with main gets its conflict session now, though the switch
-    /// that starts it by itself is off. `(ok, message)` in the toast's words.
     pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
         if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
@@ -135,8 +125,6 @@ impl ConflictJob {
         }
     }
 
-    /// `prw conflicts-solved <repo> <pr>`: the session solved and staged the files. The app continues the rebase and
-    /// pushes with a lease. One line: pushed, the files still in conflict, or why nothing was pushed.
     pub fn solved(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -161,7 +149,6 @@ impl ConflictJob {
                 files.join(", ")
             ));
         }
-        // The base may have moved while the session worked: ask GitHub again before the push.
         if let Some(base) = Start::read(ctx, &key).and_then(|from| {
             from.upstream
                 .strip_prefix("refs/remotes/origin/")
@@ -199,8 +186,6 @@ impl ConflictJob {
         })
     }
 
-    /// `prw conflicts-call <repo> <pr> <why>`: not the session's to settle. The stopped rebase is given up and the PR is
-    /// your call.
     pub fn call(
         ctx: &mut Ctx,
         state_dir: &StateDir,

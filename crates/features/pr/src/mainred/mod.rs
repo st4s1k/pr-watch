@@ -1,8 +1,3 @@
-//! Main's own CI in each repo (the old app's mainred). At each check one read per repo of the check runs on main's
-//! newest commit, kept with the repo (`repos[].mainCi`, the dot before its name), and one notification when main goes
-//! red and one when it is green again. Only a settled state counts, red or green: none comes while checks run, for a
-//! main with no checks, for a read that failed, or for a run again that fails again. A repo's first sight tells
-//! nothing. The two share a group per repo: green again takes the place of its red.
 mod ci;
 mod turn;
 
@@ -20,13 +15,11 @@ use serde_json::Value;
 use self::ci::Ci;
 use self::turn::Turn;
 
-/// The branch whose checks are read: every repo's main.
 pub const BRANCH: &str = "main";
 
 const CI: &str = "main-ci";
 const TURN: &str = "main-turn";
 
-/// One repo's main as the checks keep it.
 pub struct Main<'a> {
     repo: &'a str,
 }
@@ -41,13 +34,10 @@ impl<'a> Main<'a> {
         serde_json::from_str(&text).ok()
     }
 
-    /// The repo's main as the last check kept it (`state`, `sha`, `failing`, `redSince`, `readAt`, `error` …); None:
-    /// never read.
     pub fn ci(&self, conn: &Connection) -> Option<Value> {
         self.note(conn, CI)
     }
 
-    /// Whether main's checks are red as the last check kept them; None when they were never read well.
     pub fn red(&self, conn: &Connection) -> Option<bool> {
         let state = self.ci(conn)?["state"].as_str()?.to_string();
         (state != "unknown").then_some(state == "red")
@@ -64,14 +54,10 @@ impl<'a> Main<'a> {
     }
 }
 
-/// Main's run of one commit (a merge commit) at `at`, judged by `Ci::of`: `state` green, running, red, none, or unknown
-/// with `error`.
 pub fn run_of(github: &Github, repo: &Repo, sha: &str, at: &str) -> Value {
     Ci::at(None, at).read(github, repo, sha)
 }
 
-/// The check's turn: main's CI read for each of `repos` (in parallel), kept, and the notifications of the repos whose
-/// main went red or green again. What is settled is kept before they are returned: a turn is never told twice.
 pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();

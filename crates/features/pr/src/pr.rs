@@ -1,5 +1,3 @@
-//! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
-//! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::engine::PR;
 use crate::event::PrEvent;
 use crate::fact::{Answer, Fact};
@@ -84,7 +82,6 @@ pub const fn def(state: Pr) -> StateDef {
         ),
         Pr::Staged => waits("staged", "Staged", Owner::You, Limit::Remind),
         Pr::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
-        // the id stays `held`: kept rows, the `moves` history and `prw tables --json` keep their key
         Pr::Held => waits("held", "Quiet", Owner::You, Limit::Wait("you set it aside")),
         Pr::BehindMain => waits(
             "behind_main",
@@ -116,18 +113,14 @@ pub const fn def(state: Pr) -> StateDef {
             Owner::App,
             Limit::reread(10, "your_call"),
         ),
-        // Yours after a second refusal at one head; the first is tried again at the next check (the card says so)
         Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, Limit::Remind),
         Pr::Merged => over("merged", "Merged"),
         Pr::Closed => over("closed", "Closed"),
     }
 }
 
-/// The states a teammate's PR is in that you can move to Quiet (your own PR's Hold is refused).
 const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
 
-/// The app's picks the picture draws: the ways in and out of Waits for GitHub, and from Pushing, that the old picture
-/// drew. Every other pick (66 of them) is left out: the box a PR is in says where it goes next.
 const DRAWN_PICKS: [(Pr, Pr); 5] = [
     (Pr::WaitsForGitHub, Pr::Fixing),
     (Pr::WaitsForGitHub, Pr::InReview),
@@ -164,7 +157,6 @@ impl State for Pr {
                             Pr::WaitsForGitHub,
                             CHECK_OR_YOU,
                         ),
-                        // a draft of yours is reviewed in private too: its review starts from Draft
                         link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
                     ]
                 }
@@ -189,7 +181,6 @@ impl State for Pr {
                     ]
                 }
             }
-            // its ways out are the app's picks, in `shared`
             Pr::WaitsForGitHub => &[],
             Pr::Pushing => {
                 const {
@@ -271,7 +262,6 @@ impl State for Pr {
                 }
             }
             Pr::Merged => &[],
-            // a PR closed and opened again by hand leaves Closed: Merged stays final, GitHub cannot reopen a merged PR
             Pr::Closed => {
                 const {
                     &[
@@ -283,7 +273,6 @@ impl State for Pr {
         }
     }
 
-    /// A PR prw sees for the first time gets its first state from its facts, once.
     fn first() -> &'static [Link<Pr>] {
         const {
             &[
@@ -294,17 +283,13 @@ impl State for Pr {
         }
     }
 
-    /// The holds from the states a teammate's PR is in, the app's picks from the picture, and the check's merged and closed.
     fn shared() -> Vec<(Pr, Link<Pr>)> {
         let holds = QUIET_FROM.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
-        // from each state, the state of every fact it takes, and of every fact for a state that runs a job (its done picks
-        // by the priority)
         let picks = Pr::ALL.iter().copied().flat_map(|from| {
             let mut tos: Vec<Pr> = Vec::new();
             for fact in Fact::ALL {
                 let to = from.target(fact);
                 let wanted = from.answer(fact).moves() || Job::of(from).is_some();
-                // Merge refused to Merging is the Retry row above: the lookup finds that one first
                 let allowed =
                     to != from && !def(to).end && (from, to) != (Pr::MergeRefused, Pr::Merging);
                 if wanted && allowed && !tos.contains(&to) {
@@ -337,17 +322,14 @@ impl State for Pr {
 }
 
 impl Pr {
-    /// The word the db keeps for a state.
     pub const fn id(self) -> &'static str {
         def(self).id
     }
 
-    /// Merged or Closed: nothing more happens to the PR.
     pub fn has_ended(self) -> bool {
         def(self).end
     }
 
-    /// The PR waits for you to answer: your call (a merge refused twice is the card's: `Card::needs_your_call`).
     pub fn needs_your_call(self) -> bool {
         match self {
             Pr::YourCall => true,
@@ -369,17 +351,14 @@ impl Pr {
         }
     }
 
-    /// A review of it can be asked for: it is in review or waits for GitHub.
     pub fn takes_a_review(self) -> bool {
         matches!(self, Pr::InReview | Pr::WaitsForGitHub)
     }
 
-    /// You set it aside: a draft, or held.
     pub fn is_set_aside(self) -> bool {
         matches!(self, Pr::Draft | Pr::Held)
     }
 
-    /// Whether its owner has the branch: a PR built on it waits.
     pub fn holds_the_branch(self) -> bool {
         match self {
             Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged => true,
@@ -398,23 +377,13 @@ impl Pr {
         }
     }
 
-    /// How the state answers a fact the picture shows. Each state dispatches to a helper with every fact named, so a
-    /// new state or a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for
-    /// the fact at once; `Twice` does when the last check showed the same fact too (GitHub is wrong for about a minute
-    /// after a push or a base change), so a move into Conflicts with main or Behind main from a picture needs two
-    /// checks; the flags that a fact cannot carry are in `holds`.
     pub fn answer(self, fact: Fact) -> Answer {
-        // Unsure is Wait in every state: GitHub has not answered, so the next check reads again.
         match self {
-            // A running step is never interrupted: the session or job ends it (2026-10-29).
             Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => {
                 Self::answer_unless_unsure(fact, Answer::Owner)
             }
             Pr::Draft | Pr::Held => Self::answer_unless_unsure(fact, Answer::Yours),
-            // The check's reopen rule (`pictures.rs`) is their only way out.
             Pr::Merged | Pr::Closed => Self::answer_unless_unsure(fact, Answer::Wait),
-            // The check's own move (`CheckMove`) takes Merged and Closed first; GitHub's silence waits for the next
-            // check.
             Pr::WaitsForGitHub => Self::answer_waiting(fact),
             Pr::Merging => Self::answer_merging(fact),
             Pr::InReview => Self::answer_in_review(fact),
@@ -563,16 +532,6 @@ impl Pr {
         }
     }
 
-    /// Whether a flag beside the fact holds the card in the state, as it is today:
-    /// - In review while a pass is queued, running or paused, and for your PR until its head is reviewed;
-    /// - Your call the app sent for a conflict, Behind main or a red check, until two checks in a row (this one and the
-    ///   last) show another fact; else while its check session has not called with the checks green (a call by its
-    ///   check session alone leaves once that check is green at the head);
-    /// - Merge refused unless it may be tried again at this head, or main moved under your PR (then it leaves to Behind
-    ///   main or Conflicts with main, where its rebase or conflict session acts);
-    /// - Staged while the push is held;
-    /// - Behind main and Conflicts with main while main still differs (a PR rebased by hand, or one your session holds,
-    ///   whose job never ends, leaves once the picture is level).
     fn holds(self, p: &Picture) -> bool {
         match self {
             Pr::InReview => p.pass_active || (p.mine && !p.reviewed()),
@@ -600,9 +559,6 @@ impl Pr {
         }
     }
 
-    /// The state the picture moves a PR in this state to now, if it acts on it: its first fact is one the state takes
-    /// and no flag holds it; a `Twice` fact only when the last check showed it too. While GitHub has not answered on
-    /// conflicts, no state moves: the next check reads again.
     pub fn moved_by(self, picture: &Picture) -> Option<Pr> {
         let fact = Fact::first(picture);
         let moves = match self.answer(fact) {
@@ -616,8 +572,6 @@ impl Pr {
         Some(self.target(fact))
     }
 
-    /// Where a move (`Take` or `Twice`) of the fact leads from this state: the fact's state, but Staged leaves for its push once the
-    /// hold is off, whatever the first fact says, as it always did.
     pub fn target(self, fact: Fact) -> Pr {
         if self == Pr::Staged {
             Pr::Pushing
@@ -626,7 +580,6 @@ impl Pr {
         }
     }
 
-    /// Where the done of the job that runs in this state leads; None when the outcome is not one of that job's.
     pub fn next(self, done: Outcome, picture: &Picture) -> Option<Pr> {
         if !Job::of(self).is_some_and(|job| job.outcomes().contains(&done)) {
             return None;
@@ -643,7 +596,6 @@ impl Pr {
             | Outcome::CheckTold
             | Outcome::BuildYourCall => Pr::YourCall,
             Outcome::RebaseConflict => Pr::ConflictsWithMain,
-            // Someone pushed meanwhile: the head moved, the review reads it again.
             Outcome::LeaseLost | Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => {
                 Pr::InReview
             }
@@ -658,8 +610,6 @@ impl Pr {
             | Outcome::Solved
             | Outcome::CheckFixStaged
             | Outcome::BuildStaged => match Fact::known(&p) {
-                // GitHub has not answered on conflicts, a conflict or Behind main shows on one check only, or the same
-                // job again would find the same: wait for GitHub, the next check reads the picture.
                 fact if fact.state() == self || !p.sure() || fact.awaits_second_check(&p) => {
                     Pr::WaitsForGitHub
                 }
@@ -669,10 +619,8 @@ impl Pr {
     }
 }
 
-/// What GitHub may say of a PR: it is open (and maybe in conflict or red), merged, or gone (closed).
 const OPEN_FACTS: &[&str] = &["open", "conflicts", "failing"];
 
-/// A merged PR is followed within 10 minutes by its ticket's step, finishing.
 const THEN_FINISHING: Expect = Expect {
     table: "step",
     states: &["finishing"],

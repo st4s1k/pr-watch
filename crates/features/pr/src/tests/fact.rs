@@ -120,7 +120,6 @@ fn a_check_gives_the_fact_of_the_check_before_and_keeps_the_one_before_that() {
         Fact::noted(&conn, LAST_FACT, key, 100).unwrap(),
         Some(Fact::Level)
     );
-    // a new stay starts with no earlier check, and no note of the check before
     assert_eq!(Fact::Level.checked(&conn, key, 160).unwrap(), None);
     assert_eq!(Fact::noted(&conn, BEFORE_FACT, key, 160).unwrap(), None);
     drop(std::fs::remove_dir_all(path));

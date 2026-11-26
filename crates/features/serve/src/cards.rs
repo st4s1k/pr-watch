@@ -1,4 +1,3 @@
-//! The cards' addresses: /api/status, /api/summary and the Stages map. They read the kept states; none calls GitHub.
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -31,7 +30,6 @@ use crate::routes::Routes;
 
 type Ask = Query<HashMap<String, String>>;
 
-/// The cards' addresses and the kept states they read.
 pub struct CardRoutes;
 
 impl CardRoutes {
@@ -103,7 +101,6 @@ impl CardRoutes {
         MineGroups::of(cards, asked)
     }
 
-    /// The tickets of the band's cards, as `GET /api/tickets/groups` reads them.
     fn asked(state_dir: &StateDir, conn: &Connection, band: &Value) -> Value {
         let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
         let tickets: Vec<&str> = cards
@@ -125,8 +122,6 @@ impl CardRoutes {
         Self::answered(read)
     }
 
-    /// `GET /api/queue`: the Review queue's two queues (the reviews that run, then the PRs that wait, each with its workers)
-    /// and the notes under them, as the window draws them.
     async fn queue(State(app): State<App>) -> Response {
         let now = clock::now();
         let read = Self::state(&app)
@@ -135,8 +130,6 @@ impl CardRoutes {
         Self::answered(read)
     }
 
-    /// `GET /api/panel`: the menu-bar icon (its count, its badges and its hover) and the panel under it (the state in full,
-    /// the four tiles with their first rows, the switches and the check interval's choices), as the window draws them.
     async fn panel(State(app): State<App>) -> Response {
         let now = clock::now();
         Self::answered(
@@ -146,8 +139,6 @@ impl CardRoutes {
         )
     }
 
-    /// `GET /api/merged`: the merged PRs of others (`prs`) and yours (`mine`) that stay on the page, as the window draws them
-    /// (`MergedLists`); `?repo=` narrows both to one repo.
     async fn merged(State(app): State<App>, Query(ask): Ask) -> Response {
         let now = clock::now();
         let read = Self::state(&app).await.map(|answer| {
@@ -160,8 +151,6 @@ impl CardRoutes {
         Self::answered(read)
     }
 
-    /// `GET /api/recent`: what happened, five a page, newest first (`Recent`); `?page=` counts from 1 and a page past the last
-    /// gives the last, `?repo=` narrows it to one repo.
     async fn recent(State(app): State<App>, Query(ask): Ask) -> Response {
         let read = Self::state(&app).await.map(|answer| {
             let repo = ask
@@ -177,8 +166,6 @@ impl CardRoutes {
         Self::answered(read)
     }
 
-    /// The whole state the page paints: the cards, the header's parts and what the updates know. A press of the page is
-    /// answered with it too, which the page puts in place of its own.
     pub async fn state(app: &App) -> Result<Value, Read> {
         let shared = app.shared.clone();
         let read = tokio::task::spawn_blocking(move || Self::read_state(&shared))
@@ -188,7 +175,6 @@ impl CardRoutes {
         Self::add_update(app, read).await
     }
 
-    /// The state from the kept records, without `update`: it blocks, so off the async thread.
     pub fn read_state(shared: &Shared) -> Result<Value, Read> {
         let started = LastStatus::start();
         let conn = shared.reader()?;
@@ -198,15 +184,11 @@ impl CardRoutes {
         prw_sessions::page::Page::on_cards(&conn, &mut answer)?;
         prw_reviews::Runs::on_cards(&conn, &mut answer)?;
         prw_fix::thread::Lines::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
-        // last: a card's state reads what the calls above put on it (its thread's owners)
         prw_cards::minestate::on_cards(&mut answer, clock::now());
         shared.last.keep(started, &answer);
         Ok(answer)
     }
 
-    /// The header's parts of /api/status: the watcher and its chip, Auto review's switch with its limits and hours,
-    /// Auto-rebase, the Errors and Sessions badges, the toasts of new errors, the look and What's new. A part that cannot
-    /// be read is left out, never shown as nothing: the page keeps what it had.
     pub fn add_header(shared: &Shared, conn: &Connection, answer: &mut Value) {
         let (state_dir, now) = (&shared.state_dir, clock::now());
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
@@ -237,8 +219,6 @@ impl CardRoutes {
         answer["ui"] = ui;
     }
 
-    /// `answer["status"]`: the whole state after a press, which the page puts in place of its own. When it cannot be
-    /// read there is none, and the page keeps what it had.
     pub async fn put_state(app: &App, answer: &mut Value) {
         match Self::state(app).await {
             Ok(state) => answer["status"] = state,
@@ -248,7 +228,6 @@ impl CardRoutes {
         }
     }
 
-    /// The answer with `update`: what the updates know now (prw-updates reads git, so off the async thread).
     async fn add_update(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
         let update =
@@ -259,7 +238,6 @@ impl CardRoutes {
         })
     }
 
-    /// The summary's `update`: the version on offer while one is, else null (the menu bar's badge).
     async fn add_offer(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
         let update =
@@ -287,12 +265,10 @@ impl CardRoutes {
         Self::answered(Self::add_offer(&app, read).await)
     }
 
-    /// A teammate's PR's map: its ten states, read from the card.
     async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
         Self::answered_map(Self::review_read(&app, &ask))
     }
 
-    /// The map of a teammate's PR (`?repo=&number=`), none when no card is kept for it.
     fn review_read(app: &App, ask: &HashMap<String, String>) -> Result<Option<Value>, Read> {
         let shared = &app.shared;
         let key = PrKey::new(
@@ -315,8 +291,6 @@ impl CardRoutes {
         Self::answered_map(Self::map_read(&app, &ask, which))
     }
 
-    /// `GET /api/stages?ticket=KEY`, `?repo=&number=` or, for a teammate's PR you review, `?repo=&number=&review=1`: the same
-    /// map, worded for the native window with its picture lit.
     async fn stages(State(app): State<App>, Query(ask): Ask) -> Response {
         let shared = &app.shared;
         let map = if ask.contains_key("review") {
@@ -330,7 +304,6 @@ impl CardRoutes {
         Self::answered_map(read)
     }
 
-    /// The map `/api/map` answers: a story's, a ticket's or a PR's, none when nothing is kept for it.
     fn map_read(
         app: &App,
         ask: &HashMap<String, String>,
@@ -349,14 +322,12 @@ impl CardRoutes {
             ),
         };
         shared.reader().and_then(|conn| {
-            // a story's map lists its subtasks; any other ticket's is its own steps
             if let Some(story) = ask
                 .get("ticket")
                 .and_then(|ticket| (prw_tickets::StoryMap { story: ticket }).of(&conn))
             {
                 return Ok(Some(story));
             }
-            // a ticket the app treats as stopped (its row draws Resume) does not run on its map either
             let stopped = matches!(which, Which::Ticket)
                 && prw_tickets::Button {
                     conn: &conn,
@@ -367,7 +338,6 @@ impl CardRoutes {
         })
     }
 
-    /// A map's answer: the map, 404 for a PR nothing is kept for, or the failure.
     fn answered_map(read: Result<Option<Value>, Read>) -> Response {
         match read {
             Ok(Some(found)) => Json(found).into_response(),
@@ -380,7 +350,6 @@ impl CardRoutes {
         }
     }
 
-    /// One part of the picture, `?part=pr` (the default) or `step`.
     async fn parted(app: State<App>, Query(ask): Ask) -> Response {
         Self::picture(
             app,

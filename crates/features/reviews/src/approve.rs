@@ -1,5 +1,3 @@
-//! Approve and Approve again on a card (`POST /api/approve {"repo", "pr", "head"}`): your approval, once, at the head
-//! the last pass offered. A pass at Comments only offers none, a new head takes the offer away.
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -11,7 +9,6 @@ use serde_json::{json, Value};
 use crate::claim::Claim;
 use crate::lock::Lock;
 
-/// Approve and Approve again on a card.
 pub struct Approve;
 
 impl Approve {
@@ -51,8 +48,6 @@ impl Approve {
         }
     }
 
-    /// Why `head` is not approved now, or None: a pass offered it (Approve) or took your approval at it (Approve again), no
-    /// pass runs on the PR, and no change request of yours stands (an approval would lift it).
     fn refusal(ctx: &Ctx, key: &str, head: &str) -> Option<String> {
         let offered = Claim::offered(ctx.conn, key).ok().flatten();
         let dropped = Claim::dropped(ctx.conn, key).ok().flatten();

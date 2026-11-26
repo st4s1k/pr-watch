@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 use super::node::Node;
 use super::Repos;
 
-/// A node of acme-orders#301 with a head, whose `mergeable` is `answer` (`None`: GitHub gave none).
 fn node_with(answer: Option<&str>) -> Value {
     let mut node = json!({"number": 301, "headRefOid": "h301"});
     if let Some(answer) = answer {
@@ -35,8 +34,6 @@ fn a_node_with_no_head_gives_no_picture() {
         .is_some());
 }
 
-/// Whether `conflicts` is set after a read of a node whose `mergeable` is `answer`, which came after a read that saw a
-/// conflict.
 fn conflicts_after(answer: &str) -> bool {
     let (picture, _) = Node::of("acme-orders", "me", &node_with(Some(answer)))
         .picture()

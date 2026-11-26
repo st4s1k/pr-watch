@@ -12,7 +12,6 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-/// The fix session's presses.
 pub struct FixPress;
 
 impl FixPress {
@@ -40,12 +39,10 @@ impl FixPress {
             )
     }
 
-    /// A field of a teammate's comment's request as text; "" when it is left out.
     fn text<'a>(request: &'a Value, field: &str) -> &'a str {
         request[field].as_str().unwrap_or_default()
     }
 
-    /// Run one press of the fix crate with the state's context.
     fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Response {
         let shared = &app.shared;
         let (ok, message) = shared.with_db(|conn| {

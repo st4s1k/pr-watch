@@ -40,6 +40,7 @@ impl<'a> ReviewRow<'a> {
             "author": pr["author"], "authorName": pr["authorName"], "lines": pr["lines"],
             "mark": self.mark(), "words": words, "tone": tone, "at": at, "old": old,
             "checks": self.checks(),
+            "pass": self.pr["pass"],
             "card": ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
             "back": self.back(answer),
         })

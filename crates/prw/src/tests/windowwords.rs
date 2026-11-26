@@ -1540,3 +1540,40 @@ fn the_apps_own_program_still_runs_a_word_it_is_given_and_prw_is_left_as_it_is()
         raw(&["window"])
     );
 }
+
+#[test]
+fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
+    let folder = std::env::temp_dir().join(format!("prw-window-lag-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder.clone());
+    record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
+    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM errors WHERE source = 'draw lag'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 0);
+
+    record_draw_lag(&state_dir, "auth#276", "ended", 3);
+    let logged = std::fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap();
+    assert!(
+        logged.contains("draw lag: auth#276 reviewing 2 s"),
+        "{logged}"
+    );
+    assert!(logged.contains("draw lag: auth#276 ended 3 s"), "{logged}");
+    let (severity, message): (String, String) = conn
+        .query_row(
+            "SELECT severity, message FROM errors WHERE source = 'draw lag'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(severity, "warning");
+    assert_eq!(message, "The window showed auth#276 ended 3 s late");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&folder);
+}

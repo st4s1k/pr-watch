@@ -971,3 +971,84 @@ fn a_quiet_row_has_no_card_to_open() {
         "a Quiet row has no card to open"
     );
 }
+
+#[test]
+fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
+    fix_clock();
+    let since = prw_core::clock::now();
+    let reviewing = Reviews {
+        band: Bands {
+            bands: vec![prw_window::reviews::ReviewBand {
+                name: "reviewing".into(),
+                title: "Reviewing now".into(),
+                count: 1,
+                closed: true,
+                rows: vec![prw_window::reviews::ReviewRow {
+                    key: "auth#276".into(),
+                    repo: "auth".into(),
+                    number: 276,
+                    title: "Fix verdict lag".into(),
+                    mark: RowKind::Run,
+                    words: "Verdict".into(),
+                    pass: Some(prw_window::reviews::PassState {
+                        state: "reviewing".into(),
+                        since,
+                    }),
+                    ..prw_window::reviews::ReviewRow::default()
+                }],
+                ..prw_window::reviews::ReviewBand::default()
+            }],
+            ..Bands::default()
+        },
+        cover: None,
+    };
+    let ended = Reviews {
+        band: Bands {
+            bands: vec![prw_window::reviews::ReviewBand {
+                name: "ready".into(),
+                title: "Ready for your approval".into(),
+                count: 1,
+                rows: vec![prw_window::reviews::ReviewRow {
+                    key: "auth#276".into(),
+                    repo: "auth".into(),
+                    number: 276,
+                    title: "Fix verdict lag".into(),
+                    mark: RowKind::You,
+                    words: "Ready to approve".into(),
+                    pass: Some(prw_window::reviews::PassState {
+                        state: "ended".into(),
+                        since,
+                    }),
+                    ..prw_window::reviews::ReviewRow::default()
+                }],
+                ..prw_window::reviews::ReviewBand::default()
+            }],
+            ..Bands::default()
+        },
+        cover: None,
+    };
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let prw = prw.review_answers(vec![Ok(reviewing), Ok(ended)]);
+    let mut harness = reviews_window("reviews-ended-fast.json", prw);
+    assert!(harness
+        .query_by_label("Fix verdict lag, #276, Verdict")
+        .is_some());
+
+    notify.send(()).unwrap();
+    harness.input_mut().predicted_dt = 0.25;
+    harness.step();
+    harness.step();
+
+    assert!(harness
+        .query_by_label("Fix verdict lag, #276, Ready to approve")
+        .is_some());
+    let lags = seen.lock().unwrap().lags.clone();
+    assert_eq!(
+        lags,
+        vec![
+            ("auth#276".into(), "reviewing".into(), 0),
+            ("auth#276".into(), "ended".into(), 0),
+        ]
+    );
+}

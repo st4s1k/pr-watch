@@ -4,6 +4,7 @@ use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::chatstate::ChatState;
 use crate::did::{DidPanel, DidView};
+use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
@@ -75,6 +76,7 @@ pub struct State {
     pub merged: MergedState,
     pub recent: RecentState,
     pub chat: ChatState,
+    pub draw_lag: DrawLag,
 }
 
 impl State {
@@ -122,6 +124,7 @@ impl State {
             merged: MergedState::default(),
             recent: RecentState::default(),
             chat: ChatState::default(),
+            draw_lag: DrawLag::default(),
         }
     }
 

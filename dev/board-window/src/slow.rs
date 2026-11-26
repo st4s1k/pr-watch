@@ -5,12 +5,13 @@
 // and each run asks for a read. After
 // each fetch (and when state/errors.json changes) `landed::keep` keeps main's fixes of the error records in
 // state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
-// A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
-// kept list is stale, at most once a day while all is well.
+// A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): while its switch is on it
+// reads agy when the kept list is stale, at most once a day while all is well.
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::restart;
+use crate::session::masters::Masters;
 use crate::Error;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use std::io::Read;
@@ -252,11 +253,9 @@ fn start_watching(
         calls.catalog,
     );
     std::thread::spawn(move || loop {
-        // Antigravity's list: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
-        if agy::stale(
-            &DevHome::of(&list_in).join("state"),
-            jiff::Timestamp::now().as_second(),
-        ) {
+        // Antigravity's list, only while its switch is on: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
+        let state = DevHome::of(&list_in).join("state");
+        if Masters::of(&state).agy && agy::stale(&state, jiff::Timestamp::now().as_second()) {
             agy::keep_read(
                 &list_in,
                 catalog(&list_dir),

@@ -7,6 +7,7 @@ use crate::reader::{
     agy,
     quota::{self, Quota},
 };
+use crate::session::masters::Masters;
 use crate::stalewait::StaleWait;
 use crate::Error;
 use std::path::{Path, PathBuf};
@@ -69,9 +70,9 @@ impl QuotaRead {
         true
     }
 
-    /// The real call: agy's /usage, run in the home folder (a folder of no repo)
+    /// The real call: agy's /usage, run in the home folder (a folder of no repo), only while the Antigravity switch is on
     pub fn read_live(tools: &Path, key: &str) -> bool {
-        if key.is_empty() {
+        if key.is_empty() || !Masters::of(&DevHome::of(tools).join("state")).agy {
             return false;
         }
         let home = std::env::var_os("HOME")

@@ -21,6 +21,7 @@ use prw_dev::session::{
 };
 use serde_json::{json, Value};
 use sessionkit::{answered, both, failed, gemini, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
+use std::collections::VecDeque;
 
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
 const READY: &str = "READY abc1234 build\n";
@@ -808,6 +809,19 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         ),
         (Some("sonnet"), Some("low"))
     );
+}
+
+#[test]
+fn a_run_on_the_google_sign_in_rests_no_pool_and_goes_on_as_claude() {
+    let mut w = Fake {
+        source: both,
+        settings: "opus medium off",
+        signed_in: VecDeque::from([true]),
+        ..world(&[failed(QUOTA, ""), answered("READY x\n")])
+    };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["agy", "claude"]);
+    assert!(w.refusals.is_empty(), "{:?}", w.refusals);
 }
 
 #[test]

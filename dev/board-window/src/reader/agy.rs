@@ -153,6 +153,12 @@ pub struct ConfigOptions {
     pub efforts: Option<Vec<String>>,
 }
 
+fn error_of(reply: &Value) -> Option<String> {
+    let error = reply.get("error")?;
+    let message = error.get("message").and_then(Value::as_str);
+    Some(message.map_or_else(|| error.to_string(), String::from))
+}
+
 /// The (value, name) of each option of a select entry; a group's options count as its own
 fn options_of(entry: &Value) -> Vec<(String, String)> {
     let mut out = vec![];
@@ -181,14 +187,8 @@ impl ConfigOptions {
     /// From a `session/new` or `session/set_config_option` reply: `result.configOptions`, its entry `model` and its entry
     /// `thought_level`. A reply with an error, or with no configOptions, is why not
     pub fn from_reply(reply: &Value) -> Result<ConfigOptions, Error> {
-        if let Some(error) = reply.get("error") {
-            return Err(Error::Failed(format!(
-                "agy acp: {}",
-                error
-                    .get("message")
-                    .and_then(Value::as_str)
-                    .map_or(error.to_string(), String::from)
-            )));
+        if let Some(why) = error_of(reply) {
+            return Err(Error::Failed(format!("agy acp: {why}")));
         }
         let entries = reply
             .pointer("/result/configOptions")
@@ -260,17 +260,18 @@ pub struct AcpConfig {
 }
 
 impl AcpConfig {
-    /// Starts `call` (the real one: `agy acp`) in `dir` and says hello; `limit` is for the whole read
-    pub fn start(call: &[String], dir: &Path, limit: Duration) -> Result<AcpConfig, Error> {
-        Self::start_keyed(call, dir, limit, "")
-    }
-
-    pub fn start_keyed(
+    /// Starts `call` (the real one: `agy acp`) in `dir`, says hello and signs in with `key`; `limit` is for the whole read
+    pub fn start(
         call: &[String],
         dir: &Path,
         limit: Duration,
         key: &str,
     ) -> Result<AcpConfig, Error> {
+        if key.is_empty() {
+            return Err(Error::Failed(
+                "agy acp: no Gemini key read from the keychain, agy not started".into(),
+            ));
+        }
         let (program, args) = call
             .split_first()
             .ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
@@ -279,10 +280,8 @@ impl AcpConfig {
             .current_dir(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        if !key.is_empty() {
-            run.env("GEMINI_API_KEY", key);
-        }
+            .stderr(Stdio::null())
+            .env("GEMINI_API_KEY", key);
         let mut child = run.spawn().at("agy acp")?;
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
         let (tx, lines) = channel();
@@ -312,6 +311,10 @@ impl AcpConfig {
             "initialize",
             json!({"protocolVersion": 1, "clientCapabilities": {}}),
         )?;
+        let signed = config.ask("authenticate", json!({"methodId": "gemini-api-key"}))?;
+        if let Some(why) = error_of(&signed) {
+            return Err(Error::Failed(format!("agy acp: authenticate: {why}")));
+        }
         Ok(config)
     }
 
@@ -385,14 +388,11 @@ pub fn agy_program() -> String {
 
 /// The list read from agy now, run in `dir` (a folder of no repo); agy is ended after it
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
-    let key = key().ok_or_else(|| {
-        Error::Failed("agy acp: no Gemini key read from the keychain, agy not started".into())
-    })?;
-    AgyCatalog::read(&mut AcpConfig::start_keyed(
+    AgyCatalog::read(&mut AcpConfig::start(
         &[agy_program(), "acp".to_string()],
         dir,
         LIMIT,
-        &key,
+        &key().unwrap_or_default(),
     )?)
 }
 

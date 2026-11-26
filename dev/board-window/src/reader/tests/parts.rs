@@ -201,3 +201,10 @@ fn the_part_in_hand_is_the_one_after_the_last_built() {
     );
     assert_eq!(Parts::hand("Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two."), 3);
 }
+
+#[test]
+fn two_built_notes_on_one_line_each_keep_their_words() {
+    let md = "Built in 3 parts.\nPart 1 built 2026-11-25 (abc1234): the oak. Part 2 built 2026-11-26: the elm. Next, part 3: the ash.\n";
+    assert_eq!(built_words(md, 1).as_deref(), Some("the oak"));
+    assert_eq!(built_words(md, 2).as_deref(), Some("the elm"));
+}

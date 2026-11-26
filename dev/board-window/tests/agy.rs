@@ -235,12 +235,13 @@ fn the_acp_reader_asks_in_order_and_gives_up_at_its_limit() {
     fs::write(t.join("set.json"), SET_GPT).unwrap();
     // a stand-in for `agy acp`: an answer a line, a note between that is no answer, then silence
     let script = r#"read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
+read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"result":{}}'
 read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","method":"session/update","params":{}}'; cat new.json
 read a; echo "$a" >> asked; cat set.json
 read a; echo "$a" >> asked; exec sleep 600"#;
     let call = words(&["sh", "-c", script]);
     let began = Instant::now();
-    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3)).unwrap();
+    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3), "gem-made-up").unwrap();
     let first = config.options(None).unwrap();
     assert_eq!(
         first
@@ -278,6 +279,7 @@ read a; echo "$a" >> asked; exec sleep 600"#;
             .collect::<Vec<_>>(),
         [
             "initialize",
+            "authenticate",
             "session/new",
             "session/set_config_option",
             "session/set_config_option"
@@ -287,19 +289,43 @@ read a; echo "$a" >> asked; exec sleep 600"#;
         asked[0]["params"],
         json!({"protocolVersion": 1, "clientCapabilities": {}})
     );
+    assert_eq!(asked[1]["params"], json!({"methodId": "gemini-api-key"}));
     assert_eq!(
-        asked[1]["params"],
+        asked[2]["params"],
         json!({"cwd": t.display().to_string(), "mcpServers": []})
     );
     assert_eq!(
-        asked[2]["params"],
+        asked[3]["params"],
         json!({"sessionId": "s-1", "configId": "model", "value": "gpt-oss-120b-medium"})
     );
-    let none = AcpConfig::start(&words(&["no-such-agy-program"]), &t, Duration::from_secs(3));
+    let none = AcpConfig::start(
+        &words(&["no-such-agy-program"]),
+        &t,
+        Duration::from_secs(3),
+        "gem-made-up",
+    );
     assert!(
         none.is_err(),
         "a program that is not there is an error, not a hang"
     );
+    let unkeyed = AcpConfig::start(&call, &t, Duration::from_secs(3), "");
+    assert!(unkeyed.is_err(), "no key: agy is not started");
+}
+
+#[test]
+fn a_refused_authenticate_never_asks_for_a_session() {
+    let t = tools("acp-refused");
+    let script = r#"read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{}}'
+read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"no"}}'
+read a && echo "$a" >> asked"#;
+    let call = words(&["sh", "-c", script]);
+    let why = AcpConfig::start(&call, &t, Duration::from_secs(3), "gem-made-up")
+        .err()
+        .expect("a refused sign-in is an error")
+        .to_string();
+    assert!(why.contains("authenticate"), "{why}");
+    let asked = fs::read_to_string(t.join("asked")).unwrap();
+    assert_eq!(asked.lines().count(), 2, "{asked}");
 }
 
 #[test]

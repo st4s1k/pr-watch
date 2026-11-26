@@ -139,9 +139,18 @@ fn the_live_read_never_starts_agy_without_the_key() {
 }
 
 #[test]
+fn the_live_read_never_starts_agy_while_the_switch_is_off() {
+    let w = World::new("quota-off");
+    standin_agy(&w);
+    assert!(!QuotaRead::read_live(w.path(), "gem-made-up"));
+    assert!(!w.path().join("got").exists(), "agy never started");
+}
+
+#[test]
 fn the_live_read_gives_agy_the_key_and_the_gemini_provider() {
     let w = World::new("quota-key");
     standin_agy(&w);
+    fs::write(w.path().join("state/antigravity.on"), "x").unwrap();
     assert!(QuotaRead::read_live(w.path(), "gem-made-up"));
     assert_eq!(
         fs::read_to_string(w.path().join("got")).unwrap(),

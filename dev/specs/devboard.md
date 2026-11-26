@@ -261,6 +261,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   With Source on Antigravity, Model lists the models agy offers by agy's names, and a pick stores agy's value whole.
   Effort lists that model's efforts. A model with no efforts shows "none", greyed, and its hover says "This model takes
   no effort." A stored effort the model lacks is red, as stored. The list is `state/agy-models.json` (`reader/agy.rs`).
+  The devboard reads it from agy only while the Antigravity switch is on.
   When it cannot be read, the pickers show the fallback list and their hover says so.
   Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run

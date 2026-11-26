@@ -1,5 +1,3 @@
-// The Jira section of Settings: status, signed-out guidance, Site, Work email, API token with Test and Save, and Jira
-// team. Site and Jira team save through `Apply::set` on Enter or focus leave; Test and Save post to `prw serve`.
 use crate::accounts::Accounts;
 use crate::prw::Prw;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
@@ -9,14 +7,12 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The outcome of pressing Test or Save on Jira's credentials.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JiraResult {
     Ok(String),
     Err(String),
 }
 
-/// In-memory state of Settings › Jira (typed email/token drafts and in-flight Test/Save calls). Never saved by the window.
 #[derive(Default)]
 pub struct JiraState {
     pub email_draft: Option<String>,
@@ -55,7 +51,6 @@ impl JiraState {
         self.saving = Some((email.clone(), prw.save_jira_login(email, token)));
     }
 
-    /// Polls in-flight Test and Save calls; returns true when a saved login requires rereading `Accounts`.
     pub fn poll(&mut self, accounts: Option<&mut Accounts>) -> bool {
         let mut reread = false;
         if let Some(rx) = &self.testing {
@@ -108,7 +103,6 @@ impl JiraState {
     }
 }
 
-/// Settings › Jira drawn over `SettingsState`.
 pub struct JiraSection<'a> {
     pub settings: &'a mut SettingsState,
 }

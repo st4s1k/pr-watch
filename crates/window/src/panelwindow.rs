@@ -1,23 +1,16 @@
-// The menu-bar panel's window: a second egui viewport of the same app, no frame, over the other windows, under the icon that was
-// clicked and kept on its screen. It shuts on Escape and when another window takes the focus, as the Swift panel did. Its
-// picture is `PanelView`; this only places it and watches it.
 use crate::panelstate::{PanelGo, PanelState};
 use crate::panelview::PanelView;
 use crate::tray::Click;
 use eframe::egui::{self, Context, Key, Pos2, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
 use prw_ui::theme;
 
-/// A press of the icon within this many seconds of the panel shutting is the press that shut it (a click outside the panel
-/// takes its focus away first): it opens nothing.
 const REOPEN_AFTER: f64 = 0.3;
 
-/// What the panel's window gave in one frame.
 pub struct PanelShown {
     pub go: Option<PanelGo>,
     pub close: bool,
 }
 
-/// Where the panel stands and what it has seen of its focus.
 pub struct PanelWindow {
     spot: Pos2,
     height: f32,
@@ -37,18 +30,15 @@ impl Default for PanelWindow {
 }
 
 impl PanelWindow {
-    /// Whether a click on the icon at `now` is the one that shut the panel.
     pub fn just_closed(&self, now: f64) -> bool {
         now - self.closed_at < REOPEN_AFTER
     }
 
-    /// The panel shut at `now`.
     pub fn closed(&mut self, now: f64) {
         self.closed_at = now;
         self.seen_focus = false;
     }
 
-    /// Stands under the icon `click` names, centred on it and kept `PANEL_EDGE` inside the screen.
     pub fn place(&mut self, click: Click, ctx: &Context) {
         let scale = ctx.pixels_per_point();
         let screen = ctx.input(|i| i.viewport().monitor_size);
@@ -64,7 +54,6 @@ impl PanelWindow {
         self.seen_focus = false;
     }
 
-    /// Draws the panel in its window for this frame.
     pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) -> PanelShown {
         crate::profile_fn!();
         let builder = ViewportBuilder::default()

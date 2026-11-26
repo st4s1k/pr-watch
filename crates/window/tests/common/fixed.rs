@@ -1,6 +1,3 @@
-// `Fixed`: a `prw` that answers every read of the window from the world files (`worlds/`) and keeps the calls it was sent,
-// each as the page's own request (`POST /api/action review-now`). The pictures of `look.rs` and the controls test
-// (`controls.rs`) are built over it.
 #![allow(dead_code)]
 use super::watching::Watching;
 use prw_window::accounts::{Access, Accounts};
@@ -63,8 +60,6 @@ pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
 pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 
-/// PR Watch's checks as `/api/health` gives them: three green, and after Check again (`fresh`) the skills one red with its
-/// fix.
 pub fn health_of(fresh: bool) -> Health {
     let check = |id: &str, name: &str, level: &str, text: &str, fix: &str| Check {
         id: id.into(),
@@ -84,7 +79,6 @@ pub fn health_of(fresh: bool) -> Health {
     } else {
         check("skills", "Skills", "green", "ok", "")
     };
-    // a new run says what moved: the skills check, once it is red
     let changed = fresh.then(|| {
         vec![Moved {
             id: "skills".into(),
@@ -103,32 +97,22 @@ pub fn health_of(fresh: bool) -> Health {
     }
 }
 
-/// The calls a `Fixed` was sent, each as the page's own request: its method, its address and the word that tells it apart (the
-/// action word, the setting's key), as the controls list writes them.
 pub type Calls = Arc<Mutex<Vec<String>>>;
 pub type Held = Arc<Mutex<Vec<mpsc::Sender<Result<String, String>>>>>;
 pub type HeldRebase = Arc<Mutex<Vec<mpsc::Sender<Result<RebaseFacts, String>>>>>;
 pub type HeldMyPrs = Arc<Mutex<Vec<mpsc::Sender<Result<MyPrs, String>>>>>;
 
-/// A `prw` that answers `/api/my-prs` with a fixed world, `/api/tickets` with a world file and `/api/reviews` with another, and
-/// never finishes Check now. It keeps the calls it was sent (`calls`). The update line and the menu-bar panel are read only
-/// when a world is given for them, so the pictures of the window stay as they were.
 pub struct Fixed {
     pub prs: MyPrs,
     pub tickets: &'static str,
     pub reviews: &'static str,
     pub update: Option<UpdateLine>,
     pub panel: Option<PanelAnswer>,
-    /// What `prw` answers a Review now with: its words, and the question when every worker is busy.
     pub pressed: Pressed,
-    /// The accounts Settings shows, when the controls test gives the world others than `worlds/settings.json`.
     pub accounts: Option<Accounts>,
-    /// The look `prw` keeps (the theme), when the controls test gives the world one.
     pub look: Option<Appearance>,
-    /// The asks for a ticket `GET /api/newticket/needed` gives; none unless the controls test gives the world some.
     pub needed: Option<&'static str>,
     pub health: Option<Health>,
-    /// The world a tool's address answers with instead of its usual one, by address (`/api/chat`).
     pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
     pub held: Option<Held>,
@@ -175,7 +159,6 @@ impl Fixed {
         (self, held)
     }
 
-    /// A tool's address answered with `world`.
     pub fn answering(mut self, path: &'static str, world: &'static str) -> Self {
         self.reads.insert(path, world);
         self
@@ -189,7 +172,6 @@ impl Fixed {
         self.reads.get(path).copied().unwrap_or(own)
     }
 
-    /// The page's request that a card action is, as `Served::request` makes it.
     pub fn card_request(action: &CardAction) -> String {
         let action_word = |word: &str| format!("POST /api/action {word}");
         match action {
@@ -238,7 +220,6 @@ impl Fixed {
         }
     }
 
-    /// What `prw` answers a press that is not simply done: a raise of the workers without its yes is answered with the question.
     fn answer_of(body: &serde_json::Value) -> Option<prw_window::prw::Told> {
         let raise = body["action"] == "at-once" && body["ack"] != true;
         raise.then(|| prw_window::prw::Told {
@@ -255,7 +236,6 @@ impl Fixed {
         })
     }
 
-    /// The page's request that a press of the Merged lists is.
     pub fn merged_request(press: &MergedPress) -> &'static str {
         match press {
             MergedPress::Remove(_) => "POST /api/merged/remove",
@@ -265,7 +245,6 @@ impl Fixed {
         }
     }
 
-    /// The page's request that a press of the menu-bar panel is.
     pub fn panel_request(press: &PanelPress) -> String {
         match press {
             PanelPress::PowerOn => "POST /api/action power-on".into(),
@@ -281,12 +260,10 @@ impl Fixed {
 }
 
 impl Prw for Fixed {
-    /// A Settings tool's world, as its address gives it.
     fn tool_read(&self, path: String) -> Receiver<Told> {
         self.log(format!("GET {path}"));
         let (send, receive) = mpsc::channel();
         let key = path.split('?').next().unwrap_or_default();
-        // a PR's runs, or with `at` one run's panel
         let one_run = path.contains("&at=");
         let world = match (key, self.needed) {
             ("/api/newticket/needed", Some(world)) => Some(world),
@@ -304,10 +281,7 @@ impl Prw for Fixed {
         receive
     }
 
-    /// A press of a Settings tool, done, with the view after it where the tool has one.
     fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        // the Repos & rules tool has one address for every press, and the press names itself in `do`; the page's own
-        // `/api/action` names it in `action`
         match body["do"].as_str().or(body["action"].as_str()) {
             Some(word) => self.log(format!("POST {path} {word}")),
             None => self.log(format!("POST {path}")),
@@ -322,7 +296,6 @@ impl Prw for Fixed {
         self.fields()
     }
 
-    /// The look, when the controls test gives the world one.
     fn look(&self) -> Receiver<Result<Appearance, String>> {
         match &self.look {
             Some(look) => {
@@ -341,7 +314,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The update line, when the controls test gives the world one.
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
         let (send, receive) = mpsc::channel();
         match &self.update {
@@ -358,7 +330,6 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
-    /// Looks for an update, and finds none.
     fn update_check(&self) -> Receiver<Result<String, String>> {
         self.log("POST /api/update/check");
         let (send, receive) = mpsc::channel();
@@ -366,7 +337,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The notes of the version asked for: one release with one part.
     fn whats_new(&self, version: String) -> Receiver<Result<WhatsNew, String>> {
         self.log("GET /api/whatsnew");
         let (send, receive) = mpsc::channel();
@@ -378,7 +348,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The menu-bar panel, when the controls test gives the world one.
     fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
         let (send, receive) = mpsc::channel();
         match &self.panel {
@@ -404,7 +373,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// What PR Watch did, as `/api/activity` gives it: the first of three pages.
     fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
         self.log("GET /api/activity");
         let (send, receive) = mpsc::channel();
@@ -415,7 +383,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The events log or the errors log, as `/api/logs` gives its last lines.
     fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
         self.log("GET /api/logs");
         let world = match ask.name {
@@ -425,14 +392,13 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         let mut answer = LogsAnswer::parse(world).map_err(|err| err.to_string());
         if let (Ok(answer), true) = (&mut answer, ask.which != Which::Last) {
-            answer.lines.clear(); // a follow or older lines: nothing new, nothing older
+            answer.lines.clear();
             answer.older = false;
         }
         let _ = send.send(answer);
         receive
     }
 
-    /// The sessions world, as `/api/sessions` gives its first page.
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
         self.log("GET /api/sessions");
         let (send, receive) = mpsc::channel();
@@ -443,7 +409,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The Usage world, as `/api/usage` gives it.
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
         self.log("GET /api/usage");
         let (send, receive) = mpsc::channel();
@@ -454,7 +419,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The Review queue world, as `/api/queue` gives its two queues.
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         self.log("GET /api/queue");
         let (send, receive) = mpsc::channel();
@@ -465,7 +429,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The PR reviews world, as `/api/reviews` gives its bands.
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         self.log("GET /api/reviews");
         let (send, receive) = mpsc::channel();
@@ -473,7 +436,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The merged lists world, as `/api/merged` gives them.
     fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
         self.log(Self::merged_request(&press));
         let (send, receive) = mpsc::channel();
@@ -492,7 +454,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The Recent world, as `/api/recent` gives its first page.
     fn recent(
         &self,
         _ask: prw_window::recent::RecentAsk,
@@ -504,7 +465,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// A live screen with colours, as `/api/sessions/screen` gives it.
     fn session_screen(&self, _id: String) -> Receiver<Result<Screen, String>> {
         self.log("GET /api/sessions/screen");
         let (send, receive) = mpsc::channel();
@@ -512,7 +472,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The Stages map of a story, a ticket or a PR, as `/api/stages` gives it.
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
         self.log("GET /api/stages");
         let world = match key.as_str() {
@@ -526,8 +485,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// What Rebase now would do, as `prw` reads it from GitHub: each key is one PR, behind main by 3. The ask changes
-    /// nothing, so it is logged as a read.
     fn rebase_ask(&self, keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
         self.log("GET /api/action rebase-now ask");
         let (send, receive) = mpsc::channel();
@@ -547,7 +504,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// The Jira comments of a ticket, as `/api/tickets/comments` gives them.
     fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
         self.log("GET /api/tickets/comments");
         let (send, receive) = mpsc::channel();
@@ -555,7 +511,6 @@ impl Prw for Fixed {
         receive
     }
 
-    /// Your tickets from a world file, as `/api/tickets` gives them.
     fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         self.log(match read {
             TicketsRead::Kept => "GET /api/tickets",
@@ -566,14 +521,12 @@ impl Prw for Fixed {
         receive
     }
 
-    /// Never answers, and does not drop out either: the read stays in flight, so a picture shows the answer it was given.
     fn welcome(&self) -> Receiver<Result<Welcome, String>> {
         let (send, receive) = mpsc::channel();
         std::mem::forget(send);
         receive
     }
 
-    /// One key changed, as `prw` would give it back: Check now on Cmd+K
     fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
         let (send, receive) = mpsc::channel();
         let kept = [("check-now".to_string(), "Cmd+K".to_string())];
@@ -626,7 +579,6 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
-    /// The plain settings of the other sections, as `/api/settings/fields` gives them.
     fn fields(&self) -> Receiver<Result<prw_window::fields::Fields, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
@@ -684,7 +636,6 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
-    /// The errors world, as `/api/errors` gives it.
     fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
         self.log("GET /api/errors");
         let (send, receive) = mpsc::channel();
@@ -703,7 +654,6 @@ impl Prw for Fixed {
         std::sync::mpsc::channel().1
     }
 
-    /// Health all green, and after Check again (`fresh`) with one check red.
     fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
         self.log(if fresh {
             "GET /api/health?fresh=1"

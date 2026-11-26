@@ -1,7 +1,3 @@
-// The Mac's menu bar, as the window's `Bar`: one `NSStatusItem` made through the tray-icon crate and given its autosave name, so
-// macOS keeps the place the person cmd-drags it to. It must be made on the main thread with the event loop running, which is
-// where the window draws its first frame. A left click on it opens the panel; a right click opens its menu (`TrayMenu`). The
-// Dock icon wears the same count as a badge, as the Swift app's did.
 use crate::appmenu::AppMenu;
 use crate::menuaction::MenuAction;
 use crate::menuicon::{IconLook, Ink, MenuIcon};
@@ -15,10 +11,8 @@ use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-/// The Mac's menu bar.
 pub struct MacBar;
 
-/// The status item and its pictures.
 struct MacItem {
     icon: TrayIcon,
     app_menu: RefCell<Option<Menu>>,
@@ -87,7 +81,6 @@ impl Item for MacItem {
 
     fn set_title(&self, title: &str) {
         self.icon.set_title(Some(title));
-        // the Dock icon's badge: the same count, none when there is none
         if let Some(main) = MainThreadMarker::new() {
             let badge = (!title.trim().is_empty()).then(|| NSString::from_str(title.trim()));
             NSApplication::sharedApplication(main)

@@ -1,8 +1,3 @@
-// What the review did, in a dialog over the window (the page's panel of a card's What it did): the title with Close, the PR with
-// the run picker (or when and how long the pass took), the summary line, and two panes. Left, every step of the pass, the
-// picked one lit with a blue edge; right, the picked step's every row in the order it ran, with its why under it and its count
-// at the right, the app's own bookkeeping faint and nothing cut. A click or the arrow keys pick a step; Close, Escape and a press
-// outside close it. About 92 % of the window, as the Stages map is. It draws what `prw` worded (`did::DidPanel`).
 use crate::did::{DidPanel, DidRow, DidStep, DidView, StepState};
 use eframe::egui::{
     self, text::LayoutJob, Align, Color32, ComboBox, Context, Frame, Id, Key, Layout, Margin,
@@ -14,21 +9,16 @@ use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
 
-/// What the dialog asks in a frame.
 #[derive(Debug, PartialEq, Eq)]
 enum Go {
     Close,
-    /// A step picked.
     Step(usize),
-    /// A run picked (`now` for the pass that runs).
     Run(String),
 }
 
-/// The dialog over its view.
 pub struct DidDialog;
 
 impl DidDialog {
-    /// Draws the panel while one is open and does what the frame asked. Close, Escape and a press outside drop it.
     pub fn show(ctx: &Context, slot: &mut Option<DidView>, prw: &dyn crate::prw::Prw) {
         let Some(view) = slot.as_mut() else {
             return;
@@ -63,7 +53,6 @@ impl DidDialog {
         go.or(stepped.map(Go::Step))
     }
 
-    /// The arrow keys pick the step above or below.
     fn arrows(ui: &Ui, view: &DidView) -> Option<usize> {
         let last = view.panel.steps.len().checked_sub(1)?;
         let step = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
@@ -92,7 +81,6 @@ impl DidDialog {
         go.or(Self::panes(ui, view))
     }
 
-    /// The title and Close.
     fn head(ui: &mut Ui, panel: &DidPanel) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let mut close = false;
@@ -116,7 +104,6 @@ impl DidDialog {
         close.then_some(Go::Close)
     }
 
-    /// The PR, and the run picker (the pass that runs, then each run), or when and how long the pass took.
     fn sub(ui: &mut Ui, view: &DidView) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -156,7 +143,6 @@ impl DidDialog {
         go
     }
 
-    /// "6 steps done · 2 skipped · 61 actions" and the result in its tone.
     fn summary(ui: &mut Ui, panel: &DidPanel) {
         let t = theme::tokens(ui.ctx());
         ui.separator();
@@ -185,7 +171,6 @@ impl DidDialog {
         }
     }
 
-    /// The steps at the left, the picked step's rows at the right, each scrolling on its own.
     fn panes(ui: &mut Ui, view: &DidView) -> Option<Go> {
         let mut go = None;
         StripBuilder::new(ui)
@@ -217,7 +202,6 @@ impl DidDialog {
         go
     }
 
-    /// A step of the left pane: its mark, name, actions and what it does. True when pressed.
     fn entry(ui: &mut Ui, step: &DidStep, picked: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let pad = f32::from(theme::DETAIL_PAD_X);
@@ -274,7 +258,6 @@ impl DidDialog {
         response.on_hover_text(&step.says).clicked()
     }
 
-    /// The sign of a step: a check when done, a spinner while it works, a dash when skipped, a hollow ring while it waits.
     fn mark(ui: &mut Ui, t: &Palette, state: StepState, at: Pos2) {
         let size = Vec2::splat(theme::ICON);
         let rect = Rect::from_center_size(at, size);
@@ -290,7 +273,6 @@ impl DidDialog {
         }
     }
 
-    /// The picked step's name and what it does, then every row it recorded, or why there is none.
     fn rows(ui: &mut Ui, step: &DidStep) {
         let t = theme::tokens(ui.ctx());
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -317,7 +299,6 @@ impl DidDialog {
         }
     }
 
-    /// One row: what it did, with the code in monospace, its why under it and "×3" at the right. The app's own is faint.
     fn row(ui: &mut Ui, row: &DidRow) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -339,7 +320,6 @@ impl DidDialog {
         ui.add_space(theme::ROW_GAP);
     }
 
-    /// The words of a row, the code in monospace.
     fn what(row: &DidRow, ink: Color32) -> LayoutJob {
         let mut job = LayoutJob::default();
         for part in &row.what {

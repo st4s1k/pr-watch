@@ -1,5 +1,3 @@
-// A scene walked: the surface opened over the scene's world, the control found by its label and pressed, and what reached `prw`
-// compared with what the line names.
 use crate::common::fixed::Calls;
 use crate::list::{Control, Listed};
 use crate::scene::{Expect, Scene, Step, Target};
@@ -46,7 +44,6 @@ impl Stage {
         })
     }
 
-    /// Words typed into the field `target` names.
     fn type_into(&mut self, target: Target, words: &str) -> Result<(), String> {
         let typed = self.shown.type_text(target, words);
         self.missed("field", target, typed)?;
@@ -90,20 +87,16 @@ impl Stage {
         }
     }
 
-    /// Everything `prw` was asked since the control was pressed: the reads and the presses.
     fn sent(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
     }
 
-    /// What `prw` was asked to do since: the presses, not the reads.
     fn pressed(&self) -> Vec<String> {
         let mut sent = self.sent();
         sent.retain(|call| !call.starts_with("GET "));
         sent
     }
 
-    /// Walks the scene for the control `control` of the line `listed`: the line and the scene must say the same, then the scene
-    /// is run.
     pub fn walk(scene: &Scene, listed: &Listed, control: &Control) -> Result<(), String> {
         if !control.locked && control.asks != scene.ask.is_some() {
             return Err(if control.asks {
@@ -120,8 +113,6 @@ impl Stage {
         Self::play(scene, control.locked)
     }
 
-    /// The scene on its own: its surface opened, its control pressed, and what the press did checked against what the scene
-    /// says.
     pub fn run(scene: &Scene) -> Result<(), String> {
         Self::play(scene, false)
     }

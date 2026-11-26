@@ -1,7 +1,3 @@
-// The question before a raise of a queue's workers, in a dialog over the window: "Add another PR review worker?", how many
-// reviews would run at the same time, what a worker cost on this Mac, and Cancel and the yes. Each worker is one more Claude
-// session using your usage at once. `prw` words all of it; Escape, a click outside and Cancel change nothing, and the yes sends
-// the raise again with its `ack`.
 use crate::prw::Prw;
 use crate::queuepress::{Cost, QueuePress, Raise};
 use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
@@ -9,7 +5,6 @@ use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 
-/// What the person answered this frame.
 #[derive(PartialEq, Eq)]
 enum Answer {
     Waiting,
@@ -17,11 +12,9 @@ enum Answer {
     Yes,
 }
 
-/// The dialog over the queue's presses.
 pub struct RaiseDialog;
 
 impl RaiseDialog {
-    /// Draws the question while a raise waits for its answer; the yes sends the raise again.
     pub fn show(ctx: &Context, press: &mut QueuePress, prw: &dyn Prw) {
         let Some(ask) = press.raising.as_ref() else {
             return;
@@ -68,7 +61,6 @@ impl RaiseDialog {
         .inner
     }
 
-    /// What a review here used: the average of the last ones, or that too few ran to say.
     fn cost(ui: &mut Ui, cost: &Cost, least: u32) {
         let t = theme::tokens(ui.ctx());
         match (cost.mb, cost.of) {

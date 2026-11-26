@@ -1,7 +1,3 @@
-// What the Activity, Logs, Sessions, PR reviews and Review queue test files share: a `prw` that answers each read of
-// Activity, of each log, of the sessions, of a session's screen, of PR reviews and of the Review queue with the next answer
-// it was given (the last one again when they run out) and keeps what it was asked and pressed, the clock fixed so that days
-// and ages read the same on every run, and the window built over it.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
@@ -50,7 +46,6 @@ pub const UNDO_WORLD: &str = include_str!("../worlds/settings-undo.json");
 pub const STATUSES_WORLD: &str = include_str!("../worlds/settings-statuses.json");
 pub const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
-/// The runs of a PR as the picker lists them, and the panel of the second of them.
 pub const STAGES_REVIEW_WORLD: &str = include_str!("../worlds/stages-review.json");
 pub const DID_RUNS_WORLD: &str = include_str!("../worlds/did-runs.json");
 pub const DID_RUN_WORLD: &str = include_str!("../worlds/did-run.json");
@@ -64,7 +59,6 @@ pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ende
 
 pub type Answer<T> = Result<T, String>;
 
-/// 14:46 on a Monday, in a zone on UTC: the worlds' rows are minutes, a day and three days old.
 pub fn fix_clock() {
     std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -90,15 +84,10 @@ pub fn reviews_world() -> Reviews {
     Reviews::parse(REVIEWS_WORLD).expect("valid reviews world fixture")
 }
 
-/// PR reviews with a card under each row: Your turn and Ready (which always show theirs), a running review, a queued PR
-/// that waits for its author, an author's turn with failing checks and a dropped approval, and a Quiet row with none.
 pub fn cards_world() -> Reviews {
     Reviews::parse(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
 }
 
-/// PR reviews with web #78 as the first row of the band `band`, left folded or open as `folded` says, under a Your turn band of
-/// cards tall enough that the rows below it stand out of the pane. Two of these, with the PR in two bands, are a PR that moved
-/// between two reads.
 pub fn with_row_in(band: &str, folded: bool) -> Reviews {
     let mut world = cards_world();
     let bands = &mut world.band.bands;
@@ -119,41 +108,30 @@ pub fn with_row_in(band: &str, folded: bool) -> Reviews {
     world
 }
 
-/// PR reviews with the buttons that start a review: Review now on Your turn beside Move to Quiet, Queued and Go first on
-/// the Queued band (one with the line of a pass a limit holds), and Back to Your turn on a Quiet row.
 pub fn go_world() -> Reviews {
     Reviews::parse(REVIEWS_GO_WORLD).expect("valid reviews go world fixture")
 }
 
-/// The Review queue: PR reviews with a review that runs, one a Pause holds, a PR that waits for its author and one a limit
-/// holds, and My PRs with one PR queued.
 pub fn queue_world() -> QueueAnswer {
     QueueAnswer::parse(QUEUE_WORLD).expect("valid queue world fixture")
 }
 
-/// Usage with the plan read: the week 6 % of PR Watch's 20 % budget, its limits and resume row on, the sessions' table and the
-/// chart of the week and the day.
 pub fn usage_world() -> UsageAnswer {
     UsageAnswer::parse(USAGE_WORLD).expect("valid usage world fixture")
 }
 
-/// The update line of a release that waits: auto-update on, a PR check still running, and two releases of notes.
 pub fn update_world() -> UpdateLine {
     UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
 }
 
-/// The plain settings of the other sections of Settings, as `prw` words them for a config with a few things set.
 pub fn fields_world() -> Fields {
     Fields::parse(FIELDS_WORLD).expect("valid settings fields world fixture")
 }
 
-/// The Merged lists: others' merged PRs (today's five lines, a deleted one, a refused one, one an open PR is on, and one from
-/// yesterday that folds) and yours (two lines).
 pub fn merged_world() -> MergedAnswer {
     MergedAnswer::parse(MERGED_WORLD).expect("valid merged world fixture")
 }
 
-/// Recent: five lines of a page of three, a kind each (new, push, failed with a path, released, update).
 pub fn recent_world() -> RecentAnswer {
     RecentAnswer::parse(RECENT_WORLD).expect("valid recent world fixture")
 }
@@ -166,70 +144,41 @@ pub fn ended_screen_world() -> Screen {
     Screen::parse(ENDED_SCREEN_WORLD).expect("valid ended session screen world fixture")
 }
 
-/// What the window asked of its `prw`, kept for a test to read.
 #[derive(Default)]
 pub struct Seen {
     pub activity: Vec<ActivityAsk>,
     pub logs: Vec<LogsAsk>,
     pub revealed: Vec<Reveal>,
-    /// The pages of the sessions asked for, in order.
     pub sessions: Vec<usize>,
-    /// The ids of the sessions whose screens were asked for, in order.
     pub screens: Vec<String>,
-    /// The session ids and the columns and rows they were sized to, in order.
     pub sizes: Vec<(String, u16, u16)>,
-    /// The keys of the Stages maps asked for, in order.
     pub stages: Vec<String>,
-    /// How many times PR reviews was read.
     pub reviews: usize,
-    /// How many times the Review queue was read.
     pub queue: usize,
-    /// How many times Usage was read.
     pub usage: usize,
-    /// How many times the plain settings were read.
     pub fields: usize,
-    /// The settings saved, in order: the key and the value sent.
     pub settings: Vec<(String, String)>,
-    /// How many checks of everything were asked for.
     pub checks: usize,
-    /// The presses sent to `prw`, in order.
     pub presses: Vec<CardAction>,
-    /// The way to answer each press that was held, in the order they came.
     pub held: Vec<Sender<Answer<String>>>,
-    /// Whether the next reads of PR reviews wait for the test's answer (`held_reviews`) instead of being answered at once.
     pub holding_reviews: bool,
-    /// The way to answer each read of PR reviews that was held, in the order they came.
     pub held_reviews: Vec<Sender<Answer<Reviews>>>,
-    /// The PRs Review now was pressed on (repo and number), in order.
     pub review_now: Vec<(String, u32)>,
-    /// The way to answer each Review now that was held (`holding_review_now`), in the order they came.
     pub held_now: Vec<Sender<Answer<Pressed>>>,
-    /// How many times the update line was read.
     pub update_reads: usize,
-    /// How many times Update now was pressed.
     pub updates: usize,
-    /// The repo each read of the Merged lists was narrowed to, in order.
     pub merged_reads: Vec<Option<String>>,
-    /// The presses on the Merged lists sent to `prw`, in order.
     pub merged_presses: Vec<MergedPress>,
-    /// The way to answer each Merged press that was held (`holding_merged`), in the order they came.
     pub held_merged: Vec<Sender<Answer<String>>>,
-    /// What Recent was asked for, in order.
     pub recent: Vec<RecentAsk>,
-    /// How many pages Recent has, whatever the answers say: set by a test to make pages go.
     pub recent_pages: Option<usize>,
-    /// The addresses of the tools read, in order, with their query.
     pub tool_reads: Vec<String>,
-    /// The addresses of the tools pressed and what was sent, in order.
     pub tool_posts: Vec<(String, serde_json::Value)>,
     pub held_tools: Vec<Sender<Told>>,
-    /// The searches the fields were read with, in order.
     pub finds: Vec<String>,
-    /// The repos typed and added from Settings, in order.
     pub added: Vec<String>,
 }
 
-/// The answers one kind of read is given: each read gets the next, the last again when they run out.
 struct Queue<T> {
     next: VecDeque<Answer<T>>,
     last: Answer<T>,
@@ -272,23 +221,17 @@ pub struct Watching {
     merged_press: Mutex<Queue<String>>,
     merged_after: Mutex<Option<MergedAnswer>>,
     recent: Mutex<Queue<RecentAnswer>>,
-    /// The size the session's terminal has now: each sizing answers it and takes the new one.
     sized: Mutex<ScreenSize>,
     open_errors: usize,
     holding_tool: Option<String>,
-    /// Whether a Merged press waits for its answer (`Seen::held_merged`) instead of being answered at once.
     holding_merged: bool,
-    /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
     holding: bool,
-    /// Whether Review now waits for its answer (`Seen::held_now`) instead of being answered at once.
     holding_now: bool,
-    /// Whether Check now answers at once; it never answers otherwise.
     checking: bool,
     pub seen: Arc<Mutex<Seen>>,
 }
 
 impl Watching {
-    /// A `prw` that answers every read with the worlds, and says two errors are open.
     pub fn new() -> (Self, Arc<Mutex<Seen>>) {
         let seen = Arc::new(Mutex::new(Seen::default()));
         let fake = Watching {
@@ -327,13 +270,11 @@ impl Watching {
         (fake, seen)
     }
 
-    /// The answers of Activity, one for each read.
     pub fn activity_answers(self, answers: Vec<Answer<ActivityAnswer>>) -> Self {
         *self.activity.lock().unwrap() = Queue::new(answers, Ok(activity_world()));
         self
     }
 
-    /// The answers of one log, one for each read.
     pub fn log_answers(self, name: LogName, answers: Vec<Answer<LogsAnswer>>) -> Self {
         let first = match name {
             LogName::Events => events_world(),
@@ -347,103 +288,86 @@ impl Watching {
         self
     }
 
-    /// The answers of the sessions, one for each read.
     pub fn session_answers(self, answers: Vec<Answer<SessionsAnswer>>) -> Self {
         *self.sessions.lock().unwrap() = Queue::new(answers, Ok(sessions_world()));
         self
     }
 
-    /// The answers of a session's screen, one for each read.
     pub fn screen_answers(self, answers: Vec<Answer<Screen>>) -> Self {
         *self.screens.lock().unwrap() = Queue::new(answers, Ok(screen_world()));
         self
     }
 
-    /// The answers of PR reviews, one for each read.
     pub fn review_answers(self, answers: Vec<Answer<Reviews>>) -> Self {
         *self.reviews.lock().unwrap() = Queue::new(answers, Ok(reviews_world()));
         self
     }
 
-    /// The answers of the Review queue, one for each read.
     pub fn queue_answers(self, answers: Vec<Answer<QueueAnswer>>) -> Self {
         *self.queue.lock().unwrap() = Queue::new(answers, Ok(queue_world()));
         self
     }
 
-    /// The answers of Usage, one for each read.
     pub fn usage_answers(self, answers: Vec<Answer<UsageAnswer>>) -> Self {
         *self.usage.lock().unwrap() = Queue::new(answers, Ok(usage_world()));
         self
     }
 
-    /// The answers of the plain settings, one for each read.
     pub fn field_answers(self, answers: Vec<Answer<Fields>>) -> Self {
         *self.fields.lock().unwrap() = Queue::new(answers, Ok(fields_world()));
         self
     }
 
-    /// The answers of a saved setting, one for each save: `Saved.`, or the rule that refuses it.
     pub fn setting_answers(self, answers: Vec<Answer<String>>) -> Self {
         *self.settings.lock().unwrap() = Queue::new(answers, Ok("Saved.".into()));
         self
     }
 
-    /// The answers of Review now, one for each press.
     pub fn review_now_answers(self, answers: Vec<Answer<Pressed>>) -> Self {
         *self.review_now.lock().unwrap() = Queue::new(answers, Ok(Pressed::default()));
         self
     }
 
-    /// The answers of the update line, one for each read.
     pub fn update_answers(self, answers: Vec<Answer<UpdateLine>>) -> Self {
         *self.update.lock().unwrap() = Queue::new(answers, Ok(UpdateLine::default()));
         self
     }
 
-    /// The answers of Update now, one for each press.
     pub fn update_now_answers(self, answers: Vec<Answer<String>>) -> Self {
         *self.update_now.lock().unwrap() = Queue::new(answers, Ok("updated".into()));
         self
     }
 
-    /// The answers of the Merged lists, one for each read.
     pub fn merged_answers(self, answers: Vec<Answer<MergedAnswer>>) -> Self {
         *self.merged.lock().unwrap() = Queue::new(answers, Ok(merged_world()));
         self
     }
 
-    /// What every read of the Merged lists answers once a press was sent: the lists as `prw` leaves them.
     pub fn merged_after_press(self, answer: MergedAnswer) -> Self {
         *self.merged_after.lock().unwrap() = Some(answer);
         self
     }
 
-    /// The answers of the presses on the Merged lists, one for each press.
     pub fn merged_press_answers(self, answers: Vec<Answer<String>>) -> Self {
         *self.merged_press.lock().unwrap() = Queue::new(answers, Ok("Done".into()));
         self
     }
 
-    /// A Merged press gets no answer until the test sends one through `Seen::held_merged`.
     pub fn holding_merged_presses(mut self) -> Self {
         self.holding_merged = true;
         self
     }
 
-    /// The answers of Recent, one for each read.
     pub fn recent_answers(self, answers: Vec<Answer<RecentAnswer>>) -> Self {
         *self.recent.lock().unwrap() = Queue::new(answers, Ok(recent_world()));
         self
     }
 
-    /// The answers of a typed repo's add, one for each add.
     pub fn add_answers(self, answers: Vec<Answer<String>>) -> Self {
         *self.added.lock().unwrap() = Queue::new(answers, Ok("added".into()));
         self
     }
 
-    /// The answers a tool's address gives to its reads, one for each read (the last again when they run out).
     pub fn tool_read_answers(self, path: &str, answers: Vec<Told>) -> Self {
         let first = Self::tool_world(path);
         self.tool_reads.lock().unwrap().insert(
@@ -453,7 +377,6 @@ impl Watching {
         self
     }
 
-    /// The answers a tool's address gives to its presses, one for each press.
     pub fn tool_post_answers(self, path: &str, answers: Vec<Told>) -> Self {
         let first = Self::tool_done(path);
         self.tool_posts.lock().unwrap().insert(
@@ -463,7 +386,6 @@ impl Watching {
         self
     }
 
-    /// What the worlds say of each tool's address.
     pub fn tool_world(path: &str) -> Told {
         let world = match path {
             "/api/phone" => PHONE_WORLD,
@@ -487,7 +409,6 @@ impl Watching {
         }
     }
 
-    /// What a press is answered with unless a test says otherwise: done, with the view after it where the tool has one.
     pub fn tool_done(path: &str) -> Told {
         let mut body = serde_json::json!({"ok": true, "message": "Saved."});
         match path {
@@ -502,13 +423,11 @@ impl Watching {
         Told { ok: true, body }
     }
 
-    /// A Review now gets no answer until the test sends one through `Seen::held_now`.
     pub fn holding_review_now(mut self) -> Self {
         self.holding_now = true;
         self
     }
 
-    /// A press gets no answer until the test sends one through `Seen::held`.
     pub fn holding_presses(mut self) -> Self {
         self.holding = true;
         self
@@ -519,7 +438,6 @@ impl Watching {
         self
     }
 
-    /// Check now answers at once, with a word.
     pub fn answering_checks(mut self) -> Self {
         self.checking = true;
         self
@@ -533,7 +451,6 @@ impl Watching {
 }
 
 impl Prw for Watching {
-    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
     fn activity(&self, ask: ActivityAsk) -> Receiver<Answer<ActivityAnswer>> {
         self.seen.lock().unwrap().activity.push(ask.clone());
         let answer = self.activity.lock().unwrap().take().map(|mut answer| {
@@ -553,7 +470,6 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
     fn sessions(&self, page: usize) -> Receiver<Answer<SessionsAnswer>> {
         self.seen.lock().unwrap().sessions.push(page);
         let answer = self.sessions.lock().unwrap().take().map(|mut answer| {
@@ -563,7 +479,6 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    /// The Stages map of a teammate's PR you review, whatever key is asked for: the keys asked for are kept.
     fn stages(&self, key: String) -> Receiver<Answer<prw_window::stages::StagesAnswer>> {
         self.seen.lock().unwrap().stages.push(key);
         let answer = prw_window::stages::StagesAnswer::parse(STAGES_REVIEW_WORLD)
@@ -634,7 +549,6 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
     fn recent(&self, ask: RecentAsk) -> Receiver<Answer<RecentAnswer>> {
         let mut seen = self.seen.lock().unwrap();
         seen.recent.push(ask.clone());
@@ -659,7 +573,6 @@ impl Prw for Watching {
         Self::answered(Ok("Shown in Finder".into()))
     }
 
-    /// Only the count of open errors, which the pane's link says.
     fn errors(&self) -> Receiver<Answer<ErrorsAnswer>> {
         Self::answered(Ok(ErrorsAnswer {
             summary: Summary {
@@ -736,7 +649,7 @@ impl Prw for Watching {
         self.seen.lock().unwrap().tool_reads.push(path.clone());
         let mut key = path.split('?').next().unwrap_or_default().to_string();
         if path.contains("&at=") {
-            key.push_str("?at"); // one run of a PR, not its runs
+            key.push_str("?at");
         }
         let mut all = self.tool_reads.lock().unwrap();
         let queue = all
@@ -825,12 +738,10 @@ pub fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// The window over `prw`, with its first reads in.
 pub fn window(name: &str, prw: Watching) -> Harness<'static, App> {
     window_sized(name, prw, egui::vec2(1400.0, 900.0))
 }
 
-/// The window over `prw` at `size`, with its first reads in.
 pub fn window_sized(name: &str, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
     fix_clock();
     let layout = fresh(name);

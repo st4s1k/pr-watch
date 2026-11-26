@@ -1,5 +1,3 @@
-// The scenes of the chat dock: opening a chat, its thread and the box, Send, Send again, Undo, Stop, End chat session, and the
-// draft of the New ticket chat (its row, Create it, Update, and a link taken off in the Draft pane).
 use crate::common::fixed::TICKETS_WORLD;
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
@@ -10,7 +8,6 @@ const SEND_AGAIN: &str = include_str!("../worlds/chat-send-again.json");
 const START_AGAIN: &str = include_str!("../worlds/chat-start-again.json");
 const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
 
-/// New ticket opens the chat that drafts a Jira ticket; the scenes that need an open chat press it first.
 const OPEN: Target = Target::label("New ticket");
 
 pub struct ChatScenes;
@@ -66,7 +63,6 @@ impl ChatScenes {
                 .after(&[OPEN, Target::label("Open \u{203a}")])
                 .pressing(Target::label("Remove relates to SHOP-4664"))
                 .sends("POST /api/newticket/unlink"),
-            // a ticket's own chat opens from its row's Chat, which says "new messages" when `prw` read that it has some
             Scene::of("My tickets › Chat", Pane::Tickets, || {
                 Worlds::tickets(TICKETS_WORLD)
             })

@@ -1,6 +1,3 @@
-// The Mac's notifications, as the Swift app posted them: asked for once at the app's start; one posted in the app's name by `PR Watch
-// window notify` (its own process, which ends when it has posted); a click on one tells the running app what to open. They work
-// only from the app's bundle, which the system knows by its identifier.
 use crate::banner::Banner;
 use crate::heard::Heard;
 use block2::RcBlock;
@@ -19,22 +16,17 @@ use std::ptr::NonNull;
 use std::sync::mpsc::{channel, Sender};
 use std::time::Duration;
 
-/// How long a post waits for the system, as the Swift app did.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// What `post` did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Posted {
     Done,
     Failed,
-    /// macOS has not asked the person yet.
     NotAsked,
-    /// The person turned the notifications off for the app: nothing else sends one.
     TurnedOff,
 }
 
 impl Posted {
-    /// What `window notify` says when it did not post.
     pub fn said(self) -> &'static str {
         match self {
             Posted::Done => "the notification is posted",
@@ -48,7 +40,6 @@ impl Posted {
 pub struct Notifier;
 
 impl Notifier {
-    /// Asks macOS to allow alerts, sounds and badges. It asks the person the first time only.
     pub fn allow() {
         let options = UNAuthorizationOptions::Alert
             | UNAuthorizationOptions::Sound
@@ -58,13 +49,11 @@ impl Notifier {
             .requestAuthorizationWithOptions_completionHandler(options, &done);
     }
 
-    /// Posts one notification in the app's name and waits for the system to take it.
     pub fn post(banner: &Banner) -> Posted {
         let center = UNUserNotificationCenter::currentNotificationCenter();
         let (told, answer) = channel();
         let sent = told.clone();
         let settings = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
-            // SAFETY: the system hands a live settings object to its completion handler.
             let status = unsafe { settings.as_ref() }.authorizationStatus();
             let _ = sent.send(status);
         });
@@ -88,7 +77,6 @@ impl Notifier {
         if !banner.group.is_empty() {
             content.setThreadIdentifier(&NSString::from_str(&banner.group));
         }
-        // the same group replaces the older notification, as terminal-notifier's -group does
         let identifier = if banner.group.is_empty() {
             format!("prw-{}", std::process::id())
         } else {
@@ -110,25 +98,20 @@ impl Notifier {
         }
     }
 
-    /// A click on a notification tells the running app what it opens. Set before the app's start ends, since a click may be what
-    /// started it.
     pub fn listen(heard: Sender<Heard>, wake: Context) {
         let delegate = Clicks::make(heard, wake);
         UNUserNotificationCenter::currentNotificationCenter()
             .setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-        // the center keeps its delegate weakly: this one lives as long as the app
         std::mem::forget(delegate);
     }
 }
 
-/// What the delegate needs to tell the app.
 struct Tell {
     heard: Sender<Heard>,
     wake: Context,
 }
 
 define_class!(
-    // SAFETY: NSObject has no subclassing requirements; this class has no Drop of its own.
     #[unsafe(super(NSObject))]
     #[name = "PRWatchNotificationClicks"]
     #[ivars = Tell]
@@ -144,7 +127,6 @@ define_class!(
             _notification: &UNNotification,
             done: &block2::DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
         ) {
-            // a notification shows also while the app is in front, with its sound
             done.call((UNNotificationPresentationOptions::Banner
                 | UNNotificationPresentationOptions::List
                 | UNNotificationPresentationOptions::Sound,));
@@ -174,7 +156,6 @@ define_class!(
 impl Clicks {
     fn make(heard: Sender<Heard>, wake: Context) -> Retained<Clicks> {
         let this = Clicks::alloc().set_ivars(Tell { heard, wake });
-        // SAFETY: `init` of NSObject on a freshly allocated, initialised-ivars object.
         unsafe { msg_send![super(this), init] }
     }
 }

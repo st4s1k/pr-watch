@@ -1,12 +1,9 @@
-// The wire types of `GET /api/my-prs`: the My PRs band and its optional offline cover, parsed straight from `prw serve`.
-// Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR Watch's state.
 use crate::did::DidPanel;
 use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
 use serde::{Deserialize, Deserializer};
 
-/// Deserialises `null` as the type's default, so an unset JSON key never fails to parse.
 pub(crate) fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -15,38 +12,29 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-/// The whole `/api/my-prs` answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MyPrs {
     #[serde(deserialize_with = "null_default")]
     pub band: Band,
     pub cover: Option<Cover>,
-    /// The repos `prw` watches, in the order of its config: the sidebar's Repos list. None from an older `prw serve`.
     #[serde(deserialize_with = "null_default")]
     pub watched: Vec<Watched>,
-    /// Whether Jira is configured and signed in (`jira_site` and saved credentials).
     #[serde(rename = "jiraSignedIn", deserialize_with = "null_default")]
     pub jira_signed_in: bool,
 }
 
-/// A watched repo of the sidebar's Repos list, as `prw` reads it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Watched {
-    /// The short name the cards name it by ("orders").
     #[serde(deserialize_with = "null_default")]
     pub name: String,
-    /// The GitHub name ("acme/orders").
     #[serde(deserialize_with = "null_default")]
     pub repo: String,
-    /// The repo's own Auto review switch.
     #[serde(deserialize_with = "null_default")]
     pub auto_review: bool,
-    /// Its first read is still to come.
     #[serde(deserialize_with = "null_default")]
     pub waiting: bool,
-    /// Why its last read failed, empty when it read well.
     #[serde(deserialize_with = "null_default")]
     pub error: String,
 }
@@ -57,7 +45,6 @@ impl MyPrs {
     }
 }
 
-/// The band: how many open PRs, the state counts for the header, and each card's row.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Band {
@@ -67,57 +54,43 @@ pub struct Band {
     pub counts: Vec<Count>,
     #[serde(deserialize_with = "null_default")]
     pub cards: Vec<Card>,
-    /// The cards by ticket, as `prw` groups them: none while Jira is signed out, or when an older `prw serve` does not say.
     #[serde(deserialize_with = "null_default")]
     pub groups: Vec<Group>,
-    /// The keys of the cards behind main that no rebase runs on, when there are two or more: Rebase all behind takes them.
     #[serde(rename = "rebaseAll", deserialize_with = "null_default")]
     pub rebase_all: Vec<String>,
 }
 
 impl Band {
-    /// The card of this key.
     pub fn card(&self, key: &str) -> Option<&Card> {
         self.cards.iter().find(|card| card.key == key)
     }
 }
 
-/// A group of the band: a story, a ticket with several PRs or "No ticket" fold at their title line (`fold`); a ticket
-/// with one PR is a plain card. The cards are named by key and live in `Band::cards`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Group {
     #[serde(deserialize_with = "null_default")]
     pub key: String,
-    /// "[API-7] Void a market", the key alone, or "No ticket".
     #[serde(deserialize_with = "null_default")]
     pub title: String,
-    /// The ticket's address in Jira, none for "No ticket".
     #[serde(deserialize_with = "null_default")]
     pub url: String,
-    /// "1 PR" or "3 PRs".
     #[serde(deserialize_with = "null_default")]
     pub count: String,
-    /// Who acts first: "You:" or "Nothing for you now:"; none for a title line with no note.
     #[serde(deserialize_with = "null_default")]
     pub owner: String,
-    /// The first card's word: "2 findings".
     #[serde(deserialize_with = "null_default")]
     pub say: String,
-    /// Whether a card of the group needs you: its `owner` word is drawn warm.
     #[serde(deserialize_with = "null_default")]
     pub needs: bool,
     #[serde(deserialize_with = "null_default")]
     pub fold: bool,
-    /// The group's own cards (a story's, not its subtasks'), by key.
     #[serde(deserialize_with = "null_default")]
     pub cards: Vec<String>,
-    /// A story's subtasks that have PRs, each a line over its cards.
     #[serde(deserialize_with = "null_default")]
     pub subs: Vec<Sub>,
 }
 
-/// A subtask line of a story's group: "API-2 ↗ · Settle bets", with its cards under it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Sub {
@@ -131,7 +104,6 @@ pub struct Sub {
     pub cards: Vec<String>,
 }
 
-/// One count in the header ("2 need you", "1 reviewing").
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Count {
@@ -143,7 +115,6 @@ pub struct Count {
     pub strong: bool,
 }
 
-/// The cover over the list when every watched repo failed to read from GitHub.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Cover {
@@ -157,7 +128,6 @@ pub struct Cover {
     pub spin: bool,
 }
 
-/// The words under a card's state word (shown on hover on the row and in the detail head).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Fact {
@@ -172,7 +142,6 @@ pub struct Fact {
     pub quiet: Option<String>,
 }
 
-/// The card's state colour on the wire (`"amber"`, `"red"`, `"blue"`, `"green"`, `"grey"`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CardColour {
@@ -187,7 +156,6 @@ pub enum CardColour {
     Other,
 }
 
-/// The row's leading mark on the wire (`"you"`, `"fix"`, `"run"`, else hollow).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CardMark {
@@ -199,7 +167,6 @@ pub enum CardMark {
     Other,
 }
 
-/// A fold row's leading mark on the wire: a finding's `crit` or `major`, an item's `run` or `act`, else hollow.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RowMark {
@@ -213,7 +180,6 @@ pub enum RowMark {
 }
 
 impl RowMark {
-    /// The mark the toolkit draws: a diamond for critical, ringed amber for major and act, blue for run, else hollow.
     pub fn mark(self) -> Mark {
         match self {
             RowMark::Crit => Mark::Diamond,
@@ -224,7 +190,6 @@ impl RowMark {
     }
 }
 
-/// One inline text piece on the wire (`text`, `code`, or `b` holding pieces).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Piece {
@@ -244,7 +209,6 @@ pub enum Piece {
 }
 
 impl Piece {
-    /// Converts this wire piece into a shared toolkit `prw_ui::inline::Piece`.
     pub fn to_ui(&self) -> prw_ui::inline::Piece {
         match self {
             Piece::Text { text } => prw_ui::inline::Piece::Text(text.clone()),
@@ -256,7 +220,6 @@ impl Piece {
     }
 }
 
-/// One acceptance criterion from the ticket's `plan.md`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PlanCriterion {
@@ -268,7 +231,6 @@ pub struct PlanCriterion {
     pub status: String,
 }
 
-/// One step of an opened card's strip (Review, Fix, Push, Merge).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CardStep {
@@ -288,7 +250,6 @@ pub struct CardStep {
     pub label: String,
 }
 
-/// A press a fold row's owner cell offers, as `prw` gives it: the button word it sends back, its words and its tip.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct FoldPress {
@@ -298,11 +259,9 @@ pub struct FoldPress {
     pub words: String,
     #[serde(deserialize_with = "null_default")]
     pub tip: String,
-    /// The question the press asks first (Stop), when it is one that cannot be taken back.
     pub ask: Option<PressAsk>,
 }
 
-/// The question a press asks before it acts, as `prw` words it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct PressAsk {
@@ -312,7 +271,6 @@ pub struct PressAsk {
     pub sub: String,
 }
 
-/// Who acts on a row of the Not ready fold.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct FoldOwner {
@@ -325,15 +283,12 @@ pub struct FoldOwner {
     #[serde(deserialize_with = "null_default")]
     pub title: String,
     pub again: Option<FoldPress>,
-    /// Your call with no fix session on it: Start a fix session is offered (unless `holds` says who has it).
     #[serde(deserialize_with = "null_default")]
     pub start: bool,
-    /// The session that holds the PR, when one does.
     #[serde(deserialize_with = "null_default")]
     pub holds: String,
 }
 
-/// One row of the Not ready fold (or its optional-checks sub-fold).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct FoldRow {
@@ -361,7 +316,6 @@ pub struct FoldRow {
     pub opens: serde_json::Value,
 }
 
-/// Summary line of the Not ready fold.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct FoldLine {
@@ -372,7 +326,6 @@ pub struct FoldLine {
     pub checks: bool,
 }
 
-/// The optional failing checks sub-fold inside Not ready.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct SoftFold {
@@ -382,7 +335,6 @@ pub struct SoftFold {
     pub rows: Vec<FoldRow>,
 }
 
-/// The Not ready fold of an opened card.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct CardFold {
@@ -397,7 +349,6 @@ pub struct CardFold {
     pub soft: Option<SoftFold>,
 }
 
-/// One criterion checked by the private review.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ReviewCriterion {
@@ -409,7 +360,6 @@ pub struct ReviewCriterion {
     pub verdict: String,
 }
 
-/// The criteria block of the Review row.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ReviewCriteria {
@@ -417,7 +367,6 @@ pub struct ReviewCriteria {
     pub rows: Vec<ReviewCriterion>,
 }
 
-/// The Review row of an opened card.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct CardReview {
@@ -428,27 +377,20 @@ pub struct CardReview {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
-    /// What a running review draws.
     #[serde(flatten)]
     pub run: Run,
 }
 
-/// What a running review draws, as `prw` gives it on a My PRs card and on a PR reviews card: the nine steps, the presses
-/// beside them and the session that runs it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Run {
-    /// The nine steps of a running review, in order.
     #[serde(deserialize_with = "null_default")]
     pub steps: Vec<RunStep>,
-    /// The presses beside a running review's steps: Pause (Resume once paused) and Stop.
     #[serde(deserialize_with = "null_default")]
     pub presses: Vec<FoldPress>,
-    /// The session that runs the review, for Open terminal: none while it has not started one.
     pub session: Option<Watch>,
 }
 
-/// Where a step of a running review is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RunState {
@@ -461,7 +403,6 @@ pub enum RunState {
     Wait,
 }
 
-/// One of the nine steps of a running review.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct RunStep {
@@ -473,7 +414,6 @@ pub struct RunStep {
     pub words: String,
 }
 
-/// One PR of yours in the band.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Card {
@@ -515,23 +455,16 @@ pub struct Card {
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,
-    /// The card's review button (Review now, Go first), as `prw` words it; none when it offers none.
     pub go: Option<Go>,
-    /// An open finding is not told to the session yet: Send all to my session is offered.
     #[serde(deserialize_with = "null_default")]
     pub send_all: bool,
-    /// The session told about the PR and the moves it offers; none with nothing to offer.
     pub tell: Option<Tell>,
-    /// The ticket a wait for someone is set on, empty while Jira does not say.
     #[serde(deserialize_with = "null_default")]
     pub wait_ticket: String,
-    /// The ticket's session Stop on the card ends, when it can be stopped.
     pub ticket_stop: Option<TicketStop>,
-    /// What the finished review did, as `prw` words it for the panel What it did opens; none while no pass is kept.
     pub did: Option<DidPanel>,
 }
 
-/// The card's review button: the word `prw` takes back, its words and hover, and whether it is cut off.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Go {
@@ -545,7 +478,6 @@ pub struct Go {
     pub off: bool,
 }
 
-/// The session told about a PR: its name, and the moves `prw` offers on it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Tell {
@@ -555,12 +487,10 @@ pub struct Tell {
     pub session: String,
     #[serde(deserialize_with = "null_default")]
     pub moves: Vec<TellMove>,
-    /// The files an earlier session left in the PR's copy.
     #[serde(deserialize_with = "null_default")]
     pub leftovers: Vec<String>,
 }
 
-/// One move of the telling row (Stop telling, Tell again, Start a new fix session, Keep, Set aside).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TellMove {
@@ -572,7 +502,6 @@ pub struct TellMove {
     pub tip: String,
 }
 
-/// The ticket whose session Stop on a PR's card ends, and its kept step's version, which the press sends.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TicketStop {
@@ -582,7 +511,6 @@ pub struct TicketStop {
     pub version: String,
 }
 
-/// The names the window keeps a card's folds under, after the card's key (see `Folds::part`).
 pub mod parts {
     pub const READY: &str = "ready";
     pub const SOFT: &str = "soft";
@@ -591,7 +519,6 @@ pub mod parts {
 }
 
 impl Card {
-    /// The state colour name as a toolkit `Tone`.
     pub fn tone(&self) -> Tone {
         match self.colour {
             CardColour::Amber => Tone::Amber,
@@ -603,7 +530,6 @@ impl Card {
         }
     }
 
-    /// The row's leading mark: ringed amber for `you`, red for `fix`, blue for `run`, else hollow.
     pub fn mark(&self) -> Mark {
         match self.mark {
             CardMark::You => Mark::Ring(Tone::Amber),
@@ -613,7 +539,6 @@ impl Card {
         }
     }
 
-    /// The fact's words as `my_prs.html` writes them.
     pub fn fact_words(&self) -> Option<String> {
         let fact = self.fact.as_ref()?;
         if let Some(ready) = fact.ready.as_deref().filter(|r| !r.is_empty()) {
@@ -643,7 +568,6 @@ impl Card {
         Some(fact.text.clone())
     }
 
-    /// The metadata line: "repo · N lines · draft · age" (each optional part omitted when absent).
     pub fn meta(&self) -> String {
         let mut meta = self.repo.clone();
         meta.push_str(&self.meta_tail());
@@ -674,7 +598,6 @@ impl Card {
         tail
     }
 
-    /// The amber call badge text when decisions wait for you on this card.
     pub fn calls_words(&self) -> Option<String> {
         match self.calls {
             0 => None,

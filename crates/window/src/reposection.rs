@@ -1,7 +1,3 @@
-// Settings › Repos & rules, drawn (the repos and the groups): each repo with its Auto review switch and, under Details, its short
-// name, host, local folder and Auto-rebase check and Stop watching, which asks first; Add repo and a typed owner/name; each
-// group with its logins, an editor to rename it and add or remove logins, and Add group. A change is a press asked of `prw`
-// and kept at once; a refusal says its rule under the row.
 use crate::folds::Folds;
 use crate::repostool::{GroupEditor, ReposAnswer, ReposState};
 use crate::toolparts;
@@ -13,7 +9,6 @@ use prw_ui::widgets;
 use serde_json::json;
 use std::sync::Arc;
 
-/// The repos and the groups over their state.
 pub struct ReposSection<'a> {
     pub state: &'a mut ReposState,
     pub folds: &'a mut Folds,
@@ -24,7 +19,6 @@ impl ReposSection<'_> {
         self.state.feed.answer.clone()
     }
 
-    /// While the section is not in: why the read failed, or that it reads.
     pub fn unread(&self, ui: &mut Ui) {
         match &self.state.feed.failed {
             Some(why) => toolparts::red(ui, why),
@@ -32,7 +26,6 @@ impl ReposSection<'_> {
         }
     }
 
-    /// The watched repos, how many, and a way to add one.
     pub fn repos(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.view() else {
             self.unread(ui);
@@ -91,7 +84,6 @@ impl ReposSection<'_> {
         toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
     }
 
-    /// A repo's details: four texts kept when you leave them, and Stop watching.
     fn details(
         &mut self,
         ui: &mut Ui,
@@ -157,7 +149,6 @@ impl ReposSection<'_> {
         }
     }
 
-    /// Add repo: the dialog that lists your repos, and a typed owner/name with Add.
     fn add(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
         let mut typed = self
             .state
@@ -198,7 +189,6 @@ impl ReposSection<'_> {
         }
     }
 
-    /// Groups: each with its logins, Edit and Remove; the editor in the row's place; Add group.
     pub fn groups(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.view() else {
             self.unread(ui);
@@ -267,7 +257,6 @@ impl ReposSection<'_> {
         }
     }
 
-    /// The group's editor: its name, its logins each with a way to remove it, a login to add, Save and Cancel.
     fn editor(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(mut editor) = self.state.group.clone() else {
             return;

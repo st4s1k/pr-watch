@@ -1,9 +1,6 @@
-// A value in an address's query, as every read of `prw serve` writes it.
-
 pub struct Query;
 
 impl Query {
-    /// `value` with everything but letters, digits and `-._~` as `%XX`, so a repo's `/` and a stray `&` stay in it.
     pub fn encoded(value: &str) -> String {
         value
             .bytes()

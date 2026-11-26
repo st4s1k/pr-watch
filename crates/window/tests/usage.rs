@@ -1,8 +1,3 @@
-// The Usage pane in the new window: what `prw` gives (`GET /api/usage`) drawn as the lines, the sessions' table, the chart and
-// the limits, and a limit saved through `prw` at once. The wire types are tested alone (the world's limits and chart), then the
-// window over a `prw` that records what it was asked and saved: the pane reads as it comes on screen and on Refresh, a failed
-// read keeps the answer, each control sends its key and value, a refused limit says its rule, and a limit shows what was
-// picked until `prw` answers. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{usage_world, window, Seen, Watching};
@@ -16,7 +11,6 @@ use prw_window::pane::Pane;
 use prw_window::usage::{ChartView, UsageMark};
 use std::sync::{Arc, Mutex};
 
-/// The window with Usage shown and read, with all the room the panes above it leave.
 fn usage_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -38,7 +32,6 @@ fn pair(key: &str, value: &str) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
-/// Opens the Advanced fold under the limits, where Resume and its gap are.
 fn open_advanced(harness: &mut Harness<'static, App>) {
     harness.get_by_label("Advanced").scroll_to_me();
     harness.run_steps(3);
@@ -46,7 +39,6 @@ fn open_advanced(harness: &mut Harness<'static, App>) {
     harness.run_steps(3);
 }
 
-/// The control `name`, scrolled into view first: the limits stand under the chart, below the fold of a short window.
 fn reach<'a>(
     harness: &'a mut Harness<'static, App>,
     role: Role,
@@ -57,7 +49,6 @@ fn reach<'a>(
     harness.get_by_role_and_label(role, name)
 }
 
-/// Opens the list `name` and picks `words` in it.
 fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
     reach(harness, Role::ComboBox, name).click();
     harness.run_steps(3);

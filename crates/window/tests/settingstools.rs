@@ -1,7 +1,3 @@
-// The tools of Settings that read and press through `prw`: the phone, Claude Code, the Jira statuses under Tickets, the skill pick
-// of Start in my session, Undo last save and Search settings. Each is tested over a `prw` that answers a tool's address with a world
-// and keeps what it was asked and pressed: a section reads as it comes on screen, a control sends its press with what it names,
-// a refusal says its words and leaves what was kept. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{window, window_sized, Seen, Watching};
@@ -19,7 +15,6 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// The window with Settings on `section`, with all the room the panes beside it leave.
 fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -58,7 +53,6 @@ fn done(body: Value) -> Told {
     Told { ok: true, body }
 }
 
-/// Presses the control named `name` (scrolled to first).
 fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness.get_by_label(name).scroll_to_me();
     harness.run_steps(3);
@@ -565,7 +559,6 @@ fn search_settings_reads_the_fields_with_the_words_and_the_index_counts_what_eac
     harness.key_press(Key::Escape);
 }
 
-/// Presses the `at`th control named `name` (scrolled to first), for a name that stands on several rows.
 fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
     harness
         .get_all_by_label(name)
@@ -581,10 +574,8 @@ fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
     harness.run_steps(4);
 }
 
-/// The pane's narrow width the Jira moves are drawn at.
 const NARROW: f32 = 1100.0;
 
-/// The window narrowed, Settings on Tickets.
 fn narrow_tickets(name: &str) -> Harness<'static, App> {
     let (prw, _) = Watching::new();
     let mut harness = window_sized(name, prw, eframe::egui::vec2(NARROW, 900.0));
@@ -640,7 +631,6 @@ fn the_jira_moves_are_a_table_one_row_a_step_with_the_pickers_in_aligned_columns
     }
 }
 
-/// With `PRW_PICTURES=<folder>`, the Jira moves at the pane's narrow width, as `jira-moves-table.png`.
 #[test]
 fn jira_moves_table_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {

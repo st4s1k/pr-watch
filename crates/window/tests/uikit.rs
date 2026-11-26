@@ -1,4 +1,3 @@
-// The UI kit pane: opening from View, showing all four wiki blocks and reasons, and live setting edits.
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;

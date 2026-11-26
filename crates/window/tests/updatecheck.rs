@@ -1,4 +1,3 @@
-// Settings › Updates › Check for updates (part 35b): the link looks for a release once and says what `prw` found under it.
 #[path = "common/panelled.rs"]
 mod panelled;
 

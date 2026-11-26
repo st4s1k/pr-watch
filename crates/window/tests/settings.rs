@@ -1,6 +1,3 @@
-// Settings in the new window: opening from the top bar's gear, reading once, setting a field on Enter, keeping a
-// refused value with its rule, Check GitHub access, a running device sign-in and its 1 s poll, and the two sections
-// (GitHub and Credentials). Drawn headless by egui_kittest; nothing opens a window.
 use eframe::egui::{self, Key};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{
@@ -911,7 +908,6 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         "signing in to Jira refreshes My PRs"
     );
 
-    // Pressing Save again without typing a token sends an empty token so the saved token is kept.
     h.get_by_label("Save").click();
     h.run_steps(4);
     assert_eq!(
@@ -923,7 +919,6 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         "Save clears the typed token once saved"
     );
 
-    // Clearing Jira site signs Jira back out, hides My tickets and closes its tab.
     h.state_mut().close_pane(Pane::Settings);
     h.run_steps(3);
     h.get_by_label("My tickets").click();

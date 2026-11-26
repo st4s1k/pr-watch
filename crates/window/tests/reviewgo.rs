@@ -1,8 +1,3 @@
-// The buttons that start a review on a PR reviews card, in the new window: Review now (Queuing…, Queued, or Go first while
-// the PR waits for a worker), the line of a PR that was put in line, why a press did not start it, the question when every
-// worker is busy, and Move to Quiet and Back to Your turn. `prw` words every one of them; these tests are of what the window
-// does with its words: one press goes out once, a refusal stays on its card until the card changes, a question is asked once
-// and its answer is sent once, and each finished press reads PR reviews again. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{go_world, window, Seen, Watching};
@@ -21,12 +16,10 @@ const QUEUED_ROW: &str =
 const RETRY_ROW: &str = "Retry the settle job, #217, Review queued · next in the background";
 const HELD_ROW: &str = "Pay out on the limit's reset, #218, Review queued · waits for a limit";
 
-/// The window with PR reviews shown over the world of the buttons, with all the room the panes beside it leave.
 fn go_window(name: &str, prw: Watching) -> Harness<'static, App> {
     go_window_reading(name, prw, vec![Ok(go_world())])
 }
 
-/// The same window, with the answers PR reviews gets for its reads, one each; the last one stands after that.
 fn go_window_reading(
     name: &str,
     prw: Watching,
@@ -40,7 +33,6 @@ fn go_window_reading(
     harness
 }
 
-/// The world of the buttons with the card of Your turn changed, as a push or a pass changes it.
 fn changed_card(stamp: &str) -> Reviews {
     let mut changed = go_world();
     let card = changed.band.bands[0].rows[0].card.as_mut().unwrap();
@@ -68,7 +60,6 @@ fn button<'a>(harness: &'a Harness<'static, App>, words: &'a str) -> egui_kittes
     harness.get_by_role_and_label(egui::Role::Button, words)
 }
 
-/// What `prw` says when every worker of the queue is busy: the three answers to the question, none of them kept yet.
 fn busy() -> BusyQuestion {
     let way = |title: &str, text: &str| {
         Some(BusyWay {
@@ -223,8 +214,6 @@ fn a_refusal_is_of_the_card_as_it_is_after_prw_answered() {
     let why = "its review runs now";
     let (prw, _) = Watching::new();
     let prw = prw.review_now_answers(vec![Err(why.to_string())]);
-    // the window's last answer is older than the press: a push changed the card in between, and the first read after the
-    // refusal is the first to show it
     let pushed = "me 9f9f9f9 Lena asked you for a review false ";
     let answers = vec![
         Ok(go_world()),
@@ -259,7 +248,6 @@ fn a_read_that_left_before_the_refusal_is_let_go() {
     let prw = prw.review_now_answers(vec![Err(why.to_string())]);
     let mut harness = go_window("reviewgo-refused-late.json", prw);
 
-    // a read is on its way, with the card as the window knew it ...
     seen.lock().unwrap().holding_reviews = true;
     button(&harness, "Refresh PR reviews").click();
     harness.run_steps(4);
@@ -267,7 +255,6 @@ fn a_read_that_left_before_the_refusal_is_let_go() {
     harness.run_steps(8);
     harness.get_by_label(why);
 
-    // ... and the read that `prw` answered the refusal before is let go: only the read after it says what the card is
     let (old, fresh) = {
         let mut seen = seen.lock().unwrap();
         assert_eq!(seen.held_reviews.len(), 2, "the refusal read again");

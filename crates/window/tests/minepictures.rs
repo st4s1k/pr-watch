@@ -1,10 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The pictures of an opened My PRs card's own controls (part 35c), drawn headless by egui_kittest. With `PRW_PICTURES=<folder>`
-// it writes `my-prs-card-controls.png` (the bar with Review now, Send all, the session's moves, Wait for someone, Stop the
-// ticket's session, What it did and Stages; the fold's rows opened to a finding with Send and its mark, a comment with its mark
-// and Post, a failing check with Re-run, the conflict with Solve and Rebase now, a wait with its Clear), `my-prs-rebase-ask.png`
-// (the question Rebase now asks), `my-prs-did.png` (What it did) and `my-prs-wait-form.png` (Waits for someone).
-// Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 mod common;
 
 use common::fixed::*;
@@ -19,7 +13,6 @@ use std::path::{Path, PathBuf};
 
 const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
 
-/// The pass a card's What it did opens, as `prw` words it.
 fn panel() -> DidPanel {
     let world: Value = serde_json::from_str(DID_RUN_WORLD).expect("a valid run world");
     serde_json::from_value(world["panel"].clone()).expect("a pass's panel")
@@ -33,7 +26,6 @@ fn row(id: &str, kind: &str, title: &str, opens: Value) -> FoldRow {
     .expect("a fold row")
 }
 
-/// The first card with everything a card can offer, its rows appended after the finding.
 fn world() -> MyPrs {
     let mut world = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     world.jira_signed_in = true;
@@ -107,7 +99,6 @@ fn world() -> MyPrs {
     world
 }
 
-/// The window over the world, the first card picked and its rows opened, then `press` on the drawn window, then the picture.
 fn picture(file: &str, height: f32, press: impl FnOnce(&mut Harness<'static, App>)) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;

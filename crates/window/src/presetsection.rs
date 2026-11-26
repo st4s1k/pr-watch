@@ -1,8 +1,3 @@
-// Settings › Repos & rules, drawn (team presets and the reference repos). Team presets: New preset, New from your config, and
-// each of yours with its facts and Use, Edit, Duplicate and Delete (which asks first); an editor with the preset's fields, each
-// refused field saying its rule. Use adds the preset's repos and sets their switches at once, and Undo last save puts it back.
-// Reference repos: the folders, one a line, kept when you leave them, each with when it was fetched and what it reads, and Fetch
-// now. A press is asked of `prw`, which keeps it and says what it did.
 use crate::repostool::{PresetEditor, ReposState};
 use crate::toolparts;
 use crate::tools::ToolAsk;
@@ -11,7 +6,6 @@ use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::json;
 
-/// What an editor field holds and how it is named: (field of the editor, the key `prw` names its error by, label, help).
 const FIELDS: [(&str, &str, &str, &str); 6] = [
     (
         "title",
@@ -46,7 +40,6 @@ const FIELDS: [(&str, &str, &str, &str); 6] = [
     ),
 ];
 
-/// The presets and the reference repos over their state.
 pub struct PresetsSection<'a> {
     pub state: &'a mut ReposState,
 }
@@ -59,7 +52,6 @@ impl PresetsSection<'_> {
         }
     }
 
-    /// Team presets.
     pub fn presets(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);
@@ -155,7 +147,6 @@ impl PresetsSection<'_> {
         }
     }
 
-    /// The editor: its fields in a grid, the repos one a line, Save and Cancel.
     fn editor(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(mut editor) = self.state.preset.clone() else {
             return;
@@ -232,7 +223,6 @@ impl PresetsSection<'_> {
         }
     }
 
-    /// Reference repos: the folders as typed, one a line, kept when you leave the box.
     pub fn folders(&mut self, ui: &mut Ui, saved: &str, asks: &mut Vec<ToolAsk>) {
         let mut text = self
             .state
@@ -269,7 +259,6 @@ impl PresetsSection<'_> {
         toolparts::said(ui, self.state.presses.said("refs").filter(|said| !said.ok));
     }
 
-    /// Each reference repo with its line, and Fetch now.
     pub fn refs(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);

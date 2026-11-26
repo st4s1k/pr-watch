@@ -1,8 +1,3 @@
-// One PR of someone else in the PR reviews pane, painted by hand as a My PRs row is: a first line with the mark of whose
-// move it is, the title and the checks mark; under it, muted, the repo, the PR's number as a link, who wrote it, how long
-// it has waited and the state's words in the colour of its tone. The words are cut with "…" at the row's right edge and
-// show whole on hover. A row whose card can open has a caret before its mark, and a click on the row opens the card under it.
-// The Quiet row of a PR held by hand has Back to Your turn, a blue word at the right of its first line, a press of its own.
 use crate::reviews::{CardPress, Checks, ReviewRow};
 use crate::rowactions::RowAction;
 use eframe::egui::{
@@ -14,40 +9,27 @@ use prw_ui::theme;
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
 
-/// How many lines a row has.
 const LINES: usize = 2;
 
-/// What painting a row gave.
 pub struct Painted {
-    /// The row's click: a click on its link or on Back to Your turn is none.
     pub response: Response,
-    /// Back to Your turn was pressed.
     pub back: bool,
-    /// The row's Stages chip was pressed.
     pub stages: bool,
 }
 
-/// A row, with `now` to say how long it has waited.
 pub struct ReviewRowView<'a> {
     pub row: &'a ReviewRow,
     pub now: i64,
-    /// The caret before the mark while the card can open: `Some(open)`. None for a row with no card to open, or whose card
-    /// always shows.
     pub caret: Option<bool>,
-    /// A card stands under the row, so the row draws no line at its foot: the card does.
     pub joined: bool,
 }
 
 impl ReviewRowView<'_> {
-    /// How far the row's words start from its left edge: after the mark, and after the caret when it has one. A card under
-    /// the row starts its words there too.
     pub fn text_left(caret: bool) -> f32 {
         let lead = if caret { theme::CARET } else { theme::NO_GAP };
         theme::PAD + lead + theme::CARET + theme::SMALL_GAP
     }
 
-    /// Paints the row across the free width: its response (a click on a row that has a caret opens its card) and whether Back
-    /// to Your turn was pressed.
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -98,8 +80,6 @@ impl ReviewRowView<'_> {
         }
     }
 
-    /// Stages and, on a Quiet row, Back to Your turn at the right of the first line, in a child of its own so a press on them is
-    /// no click on the row: whether each was pressed, and how far the title may reach.
     fn tools(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, bool, f32) {
         let half = theme::ROW / 2.0;
         let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
@@ -125,7 +105,6 @@ impl ReviewRowView<'_> {
         (stages, back, child.min_rect().left() - theme::WIDE_GAP)
     }
 
-    /// The title, then the checks mark, cut before `right`.
     fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
@@ -155,7 +134,6 @@ impl ReviewRowView<'_> {
         }
     }
 
-    /// The muted line: "api · #212 ↗ · by Lena Kim · 1 h · Lena asked for a look". True when the state's words were cut.
     fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
@@ -187,7 +165,6 @@ impl ReviewRowView<'_> {
     }
 }
 
-/// A line of words laid left to right from `x` at height `cy`, each piece after the one before.
 struct Line<'a> {
     ui: &'a mut Ui,
     x: f32,
@@ -204,7 +181,6 @@ impl<'a> Line<'a> {
         Line { ui, x, cy, dot }
     }
 
-    /// One piece in `colour`, as it is.
     fn put(&mut self, words: impl Into<String>, font: FontId, colour: Color32) {
         let galley = self.ui.painter().layout_no_wrap(words.into(), font, colour);
         self.set(galley, colour);
@@ -221,7 +197,6 @@ impl<'a> Line<'a> {
         self.ui.painter().galley(at, galley, colour);
     }
 
-    /// A piece with a hover text of its own (the author's login), when there is one.
     fn hover(
         &mut self,
         words: impl Into<String>,
@@ -234,7 +209,6 @@ impl<'a> Line<'a> {
         if let Some(tip) = tip {
             let size = Vec2::new(self.x - from, theme::ROW);
             let rect = Rect::from_min_size(Pos2::new(from, self.cy - size.y / 2.0), size);
-            // its own id: the next widget of this Ui must not get the same one
             let id = self.ui.next_auto_id();
             self.ui.skip_ahead_auto_ids(1);
             self.ui
@@ -243,7 +217,6 @@ impl<'a> Line<'a> {
         }
     }
 
-    /// A link that opens `url`, a child of its own so a click on it is no click on the row.
     fn link(&mut self, words: String, url: &str, key: &str) {
         let t = theme::tokens(self.ui.ctx());
         let galley = self
@@ -264,7 +237,6 @@ impl<'a> Line<'a> {
         }
     }
 
-    /// The last piece, cut with "…" before `right`. True when it was cut.
     fn fit(&mut self, words: &str, font: FontId, colour: Color32, right: f32) -> bool {
         let room = (right - self.x).max(0.0);
         let galley = widgets::truncated(self.ui, words, font, colour, room);

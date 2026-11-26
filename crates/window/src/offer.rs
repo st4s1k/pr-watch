@@ -1,6 +1,3 @@
-// What a fold row's owner cell offers next to who acts, as `prw` gives it: a press (Push, Mark it ready on GitHub, Try
-// the merge again), Start a fix session on a call no session holds, or the words that say which session holds it. The
-// window draws the offer and sends its press back; it works out none of them.
 use crate::inplace::InPlace;
 use crate::myprs::{Card, FoldOwner};
 use crate::pending::Pending;
@@ -13,18 +10,15 @@ const START: &str = "Start a fix session";
 const START_TIP: &str = "PR Watch starts a fix session for this PR now";
 
 pub enum OwnerOffer {
-    /// Blue words that send `action` when pressed.
     Press {
         words: String,
         tip: String,
         action: CardAction,
     },
-    /// Plain words: no press is offered.
     Said(String),
 }
 
 impl OwnerOffer {
-    /// The offer of `owner`'s cell on a row of `card`, none when `prw` gives none.
     pub fn of(card: &Card, owner: &FoldOwner) -> Option<Self> {
         if let Some(press) = owner.again.as_ref().filter(|press| !press.word.is_empty()) {
             return Some(Self::Press {
@@ -68,7 +62,6 @@ impl OwnerOffer {
         }
     }
 
-    /// Draws the offer; a press gives its action when it is clicked.
     pub fn draw(&self, ui: &mut Ui, pending: &Pending) -> Option<CardAction> {
         match self {
             Self::Press { words, tip, action } => {

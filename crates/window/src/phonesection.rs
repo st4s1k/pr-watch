@@ -1,15 +1,11 @@
-// Settings › Phone, drawn: the switch (On or Off), and while the phone listens its address with Copy and the QR code of it, then
-// the lines `prw` says (what it listens on, or why it waits) and in red why a press did not switch it.
 use crate::icon::AppIcon;
 use crate::phone::{PhoneAnswer, PhoneState};
 use eframe::egui::{self, ColorImage, Context, Id, RichText, TextureHandle, TextureOptions, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// How wide the QR code is drawn, in points; it is rendered at twice that.
 const QR_SIDE: f32 = 160.0;
 
-/// The phone's state, drawn. A press of the switch comes back as `Some(on)`.
 pub struct PhoneSection<'a> {
     pub state: &'a PhoneState,
 }
@@ -55,7 +51,6 @@ impl PhoneSection<'_> {
         pressed
     }
 
-    /// The address as a line of code, Copy beside it, and its QR code under it.
     fn address(ui: &mut Ui, phone: &PhoneAnswer) {
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -76,7 +71,6 @@ impl PhoneSection<'_> {
         }
     }
 
-    /// The QR code as a texture, made once for each address.
     fn qr(ctx: &Context, phone: &PhoneAnswer) -> Option<TextureHandle> {
         if phone.qr.is_empty() {
             return None;

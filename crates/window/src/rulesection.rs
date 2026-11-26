@@ -1,8 +1,3 @@
-// Settings › Repos & rules, drawn (the rules and what they give): the rules by kind, each one a sentence ("In api, PRs by dora get
-// Full review · approval auto") with a list for each word you may change, what the check finds on it, Up, Down and Remove, and
-// under them the built-in lines; Add rule, which keeps a new one once it says where and what it changes; and the effective
-// settings, a table of what every repo and author gets with the rule that decided each cell on hover. A change is a press kept
-// at once; a refusal says its rule under the row.
 use crate::repostool::{Blank, Cell, Choice, Grid, ReposState, RuleDraft, RuleRow};
 use crate::rulelists::RuleLists;
 use crate::toolparts;
@@ -15,12 +10,10 @@ use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::{json, Value};
 
-/// The rules and the grid over their state.
 pub struct RulesSection<'a> {
     pub state: &'a mut ReposState,
 }
 
-/// Where a row's pick came from, to say which word it changes.
 enum Word {
     Repo(String),
     Who(String),
@@ -96,7 +89,6 @@ impl RulesSection<'_> {
         }
     }
 
-    /// A built-in line: what a repo's Auto review switch or the Automation settings give, from where it comes.
     fn fixed(ui: &mut Ui, sentence: String, source: &str) {
         ui.horizontal_wrapped(|ui| {
             toolparts::muted(ui, sentence);
@@ -166,7 +158,6 @@ impl RulesSection<'_> {
         );
     }
 
-    /// What the check found on a rule: a win is a muted note, anything else a warning.
     fn found(ui: &mut Ui, row: &RuleRow) {
         let t = theme::tokens(ui.ctx());
         for found in &row.found {
@@ -182,7 +173,6 @@ impl RulesSection<'_> {
         }
     }
 
-    /// The press that sets `word` on `row`, with everything else of the row as it is.
     fn change(row: &RuleRow, word: Word) -> Value {
         let mut draft = RuleDraft {
             repo: row.repo.clone(),
@@ -338,8 +328,6 @@ impl RulesSection<'_> {
         );
     }
 
-    /// The effective settings: repos down, authors across, each cell the words and tone `prw` gave and the rule that decided it
-    /// on hover.
     pub fn grid(&self, ui: &mut Ui) {
         let Some(view) = self.state.feed.answer.as_ref() else {
             self.unread(ui);
@@ -414,7 +402,6 @@ impl RulesSection<'_> {
         });
     }
 
-    /// Words in the colour of a tone: green for a full review, blue for comments only, dim for the rest.
     fn tone_label(ui: &mut Ui, tone: &str, words: &str) -> egui::Response {
         let t = theme::tokens(ui.ctx());
         let colour = match tone {

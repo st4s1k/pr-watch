@@ -1,4 +1,3 @@
-// Every pane the window has.
 use crate::mainview::MainView;
 use crate::standalone::Standalone;
 use crate::tool::Tool;
@@ -117,8 +116,6 @@ impl Pane {
         }
     }
 
-    /// Whether the View menu lists the pane: Welcome has its place in Help, the Draft opens from the chat that drafts it, and My
-    /// tickets exists only while Jira is signed in (`jira`).
     pub fn in_view_menu(self, jira: bool) -> bool {
         match self {
             Pane::Welcome | Pane::Draft => false,

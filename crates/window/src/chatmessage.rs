@@ -1,10 +1,3 @@
-// One message of a chat's thread, by who wrote it and its kind. You and the session: a bubble (yours at the right, the session's
-// at the left, no mark and no name: the chat's head says who), the words as Jira shows them and the time at its bottom right.
-// The session's say and ask have "Read in <sources>" as the bubble's last line and, pointed at, Copy and Quote; a right click opens
-// the same in a menu. An ask has the amber edge and, while it is the last message, "Waits for you" before the time. A changed
-// line: old struck, new green, Undo where the session gave a token. The app's own lines (status) are centred, some with a button
-// (Start the session and send). Any other kind is the use's: a bubble with its label, title and the buttons `prw` says it still
-// shows. `prw` worked out which messages sit close together and which cards still wait.
 use crate::chat::{Attached, Form, Message, Source};
 use crate::chattext::ChatView;
 use eframe::egui::{
@@ -15,27 +8,19 @@ use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 
-/// How wide a bubble may be, of the thread's width.
 const BUBBLE_SHARE: f32 = 0.88;
 
-/// What a press on a message asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MessageGo {
-    /// Undo on the change of message `n`.
     Undo(i64),
-    /// The words of a message quoted into the box.
     Quote(String),
-    /// A button of a card, by its label.
     Card(String),
-    /// Send again, or Start the session and send.
     Again,
 }
 
-/// One message drawn. `last` is the thread's last message, `cards_off` says the chat acts on its cards elsewhere.
 pub struct MessageView<'a> {
     pub message: &'a Message,
     pub last: bool,
-    /// The message follows the same sender's closely, and no "New" divider stands between them.
     pub run: bool,
 }
 
@@ -56,7 +41,6 @@ impl MessageView<'_> {
         }
     }
 
-    /// A line of the app, centred; its button starts the session again.
     fn status(&self, ui: &mut Ui) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -76,7 +60,6 @@ impl MessageView<'_> {
         go
     }
 
-    /// A change the session made: a dot, its words, the old struck and the new green, then Undo and the time.
     fn changed(&self, ui: &mut Ui) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let (message, fields) = (self.message, &self.message.fields);
@@ -100,7 +83,6 @@ impl MessageView<'_> {
         go
     }
 
-    /// The bubble's fill and edge: yours blue, the session's raised, an ask edged in amber.
     fn paint(&self, t: &Palette) -> (Color32, Stroke) {
         let edge = |colour: Color32| Stroke::new(theme::KIT_STROKE, colour);
         match self.message.form() {
@@ -111,7 +93,6 @@ impl MessageView<'_> {
         }
     }
 
-    /// The words of the session or you, or a card of the chat's use.
     fn bubble(&self, ui: &mut Ui) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let message = self.message;
@@ -203,7 +184,6 @@ impl MessageView<'_> {
         self.foot(ui, go);
     }
 
-    /// "Read in RetentionJob:88 and ABC-4816": a source with a link opens it.
     fn sources(ui: &mut Ui, sources: &[Source]) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
@@ -234,7 +214,6 @@ impl MessageView<'_> {
         }
     }
 
-    /// The bubble's last line: Copy and Quote while the session's words are pointed at, "Waits for you" and the time at the right.
     fn foot(&self, ui: &mut Ui, go: &mut Option<MessageGo>) {
         let t = theme::tokens(ui.ctx());
         let message = self.message;
@@ -265,7 +244,6 @@ impl MessageView<'_> {
     }
 }
 
-/// The "New" divider before the first message that came since you looked.
 pub struct NewDivider;
 
 impl NewDivider {

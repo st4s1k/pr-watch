@@ -1,7 +1,3 @@
-// The chat dock in the new window (the page's chat part, one chat at a time): the thread as `prw` words it, the box and Send,
-// Undo, Stop, End chat session and "Send again". These tests are of what the window does with what `prw` gave: it opens the
-// chat, draws the thread and its working line, sends once what you wrote (with the texts you attached) and keeps the box when
-// `prw` refuses. Drawn headless by egui_kittest.
 mod common;
 
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
@@ -15,7 +11,6 @@ use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
-/// The window with the New ticket chat opened in the Chat pane, over the thread world.
 fn chat_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
@@ -25,7 +20,6 @@ fn chat_window(name: &str, prw: Watching) -> Harness<'static, App> {
     harness
 }
 
-/// The calls posted to `prw` at `path`, in order.
 fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
     seen.lock()
         .unwrap()
@@ -40,7 +34,6 @@ fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.query_all_by_label(label).next().is_some()
 }
 
-/// The thread world with its `chat` and `messages` changed by `change`.
 fn thread(change: impl FnOnce(&mut Value)) -> Told {
     let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
     change(&mut body);
@@ -73,7 +66,6 @@ fn disabled(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.get_by_label(label).accesskit_node().is_disabled()
 }
 
-/// Words typed into the box, then the press that sends them.
 fn say(harness: &mut Harness<'static, App>, words: &str) {
     harness.get_by_label("Message").click();
     harness.run_steps(2);
@@ -416,7 +408,6 @@ fn a_text_added_by_hand_goes_with_the_message_as_its_own_text() {
         .get_by_label("The text")
         .type_text("line one\nline two");
     harness.run_steps(3);
-    // the plus and the panel's own button are both Attach: the panel stands above the box, so its button comes first
     harness.query_all_by_label("Attach").next().unwrap().click();
     harness.run_steps(3);
     harness.get_by_label("Text: untitled");

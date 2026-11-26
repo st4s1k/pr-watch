@@ -1,7 +1,3 @@
-// The Welcome tab in the new window: it opens at start while `prw` says something is missing, is removed when nothing is
-// (even from a kept layout), closes by itself once the rows are gone, opens again from Help › Welcome, and each row's
-// button leads to its place. Drawn headless by egui_kittest with a `prw` that answers the reads it is given in turn;
-// nothing opens a window.
 use eframe::egui::{self, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
@@ -42,8 +38,6 @@ fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// A `prw` that answers each Welcome read with the next answer it was given, the last one again when they run out, and
-/// counts the reads. My PRs answers an empty band at once; everything else never answers.
 struct Lacking {
     answers: Mutex<VecDeque<Answer>>,
     last: Mutex<Answer>,

@@ -94,7 +94,13 @@ impl SessionRoutes {
                     ClientError::NotRunning(_) => {
                         Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
                     }
-                    _ => Self::failed(StatusCode::CONFLICT, &why.to_string()),
+                    ClientError::Session { .. }
+                    | ClientError::BadAnswer { .. }
+                    | ClientError::NotAHost(_)
+                    | ClientError::Older(_)
+                    | ClientError::NoAnswer(_) => {
+                        Self::failed(StatusCode::CONFLICT, &why.to_string())
+                    }
                 }
             }
             None => {

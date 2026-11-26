@@ -48,7 +48,20 @@ impl Kind {
     pub fn asked_since(self) -> u32 {
         match self {
             Kind::Resize => SIZE_ASKED,
-            _ => 1,
+            Kind::Hello
+            | Kind::Attach
+            | Kind::Keys
+            | Kind::Detach
+            | Kind::Send
+            | Kind::Screen
+            | Kind::Info
+            | Kind::End
+            | Kind::Press
+            | Kind::Replay
+            | Kind::Output
+            | Kind::Reply
+            | Kind::Exit
+            | Kind::Unknown => 1,
         }
     }
 }

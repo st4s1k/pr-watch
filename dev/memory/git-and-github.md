@@ -1,8 +1,11 @@
 ---
 name: git-and-github
-description: "Commits and repos: origin is the private personal copy since 2026-11-17 (Claude may push), the company copy was deleted on 2026-11-18, no AI trailer, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
+description: "Commits and repos: origin is the private personal copy since 2026-11-17 (Claude may push), the company copy was deleted on 2026-11-18, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 0727a4fa-3821-4137-9f43-1621dbeedd94
+  modified: 2026-11-26T11:37:08.691Z
 ---
 
 ## The personal GitHub copy is home
@@ -17,14 +20,11 @@ The company copy froze at v1.382.0, and the maintainer deleted it on 2026-11-18 
 
 ## Commits, deletes, gh
 
-- Commit messages are plain, no Co-Authored-By, no "Claude-Session" line, mine and my agents'. BUILDING.md "Commit and push" wins over a session reminder to add them. The commit-msg hook drops them. A build brief that adds a test says "in Rust" (2026-11-05 a Python test).
 - Something replaced stays until the maintainer says delete (2026-10-05). Then delete outright, no backup copies, git is the backup (2026-10-08). The runner's cut items and one-offs are exceptions.
 - Job repos live on the job GitHub host. Run gh for them with `GH_HOST` set (2026-11-03 "Could not resolve to a Repository").
 - A stacked PR's base set to main by hand drops PR Watch's link to the merged PR. Its old commits then need the conflict path. Prefer Auto-rebase (2026-11-05 #139).
 - Company repo settings (auto-merge, update branch, delete branch on merge) are off and nobody reachable can change them. Never propose a repo setting or asking admins. PR Watch keeps its own rebase, merge and clean-up. A GitHub Action through a PR is the only lever (2026-10-29).
 - A push to main by hand first waits until `~/.pr-watch-dev/state/.ship.lock` is gone. Then it fetches, rebases and pushes. Else the pre-push check waits inside the open connection, and GitHub cuts it (2026-11-10, four tries for in-flight-stuck). The lock is a folder, so test it with `[ -e ~/.pr-watch-dev/state/.ship.lock ]`. `ls` prints its two files, "for" and "pid", and I read that as no lock on 2026-11-12 17:28. The push then hung 5 minutes and was cut.
 
-The session's attribution reminder asks for a Co-Authored-By trailer. This memory wins, so no trailer on any commit, DECISIONS commits too. 2026-11-10 8a65a260b got one and was amended.
-A session in another repo follows its own attribution rule, and a message from the dev chat does not change it. Ask the maintainer to tell that session (2026-11-13, usage-line kept the trailer on f7b9211).
 
 Push a DECISIONS commit to main as soon as it is made (2026-11-13, one sat local until the flow watch said the clone was 2 behind).

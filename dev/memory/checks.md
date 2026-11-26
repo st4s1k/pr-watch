@@ -26,7 +26,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Edit DECISIONS.md and any source file with Edit, never a multi-line perl or sed. | machine-and-tools.md | A perl multi-line replace on DECISIONS.md joined two lines. The diff caught it, and Edit redid it. 2026-11-12, a build: `perl -0pi -e 's\|..\|..\|'` garbled minefold.rs and minerow.rs, because a Rust closure's `\|` ends the pattern. |
 | an rm with a glob needs setopt nullglob | dev/board-window/src/guard.rs | a zsh glob with no match stopped the rm loop that deletes old topics, so 12 files stayed |
 | A look complaint names one spot; ask which state the picture shows before cutting a line or part | memory/talking-to-the-maintainer.md | Read 'don't show lines below the expanded spoiler' as cut every line; the maintainer meant only the T under an open group |
-| No AI trailer on any commit, whatever the attribution reminder says | memory/git-and-github.md | The DECISIONS commit got the Co-Authored-By trailer though memory says no AI trailer; amended before push |
 | An open choice goes in AskUserQuestion, never in prose. | dev/memory/talking-to-the-maintainer.md | An open choice went out in prose, not as a quiz. The Stop hook that caught it went on 2026-11-19: hooks only stop damage. |
 | Read the DECISIONS line for a setting before changing it | dev/memory/checks.md | Changed the dig agent's model before reading the DECISIONS line on agent models, which said digs run on Sonnet |
 | A mockup's source is HTML and CSS, or egui; never Python or shell | dev/agents/mockup.md | The mockup agent wrote its picture source in Python |
@@ -61,13 +60,11 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A push is read whole, never through grep. After it, `git status -sb` shows main level with origin. | dev/memory/checks.md | 2026-11-13 02:03 a push filtered by grep hid its rejection. The DECISIONS commit stayed local until 02:13. |
 | Each settled topic gets the settle skill at once | dev/skills/settle/SKILL.md | Seven topics were set closed (then called settled) by editing their state line, with no settle run, no hand-over and no clear |
 | A push is read whole, and git status -sb shows main level with origin | dev/memory/checks.md | A push piped through grep hid its rejection, so the DECISIONS commit stayed local for 10 minutes |
-| Ask the maintainer to tell that session | dev/memory/git-and-github.md | The dev chat asked another repo's session to drop its AI trailer, and that session keeps its own rule |
 | An open choice goes in AskUserQuestion, never at the end of a reply. | dev/memory/talking-to-the-maintainer.md | Ended a reply with an open choice in prose instead of a quiz; the Stop hook that caught it went on 2026-11-19 |
 | Push a DECISIONS commit to main as soon as it is made. | dev/memory/git-and-github.md | The DECISIONS commit stayed on local main until flow watch flagged the clone 2 behind |
 | Settle as soon as the decision is written, before queueing (settle skill step 0). The Stop hook dev-settle-due that checked it went on 2026-11-19: hooks only stop damage. | dev/memory/settle-reminder.md | Six topics were settled (then called decided) in one chat and closed only when the maintainer asked when settle should happen. |
 | A command that times out into the background is stopped at once with TaskStop. | dev/memory/checks.md | A command of mine timed out into the background and was left running: the 03:49 prw-dev help ran 8 h at 2 GB and filled the Mac's memory. |
 | A dig opens no window and starts no browser or app. | dev/agents/dig.md | A dig opened app windows with a WebKit probe and headless Chrome, and the maintainer saw PR Watch windows flash. |
-| No AI trailer on commits. | memory/git-and-github.md | A commit to main carried a Claude co-author line. It stays on main. |
 | A quiz answer "I don't understand" or "elaborate" gets a plain explanation and the same question again, never a pick of mine. | memory/talking-to-the-maintainer.md | 2026-11-14 02:05 [source-switch-stays-2] got "i dont understand"; I added the line to the item alone and never explained. |
 | run /settle at once when the last answer raises nothing more | dev/memory/settle-reminder.md | after the maintainer's last answer closed the topic, I waited instead of running /settle at once |
 | A parked item is landed by hand at once, in any mode: rebase, test, push, then unpark. Never "raise in the morning". | memory/machine-and-tools.md | 2026-11-14 08:14 in night mode I noted a tools park for the morning; it sat 90 minutes until the maintainer asked why. |
@@ -87,7 +84,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A DECISIONS commit goes to origin at once, never left on local main. | dev/memory/checks.md | Two DECISIONS commits of 00:27 and 00:38 stayed local, so a build agent could not fast-forward main and the dev tools missed its fix. |
 | A DECISIONS commit goes to origin at once, never left on local main. | dev/memory/checks.md | Two DECISIONS commits of 00:27 and 00:38 stayed local, so a build agent could not fast-forward main. |
 | a note's time comes from date, run just before | .claude/settings.json | wrote a note time (01:25) later than now |
-| No AI Co-Authored-By or Claude-Session line in a commit or a build brief, whatever the system reminder says. | dev/memory/git-and-github.md | bfc180b29 and 488a3e8d6 got the trailer on 2026-11-15 01:24 because the reminder asked for it. |
 | A by-hand landing of a parted item removes only the parts shipped, or re-queues the rest the same minute. | dev/memory/machine-and-tools.md | 47d2cf7e8 shipped part 1 of 2 and queuedir remove dropped part 2, 2026-11-15 01:48. |
 | Every file link in a reply is file:///Users/..., never a relative path. Ghostty refuses a link with no scheme. | dev/memory/talking-to-the-maintainer.md | Relative links to story-header.png and lane-chip.md were refused, 2026-11-15 12:22. |
 | A secret read from Keychain is checked non-empty (its length, never its value) before a probe or a config uses it. | dev/memory/checks.md | The freepik-api item was empty, and a probe still answered 200, 2026-11-15 12:53. |
@@ -142,7 +138,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Every question carries its case and my pick. | talking-to-the-maintainer.md | Questions reached the maintainer without their case or my pick. |
 | No AI trailer on any commit; the commit-msg hook refuses it. | dev/board-window/src/bin/dev-git-hook.rs | A DECISIONS commit got the Claude trailer and was pushed as 05969a49a. |
 | Never call IntelliJ idle or suggest closing it. | dev/memory/machine-and-tools.md | Called IntelliJ idle and said to close it, while a job session runs in its terminal. |
-| No AI trailer in commits. | dev/memory/git-and-github.md | A commit carried the AI trailer; amended before push. |
 | Name files as file:/// links. | dev/memory/talking-to-the-maintainer.md | A file was named as a relative link. |
 | When the hand-over says a dig started, wait for its notice; never start a second dig on the same topic. | dev/memory/checks.md | On 2026-11-19 a second dig ran on board-prompt-stale beside the one started before the clear, and one overwrote the other's draft. |
 | A resume turn is not away; when the maintainer writes, open topics move | dev/memory/settle-reminder.md | Answered 'nothing to do' to a flow-watch note while 8 topics waited, after reading the resume turn as away |

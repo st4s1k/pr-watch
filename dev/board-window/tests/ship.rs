@@ -7,7 +7,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::cargo::Cargo;
+use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
@@ -139,36 +139,104 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
 }
 
 #[test]
-fn a_devboard_source_commit_runs_only_the_layout_guard_and_a_devboard_test_file_runs_nothing() {
-    let mut src = changed(&[("dev/board-window/src/ship/cargo.rs", "fn main() {}\n")]);
+fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
+    let src = "dev/board-window/src/ship/cargo.rs";
     assert_eq!(
-        Shipping::ship(&mut src, &lane("tools"), SHA, TITLE),
-        Shipped::Shipped
+        cargo_steps(&[src]),
+        ["cargo guard dev/board-window abc1234def"]
     );
     assert_eq!(
-        src.steps_of("cargo"),
-        ["cargo guard abc1234def"],
-        "the app's guard counts the devboard's src files: only it runs"
-    );
-    let mut both = changed(&[
-        ("dev/board-window/src/ship/cargo.rs", "fn main() {}\n"),
-        (RUST_FILE, "fn main() {}\n"),
-    ]);
-    assert_eq!(
-        Shipping::ship(&mut both, &lane("tools"), SHA, TITLE),
-        Shipped::Shipped
-    );
-    assert_eq!(
-        both.steps_of("cargo"),
-        ["cargo abc1234def"],
+        cargo_steps(&[src, RUST_FILE]),
+        ["cargo dev/board-window abc1234def"],
         "an app Rust file in the commit runs the whole check"
     );
-    let mut tests = changed(&[("dev/board-window/tests/ship.rs", "fn main() {}\n")]);
     assert_eq!(
-        Shipping::ship(&mut tests, &lane("tools"), SHA, TITLE),
+        cargo_steps(&["dev/board-window/tests/ship.rs"]),
+        ["cargo dev/board-window abc1234def"]
+    );
+}
+
+#[test]
+fn the_ticket_boards_crate_runs_only_its_own_fmt_and_clippy() {
+    assert_eq!(
+        cargo_steps(&["dev/ticketboard/crates/ticketboard/src/y.rs"]),
+        ["cargo dev/ticketboard/crates/ticketboard abc1234def"]
+    );
+}
+
+#[test]
+fn an_app_or_doc_commit_runs_none_of_the_devboards_steps() {
+    assert_eq!(cargo_steps(&[RUST_FILE]), ["cargo abc1234def"]);
+    assert!(cargo_steps(&["docs/x.md"]).is_empty());
+}
+
+#[test]
+fn a_devboard_fmt_failures_fix_session_is_told_to_check_that_crate() {
+    let mut w = changed(&[("dev/board-window/src/x.rs", "fn main() {}\n")]);
+    w.cargos = vec![vec!["fmt".to_string()]];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("tools"), SHA, TITLE),
         Shipped::Shipped
     );
-    assert!(tests.steps_of("cargo").is_empty());
+    let prompt = &w.prompts[0];
+    for step in [
+        "cargo fmt --manifest-path dev/board-window/Cargo.toml --check",
+        "cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings",
+    ] {
+        assert!(prompt.contains(step), "{prompt}");
+    }
+    assert!(!prompt.contains("at the root run"), "{prompt}");
+}
+
+fn cargo_steps(files: &[&str]) -> Vec<String> {
+    let files: Vec<(&str, &str)> = files.iter().map(|path| (*path, "fn main() {}\n")).collect();
+    let mut w = changed(&files);
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("tools"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    w.steps_of("cargo")
+        .iter()
+        .map(|step| step.to_string())
+        .collect()
+}
+
+#[test]
+fn a_failing_devboard_fmt_stops_before_clippy() {
+    let dir = temp("devfmt");
+    let (cargo, log, calls) = (
+        dir.join("cargo"),
+        dir.join("sessions/cargo-abc1234.log"),
+        dir.join("calls.txt"),
+    );
+    program(
+        &cargo,
+        "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\nif [ \"$1\" = fmt ]; then exit 1; fi\necho ok\n",
+    );
+    std::env::set_var("CALLS", &calls);
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            guard: true,
+            crates: vec!["dev/board-window"],
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |_| {},
+    );
+    assert_eq!(bad, ["fmt"]);
+    assert_eq!(
+        fs::read_to_string(&calls)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        ["fmt --manifest-path dev/board-window/Cargo.toml --check"]
+    );
 }
 
 #[test]
@@ -187,7 +255,11 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
         log: &log,
         program: &cargo,
     }
-    .guard(
+    .run(
+        &Checks {
+            guard: true,
+            ..Default::default()
+        },
         &mut |run| {
             locked += 1;
             run()
@@ -823,7 +895,11 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         log: &log,
         program: &cargo,
     }
-    .all(
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
         &mut |run| {
             locked += 1; // every build is inside the cargo slot: nothing has run yet
             assert!(!calls.exists(), "cargo ran before the slot was held");
@@ -882,7 +958,14 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             log: &log,
             program: &dir.join("no-cargo")
         }
-        .all(&mut |run| run(), &mut |_| {}),
+        .run(
+            &Checks {
+                app: true,
+                ..Default::default()
+            },
+            &mut |run| run(),
+            &mut |_| {}
+        ),
         ["cargo missing"]
     );
 }
@@ -917,9 +1000,14 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         log: &log,
         program: &cargo,
     }
-    .all(&mut |run| run(), &mut |tests| {
-        flakes.extend_from_slice(tests)
-    });
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
     assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
     let words = [
         "fmt --check",
@@ -944,9 +1032,14 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         log: &log,
         program: &cargo,
     }
-    .all(&mut |run| run(), &mut |tests| {
-        flakes.extend_from_slice(tests)
-    });
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
     assert_eq!(
         (bad, flakes),
         (vec!["test".to_string()], Vec::<String>::new())

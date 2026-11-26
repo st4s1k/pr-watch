@@ -3,6 +3,7 @@
 // goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs, shipmark.rs and ship.rs.
 #![allow(dead_code)] // each test file uses some of these
 
+use prw_dev::ship::cargo::Checks;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::parsed::Parsed;
@@ -308,8 +309,9 @@ impl World for Kit {
     fn changed_in(&mut self, _range: &str) -> Vec<String> {
         self.changed.clone()
     }
-    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
-        self.step(format!("cargo free {sha}"));
+    fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
+        let crates: String = checks.crates.iter().map(|c| format!(" {c}")).collect();
+        self.step(format!("cargo free{crates} {sha}"));
         (
             if self.cargos.is_empty() {
                 vec![]
@@ -468,12 +470,14 @@ impl ShipWorld for Kit {
             self.fix_trees.remove(0)
         }
     }
-    fn cargo(&mut self, sha: &str, _log: &str, guard_only: bool) -> Vec<String> {
-        self.step(if guard_only {
-            format!("cargo guard {sha}")
+    fn cargo(&mut self, sha: &str, _log: &str, checks: &Checks) -> Vec<String> {
+        let guard = if !checks.app && checks.guard {
+            " guard"
         } else {
-            format!("cargo {sha}")
-        });
+            ""
+        };
+        let crates: String = checks.crates.iter().map(|c| format!(" {c}")).collect();
+        self.step(format!("cargo{guard}{crates} {sha}"));
         if self.cargos.is_empty() {
             vec![]
         } else {

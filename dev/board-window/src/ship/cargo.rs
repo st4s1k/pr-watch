@@ -1,14 +1,8 @@
-// The cargo check before a push, after the parse check (it was runner/ts/cargo.ts and `runCargo` in cargoworld.mjs): a commit
-// that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt,
-// clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that
-// changes only dev/board-window/src/ runs just the app's layout guard and the shared UI rule test, which count those files; one that changes nothing there
-// runs nothing. Each step is appended to the log; the first that fails stops the rest. Cargo by its path, never through PATH.
-// Nextest's output read (the failed tests, each one's first error line, the filter that runs one alone) is here for the tests
-// job too (testsjob/).
 use super::process::Process;
 use super::{short, ShipWorld};
 use crate::program::Program;
 use regex::Regex;
+use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,6 +14,7 @@ use std::time::Instant;
 pub const CARGO_MISSING: &str = "cargo missing";
 /// What nextest prints when a signal stops the run: the tests then running did not fail, the rest never ran
 const STOPPED: &str = "Cancelling due to signal";
+const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const JOBS: &str = "4"; // the rerun's tests at once
 const FREE: [(&str, &[&str]); 2] = [
     ("fmt", &["fmt", "--check"]),
@@ -77,7 +72,69 @@ static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| {
 pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
 /// What runs the steps: it holds a cargo slot around them
 pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
-type Steps<'a> = &'a [(&'a str, &'a [&'a str])];
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Checks {
+    pub app: bool,
+    pub guard: bool,
+    pub crates: Vec<&'static str>,
+}
+
+impl Checks {
+    pub fn of(files: &[String]) -> Checks {
+        Checks {
+            app: files.iter().any(|path| Cargo::is_rust(path)),
+            guard: files.iter().any(|path| Cargo::is_devboard_source(path)),
+            crates: CRATES
+                .into_iter()
+                .filter(|dir| files.iter().any(|path| Checks::touches(dir, path)))
+                .collect(),
+        }
+    }
+
+    fn touches(dir: &str, path: &str) -> bool {
+        path.strip_prefix(dir)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|rest| {
+                rest.ends_with(".rs") || rest == "Cargo.toml" || rest == "Cargo.lock"
+            })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        !self.app && !self.guard && self.crates.is_empty()
+    }
+
+    pub fn frees(&self) -> bool {
+        self.app || !self.crates.is_empty()
+    }
+}
+
+fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
+    let owned = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    let mut all = vec![];
+    if checks.app {
+        all.extend(FREE.map(|(name, args)| (name, owned(args))));
+    }
+    for dir in &checks.crates {
+        let manifest = format!("{dir}/Cargo.toml");
+        all.extend(FREE.map(|(name, args)| {
+            let mut words = owned(args);
+            words.splice(1..1, ["--manifest-path".to_string(), manifest.clone()]);
+            (name, words)
+        }));
+    }
+    if tests {
+        let locked: &[(&str, &[&str])] = if checks.app {
+            &LOCKED
+        } else if checks.guard {
+            &GUARD
+        } else {
+            &[]
+        };
+        all.extend(locked.iter().map(|(name, args)| (*name, owned(args))));
+    }
+    all
+}
 
 /// Cargo's runs in one Rust workspace: its folder, the log they say into and the cargo program
 pub struct Cargo<'a> {
@@ -92,7 +149,6 @@ impl Cargo<'_> {
         RUST.is_match(path)
     }
 
-    /// Whether that path is a devboard source file, which the app's shape guard counts
     pub fn is_devboard_source(path: &str) -> bool {
         path.starts_with("dev/board-window/src/")
     }
@@ -184,13 +240,10 @@ impl Cargo<'_> {
             .collect()
     }
 
-    /// The steps of cargo that fail on `sha` and their log; none when they pass or no Rust file changed (a commit of devboard
-    /// source only runs the guard alone); nothing when the fix folder could not be put at `sha` or cargo is not installed (no fix
-    /// session can mend that: the ship stops, the watchdog's doctor looks)
     pub fn check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, String)> {
         let files = w.changed(sha);
-        let guard_only = !files.iter().any(|path| Self::is_rust(path));
-        if guard_only && !files.iter().any(|path| Self::is_devboard_source(path)) {
+        let checks = Checks::of(&files);
+        if checks.is_empty() {
             return Some((vec![], String::new()));
         }
         let build = short(sha);
@@ -202,7 +255,7 @@ impl Cargo<'_> {
         }
         let log = w.log_of("cargo", sha);
         w.say(&format!("  {build} runs cargo")); // the board names the step Check is on
-        let bad = w.cargo(sha, &log, guard_only);
+        let bad = w.cargo(sha, &log, &checks);
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!("  cargo is not installed for {build}: stopping"));
             return None;
@@ -299,28 +352,26 @@ impl Cargo<'_> {
         part.contains(STOPPED)
     }
 
-    /// The failing steps of cargo in the workspace, one at most (the first), then the tests it named; [CARGO_MISSING] when
-    /// cargo is not installed. `around` runs fmt, clippy and the test steps (it holds a cargo slot). `on_flakes` gets
-    /// the tests that failed in the full run and passed alone
-    pub fn all(&self, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
-        self.run_steps(&FREE, &LOCKED, around, on_flakes)
+    pub fn run(
+        &self,
+        checks: &Checks,
+        around: &mut Around,
+        on_flakes: &mut dyn FnMut(&[String]),
+    ) -> Vec<String> {
+        self.run_steps(&steps(checks, true), around, on_flakes)
     }
 
-    /// Just fmt and clippy (no tests) in the workspace: the failing step, none when both pass; [CARGO_MISSING] when
-    /// cargo is not installed. The check of a commit replayed over main (push.rs)
-    pub fn free(&self) -> Vec<String> {
-        self.run_steps(&FREE, &[], &mut |run: &mut Run| run(), &mut |_| {})
-    }
-
-    /// The guard's tests alone in the workspace: what [Cargo::all] gives, for a commit of devboard source
-    pub fn guard(&self, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
-        self.run_steps(&[], &GUARD, around, on_flakes)
+    pub fn free(&self, checks: &Checks) -> Vec<String> {
+        self.run_steps(
+            &steps(checks, false),
+            &mut |run: &mut Run| run(),
+            &mut |_| {},
+        )
     }
 
     fn run_steps(
         &self,
-        free: Steps,
-        locked: Steps,
+        steps: &[(&str, Vec<String>)],
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
@@ -335,18 +386,10 @@ impl Cargo<'_> {
             );
             return vec![CARGO_MISSING.to_string()];
         }
-        around(&mut || {
-            let bad = self.first_failing(free, on_flakes);
-            if bad.is_empty() {
-                self.first_failing(locked, on_flakes)
-            } else {
-                bad
-            }
-        })
+        around(&mut || self.first_failing(steps, on_flakes))
     }
 
-    /// `cargo <args>` in the workspace, what it says into `into` (added, or written afresh): 0 when it passed, and why it did not start
-    fn run(&self, args: &[&str], into: &Path, afresh: bool) -> (i32, String) {
+    fn spawn<S: AsRef<OsStr>>(&self, args: &[S], into: &Path, afresh: bool) -> (i32, String) {
         let file = if afresh {
             fs::File::create(into)
         } else {
@@ -385,7 +428,7 @@ impl Cargo<'_> {
             ),
         );
         if self
-            .run(
+            .spawn(
                 &[
                     "nextest",
                     "run",
@@ -412,7 +455,7 @@ impl Cargo<'_> {
     }
 
     /// One step into the log, with its clock time and how long it took: the step and the tests nextest named when it failed
-    fn step(&self, name: &str, args: &[&str]) -> Vec<String> {
+    fn step(&self, name: &str, args: &[String]) -> Vec<String> {
         Self::add(
             self.log,
             &format!(
@@ -423,7 +466,7 @@ impl Cargo<'_> {
         );
         let before = fs::metadata(self.log).map_or(0, |m| m.len() as usize);
         let began = Instant::now();
-        let (status, why) = self.run(args, self.log, false);
+        let (status, why) = self.spawn(args, self.log, false);
         Self::add(
             self.log,
             &format!(
@@ -450,7 +493,11 @@ impl Cargo<'_> {
     /// The first of `steps` that fails. Failed tests rerun alone once; those that pass then are flakes, and the step passes when
     /// none fails twice. A run a signal stopped (tests never ran, none failed) runs again whole, no flakes named; stopped twice,
     /// the step fails alone (the log says why)
-    fn first_failing(&self, steps: Steps, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+    fn first_failing(
+        &self,
+        steps: &[(&str, Vec<String>)],
+        on_flakes: &mut dyn FnMut(&[String]),
+    ) -> Vec<String> {
         for (name, args) in steps {
             let mut bad = self.step(name, args);
             if bad.get(1).is_some_and(|t| t == STOPPED) {

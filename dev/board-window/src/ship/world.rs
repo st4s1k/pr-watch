@@ -8,7 +8,7 @@
 // testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The fix session is a
 // process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's (testsjob/bugs.rs),
 // queued in this process.
-use super::cargo::{Cargo, Run};
+use super::cargo::{Cargo, Checks, Run};
 use super::clash::Clash;
 use super::docs::Docs;
 use super::flight::Flight;
@@ -661,7 +661,7 @@ impl World for Real {
     }
 
     /// In the work folder `ship`, never the test folder
-    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
+    fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
         let log = DevHome::of(&self.q.tools)
             .join("sessions")
             .join(format!("cargo-{}.log", short(sha)));
@@ -679,7 +679,7 @@ impl World for Real {
             log: &log,
             program: &Program::cargo(),
         }
-        .free();
+        .free(checks);
         (bad, log.display().to_string())
     }
 
@@ -986,7 +986,7 @@ impl ShipWorld for Real {
 
     /// fmt, clippy and the tests run under a cargo slot. After them its test binaries and what they started are ended,
     /// what the killed ones left in the temp folder goes, and the build files this run did not use
-    fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String> {
+    fn cargo(&mut self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&Cargo::home())[0].clone();
         if let Err(why) = TargetSweep::stamp(&fix) {
@@ -1013,11 +1013,7 @@ impl ShipWorld for Real {
             program: &program,
         };
         let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
-        let bad = if guard_only {
-            cargo.guard(&mut around, &mut on_flakes)
-        } else {
-            cargo.all(&mut around, &mut on_flakes)
-        };
+        let bad = cargo.run(checks, &mut around, &mut on_flakes);
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }

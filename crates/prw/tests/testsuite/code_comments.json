@@ -42,7 +42,7 @@
     "comments": 488
   },
   "board-window/src/ship": {
-    "comments": 602
+    "comments": 575
   },
   "board-window/src/tests": {
     "comments": 41
@@ -60,7 +60,7 @@
     "comments": 353
   },
   "board-window/tests": {
-    "comments": 3099
+    "comments": 3098
   },
   "cards": {
     "comments": 1231
@@ -93,7 +93,7 @@
     "comments": 169
   },
   "jira": {
-    "comments": 187
+    "comments": 177
   },
   "libfile": {
     "comments": 66

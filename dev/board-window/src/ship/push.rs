@@ -4,7 +4,7 @@
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (flight.rs). The
 // runners' own ship (shipping.rs) pushes through here too.
-use super::cargo::{Cargo, CARGO_MISSING};
+use super::cargo::{Checks, CARGO_MISSING};
 use super::flight::Flight;
 use super::held::Held;
 use super::queueby::QueueBy;
@@ -20,6 +20,7 @@ pub struct Broke {
     pub sha: String,
     pub bad: Vec<String>,
     pub log: String,
+    pub checks: Checks,
 }
 
 /// What a push gave: the sha that landed, or why not. `Err(None)`: it could not (said in queue.log)
@@ -60,20 +61,18 @@ impl Push {
         }
     }
 
-    /// Whether the replay of `old` as `new` needs cargo's free steps: main's new commits or the replayed commit touch Rust
-    fn rust_moved(w: &mut dyn World, old: &str, new: &str) -> bool {
+    fn moved(w: &mut dyn World, old: &str, new: &str) -> Checks {
         let mut files = w.changed_in(&format!("{old}..{new}")); // what main added since `old` forked
         files.extend(w.changed_in(&format!("{MAIN}...{new}"))); // what the replayed commit changes
-        files.iter().any(|path| Cargo::is_rust(path))
+        Checks::of(&files)
     }
 
-    /// `new`, the replay of `old`, held to fmt and clippy when Rust moved (2026-11-11: two builds that passed alone broke main
-    /// together): the failure, none when it may go
     fn replay_checked(w: &mut dyn World, old: &str, new: &str) -> Result<(), Option<Broke>> {
-        if !Self::rust_moved(w, old, new) {
+        let checks = Self::moved(w, old, new);
+        if !checks.frees() {
             return Ok(());
         }
-        let (bad, log) = w.free_cargo(new);
+        let (bad, log) = w.free_cargo(new, &checks);
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!(
                 "  cargo is not installed for {}: stopping",
@@ -89,6 +88,7 @@ impl Push {
             sha: new.to_string(),
             bad,
             log,
+            checks,
         }))
     }
 

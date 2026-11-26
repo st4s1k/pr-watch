@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 #[cfg(any(target_os = "macos", test))]
 use crate::here::Here;
+use crate::notifier::Notifier;
 
 #[derive(Default)]
 struct Extra<'a> {
@@ -16,26 +17,35 @@ struct Extra<'a> {
     group: &'a str,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Notice {
     pub subtitle: String,
     pub message: String,
     pub url: String,
     pub group: String,
+    pub card: String,
 }
 
-impl Notice {
-    pub fn send(&self, title: &str) {
+pub struct HostNotifier;
+
+impl Notifier for HostNotifier {
+    fn send(&self, title: &str, notice: &Notice) {
         let extra = Extra {
-            subtitle: &self.subtitle,
-            url: &self.url,
-            group: &self.group,
+            subtitle: &notice.subtitle,
+            url: &notice.url,
+            group: &notice.group,
         };
-        send_with(title, &self.message, "", &extra);
+        send_with(title, &notice.message, &notice.card, &extra);
     }
 }
 
 pub fn send(title: &str, message: &str, card: &str) {
-    send_with(title, message, card, &Extra::default());
+    let notice = Notice {
+        message: message.to_string(),
+        card: card.to_string(),
+        ..Default::default()
+    };
+    HostNotifier.send(title, &notice);
 }
 
 fn line(title: &str, message: &str, card: &str, extra: &Extra) -> Value {

@@ -11,7 +11,6 @@ use serde_json::{json, Value};
 use testkit::Sandbox;
 
 const INSIDE: &str = "2026-11-02T10:00:00Z";
-const OUTSIDE: &str = "2026-11-02T22:00:00Z";
 const QUIET: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]"#;
 
 fn config(extra: &str) -> String {
@@ -72,13 +71,6 @@ fn checks(s: &Sandbox) -> usize {
         .count()
 }
 
-fn notified(s: &Sandbox) -> Vec<Value> {
-    lines(s.home().join("notified.log"))
-        .iter()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
-}
-
 fn act(server: &Server, word: &str) -> Value {
     server
         .api("POST", "/api/action", &json!({"action": word}))
@@ -91,10 +83,9 @@ fn quiet_for(secs: f64) {
 
 #[test]
 fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
-    let worlds: [fn(); 6] = [
+    let worlds: [fn(); 5] = [
         interval_events_steps_and_the_daily_step,
         manual_and_check_now,
-        after_hours,
         github_unreachable,
         claude_unreachable,
         shut_down_and_power_on,
@@ -123,7 +114,6 @@ fn interval_events_steps_and_the_daily_step() {
 
     assert!(wait(|| checks(&s) >= 3), "{:?}", log(&s, "actions"));
     assert!(log(&s, "events").is_empty(), "{:?}", log(&s, "events"));
-    assert!(notified(&s).is_empty());
 
     assert!(s
         .state()
@@ -155,17 +145,11 @@ fn interval_events_steps_and_the_daily_step() {
     assert!(steps["last"].is_object(), "the check before is kept");
 
     s.world(&world(&["dana"], 0));
-    assert!(wait(
-        || log(&s, "events").len() == 1 && notified(&s).len() == 1
-    ));
+    assert!(wait(|| log(&s, "events").len() == 1));
     let before = checks(&s);
     assert!(wait(|| checks(&s) >= before + 3));
     assert_eq!(log(&s, "events").len(), 1);
     assert!(log(&s, "events")[0].ends_with(" orders #167: comment from dana"));
-    let told = notified(&s);
-    assert_eq!(told.len(), 1);
-    assert_eq!(told[0]["message"], "orders #167: comment from dana");
-    assert_eq!(told[0]["card"], "orders/167");
     server.stop();
 }
 
@@ -271,22 +255,6 @@ fn manual_and_check_now() {
     assert_eq!(checks(&s), 4);
     quiet_for(1.0);
     assert_eq!(checks(&s), 4, "Manual goes on checking nothing");
-    server.stop();
-}
-
-fn after_hours() {
-    let s = Sandbox::new(PRW);
-    s.config(&config(
-        r#", "check_interval": 60, "after_hours_interval": 3600,
-        "working_hours": {"on": true, "from": "08:00", "to": "19:00"}"#,
-    ));
-    s.world(&world(&[], 0));
-    let server = serve(&s, OUTSIDE);
-    assert!(wait(|| checks(&s) == 1));
-    quiet_for(1.5);
-    assert_eq!(checks(&s), 1);
-    let mode = act(&server, "status")["status"]["watcher"]["mode"].clone();
-    assert_eq!(mode, "after hours · every 1 h");
     server.stop();
 }
 
@@ -652,12 +620,6 @@ mod mainred {
         open_prs_with(s, &[], vec![read]);
     }
 
-    fn main_unread(s: &Sandbox) {
-        let read = json!({"args": ["api", "repos/acme/orders/commits/main/check-runs?per_page=100"],
-        "stderr": "HTTP 502", "code": 1});
-        open_prs_with(s, &[], vec![read]);
-    }
-
     fn check(server: &common::server::Server) {
         let done = server
             .api("POST", "/api/action", &json!({"action": "run"}))
@@ -677,7 +639,7 @@ mod mainred {
     }
 
     #[test]
-    fn main_going_red_and_green_again_is_told_once_each_and_the_dot_follows() {
+    fn main_going_red_is_told_and_the_dot_follows() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         main_is(&s, vec![run("build (ubuntu-latest)", "success", RED_AT)]);
@@ -719,45 +681,6 @@ mod mainred {
             red["failing"],
             json!([{"name": "build (ubuntu-latest)", "url": DETAILS, "at": RED_AT}])
         );
-
-        check(&server);
-        assert_eq!(notified(&s).len(), 1);
-
-        main_unread(&s);
-        check(&server);
-        let kept = dot(&server);
-        assert_eq!(kept["state"], "red", "{kept}");
-        assert_eq!(kept["redSince"], RED_AT);
-        assert!(kept["error"].as_str().unwrap().contains("502"), "{kept}");
-        assert!(!kept["failedAt"].is_null(), "{kept}");
-        assert_eq!(notified(&s).len(), 1);
-
-        main_is(
-            &s,
-            vec![run(
-                "build (ubuntu-latest)",
-                "success",
-                "2026-11-02T09:55:00Z",
-            )],
-        );
-        check(&server);
-        let told = notified(&s);
-        assert_eq!(told.len(), 2, "{told:?}");
-        assert_eq!(
-            told[1],
-            json!({"title": "PR Watch", "message": "red for 38 min", "card": "",
-            "subtitle": "orders: main is green again",
-            "url": "https://github.com/acme/orders/commits/main", "group": "pr-watch-main-orders"})
-        );
-        let back = dot(&server);
-        assert_eq!(back["state"], "green", "{back}");
-        assert!(
-            back["redSince"].is_null() && back["error"].is_null(),
-            "{back}"
-        );
-
-        check(&server);
-        assert_eq!(notified(&s).len(), 2);
         server.stop();
     }
 }

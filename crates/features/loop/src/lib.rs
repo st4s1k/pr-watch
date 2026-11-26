@@ -8,6 +8,7 @@ mod reviewing;
 mod round;
 mod schedule;
 mod steps;
+mod teller;
 mod watcher;
 
 pub use chip::Facts;

@@ -1,0 +1,161 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use prw_core::clock::{self, FixedClock};
+use prw_core::clocks::Sleeping;
+use prw_core::notifier::MockNotifier;
+use prw_core::wire::{refused, Failure};
+use prw_pr::check::{JiraStep, Progress, Report};
+
+use super::*;
+
+const OUTSIDE: &str = "2026-11-02T22:00:00Z";
+
+struct NoCheck;
+
+impl Check for NoCheck {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        Err(refused("no check in this test"))
+    }
+
+    fn offline(&self) {}
+}
+
+struct Stepped {
+    from: i64,
+    origin: Instant,
+    slept: Arc<AtomicU64>,
+}
+
+impl Stepped {
+    fn at(at: &str) -> Stepped {
+        Stepped {
+            from: clock::parse(at).unwrap(),
+            origin: clock::begin(),
+            slept: Arc::default(),
+        }
+    }
+
+    fn slept(&self) -> u64 {
+        self.slept.load(Ordering::SeqCst)
+    }
+}
+
+impl Clock for Stepped {
+    fn now(&self) -> i64 {
+        self.from + i64::try_from(self.slept()).unwrap()
+    }
+
+    fn begin(&self) -> Instant {
+        self.origin + Duration::from_secs(self.slept())
+    }
+
+    fn elapsed(&self, since: Instant) -> f64 {
+        self.begin().duration_since(since).as_secs_f64()
+    }
+
+    fn sleep(&self, secs: f64) -> Sleeping {
+        let slept = self.slept.clone();
+        Box::pin(async move {
+            tokio::task::yield_now().await;
+            slept.fetch_add(secs as u64, Ordering::SeqCst);
+        })
+    }
+}
+
+struct TwoChecks {
+    clock: Arc<Stepped>,
+    after: Mutex<Vec<u64>>,
+    stop: watch::Sender<bool>,
+}
+
+impl Check for TwoChecks {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let mut after = self.after.lock().unwrap();
+        after.push(self.clock.slept());
+        if after.len() == 2 {
+            self.stop.send(true).unwrap();
+        }
+        Ok(Report {
+            repos: 0,
+            calls: 0,
+            secs: 0.0,
+            names: 0,
+            read: Vec::new(),
+            unread: Vec::new(),
+            seen: HashSet::new(),
+            failed: Vec::new(),
+            prs: Vec::new(),
+            found: Vec::new(),
+            before: Default::default(),
+            jira: JiraStep::skipped(""),
+            main: Vec::new(),
+        })
+    }
+
+    fn offline(&self) {}
+}
+
+fn hourly_after_hours(name: &str) -> PathBuf {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = std::env::temp_dir().join(format!("prw-watcher-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 60, "after_hours_interval": 3600, "auto_review": {"on": false},
+            "working_hours": {"on": true, "from": "08:00", "to": "19:00"}}"#,
+    )
+    .unwrap();
+    dir
+}
+
+fn watcher(dir: &Path, checker: Arc<dyn Check>, clock: Arc<dyn Clock>) -> Arc<Watcher> {
+    Watcher::with_parts(
+        StateDir::new(dir),
+        Arc::new(Registry::default()),
+        checker,
+        clock,
+        Arc::new(MockNotifier::new()),
+    )
+}
+
+fn status_at(dir: &Path, at: &str) -> Value {
+    let clock = FixedClock(clock::parse(at).unwrap());
+    watcher(dir, Arc::new(NoCheck), Arc::new(clock)).status()
+}
+
+#[test]
+fn the_status_says_after_hours_from_the_clock() {
+    let dir = hourly_after_hours("status");
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["mode"], "after hours · every 1 h");
+    assert_eq!(night["afterHours"]["from"], "08:00");
+    let day = status_at(&dir, "2026-11-02T10:00:00Z");
+    assert_eq!(day["mode"], "every 1 min");
+    assert!(day["afterHours"].is_null(), "{day}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
+    let dir = hourly_after_hours("wait");
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let (stop, heard) = watch::channel(false);
+    let checks = Arc::new(TwoChecks {
+        clock: clock.clone(),
+        after: Mutex::default(),
+        stop,
+    });
+    let watcher = watcher(&dir, checks.clone(), clock);
+    watcher.mark().daily = clock::day(clock::parse(OUTSIDE).unwrap());
+
+    let _ = tokio::time::timeout(Duration::from_secs(30), watcher.run(heard)).await;
+    assert_eq!(*checks.after.lock().unwrap(), [0, 3600]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

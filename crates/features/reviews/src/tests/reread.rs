@@ -79,6 +79,7 @@ impl World {
             auto_fix: true,
             auto_push: true,
             auto_merge: false,
+            auto_rebase: false,
         };
         let settings = Settings::of(&state_dir);
         Reread::each(&mut ctx, &settings, tbl, key).unwrap();

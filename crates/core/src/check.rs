@@ -30,6 +30,7 @@ pub struct Round<'a> {
     pub auto_fix: bool,
     pub auto_push: bool,
     pub auto_merge: bool,
+    pub auto_rebase: bool,
     pub repos: &'a [Repo],
     pub failed: &'a [(String, String)],
     pub found: &'a mut dyn Any,

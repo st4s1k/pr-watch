@@ -192,6 +192,7 @@ impl Claims {
             auto_fix: false,
             auto_push: false,
             auto_merge: false,
+            auto_rebase: false,
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
@@ -287,6 +288,7 @@ impl GiveBack<'_> {
             auto_fix: false,
             auto_push: false,
             auto_merge: false,
+            auto_rebase: false,
         };
         for one in Claims::reach(ctx.conn, key) {
             for pr in prs_of(&one).iter().filter(|pr| pr.open()) {

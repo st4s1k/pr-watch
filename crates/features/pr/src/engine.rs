@@ -106,6 +106,7 @@ pub struct Ctx<'a> {
     pub auto_fix: bool,
     pub auto_push: bool,
     pub auto_merge: bool,
+    pub auto_rebase: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,6 +181,7 @@ impl<'a> Ctx<'a> {
             auto_fix: settings.auto_fix(),
             auto_push: settings.auto_push(),
             auto_merge: settings.auto_merge(),
+            auto_rebase: settings.auto_rebase(),
         }
     }
 
@@ -192,6 +194,7 @@ impl<'a> Ctx<'a> {
             auto_fix: round.auto_fix,
             auto_push: round.auto_push,
             auto_merge: round.auto_merge,
+            auto_rebase: round.auto_rebase,
         }
     }
 
@@ -209,6 +212,7 @@ impl<'a> Ctx<'a> {
             auto_fix: self.auto_fix,
             auto_push: self.auto_push,
             auto_merge: self.auto_merge,
+            auto_rebase: self.auto_rebase,
             repos,
             failed,
             found,
@@ -302,6 +306,19 @@ impl Ctx<'_> {
                 .switch(key, "auto_merge")?
                 .unwrap_or(true));
         picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
+        let card_rebase = keep::Keep::on(self.conn)
+            .switch(key, "auto_rebase")?
+            .unwrap_or(true);
+        let from_rebase = door::MoveRow::last(self.conn, PR, key)?.is_some_and(|row| {
+            matches!(
+                Pr::parse(&row.from),
+                Some(Pr::BehindMain | Pr::ConflictsWithMain)
+            )
+        });
+        picture.rebase_lifts = self.auto_rebase
+            && card_rebase
+            && Settings::of(self.state_dir).working_at(self.now)
+            && !from_rebase;
         Ok(())
     }
 

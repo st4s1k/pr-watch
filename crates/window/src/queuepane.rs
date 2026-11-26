@@ -1,8 +1,10 @@
 use crate::ask::Ask;
+use crate::inplace::InPlace;
 use crate::panehead::PaneHead;
-use crate::pending::Pending;
+use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
-use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueState, Reorder};
+use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueState};
+use crate::queuepress::{QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
 use eframe::egui::{Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_ui::icons::Icon;
@@ -18,9 +20,12 @@ pub enum QueueGo {
     Card(CardAction),
     Copy(String),
     Ask(Ask),
-    Order(Reorder),
-    Reset,
-    Workers { queue: String, n: u32 },
+}
+
+impl From<QueuePress> for QueueGo {
+    fn from(press: QueuePress) -> Self {
+        QueueGo::Card(CardAction::Queue { press })
+    }
 }
 
 pub struct QueuePane<'a> {
@@ -42,7 +47,8 @@ impl QueuePane<'_> {
         if let Some(why) = &self.state.failed {
             PaneHead::line(ui, &format!("Review queue did not answer: {why}"), t.amber);
         }
-        if let Some(why) = &self.state.press.refused {
+        let order = InPlace::at(self.pending, Control::Queue(ORDER.into()), ORDER.into());
+        if let Some(why) = order.why() {
             PaneHead::line(ui, why, t.red);
         }
         ScrollArea::vertical()
@@ -64,27 +70,43 @@ impl QueuePane<'_> {
             return;
         };
         for queue in &answer.queues {
-            let setting = self.state.press.is_setting(&queue.name);
-            self.queue(ui, queue, setting, go);
+            self.queue(ui, queue, go);
         }
         Self::notes(ui, answer);
         if answer.placed {
-            let pressed = Frame::new()
-                .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
-                .show(ui, |ui| {
+            self.reset(ui, go);
+        }
+    }
+
+    fn reset(&self, ui: &mut Ui, go: &mut Option<QueueGo>) {
+        let pressed = Frame::new()
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                let own = InPlace::at(self.pending, Control::Queue("reset".into()), ORDER.into());
+                if own.draw(ui) {
+                    return false;
+                }
+                ui.add_enabled_ui(!QueuePress::ordering(self.pending), |ui| {
                     widgets::link(ui, "Reset to automatic order", false)
                         .on_hover_text(RESET_TIP)
                         .clicked()
                 })
-                .inner;
-            if pressed {
-                *go = Some(QueueGo::Reset);
-            }
+                .inner
+            })
+            .inner;
+        if pressed {
+            *go = Some(QueuePress::Reset.into());
         }
     }
 
-    fn queue(&self, ui: &mut Ui, queue: &QueueList, setting: bool, go: &mut Option<QueueGo>) {
+    fn bar(&self, ui: &mut Ui, queue: &QueueList, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
+        let workers_place = InPlace::at(
+            self.pending,
+            Control::Queue("workers".into()),
+            queue.name.clone(),
+        );
+        let setting = workers_place.waits();
         let bar = Frame::new()
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
             .show(ui, |ui| {
@@ -107,11 +129,16 @@ impl QueuePane<'_> {
                     ];
                     for (at, (icon, what, step, to)) in stepped.into_iter().enumerate() {
                         if at == 1 {
-                            ui.label(
-                                RichText::new(workers.n.to_string())
-                                    .font(theme::semibold(theme::BODY))
-                                    .color(t.text),
-                            );
+                            let count = workers_place
+                                .picked()
+                                .unwrap_or_else(|| workers.n.to_string());
+                            widgets::pending(ui, setting, |ui| {
+                                ui.label(
+                                    RichText::new(count)
+                                        .font(theme::semibold(theme::BODY))
+                                        .color(t.text),
+                                )
+                            });
                         }
                         let name = format!("{}: {what}", queue.title);
                         let pressed = ui
@@ -121,14 +148,17 @@ impl QueuePane<'_> {
                             })
                             .inner;
                         if pressed {
-                            *go = Some(QueueGo::Workers {
+                            let press = QueuePress::Workers {
                                 queue: queue.name.clone(),
                                 n: to,
-                            });
+                                ack: false,
+                            };
+                            *go = Some(press.into());
                         }
                     }
                     let said = RichText::new(&workers.words).color(t.muted);
                     ui.label(said).on_hover_text(&workers.tip);
+                    workers_place.reason(ui);
                 });
             });
         let rect = bar.response.rect;
@@ -137,6 +167,11 @@ impl QueuePane<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
+    }
+
+    fn queue(&self, ui: &mut Ui, queue: &QueueList, go: &mut Option<QueueGo>) {
+        let t = theme::tokens(ui.ctx());
+        self.bar(ui, queue, go);
         if let Some(empty) = &queue.empty {
             PaneHead::line(ui, empty, t.muted);
         }
@@ -149,7 +184,11 @@ impl QueuePane<'_> {
             if let Some(ask) = painted.ask {
                 *go = Some(QueueGo::Ask(ask));
             } else if let Some(reorder) = painted.reorder {
-                *go = Some(QueueGo::Order(reorder));
+                let press = QueuePress::Order {
+                    key: row.key.clone(),
+                    reorder,
+                };
+                *go = Some(press.into());
             } else if let Some(prompt) = painted.copy {
                 *go = Some(QueueGo::Copy(prompt));
             } else if let Some(action) = painted.card {

@@ -1,6 +1,6 @@
 use crate::myprs::{null_default, FoldPress};
 use crate::prw::Prw;
-use crate::queuepress::QueuePress;
+use crate::raise::Raise;
 use crate::reviews::Held;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
@@ -172,7 +172,7 @@ type Reading = Receiver<Result<QueueAnswer, String>>;
 pub struct QueueState {
     pub answer: Option<QueueAnswer>,
     pub failed: Option<String>,
-    pub press: QueuePress,
+    pub raising: Option<Raise>,
     reading: Option<Reading>,
     again: bool,
     was_shown: bool,
@@ -180,7 +180,7 @@ pub struct QueueState {
 
 impl QueueState {
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some() || self.press.is_busy()
+        self.reading.is_some()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
@@ -213,9 +213,6 @@ impl QueueState {
 
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
         let mut landed = false;
-        if self.press.poll() {
-            self.read_after_press(prw);
-        }
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {
                 Ok(result) => Some(result),

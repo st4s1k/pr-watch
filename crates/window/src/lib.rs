@@ -111,6 +111,7 @@ pub mod queuepane;
 pub mod queuepress;
 pub mod queuerow;
 pub mod quit;
+pub mod raise;
 pub mod raisedialog;
 pub mod rebaseask;
 pub mod recent;

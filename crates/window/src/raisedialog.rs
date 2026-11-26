@@ -1,5 +1,6 @@
-use crate::prw::Prw;
-use crate::queuepress::{Cost, QueuePress, Raise};
+use crate::prw::CardAction;
+use crate::queuepress::QueuePress;
+use crate::raise::{Cost, Raise};
 use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
 use prw_ui::question;
 use prw_ui::theme::{self, semibold};
@@ -15,19 +16,26 @@ enum Answer {
 pub struct RaiseDialog;
 
 impl RaiseDialog {
-    pub fn show(ctx: &Context, press: &mut QueuePress, prw: &dyn Prw) {
-        let Some(ask) = press.raising.as_ref() else {
-            return;
-        };
+    pub fn show(ctx: &Context, raising: &mut Option<Raise>) -> Option<CardAction> {
+        let ask = raising.as_ref()?;
         let modal = Modal::new(Id::unique("prw-raise-workers")).show(ctx, |ui| Self::body(ui, ask));
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::No,
             answer => answer,
         };
         match answer {
-            Answer::Waiting => {}
-            Answer::No => press.raise_no(),
-            Answer::Yes => press.raise_yes(prw),
+            Answer::Waiting => None,
+            Answer::No => {
+                *raising = None;
+                None
+            }
+            Answer::Yes => raising.take().map(|ask| CardAction::Queue {
+                press: QueuePress::Workers {
+                    queue: ask.queue,
+                    n: ask.n,
+                    ack: true,
+                },
+            }),
         }
     }
 

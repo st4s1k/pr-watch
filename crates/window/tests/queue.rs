@@ -499,6 +499,28 @@ fn a_move_that_puts_a_pr_first_says_which_so_that_it_is_asked_for_as_go_first_is
 }
 
 #[test]
+fn a_move_says_moving_in_its_row_until_the_answer() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.holding_tool_posts("/api/action");
+    let mut harness = queue_window("queue-move-moving.json", prw);
+    buttons(&harness, "Move down")[0].click();
+    harness.run_steps(2);
+    harness.get_by_label("Moving\u{2026}");
+    let up = buttons(&harness, "Move up");
+    assert_eq!(up.len(), 2, "its own row has the word in place of arrows");
+    assert!(up.iter().all(|arrow| arrow.accesskit_node().is_disabled()));
+    buttons(&harness, "Move down")[0].click();
+    harness.run_steps(2);
+    assert_eq!(posts(&seen).len(), 1);
+
+    let press = seen.lock().unwrap().held_tools.remove(0);
+    press.send(Watching::tool_done("/api/action")).unwrap();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Moving\u{2026}").is_none());
+    assert_eq!(buttons(&harness, "Move up").len(), 3);
+}
+
+#[test]
 fn a_move_is_no_click_on_the_row() {
     let (prw, _) = Watching::new();
     let mut harness = queue_window("queue-move-no-click.json", prw);
@@ -526,6 +548,33 @@ fn reset_to_automatic_order_stands_only_when_you_ordered_the_queue_and_sends_res
     let (prw, _) = Watching::new();
     let harness = queue_window("queue-no-reset.json", prw.queue_answers(vec![Ok(unplaced)]));
     assert!(harness.query_by_label("Reset to automatic order").is_none());
+}
+
+#[test]
+fn reset_says_resetting_until_the_answer() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.holding_tool_posts("/api/action");
+    let mut harness = queue_window("queue-reset-resetting.json", prw);
+    harness.get_by_label("Reset to automatic order").click();
+    harness.run_steps(2);
+    harness.get_by_label("Resetting\u{2026}");
+    assert!(harness.query_by_label("Reset to automatic order").is_none());
+    assert_eq!(posts(&seen).len(), 1);
+}
+
+#[test]
+fn a_workers_press_greys_both_steppers_until_the_answer() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.holding_tool_posts("/api/action");
+    let mut harness = queue_window("queue-workers-setting.json", prw);
+    harness.get_by_label("PR reviews: one worker less").click();
+    harness.run_steps(2);
+    for stepper in ["PR reviews: one worker less", "PR reviews: one more worker"] {
+        assert!(harness.get_by_label(stepper).accesskit_node().is_disabled());
+    }
+    harness.get_by_label("PR reviews: one more worker").click();
+    harness.run_steps(2);
+    assert_eq!(posts(&seen).len(), 1);
 }
 
 #[test]
@@ -605,7 +654,7 @@ fn cancel_on_the_raise_question_changes_nothing() {
 }
 
 #[test]
-fn a_refused_press_says_why_in_red_over_the_queues() {
+fn a_refused_workers_press_says_why_on_its_queue() {
     let (prw, _) = Watching::new();
     let prw = prw.tool_post_answers(
         "/api/action",

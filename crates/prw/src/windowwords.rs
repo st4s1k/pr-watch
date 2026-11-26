@@ -202,6 +202,7 @@ impl Served {
                 "/api/action",
                 json!({"action": if on { "repo-auto-review-on" } else { "repo-auto-review-off" }, "repo": repo}),
             ),
+            CardAction::Queue { press } => press.wire(),
         }
     }
 

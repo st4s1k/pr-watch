@@ -1,117 +1,55 @@
-use crate::myprs::null_default;
-use crate::prw::{Prw, Told};
+use crate::pending::{Control, Intent, Pending};
 use crate::queue::Reorder;
-use crate::toolfeed::Presses;
-use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Cost {
-    #[serde(deserialize_with = "null_default")]
-    pub reviews: String,
-    pub mb: Option<u32>,
-    pub of: Option<u32>,
-}
+pub const ORDER: &str = "order";
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Raise {
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub sub: String,
-    #[serde(deserialize_with = "null_default")]
-    pub queue: String,
-    #[serde(deserialize_with = "null_default")]
-    pub n: u32,
-    #[serde(deserialize_with = "null_default")]
-    pub yes: String,
-    #[serde(deserialize_with = "null_default")]
-    pub costs: Vec<Cost>,
-    #[serde(deserialize_with = "null_default")]
-    pub least: u32,
-    #[serde(deserialize_with = "null_default")]
-    pub always: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub past: u32,
-}
-
-const ORDER: &str = "order";
-
-fn workers_key(queue: &str) -> String {
-    format!("workers {queue}")
-}
-
-#[derive(Default)]
-pub struct QueuePress {
-    presses: Presses,
-    pub raising: Option<Raise>,
-    pub refused: Option<String>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QueuePress {
+    Order { key: String, reorder: Reorder },
+    Reset,
+    Workers { queue: String, n: u32, ack: bool },
 }
 
 impl QueuePress {
-    pub fn order(&mut self, reorder: Reorder, prw: &dyn Prw) {
-        let body = json!({"action": "queue-order", "order": reorder.order, "moved": reorder.moved});
-        self.refused = None;
-        self.presses
-            .send(ORDER, || prw.tool_post("/api/action".into(), body));
-    }
-
-    pub fn reset(&mut self, prw: &dyn Prw) {
-        let body = json!({"action": "queue-order", "reset": true});
-        self.refused = None;
-        self.presses
-            .send(ORDER, || prw.tool_post("/api/action".into(), body));
-    }
-
-    pub fn workers(&mut self, queue: &str, n: u32, ack: bool, prw: &dyn Prw) {
-        let mut body = json!({"action": "at-once", "queue": queue, "n": n});
-        if ack {
-            body["ack"] = json!(true);
-        }
-        self.refused = None;
-        self.presses.send(&workers_key(queue), || {
-            prw.tool_post("/api/action".into(), body)
-        });
-    }
-
-    pub fn raise_yes(&mut self, prw: &dyn Prw) {
-        if let Some(ask) = self.raising.take() {
-            self.workers(&ask.queue, ask.n, true, prw);
+    pub fn keys(&self) -> Vec<(Control, String)> {
+        let at =
+            |control: &str, target: &str| (Control::Queue(control.to_string()), target.to_string());
+        match self {
+            QueuePress::Order { key, .. } => vec![at(ORDER, ORDER), at("move", key)],
+            QueuePress::Reset => vec![at(ORDER, ORDER), at("reset", ORDER)],
+            QueuePress::Workers { queue, .. } => vec![at("workers", queue)],
         }
     }
 
-    pub fn raise_no(&mut self) {
-        self.raising = None;
+    pub fn intent(&self) -> Intent {
+        match self {
+            QueuePress::Order { .. } => Intent::Words("Moving\u{2026}"),
+            QueuePress::Reset => Intent::Words("Resetting\u{2026}"),
+            QueuePress::Workers { n, .. } => Intent::Picked(n.to_string()),
+        }
     }
 
-    pub fn is_setting(&self, queue: &str) -> bool {
-        self.presses.is_flying(&workers_key(queue))
-    }
-
-    pub fn is_busy(&self) -> bool {
-        self.presses.is_busy()
-    }
-
-    pub fn poll(&mut self) -> bool {
-        let mut changed = false;
-        for (key, told) in self.presses.poll() {
-            match Self::asks(&told) {
-                Some(ask) if key != ORDER => self.raising = Some(ask),
-                _ if told.ok => changed = true,
-                _ => {
-                    self.refused = Some(told.message());
-                    changed = true;
-                }
+    pub fn wire(&self) -> (&'static str, Value) {
+        let body = match self {
+            QueuePress::Order { reorder, .. } => {
+                json!({"action": "queue-order", "order": reorder.order, "moved": reorder.moved})
             }
-        }
-        changed
+            QueuePress::Reset => json!({"action": "queue-order", "reset": true}),
+            QueuePress::Workers { queue, n, ack } => {
+                let mut body = json!({"action": "at-once", "queue": queue, "n": n});
+                if *ack {
+                    body["ack"] = json!(true);
+                }
+                body
+            }
+        };
+        ("/api/action", body)
     }
 
-    fn asks(told: &Told) -> Option<Raise> {
-        serde_json::from_value(told.body["ask"].clone())
-            .ok()
-            .filter(|ask: &Raise| !ask.queue.is_empty())
+    pub fn ordering(pending: &Pending) -> bool {
+        pending
+            .intent(&Control::Queue(ORDER.into()), ORDER)
+            .is_some()
     }
 }

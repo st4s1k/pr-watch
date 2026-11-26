@@ -13,6 +13,7 @@ use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::pending::{Control, Flight, Intent};
 use crate::queue::QueueAnswer;
+use crate::queuepress::QueuePress;
 use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
@@ -93,6 +94,9 @@ pub enum CardAction {
     RepoAutoReview {
         repo: String,
         on: bool,
+    },
+    Queue {
+        press: QueuePress,
     },
 }
 
@@ -197,6 +201,7 @@ impl CardAction {
                 }
                 return keys;
             }
+            CardAction::Queue { press } => return press.keys(),
         };
         vec![one]
     }
@@ -217,12 +222,17 @@ impl CardAction {
             CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
             CardAction::HeldMine { .. } => Some(Intent::Words("Opening\u{2026}")),
             CardAction::ReviewNow { .. } => Some(Intent::Words("Queuing\u{2026}")),
+            CardAction::Queue { press } => Some(press.intent()),
         }
     }
 
     pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
         match self {
             CardAction::ReviewNow { repo, number, .. } => Box::new(prw.review_now(repo, number)),
+            CardAction::Queue { press } => {
+                let (path, body) = press.wire();
+                Box::new(prw.tool_post(path.into(), body))
+            }
             action => Box::new(prw.card_action(action)),
         }
     }

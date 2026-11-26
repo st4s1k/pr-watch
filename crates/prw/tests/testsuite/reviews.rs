@@ -5540,15 +5540,14 @@ mod reviews_words {
         answer(
             &["api", "graphql"],
             &["reviewThreads"],
-            json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
-                {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
+            common::ghworld::threads(vec![
+                json!(                {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
                  "comments": {"nodes": [{"author": {"login": "me"}, "body": "Rename it."},
-                    {"author": {"login": "vic"}, "body": "Done, see 15978.\nSecond line."}]}},
-                {"id": "t-2", "isResolved": true, "resolvedBy": {"login": "ann"}, "isOutdated": false,
+                    {"author": {"login": "vic"}, "body": "Done, see 15978.\nSecond line."}]}}),
+                json!({"id": "t-2", "isResolved": true, "resolvedBy": {"login": "ann"}, "isOutdated": false,
                  "path": "src/b.rs", "line": 9,
-                 "comments": {"nodes": [{"author": {"login": "me"}, "body": "Drop it."}]}},
-            ]}}}}})
-            .to_string(),
+                 "comments": {"nodes": [{"author": {"login": "me"}, "body": "Drop it."}]}}),
+            ]),
         ),
     ]);
         s.world(&json!({ "answers": answers }).to_string());
@@ -5650,10 +5649,10 @@ mod reviews_words {
             answer(
                 &["api", "graphql"],
                 &["reviewThreads"],
-                json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
-                    {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
-                     "comments": {"nodes": comments}}]}}}}})
-                .to_string(),
+                common::ghworld::threads(vec![
+                    json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
+                     "comments": {"nodes": comments}}),
+                ]),
             )
         };
         let reply = |who: &str, body: &str| json!({"author": {"login": who}, "body": body});
@@ -9009,8 +9008,7 @@ mod act_review_post {
         answer(
             &["api", "graphql"],
             &["reviewThreads(first: 100)"],
-            json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}})
-                .to_string(),
+            common::ghworld::threads(nodes),
         )
     }
 
@@ -9347,8 +9345,7 @@ mod act_review_post {
         answer(
             &["api", "graphql"],
             &["reviewThreads(first: 100)"],
-            json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}})
-                .to_string(),
+            common::ghworld::threads(nodes),
         )
     }
 

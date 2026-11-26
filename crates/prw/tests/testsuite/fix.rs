@@ -1930,13 +1930,13 @@ mod fix_threads {
     fn a_fix_session_lists_the_threads_and_resolves_the_fixed_one() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let threads = json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+        let threads = common::ghworld::threads(vec![
             thread("PRRT_1", None, 1, "why?\nand more"),
             thread("PRRT_2", Some("me"), 2, "rename it"),
-        ]}}}}});
+        ]);
         s.world(
             &json!({"answers": [
-                answer(&["api", "graphql"], &["reviewThreads(first: 100)"], threads.to_string()),
+                answer(&["api", "graphql"], &["reviewThreads(first: 100)"], threads),
                 answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into()),
             ]})
             .to_string(),

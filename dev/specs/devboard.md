@@ -290,7 +290,7 @@ The Sources card has an Antigravity switch and, while its refusal wait runs, "Ou
 (2026-11-26). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
 Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
 `bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner off
-the subscription, on the API credit or an Antigravity pool that runs, spends none of the Claude week, so its lane has no week line and leaves the gate's room (the filter is `off_subscription` in `room.rs`; the dev chat changed it from Antigravity alone on 2026-11-22).
+the subscription, on the API credit or an Antigravity step that runs, spends none of the Claude week, so its lane has no week line and leaves the gate's room (the filter is `off_subscription` in `room.rs`; the dev chat changed it from Antigravity alone on 2026-11-22).
 
 ## The menu bar icon (2026-11-14)
 

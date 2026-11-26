@@ -18,7 +18,7 @@ use super::ends::Ends;
 use super::flags::Flags;
 use super::keychain::Keychain;
 use super::masters::Masters;
-use super::pool::Pool;
+use super::pool::KeyRest;
 use super::redact::Redact;
 use super::settingsline::SettingsLine;
 use super::texts::Texts;
@@ -596,7 +596,6 @@ impl World for Real {
         Masters::of(&self.state())
     }
 
-    /// The credit when its switch is on and its hour has passed, a pool when its switch is on and its wait is over
     fn ready(&mut self, step: &Step) -> bool {
         Chain::ready(step, &self.state(), Timestamp::now())
     }
@@ -637,13 +636,12 @@ impl World for Real {
         )
     }
 
-    /// Its pool rests until then, every runner; said once to the dev chat, by the one that began it
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool) {
-        let first = pool.rest(&self.state(), until, Timestamp::now());
-        let (name, back) = (pool.name(), Self::back_at(until));
-        self.say(&format!("  {name} refused: {words} · back {back}"));
+    fn agy_refused(&mut self, words: &str, until: i64) {
+        let first = KeyRest::rest(&self.state(), until, Timestamp::now());
+        let back = Self::back_at(until);
+        self.say(&format!("  Antigravity refused: {words} · back {back}"));
         if first {
-            self.tell(&format!("{name} refused: back to it {back}"));
+            self.tell(&format!("Antigravity refused: back to it {back}"));
         }
     }
 
@@ -655,8 +653,8 @@ impl World for Real {
             .is_some_and(|week| week >= 100.0)
     }
 
-    fn agy_until(&mut self, pool: Pool) -> Option<i64> {
-        pool.waits_until(&self.state(), Timestamp::now())
+    fn agy_until(&mut self) -> Option<i64> {
+        KeyRest::until(&self.state(), Timestamp::now())
     }
 
     /// The usage gate's answer for this lane, with no claim left (loops/gate.rs); its own lines go to queue.log
@@ -675,12 +673,12 @@ impl World for Real {
         self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for the API credit or Antigravity ({when})"));
     }
 
-    fn agy_missed(&mut self, pool: Pool) -> u32 {
-        pool.missed(&self.state())
+    fn agy_missed(&mut self) -> u32 {
+        KeyRest::missed(&self.state())
     }
 
-    fn agy_ok(&mut self, pool: Pool) {
-        pool.no_miss(&self.state());
+    fn agy_ok(&mut self) {
+        KeyRest::no_miss(&self.state());
     }
 
     /// Said once: only the first runner to find the credit gone tells it; a runner not on the credit leaves it alone

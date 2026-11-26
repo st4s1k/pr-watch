@@ -6,7 +6,6 @@ use super::agy::AgyCatalog;
 use super::settings::SIZE_EFFORTS;
 use crate::session::agy::Agy;
 use crate::session::chain::Chain;
-use crate::session::pool::Pool;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -60,19 +59,6 @@ impl Step {
                 .map(str::trim)
                 .filter(|m| !m.is_empty())
                 .map(|m| Step::Agy(m.into())),
-        }
-    }
-
-    /// The Antigravity quota group it draws on: Argon for Argon (its own week), Gemini for the other Gemini models a key offers;
-    /// none for any other model, the API credit and the subscription
-    pub fn pool(&self) -> Option<Pool> {
-        let Step::Agy(model) = self else { return None };
-        if !Agy::offered(model) {
-            None
-        } else if model.contains("argon") {
-            Some(Pool::Argon)
-        } else {
-            Some(Pool::Gemini)
         }
     }
 

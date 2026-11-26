@@ -1,12 +1,3 @@
-// One runner session run for real (`prw-dev run session`, src/session/world.rs and cmd.rs) in a temp tools folder, with
-// stand-ins for claude first on PATH and for the program in the tools folder: its end file as JSON, claude's pid in its
-// answer's .pid while it runs, its stream through `prw-dev run live` under the same parent (the stand-in hands it to the
-// real program), its prompt after the charter with the screen rule,
-// its environment, its files and its line in queue.log. A wrong call says its usage;
-// a session whose loop is gone starts nothing; one on the API credit gets its key (a stand-in for the keychain) and says so;
-// Antigravity refusing rests each pool, tells the dev chat and goes on as Claude. Never the live folder, a real claude, a real
-// agy or the keychain. What a session left running in its folder is ended. Ported from runner/ts/tests/sessionreal.test.mjs,
-// apikey.test.mjs and leftovers.test.mjs.
 use prw_dev::errors::world::Real as ErrorsWorld;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::World as _;
@@ -487,7 +478,7 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
 }
 
 #[test]
-fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_claude() {
+fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
     let h = home("agy");
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
@@ -519,37 +510,46 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         h.log()
     );
     let settings = r#"settings={"modelProvider":"gemini"}"#;
-    assert_eq!(h.out("agy"), format!("gemini-4-neon high key=gem-made-up api=none {settings}\ngemini-4-argon high key=gem-made-up api=none {settings}\n"));
-    assert!(h.out("agy-prompt").starts_with("A first session stopped partway: look at the folder's state, then go on.\n\n# Who does what") && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"), "{}", h.out("agy-prompt"));
+    assert_eq!(
+        h.out("agy"),
+        format!("gemini-4-neon high key=gem-made-up api=none {settings}\n")
+    );
+    assert!(
+        h.out("agy-prompt").starts_with("# Who does what")
+            && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"),
+        "{}",
+        h.out("agy-prompt")
+    );
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
     assert_eq!(ended["result"], "READY - build");
-    // each pool rests on its own until "Resets in 2h49m28s", said in queue.log; the dev chat is told once for each
     let now = jiff::Timestamp::now().as_second();
-    let mut untils = vec![];
-    for name in ["antigravity-gemini-until", "antigravity-argon-until"] {
-        let until: i64 = fs::read_to_string(h.tools.join("state").join(name))
-            .unwrap()
-            .trim()
-            .parse()
-            .unwrap();
-        assert!(
-            (until - now - (2 * 3600 + 49 * 60 + 28)).abs() < 120,
-            "{name}: {until}"
-        );
-        untils.push(until);
+    let until: i64 = fs::read_to_string(h.tools.join("state/antigravity-key-until"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(
+        (until - now - (2 * 3600 + 49 * 60 + 28)).abs() < 120,
+        "{until}"
+    );
+    for gone in [
+        "antigravity-until",
+        "antigravity-gemini-until",
+        "antigravity-argon-until",
+        "antigravity-key-misses",
+    ] {
+        assert!(!h.tools.join("state").join(gone).exists(), "{gone}");
     }
-    assert!(!h.tools.join("state/antigravity-misses").exists());
     let log = h.log();
     for said in [
-        "  Antigravity's Gemini models refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
-        "  Antigravity's Gemini 4 Argon refused: AGY_ERROR: ",
-        "  build session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini 4 Argon\n",
+        "  Antigravity refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
         "  build session: Antigravity stopped partway: it goes on at once as a Claude Code session\n",
         "  build session: READY - build \u{b7} ",
     ] {
         assert!(log.contains(said), "{said}: {log}");
     }
+    assert!(!log.contains("gemini-4-argon"), "{log}");
     assert!(!log.contains("cut off"), "{log}");
     assert!(
         !h.out.join("agy-usage").exists(),
@@ -562,15 +562,13 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         .filter(|line| line.contains(" refused: back to it "))
         .collect();
     assert!(
-        sent.len() == 2
-            && sent[0].starts_with("Antigravity's Gemini models refused: back to it ")
-            && sent[1].starts_with("Antigravity's Gemini 4 Argon refused: back to it "),
+        sent.len() == 1 && sent[0].starts_with("Antigravity refused: back to it "),
         "{told}"
     );
     assert_eq!(
         told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)")
             .count(),
-        2,
+        1,
         "{told}"
     );
     let source = fs::read_dir(h.tools.join("sessions"))
@@ -585,7 +583,7 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     assert!(
         sources.contains(&format!(
             r#"{{"source":"claude","model":"opus","effort":"max","out_till":{}}}"#,
-            untils[1]
+            until
         )),
         "{sources:?}"
     ); // the Claude run after a refusal: out till then
@@ -729,7 +727,7 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
     );
     assert!(h.log().contains(said), "{}", h.log());
     assert!(h.out("tell").contains(said), "{}", h.out("tell"));
-    assert!(!h.tools.join("state/antigravity-gemini-until").exists());
+    assert!(!h.tools.join("state/antigravity-key-until").exists());
     assert!(!h.out("args").is_empty(), "Claude Code took the task");
 }
 

@@ -1,91 +1,60 @@
-// Antigravity's three quota pools (Claude, Gemini, Argon) and their files in state/: the master switch antigravity.on, antigravity-until (the seconds since 1970 a
-// pool rests until after a refusal) and antigravity-misses (the sessions in a row that ended with no result and no refusal: two
-// count as a refusal).
+use crate::Error;
 use jiff::Timestamp;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// Antigravity's three quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum Pool {
-    Claude,
-    Gemini,
-    Argon,
-}
+pub struct KeyRest;
 
-impl Pool {
-    pub const ALL: [Pool; 3] = [Pool::Claude, Pool::Gemini, Pool::Argon];
+impl KeyRest {
+    pub const FILE: &str = "antigravity-key-until";
+    const MISSES: &str = "antigravity-key-misses";
 
-    /// Its word in a state file's name
-    fn key(self) -> &'static str {
-        match self {
-            Pool::Claude => "claude",
-            Pool::Gemini => "gemini",
-            Pool::Argon => "argon",
+    pub fn of_text(text: &str) -> Result<Option<i64>, Error> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        match text.parse::<i64>() {
+            Ok(0) => Ok(None),
+            Ok(n) => Ok(Some(n)),
+            Err(_) => Err(Error::Unread(format!(
+                "state/{}: \"{text}\" is not a number of seconds",
+                Self::FILE
+            ))),
         }
     }
 
-    /// What a pool is called in the log and in the message (2026-11-04: "Antigravity refused" did not say which pool)
-    pub fn name(self) -> &'static str {
-        match self {
-            Pool::Gemini => "Antigravity's Gemini models",
-            Pool::Claude => "Antigravity's Claude models",
-            Pool::Argon => "Antigravity's Gemini 4 Argon",
-        }
+    pub fn until(state: &Path, now: Timestamp) -> Option<i64> {
+        let text = fs::read_to_string(state.join(Self::FILE)).ok()?;
+        let until = Self::of_text(&text).ok()??;
+        (until > now.as_second()).then_some(until)
     }
 
-    /// `name`'s file in state/; a pool's other than Claude's has its name before its last word (antigravity-gemini-until)
-    fn file(self, state: &Path, name: &str) -> PathBuf {
-        if self == Pool::Claude {
-            state.join(name)
-        } else {
-            state.join(name.replace("antigravity-", &format!("antigravity-{}-", self.key())))
-        }
+    pub fn ready(state: &Path, now: Timestamp) -> bool {
+        state.join("antigravity.on").exists() && Self::until(state, now).is_none()
     }
 
-    /// The file that says until when a pool rests after a refusal
-    pub fn wait_file(self, state: &Path) -> PathBuf {
-        self.file(state, "antigravity-until")
+    pub fn rest(state: &Path, until: i64, now: Timestamp) -> bool {
+        let ahead = Self::until(state, now);
+        let _ = fs::write(
+            state.join(Self::FILE),
+            format!("{}\n", ahead.unwrap_or(0).max(until)),
+        );
+        Self::no_miss(state);
+        ahead.is_none()
     }
 
-    /// The number a state file holds: 0 when it holds none, nothing when the file is not there
-    fn number_in(path: &Path) -> Option<i64> {
-        fs::read_to_string(path)
+    pub fn missed(state: &Path) -> u32 {
+        let misses = state.join(Self::MISSES);
+        let before = fs::read_to_string(&misses)
             .ok()
-            .map(|text| text.trim().parse::<f64>().map_or(0, |n| n as i64))
-    }
-
-    /// The switch is on and no wait of this pool runs at `now`
-    pub fn ready(self, state: &Path, now: Timestamp) -> bool {
-        state.join("antigravity.on").exists() && self.waits_until(state, now).is_none()
-    }
-
-    /// When this pool's wait ends (seconds since 1970), while it is still ahead at `now`
-    pub fn waits_until(self, state: &Path, now: Timestamp) -> Option<i64> {
-        Self::number_in(&self.wait_file(state)).filter(|until| until * 1000 > now.as_millisecond())
-    }
-
-    pub fn rest(self, state: &Path, until: i64, now: Timestamp) -> bool {
-        let wait = self.wait_file(state);
-        let before = Self::number_in(&wait).unwrap_or(0);
-        let _ = fs::write(wait, format!("{}\n", before.max(until)));
-        self.no_miss(state);
-        let said = self.file(state, "antigravity-said");
-        let new = Self::number_in(&said) != Some(until);
-        let _ = fs::write(said, format!("{until}\n"));
-        before * 1000 <= now.as_millisecond() && new
-    }
-
-    /// One more session in a row that ended with no result and no refusal: the count so far
-    pub fn missed(self, state: &Path) -> u32 {
-        let misses = self.file(state, "antigravity-misses");
-        let count = Self::number_in(&misses).unwrap_or(0).max(0) as u32 + 1;
+            .and_then(|text| text.trim().parse::<u32>().ok());
+        let count = before.unwrap_or(0) + 1;
         let _ = fs::write(misses, format!("{count}\n"));
         count
     }
 
-    /// A session on Antigravity answered: the run of misses ends
-    pub fn no_miss(self, state: &Path) {
-        let _ = fs::remove_file(self.file(state, "antigravity-misses"));
+    pub fn no_miss(state: &Path) {
+        let _ = fs::remove_file(state.join(Self::MISSES));
     }
 }

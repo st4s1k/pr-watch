@@ -3,7 +3,6 @@
 mod common;
 use common::Tools;
 use prw_dev::reader::sources::{first_start, EqualRow, EqualSide, Orders, Step};
-use prw_dev::session::pool::Pool;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -154,28 +153,6 @@ fn written_orders_read_back() {
     assert_eq!(why, None);
     assert!(empty.excluded.is_empty());
     assert!(empty.equal.is_empty());
-}
-
-#[test]
-fn step_pool_maps_the_gemini_quota_groups_and_none_for_the_rest() {
-    let agy = |m: &str| Step::Agy(m.into());
-    for model in ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"] {
-        assert_eq!(agy(model).pool(), Some(Pool::Gemini), "{model}");
-    }
-    assert_eq!(agy("gemini-4-argon").pool(), Some(Pool::Argon));
-    for step in [
-        agy("gemini-pro-orchestrator-g1-pro"),
-        agy("claude"),
-        agy("claude-opus-5-5"),
-        agy("gpt-oss-120b-medium"),
-        Step::Api,
-        Step::Subscription,
-    ] {
-        assert_eq!(step.pool(), None, "{step:?}");
-    }
-    assert_eq!(Pool::ALL, [Pool::Claude, Pool::Gemini, Pool::Argon]);
-    assert_eq!(Pool::Gemini.name(), "Antigravity's Gemini models");
-    assert_eq!(Pool::Argon.name(), "Antigravity's Gemini 4 Argon");
 }
 
 #[test]

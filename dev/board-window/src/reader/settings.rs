@@ -1,13 +1,8 @@
-// The runners' session settings (state/sessions.json), the switches (api-key.on, antigravity.on, antigravity-until), the API
-// credit's used-up time (state/api-credit.json) and the model rows, as one typed `Settings`. What is not right is an
-// error with its file and value, drawn red where it belongs and counted in the header: never a default. What is missing
-// is the runner's own default (session/settingsline.rs, the runner's settings tool, reads the same file: plan Opus and build Sonnet, both by size; the API credit;
-// workflows off). It was devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
 use super::agy::{self, AgyCatalog};
 use super::models::{self, ModelRow};
 use super::sources::Orders;
 use super::{record, Kept};
-use crate::session::pool::Pool;
+use crate::session::pool::KeyRest;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -110,10 +105,6 @@ fn on() -> bool {
     true
 }
 
-fn all_pools() -> Vec<Pool> {
-    Pool::ALL.to_vec()
-}
-
 /// One background job's settings
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct JobSet {
@@ -194,8 +185,6 @@ pub struct Settings {
     pub antigravity_until: Result<Option<i64>, String>,
     /// When the API credit ran out (seconds since 1970); None for never
     pub used_up: Result<Option<i64>, String>,
-    #[serde(default = "all_pools")]
-    pub pools_open: Vec<Pool>,
     pub models: Vec<ModelRow>,
     /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
     #[serde(default)]
@@ -226,7 +215,6 @@ impl Default for Settings {
             auto_update: true,
             antigravity_until: Ok(None),
             used_up: Ok(None),
-            pools_open: all_pools(),
             models: vec![],
             agy: AgyCatalog::default(),
             orders: Orders::defaults(),
@@ -551,20 +539,8 @@ fn sessions_json(
 
 /// When Antigravity's refusal wait ends: Ok(None) when the file is missing, empty or 0
 fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
-    let Some(text) = kept.read(&state.join("antigravity-until")) else {
-        return Ok(None);
-    };
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(None);
-    }
-    match text.parse::<i64>() {
-        Ok(0) => Ok(None),
-        Ok(n) => Ok(Some(n)),
-        Err(_) => Err(Error::Unread(format!(
-            "state/antigravity-until: \"{text}\" is not a number of seconds"
-        ))),
-    }
+    kept.read(&state.join(KeyRest::FILE))
+        .map_or(Ok(None), |text| KeyRest::of_text(&text))
 }
 
 /// When the API credit ran out (seconds since 1970); Ok(None) when it did not
@@ -582,14 +558,6 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
             shown(at)
         ))),
     }
-}
-
-fn pools_open(state: &Path) -> Vec<Pool> {
-    let now = jiff::Timestamp::now();
-    Pool::ALL
-        .into_iter()
-        .filter(|pool| pool.ready(state, now))
-        .collect()
 }
 
 /// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
@@ -610,7 +578,6 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
             .unwrap_or(true),
         antigravity_until: until(kept, state).map_err(|why| why.to_string()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
-        pools_open: pools_open(state),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
         orders,

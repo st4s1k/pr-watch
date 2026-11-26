@@ -225,9 +225,6 @@ fn antigravity_adds_nothing_while_it_runs() {
             ..Settings::default()
         };
         set.orders.plan = set.orders.build.clone();
-        if until.is_some_and(|until| until > Timestamp::now().as_second()) {
-            set.pools_open.clear(); // the wait rests every pool in these orders
-        }
         set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Antigravity);
         set.lanes.get_mut("").unwrap().source = Ok(if features {
             Source::Antigravity

@@ -7,14 +7,13 @@ use prw_dev::reader::sources::Step;
 use prw_dev::session::agy::{Agy, AGY_GOES_ON};
 use prw_dev::session::ends::Ends;
 use prw_dev::session::limitwait::LimitWait;
-use prw_dev::session::pool::Pool;
 use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{
     End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE,
 };
 use serde_json::{json, Value};
-use sessionkit::{answered, both, failed, gemini, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
+use sessionkit::{answered, failed, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
 use std::collections::VecDeque;
 
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
@@ -806,9 +805,9 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
 }
 
 #[test]
-fn a_run_on_the_google_sign_in_rests_no_pool_and_goes_on_as_claude() {
+fn a_run_on_the_google_sign_in_rests_no_key_and_goes_on_as_claude() {
     let mut w = Fake {
-        source: both,
+        agy: true,
         settings: "opus medium off",
         signed_in: VecDeque::from([true]),
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
@@ -822,7 +821,7 @@ fn a_run_on_the_google_sign_in_rests_no_pool_and_goes_on_as_claude() {
 fn a_build_goes_neon_then_claude_code() {
     for label in ["build", "fix"] {
         let mut w = Fake {
-            source: both,
+            agy: true,
             settings: "opus medium off",
             ..world(&[failed(QUOTA, ""), answered("READY x\n")])
         };
@@ -843,10 +842,7 @@ fn a_build_goes_neon_then_claude_code() {
         ); // the task again, as Claude
         assert_eq!(after(&w.calls[1], "--resume"), None);
         let until = now_s() + 2 * 3600 + 49 * 60 + 28;
-        assert_eq!(
-            w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(),
-            [(until, Pool::Gemini)]
-        );
+        assert_eq!(w.refusals.iter().map(|r| r.1).collect::<Vec<_>>(), [until]);
         assert!(
             w.refusals[0].0.starts_with("AGY_ERROR: ")
                 && w.refusals[0].0.contains("Resets in 2h49m28s")
@@ -869,7 +865,7 @@ fn a_build_goes_neon_then_claude_code() {
     }
 
     let mut neon_answers = Fake {
-        source: both,
+        agy: true,
         ..world(&[Run {
             answer: READY,
             tokens: 5,
@@ -885,7 +881,7 @@ fn a_build_goes_neon_then_claude_code() {
     ); // Opus max maps to Neon high
 
     let mut agy = Fake {
-        source: gemini,
+        agy: true,
         ..world(&[Run {
             answer: READY,
             sid: "conv-1\n",
@@ -896,7 +892,7 @@ fn a_build_goes_neon_then_claude_code() {
     run(&mut agy, "Do the task.", "build");
     assert_eq!(agy.said, ["  build session: READY abc1234 build · Antigravity 8.6k tokens · gemini-4-neon · high · workflows off"]);
     let mut plan = Fake {
-        source: both,
+        agy: true,
         ..world(&[answered("READY x\n")])
     };
     run(&mut plan, "Plan.", "plan");
@@ -904,7 +900,7 @@ fn a_build_goes_neon_then_claude_code() {
 
     // a Pause or a dropped network cuts an Antigravity session: it goes on in the same conversation, which has the note already
     let mut cut = Fake {
-        source: gemini,
+        agy: true,
         looks: [false, true, false].into(),
         ..world(&[failed("", "conv-1\n"), answered(READY)])
     };
@@ -915,7 +911,7 @@ fn a_build_goes_neon_then_claude_code() {
     );
     assert_eq!(cut.calls[1].args[1], Texts::cut_off(true));
     let mut net = Fake {
-        source: gemini,
+        agy: true,
         ..world(&[failed("getaddrinfo ENOTFOUND x\n", "c2\n"), answered(READY)])
     };
     run(&mut net, "Do it.", "build");
@@ -926,7 +922,7 @@ fn a_build_goes_neon_then_claude_code() {
 
     // Claude's own end words are not read from an Antigravity run: its credit words go on as Claude
     let mut credit = Fake {
-        source: gemini,
+        agy: true,
         ..world(&[
             Run {
                 answer: "Credit balance is too low\n",
@@ -945,12 +941,11 @@ fn a_build_goes_neon_then_claude_code() {
         (vec!["agy", "claude"], false)
     );
 
-    // a docs sweep or triage whose setting is a Gemini model runs it on the Gemini pool; refused, it goes on with no Gemini model
     for (label, effort, id) in [("docsweep", "medium", "medium"), ("triage", "max", "high")] {
         let settings: &'static str =
             Box::leak(format!("gemini-3.8-flash {effort} off").into_boxed_str());
         let mut w = Fake {
-            source: gemini,
+            agy: true,
             settings,
             ..world(&[Run {
                 answer: "READY x\n",
@@ -980,7 +975,7 @@ fn a_build_goes_neon_then_claude_code() {
         );
     }
     let mut refused_flash = Fake {
-        source: gemini,
+        agy: true,
         settings: "gemini-3.8-flash high off",
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
     };
@@ -994,7 +989,7 @@ fn a_build_goes_neon_then_claude_code() {
     ); // the docs sweep's Claude model, no wait
     assert!(refused_flash.slept.is_empty());
     let mut refused_triage = Fake {
-        source: gemini,
+        agy: true,
         settings: "gemini-3.8-flash high off",
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
     };
@@ -1006,7 +1001,7 @@ fn a_build_goes_neon_then_claude_code() {
         ),
         (vec!["agy", "claude"], Some("opus"))
     );
-    assert_eq!(refused_flash.refusals[0].2, Pool::Gemini);
+    assert_eq!(refused_flash.refusals.len(), 1);
     assert!(
         refused_flash
             .said
@@ -1017,7 +1012,7 @@ fn a_build_goes_neon_then_claude_code() {
         refused_flash.said
     );
     let mut groom = Fake {
-        source: both,
+        agy: true,
         settings: "gemini-3.8-flash high off",
         ..world(&[answered("READY x\n")])
     };
@@ -1029,10 +1024,10 @@ fn a_build_goes_neon_then_claude_code() {
 }
 
 #[test]
-fn two_ends_with_no_result_rest_the_pool() {
+fn two_ends_with_no_result_rest_the_key() {
     // Antigravity ending with no result and no refusal goes on as Claude at once, with no wait written
     let mut once = Fake {
-        source: gemini,
+        agy: true,
         ..world(&[
             Run {
                 answer: "I did some work\n",
@@ -1054,7 +1049,7 @@ fn two_ends_with_no_result_rest_the_pool() {
     );
     // two in a row count as a refusal: five hours of rest
     let mut twice = Fake {
-        source: gemini,
+        agy: true,
         misses: 1,
         ..world(&[answered("half\n"), answered(READY)])
     };
@@ -1063,8 +1058,7 @@ fn two_ends_with_no_result_rest_the_pool() {
         twice.refusals,
         [(
             "two sessions in a row ended with no result".to_string(),
-            now_s() + 5 * 3600,
-            Pool::Gemini
+            now_s() + 5 * 3600
         )]
     );
 }
@@ -1075,7 +1069,7 @@ fn fable_high_runs_on_neon_xhigh() {
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
     ));
     let mut fable = Fake {
-        source: gemini,
+        agy: true,
         settings: "fable high off",
         catalog: Some(xhigh),
         ..world(&[Run {
@@ -1642,7 +1636,7 @@ fn a_groom_on_fables_limit_starts_again_on_opus_high() {
 #[test]
 fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
     let mut w = Fake {
-        source: gemini,
+        agy: true,
         settings: "fable high off",
         ..world(&[answered("READY 0 finds\n")])
     };
@@ -1706,7 +1700,7 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
 fn an_order_session_runs_api_then_agy_then_the_subscription() {
     let mut rests = Fake {
         pick: Some(Source::Order),
-        source: gemini,
+        agy: true,
         ..world(&[answered(READY)])
     };
     run(&mut rests, "Do it.", "build");
@@ -1719,7 +1713,7 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
     let mut w = Fake {
         pick: Some(Source::Order),
         api_ready: true,
-        source: gemini,
+        agy: true,
         ..world(&[
             gone,
             Run {
@@ -1743,9 +1737,8 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
         1
     );
     assert!(
-        w.said.iter().any(|line| line.ends_with(
-            "the API credit ran out: it goes on at once on Antigravity's Gemini models"
-        )),
+        w.said.iter().any(|line| line
+            .ends_with("the API credit ran out: it goes on at once on Antigravity gemini-4-neon")),
         "{:?}",
         w.said
     );
@@ -1753,7 +1746,7 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
 }
 
 #[test]
-fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
+fn the_credit_running_out_names_the_step_that_runs_not_a_resting_key() {
     let gone = Run {
         answer: "Credit balance is too low\n",
         sid: "sid-1\n",
@@ -1762,7 +1755,8 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
     let mut w = Fake {
         pick: Some(Source::Order),
         api_ready: true,
-        source: |_| "subscription",
+        agy: true,
+        resting: true,
         ..world(&[gone, answered(READY)])
     };
     run(&mut w, "Do it.", "build");
@@ -1777,17 +1771,13 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
     );
 }
 
-fn neon_rests(pool: Pool) -> bool {
-    pool == Pool::Gemini
-}
-
 #[test]
 fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_subscription() {
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: true,
         refill: 3,
         ..world(&[answered(READY)])
@@ -1811,7 +1801,7 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
-        source: gemini,
+        agy: true,
         no_room: true,
         refill: 2,
         ..world(&[failed(QUOTA, ""), answered(READY)])
@@ -1821,7 +1811,7 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
         (end.result.as_str(), bins(&w)),
         ("READY abc1234 build", vec!["agy", "agy"])
     );
-    assert_eq!(w.refusals[0].2, Pool::Gemini);
+    assert_eq!(w.refusals.len(), 1);
     assert_eq!(w.room_waits.len(), 1);
     assert!(
         w.said
@@ -1838,38 +1828,6 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
 
 #[test]
 fn a_session_that_stops_partway_goes_on_where_the_walk_from_the_top_finds_a_source() {
-    let argon_order = vec![
-        Step::Agy("gemini-4-neon".into()),
-        Step::Agy("gemini-4-argon".into()),
-        Step::Subscription,
-    ];
-    // Neon refuses midway, the Claude week has no room, Argon runs: it goes on on Argon, never waits, never takes the subscription
-    let mut argon = Fake {
-        pick: Some(Source::Order),
-        order: Some(argon_order),
-        source: both,
-        excluded: Some(Default::default()),
-        no_room: true,
-        ..world(&[failed(QUOTA, ""), answered(READY)])
-    };
-    let end = run(&mut argon, "Do it.", "build");
-    assert_eq!(
-        (end.result.as_str(), bins(&argon)),
-        ("READY abc1234 build", vec!["agy", "agy"])
-    );
-    assert_eq!(
-        [
-            agy_ran(&argon.calls[0]).as_str(),
-            after(&argon.calls[1], "--model").unwrap()
-        ],
-        ["gemini-4-neon high", "gemini-4-argon"]
-    );
-    assert!(
-        argon.calls[1].args[1].starts_with(AGY_GOES_ON),
-        "it goes on with the task again"
-    );
-    assert!(argon.slept.is_empty() && argon.room_waits.is_empty());
-
     // the credit was off when the session began and runs when Neon refuses: it comes before the subscription in the order, so it goes on there
     let opens = Run {
         err: QUOTA,
@@ -1883,7 +1841,7 @@ fn a_session_that_stops_partway_goes_on_where_the_walk_from_the_top_finds_a_sour
             Step::Agy("gemini-4-neon".into()),
             Step::Subscription,
         ]),
-        source: gemini,
+        agy: true,
         no_room: false,
         ..world(&[opens, answered(READY)])
     };
@@ -1932,8 +1890,8 @@ fn with_room_in_the_claude_week_a_resting_neon_goes_to_the_subscription() {
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -1960,7 +1918,7 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
             Step::Agy("gemini-4-neon".into()),
             Step::Subscription,
         ]),
-        source: gemini,
+        agy: true,
         ..world(&[Run {
             answer: READY,
             tokens: 2,
@@ -1983,7 +1941,7 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
     let mut sweep = Fake {
         pick: Some(Source::Antigravity),
         settings: "gemini-4-hydrogen high off",
-        source: both,
+        agy: true,
         ..world(&[Run {
             answer: "READY x\n",
             tokens: 1,
@@ -2015,7 +1973,7 @@ fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
         let mut w = Fake {
             pick: Some(Source::Order),
             order: Some(vec![Step::Agy(model.into()), Step::Subscription]),
-            source: both,
+            agy: true,
             no_room: true,
             ..world(&[answered(READY)])
         };
@@ -2030,7 +1988,7 @@ fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
 }
 
 #[test]
-fn an_argon_refusal_rests_argon_alone() {
+fn a_refusal_rests_every_antigravity_step() {
     let order = || {
         Some(vec![
             Step::Agy("gemini-4-argon".into()),
@@ -2041,15 +1999,14 @@ fn an_argon_refusal_rests_argon_alone() {
     let mut refused = Fake {
         pick: Some(Source::Order),
         order: order(),
-        source: both,
+        agy: true,
         excluded: Some(Default::default()),
         ..world(&[failed(QUOTA, ""), answered(READY)])
     };
     run(&mut refused, "Do it.", "build");
-    assert_eq!(
-        refused.refusals.iter().map(|r| r.2).collect::<Vec<_>>(),
-        [Pool::Argon]
-    );
+    assert_eq!(bins(&refused), ["agy", "claude"]);
+    assert_eq!(after(&refused.calls[0], "--model"), Some("gemini-4-argon"));
+    assert_eq!(refused.refusals.len(), 1);
 }
 
 #[test]
@@ -2113,8 +2070,8 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
             Step::Subscription,
         ]),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: true,
         refill: 2,
         settings: "sonnet high off",
@@ -2156,7 +2113,7 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
 #[test]
 fn equal_levels_and_listed_agy_efforts_reach_agy() {
     let mut sonnet = Fake {
-        source: both,
+        agy: true,
         settings: "sonnet high off",
         ..world(&[Run {
             answer: READY,
@@ -2182,7 +2139,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
 
     // Opus xhigh falls to Neon high
     let mut opus = Fake {
-        source: both,
+        agy: true,
         settings: "opus xhigh off",
         ..world(&[Run {
             answer: READY,
@@ -2203,7 +2160,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
 
     // Unmapped Opus low runs Neon low
     let mut unmapped = Fake {
-        source: gemini,
+        agy: true,
         settings: "opus low off",
         ..world(&[Run {
             answer: READY,
@@ -2228,7 +2185,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
     ));
     let mut listed = Fake {
-        source: both,
+        agy: true,
         settings: "fable high off",
         catalog: Some(with_xhigh),
         ..world(&[Run {
@@ -2258,7 +2215,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#,
     ));
     let mut capped = Fake {
-        source: both,
+        agy: true,
         settings: "fable high off",
         catalog: Some(without_xhigh),
         ..world(&[Run {
@@ -2279,7 +2236,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
 fn a_gemini_base_never_falls_to_fable() {
     let mut w = Fake {
         pick: Some(Source::Order),
-        source: both,
+        agy: true,
         settings: "gemini-4-neon xhigh off",
         ..world(&[failed(QUOTA, ""), answered("READY triage\n")])
     };
@@ -2300,7 +2257,7 @@ fn equal_mapped_claude_model_respects_exclusions() {
         let mut w = Fake {
             pick: Some(Source::Order),
             order: Some(vec![Step::Subscription]),
-            source: gemini,
+            agy: true,
             settings: "gemini-4-neon high off",
             excluded: Some(sub_ex),
             ..world(&[failed(QUOTA, ""), answered("READY x\n")])
@@ -2329,7 +2286,7 @@ fn equal_mapped_claude_model_respects_exclusions() {
     let mut kept = Fake {
         pick: Some(Source::Order),
         order: Some(vec![Step::Subscription]),
-        source: both,
+        agy: true,
         settings: "gemini-4-neon high off",
         excluded: Some(sonnet_ex),
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
@@ -2367,8 +2324,8 @@ fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2387,8 +2344,8 @@ fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2418,8 +2375,8 @@ fn with_no_room_and_nothing_after_the_subscription_able_to_run_the_session_waits
         order: Some(neon_sub_api()),
         api_ready: false,
         api_back: 2,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2446,8 +2403,8 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         pick: Some(Source::Order),
         order: Some(old.clone()),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2465,8 +2422,8 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         pick: Some(Source::Order),
         order: Some(old),
         api_ready: false,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2518,8 +2475,8 @@ fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: false,
         week_full_looks: 99,
         ..world(&[answered(READY)])
@@ -2543,8 +2500,8 @@ fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit(
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
         api_ready: true,
-        source: gemini,
-        resting: neon_rests,
+        agy: true,
+        resting: true,
         no_room: false,
         ..world(&[limit, answered(READY)])
     };
@@ -2588,7 +2545,7 @@ fn a_parked_item_ends_without_resume_or_fallback() {
     );
 
     let mut agy = Fake {
-        source: both,
+        agy: true,
         item_parked: |item, calls, _| item == "My item." && calls >= 1,
         ..world(&[failed("", "conv-1\n"), answered(READY)])
     };
@@ -2617,7 +2574,7 @@ fn a_parked_item_ends_without_resume_or_fallback() {
 #[test]
 fn antigravity_never_starts_when_the_key_is_gone_and_the_chain_goes_on() {
     let mut w = Fake {
-        source: both,
+        agy: true,
         keys: [true, false].into(),
         ..world(&[answered("READY x\n")])
     };
@@ -2642,8 +2599,8 @@ fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_fo
         let mut w = Fake {
             pick: Some(Source::Order),
             order: Some(order),
-            source: gemini,
-            resting: neon_rests,
+            agy: true,
+            resting: true,
             api_ready: false,
             no_room: true,
             held: "/state/.ship.lock",

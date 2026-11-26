@@ -8,7 +8,6 @@ use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{EqualRow, Orders, Step};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::masters::Masters;
-use prw_dev::session::pool::Pool;
 use prw_dev::session::{Settings, World};
 use prw_dev::ship::macwait::Hold;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -50,7 +49,6 @@ pub struct Call {
     pub bin: String,
 }
 
-/// A made-up world: `runs`, one a run of claude; the settings said; the Pause at each look; what each pool runs on
 pub struct Fake {
     pub runs: VecDeque<Run>,
     pub settings: &'static str,
@@ -59,11 +57,11 @@ pub struct Fake {
     pub charter: &'static str,
     pub looks: VecDeque<bool>, // the Pause at each look, then `paused`
     pub paused: bool,
-    pub source: fn(Pool) -> &'static str, // what each Antigravity pool runs on: its step is ready when it says "antigravity"
-    pub pick: Option<Source>, // the row's pick; none: Antigravity when a pool is on, else the subscription
-    pub api_ready: bool,      // the API credit can run
-    pub api_back: usize,      // after this many sleeps the API credit can run again
-    pub resting: fn(Pool) -> bool,
+    pub agy: bool,
+    pub pick: Option<Source>,
+    pub api_ready: bool, // the API credit can run
+    pub api_back: usize, // after this many sleeps the API credit can run again
+    pub resting: bool,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
     pub misses: u32,
@@ -76,7 +74,7 @@ pub struct Fake {
     pub calls: Vec<Call>,
     pub begun: Vec<String>,
     pub asked: Vec<(String, String)>,
-    pub refusals: Vec<(String, i64, Pool)>,
+    pub refusals: Vec<(String, i64)>,
     pub oks: u32,
     pub stopped: &'static str,               // state/STOPPED's text
     pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
@@ -103,11 +101,11 @@ pub fn world(runs: &[Run]) -> Fake {
         charter: "",
         looks: VecDeque::new(),
         paused: false,
-        source: |_| "subscription",
+        agy: false,
         pick: None,
         api_ready: false,
         api_back: usize::MAX,
-        resting: |_| false,
+        resting: false,
         commit: |sha| sha.to_string(),
         came: |_, _| false,
         misses: 0,
@@ -139,29 +137,13 @@ pub fn world(runs: &[Run]) -> Fake {
     }
 }
 
-/// Neon's pool, then the subscription: the order of a lane that crawls on Neon
 pub fn neon_order() -> Vec<Step> {
     vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
 }
 
-pub fn both(_: Pool) -> &'static str {
-    "antigravity"
-}
-
-pub fn gemini(pool: Pool) -> &'static str {
-    if pool == Pool::Gemini {
-        "antigravity"
-    } else {
-        "subscription"
-    }
-}
-
 impl Fake {
-    /// A pool that refused rests until the refill (`refill` sleeps), as its wait file does
-    fn rests(&self, pool: Pool) -> bool {
-        self.slept.len() < self.refill
-            && ((self.resting)(pool)
-                || self.refusals.iter().any(|(_, _, refused)| *refused == pool))
+    fn rests(&self) -> bool {
+        self.slept.len() < self.refill && (self.resting || !self.refusals.is_empty())
     }
 }
 
@@ -294,15 +276,10 @@ impl World for Fake {
             .unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
     }
     fn pick(&mut self, _: &str) -> Source {
-        self.pick.unwrap_or_else(|| {
-            if Pool::ALL
-                .iter()
-                .any(|pool| (self.source)(*pool) == "antigravity")
-            {
-                Source::Antigravity
-            } else {
-                Source::Subscription
-            }
+        self.pick.unwrap_or(if self.agy {
+            Source::Antigravity
+        } else {
+            Source::Subscription
         })
     }
     fn masters(&mut self) -> Masters {
@@ -314,25 +291,18 @@ impl World for Fake {
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
-            Step::Agy(_) => step.pool().map_or_else(
-                || {
-                    Pool::ALL
-                        .iter()
-                        .any(|pool| (self.source)(*pool) == "antigravity")
-                },
-                |pool| (self.source)(pool) == "antigravity" && !self.rests(pool),
-            ),
+            Step::Agy(_) => self.agy && !self.rests(),
             Step::Subscription => true,
         }
     }
     fn agy_note(&mut self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool) {
-        self.refusals.push((words.to_string(), until, pool));
+    fn agy_refused(&mut self, words: &str, until: i64) {
+        self.refusals.push((words.to_string(), until));
     }
-    fn agy_until(&mut self, pool: Pool) -> Option<i64> {
-        self.rests(pool).then_some(1793000000)
+    fn agy_until(&mut self) -> Option<i64> {
+        self.rests().then_some(1793000000)
     }
     fn week_full(&mut self) -> bool {
         self.slept.len() < self.week_full_looks
@@ -349,11 +319,11 @@ impl World for Fake {
     fn agy_signed_in(&mut self, _: &str) -> bool {
         self.signed_in.pop_front().unwrap_or(false)
     }
-    fn agy_missed(&mut self, _: Pool) -> u32 {
+    fn agy_missed(&mut self) -> u32 {
         self.misses += 1;
         self.misses
     }
-    fn agy_ok(&mut self, _: Pool) {
+    fn agy_ok(&mut self) {
         self.oks += 1;
     }
     fn credit_used_up(&mut self, _: &str) {

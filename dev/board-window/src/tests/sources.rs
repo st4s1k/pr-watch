@@ -1,8 +1,6 @@
 use super::*;
-use crate::session::pool::Pool;
 
 fn read(on: bool, until: i64) -> Settings {
-    let rests = until > Timestamp::now().as_second();
     let mut s = Settings {
         antigravity_on: on,
         api_credit: true,
@@ -10,30 +8,7 @@ fn read(on: bool, until: i64) -> Settings {
         ..Settings::default()
     };
     s.orders.plan = s.orders.build.clone();
-    if rests {
-        s.pools_open.clear();
-    }
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
-    s
-}
-
-fn on_neon(open: &[Pool]) -> Settings {
-    let order = vec![
-        Step::Agy("gemini-4-argon".into()),
-        Step::Agy("gemini-4-neon".into()),
-        Step::Subscription,
-    ];
-    let orders = crate::reader::sources::Orders {
-        plan: order.clone(),
-        build: order,
-        ..crate::reader::sources::Orders::defaults()
-    };
-    let mut s = Settings {
-        antigravity_on: true,
-        orders,
-        ..Settings::default()
-    };
-    s.pools_open = open.to_vec();
     s
 }
 
@@ -88,26 +63,6 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
 }
 
 #[test]
-fn a_low_argon_pool_is_skipped_but_antigravity_still_runs() {
-    let mut s = on_neon(&[Pool::Gemini]);
-    s.orders.build = vec![Step::Agy("gemini-4-argon".into()), Step::Subscription];
-    s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
-    assert!(
-        !Sources::off_subscription(&s, "tools"),
-        "its Argon pool is skipped, so the session runs on the subscription"
-    );
-    assert!(
-        !Sources::hover(&s, "tools").is_some(),
-        "no wait of Antigravity is ahead: no hover"
-    );
-    assert_eq!(
-        Sources::back(&s, ""),
-        None,
-        "the card does not say Antigravity is out of quota"
-    );
-}
-
-#[test]
 fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
     let mut s = Settings {
         antigravity_on: true,
@@ -134,7 +89,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
         Sources::off_subscription(&s, "bugs"),
         "the credit rests an hour"
     );
-    s.pools_open.clear();
+    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
     assert!(
         !Sources::off_subscription(&s, "bugs"),
         "both rest: the subscription"
@@ -142,26 +97,15 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
 }
 
 #[test]
-fn a_closed_neon_pool_puts_the_lane_on_the_subscription() {
+fn a_resting_key_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
         antigravity_on: true,
         ..Settings::default()
     };
     s.orders.plan = s.orders.build.clone();
     assert!(Sources::off_subscription(&s, "bugs"));
-    s.pools_open = vec![Pool::Argon];
-    assert!(!Sources::off_subscription(&s, "bugs"));
-}
-
-#[test]
-fn a_lane_runs_on_neon_while_the_argon_pool_rests() {
-    let mut s = on_neon(&[Pool::Gemini]);
     s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
-    assert!(
-        Sources::off_subscription(&s, "bugs"),
-        "the first ready step is Neon's: the gate does not hold the lane"
-    );
-    assert!(Sources::off_subscription(&s, "tools"));
+    assert!(!Sources::off_subscription(&s, "bugs"));
 }
 
 #[test]
@@ -178,7 +122,6 @@ fn an_orchestrator_step_is_never_on_antigravity() {
     let s = Settings {
         antigravity_on: true,
         orders,
-        pools_open: vec![],
         ..Settings::default()
     };
     assert!(!Sources::off_subscription(&s, "bugs"));

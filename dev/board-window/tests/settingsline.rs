@@ -5,7 +5,7 @@
 // runner/ts/tests/settings.test.mjs and the state files' part of agy.test.mjs.
 use jiff::Timestamp;
 use prw_dev::session::masters::Masters;
-use prw_dev::session::pool::Pool;
+use prw_dev::session::pool::KeyRest;
 use prw_dev::session::settingsline::SettingsLine;
 use serde_json::{json, Value};
 use std::fs;
@@ -117,13 +117,12 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     .unwrap();
     assert!(SettingsLine::lane_off_subscription(&t, "tools"));
     let now = Timestamp::now();
-    Pool::Gemini.rest(&state, now.as_second() + 3600, now);
+    KeyRest::rest(&state, now.as_second() + 3600, now);
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
 }
 
 #[test]
 fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscription() {
-    // 2026-11-22: the Claude week 100 %, the Gemini week at 9 %, Argon at 100 %, the credit on from 16:03: every runner waited
     let t = tools("lane-off-subscription");
     let state = t.join("state");
     let order = [
@@ -139,15 +138,15 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
     .unwrap();
     fs::write(state.join("antigravity.on"), "x").unwrap();
     let now = Timestamp::now();
-    Pool::Gemini.rest(&state, now.as_second() + 3600, now);
+    KeyRest::rest(&state, now.as_second() + 3600, now);
     assert!(
-        SettingsLine::lane_off_subscription(&t, "tools"),
-        "Argon runs: the Claude week is not asked"
+        !SettingsLine::lane_off_subscription(&t, "tools"),
+        "Argon rests with Neon: the key has one rest"
     );
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(
         SettingsLine::lane_off_subscription(&t, "tools"),
-        "the credit is before Argon and runs: the Claude week is not asked"
+        "the credit is first and runs: the Claude week is not asked"
     );
     let used = Timestamp::now() - Duration::from_secs(600);
     fs::write(
@@ -155,10 +154,9 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
         json!({"used_up_at": used.to_string()}).to_string(),
     )
     .unwrap();
-    Pool::Argon.rest(&state, now.as_second() + 3600, now);
     assert!(
         !SettingsLine::lane_off_subscription(&t, "tools"),
-        "the credit is used up and every pool rests: only the subscription is left"
+        "the credit is used up and the key rests: only the subscription is left"
     );
 }
 
@@ -379,7 +377,6 @@ fn a_source_counts_only_while_its_switch_is_on() {
         ["subscription", "api", "api", "api"]
     );
 
-    // Antigravity counts while its switch is on and no wait of the pool is ahead; the Gemini pool rests apart from the Claude one
     let t = tools("source");
     let state = t.join("state");
     fs::write(state.join("sessions.json"), picks.to_string()).unwrap();
@@ -388,60 +385,19 @@ fn a_source_counts_only_while_its_switch_is_on() {
     fs::write(state.join("antigravity.on"), "x").unwrap();
     assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
     let now = Timestamp::now();
-    assert!(Pool::Gemini.rest(&state, now.as_second() + 3600, now)); // the first to say it
-    assert!(!Pool::Gemini.rest(&state, now.as_second() + 60, now)); // a wait was ahead: the later one stays
+    assert!(KeyRest::rest(&state, now.as_second() + 3600, now));
+    assert!(!KeyRest::rest(&state, now.as_second() + 60, now));
     assert_eq!(
-        fs::read_to_string(state.join("antigravity-gemini-until")).unwrap(),
+        fs::read_to_string(state.join("antigravity-key-until")).unwrap(),
         format!("{}\n", now.as_second() + 3600)
     );
-    assert_eq!(
-        [Pool::Gemini, Pool::Claude].map(|pool| pool.ready(&state, now)),
-        [false, true]
-    );
+    assert!(!KeyRest::ready(&state, now));
     assert_eq!(SettingsLine::at(&t, &asked), "subscription");
-    // the misses in a row are counted for each pool, and an answer or a rest ends the run
-    assert_eq!(
-        [
-            Pool::Claude.missed(&state),
-            Pool::Claude.missed(&state),
-            Pool::Gemini.missed(&state)
-        ],
-        [1, 2, 1]
-    );
-    Pool::Claude.no_miss(&state);
-    assert_eq!(Pool::Claude.missed(&state), 1);
-    Pool::Claude.rest(&state, now.as_second() + 60, now);
-    assert!(!state.join("antigravity-misses").exists());
-}
-
-#[test]
-fn argon_rests_and_counts_its_misses_apart_from_the_other_pools() {
-    let t = tools("argon-rest");
-    let state = t.join("state");
-    let now = Timestamp::now();
-    assert!(Pool::Argon.rest(&state, now.as_second() + 3600, now));
-    assert_eq!(
-        fs::read_to_string(state.join("antigravity-argon-until")).unwrap(),
-        format!("{}\n", now.as_second() + 3600)
-    );
-    assert!(
-        !state.join("antigravity-until").exists()
-            && !state.join("antigravity-gemini-until").exists()
-    );
-    // the misses in a row are counted for Argon on their own
-    assert_eq!(
-        [
-            Pool::Argon.missed(&state),
-            Pool::Argon.missed(&state),
-            Pool::Gemini.missed(&state),
-            Pool::Claude.missed(&state)
-        ],
-        [1, 2, 1, 1]
-    );
-    assert_eq!(
-        fs::read_to_string(state.join("antigravity-argon-misses")).unwrap(),
-        "2\n"
-    );
+    assert_eq!([KeyRest::missed(&state), KeyRest::missed(&state)], [1, 2]);
+    KeyRest::no_miss(&state);
+    assert_eq!(KeyRest::missed(&state), 1);
+    KeyRest::rest(&state, now.as_second() + 60, now);
+    assert!(!state.join("antigravity-key-misses").exists());
 }
 
 #[test]
@@ -513,16 +469,4 @@ fn the_review_row_gives_its_model_and_effort() {
         [review("M", &cheap), review("L", &cheap)],
         ["opus high off", "opus high off"]
     );
-}
-
-#[test]
-fn a_rest_ending_at_the_same_time_is_said_once_even_after_its_wait_was_cleared() {
-    let state = tools("said-once").join("state");
-    let now = Timestamp::now();
-    let until = now.as_second() + 3600;
-    assert!(Pool::Gemini.rest(&state, until, now));
-    fs::remove_file(Pool::Gemini.wait_file(&state)).unwrap();
-    assert!(!Pool::Gemini.rest(&state, until, now));
-    fs::remove_file(Pool::Gemini.wait_file(&state)).unwrap();
-    assert!(Pool::Gemini.rest(&state, until + 60, now));
 }

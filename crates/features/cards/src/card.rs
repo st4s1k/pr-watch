@@ -5,7 +5,7 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::wire::{refused, Failure};
+use prw_core::wire::{refused, usage, Failure};
 use prw_core::{claimed, clock, door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
@@ -22,6 +22,12 @@ use crate::review_notes::ReviewNotes;
 
 pub const PR: &str = "pr";
 const ITEM: &str = "item";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EndedFix {
+    pub id: String,
+    pub ended_at: i64,
+}
 
 pub struct Card {
     pub key: String,
@@ -47,6 +53,7 @@ pub struct Card {
     pub level: &'static str,
     pub level_why: String,
     pub fix_starts: Option<u32>,
+    pub ended_fixes: Vec<EndedFix>,
     pub claim: Option<String>,
 }
 
@@ -168,6 +175,10 @@ impl Card {
                 ))
             })?;
             let push = PushNotes::of(conn, &kept.key)?;
+            let ended_fixes = Self::ended_fixes(conn, &kept.key)?;
+            let fix_starts = (!ended_fixes.is_empty())
+                .then_some(ended_fixes.len() as u32)
+                .or(Self::fix_starts(conn, &kept.key)?);
             cards.push(Card {
                 claim: claimed::Claims(conn).holder(&pic.ticket),
                 questions: Self::blocking_questions(conn, &pic.ticket),
@@ -178,7 +189,8 @@ impl Card {
                 author_name,
                 level: "",
                 level_why: String::new(),
-                fix_starts: Self::fix_starts(conn, &kept.key)?,
+                fix_starts,
+                ended_fixes,
                 repo,
                 number,
                 ended: table
@@ -222,6 +234,18 @@ impl Card {
             }
         }
         Ok(cards)
+    }
+
+    fn ended_fixes(conn: &Connection, key: &str) -> Result<Vec<EndedFix>, Failure> {
+        let records = prw_sessions::record::Record::ended_fixes_of_pr(conn, key)
+            .map_err(|err| usage(err.to_string()))?;
+        Ok(records
+            .into_iter()
+            .map(|record| EndedFix {
+                id: record.id,
+                ended_at: record.event_at.max(record.began),
+            })
+            .collect())
     }
 
     fn fix_starts(conn: &Connection, key: &str) -> Result<Option<u32>, Failure> {
@@ -297,5 +321,50 @@ impl Card {
             })
             .map(|one| one["for"].as_str().unwrap_or_default().to_string())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
+        let dir = std::env::temp_dir().join(format!("prw-card-fixes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+        for (id, kind, pr, state, began, event_at) in [
+            (
+                "PRJ-191-accounts-191-fix",
+                "fix",
+                "accounts#191",
+                "ended",
+                100,
+                150,
+            ),
+            ("live-fix", "fix", "accounts#191", "working", 200, 0),
+            ("review-1", "review", "accounts#191", "ended", 300, 350),
+            ("other-fix", "fix", "accounts#192", "ended", 400, 450),
+        ] {
+            conn.execute(
+                &format!(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, event_at)
+                     VALUES (?1, ?2, ?2, ?3, '', '', '', {began}, ?4, {began}, {event_at})"
+                ),
+                [id, kind, pr, state],
+            )
+            .unwrap();
+        }
+        let fixes = Card::ended_fixes(&conn, "accounts#191").unwrap();
+        assert_eq!(
+            fixes,
+            vec![EndedFix {
+                id: "PRJ-191-accounts-191-fix".into(),
+                ended_at: 150,
+            }]
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

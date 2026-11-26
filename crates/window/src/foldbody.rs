@@ -6,6 +6,7 @@ use crate::myprs::{Card, FoldRow};
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::CardAction;
 use crate::replies::Replies;
+use crate::sessions::Watch;
 use crate::toolparts;
 use eframe::egui::{Response, RichText, Role, Ui, WidgetInfo};
 use prw_ui::controls;
@@ -65,7 +66,11 @@ impl FoldBody {
             "ended" => {
                 let mut pressed = None;
                 for part in opens["parts"].as_array().into_iter().flatten() {
-                    pressed = Self::comment(ui, card, part, outs.pending).or(pressed);
+                    if part["kind"].as_str() == Some("session") {
+                        Self::ended_session(ui, part, outs);
+                    } else {
+                        pressed = Self::comment(ui, card, part, outs.pending).or(pressed);
+                    }
                 }
                 pressed
             }
@@ -257,6 +262,17 @@ impl FoldBody {
         let t = theme::tokens(ui.ctx());
         Replies::line(ui, &opens["first"]);
         Replies::thread(ui, &opens["thread"]);
+        if let Some(said) = opens["state"]["said"]["text"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+        {
+            let colour = if opens["state"]["said"]["look"].as_str() == Some("call") {
+                t.amber
+            } else {
+                t.muted
+            };
+            ui.label(RichText::new(said).color(colour));
+        }
         let id = opens["id"].as_str().unwrap_or("");
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
@@ -569,5 +585,32 @@ impl FoldBody {
         } else {
             controls::web_link(ui, text, url);
         }
+    }
+
+    fn ended_session(ui: &mut Ui, part: &Value, outs: &mut Outs) {
+        let t = theme::tokens(ui.ctx());
+        let id = part["id"].as_str().unwrap_or("");
+        let name = part["name"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(id);
+        if id.is_empty() {
+            return;
+        }
+        let ended_at = part["endedAt"].as_str().unwrap_or("");
+        ui.horizontal_wrapped(|ui| {
+            if widgets::link(ui, name, false).clicked() {
+                *outs.watch = Some(Watch {
+                    id: id.to_string(),
+                    name: format!("{name}: fix session"),
+                });
+            }
+            let words = if ended_at.is_empty() {
+                "ended".to_string()
+            } else {
+                format!("ended {ended_at}")
+            };
+            ui.label(RichText::new(words).color(t.muted));
+        });
     }
 }

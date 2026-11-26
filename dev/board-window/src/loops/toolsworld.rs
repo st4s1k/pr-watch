@@ -170,6 +170,18 @@ impl ToolsWorld for Real {
         LaneStart(self.ship()).plan_file(slug)
     }
 
+    fn plan_path(&mut self, slug: &str) -> String {
+        LaneStart(self.ship()).plan_path(slug)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        LaneStart(self.ship()).write(path, text);
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        LaneStart(self.ship()).touched(from, to, paths)
+    }
+
     fn ready(&mut self) -> bool {
         self.pass.ready()
     }

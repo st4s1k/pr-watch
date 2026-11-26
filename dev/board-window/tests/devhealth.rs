@@ -75,6 +75,7 @@ fn world() -> Facts {
         sessions: r#"{"refactor":{"builders":2}}"#.into(),
         board: board(),
         builds_mounted: true,
+        free_gb: 100.0,
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -526,4 +527,17 @@ fn a_builds_disk_not_mounted_is_one_line() {
     };
     assert_eq!(lines(Facts::builds_disk, &off), ["builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
     assert_eq!(off.problems().len(), 1);
+}
+
+#[test]
+fn a_main_disk_under_20_gb_free_is_one_line() {
+    assert_eq!(lines(Facts::disk_room, &world()), none());
+    let low = Facts {
+        free_gb: 3.2,
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::disk_room, &low),
+        ["main disk has 3 GB free, under 20 GB · dev session"]
+    );
 }

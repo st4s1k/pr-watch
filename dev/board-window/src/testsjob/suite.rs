@@ -1,5 +1,6 @@
 use super::bugs::Failed;
 use super::TestsWorld;
+use crate::diskfull::DiskFull;
 use crate::ship::cargo::Cargo;
 use crate::ship::macwait::MacWait;
 use crate::ship::short;
@@ -18,6 +19,7 @@ pub enum End {
     Passed,
     Failed,
     Slept,
+    DiskFull,
     Yielded,
 }
 
@@ -52,6 +54,9 @@ impl SuiteEnd {
                 Cargo::ran_of(&text).unwrap_or(0)
             ));
             return Self::ended(End::Passed, &log, vec![]);
+        }
+        if DiskFull::in_log(&text) {
+            return Self::ended(End::DiskFull, &log, vec![]);
         }
         let z1 = w.slept();
         if z1 - z0 > MOST_SLEEP {
@@ -94,7 +99,11 @@ impl SuiteEnd {
         if w.slept() - z1 > MOST_SLEEP {
             return Self::slept_through(w, &label, "rerun", &log);
         }
-        let still = Cargo::nextest_failures(&lines.join("\n"));
+        let text = lines.join("\n");
+        if DiskFull::in_log(&text) {
+            return Self::ended(End::DiskFull, &rerun, vec![]);
+        }
+        let still = Cargo::nextest_failures(&text);
         if still.is_empty() {
             let why: String = lines
                 .iter()

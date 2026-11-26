@@ -39,11 +39,19 @@ struct Fake {
     free: f64,
     now: SystemTime,
     builds: PathBuf,
+    compacted: std::cell::Cell<u32>,
 }
 
 impl World for Fake {
     fn builds_disk(&self) -> PathBuf {
         self.builds.clone()
+    }
+    fn builds_mounted(&self) -> bool {
+        self.builds.is_dir()
+    }
+    fn compact_builds(&self) -> Result<(), Error> {
+        self.compacted.set(self.compacted.get() + 1);
+        Ok(())
     }
     fn procs(&self) -> Result<Vec<Proc>, Error> {
         self.procs.clone().map_err(Error::Failed)
@@ -66,6 +74,7 @@ fn idle(hours: u64) -> Fake {
         free: 100.0,
         now: SystemTime::now() + Duration::from_secs(hours * HOUR),
         builds: PathBuf::from("/var/empty/no-builds-disk"),
+        compacted: Default::default(),
     }
 }
 
@@ -423,5 +432,38 @@ fn the_net_deletes_a_stale_target_beside_a_fresh_one() {
         "the old target goes"
     );
     assert!(both.join("target").exists(), "the fresh one stays");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_low_main_disk_compacts_the_builds_disk_only_while_no_runner_builds() {
+    let dir = temp("compact");
+    let tools = dir.join("clone/dev");
+    let work = folder(&dir.join("work/dev"));
+    let builds = dir.join("builds");
+    fs::create_dir_all(&builds).unwrap();
+    let low = |cwds: Vec<(String, PathBuf)>, free: f64| Fake {
+        cwds: Ok(cwds),
+        free,
+        builds: builds.clone(),
+        ..idle(0)
+    };
+    let places = [dir.join("work")];
+
+    let building = low(vec![("7".into(), fs::canonicalize(&work).unwrap())], 3.0);
+    TargetSweep::net_at(&building, &tools, &places);
+    assert_eq!(building.compacted.get(), 0, "a build works in a folder");
+
+    let room = low(vec![], 25.0);
+    TargetSweep::net_at(&room, &tools, &places);
+    assert_eq!(room.compacted.get(), 0, "25 GB free is room enough");
+
+    let quiet = low(vec![], 3.0);
+    TargetSweep::net_at(&quiet, &tools, &places);
+    TargetSweep::net_at(&quiet, &tools, &places);
+    assert_eq!(quiet.compacted.get(), 1, "once an hour at most");
+    assert!(log(&tools)
+        .iter()
+        .any(|l| l.ends_with("builds disk: compacted, main disk 3 GB free")));
     let _ = fs::remove_dir_all(&dir);
 }

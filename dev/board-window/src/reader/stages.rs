@@ -175,12 +175,13 @@ static SUITE_MIN: LazyLock<Regex> = LazyLock::new(|| {
 static NOT_PARSED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"does not parse: ?(.*)").expect("a fixed pattern"));
 
-fn step_words(step: &str) -> &'static str {
+fn step_words(step: &str) -> &str {
     match step {
         "scripts" => "scripts being parsed",
         "cargo" => "cargo runs",
         "lock" => "waits for the cargo lock",
         "tests" => "the changed files' tests run",
+        full if full.starts_with("disk full") => full,
         _ => "checking",
     }
 }

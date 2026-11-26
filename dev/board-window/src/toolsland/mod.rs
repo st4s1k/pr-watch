@@ -9,6 +9,7 @@ pub mod versionclash;
 pub mod world;
 
 use crate::cmds::devhome::DevHome;
+use crate::diskfull::DiskFull;
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
@@ -37,6 +38,9 @@ pub trait LandWorld {
     fn wt(&self) -> String;
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
+    fn disk_free(&mut self) -> f64 {
+        DiskFull::main_free_gb()
+    }
     fn flight(&mut self, args: &[&str]);
     fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End;
     fn read(&mut self, path: &str) -> String;
@@ -219,11 +223,29 @@ impl ToolsLand {
             );
             return Ok(());
         }
-        if w.check(log) {
-            let last = Self::last_line(&w.read(log));
-            w.say(&format!("  check passed ({last})"));
-            return Ok(());
+        while !w.check(log) {
+            if !DiskFull::in_log(&w.read(log)) {
+                return Self::check_failed(w, log);
+            }
+            Self::wait_for_room(w);
         }
+        let last = Self::last_line(&w.read(log));
+        w.say(&format!("  check passed ({last})"));
+        Ok(())
+    }
+
+    fn wait_for_room(w: &mut dyn LandWorld) {
+        let full = DiskFull::words(w.disk_free());
+        let note = format!("{full}: checked again when there is room");
+        w.say(&format!("  {note}"));
+        w.flight(&["check", "--note", &note]);
+        DiskFull::wait(|seconds| {
+            w.sleep(seconds);
+            w.disk_free()
+        });
+    }
+
+    fn check_failed(w: &mut dyn LandWorld, log: &str) -> Result<(), CheckFailed> {
         let parts = format!("({})", CheckFailed::checks(&w.read(log)));
         w.say(&format!("  check failed: {parts}"));
         CheckFailed::because(format!("the check failed {parts}"))

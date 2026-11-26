@@ -125,6 +125,11 @@ impl BuildsDisk {
         Self::hdiutil(&["detach".as_ref(), self.mount.as_os_str()])
     }
 
+    pub fn compact_again(&self) -> Result<(), Error> {
+        self.detach()?;
+        self.attach()
+    }
+
     pub fn make(&self) -> Result<Vec<String>, Error> {
         let mut did = vec![];
         if !self.image.is_file() {

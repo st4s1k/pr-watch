@@ -1,5 +1,6 @@
 use super::process::Process;
-use super::{short, ShipWorld};
+use super::{short, wait_for_room, ShipWorld};
+use crate::diskfull::DiskFull;
 use crate::program::Program;
 use regex::Regex;
 use std::ffi::OsStr;
@@ -12,6 +13,7 @@ use std::time::Instant;
 
 pub const CARGO_MISSING: &str = "cargo missing";
 pub const GUARD_TESTS: &str = "test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)";
+pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const JOBS: &str = "4";
@@ -238,8 +240,14 @@ impl Cargo<'_> {
             return None;
         }
         let log = w.log_of("cargo", sha);
-        w.say(&format!("  {build} runs cargo"));
-        let bad = w.cargo(sha, &log, &checks);
+        let bad = loop {
+            w.say(&format!("  {build} runs cargo"));
+            let bad = w.cargo(sha, &log, &checks);
+            if !Self::no_room(&bad) {
+                break bad;
+            }
+            wait_for_room(w, sha);
+        };
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!("  cargo is not installed for {build}: stopping"));
             return None;
@@ -250,6 +258,10 @@ impl Cargo<'_> {
         }
         w.say(&format!("  {build} fails cargo: {}", bad.join(" ")));
         Some((bad, log))
+    }
+
+    pub fn no_room(bad: &[String]) -> bool {
+        bad.iter().any(|step| step == DISK_FULL)
     }
 
     pub fn rust_root(folder: &Path) -> PathBuf {
@@ -422,7 +434,11 @@ impl Cargo<'_> {
         {
             return vec![];
         }
-        let still = Self::failed_tests(&fs::read_to_string(&again).unwrap_or_default());
+        let said = fs::read_to_string(&again).unwrap_or_default();
+        if DiskFull::in_log(&said) {
+            return vec![DISK_FULL.to_string()];
+        }
+        let still = Self::failed_tests(&said);
         if still.is_empty() {
             tests.to_vec()
         } else {
@@ -457,6 +473,9 @@ impl Cargo<'_> {
         }
         let all = fs::read_to_string(self.log).unwrap_or_default();
         let part = all.get(before..).unwrap_or(&all);
+        if DiskFull::in_log(part) {
+            return vec![DISK_FULL.to_string()];
+        }
         if Self::stopped(part) {
             return vec![name.to_string(), STOPPED.to_string()];
         }
@@ -480,6 +499,9 @@ impl Cargo<'_> {
             }
             if bad.len() > 1 && bad[0] == "test" {
                 let still = self.rerun_alone(&bad[1..]);
+                if Self::no_room(&still) {
+                    return still;
+                }
                 let flakes: Vec<String> = bad[1..]
                     .iter()
                     .filter(|t| !still.contains(t))

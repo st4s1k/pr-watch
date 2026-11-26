@@ -251,6 +251,33 @@ impl TargetSweep {
         String::new()
     }
 
+    fn compact(w: &dyn World, tools: &Path, folders: &[PathBuf]) -> Option<String> {
+        let free = || folders.first().map_or(100.0, |f| w.free_gb(f));
+        let mark = DevHome::of(tools).join("state/builds-compact.at");
+        let lately = fs::metadata(&mark)
+            .and_then(|m| m.modified())
+            .is_ok_and(|at| {
+                w.now()
+                    .duration_since(at)
+                    .map_or(true, |d| d.as_secs() < HOUR)
+            });
+        if lately || !w.builds_mounted() || free() >= crate::diskfull::LOW_GB {
+            return None;
+        }
+        let busy = Busy::of(w);
+        let disk = w.builds_disk();
+        if folders.iter().chain([&disk]).any(|f| busy.holds(f)) {
+            return None;
+        }
+        let _ = fs::write(&mark, "");
+        let line = match w.compact_builds() {
+            Ok(()) => format!("builds disk: compacted, main disk {:.0} GB free", free()),
+            Err(e) => format!("builds disk: not compacted: {e}"),
+        };
+        say(tools, &line);
+        Some(line)
+    }
+
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
@@ -300,6 +327,7 @@ impl TargetSweep {
                 said.extend(Self::delete(tools, target, &why));
             }
         }
+        said.extend(Self::compact(w, tools, &folders));
         said.join("\n")
     }
 }

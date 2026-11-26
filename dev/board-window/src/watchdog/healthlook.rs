@@ -52,7 +52,10 @@ impl HealthLook {
             .filter(waits)
             .map(|p| {
                 (
-                    format!("dev: {}: {}", p.rule, p.what),
+                    match p.rule.as_str() {
+                        "disk" => "dev: disk".to_string(),
+                        rule => format!("dev: {rule}: {}", p.what),
+                    },
                     HealthLook::cut(format!("Health: {}", p.line)),
                 )
             })

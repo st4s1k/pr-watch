@@ -4,6 +4,7 @@ use super::runners::{LoopSessions, HEALTH, WATCHDOG};
 use super::World;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::told::Told;
+use crate::diskfull::{DiskFull, LOW_GB};
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
@@ -29,6 +30,7 @@ pub struct Facts {
     pub sessions: String,
     pub board: Value,
     pub builds_mounted: bool,
+    pub free_gb: f64,
 }
 
 #[derive(Serialize, Clone)]
@@ -393,6 +395,21 @@ impl Facts {
         )]
     }
 
+    pub fn disk_room(&self) -> Vec<Problem> {
+        if self.free_gb >= LOW_GB {
+            return vec![];
+        }
+        vec![Problem::new(
+            "disk",
+            format!(
+                "main disk has {:.0} GB free, under {LOW_GB:.0} GB",
+                self.free_gb
+            ),
+            "dev session",
+            String::new(),
+        )]
+    }
+
     pub fn problems(&self) -> Vec<Problem> {
         let rules = [
             Facts::watchdog_looks,
@@ -402,6 +419,7 @@ impl Facts {
             Facts::health_green,
             Facts::logs_clean,
             Facts::builds_disk,
+            Facts::disk_room,
         ];
         rules.iter().flat_map(|rule| rule(self)).collect()
     }
@@ -477,6 +495,7 @@ impl Facts {
             sessions,
             board,
             builds_mounted: crate::buildsdisk::BuildsDisk::here().mounted(),
+            free_gb: DiskFull::main_free_gb(),
         }
     }
 

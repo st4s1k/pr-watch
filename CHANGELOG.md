@@ -9,43 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### The ticket presses show at once
-
-- **Fixed** A button on a ticket's row or card says its word at once, dim, such as "Giving back…", until the answer
-  comes.
-- **Fixed** A ticket's Stop says "Stopping…" at once on My tickets and on the PR's card.
-- **Fixed** A refused press puts the button back and says why beside it.
-
-### Approve and a Sessions row's press show at once
-
-- **Fixed** Approve on a PR reviews card says "Approving…" at once, dim, until the answer comes.
-- **Fixed** Your answer to the busy question says "Starting the review…" or "Queuing…" in the place of Review now.
-- **Fixed** Stop, End session, Export and End it on a Sessions row say their word at once.
-  A refused press puts the link back and says why beside it.
-
-### End chat session answers at once
-
-- **Fixed** **End chat session** and a chat's **Stop** answer without a freeze. They say
-  "Ending…" and "Stopping…", dim, until then. The session's end and Docker's cleanup run
-  after the answer.
-
-### Every press of a My PRs card shows at once
-
-- **Fixed** Every press on a My PRs card shows its new words dim in its own place at once.
-  This covers Send, a mark, a telling move, `Re-run`, `Post`, `Solve` and `Clear`. It also covers
-  `Wait for someone`, `Review now` and the owner cell's press. A failure says why there.
-
-### `prw jira row` finds a row by its PR link, and `--remove` takes a row off
-
-- **Fixed** `prw jira row` finds a PR's row by the link in its cell too. A cell that reads
-  `#184` is now replaced, not doubled.
-- **Added** `prw jira row <KEY> <repo#number> --remove` takes that PR's row off the Pull requests
-  table. A PR with no row is refused, and nothing is sent.
-
 ## 2026-11
 
+- [v1.391.2](changelog/v1.391.2.md) · 2026-11-26 · The ticket presses show at once; Approve and a Sessions row's press show at once; End chat session answers at once; Every press of a My PRs card shows at once; `prw jira row` finds a row by its PR link, and `--remove` takes a row off
 - [v1.391.1](changelog/v1.391.1.md) · 2026-11-26 · A chat presses a card's buttons; A session's screen fills its dialog and draws Claude Code's symbols; A chat on a PR or a ticket starts with the card's whole text; A review reads its checklist right before the verdict; A chat reads any session and every page of the app; The window draws an answer when it comes; Tool buttons can be dragged between the icon bars; Tool buttons can be dragged between the icon bars; Settings, Welcome and Usage open in their own windows; Settings, Welcome and Usage open in their own windows; A press shows at once; Messages send on Return
 - [v1.391.0](changelog/v1.391.0.md) · 2026-11-24 · The window works like IntelliJ, with no tabs; A review session may run gh search prs; Ended chats keep their message box; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; Cmd-Q ends the app, and a launch while the window is hidden shows it; A plan session may search code, and a session may list branches; prw serve stops keeping fold state; A fix the review read while staged is not reviewed again after the push; The UI kit is for the developer edition; My PRs rows open in Detail, and the icon bar holds the main features; The web page and its UI kit are gone; A ticket whose plan is ready offers Build it; The new window answers what your tickets ask; The new window's PR reviews, Review queue and Settings get their last controls; The new window has the chat dock; The new window's My PRs card has every control the old page's card had; PR Watch.app opens the new window; The new window's controls are listed and each one is pressed in a test; The new window stays in the menu bar, and its top bar works; The new window has fourteen themes; The new window closes My PRs and PR reviews with the merged PRs, and Recent shows what happened; Repos & rules, Claude Code, Phone and the Jira lists in the new window's Settings; The new window shows a waiting update beside its buttons; The other Settings sections in the new window; The menu-bar icon and its panel in the new window; A fold in the new window no longer bounces; A New ticket edit shows its description as a diff in the new window; Stages and Expand in the new window; A refused mv is told to use git mv; Usage in the new window; The Review queue in the new window; My tickets names who claimed a ticket; A comment handed over with your-call no longer starts the fix session again; A push that only rebased a PR of yours keeps its private review; Every session may read its git remotes; Fixed a product name flagged by the writing check; PR reviews start a review in the new window; A fix session reads the verify-changes skill on the first try; Fixed a moved ticket's session keeping the old repo's name; A "Repo / Module:" line decides the repo of a ticket; A "Repo / Module:" line decides the repo of a ticket; A ticket folder that cannot move says what to do next; PR reviews open a card in the new window; PR reviews move to the new window; Open terminal and the session presses move to the new window; Sessions move to the new window; Activity and Logs move to the new window; Errors and Health move to the new window; A ticket's buttons stand by weight in the new window; A started ticket opens on My tickets in the new window; My tickets has a Waiting for you band; The new window shows My tickets; PR Watch no longer ships the ticket board; The new window has a search popup; The new window has a Welcome tab; The new window has Settings › Keys; The new window has Settings for Jira, and hides tickets while signed out; The new window has Settings, with GitHub and Credentials; Automatic review turned on reviews at once
 - [v1.390.1](changelog/v1.390.1.md) · 2026-11-22 · The new window adds a repo; The new window groups My PRs by ticket; The new window shows a running review with Pause and its nine steps; The new window shows an opened card's replies and Start a fix session; The new window keeps its card folds in prw; My PRs opened card in the new window; My PRs in the new window; App icon from one SVG; UI kit pane; Shared UI toolkit

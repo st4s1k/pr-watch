@@ -157,14 +157,19 @@ impl TicketPress {
 impl CardAction {
     pub fn keys(&self) -> Vec<(Control, String)> {
         let word = |word: &str, target: &String| (Control::Word(word.to_string()), target.clone());
+        let in_each_list = |word: &str, target: &String| {
+            [Control::Word, Control::Review, Control::Queue]
+                .map(|control| (control(word.to_string()), target.clone()))
+                .to_vec()
+        };
         let one = match self {
             CardAction::AutoFix { key, .. } => (Control::AutoFix, key.clone()),
             CardAction::AutoPush { key, .. } => (Control::AutoPush, key.clone()),
             CardAction::RepoAutoReview { repo, .. } => (Control::RepoAutoReview, repo.clone()),
-            CardAction::Press { key, word: w, .. } => word(w, key),
+            CardAction::Press { key, word: w, .. } => return in_each_list(w, key),
             CardAction::Session { id, word: w, .. } => (Control::Session(w.clone()), id.clone()),
             CardAction::Busy { key, .. } => (Control::Review("busy".into()), key.clone()),
-            CardAction::HeldMine { key } => word("held-mine", key),
+            CardAction::HeldMine { key } => return in_each_list("held-mine", key),
             CardAction::Start { key, .. } => word("start", key),
             CardAction::Approve { key, .. } => (Control::Review("approve".into()), key.clone()),
             CardAction::Mine {
@@ -202,7 +207,7 @@ impl CardAction {
             CardAction::Approve { .. } => Some(Intent::Words("Approving\u{2026}")),
             CardAction::Busy { how, .. } if how == "wait" => Some(Intent::Words("Queuing\u{2026}")),
             CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
-            CardAction::HeldMine { .. } => None,
+            CardAction::HeldMine { .. } => Some(Intent::Words("Opening\u{2026}")),
         }
     }
 
@@ -215,6 +220,10 @@ impl CardAction {
             "pr-push" => "Pushing\u{2026}",
             "pr-ready" => "Marking it ready\u{2026}",
             "review-stop" => "Stopping\u{2026}",
+            "review-pause" => "Pausing\u{2026}",
+            "review-resume" => "Resuming\u{2026}",
+            "quiet-move" => "Moving\u{2026}",
+            "quiet-back" => "Moving back\u{2026}",
             "review-close" | "end-rogue" => "Ending\u{2026}",
             "export" => "Exporting\u{2026}",
             _ => "Sending\u{2026}",

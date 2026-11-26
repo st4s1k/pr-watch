@@ -172,20 +172,23 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
 }
 
 #[test]
-fn pause_sends_review_pause_once_and_resume_review_resume() {
+fn pause_says_pausing_and_resume_says_resuming_and_each_is_sent_once() {
     let (prw, seen) = Watching::new();
     let mut harness = queue_window("queue-pause.json", prw.holding_presses());
     nth_link(&harness, "Pause", 0).click();
-    harness.run_steps(3);
-    nth_link(&harness, "Pause", 0).click();
-    harness.run_steps(3);
-    assert_eq!(
-        pressed(&seen),
-        [press("review-pause", 77)],
-        "the same press in flight is sent once"
-    );
+    harness.run_steps(2);
+    harness.get_by_label("Pausing\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(Role::Link, "Pause")
+        .is_none());
+    assert_eq!(pressed(&seen), [press("review-pause", 77)]);
+
     nth_link(&harness, "Resume", 0).click();
-    harness.run_steps(3);
+    harness.run_steps(2);
+    harness.get_by_label("Resuming\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(Role::Link, "Resume")
+        .is_none());
     assert_eq!(
         pressed(&seen),
         [press("review-pause", 77), press("review-resume", 75)]
@@ -329,19 +332,44 @@ fn a_click_on_a_row_of_yours_selects_it_in_detail() {
 }
 
 #[test]
-fn open_in_my_session_on_a_held_pass_sends_it_once() {
+fn open_in_my_session_says_opening_and_is_sent_once() {
     let (prw, seen) = Watching::new();
     let mut harness = queue_window("queue-held.json", prw.holding_presses());
     harness.get_by_label("Open in my session").click();
-    harness.run_steps(3);
-    harness.get_by_label("Open in my session").click();
-    harness.run_steps(3);
+    harness.run_steps(2);
+    harness.get_by_label("Opening\u{2026}");
+    assert!(harness.query_by_label("Open in my session").is_none());
+    harness.get_by_role_and_label(Role::Link, "Copy as prompt");
     assert_eq!(
         pressed(&seen),
         [CardAction::HeldMine {
             key: "web#79".into()
         }]
     );
+}
+
+#[test]
+fn open_in_my_session_answered_during_a_queue_read_reads_the_queue_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = queue_window("queue-held-reading.json", prw.holding_presses());
+    harness.get_by_label("Open in my session").click();
+    harness.run_steps(3);
+    seen.lock().unwrap().holding_queue = true;
+    harness.get_by_label("Refresh Review queue").click();
+    harness.run_steps(3);
+    let before = reads(&seen);
+
+    let press = seen.lock().unwrap().held.remove(0);
+    press.send(Ok("Done".into())).unwrap();
+    harness.run_steps(4);
+    assert!(reads(&seen) > before, "an older read does not stand");
+    harness.get_by_label("Opening\u{2026}");
+
+    let read = seen.lock().unwrap().held_queue.pop().unwrap();
+    read.send(Ok(queue_world())).unwrap();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Opening\u{2026}").is_none());
+    harness.get_by_role_and_label(Role::Link, "Open in my session");
 }
 
 #[test]

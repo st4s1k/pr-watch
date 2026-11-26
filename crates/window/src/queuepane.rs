@@ -1,5 +1,6 @@
 use crate::ask::Ask;
 use crate::panehead::PaneHead;
+use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueState, Reorder};
 use crate::queuerow::QueueRowView;
@@ -24,6 +25,7 @@ pub enum QueueGo {
 
 pub struct QueuePane<'a> {
     pub state: &'a QueueState,
+    pub pending: &'a Pending,
 }
 
 impl QueuePane<'_> {
@@ -63,7 +65,7 @@ impl QueuePane<'_> {
         };
         for queue in &answer.queues {
             let setting = self.state.press.is_setting(&queue.name);
-            Self::queue(ui, queue, setting, go);
+            self.queue(ui, queue, setting, go);
         }
         Self::notes(ui, answer);
         if answer.placed {
@@ -81,7 +83,7 @@ impl QueuePane<'_> {
         }
     }
 
-    fn queue(ui: &mut Ui, queue: &QueueList, setting: bool, go: &mut Option<QueueGo>) {
+    fn queue(&self, ui: &mut Ui, queue: &QueueList, setting: bool, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
         let bar = Frame::new()
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
@@ -139,7 +141,11 @@ impl QueuePane<'_> {
             PaneHead::line(ui, empty, t.muted);
         }
         for row in &queue.rows {
-            let painted = (QueueRowView { row }).show(ui);
+            let view = QueueRowView {
+                row,
+                pending: self.pending,
+            };
+            let painted = view.show(ui);
             if let Some(ask) = painted.ask {
                 *go = Some(QueueGo::Ask(ask));
             } else if let Some(reorder) = painted.reorder {

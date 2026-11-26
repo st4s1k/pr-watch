@@ -279,5 +279,6 @@ when it comes on screen, every 10 seconds, and again after **Check now**.
   Escape leave the PR at the front and change nothing else.
 - **Move to Quiet** stands on a PR of others in Your turn, Ready for your approval or Author's turn. The PR stays in Quiet
   until you bring it back, or it is merged or closed. On its Quiet row, **Back to Your turn** brings it back.
+  The link says *Moving…* at once, dim, until the answer comes.
 - Not here yet: the ⋯ menu, **What it did**, the *"Reviewed in 6 min"* line of Your turn and Ready for your approval,
   **Stages**, the repo filter and the Merged list. **Review now** and **Go first** on a My PRs card are not in the window yet.

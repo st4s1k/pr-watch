@@ -13,6 +13,7 @@ pub enum Control {
     Review(String),
     Session(String),
     Word(String),
+    Queue(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,14 +29,16 @@ pub enum Listed {
     Tickets,
     Reviews,
     Sessions,
+    Queue,
 }
 
 impl Control {
-    fn list(&self) -> Listed {
+    pub fn list(&self) -> Listed {
         match self {
             Control::TicketAuto | Control::Ticket(_) => Listed::Tickets,
             Control::Review(_) => Listed::Reviews,
             Control::Session(_) => Listed::Sessions,
+            Control::Queue(_) => Listed::Queue,
             Control::Rebase
             | Control::AutoFix
             | Control::AutoPush

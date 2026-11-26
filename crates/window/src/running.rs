@@ -1,6 +1,8 @@
 use crate::ask::Ask;
+use crate::inplace::InPlace;
 use crate::myprs::{Card, FoldPress, Run, RunState, RunStep};
 use crate::openterminal::OpenTerminal;
+use crate::pending::{Listed, Pending};
 use crate::prw::CardAction;
 use crate::sessions::Watch;
 use eframe::egui::{text::LayoutJob, RichText, TextFormat, Ui};
@@ -13,14 +15,18 @@ pub struct PrOf<'a> {
     pub key: &'a str,
     pub repo: &'a str,
     pub number: u32,
+    pub pending: &'a Pending,
+    pub list: Listed,
 }
 
 impl<'a> PrOf<'a> {
-    pub fn of(card: &'a Card) -> Self {
+    pub fn of(card: &'a Card, pending: &'a Pending) -> Self {
         PrOf {
             key: &card.key,
             repo: &card.repo,
             number: card.number,
+            pending,
+            list: Listed::MyPrs,
         }
     }
 }
@@ -75,17 +81,22 @@ impl Running {
     ) -> Option<CardAction> {
         let mut sent = None;
         for press in presses {
-            let response = match press.ask {
-                Some(_) => widgets::stop_link(ui, &press.words),
-                None => widgets::link(ui, &press.words, false),
+            let action = CardAction::Press {
+                key: on.key.to_string(),
+                repo: on.repo.to_string(),
+                number: on.number,
+                word: press.word.clone(),
             };
-            if response.on_hover_text(&press.tip).clicked() {
-                let action = CardAction::Press {
-                    key: on.key.to_string(),
-                    repo: on.repo.to_string(),
-                    number: on.number,
-                    word: press.word.clone(),
+            let place = InPlace::listed(on.pending, &action, on.list);
+            let pressed = !place.draw(ui) && {
+                let response = match press.ask {
+                    Some(_) => widgets::stop_link(ui, &press.words),
+                    None => widgets::link(ui, &press.words, false),
                 };
+                response.on_hover_text(&press.tip).clicked()
+            };
+            place.reason(ui);
+            if pressed {
                 match &press.ask {
                     Some(ask) => {
                         *asking = Some(Ask::new(&ask.title, &ask.sub, &press.words, action))

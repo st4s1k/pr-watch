@@ -378,7 +378,8 @@ impl Detail<'_> {
         outs: &mut Outs,
     ) -> Option<CardAction> {
         if review.running {
-            return Running::show(ui, PrOf::of(card), &review.run, outs.asking, outs.watch);
+            let on = PrOf::of(card, outs.pending);
+            return Running::show(ui, on, &review.run, outs.asking, outs.watch);
         }
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::REVIEW);

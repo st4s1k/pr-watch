@@ -211,7 +211,8 @@ impl QueueState {
         self.refresh(prw);
     }
 
-    pub fn poll(&mut self, prw: &dyn Prw) {
+    pub fn poll(&mut self, prw: &dyn Prw) -> bool {
+        let mut landed = false;
         if self.press.poll() {
             self.read_after_press(prw);
         }
@@ -227,6 +228,7 @@ impl QueueState {
                 self.reading = None;
                 match result {
                     Ok(answer) => {
+                        landed = true;
                         self.failed = None;
                         self.answer = Some(answer);
                     }
@@ -237,5 +239,6 @@ impl QueueState {
         if self.again {
             self.ask(prw);
         }
+        landed && self.reading.is_none()
     }
 }

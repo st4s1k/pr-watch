@@ -161,6 +161,8 @@ pub struct Seen {
     pub checks: usize,
     pub presses: Vec<CardAction>,
     pub held: Vec<Sender<Answer<String>>>,
+    pub holding_queue: bool,
+    pub held_queue: Vec<Sender<Answer<QueueAnswer>>>,
     pub holding_reviews: bool,
     pub held_reviews: Vec<Sender<Answer<Reviews>>>,
     pub review_now: Vec<(String, u32)>,
@@ -512,7 +514,14 @@ impl Prw for Watching {
     }
 
     fn queue(&self) -> Receiver<Answer<QueueAnswer>> {
-        self.seen.lock().unwrap().queue += 1;
+        let mut seen = self.seen.lock().unwrap();
+        seen.queue += 1;
+        if seen.holding_queue {
+            let (send, receive) = mpsc::channel();
+            seen.held_queue.push(send);
+            return receive;
+        }
+        drop(seen);
         let answer = self.queue.lock().unwrap().take();
         Self::answered(answer)
     }

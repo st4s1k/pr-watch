@@ -1,6 +1,8 @@
 use crate::did::DidPanel;
+use crate::inplace::InPlace;
 use crate::myprs::{null_default, Cover, Run};
-use crate::prw::Prw;
+use crate::pending::{Listed, Pending};
+use crate::prw::{CardAction, Prw};
 use crate::reviewnow::ReviewNow;
 use eframe::egui::Ui;
 use prw_core::clock;
@@ -215,14 +217,22 @@ pub enum HeldGo {
 }
 
 impl Held {
-    pub fn links(&self, ui: &mut Ui) -> Option<HeldGo> {
+    pub fn links(&self, ui: &mut Ui, pending: &Pending, list: Listed) -> Option<HeldGo> {
         let mut go = None;
         let copy = widgets::link(ui, &self.copy.words, false).on_hover_text(&self.copy.tip);
         if copy.clicked() {
             go = Some(HeldGo::Copy(self.prompt.clone()));
         }
-        let mine = widgets::link(ui, &self.mine.words, false).on_hover_text(&self.mine.tip);
-        if mine.clicked() {
+        let action = CardAction::HeldMine {
+            key: self.key.clone(),
+        };
+        let place = InPlace::listed(pending, &action, list);
+        let mine = !place.draw(ui)
+            && widgets::link(ui, &self.mine.words, false)
+                .on_hover_text(&self.mine.tip)
+                .clicked();
+        place.reason(ui);
+        if mine {
             go = Some(HeldGo::Mine(self.key.clone()));
         }
         go
@@ -341,6 +351,15 @@ impl ReviewRow {
         [self.author_name.as_str(), self.author.as_str()]
             .into_iter()
             .find(|name| !name.is_empty())
+    }
+
+    pub fn back_press(&self) -> Option<CardAction> {
+        self.back.as_ref().map(|back| CardAction::Press {
+            key: self.key.clone(),
+            repo: self.repo.clone(),
+            number: self.number,
+            word: back.does.clone(),
+        })
     }
 
     pub fn words_tone(&self) -> Tone {

@@ -68,7 +68,6 @@ impl State for Light {
         vec![
             (Light::Off, link(Flip::Smash, Light::Broken, YOU).quiet()),
             (Light::On, link(Flip::Smash, Light::Broken, YOU)),
-            // the state's own Press stays: a shared move with the same event is skipped
             (Light::On, link(Flip::Press, Light::Broken, APP)),
         ]
     }

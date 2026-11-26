@@ -1,11 +1,9 @@
-// The shared parts: cut keeping a trailing time whole, unstriped grids, and inline backtick code.
 use egui::{vec2, Color32, FontFamily};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::parts::{code_job, cut, grid, time_tail};
 use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
 
-/// What `cut` makes of `words` in a room 90 pt wide: whether it was cut, and the harness to look at
 fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
     let cut_it = std::rc::Rc::new(std::cell::Cell::new(false));
     let seen = cut_it.clone();
@@ -35,13 +33,12 @@ fn a_time_at_the_end_stays_whole_in_a_small_room_and_a_note_without_one_is_cut()
 
 #[test]
 fn a_small_grid_paints_no_stripe_on_its_second_row() {
-    // the maintainer, 2026-11-14 02:53: "Off in all small grids" (the Usage popup's shaded Calendar row)
     let mut h = Harness::builder()
         .with_size(vec2(160.0, 120.0))
         .build_ui(|ui| {
             grid(ui, "three rows", 2, |ui| {
                 for _ in 0..3 {
-                    ui.allocate_space(vec2(60.0, 0.0)); // cells with no words, so only a stripe could colour a row
+                    ui.allocate_space(vec2(60.0, 0.0));
                     ui.allocate_space(vec2(60.0, 0.0));
                     ui.end_row();
                 }
@@ -49,8 +46,7 @@ fn a_small_grid_paints_no_stripe_on_its_second_row() {
         });
     h.run();
     let img = h.render().expect("render");
-    // rows are CONTROL_HIGH high from the top of the content; the first and third rows never carry a stripe
-    let band = |n: f32| (CONTROL_HIGH * (n + 0.5)) as u32 + 8; // 8: the root ui's margin
+    let band = |n: f32| (CONTROL_HIGH * (n + 0.5)) as u32 + 8;
     let ground = *img.get_pixel(20, band(0.0));
     assert_eq!(*img.get_pixel(20, band(2.0)), ground);
     let mid = band(1.0);
@@ -98,7 +94,7 @@ fn a_backtick_text_is_code_with_no_marks() {
         .sections
         .iter()
         .map(|s| s.format.font_id.family.clone())
-        .collect(); // "the ", "prw", " row"
+        .collect();
     assert_eq!(families.len(), 3);
     assert_eq!(families[1], FontFamily::Monospace);
     assert_ne!(families[0], FontFamily::Monospace);
@@ -142,7 +138,7 @@ fn an_odd_backtick_stays_plain_and_a_lone_run_still_draws() {
         job
     };
     let job = job_of("a `b` c `d");
-    assert_eq!(job.text, "a b c `d"); // the last, unpaired mark is plain text
+    assert_eq!(job.text, "a b c `d");
     let code: Vec<_> = job
         .sections
         .iter()

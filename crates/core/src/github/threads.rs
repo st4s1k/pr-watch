@@ -1,23 +1,17 @@
-//! A PR's review threads on GitHub: listed, and resolved.
 use serde_json::Value;
 
-/// One thread of the PR, as the review lists it.
 pub struct Thread {
     pub id: String,
     pub resolved_by: Option<String>,
     pub outdated: bool,
     pub place: String,
-    /// The first comment's link, "" when it has none.
     pub link: String,
-    /// Every comment of the thread, oldest first: author and first line.
     pub comments: Vec<(String, String)>,
 }
 
 impl Thread {
-    /// What a comment on a line the PR did not change starts with.
     pub const EXISTING: &str = "Already there: ";
 
-    /// The first comment of each open thread that `me` began.
     fn open_of<'a>(threads: &'a [Thread], me: &'a str) -> impl Iterator<Item = &'a str> {
         threads
             .iter()
@@ -27,13 +21,10 @@ impl Thread {
             .map(|(_, body)| body.as_str())
     }
 
-    /// Whether a thread that `me` began is still open.
     pub fn any_open(threads: &[Thread], me: &str) -> bool {
         Self::open_of(threads, me).next().is_some()
     }
 
-    /// Whether the line links at least one `#discussion_r<digits>` anchor and every anchor names a resolved thread.
-    /// An anchor with no thread counts as not resolved.
     pub fn all_resolved(threads: &[Thread], line: &str) -> bool {
         let anchors = Self::anchors(line);
         !anchors.is_empty()
@@ -44,7 +35,6 @@ impl Thread {
             })
     }
 
-    /// Each `discussion_r<digits>` anchor of the line, whole digits.
     fn anchors(line: &str) -> Vec<String> {
         const MARK: &str = "#discussion_r";
         line.split(MARK)
@@ -56,7 +46,6 @@ impl Thread {
             .collect()
     }
 
-    /// Whether `me` began open threads and every one of them says Already there.
     pub fn only_existing(threads: &[Thread], me: &str) -> bool {
         Self::any_open(threads, me)
             && Self::open_of(threads, me).all(|body| body.starts_with(Self::EXISTING))

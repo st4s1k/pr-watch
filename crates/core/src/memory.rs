@@ -15,9 +15,6 @@ impl<'a> Memory<'a> {
 
     const KEYS: &'static str = "keys";
 
-    /// The window's changed keys as kept: none when the row is missing, broken or breaks a rule of `KeyMap`, and the
-    /// failure when the database cannot be read, so it never passes for "no key changed" (the next change would replace
-    /// the row and lose every key kept before).
     pub fn kept_keys(&self) -> Result<KeyMap, Failure> {
         let kept = self.get(Self::KEYS)?;
         Ok(kept
@@ -26,7 +23,6 @@ impl<'a> Memory<'a> {
             .unwrap_or_default())
     }
 
-    /// Keeps the window's changed keys, replacing the row whole: the same map twice leaves the same row.
     pub fn keep_keys(&self, keys: &KeyMap, now: i64) -> Result<(), Failure> {
         self.set(Self::KEYS, &keys.to_value().to_string(), now)
     }
@@ -40,7 +36,6 @@ impl<'a> Memory<'a> {
             .map_err(broken)
     }
 
-    /// Keep `value` for `key` at `now`, replacing the one before.
     pub fn set(&self, key: &str, value: &str, now: i64) -> Result<(), Failure> {
         let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)
             .map_err(broken)?;

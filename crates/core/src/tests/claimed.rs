@@ -8,7 +8,6 @@ use std::path::Path;
 struct CountingAlloc;
 
 thread_local! {
-    /// The allocations of this thread alone: another test's thread never adds to a test's count.
     static ALLOCS: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -157,7 +156,6 @@ const LOOKUP_ALLOC_BOUND: usize = 420;
 
 fn big_read(first_title: &str) -> Value {
     let doc = deep_doc();
-    // every row a subtask of its own story, so the index holds 150 places, not one
     let rows: Vec<Value> = (1..=150)
         .map(|i| {
             let title = if i == 1 {
@@ -224,7 +222,6 @@ fn a_title_number_the_index_must_escape_is_still_read() {
 fn a_missing_stories_index_is_built_on_first_read() {
     let conn = conn();
     let read = big_read("ORD-028: Orders");
-    // Simulate a database from before the index shipped: tickets-read exists, tickets-stories does not.
     keep::Keep::on(&conn)
         .serve_put(READ, &read.to_string())
         .expect("keep tickets-read without index");

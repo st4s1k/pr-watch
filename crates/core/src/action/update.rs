@@ -1,8 +1,6 @@
-//! The words of the updates, `prw update <word>`, typed. Each is parsed once, by `Action::parse`.
 use super::Parsed;
 use crate::wire::usage;
 
-/// A word of the updates.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Update {
     Check,
@@ -14,7 +12,6 @@ pub enum Update {
 
 const USAGE: &str = "prw update check | apply | auto | skills | status";
 
-/// The words after `update`.
 pub(super) fn parse(rest: &[&str]) -> Parsed<Update> {
     match rest {
         ["check"] => Ok(Update::Check),

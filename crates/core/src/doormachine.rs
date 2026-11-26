@@ -1,13 +1,9 @@
-//! One key of a machine as the door keeps it, and `advance(event, who)`, the one way to send it a move. The door
-//! decides and writes; this only says the move in the machine's own types.
 use crate::door::{Call, Kept, Moved};
 use crate::state::{Event, State};
 use crate::store::Connection;
 use crate::table::{Registry, Who};
 use crate::wire::Failure;
 
-/// A key of a machine as the door keeps it: its row (none before its first move) and the state the row names (none
-/// with no row, or a word that is no state of the machine).
 pub struct Machine<S: State> {
     key: String,
     kept: Option<Kept>,
@@ -15,7 +11,6 @@ pub struct Machine<S: State> {
 }
 
 impl<S: State> Machine<S> {
-    /// The key with the row read for it: the row's word is parsed here, once.
     pub fn of(key: &str, kept: Option<Kept>) -> Machine<S> {
         let state = kept.as_ref().and_then(|kept| S::parse(&kept.state));
         Machine {
@@ -25,7 +20,6 @@ impl<S: State> Machine<S> {
         }
     }
 
-    /// The key with its row read from the machine's table.
     pub fn read(conn: &Connection, key: &str) -> Result<Machine<S>, Failure> {
         Ok(Machine::of(key, Kept::read(conn, S::TABLE, key)?))
     }
@@ -46,12 +40,10 @@ impl<S: State> Machine<S> {
         self.state
     }
 
-    /// The row's version; 0 with none.
     pub fn version(&self) -> i64 {
         self.kept.as_ref().map_or(0, |kept| kept.version)
     }
 
-    /// The one way to send a move: `event` by `who`, with the optional parts left out until `send`.
     pub fn advance<'a>(&'a self, event: S::Event, who: Who<'a>) -> Advance<'a, S> {
         Advance {
             key: &self.key,
@@ -64,7 +56,6 @@ impl<S: State> Machine<S> {
     }
 }
 
-/// A move about to be sent: `Machine::advance` starts it and `send` takes it through the door.
 #[must_use = "a move does nothing until it is sent"]
 pub struct Advance<'a, S: State> {
     key: &'a str,
@@ -84,7 +75,6 @@ impl<'a, S: State> Advance<'a, S> {
         self.who
     }
 
-    /// Only while the key is at `version`, the one the sender read; none: whatever is kept.
     pub fn pinned(mut self, version: Option<i64>) -> Self {
         self.version = version;
         self
@@ -95,13 +85,11 @@ impl<'a, S: State> Advance<'a, S> {
         self
     }
 
-    /// The kind of job the state it leads to runs: the row keeps its id. None: it runs none.
     pub fn job(mut self, kind: Option<&'a str>) -> Self {
         self.job_kind = kind;
         self
     }
 
-    /// Through the door, which writes it: the state it led to, or the door's refusal.
     pub fn send(self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
         let call = Call {
             tbl: S::TABLE,

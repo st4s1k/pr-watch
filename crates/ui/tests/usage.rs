@@ -1,4 +1,3 @@
-// The Usage drawing in the shared toolkit: adaptive figures and the week chart.
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;

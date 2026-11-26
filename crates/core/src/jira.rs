@@ -1,8 +1,3 @@
-//! The Jira adapter: Jira's REST API over HTTPS (reqwest with rustls), with timeouts. The site is `config.json`'s
-//! `jira_site`; the work email and API token are what `prw jira login` saved in `~/.config/jira/credentials`, readable
-//! only by you and never in `config.json`. Its stand-in in tests is the testkit's fake Jira, reached by an `http://`
-//! site. The read side is `get`, `text` and `bytes`; the write side is `post` and `put`: every Jira write goes
-//! through those two. `adf` is Jira's document format, and `log_work` (`worklog`) is the verb that logs time.
 use crate::config::Settings;
 use std::fmt;
 use std::fs;
@@ -25,18 +20,15 @@ pub use worklog::{Worklog, Wrote};
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
 
-/// Your Jira email and API token.
 pub struct Login {
     pub email: String,
     pub token: String,
 }
 
-/// Where `prw jira login` keeps the login.
 pub fn credentials_file() -> Option<PathBuf> {
     Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
 }
 
-/// The saved login; none while the file, the email or the token is missing.
 pub fn saved() -> Option<Login> {
     let text = fs::read_to_string(credentials_file()?).ok()?;
     let value = |name: &str| {
@@ -52,7 +44,6 @@ pub fn saved() -> Option<Login> {
     })
 }
 
-/// Save the login where only you can read it.
 pub fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     let file =
         credentials_file().ok_or_else(|| io::Error::other("the home folder is not known"))?;
@@ -77,14 +68,10 @@ pub fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     Ok(file)
 }
 
-/// Why a Jira call did not give its answer.
 #[derive(Debug)]
 pub enum Fail {
-    /// No site or no login: say to run `prw jira login`.
     NoLogin(String),
-    /// Jira refused the login (HTTP 401 or 403).
     Refused(String),
-    /// Any other answer, or none.
     Failed { status: Option<u16>, line: String },
 }
 
@@ -99,8 +86,6 @@ impl fmt::Display for Fail {
 }
 
 impl Fail {
-    /// Whether Jira's answer found `field` wrong and nothing else, as in "HTTP 400: assignee: Please select a valid
-    /// user.". An answer that also names another field is not about `field` alone.
     pub fn about(&self, field: &str) -> bool {
         let Fail::Failed { line, .. } = self else {
             return false;
@@ -112,7 +97,6 @@ impl Fail {
         })
     }
 
-    /// The HTTP status Jira gave, when it gave one.
     pub fn status(&self) -> Option<u16> {
         match self {
             Fail::Refused(_) => Some(401),
@@ -141,17 +125,14 @@ impl Jira {
             .to_string()
     }
 
-    /// Whether Jira is signed in: a non-empty `jira_site` in settings and a saved login.
     pub fn signed_in(state_dir: &StateDir) -> bool {
         !Self::site_of(state_dir).is_empty() && saved().is_some()
     }
 
-    /// Whether Jira is in use but not signed in: a `jira_site` is set and no login is saved.
     pub fn wants_login(state_dir: &StateDir) -> bool {
         !Self::site_of(state_dir).is_empty() && saved().is_none()
     }
 
-    /// Jira for the config's site and the saved login.
     pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
@@ -164,7 +145,6 @@ impl Jira {
         Self::with(&site, login)
     }
 
-    /// Jira for `site` and a login that is not saved (yet): what Settings' Test asks with.
     pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
         let site = site.trim().trim_end_matches('/').to_string();
         let http = Client::builder()
@@ -181,7 +161,6 @@ impl Jira {
         &self.site
     }
 
-    /// Who the login belongs to: the name Jira shows, else the address, else "token works".
     pub fn me(&self) -> Result<String, Fail> {
         let body = self.get("/rest/api/3/myself")?;
         Ok(["displayName", "emailAddress"]
@@ -203,7 +182,6 @@ impl Jira {
             line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
         })?;
         let code = sent.status().as_u16();
-        // an answer cut off before its end is no answer: an empty body would read as "nothing found"
         let body = sent.bytes().map_err(|why| Fail::Failed {
             status: Some(code),
             line: format!(
@@ -241,7 +219,6 @@ impl Jira {
         })
     }
 
-    /// Jira's JSON answer to GET `path`.
     pub fn get(&self, path: &str) -> Result<Value, Fail> {
         let request = self.asking(
             self.http.get(format!("{}{path}", self.site)),
@@ -250,20 +227,17 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    /// The text of GET `path` (the XML export).
     pub fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
         let body = self.answer(request, LONG)?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    /// The bytes of GET `path` (an attachment).
     pub fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), "*/*");
         self.answer(request, LONG)
     }
 
-    /// A search: JQL goes in a POST body, and it only reads.
     pub fn search(&self, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
@@ -275,7 +249,6 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    /// Write side: POST `body` as JSON to `path`.
     pub fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
@@ -286,7 +259,6 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    /// Write side: PUT `body` as JSON to `path`.
     pub fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
@@ -297,13 +269,10 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    /// Posts `work` on `key`, unless a worklog with the same start and words is there: Jira has no key to make a
-    /// repeat safe.
     pub fn log_work(&self, key: &str, work: &Worklog) -> Result<Wrote, Fail> {
         self.log_request(key, &work.body())
     }
 
-    /// `log_work` for a request that is already built: a `Worklog::body` whose comment has its mentions filled.
     pub fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
         if let Some(id) = self.logged(key, request)? {
             return Ok(Wrote::AlreadyThere(id));
@@ -314,7 +283,6 @@ impl Jira {
         ))
     }
 
-    /// The id of a worklog on `key` that begins when the request's begins and says the same words: the time is there.
     fn logged(&self, key: &str, request: &Value) -> Result<Option<String>, Fail> {
         let listed = self.get(&format!("/rest/api/3/issue/{key}/worklog"))?;
         let (began, words) = (
@@ -333,7 +301,6 @@ impl Jira {
     }
 }
 
-/// The instant of a Jira time (`2026-11-04T10:00:00.000+0100`), whatever zone Jira shows it in.
 fn instant(text: &str) -> Option<i64> {
     let secs = clock::parse(&format!("{}Z", text.get(..19)?))?;
     let zone = text.get(23..)?;
@@ -353,7 +320,6 @@ fn short(text: &str) -> String {
     text.chars().take(120).collect()
 }
 
-/// What an error body says is wrong, as one line: Jira's `errorMessages`, then each field's error.
 fn detail_of(body: &[u8]) -> String {
     let Ok(said) = serde_json::from_slice::<Value>(body) else {
         return String::new();

@@ -1,7 +1,4 @@
-//! The gh adapter: gh is found per system (PATH first, which also knows `.exe` and `.cmd` on Windows; then the places
-//! Homebrew and the installers use), and every call has a limit: a call that goes past it is killed. Its stand-in in
-//! tests is the testkit's fake gh, first on PATH.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -10,7 +7,6 @@ use crate::GithubError;
 
 pub use crate::process::{Failed, Reply};
 
-/// Where gh lives when it is not on PATH.
 const PLACES: [&str; 4] = [
     "/opt/homebrew/bin/gh",
     "/usr/local/bin/gh",
@@ -36,12 +32,10 @@ impl Gh {
         Ok(Gh { program })
     }
 
-    /// `gh <args>` for `host` (github.com when empty), killed after `limit` (`PRW_GH_LIMIT_MS` shortens it for tests).
     pub fn call(&self, host: &str, args: &[String], limit: Duration) -> Result<Reply, Failed> {
         self.call_with_input(host, args, limit, "")
     }
 
-    /// `call`, with `input` on stdin (for `--input -`: a JSON body, which `-f` fields cannot build for arrays).
     pub fn call_with_input(
         &self,
         host: &str,
@@ -56,8 +50,6 @@ impl Gh {
         crate::process::run_with_input(self.command(host, args), "gh", limit, input)
     }
 
-    /// The command for `host`. Only `gh api` and `gh auth` take `--hostname`; every other command (`release download`
-    /// says "unknown flag") is told the host by `GH_HOST`.
     fn command(&self, host: &str, args: &[String]) -> Command {
         let mut command = Command::new(&self.program);
         command.args(args);

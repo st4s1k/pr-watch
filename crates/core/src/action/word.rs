@@ -1,8 +1,4 @@
-//! The first words of `prw`. One closed set, written once: `help` lists it, `Action` parses from it and the guard's
-//! tables name a session's words by it. The switches, `<id>-on` and `<id>-off`, are an open set of the settings.
-
 crate::worded! {
-    /// A first word of `prw`, in the order `help` lists them.
     Word {
         Version = "version",
         Db = "db",
@@ -98,26 +94,19 @@ crate::worded! {
         Watch = "watch",
         Update = "update",
         Writing = "writing",
-        /// Keep the unsaved changes of a PR's checkout that no session works in.
         CheckoutKeep = "checkout-keep",
-        /// Throw them away.
         CheckoutThrow = "checkout-throw",
-        /// An old word of the fix session: it only names the word that replaced it.
         NotMine = "not-mine",
-        /// An old word of the fix session.
         Comment = "comment",
-        /// An old word of the fix session.
         ChangeDone = "change-done",
     }
 }
 
 impl Word {
-    /// True for an old word of the fix session: `prw` answers it with the one line that names its new word.
     pub fn retired(self) -> bool {
         matches!(self, Word::NotMine | Word::Comment | Word::ChangeDone)
     }
 
-    /// False for the words `help` leaves out: the old words and the two presses of a checkout's unsaved changes.
     pub fn listed(self) -> bool {
         !self.retired() && !matches!(self, Word::CheckoutKeep | Word::CheckoutThrow)
     }

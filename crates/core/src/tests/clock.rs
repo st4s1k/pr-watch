@@ -69,7 +69,6 @@ fn day_name_says_today_yesterday_then_the_day() {
         "Wednesday 24 Dec 2025"
     );
     assert_eq!(day_name(at("2026-11-24T08:00:00Z"), now), "Tuesday 24 Nov");
-    // the day is the local one: two hours ahead, 23:50 UTC is already today
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "120");
     assert_eq!(day_name(at("2026-11-22T23:50:00Z"), now), "Today");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");

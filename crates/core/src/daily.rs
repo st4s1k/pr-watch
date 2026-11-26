@@ -1,6 +1,4 @@
-//! The daily step: the logs move to the archive and the days past "Keep logs for N days" go, then the keys whose end
-//! state is past the keep days are forgotten, and the last screens and job folders of sessions that old go. `prw daily` runs it by hand; `prw serve` runs it once a day.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::HashSet;
 
@@ -13,7 +11,6 @@ use crate::table::Registry;
 use crate::wire::{usage, Reply};
 use crate::{clock, door, log, store};
 
-/// The daily step of one state folder.
 pub struct Daily<'a> {
     state: &'a StateDir,
 }
@@ -44,7 +41,6 @@ impl<'a> Daily<'a> {
         Ok(format!("{line}\n"))
     }
 
-    /// The ids of the sessions that have not ended: their job folders stay.
     fn running_sessions(
         &self,
         conn: &store::Connection,

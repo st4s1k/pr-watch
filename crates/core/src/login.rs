@@ -1,20 +1,13 @@
-//! Who gh posts as, asked before a write that is done in your name (a merge, a force push): gh logged in as another
-//! account would do it under that name. One check for every act; an act that must not go out calls `Wrong::check`.
-
 use crate::github::Github;
 use crate::settings::Repo;
 
-/// Why a write waits.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wrong {
-    /// gh answered: it posts as this login, not as you.
     Other(String),
-    /// gh could not say who it posts as (no network, not logged in): nothing was refused, the next check asks again.
     Unknown(String),
 }
 
 impl Wrong {
-    /// Ok when gh posts as `repo.me` on the repo's host.
     pub fn check(repo: &Repo) -> Result<(), Wrong> {
         let github = Github::find().map_err(|why| Wrong::Unknown(why.to_string()))?;
         let login = github
@@ -29,7 +22,6 @@ impl Wrong {
         }
     }
 
-    /// The one line that says it, naming the repo.
     pub fn line(&self, repo: &Repo) -> String {
         match self {
             Wrong::Other(login) => format!(

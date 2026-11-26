@@ -1,5 +1,3 @@
-// The UI kit catalog: every toolkit part lists its five states or a valid reason,
-// a part with no states is rejected, every shown state renders cleanly, and forced hover changes pixels.
 use egui::{vec2, Context, FontDefinitions, FontFamily, Ui};
 use egui_kittest::Harness;
 use prw_ui::kit::{
@@ -20,8 +18,6 @@ fn set_up(ctx: &Context) {
     egui_extras::install_image_loaders(ctx);
 }
 
-/// Every `pub fn` in `crates/ui/src/` (outside `lib.rs`, `theme.rs`, `themes.rs`, `kit.rs`, and `kitparts/`)
-/// mapped to the toolkit part id that documents and draws it.
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
     ("controls.rs::button_face", "plain-button"),
@@ -77,7 +73,6 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::selectable", "selectable-text"),
 ];
 
-/// Non-visual helpers in `crates/ui/src/` that compute values, measure widths, or build data structs.
 const NON_VISUAL_HELPERS: &[&str] = &[
     "controls.rs::colour",
     "controls.rs::face_width",
@@ -344,8 +339,6 @@ fn table_parts_hover_uses_forced_hover_and_keeps_accent_bar() {
         "TableParts Hover must keep its green left accent bar"
     );
 
-    // Drawing PartState::Normal inside with_forced_hover proves the part honours theme::forced_hover
-    // rather than branching on state == PartState::Hover.
     let catalog = Catalog::toolkit();
     let part = catalog.by_id("table-parts").expect("table-parts exists");
     let fixture = Fixture::from_settings(&part.settings());

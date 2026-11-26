@@ -1,15 +1,11 @@
-// Shared Usage drawing parts: adaptive figure cells (one row when wide, one column when narrow), legend marks, and the
-// wrapping legend row. Knows nothing of PR Watch's or the devboard's state.
 use crate::parts::{grid, pill, text_width};
 use crate::theme::{self, board::Tone, regular, semibold, BODY, SMALL};
 use egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
 
-/// The gap between two figures' cells in a row
 const CELL_GAP: f32 = 48.0;
 
 const MARK: egui::Vec2 = vec2(14.0, 10.0);
 
-/// One pill shown under a figure's value
 #[derive(Clone)]
 pub struct FigurePill {
     pub words: String,
@@ -17,7 +13,6 @@ pub struct FigurePill {
     pub hover: String,
 }
 
-/// One Usage figure: its name, value, tone, pills beside or under the value, and its note
 #[derive(Clone)]
 pub struct Figure {
     pub name: String,
@@ -27,7 +22,6 @@ pub struct Figure {
     pub note: String,
 }
 
-/// Figures in one row of cells packed to the left when each fits with its name above, else in one column
 pub fn figures(ui: &mut Ui, all: &[Figure]) {
     if all.is_empty() {
         return;
@@ -51,7 +45,6 @@ pub fn figures(ui: &mut Ui, all: &[Figure]) {
     }
 }
 
-/// One figure with its note under the value: name, then value with its pills and note beneath
 fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
     let t = theme::tokens(ui.ctx());
     let name = |ui: &mut Ui| ui.add(Label::new(RichText::new(&f.name).color(t.muted)).extend());
@@ -87,7 +80,6 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
     ui.end_row();
 }
 
-/// How wide a column of stacked figures must be for each name to stand beside its value
 fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
     let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
@@ -97,7 +89,6 @@ fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     widest(&|f| text_width(ctx, &f.name, regular(BODY))) + value + gap + 4.0
 }
 
-/// How wide one cell of a row must be for its figure to fit with its name above it
 fn cell(ui: &Ui, all: &[Figure]) -> f32 {
     let ctx = ui.ctx();
     all.iter()
@@ -116,13 +107,11 @@ fn cell(ui: &Ui, all: &[Figure]) -> f32 {
         + 4.0
 }
 
-/// How wide a row of figures must be: the cells and the gaps between them
 fn row(ui: &Ui, all: &[Figure]) -> f32 {
     let n = all.len() as f32;
     n * cell(ui, all) + (n - 1.0) * CELL_GAP
 }
 
-/// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name
 pub struct Swatch {
     pub name: String,
     pub colour: Color32,
@@ -180,7 +169,6 @@ impl Swatch {
     }
 }
 
-/// The mark alone, painted: no component draws a legend's line
 pub fn swatch(ui: &mut Ui, s: &Swatch) {
     let (r, _) = ui.allocate_exact_size(vec2(MARK.x, MARK.y), Sense::hover());
     paint(ui, s, r);
@@ -223,7 +211,6 @@ fn paint(ui: &Ui, s: &Swatch, r: egui::Rect) {
     }
 }
 
-/// What each line is: its mark and its name as one piece, so a row that wraps never parts them
 pub fn legend(ui: &mut Ui, all: &[Swatch]) {
     let t = theme::tokens(ui.ctx());
     for s in all {

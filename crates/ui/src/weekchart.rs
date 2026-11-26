@@ -1,5 +1,3 @@
-// The shared week chart drawing (egui_plot): series, staircase, pace line, limit marks, hover hairlines and axis tags.
-// Takes plain data so both the app's Usage pane and the devboard draw with the same code.
 use crate::area::Area;
 use crate::theme::{self, semibold, CONTROL_CORNER, DAY_HOVER, QUIET_BAND, SMALL};
 use egui::{
@@ -12,14 +10,11 @@ use egui_plot::{
 use std::cell::Cell;
 
 const CHART_HIGH: f32 = 200.0;
-/// The percent axis's width, as "100 %" makes it: the plot keeps its width when the pointer's number takes that one's place
 pub const AXIS: f32 = 46.0;
-/// How near a number on the axis is to the pointer's, in %, before it is left out: about their half heights together
 const NEAR: f64 = 10.0;
-const LIT: f32 = 2.5; // a lit line's width
-const TAG_HIGH: f32 = 18.0; // an axis tag's height: two tags are this far apart at least
+const LIT: f32 = 2.5;
+const TAG_HIGH: f32 = 18.0;
 
-/// An axis tag: its words, colour and the y it stands for
 #[derive(Clone)]
 pub struct AxisTag {
     pub words: String,
@@ -27,14 +22,12 @@ pub struct AxisTag {
     pub y: f64,
 }
 
-/// Where the week runs out: its x position and formatted time label
 #[derive(Clone)]
 pub struct RunOut {
     pub x: f64,
     pub label: String,
 }
 
-/// Plain data drawn by `WeekChart::show`
 pub struct WeekPlot {
     pub id: &'static str,
     pub top: f64,
@@ -62,13 +55,11 @@ pub struct WeekPlot {
     pub tags: Vec<AxisTag>,
 }
 
-/// What `WeekChart::show` returns: the plot's response and the pointer position inside `0..=100`
 pub struct WeekPlotOutcome {
     pub response: Response,
     pub hover: Option<PlotPoint>,
 }
 
-/// The shared week chart and axis helpers
 pub struct WeekChart;
 
 impl WeekChart {
@@ -80,12 +71,10 @@ impl WeekChart {
         }
     }
 
-    /// "43 %": a value on the percent axis, and the one the pointer's line gets there
     fn percent(v: f64) -> String {
         format!("{v:.0} %")
     }
 
-    /// A dashed line on a plot (4 pt dashes), without hover interaction
     pub fn dashed_line(p: &mut PlotUi<'_>, path: Vec<[f64; 2]>, colour: Color32, width: f32) {
         p.line(
             Line::new("", PlotPoints::from(path))
@@ -96,7 +85,6 @@ impl WeekChart {
         );
     }
 
-    /// The pause and go-on limit runs on a day chart
     pub fn day_limits(
         p: &mut PlotUi<'_>,
         pause: &[Vec<[f64; 2]>],
@@ -112,7 +100,6 @@ impl WeekChart {
         }
     }
 
-    /// Draws the week chart from plain `WeekPlot` data and returns its response and in-bounds hover point
     pub fn show(ui: &mut Ui, plot: &WeekPlot) -> WeekPlotOutcome {
         let t = theme::tokens(ui.ctx());
         let marks = plot.day_marks.clone();
@@ -137,7 +124,7 @@ impl WeekChart {
             .y_axis_min_width(AXIS)
             .default_x_bounds(0.0, 100.0)
             .default_y_bounds(0.0, plot.top)
-            .reset() // the top follows the week: 104 %, and past 100 % the highest point
+            .reset()
             .x_grid_spacer(move |_| {
                 marks
                     .iter()
@@ -339,7 +326,6 @@ impl WeekChart {
         }
     }
 
-    /// `words` on the percent axis at the screen height `y`, as a trading chart writes its cursor's price
     pub fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32, inside: bool) {
         let t = theme::tokens(ui.ctx());
         let paint = ui.painter();
@@ -361,7 +347,6 @@ impl WeekChart {
         paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
     }
 
-    /// The tags on the Y axis, left of the plot, plain coloured numbers; sorted by height and pushed apart so none covers another
     pub fn axis_tags(ui: &Ui, shown: &PlotTransform, mut all: Vec<AxisTag>) {
         all.sort_by(|a, b| b.y.total_cmp(&a.y));
         let frame = *shown.frame();

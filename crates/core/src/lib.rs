@@ -1,6 +1,3 @@
-//! prw-core: the only crate that touches the outside world. One module per outside thing; the features (crates of
-//! their own) and the top (`prw`) reach the clock, the state folder, the logs and the db only through it.
-//! It also holds the types that two features share, such as `Chat` and `Story`, so no feature calls a sibling for them.
 pub mod action;
 pub mod changelog;
 pub mod chat;

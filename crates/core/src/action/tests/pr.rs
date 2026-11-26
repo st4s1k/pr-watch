@@ -97,7 +97,6 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
     let no_number = || refused("x is not a PR number");
     let not_how =
         |word: &str, how: &str| usage(format!("that is not how prw {word} is written: {how}"));
-    // a word of the fix session reads its number first, then its shape
     assert_eq!(
         parsed(&["open", "orders"], &[]),
         Action::Fix(Err(usage("usage: prw open <repo> <pr> ...")))
@@ -114,7 +113,6 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
         parsed(&["resolve", "orders"], &[]),
         Action::Fix(Err(usage("usage: prw resolve <repo> <thread id>")))
     );
-    // the other families read the shape first
     assert_eq!(
         parsed(&["conflicts-solved", "orders", "x", "more"], &[]),
         Action::Conflict(Err(not_how(
@@ -142,7 +140,6 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
         parsed(&["review-now", "orders", "x"], &[]),
         Action::ReviewQueue(Err(no_number()))
     );
-    // three words whose second is no number are no `<KEY> <text>` either
     for words in [&["now"][..], &["now", "orders", "x", "reads the diff"]] {
         assert_eq!(
             parsed(words, &[]),

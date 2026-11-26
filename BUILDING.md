@@ -76,7 +76,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - A commit adds no comment to a Rust file, and no count in `crates/prw/tests/testsuite/code_comments.json` goes up.
   A commit that deletes a comment lowers its crate's count there, in the same commit.
   `cargo nextest run -p prw -E 'test(code_comments)'` names the count (DECISIONS "The code carries no comments",
-  2026-11-24).
+  2026-11-24). To delete every comment of a crate or folder, run that test with `PRW_COMMENTS_STRIP=<key>,<key>`,
+  then run `cargo fmt`.
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
 - Each type is tested alone (DECISIONS "Each type is tested alone: its parts come in through traits, and its test

@@ -12,9 +12,7 @@ pub struct Chat {
     pub id: String,
     pub spec: String,
     pub args: Value,
-    /// The id of its session's record; empty before one started.
     pub session: String,
-    /// started, stopped (no session now; the next message starts one) or ended.
     pub state: String,
     pub hold: String,
     pub at: i64,
@@ -39,9 +37,7 @@ fn read(row: &Row) -> rusqlite::Result<Chat> {
     })
 }
 
-/// The record.
 impl Chat {
-    /// Eight hex digits, as a chat's id is.
     pub fn is_id(text: &str) -> bool {
         text.len() == 8
             && text
@@ -63,7 +59,6 @@ impl Chat {
         .flatten()
     }
 
-    /// Every chat, oldest first.
     pub fn all(conn: &Connection) -> Vec<Chat> {
         let Ok(mut query) = conn.prepare(&format!("SELECT {COLUMNS} FROM chats ORDER BY at, id"))
         else {
@@ -128,7 +123,6 @@ impl Chat {
         Self::get(conn, &id).ok_or(ChatError::ChatNotKept)
     }
 
-    /// The chat's session and state (and hold) changed.
     pub fn set(
         conn: &mut Connection,
         id: &str,
@@ -144,7 +138,6 @@ impl Chat {
         Ok(tx.commit()?)
     }
 
-    /// The seen mark raised to message `n`: never past the last message, never lower.
     pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, ChatError> {
         let last = Self::last_n(conn, id);
         let tx = Store::write(conn)?;
@@ -157,9 +150,7 @@ impl Chat {
     }
 }
 
-/// The thread.
 impl Chat {
-    /// The messages after number `since`, oldest first.
     pub fn messages(conn: &Connection, id: &str, since: i64) -> Vec<Value> {
         let Ok(mut query) = conn.prepare(
             "SELECT n, at, who, kind, text, 0, fields FROM chat_messages WHERE chat = ?1 AND n > ?2 ORDER BY n",
@@ -172,7 +163,6 @@ impl Chat {
             .unwrap_or_default()
     }
 
-    /// The newest message of `kind`, if the chat has one.
     pub fn newest(conn: &Connection, id: &str, kind: &str) -> Option<Value> {
         Self::messages(conn, id, 0)
             .into_iter()
@@ -188,8 +178,6 @@ impl Chat {
         .unwrap_or(0)
     }
 
-    /// One message at the thread's end (`who`: you, session or app); the chat's last time moves with it. Returns its
-    /// number.
     pub fn add(
         conn: &mut Connection,
         id: &str,
@@ -221,13 +209,10 @@ impl Chat {
         Ok(n)
     }
 
-    /// One status line of the app at the thread's end; a line that cannot be kept is lost, as nothing waits for it.
     pub fn status(conn: &mut Connection, id: &str, text: &str, now: i64) {
         let _ = Self::add(conn, id, "app", "status", text, &json!({}), now);
     }
 
-    /// The undo token of message `n`, taken: the message is marked undone in the same step, so a second press finds
-    /// nothing.
     pub fn claim_undo(conn: &mut Connection, id: &str, n: i64) -> Option<String> {
         let tx = Store::write(conn).ok()?;
         let fields: String = tx
@@ -252,7 +237,6 @@ impl Chat {
         Some(token)
     }
 
-    /// Field `name` of message `n` set (a send that did not arrive: `sent` false).
     pub fn mark(conn: &mut Connection, id: &str, n: i64, name: &str, value: Value) {
         let Ok(tx) = Store::write(conn) else {
             return;
@@ -282,7 +266,6 @@ fn new_id() -> Result<String, ChatError> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// A message as the page reads it.
 fn json_of(row: &Row) -> rusqlite::Result<Value> {
     let fields: String = row.get(6)?;
     Ok(json!({

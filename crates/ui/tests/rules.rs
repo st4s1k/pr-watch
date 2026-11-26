@@ -1,11 +1,6 @@
-// The toolkit, the window and the devboard keep to the shared theme: outside crates/ui/src/theme.rs, themes.rs and tables.rs,
-// no file adds a raw colour, a raw size in a layout call or a hand-built table (`TableBuilder::new`), except the files
-// and counts in KEPT. The list only shrinks: a lower count must be written down, and a file not on it breaks the rule
-// at once.
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// (file under the repo root, raw colours, raw sizes, hand-built tables): today's counts
 const KEPT: &[(&str, usize, usize, usize)] = &[
     ("crates/ui/src/controls.rs", 0, 3, 0),
     ("crates/ui/src/parts.rs", 0, 3, 0),
@@ -45,7 +40,6 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/widths.rs", 0, 1, 0),
 ];
 
-/// The layout calls whose first argument is a size
 const SIZED: [&str; 25] = [
     "add_space",
     "vec2",
@@ -78,13 +72,11 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Whether `rest` starts with a number: "12", "-3.5", "0.5"
 fn starts_with_number(rest: &str) -> bool {
     let rest = rest.trim_start().trim_start_matches('-');
     rest.starts_with(|c: char| c.is_ascii_digit())
 }
 
-/// The raw colours, raw sizes and hand-built tables in `text`
 fn count(text: &str) -> (usize, usize, usize) {
     let code: String = text
         .lines()
@@ -102,11 +94,11 @@ fn count(text: &str) -> (usize, usize, usize) {
     for name in SIZED {
         for (at, _) in code.match_indices(&format!("{name}(")) {
             if code[..at].ends_with(is_word) {
-                continue; // part of a longer name
+                continue;
             }
             let args = &code[at + name.len() + 1..];
             let args = args.trim_start();
-            let args = args.strip_prefix("ui,").unwrap_or(args); // an `add_space(ui, 4.0)` style call
+            let args = args.strip_prefix("ui,").unwrap_or(args);
             sizes += starts_with_number(args) as usize;
         }
     }
@@ -119,7 +111,6 @@ fn count(text: &str) -> (usize, usize, usize) {
     (colours, sizes, code.matches("TableBuilder::new").count())
 }
 
-/// Relative path under `root`, always with forward slashes so `KEPT` and the skip check match on Windows too
 fn rel_path(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap()
@@ -127,7 +118,6 @@ fn rel_path(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Every .rs file under `dir` outside its `tests` folders, crates/ui/src/theme.rs, themes.rs and tables.rs
 fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {
         let path = e.path();

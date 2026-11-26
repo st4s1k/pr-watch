@@ -1,12 +1,9 @@
-// The shared controls: an action button face, a step button, an on/off switch, a framed checkbox, a flat dropdown with
-// its natural width measurement, a web link, and a small status dot.
 use crate::theme::{self, regular, Palette, BODY, SMALL};
 use egui::{
     self, accesskit::Role, pos2, vec2, Color32, Context, Id, Image, Rect, Response, RichText,
     Sense, Stroke, Ui, WidgetInfo,
 };
 
-/// How an action looks: most are plain; Stop says what it does in red
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Plain,
@@ -22,27 +19,23 @@ impl Kind {
     }
 }
 
-/// The options of a dropdown that cannot be picked, and the dim note after each one's name ("never for a review")
 #[derive(Default)]
 pub struct Barred<'a> {
     pub options: &'a [String],
     pub note: &'a str,
 }
 
-/// An action's button as drawn, not yet added: for one that may be greyed
 pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) -> egui::Button<'a> {
     let colour = kind.colour(t);
     egui::Button::image_and_text(icon, RichText::new(words).color(colour))
         .image_tint_follows_text_color(true)
 }
 
-/// The same button added straight to `ui`, with no hover text of its own
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
     let t = theme::tokens(ui.ctx());
     ui.add(button_face(icon, words, kind, t))
 }
 
-/// A step button with a chevron on the side it goes, framed only under the pointer
 pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {
     let t = theme::tokens(ui.ctx());
     let text = RichText::new(words).color(t.muted);
@@ -59,8 +52,6 @@ pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {
     .clicked()
 }
 
-/// An on/off switch, from egui_demo_lib's demo/toggle_switch.rs (`toggle_ui`, MIT or Apache-2.0, as egui): the
-/// accent when on, the raised surface when off, its knob sliding
 pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let size = vec2(28.0, 16.0);
@@ -88,7 +79,6 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     res.on_hover_text(hover)
 }
 
-/// egui's checkbox with its box visible: a 1 px hairline edge on the surface, at rest and under the pointer
 pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     ui.scope(|ui| {
@@ -102,8 +92,6 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     .inner
 }
 
-/// A dropdown's face does not look like a button: at rest no fill and no border, only its value and chevron; under the
-/// pointer and while open, the faint hover fill, radius 3, still no border
 fn flat(style: &mut egui::Style, hovered: bool) {
     let w = &mut style.visuals.widgets;
     let lit = w.hovered.bg_fill;
@@ -115,7 +103,6 @@ fn flat(style: &mut egui::Style, hovered: bool) {
     }
 }
 
-/// A flat dropdown with a custom chevron painter, hover text when `hover` has one, and greyed `barred` options
 #[allow(clippy::too_many_arguments)]
 pub fn dropdown_with<S: AsRef<str>>(
     ui: &mut Ui,
@@ -148,7 +135,7 @@ pub fn dropdown_with<S: AsRef<str>>(
         )
         .icon(|ui, rect, _, open| chevron(ui, rect, open))
         .width(width)
-        .wrap_mode(egui::TextWrapMode::Extend) // a face never parts its words
+        .wrap_mode(egui::TextWrapMode::Extend)
         .show_ui(ui, |ui| {
             ui.set_min_width(120.0);
             for (i, o) in options.iter().enumerate() {
@@ -180,7 +167,6 @@ pub fn dropdown_with<S: AsRef<str>>(
     picked
 }
 
-/// A menu row: the option's name, then its note; a barred option is greyed and gives no press
 fn row(
     ui: &mut Ui,
     name: &str,
@@ -217,13 +203,11 @@ fn face_id(name: &str) -> Id {
     Id::unique(("board-window-face", name))
 }
 
-/// How wide the dropdown `name` is by its words and chevron alone (not as widened), None before it was drawn
 pub fn face_width(ctx: &Context, name: &str) -> Option<f32> {
     ctx.data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
         .map(|(_, w)| w)
 }
 
-/// The widest natural face of the dropdowns `names`, None until every one has been drawn once
 pub fn widest_face(ctx: &Context, names: impl IntoIterator<Item = String>) -> Option<f32> {
     names
         .into_iter()
@@ -234,7 +218,6 @@ fn min_id() -> Id {
     Id::unique("board-window-face-min")
 }
 
-/// The dropdowns drawn in `add` are `wide` points wide at least (a column's one width)
 pub fn sized<R>(ui: &mut Ui, wide: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.ctx().data_mut(|d| d.insert_temp(min_id(), wide));
     let r = add(ui);
@@ -242,7 +225,6 @@ pub fn sized<R>(ui: &mut Ui, wide: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     r
 }
 
-/// A link that opens a page in the browser
 pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
     let mut text = RichText::new(words).font(regular(BODY));
     if theme::forced_hover(ui.ctx()) {
@@ -253,7 +235,6 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
     }
 }
 
-/// A small status dot: filled for on or done, a ring for off or waiting
 pub fn dot(ui: &mut Ui, colour: Color32, filled: bool) {
     let (r, _) = ui.allocate_exact_size(vec2(8.0, 10.0), Sense::hover());
     if filled {

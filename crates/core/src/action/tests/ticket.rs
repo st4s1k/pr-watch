@@ -79,7 +79,6 @@ fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_
             "{words:?}"
         );
     }
-    // a ticket you are on stops `step` and `question` before the line of their shape
     for words in [
         &["step", "SHOP-12"][..],
         &["step", "SHOP-12", "pr", "more"],

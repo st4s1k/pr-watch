@@ -1,5 +1,3 @@
-//! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
-//! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
 use crate::statedir::StateDir;
 use crate::wire::{usage, Failure};
 use crate::StoreError;
@@ -14,7 +12,6 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     usage(format!("pr-watch.db: {why}"))
 }
 
-/// The steps of the schema: step N takes the db from version N-1 to N.
 const STEPS: [&str; 15] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
@@ -95,17 +92,14 @@ DELETE FROM serve WHERE name LIKE 'note:reviewgoon:%' OR name LIKE 'note:ticketg
 ALTER TABLE sessions ADD COLUMN first_prompt TEXT NOT NULL DEFAULT '';
 "];
 
-/// The schema version this build expects: the number of steps.
 pub const SCHEMA: u32 = STEPS.len() as u32;
 
-/// What `prw db` says about the file.
 pub struct Info {
     pub journal_mode: String,
     pub schema: u32,
     pub size: u64,
 }
 
-/// The database of one state folder. The app owns it and opens it for each job.
 pub struct Store {
     path: PathBuf,
 }
@@ -117,12 +111,10 @@ impl Store {
         }
     }
 
-    /// A connection to it, opened as `open` does.
     pub fn open(&self) -> Result<Connection, StoreError> {
         open(&self.path)
     }
 
-    /// A write: a transaction that takes the write lock at once, so two processes never read, then both write.
     pub fn write(conn: &mut Connection) -> rusqlite::Result<rusqlite::Transaction<'_>> {
         conn.transaction_with_behavior(TransactionBehavior::Immediate)
     }
@@ -145,7 +137,6 @@ impl Store {
     }
 }
 
-/// The db at `path` (its folder made), in WAL and migrated to the latest step.
 pub fn open(path: &Path) -> Result<Connection, StoreError> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(|why| StoreError::NotMade {

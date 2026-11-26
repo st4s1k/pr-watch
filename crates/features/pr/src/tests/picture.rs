@@ -302,3 +302,62 @@ fn a_carried_push_keeps_the_findings_the_review_left_open() {
         "an open finding is not merged past"
     );
 }
+
+#[test]
+fn moved_marks_the_new_heads_checks_and_approval_unread() {
+    let path = std::env::temp_dir().join(format!("prw-picture-moved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let mut conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let key = "acme-orders#403";
+    let approved_green = Picture {
+        key: key.into(),
+        head: "old".into(),
+        approvals: 1,
+        checks: Checks {
+            passed: 2,
+            total: 2,
+            ..Checks::default()
+        },
+        stale_main: Some(StaleMain {
+            state: "red".into(),
+            ..StaleMain::default()
+        }),
+        missing_checks: vec!["test".into()],
+        behind_main: true,
+        reviews: vec![Review {
+            mine: true,
+            head: "old".into(),
+            ..Review::default()
+        }],
+        ..mine()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, 0, &serde_json::to_string(&approved_green).unwrap())
+        .unwrap();
+    let reg = prw_core::table::Registry::default();
+    let state_dir = prw_core::statedir::StateDir::new(path.clone());
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: 1,
+        auto_fix: true,
+        auto_push: true,
+        auto_merge: true,
+    };
+    Picture::moved(&mut ctx, key, "new", true).unwrap();
+    let after = Picture::kept(&conn, key).unwrap();
+    assert_eq!(after.head, "new");
+    assert_eq!(after.approvals, 0);
+    assert_eq!(after.checks, Checks::default());
+    assert!(after.stale_main.is_none());
+    assert!(after.missing_checks.is_empty());
+    assert!(!after.ready_to_merge());
+
+    let kept_same = approved_green.after(Outcome::FixNothing);
+    assert_eq!(kept_same.approvals, 1);
+    assert_eq!(kept_same.checks.passed, 2);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -40,3 +40,29 @@ outcomes!(Outcome {
     BuildStaged = "fixes_staged",
     BuildYourCall = "your_call",
 });
+
+impl Outcome {
+    pub fn moves_head(self) -> bool {
+        match self {
+            Outcome::Pushed | Outcome::Rebased | Outcome::Solved => true,
+            Outcome::ReviewFindings
+            | Outcome::ReviewNothing
+            | Outcome::FixStaged
+            | Outcome::FixNothing
+            | Outcome::FixYourCall
+            | Outcome::LeaseLost
+            | Outcome::PushRefused
+            | Outcome::RebaseConflict
+            | Outcome::RebaseYourCall
+            | Outcome::RebaseLeaseLost
+            | Outcome::ConflictYourCall
+            | Outcome::ConflictLeaseLost
+            | Outcome::CheckFixStaged
+            | Outcome::CheckTold
+            | Outcome::Merged
+            | Outcome::MergeRefused
+            | Outcome::BuildStaged
+            | Outcome::BuildYourCall => false,
+        }
+    }
+}

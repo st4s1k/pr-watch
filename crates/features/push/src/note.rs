@@ -38,8 +38,8 @@ impl PushNote {
             .note_get(PUSH_NOTE_DUE, key)
             .is_ok_and(|due| due.is_some());
         let posted = Github::find().map_err(Error::from).and_then(|github| {
-            let pr = github.pr(repo, pr_key.number());
-            Post::comment(&pr, &Footer::Short.add(&format!("{MARKER}\n{text}")), again)
+            let body = Footer::Short.add(&format!("{MARKER}\n{text}"));
+            Post::comment(&github, repo, pr_key.number(), &body, again)
         });
         match posted {
             Ok(()) => {

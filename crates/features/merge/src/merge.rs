@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::prwrites::PrWrites;
 use std::collections::HashSet;
 
 use prw_core::github::{Github, Wrote};
@@ -84,12 +85,11 @@ impl Merge {
         }
         let method = settings.merge_method();
         let github = Github::find().map_err(|e| refused(e.to_string()))?;
-        let pr = github.pr(&repo, number);
-        match pr.merge(method, &picture.head) {
+        match github.merge(&repo, number, method, &picture.head) {
             Wrote::Done(_) | Wrote::Already => {
                 Refusal::forget(ctx.conn, key)?;
-                log::action(&format!("{key}: merged #{number} · {method}"));
-                if let Err(why) = pr.fold_notes_after_merge() {
+                log::action(&format!("{key}: merged #{number} · {}", method.word()));
+                if let Err(why) = github.fold_notes_after_merge(&repo, number) {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
                 }
                 PullRequest::done(ctx, key, "merged", job)?;

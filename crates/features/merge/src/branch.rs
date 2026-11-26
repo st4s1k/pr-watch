@@ -1,3 +1,4 @@
+use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;

@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
@@ -448,7 +449,7 @@ impl PrivateReview {
         }
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
         let ahead = Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).compare(since, head))
+            .and_then(|github| github.compare(repo, pr.number(), since, head))
             .is_ok_and(|status| status == "ahead" || status == "identical");
         let range = if ahead {
             format!(

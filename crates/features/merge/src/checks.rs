@@ -2,6 +2,8 @@ use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;

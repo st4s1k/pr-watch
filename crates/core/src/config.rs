@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
+use crate::github::MergeMethod;
 use crate::settings::{hours_of, within, Repo};
 use crate::statedir::StateDir;
 use crate::ConfigError;
@@ -225,19 +226,8 @@ impl Settings {
         self.0["auto_merge"]["on"].as_bool().unwrap_or(false)
     }
 
-    pub fn merge_method(&self) -> &'static str {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "lowercase")]
-        enum Method {
-            Merge,
-            Rebase,
-            Squash,
-        }
-        match Method::deserialize(&self.0["auto_merge"]["method"]).unwrap_or(Method::Squash) {
-            Method::Merge => "merge",
-            Method::Rebase => "rebase",
-            Method::Squash => "squash",
-        }
+    pub fn merge_method(&self) -> MergeMethod {
+        MergeMethod::deserialize(&self.0["auto_merge"]["method"]).unwrap_or(MergeMethod::Squash)
     }
 
     pub fn solve_conflicts(&self) -> bool {

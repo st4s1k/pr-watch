@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::branches::Branches;
 use crate::clock;
 use crate::git::{said, Failed, Git};
 use crate::github::Github;

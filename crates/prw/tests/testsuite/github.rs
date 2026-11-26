@@ -1,7 +1,10 @@
 mod github_owner {
     use std::path::Path;
 
+    use prw_core::branches::Branches;
     use prw_core::github::{Edit, Github, Wrote};
+    use prw_core::prreads::PrReads;
+    use prw_core::prwrites::PrWrites;
     use prw_core::settings::Repo;
     use serde_json::json;
     use testkit::Sandbox;
@@ -45,7 +48,7 @@ mod github_owner {
     fn a_comment_is_one_post_that_answers_its_id() {
         let s = sandbox(json!([{"args": ["api"], "stdout": "7001\n"}]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).comment("the words");
+        let wrote = github.comment(&repo(), 167, "the words");
         assert_eq!(wrote, Wrote::Done("7001".into()));
         assert_eq!(
             seen(&s),
@@ -58,7 +61,7 @@ mod github_owner {
         let s = sandbox(json!([{"args": ["api", "graphql"], "stdout": "{}"}]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).reply("PRRT_1", "agreed"),
+            github.reply(&repo(), 167, "PRRT_1", "agreed"),
             Wrote::Done(_)
         ));
         let call = seen(&s).remove(0);
@@ -71,7 +74,7 @@ mod github_owner {
         let s = sandbox(json!([{"args": ["pr", "edit"], "stdout": ""}]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 168).set_base("main"),
+            github.set_base(&repo(), 168, "main"),
             Wrote::Done(_)
         ));
         assert_eq!(seen(&s), ["pr edit 168 -R acme/orders --base main"]);
@@ -82,14 +85,11 @@ mod github_owner {
         let s = sandbox(json!([{"args": ["pr", "edit"], "stdout": ""}]));
         let github = Github::find().expect("the fake gh");
         let edit = Edit {
-            title: Some("ORD-5 New"),
-            body_file: Some("body.md"),
+            title: Some("ORD-5 New".into()),
+            body_file: Some("body.md".into()),
             ..Edit::default()
         };
-        assert!(matches!(
-            github.pr(&repo(), 168).edit(&edit),
-            Wrote::Done(_)
-        ));
+        assert!(matches!(github.edit(&repo(), 168, &edit), Wrote::Done(_)));
         assert_eq!(
             seen(&s),
             ["pr edit 168 -R acme/orders --title ORD-5 New --body-file body.md"]
@@ -114,7 +114,7 @@ mod github_owner {
         {"author": null, "commit": {"author": {"email": "b@x"}}}]);
         let s = sandbox(json!([{"args": ["api"], "stdout": listed.to_string()}]));
         let github = Github::find().expect("the fake gh");
-        let commits = github.pr(&repo(), 167).commits().expect("the commits");
+        let commits = github.commits(&repo(), 167).expect("the commits");
         assert_eq!(
             commits,
             [
@@ -146,7 +146,7 @@ mod github_owner {
             sandbox(json!([{"args": ["api"], "stderr": "HTTP 422: Validation Failed", "code": 1}]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).comment("x"),
+            github.comment(&repo(), 167, "x"),
             Wrote::Refused(_)
         ));
     }
@@ -157,7 +157,7 @@ mod github_owner {
         std::env::set_var("PRW_GH_LIMIT_MS", "300");
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).comment("x"),
+            github.comment(&repo(), 167, "x"),
             Wrote::Unsure(_)
         ));
     }
@@ -173,7 +173,7 @@ mod github_owner {
         std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).expect("mode");
         let github = Github::find().expect("a gh on PATH");
         assert!(matches!(
-            github.pr(&repo(), 167).comment("x"),
+            github.comment(&repo(), 167, "x"),
             Wrote::Unreached(_)
         ));
     }
@@ -181,6 +181,7 @@ mod github_owner {
 
 mod github_owner_first {
     use prw_core::github::{Github, Wrote};
+    use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
     use crate::github::github_owner::{facts, repo, sandbox, seen};
@@ -217,7 +218,7 @@ mod github_owner_first {
             json!({"state": "MERGED", "mergeCommit": {"oid": "m167"}})
         )]));
         let github = Github::find().expect("the fake gh");
-        assert_eq!(github.pr(&repo(), 167).comment_once(NOTE), Wrote::Already);
+        assert_eq!(github.comment_once(&repo(), 167, NOTE), Wrote::Already);
         assert_eq!(posts(&s), 0);
     }
 
@@ -228,7 +229,7 @@ mod github_owner_first {
             comments("me", NOTE)
         ]));
         let github = Github::find().expect("the fake gh");
-        assert_eq!(github.pr(&repo(), 167).comment_once(NOTE), Wrote::Already);
+        assert_eq!(github.comment_once(&repo(), 167, NOTE), Wrote::Already);
         assert_eq!(posts(&s), 0);
     }
 
@@ -241,7 +242,7 @@ mod github_owner_first {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.pr(&repo(), 167).comment_once(NOTE),
+            github.comment_once(&repo(), 167, NOTE),
             Wrote::Done("7001".into())
         );
         assert_eq!(posts(&s), 1);
@@ -256,7 +257,7 @@ mod github_owner_first {
         ]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).comment_once(NOTE),
+            github.comment_once(&repo(), 167, NOTE),
             Wrote::Done(_)
         ));
         assert_eq!(posts(&s), 1);
@@ -267,8 +268,7 @@ mod github_owner_first {
         let _s = sandbox(json!([view(fields), post]));
         Github::find()
             .expect("the fake gh")
-            .pr(&repo(), 167)
-            .request_reviewers(&["ann"])
+            .request_reviewers(&repo(), 167, &["ann".to_string()])
     }
 
     #[test]
@@ -299,7 +299,7 @@ mod github_owner_first {
             {"args": ["api", "repos/acme/orders/pulls/167/reviews/55/dismissals"], "stdout": "{}"}
         ]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).dismiss("55", "released");
+        let wrote = github.dismiss(&repo(), 167, "55", "released");
         (wrote, seen(&s))
     }
 
@@ -337,7 +337,7 @@ mod github_owner_first {
             {"args": ["api", "repos/acme/orders/pulls/167/reviews", "--jq", ".id"], "stdout": "81\n"}
         ]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).approve("abc");
+        let wrote = github.approve(&repo(), 167, "abc");
         (wrote, posts(&s))
     }
 
@@ -386,7 +386,7 @@ mod github_owner_first {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.pr(&repo(), 167).comment_open(NOTE),
+            github.comment_open(&repo(), 167, NOTE),
             Wrote::Done("7003".into())
         );
         assert_eq!(posts(&s), 1);
@@ -396,7 +396,7 @@ mod github_owner_first {
     fn a_first_note_on_a_merged_pr_is_not_posted() {
         let s = sandbox(json!([view(json!({"state": "CLOSED"}))]));
         let github = Github::find().expect("the fake gh");
-        assert_eq!(github.pr(&repo(), 167).comment_open(NOTE), Wrote::Already);
+        assert_eq!(github.comment_open(&repo(), 167, NOTE), Wrote::Already);
         assert_eq!(posts(&s), 0);
     }
 
@@ -407,7 +407,7 @@ mod github_owner_first {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.pr(&repo(), 167).approve("abc"),
+            github.approve(&repo(), 167, "abc"),
             Wrote::Done("82".into())
         );
         assert_eq!(posts(&s), 1);
@@ -415,7 +415,10 @@ mod github_owner_first {
 }
 
 mod github_owner_merge {
-    use prw_core::github::{Github, Wrote};
+    use prw_core::branches::Branches;
+    use prw_core::github::{Github, MergeMethod, Wrote};
+    use prw_core::prreads::PrReads;
+    use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
     use crate::github::github_owner::{repo, sandbox, seen};
@@ -424,7 +427,7 @@ mod github_owner_merge {
     fn a_merge_names_its_method_and_the_head_it_read() {
         let s = sandbox(json!([{"args": ["pr", "merge"], "stdout": ""}]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).merge("squash", "h167");
+        let wrote = github.merge(&repo(), 167, MergeMethod::Squash, "h167");
         assert_eq!(wrote, Wrote::Done(String::new()));
         assert_eq!(
             seen(&s),
@@ -437,11 +440,11 @@ mod github_owner_merge {
         let s = sandbox(json!([{"args": ["api"], "stdout": "{}"}]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).request_reviewers(&["ann"]),
+            github.request_reviewers(&repo(), 167, &["ann".to_string()]),
             Wrote::Done(_)
         ));
         assert!(matches!(
-            github.pr(&repo(), 167).request_reviewers(&["ann", "bob"]),
+            github.request_reviewers(&repo(), 167, &["ann".to_string(), "bob".to_string()]),
             Wrote::Done(_)
         ));
         assert_eq!(
@@ -462,12 +465,12 @@ mod github_owner_merge {
         );
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).request_reviewers(&["ann"]),
+            github.request_reviewers(&repo(), 167, &["ann".to_string()]),
             Wrote::Refused(_)
         ));
         let _s = sandbox(json!([{"args": ["api"], "stderr": "HTTP 502: Bad Gateway", "code": 1}]));
         assert!(matches!(
-            github.pr(&repo(), 167).request_reviewers(&["ann"]),
+            github.request_reviewers(&repo(), 167, &["ann".to_string()]),
             Wrote::Unreached(_)
         ));
     }
@@ -541,7 +544,11 @@ mod github_owner_merge {
 }
 
 mod github_owner_repo {
+    use prw_core::account::Account;
+    use prw_core::branches::Branches;
     use prw_core::github::{Github, Wrote};
+    use prw_core::prreads::PrReads;
+    use prw_core::prwrites::PrWrites;
     use prw_core::reach::Reach;
     use serde_json::json;
 
@@ -626,7 +633,7 @@ mod github_owner_repo {
     fn a_note_is_a_comment_with_the_footer_on_it() {
         let s = sandbox(json!([{"args": ["api"], "stdout": "7001\n"}]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).note("the words");
+        let wrote = github.note(&repo(), 167, "the words");
         assert_eq!(wrote, Wrote::Done("7001".into()));
         let call = seen(&s).remove(0);
         assert!(
@@ -647,7 +654,7 @@ mod github_owner_repo {
         "reviews": {"nodes": [{"id": "R1"}]}, "comments": {"nodes": []}}}}});
         let s = sandbox(json!([{"args": ["api", "graphql"], "stdout": nodes.to_string()}]));
         let github = Github::find().expect("the fake gh");
-        let found = github.pr(&repo(), 167).nodes().expect("the nodes");
+        let found = github.nodes(&repo(), 167).expect("the nodes");
         assert_eq!(found["reviews"]["nodes"][0]["id"], "R1");
         assert!(seen(&s)[0].ends_with("-f owner=acme -f name=orders -F number=167"));
     }
@@ -657,7 +664,7 @@ mod github_owner_repo {
         let _s = sandbox(json!([{"args": ["api"], "stderr": "HTTP 403: forbidden", "code": 1}]));
         let github = Github::find().expect("the fake gh");
         assert!(matches!(
-            github.pr(&repo(), 167).dismiss("55", "released"),
+            github.dismiss(&repo(), 167, "55", "released"),
             Wrote::Refused(_)
         ));
         assert!(matches!(
@@ -668,7 +675,10 @@ mod github_owner_repo {
 }
 
 mod github_owner_reviews {
-    use prw_core::github::{Github, Inline, PrState, Standing, Wrote};
+    use prw_core::branches::Branches;
+    use prw_core::github::{Github, Inline, PrState, ReviewEvent, Standing, Wrote};
+    use prw_core::prreads::PrReads;
+    use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
     use crate::github::github_owner::{facts, repo, sandbox, seen};
@@ -677,7 +687,7 @@ mod github_owner_reviews {
     fn the_facts_of_a_pr_are_one_rest_read() {
         let s = sandbox(json!([{"args": ["api"], "stdout": &facts("open", "abc")}]));
         let github = Github::find().expect("the fake gh");
-        let facts = github.pr(&repo(), 167).facts().expect("the facts");
+        let facts = github.facts(&repo(), 167).expect("the facts");
         assert!(facts.open);
         assert_eq!(
             (
@@ -702,9 +712,14 @@ mod github_owner_reviews {
             line: 4,
             body: "why".into(),
         }];
-        let wrote = github
-            .pr(&repo(), 167)
-            .review("REQUEST_CHANGES", "abc", "words", &inline);
+        let wrote = github.review(
+            &repo(),
+            167,
+            ReviewEvent::RequestChanges,
+            "abc",
+            "words",
+            &inline,
+        );
         assert_eq!(wrote, Wrote::Done("55".into()));
         let call = seen(&s).remove(0);
         assert!(
@@ -729,10 +744,15 @@ mod github_owner_reviews {
         ]));
         let github = Github::find().expect("the fake gh");
         let repo = repo();
-        let pr = github.pr(&repo, 167);
-        assert!(matches!(pr.edit_review("57", "new"), Wrote::Done(_)));
-        assert_eq!(pr.standing("55").unwrap(), Standing::Dismissed);
-        assert_eq!(pr.standing("56").unwrap(), Standing::Gone);
+        assert!(matches!(
+            github.edit_review(&repo, 167, "57", "new"),
+            Wrote::Done(_)
+        ));
+        assert_eq!(
+            github.standing(&repo, 167, "55").unwrap(),
+            Standing::Dismissed
+        );
+        assert_eq!(github.standing(&repo, 167, "56").unwrap(), Standing::Gone);
         let calls = seen(&s);
         assert!(
             calls[0].starts_with("api repos/acme/orders/pulls/167/reviews/57 -X PUT -f body=new"),
@@ -751,7 +771,7 @@ mod github_owner_reviews {
             {"args": ["api"], "stderr": "Can not dismiss a dismissed pull request review", "code": 1}
         ]));
         let github = Github::find().expect("the fake gh");
-        let wrote = github.pr(&repo(), 167).dismiss("55", "released");
+        let wrote = github.dismiss(&repo(), 167, "55", "released");
         assert_eq!(wrote, Wrote::Already);
         assert_eq!(
         seen(&s),
@@ -784,9 +804,8 @@ mod github_owner_reviews {
         ]));
         let github = Github::find().expect("the fake gh");
         let repo = repo();
-        let pr = github.pr(&repo, 167);
-        assert_eq!(pr.compare("aaa", "bbb").unwrap(), "ahead");
-        assert_eq!(pr.reviews().expect("the reviews").len(), 1);
+        assert_eq!(github.compare(&repo, 167, "aaa", "bbb").unwrap(), "ahead");
+        assert_eq!(github.reviews(&repo, 167).expect("the reviews").len(), 1);
         assert_eq!(
             seen(&s),
             [
@@ -807,7 +826,7 @@ mod github_owner_reviews {
             {"args": ["api", "graphql"], "stdout": nodes.to_string()}
         ]));
         let github = Github::find().expect("the fake gh");
-        let threads = github.pr(&repo(), 167).threads().expect("the threads");
+        let threads = github.threads(&repo(), 167).expect("the threads");
         assert_eq!(threads[0].resolved_by.as_deref(), Some("ann"));
         assert_eq!(threads[0].place, "a.rs:3");
         assert_eq!(
@@ -831,7 +850,7 @@ mod github_owner_reviews {
             {"args": ["api", "graphql"], "stdout": "{}"}
         ]));
         let github = Github::find().expect("the fake gh");
-        github.pr(&repo(), 167).hide_review("55").landed().unwrap();
+        github.hide_review(&repo(), 167, "55").landed().unwrap();
         let calls = seen(&s);
         assert!(calls[1].contains("minimizeComment") && calls[1].ends_with("-f id=PRR_1"));
     }
@@ -842,7 +861,7 @@ mod github_owner_reviews {
         let s = sandbox(json!([{"args": ["pr", "view"], "stdout": merged.to_string()}]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.pr(&repo(), 167).state(),
+            github.state(&repo(), 167),
             PrState::Merged {
                 sha: "1a2b3c4d".into()
             }
@@ -857,7 +876,7 @@ mod github_owner_reviews {
     fn a_prs_state_is_unknown_when_github_does_not_answer() {
         let _s = sandbox(json!([{"args": ["pr", "view"], "stderr": "boom", "code": 1}]));
         let github = Github::find().expect("the fake gh");
-        assert_eq!(github.pr(&repo(), 167).state(), PrState::Unknown);
+        assert_eq!(github.state(&repo(), 167), PrState::Unknown);
     }
 
     #[test]
@@ -870,14 +889,22 @@ mod github_owner_reviews {
         ]));
         let github = Github::find().expect("the fake gh");
         let repo = repo();
-        let pr = github.pr(&repo, 167);
-        assert_eq!(pr.view("title").expect("the fields")["title"], "T");
-        assert_eq!(pr.diff().unwrap(), "+a\n");
         assert_eq!(
-            pr.files().unwrap(),
+            github.view(&repo, 167, "title").expect("the fields")["title"],
+            "T"
+        );
+        assert_eq!(github.diff(&repo, 167).unwrap(), "+a\n");
+        assert_eq!(
+            github.files(&repo, 167).unwrap(),
             vec!["a.rs".to_string(), "README.md".to_string()]
         );
-        assert_eq!(pr.line_comments().expect("the comments").len(), 1);
+        assert_eq!(
+            github
+                .line_comments(&repo, 167)
+                .expect("the comments")
+                .len(),
+            1
+        );
         assert_eq!(
             seen(&s),
             [

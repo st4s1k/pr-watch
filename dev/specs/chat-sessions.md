@@ -97,7 +97,7 @@ its session has no list and no guard.
 5. **The Ticket chat gets its own session.** *(M · behaviour)* Waits: state machine step 3. Remove `Spec.borrow`,
    `Borrow` and `told()`. The Ticket spec launches like New ticket's: its own context, no pr-implement, the "Chat"
    row, the idle end, End chat session, × hides. The card's answer stays a spec hook run first (rule 3.9). It gets
-   `ticket-draft`, limited to `edit` of its own ticket and its subtasks; another key is refused. Only your press of
+   `ticket-draft`, and drafts any ticket you ask it for (2026-11-19). Only your press of
    "Update <KEY>" writes Jira (DECISIONS 2026-10-21). The preview's highlight of body changes is not in this item.
    Waits: the ticket-edit-diff mockup.
 

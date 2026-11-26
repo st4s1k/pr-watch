@@ -385,6 +385,42 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
 }
 
 #[test]
+fn a_body_given_as_a_file_goes_in_whole_and_a_file_that_cannot_be_taken_is_named_and_changes_nothing(
+) {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open_started(&server, "Chat", json!({"about": "retry"}));
+    let session = session_id(Kind::Chat, &id, "", "");
+    let run = |words: &[&str]| say(&w, (session, "nt"), words);
+    let given = |name: &str, text: &str| {
+        let path = w.s.home().join(name);
+        std::fs::write(&path, text).expect("the body's file");
+        format!("@{}", path.display())
+    };
+    let kept = || get(&server, &format!("/api/newticket/draft?chat={id}"))["body"].clone();
+    let text = "Run `make` with $HOME and $(x).\nThe user's `flag` isn't set, kept as \\n here.";
+
+    let body = run(&["ticket-draft", &id, "body", &given("body.md", text)]);
+    assert_eq!(body.code, 0, "{}", body.err);
+    assert_eq!(kept(), text);
+    let changed = of_kind(&server, &id, "changed");
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    assert!(changed[0]["fields"]["undo"].is_string());
+    let shown = run(&["ticket-draft", &id, "show"]);
+    assert!(shown.out.contains("body: 2 lines"), "{}", shown.out);
+
+    let missing = format!("@{}", w.s.home().join("none.md").display());
+    let large = given("large.md", &"x".repeat((1 << 20) + 1));
+    for path in [missing, large] {
+        let refused = run(&["ticket-draft", &id, "body", &path]);
+        assert_eq!(refused.code, 2, "{path}: {}", refused.out);
+        assert!(refused.err.contains(&path), "{path}: {}", refused.err);
+        assert_eq!(kept(), text, "{path}");
+    }
+    server.stop();
+}
+
+#[test]
 fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wrong_body() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);

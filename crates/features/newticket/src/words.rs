@@ -72,13 +72,29 @@ impl<'a> DraftWords<'a> {
     ))
     }
 
+    fn fits(path: &str) -> Result<bool, std::io::Error> {
+        std::fs::metadata(path).map(|meta| meta.is_file() && meta.len() <= MAX_BODY as u64)
+    }
+
+    fn read_body(path: &str, named: &str) -> Result<String, Failure> {
+        std::fs::read_to_string(path).map_err(|why| usage(format!("{named}: {why}")))
+    }
+
     fn body_of(text: &str) -> Result<String, Failure> {
-        let text = if text.contains('\n') {
+        let one_line = !text.contains('\n');
+        if let Some(path) = text.strip_prefix('@').filter(|_| one_line) {
+            return match Self::fits(path) {
+                Ok(true) => Self::read_body(path, text),
+                Ok(false) => Err(usage(format!(
+                    "{text}: not a file of at most {MAX_BODY} bytes"
+                ))),
+                Err(why) => Err(usage(format!("{text}: {why}"))),
+            };
+        }
+        let text = if !one_line {
             text.to_string()
-        } else if std::fs::metadata(text)
-            .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_BODY as u64)
-        {
-            std::fs::read_to_string(text).map_err(|why| usage(format!("{text}: {why}")))?
+        } else if Self::fits(text).unwrap_or(false) {
+            Self::read_body(text, text)?
         } else if text.contains("\\n") {
             text.replace("\\n", "\n")
         } else {

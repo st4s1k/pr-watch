@@ -200,6 +200,13 @@ impl World for Kit {
     fn sleep(&mut self, seconds: u64) {
         self.slept.push(seconds);
     }
+    fn disk_free(&mut self) -> f64 {
+        if self.slept.is_empty() {
+            3.0
+        } else {
+            40.0
+        }
+    }
     fn subject(&mut self, _sha: &str) -> String {
         self.subject.clone()
     }

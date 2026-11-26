@@ -30,6 +30,7 @@ struct Kit {
     item_file: String,
     sessions: Vec<End>,
     checks: Vec<bool>,
+    failed_log: String,
     passed: bool,
     branch: String,
     dirty_files: Vec<String>,
@@ -71,6 +72,7 @@ fn kit() -> Kit {
         item_file: String::new(),
         sessions: vec![],
         checks: vec![],
+        failed_log: "FAIL  tests\nFAILED: tests types\n".into(),
         passed: true,
         branch: String::new(),
         dirty_files: vec![],
@@ -181,7 +183,14 @@ impl LandWorld for Kit {
         if self.passed {
             "ok    tests\nALL BOARD CHECKS PASSED (fake)\n".into()
         } else {
-            "FAIL  tests\nFAILED: tests types\n".into()
+            self.failed_log.clone()
+        }
+    }
+    fn disk_free(&mut self) -> f64 {
+        if self.slept.is_empty() {
+            3.0
+        } else {
+            40.0
         }
     }
     fn head(&mut self, dir: &str) -> String {
@@ -539,6 +548,18 @@ fn clone_waits_then_goes_live() {
     ToolsLand::settle_live(&mut deaf);
     ToolsLand::settle_live(&mut deaf);
     assert_eq!(deaf.told.len(), 2);
+}
+
+#[test]
+fn a_check_on_a_full_disk_waits_for_room_with_no_fix_session() {
+    let mut w = kit();
+    w.checks = vec![false, true];
+    w.failed_log = "ld: write() failed, errno=28 (No space left on device)\n".into();
+    ToolsLand::land(&mut w, ITEM, BRANCH);
+    assert!(w.says("  disk full, main disk 3 GB free: checked again when there is room"));
+    assert!(w.tasks.is_empty(), "{:?}", w.tasks);
+    assert_eq!(w.slept, [120]);
+    assert!(w.landed());
 }
 
 #[test]

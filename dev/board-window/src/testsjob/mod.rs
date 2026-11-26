@@ -10,6 +10,7 @@ pub mod vendor;
 pub mod world;
 pub mod yielding;
 
+use crate::diskfull::DiskFull;
 use crate::loops::batch::BatchItem;
 use crate::loops::cmd::UntilStop;
 use crate::ship::macwait::{Hold, MacWait, POLL};
@@ -55,6 +56,9 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran;
     fn seconds(&mut self) -> f64;
     fn slept(&mut self) -> f64;
+    fn disk_free(&mut self) -> f64 {
+        DiskFull::main_free_gb()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,6 +179,12 @@ impl TestsJob {
             End::Slept => {
                 w.tests_job(Step::Idle, "", "");
                 Suite::Stopped("the Mac slept during it".to_string())
+            }
+            End::DiskFull => {
+                let full = DiskFull::words(w.disk_free());
+                w.say(&format!("tests {tag}: {full}"));
+                w.tests_job(Step::Idle, "", "");
+                Suite::Stopped(full)
             }
             End::Yielded => {
                 w.say(&format!(

@@ -427,7 +427,8 @@ impl SessionsState {
     /// Takes the answer that has come. A failed read keeps the last rows. The page `prw` answered stays the page asked,
     /// unless another read waits: `prw` clamps a page past the last, and a later pick must not be undone by an older answer.
     /// While the pane shows (`shown`) it reads every `SESSIONS_EVERY` seconds.
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) {
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) -> bool {
+        let mut landed = false;
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {
                 Ok(result) => Some(result),
@@ -441,6 +442,7 @@ impl SessionsState {
                 self.next = now + SESSIONS_EVERY;
                 match result {
                     Ok(answer) => {
+                        landed = true;
                         self.failed = None;
                         if !self.again {
                             self.page = answer.page.max(1);
@@ -457,6 +459,7 @@ impl SessionsState {
         if let Some(view) = &mut self.screen {
             view.poll(prw, now);
         }
+        landed && self.reading.is_none()
     }
 
     /// Seconds until something is due by itself: the pane's next read while it shows, and a live screen's.

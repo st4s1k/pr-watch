@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Approve and a Sessions row's press show at once
+
+- **Fixed** Approve on a PR reviews card says "Approving…" at once, dim, until the answer comes.
+- **Fixed** Your answer to the busy question says "Starting the review…" or "Queuing…" in the place of Review now.
+- **Fixed** Stop, End session, Export and End it on a Sessions row say their word at once.
+  A refused press puts the link back and says why beside it.
+
 ### End chat session answers at once
 
 - **Fixed** **End chat session** and a chat's **Stop** answer without a freeze. They say

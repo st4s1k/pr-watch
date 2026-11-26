@@ -763,13 +763,9 @@ fn a_press_is_sent_once_while_it_is_in_flight_and_a_finished_one_reads_sessions_
     let mut harness = sessions_window("sessions-in-flight.json", prw.holding_presses());
     click_link(&mut harness, "End session", 0);
     harness.run_steps(3);
-    click_link(&mut harness, "End session", 0);
-    harness.run_steps(3);
-    assert_eq!(
-        pressed(&seen).len(),
-        1,
-        "the same press again waits for the first"
-    );
+    harness.get_by_label("Ending\u{2026}");
+    assert_eq!(link(&harness, "End session"), 0, "no second press");
+    assert_eq!(pressed(&seen).len(), 1);
 
     let before = pages(&seen).len();
     let held = seen.lock().unwrap().held.remove(0);
@@ -780,23 +776,32 @@ fn a_press_is_sent_once_while_it_is_in_flight_and_a_finished_one_reads_sessions_
         before + 1,
         "the answer reads the list again, once"
     );
+    assert_eq!(link(&harness, "End session"), 1);
+    assert!(harness.query_by_label("Ending\u{2026}").is_none());
 }
 
 #[test]
 fn a_refused_press_says_why_and_reads_nothing_new_of_the_row() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-refused.json", prw.holding_presses());
+    let before = link(&harness, "Export");
     click_link(&mut harness, "Export", 0);
     harness.run_steps(3);
+    assert_eq!(link(&harness, "Export"), before - 1);
     let held = seen.lock().unwrap().held.remove(0);
     held.send(Err(
         "nothing to export: Claude Code no longer has its session".into(),
     ))
     .unwrap();
     harness.run_steps(6);
-    assert!(harness
-        .query_by_label_contains("nothing to export")
-        .is_some());
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("nothing to export")
+            .count(),
+        2,
+        "on the row and in the status bar"
+    );
+    assert_eq!(link(&harness, "Export"), before);
 }
 
 #[test]

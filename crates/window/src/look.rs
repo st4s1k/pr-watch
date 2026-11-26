@@ -79,6 +79,7 @@ impl Look<'_> {
             Tool::Sessions => {
                 let go = (SessionsPane {
                     state: &mut self.state.sessions,
+                    pending: &self.state.pending,
                 })
                 .controls(ui);
                 self.sessions_go = go.or(self.sessions_go.take());
@@ -149,6 +150,7 @@ impl Look<'_> {
                     state: &self.state.reviews,
                     folds: &mut self.state.folds,
                     merged: &self.state.merged,
+                    pending: &self.state.pending,
                 })
                 .ui(ui)
                 {
@@ -211,6 +213,7 @@ impl Look<'_> {
             Pane::Sessions => {
                 if let Some(go) = (SessionsPane {
                     state: &mut self.state.sessions,
+                    pending: &self.state.pending,
                 })
                 .ui(ui)
                 {

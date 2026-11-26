@@ -208,3 +208,58 @@ fn rebase_all_with_one_refused_marks_only_that_pr() {
     assert_eq!(pending.intent(&Control::Rebase, "api#214"), None);
     assert!(pending.intent(&Control::Rebase, "api#221").is_some());
 }
+
+fn holds_until_listed(
+    action: CardAction,
+    control: Control,
+    target: &str,
+    words: &'static str,
+    list: Listed,
+) {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, action).expect("sent");
+    send.send(Ok(String::new())).unwrap();
+    pending.poll();
+    pending.listed(Listed::MyPrs);
+    assert_eq!(
+        pending.intent(&control, target),
+        Some(Intent::Words(words)),
+        "My PRs does not clear it"
+    );
+    pending.listed(list);
+    assert_eq!(pending.intent(&control, target), None);
+}
+
+#[test]
+fn a_review_press_holds_until_pr_reviews_is_read() {
+    let approve = CardAction::Approve {
+        key: "api#220".into(),
+        repo: "api".into(),
+        number: 220,
+        head: "5baf4e2".into(),
+    };
+    holds_until_listed(
+        approve,
+        Control::Review("approve".into()),
+        "api#220",
+        "Approving\u{2026}",
+        Listed::Reviews,
+    );
+}
+
+#[test]
+fn a_session_press_holds_until_sessions_is_read() {
+    let end = CardAction::Session {
+        id: "s1".into(),
+        repo: None,
+        pr: None,
+        word: "review-close".into(),
+    };
+    holds_until_listed(
+        end,
+        Control::Session("review-close".into()),
+        "s1",
+        "Ending\u{2026}",
+        Listed::Sessions,
+    );
+}

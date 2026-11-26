@@ -11,6 +11,7 @@ use crate::merged::Which;
 use crate::mergedstate::MergedState;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::panehead::PaneHead;
+use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::reviewcard::ReviewCardView;
 use crate::reviewrow::ReviewRowView;
@@ -66,6 +67,7 @@ pub struct ReviewsPane<'a> {
     pub folds: &'a mut Folds,
     /// The merged PRs of others, which close the list
     pub merged: &'a MergedState,
+    pub pending: &'a Pending,
 }
 
 impl ReviewsPane<'_> {
@@ -234,6 +236,7 @@ impl ReviewsPane<'_> {
                 caret: can_open,
                 queuing: state.now.is_queuing(&row.key),
                 refused: state.now.refused(&row.key, &card.stamp),
+                pending: self.pending,
             };
             go = view.show(ui).or(go);
         }

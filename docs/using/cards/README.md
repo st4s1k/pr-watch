@@ -195,7 +195,8 @@ under the switches.
   its work, its lock stays on GitHub. **Go first** puts it first again (it asks how while every worker is busy);
   **Stop** ends it.
 - **Approve**, on a card in Ready for your approval: posts your approval, only at the head its review checked. A new
-  push takes it away.
+  push takes it away. The link says *Approving…* at once, dim, until the answer comes. A failure puts the link back
+  and says why beside it.
 - **Approve again**, on a card whose review left findings that stand and dropped your approval of that commit. An
   amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
   approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.

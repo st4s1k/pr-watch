@@ -9,6 +9,8 @@ pub enum Control {
     AutoPush,
     RepoAutoReview,
     TicketAuto,
+    Review(String),
+    Session(String),
     Word(String),
 }
 
@@ -23,12 +25,16 @@ pub enum Intent {
 pub enum Listed {
     MyPrs,
     Tickets,
+    Reviews,
+    Sessions,
 }
 
 impl Control {
     fn list(&self) -> Listed {
         match self {
             Control::TicketAuto => Listed::Tickets,
+            Control::Review(_) => Listed::Reviews,
+            Control::Session(_) => Listed::Sessions,
             Control::Rebase
             | Control::AutoFix
             | Control::AutoPush

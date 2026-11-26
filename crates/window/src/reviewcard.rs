@@ -4,6 +4,8 @@
 // the facts of its session, the line that says a review dropped your approval, how the last review ended, Approve (or
 // Approve again), and while a review runs its steps with Pause, Stop and Open terminal. The window draws it and returns the
 // press; a pill with a page opens it, and "+2 more" shows every failing check.
+use crate::inplace::InPlace;
+use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::HeldGo;
@@ -26,6 +28,7 @@ pub struct ReviewCardView<'a> {
     pub queuing: bool,
     /// Why `prw` did not start the review, while the card is what it was at the press.
     pub refused: Option<&'a str>,
+    pub pending: &'a Pending,
 }
 
 impl ReviewCardView<'_> {
@@ -127,6 +130,7 @@ impl ReviewCardView<'_> {
         let words = card.approve.is_some()
             || card.go.is_some()
             || self.queuing
+            || self.busy().words().is_some()
             || card.quiet.is_some()
             || card.did.is_some();
         if !words {
@@ -135,19 +139,24 @@ impl ReviewCardView<'_> {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             if let Some(approve) = &card.approve {
-                let pressed = widgets::link(ui, &approve.words, false)
-                    .on_hover_text(&approve.tip)
-                    .clicked();
+                let action = CardAction::Approve {
+                    key: row.key.clone(),
+                    repo: row.repo.clone(),
+                    number: row.number,
+                    head: approve.head.clone(),
+                };
+                let place = InPlace::of(self.pending, &action);
+                let pressed = !place.draw(ui)
+                    && widgets::link(ui, &approve.words, false)
+                        .on_hover_text(&approve.tip)
+                        .clicked();
+                place.reason(ui);
                 if pressed {
-                    *go = Some(ReviewsGo::Card(CardAction::Approve {
-                        key: row.key.clone(),
-                        repo: row.repo.clone(),
-                        number: row.number,
-                        head: approve.head.clone(),
-                    }));
+                    *go = Some(ReviewsGo::Card(action));
                 }
             }
             self.review_now(ui, go);
+            self.busy().reason(ui);
             if let Some(quiet) = &card.quiet {
                 if widgets::link(ui, &quiet.words, false)
                     .on_hover_text(&quiet.tip)
@@ -184,6 +193,9 @@ impl ReviewCardView<'_> {
     /// The bar's review word: "Queuing…" while the press waits, else what `prw` offers. A word that cannot be pressed (Queued)
     /// says why on hover.
     fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        if self.busy().draw(ui) {
+            return;
+        }
         let t = theme::tokens(ui.ctx());
         if self.queuing {
             Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
@@ -206,6 +218,14 @@ impl ReviewCardView<'_> {
                 number: self.row.number,
             });
         }
+    }
+
+    fn busy(&self) -> InPlace<'_> {
+        InPlace::at(
+            self.pending,
+            Control::Review("busy".into()),
+            self.row.key.clone(),
+        )
     }
 
     /// The pills, wrapped, in the order `prw` gave them: "+2 more" (every check and "Show less" once pressed) stands right

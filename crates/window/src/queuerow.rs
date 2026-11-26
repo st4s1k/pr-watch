@@ -1,8 +1,3 @@
-// A row of the Review queue, painted by hand as a Sessions row is: its mark in one column (its place in line, a spinner while
-// its review runs, two bars while a Pause holds it), what it is, why it waits in the colour of its tone, the later jobs of the
-// same PR muted, the two links for a pass a limit holds, and the presses `prw` gives a review that runs at the right of the
-// first line. A row with a card answers hover and click; a pass `prw` names with no card only reads. A press is a child of its
-// own, so it is no click on the row.
 use crate::ask::Ask;
 use crate::prw::CardAction;
 use crate::queue::{QueueMark, QueueRow, Reorder};
@@ -17,26 +12,19 @@ use prw_ui::spin::Spin;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// One row of a queue.
 pub struct QueueRowView<'a> {
     pub row: &'a QueueRow,
 }
 
-/// What painting a row gave.
 pub struct Painted {
-    /// The row's click, when it has a card to open: not a click on one of its presses or links.
     pub response: Response,
-    /// A press sent at once, or a link of a held pass.
     pub card: Option<CardAction>,
     pub copy: Option<String>,
-    /// The question a press asks first (Stop).
     pub ask: Option<Ask>,
-    /// Your own order after a Move up or a Move down.
     pub reorder: Option<Reorder>,
 }
 
 impl QueueRowView<'_> {
-    /// How wide the presses stand: their words and the gaps between them, as they draw.
     fn presses_width(&self, ui: &Ui) -> f32 {
         let t = theme::tokens(ui.ctx());
         let presses = &self.row.presses;
@@ -53,7 +41,6 @@ impl QueueRowView<'_> {
         words + presses.len().saturating_sub(1) as f32 * theme::WIDE_GAP
     }
 
-    /// Draws the row across the free width and gives its response and what was pressed in it.
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -156,7 +143,6 @@ impl QueueRowView<'_> {
         painted
     }
 
-    /// The mark, centred on `at`: the place as a number, a spinner in blue, or two bars in amber.
     fn mark(&self, ui: &mut Ui, at: Pos2) {
         let t = theme::tokens(ui.ctx());
         match self.row.mark {
@@ -180,7 +166,6 @@ impl QueueRowView<'_> {
         }
     }
 
-    /// Copy as prompt and Open in my session, in a line of their own under the words.
     fn held(&self, ui: &mut Ui, strip: Rect, painted: &mut Painted) {
         let Some(held) = &self.row.held else { return };
         let mut child = ui.new_child(
@@ -197,8 +182,6 @@ impl QueueRowView<'_> {
         }
     }
 
-    /// Move up and Move down at the right of the first line of a PR that waits: each greyed at its end of the queue. A press is
-    /// your own order as the move leaves it, which `prw` worked out.
     fn places(&self, ui: &mut Ui, strip: Rect, painted: &mut Painted) {
         let Some(moves) = &self.row.moves else { return };
         let mut child = ui.new_child(
@@ -223,7 +206,6 @@ impl QueueRowView<'_> {
         }
     }
 
-    /// The presses at the right of the first line: Pause or Resume, then Stop, which asks first.
     fn presses(&self, ui: &mut Ui, strip: Rect, painted: &mut Painted) {
         let row = self.row;
         if row.presses.is_empty() {

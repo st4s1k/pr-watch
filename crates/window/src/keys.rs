@@ -1,30 +1,19 @@
-// The window's actions and their keys: one table, read by every part (the maintainer, 2026-11-20). `KEYS` holds the
-// defaults; `KeyTable` is the table in use, the defaults with the keys `prw` keeps over them (Settings › Keys changes
-// them). Cmd is for macOS, Ctrl for Windows and Linux: egui's `COMMAND` is the one that fits the system.
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-/// What a key can do in the window
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
-    /// Check everything now, as the page's Check now does
     CheckNow,
-    /// Show the next view, or the next tool of the slot in use, wrapping round
     NextTab,
-    /// Show the nth view or tool, from 1
     Tab(u8),
-    /// Open the search popup on everything: actions, settings, PRs and tickets
     Search,
-    /// Open the search popup on PRs and tickets only
     SearchWork,
-    /// Open the search popup on what the pane in use holds
     Find,
 }
 
 impl Act {
-    /// The name `prw` keeps this action's key under (`check-now`, `tab-3`)
     pub fn id(self) -> String {
         match self {
             Act::CheckNow => "check-now".into(),
@@ -36,7 +25,6 @@ impl Act {
         }
     }
 
-    /// The words Settings › Keys lists it by
     pub fn label(self) -> String {
         match self {
             Act::CheckNow => "Check now".into(),
@@ -48,18 +36,15 @@ impl Act {
         }
     }
 
-    /// Whether the action opens the search popup, which the popup does not list
     pub fn opens_search(self) -> bool {
         matches!(self, Act::Search | Act::SearchWork | Act::Find)
     }
 
-    /// The action `prw` keeps under `id`; none for a name the table does not hold
     pub fn from_id(id: &str) -> Option<Act> {
         KEYS.iter().map(|(act, _)| *act).find(|act| act.id() == id)
     }
 }
 
-/// Each action with its default key, each once
 pub const KEYS: &[(Act, KeyboardShortcut)] = &[
     (
         Act::CheckNow,
@@ -116,8 +101,6 @@ pub const KEYS: &[(Act, KeyboardShortcut)] = &[
     ),
 ];
 
-/// A key as the text `prw` keeps (`Cmd+K`), the same on every system: Cmd (egui's `COMMAND`), Ctrl, Alt, Shift in that
-/// order, then the key's name. A key needs Cmd, Ctrl or Alt, so typing in a field never runs an action.
 pub struct Shortcut;
 
 impl Shortcut {
@@ -128,7 +111,6 @@ impl Shortcut {
         ("Shift", Modifiers::SHIFT),
     ];
 
-    /// The text of a shortcut
     pub fn text(shortcut: &KeyboardShortcut) -> String {
         let held = shortcut.modifiers;
         let on = [
@@ -147,7 +129,6 @@ impl Shortcut {
         parts.join("+")
     }
 
-    /// The shortcut a text names; none when it does not read (a name `egui` does not know, no Cmd, Ctrl or Alt)
     pub fn parse(text: &str) -> Option<KeyboardShortcut> {
         let mut parts: Vec<&str> = text.split('+').collect();
         let key = Key::from_name(parts.pop()?)?;
@@ -159,9 +140,6 @@ impl Shortcut {
         Self::counts(modifiers).then(|| KeyboardShortcut::new(modifiers, key))
     }
 
-    /// The shortcut a press is: `egui` gives Cmd as `mac_cmd` and `command` on macOS, and Ctrl as `ctrl` and `command`
-    /// elsewhere, and both are stored as Cmd. None for a press with no Cmd, Ctrl or Alt, or of a key that would not
-    /// read back.
     pub fn from_press(modifiers: Modifiers, key: Key) -> Option<KeyboardShortcut> {
         let own = Modifiers {
             command: modifiers.command || modifiers.mac_cmd,
@@ -174,9 +152,6 @@ impl Shortcut {
             .then(|| KeyboardShortcut::new(own, key))
     }
 
-    /// `shortcut` as `os` holds it. A Mac has two keys, Cmd and Ctrl. Windows and Linux have one: `egui` calls it
-    /// `command` and sets `ctrl` with it on a press, so a Ctrl there is a Cmd, and a Ctrl+Tab written on a Mac is the
-    /// Cmd+Tab of a PC.
     pub fn held_on(os: OperatingSystem, shortcut: KeyboardShortcut) -> KeyboardShortcut {
         if os.is_mac() {
             return shortcut;
@@ -190,14 +165,11 @@ impl Shortcut {
         KeyboardShortcut::new(modifiers, shortcut.logical_key)
     }
 
-    /// Whether the modifiers hold Cmd, Ctrl or Alt
     fn counts(modifiers: Modifiers) -> bool {
         modifiers.command || modifiers.ctrl || modifiers.alt
     }
 }
 
-/// The keys in use on one system: each action with its key, or none. Every key in it is held as the system holds it
-/// (`Shortcut::held_on`), so two spellings of one key are never two keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyTable {
     os: OperatingSystem,
@@ -211,12 +183,10 @@ impl Default for KeyTable {
 }
 
 impl KeyTable {
-    /// Every action on its default key, on the system this runs on
     pub fn defaults() -> Self {
         Self::defaults_on(OperatingSystem::from_target_os())
     }
 
-    /// Every action on its default key, on `os`
     pub fn defaults_on(os: OperatingSystem) -> Self {
         KeyTable {
             os,
@@ -227,13 +197,10 @@ impl KeyTable {
         }
     }
 
-    /// The defaults with the keys `prw` keeps over them (action name to key text, `""` for no key). A name the table does
-    /// not hold, or a text that does not read, leaves the default.
     pub fn from_kept(kept: &BTreeMap<String, String>) -> Self {
         Self::from_kept_on(OperatingSystem::from_target_os(), kept)
     }
 
-    /// `from_kept` on `os`: a text written on another system reads as the key it is here
     pub fn from_kept_on(os: OperatingSystem, kept: &BTreeMap<String, String>) -> Self {
         let mut table = Self::defaults_on(os);
         for (id, text) in kept {
@@ -249,19 +216,16 @@ impl KeyTable {
         table
     }
 
-    /// The default key of an action
     pub fn default_of(&self, act: Act) -> Option<KeyboardShortcut> {
         KEYS.iter()
             .find(|(held, _)| *held == act)
             .map(|(_, key)| Shortcut::held_on(self.os, *key))
     }
 
-    /// The actions, in the table's order
     pub fn acts(&self) -> impl Iterator<Item = Act> + '_ {
         self.rows.iter().map(|(act, _)| *act)
     }
 
-    /// The key an action has now
     pub fn key_of(&self, act: Act) -> Option<KeyboardShortcut> {
         self.rows
             .iter()
@@ -269,7 +233,6 @@ impl KeyTable {
             .and_then(|(_, key)| *key)
     }
 
-    /// The action that has `key` now
     pub fn holder(&self, key: &KeyboardShortcut) -> Option<Act> {
         let key = Some(Shortcut::held_on(self.os, *key));
         self.rows
@@ -278,7 +241,6 @@ impl KeyTable {
             .map(|(act, _)| *act)
     }
 
-    /// The table with `act` on `key` (none: no key). The action that held the key loses it, so no key is on two actions.
     pub fn with(&self, act: Act, key: Option<KeyboardShortcut>) -> KeyTable {
         let key = key.map(|key| Shortcut::held_on(self.os, key));
         KeyTable {
@@ -295,17 +257,14 @@ impl KeyTable {
         }
     }
 
-    /// The table with `act` back on its default key
     pub fn reset(&self, act: Act) -> KeyTable {
         self.with(act, self.default_of(act))
     }
 
-    /// Whether `act` has its default key
     pub fn is_default(&self, act: Act) -> bool {
         self.key_of(act) == self.default_of(act)
     }
 
-    /// What differs from the defaults, as `prw` keeps it: action name to key text, `""` for no key
     pub fn kept(&self) -> BTreeMap<String, String> {
         self.rows
             .iter()
@@ -319,9 +278,6 @@ impl KeyTable {
             .collect()
     }
 
-    /// The actions with a key, the keys with more modifiers first: `egui` matches a key whatever Shift and Alt are down,
-    /// so Cmd+Shift+K must be asked before Cmd+K or it would run both. On a Mac a Cmd+K or Ctrl+K also matches a
-    /// Cmd+Ctrl+K press, so the key with both Cmd and Ctrl goes before them too.
     fn bound(&self) -> Vec<(Act, KeyboardShortcut)> {
         let mut bound: Vec<(Act, KeyboardShortcut)> = self
             .rows
@@ -336,12 +292,9 @@ impl KeyTable {
     }
 }
 
-/// The table, read for one frame
 pub struct Keys;
 
 impl Keys {
-    /// Whether a double tap of Shift ended in this frame. Asked before `pressed`, which uses up the key events this
-    /// reads.
     pub fn double_shift(ctx: &Context, shift: &mut DoubleShift) -> bool {
         ctx.input(|input| {
             let other_input = input.events.iter().any(DoubleShift::spoils);
@@ -349,7 +302,6 @@ impl Keys {
         })
     }
 
-    /// The actions whose key was pressed this frame; a key it names is used up, so no widget sees it
     pub fn pressed(ctx: &Context, table: &KeyTable) -> Vec<Act> {
         ctx.input_mut(|input| {
             table
@@ -362,12 +314,8 @@ impl Keys {
     }
 }
 
-/// How long after the first Shift tap the second one may end, in seconds
 const DOUBLE_SHIFT: f64 = 0.4;
 
-/// A double tap of Shift: `egui` sends no key event for Shift alone, so it is read from the modifiers each frame. A
-/// tap is a Shift pressed and let go with no other input between (a key, a mouse press or a wheel move: Shift held for
-/// a click or a side scroll is no tap); two taps that end within `DOUBLE_SHIFT` are a double.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DoubleShift {
     released_at: Option<f64>,
@@ -376,7 +324,6 @@ pub struct DoubleShift {
 }
 
 impl DoubleShift {
-    /// Whether an event is input other than Shift alone, which makes a Shift around it no tap
     pub fn spoils(event: &Event) -> bool {
         matches!(
             event,
@@ -386,8 +333,6 @@ impl DoubleShift {
         )
     }
 
-    /// One frame: the time, whether Shift is down, and whether input other than Shift (see `spoils`) came in it. True
-    /// in the frame the second tap ends.
     pub fn frame(&mut self, now: f64, shift: bool, other_input: bool) -> bool {
         if other_input {
             self.spoiled = true;
@@ -407,7 +352,6 @@ impl DoubleShift {
         }
     }
 
-    /// A tap ended: true when it is the second of a double, else it is the first of the next
     fn tapped(&mut self, now: f64) -> bool {
         match self.released_at.take() {
             Some(first) if now - first <= DOUBLE_SHIFT => true,

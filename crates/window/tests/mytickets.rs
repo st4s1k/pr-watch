@@ -1,7 +1,3 @@
-// The My tickets pane in the new window: the answer of `/api/tickets` read into groups, rows and subtasks; the pane's
-// reads (the kept list, Jira once, then Jira each minute, and Refresh); a failed read that keeps the last rows; the folds
-// and a story's subtasks; and the pane closed, and left out of the View menu, while Jira is signed out. Drawn headless
-// by egui_kittest with a `prw` that answers the reads it is given in turn; nothing opens a window.
 mod common;
 
 use common::*;
@@ -19,7 +15,6 @@ use prw_window::state::State;
 use prw_window::ticketlist::TicketsState;
 use prw_window::tickets::{Tickets, TicketsRead};
 
-/// The window on the started world, and what its `prw` was asked to read and to press.
 fn started_window(name: &str) -> (Harness<'static, App>, Reads, Actions) {
     window_with(name, vec![Ok(started_world())])
 }
@@ -286,7 +281,6 @@ fn a_signed_out_answer_closes_the_pane_and_the_view_menu_leaves_it_out() {
         .any(|item| item.action == MenuAction::Show(Pane::Tickets)));
 }
 
-/// Reads whatever `state` has due at `now`, then takes the answer a moment later.
 fn tick(state: &mut TicketsState, prw: &Jira, now: f64) {
     state.read_when_due(prw, now);
     state.poll(prw, now + 0.1);
@@ -434,7 +428,6 @@ fn a_sign_in_that_changes_nothing_keeps_the_answer() {
     assert_eq!(reads_of(&reads), [TicketsRead::Kept], "no change, no read");
 }
 
-/// The world as an answer that does not list the story API-31 and its subtasks yet.
 fn without_the_story() -> Tickets {
     let mut answer = world();
     answer.groups[1].rows.remove(0);
@@ -468,7 +461,6 @@ fn a_pick_the_answer_lacks_is_shown_when_a_later_answer_lists_it() {
 
 #[test]
 fn a_pick_the_answer_lacks_is_dropped_when_another_row_is_clicked() {
-    // Passes without the fix too: it guards the fix, which keeps a pick for a later answer, from showing it then.
     let answers = vec![
         Ok(without_the_story()),
         Ok(without_the_story()),
@@ -625,8 +617,6 @@ fn stop_asks_first_and_sends_once() {
     );
 }
 
-/// The started world after Stop: API-191 has no session, so no bar and no Stop, but `prw` keeps its plan (Stop keeps the
-/// branch, the worktree and the plan).
 fn stopped_world() -> Tickets {
     let mut tickets = started_world();
     let ticket = &mut tickets.groups[0].rows[0];
@@ -639,7 +629,6 @@ fn stopped_world() -> Tickets {
 
 #[test]
 fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
-    // The kept list, Jira once, then the kept list read again after Stop.
     let answers = vec![
         Ok(started_world()),
         Ok(started_world()),
@@ -744,7 +733,6 @@ fn a_status_fold_starts_as_prw_says_and_a_press_wins() {
     harness.run_steps(3);
     harness.get_by_label("Rename the cart events");
 
-    // a newer answer says Backlog starts closed again: a start, and the press wins over it
     harness.get_by_label("Refresh My tickets").click();
     harness.run_steps(4);
     harness.get_by_label("Rename the cart events");

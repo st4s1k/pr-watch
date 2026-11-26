@@ -1,5 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The menu-bar icon and its panel (part 33): the status item made with its fixed autosave name, its right-click menu, and the panel's count and rows.
 mod status_item {
     use eframe::egui::Context;
     use prw_window::appmenu::AppMenu;
@@ -9,7 +8,6 @@ mod status_item {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    /// What a fake menu bar was asked, in order.
     type Calls = Rc<RefCell<Vec<String>>>;
 
     struct FakeItem(Calls);
@@ -188,7 +186,6 @@ mod panel {
     const WORLD: &str = include_str!("worlds/panel.json");
     const OFF: &str = include_str!("worlds/panel-off.json");
 
-    /// A panel that has read `world`, the `prw` that answered it and the panel's window over them.
     struct Shown {
         state: Rc<RefCell<PanelState>>,
         outside: Rc<RefCell<Vec<Outside>>>,
@@ -237,7 +234,6 @@ mod panel {
         }
     }
 
-    /// A button by its name: the first on the panel, or the last, which is the one a question draws under the first line.
     fn button<'h>(
         harness: &'h Harness<'static>,
         name: &'h str,

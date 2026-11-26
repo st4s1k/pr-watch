@@ -1,32 +1,20 @@
-// The draft of a New ticket chat as one row in the chat, above its box: "Create in Jira · Task under SHOP-4100", the title, what
-// Jira still needs, then "Open ›" (the view of the draft beside the chat) and the one button that writes to Jira. Once a press
-// has been answered the row says so, with the ticket's address. Nothing is written to Jira before a press of Create it.
 use crate::draft::Draft;
 use crate::draftstate::DraftState;
 use eframe::egui::{Frame, Margin, OpenUrl, RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// What a press on the draft asks of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DraftGo {
-    /// Open ›: the view of the draft opens as a pane.
     Open,
-    /// Create it, or Create anyway after a possible duplicate; Update KEY for an edit.
-    Create {
-        anyway: bool,
-    },
+    Create { anyway: bool },
     Update,
-    /// The × beside a link: it comes off the draft.
     Unlink(String),
-    /// The title typed in the view, to keep.
     Title(String),
-    /// Undo on the change the session made, the chat's own message `n`.
     Undo(i64),
     Close,
 }
 
-/// The one button that writes: Create it, Update KEY, or Create anyway after a possible duplicate.
 pub struct WriteButton<'a> {
     pub draft: &'a Draft,
     pub state: &'a DraftState,
@@ -57,7 +45,6 @@ impl WriteButton<'_> {
     }
 }
 
-/// The row over the draft's state.
 pub struct DraftRow<'a> {
     pub state: &'a DraftState,
 }

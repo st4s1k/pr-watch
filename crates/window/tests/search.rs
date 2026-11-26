@@ -1,6 +1,3 @@
-// The search popup: what it finds (actions, settings, PRs, tickets) by the words typed, which pane Find in this pane
-// looks through, the double tap of Shift, how the tickets' answer reads, and the popup in the window: opened by its keys,
-// Enter doing what its find says, the tickets read once per open. Drawn headless by egui_kittest; nothing opens a window.
 use eframe::egui::{self, accesskit::Role, Event, Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
@@ -49,7 +46,6 @@ fn row(key: &str, title: &str, subtasks: Vec<TicketRow>) -> TicketRow {
     }
 }
 
-/// What `/api/tickets` gives: a story with a subtask, and a ticket.
 fn tickets_answer() -> Tickets {
     let story = row(
         "API-31",
@@ -70,7 +66,6 @@ fn tickets() -> Vec<TicketLine> {
     tickets_answer().lines()
 }
 
-/// What the popup finds for `query`: each group by kind, with its finds' names.
 fn found(findable: &Findable, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<String>)> {
     findable
         .find(query, scope)
@@ -214,7 +209,6 @@ fn find_in_pane_takes_the_focused_panes_kind() {
     assert_eq!(Scope::of_pane(None), Scope::All);
 }
 
-/// Feeds a Shift that is down from `down` to `up` (seconds) to the detector, a frame at each end; true when it said so.
 fn tap(shift: &mut DoubleShift, down: f64, up: f64) -> bool {
     assert!(!shift.frame(down, true, false), "a press is not a double");
     shift.frame(up, false, false)
@@ -253,7 +247,6 @@ fn shift_with_another_key_is_no_double_shift() {
     );
 }
 
-/// One frame of input through `Keys::double_shift`: the time, whether Shift is down, and the events of the frame.
 fn frame(
     ctx: &egui::Context,
     shift: &mut DoubleShift,
@@ -297,7 +290,6 @@ fn move_of_the_wheel() -> Event {
     }
 }
 
-/// A Shift tap read through the frames of the window: Shift down at `down`, up at `up`, `during` in the first frame
 fn shift_tap(
     ctx: &egui::Context,
     shift: &mut DoubleShift,
@@ -392,12 +384,9 @@ fn answered<T>(answer: T) -> Receiver<T> {
 
 type Held = Arc<Mutex<Option<mpsc::Sender<Result<Tickets, String>>>>>;
 
-/// A `prw` with PRs and tickets to give. It counts the checks and the reads of the tickets; the reads it is not asked
-/// about never answer.
 struct Searching {
     jira: bool,
     held: Option<Held>,
-    /// Why the read of the tickets fails, when it does
     tickets_fail: Option<&'static str>,
     checks: Arc<AtomicUsize>,
     ticket_reads: Arc<AtomicUsize>,
@@ -546,7 +535,6 @@ impl Prw for Searching {
     }
 }
 
-/// The window with its My PRs read in, and what its `prw` was asked
 struct World {
     harness: Harness<'static, App>,
     checks: Arc<AtomicUsize>,

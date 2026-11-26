@@ -1,7 +1,3 @@
-// The Stages map's list, left of the picture: Done, Now and To go for a PR or a ticket, or a story's subtasks. A press on a
-// Done or Now row shows its when, by whom and why under it, and a ticket's PR open row lists the ticket's PRs, each a map of
-// its own. A press on a subtask opens that subtask's map. The rows are what `prw` words (`stages::StagesAnswer`); this
-// only draws them and says which one was pressed.
 use crate::stages::{GoRow, PrLink, StageRow, StagesAnswer, SubMark, SubRow, TICKET};
 use eframe::egui::{
     self, text::LayoutJob, Color32, Pos2, Rect, Role, Sense, Stroke, TextFormat, Ui, Vec2,
@@ -13,16 +9,12 @@ use prw_ui::widgets::{self, Mark};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-/// What a press on the list asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListGo {
-    /// Show or hide the detail of the row of this key.
     Flip(String),
-    /// Open this map (`ticket:KEY` or `repo#number`) from the one shown.
     Open(String),
 }
 
-/// The sign at the left of a row.
 #[derive(Clone, Copy)]
 enum Sign {
     Check,
@@ -30,31 +22,24 @@ enum Sign {
     Ring,
 }
 
-/// A row as it is drawn: its sign, name, the time at its right, the words under the name and the detail a press shows.
 struct Entry<'a> {
     sign: Sign,
     name: &'a str,
     time: &'a str,
     words: &'a str,
     detail: &'a str,
-    /// A teammate's PR's Reviewing now: a line for each round, under its words.
     rounds: &'a [String],
-    /// The name of the row for a screen reader and a test: the same as `name` unless a title follows it.
     label: &'a str,
-    /// Dim the name: a step still to go.
     quiet: bool,
-    /// The tone the row's name and tint take: the one it is in.
     tone: Option<Tone>,
 }
 
-/// The list over an answer and the rows that show their detail.
 pub struct List<'a> {
     pub answer: &'a StagesAnswer,
     pub shown: &'a HashSet<String>,
 }
 
 impl List<'_> {
-    /// Draws the list. Gives what was pressed, the first press of the frame.
     pub fn ui(&self, ui: &mut Ui) -> Option<ListGo> {
         crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -92,7 +77,6 @@ impl List<'_> {
         go
     }
 
-    /// The tone of the row it is in: amber while it waits, blue while it runs, green once it ended.
     fn tone(name: &str) -> Tone {
         match name {
             "run" => Tone::Blue,
@@ -101,7 +85,6 @@ impl List<'_> {
         }
     }
 
-    /// A small heading over a part of the list, in the tone of the row it is in.
     fn heading(ui: &mut Ui, words: &str, tone: Option<Tone>) {
         let t = theme::tokens(ui.ctx());
         let ink = tone.map_or(t.muted, |tone| tone.colour(t));
@@ -120,7 +103,6 @@ impl List<'_> {
         ui.painter().galley(at, galley, ink);
     }
 
-    /// A Done or Now row: a press flips its detail; shown, a ticket's PR open row lists its PRs under it.
     fn stage(&self, ui: &mut Ui, row: &StageRow, sign: Sign, tone: Option<Tone>) -> Option<ListGo> {
         let open = self.shown.contains(&row.key);
         let since = if row.time.is_empty() && !row.since.is_empty() {
@@ -148,7 +130,6 @@ impl List<'_> {
         go
     }
 
-    /// A step still to go: a ring, its name quiet, whose move it is under it. It does nothing when pressed.
     fn ahead(ui: &mut Ui, one: &GoRow) {
         let entry = Entry {
             sign: Sign::Ring,
@@ -164,7 +145,6 @@ impl List<'_> {
         Self::entry(ui, &entry, None);
     }
 
-    /// A subtask: its mark, its key and title, and where it is under them. A press opens its map.
     fn subtask(ui: &mut Ui, one: &SubRow) -> bool {
         let name = format!("{} \u{b7} {}", one.key, one.title);
         let sign = match one.mark {
@@ -187,7 +167,6 @@ impl List<'_> {
         Self::entry(ui, &entry, None)
     }
 
-    /// A PR of the ticket: its words as a link that opens that PR's map, and where it stands after it.
     fn link(ui: &mut Ui, link: &PrLink) -> Option<ListGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -201,9 +180,6 @@ impl List<'_> {
         go
     }
 
-    /// One row painted by hand: its tint and edge while it is the one it is in, the sign, the name, the time, the words and
-    /// the detail. `press` is `Some(open)` for a row that flips (it reports its fold), `None` for one that is a plain press or none.
-    /// True when pressed.
     fn entry(ui: &mut Ui, entry: &Entry, press: Option<bool>) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -297,7 +273,6 @@ impl List<'_> {
         response.clicked() && sense == Sense::click()
     }
 
-    /// Words wrapped to `room`.
     fn wrapped(ui: &Ui, words: &str, ink: Color32, room: f32) -> std::sync::Arc<egui::Galley> {
         let mut job = LayoutJob::single_section(
             words.to_string(),
@@ -307,7 +282,6 @@ impl List<'_> {
         ui.painter().layout_job(job)
     }
 
-    /// The tint under a row: the one it is in is washed in its tone with an edge at its left; a pressed-on row lights under the pointer.
     fn ground(ui: &Ui, t: &Palette, entry: &Entry, rect: Rect, hovered: bool) {
         if let Some(tone) = entry.tone {
             let ink = tone.colour(t);

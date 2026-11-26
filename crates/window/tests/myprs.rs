@@ -1,5 +1,3 @@
-// The My PRs pane in the new window: reading from `prw`, Refresh My PRs, the offline cover's Retry, and keeping the
-// last rows when a read fails. Drawn headless by egui_kittest; nothing opens a window.
 use eframe::egui::{self, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -33,8 +31,6 @@ fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
 }
 
-/// The band grouped by ticket: the story API-5 (its own PR and two subtasks' PRs, open), API-7 with two PRs (closed),
-/// API-3 with one PR (a plain card) and one PR with no ticket (open).
 fn grouped() -> MyPrs {
     MyPrs::parse(GROUPED).expect("valid grouped world fixture")
 }
@@ -48,14 +44,12 @@ fn fresh(name: &str) -> PathBuf {
 }
 
 type RecordedActions = Arc<Mutex<Vec<CardAction>>>;
-/// The reads a fake `prw` has still to answer, in turn
 type Answers = Arc<Mutex<VecDeque<Result<MyPrs, String>>>>;
 
 struct FakePrw {
     checks: Arc<AtomicUsize>,
     reads: Arc<AtomicUsize>,
     actions: RecordedActions,
-    /// The ids of the sessions whose screens were asked for. A screen is answered at once, and it has ended.
     screens: Arc<Mutex<Vec<String>>>,
     replies: Answers,
     fallback: Arc<Mutex<Result<MyPrs, String>>>,
@@ -88,7 +82,6 @@ impl FakePrw {
         (prw, checks, reads, actions)
     }
 
-    /// A running review paused (its running step held, Pause become Resume) or resumed, as `prw` says it next.
     fn pause_review(card: &mut Card, pause: bool) {
         let Some(review) = card.review.as_mut() else {
             return;
@@ -118,7 +111,6 @@ impl FakePrw {
         };
     }
 
-    /// What the next read says once `prw` took a press: the row's press is gone, and the step words say it was done.
     fn prw_moves_on(card: &mut Card, word: &str) {
         match word {
             "review-pause" | "review-resume" => {
@@ -422,7 +414,6 @@ fn each_card_of_the_answer_has_its_row() {
 type ReadReply = Result<MyPrs, String>;
 type Queue<T> = Arc<Mutex<VecDeque<T>>>;
 
-/// A controllable `Prw` whose calls can either answer immediately or hand back a pending `Sender`.
 enum Scripted<T> {
     Immediate(T),
     Pending,
@@ -696,7 +687,6 @@ fn a_wait_asks_for_no_frame_before_its_answer() {
         .with_context_setup(Window::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
 
-    // First frame consumes the initial answer; with no spinner it must still schedule the 10 s poll.
     harness.step();
     let after_answer = repaint_delay(&harness);
     assert!(
@@ -718,7 +708,6 @@ fn a_wait_asks_for_no_frame_before_its_answer() {
         "a periodic read waiting for its answer must ask for no frame, got {during_periodic:?}"
     );
 
-    // Finish the periodic read; the very frame that receives the answer must schedule the 10 s poll.
     let send = handle.pending_reads.lock().unwrap().pop_front().unwrap();
     send.send(Ok(initial.clone())).unwrap();
     harness.step();
@@ -779,12 +768,10 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
     assert!(harness.query_by_label("Before check").is_some());
     assert_eq!(handle.reads.load(Ordering::SeqCst), 1);
 
-    // Start Check now (pending).
     harness.get_by_label("Check now").click();
     harness.step();
     assert_eq!(handle.checks.load(Ordering::SeqCst), 1);
 
-    // Trigger an overlapping 10 s periodic read while the check is still running.
     let next_time = harness.ctx.input(|i| i.time) + 10.5;
     harness.input_mut().time = Some(next_time);
     harness.step();
@@ -794,12 +781,10 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
         "periodic read in flight"
     );
 
-    // Check finishes while the pre-check periodic read is still in flight.
     let check_tx = handle.pending_checks.lock().unwrap().pop_front().unwrap();
     check_tx.send("Check 1 done".into()).unwrap();
     harness.step();
 
-    // Now the stale periodic read returns the old snapshot.
     let stale_read_tx = handle.pending_reads.lock().unwrap().pop_front().unwrap();
     stale_read_tx.send(Ok(calm_world("Before check"))).unwrap();
     harness.run_steps(3);
@@ -817,7 +802,6 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
 
 #[test]
 fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
-    // Offline start with empty cards must not claim "No open PRs of yours in the watched repos".
     let offline_empty = MyPrs {
         cover: Some(offline_cover()),
         ..Default::default()
@@ -837,7 +821,6 @@ fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
         "offline empty list must not claim there are no open PRs"
     );
 
-    // A healthy empty read DOES say "No open PRs...", then a failed read suppresses that claim.
     let (prw, _, _) = FakePrw::with(
         vec![Ok(MyPrs::default()), Err("prw serve is not running".into())],
         Err("prw serve is not running".into()),
@@ -928,7 +911,6 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         );
     harness.run_steps(2);
 
-    // Clicking `#42 ↗` opens the PR on GitHub without selecting or toggling the row.
     harness.get_by_label("#42 ↗").click();
     harness.step();
     let opened_urls: Vec<egui::OpenUrl> = harness
@@ -951,7 +933,6 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         "clicking #42 ↗ must not select the row"
     );
 
-    // Clicking the row outside the link still selects it without opening a URL.
     harness.get_by_label("Retry upload on timeout").click();
     harness.step();
     let has_open_url = harness
@@ -971,7 +952,6 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
     );
 }
 
-/// A Not ready row of yours whose owner cell offers `prw`'s press.
 fn pressable_row(kind: &str, title: &str, word: &str, words: &str) -> FoldRow {
     FoldRow {
         id: kind.into(),
@@ -1224,7 +1204,6 @@ fn push_and_mark_ready_are_the_owner_cells_blue_words_and_said_once() {
 
 type ActionSender = mpsc::Sender<Result<String, String>>;
 
-/// A `Prw` whose card actions never answer, so a press stays in flight.
 struct SilentPrw {
     inner: FakePrw,
     held: Arc<Mutex<Vec<ActionSender>>>,
@@ -1394,7 +1373,6 @@ fn a_push_in_flight_says_pushing_and_cannot_be_pressed_again() {
     assert_eq!(actions.lock().unwrap().len(), 1);
 }
 
-/// The sidebar's repos as `prw` reads them: `orders` watched with Auto review on, `ledger` with it off.
 fn watched_world() -> MyPrs {
     let repo = |name: &str, auto_review| Watched {
         name: name.into(),
@@ -1584,8 +1562,6 @@ fn code_piece_wraps_only_when_wider_than_pane() {
         UiPiece::Text(" adds it".into()),
     ];
 
-    // Medium pane: narrower than the whole sentence, but wider than the code piece.
-    // The code piece must stay on one line (pill height <= 24 px).
     let (med_min, med_max) = code_pill_bounds_y(210.0, pieces.clone())
         .expect("code piece must paint its raised code background");
     let med_h = med_max - med_min + 1;
@@ -1594,7 +1570,6 @@ fn code_piece_wraps_only_when_wider_than_pane() {
         "code piece narrower than the pane must stay on one line, got pill height {med_h} px"
     );
 
-    // Narrow pane: narrower than the code piece itself, so the code piece must wrap across lines.
     let (narrow_min, narrow_max) = code_pill_bounds_y(96.0, pieces)
         .expect("wrapped code piece must paint its raised code background");
     let narrow_h = narrow_max - narrow_min + 1;
@@ -1792,7 +1767,6 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
         "the drawn Auto-fix switch must be off again after action and follow-up read both fail"
     );
 
-    // Same for Auto-push when Auto-fix starts on.
     let mut card2 = opened_card();
     card2.auto_fix = true;
     card2.auto_push = false;
@@ -1821,7 +1795,6 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
     );
 }
 
-/// The summary the opened card's Review fold shows when it is open.
 const REVIEW_SUMMARY: &str = "Retry backoff looks clean except the upper bound.";
 
 #[test]
@@ -2017,7 +1990,6 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
     }
 }
 
-/// An opened card whose Not ready fold holds exactly `rows`.
 fn card_with_rows(rows: Vec<FoldRow>) -> Card {
     let mut card = opened_card();
     card.fold = Some(CardFold {
@@ -2034,7 +2006,6 @@ fn card_with_rows(rows: Vec<FoldRow>) -> Card {
     card
 }
 
-/// Your call row as `prw` gives it: `start` offers Start a fix session, `holds` names the session that has the PR.
 fn call_row(start: bool, holds: &str) -> FoldRow {
     FoldRow {
         id: "ended".into(),
@@ -2115,7 +2086,6 @@ fn text_piece(text: &str) -> serde_json::Value {
     serde_json::json!({"kind": "text", "text": text})
 }
 
-/// A reply line as `prw` gives it: who, when and its parts.
 fn reply(who: &str, at: &str, parts: serde_json::Value) -> serde_json::Value {
     serde_json::json!({"who": who, "at": at, "key": format!("api#221 {who}"), "parts": parts})
 }
@@ -2124,7 +2094,6 @@ fn text_part(words: &str) -> serde_json::Value {
     serde_json::json!({"kind": "text", "pieces": [text_piece(words)]})
 }
 
-/// A row open on `opens`: one that waits for your call starts open.
 fn open_row(kind: &str, opens: serde_json::Value) -> FoldRow {
     FoldRow {
         id: format!("{kind}-1"),
@@ -2424,7 +2393,6 @@ fn pause_and_stop_are_pressed_while_github_is_out_of_reach() {
     );
 }
 
-/// The rows of API-5's story, which `grouped()` draws open.
 const STORY_ROWS: [&str; 3] = [
     "Add the void flag to markets",
     "Settle the bets ledger",
@@ -2495,8 +2463,6 @@ fn an_answer_without_groups_draws_its_cards_plain() {
     assert!(harness.query_by_label("No ticket").is_none());
 }
 
-/// A card as `prw serve` still sends it, every fold part with `open` as given: what a read answers. The window never reads
-/// it as kept state, so an answer read before a press carries whatever `open` it had.
 fn card_world(open: bool) -> MyPrs {
     let reply_line = reply(
         "lena",
@@ -2528,7 +2494,6 @@ fn card_world(open: bool) -> MyPrs {
     MyPrs::parse(&json.to_string()).expect("valid card world")
 }
 
-/// A part of the opened card: its control, a probe that is on screen only while it is open, and how it starts
 struct Part {
     role: egui::Role,
     button: &'static str,
@@ -2575,7 +2540,6 @@ const PARTS: [Part; 6] = [
     },
 ];
 
-/// The window on the card world with its card opened, the queue of answers a test can add to, and the presses sent
 fn on_the_card(name: &str) -> (Harness<'static, App>, Answers, RecordedActions) {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(card_world(false)));
     let answers = prw.replies.clone();
@@ -2604,7 +2568,6 @@ fn an_older_read_never_changes_a_card_fold() {
         let pressed = !part.starts_open;
         assert_eq!(shown(&harness), pressed, "{} after the press", part.button);
 
-        // an answer read before the press arrives, its folds all the other way round
         answers.lock().unwrap().push_back(Ok(card_world(!pressed)));
         harness.get_by_label("Refresh My PRs").click();
         harness.run_steps(4);
@@ -2639,7 +2602,6 @@ fn a_press_on_one_card_part_changes_no_other_part() {
     }
 }
 
-/// A fold is open or closed for the card it is on: another card's same part starts by its own rule
 #[test]
 fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
     let mut other = card_world(false).band.cards.remove(0);
@@ -2689,7 +2651,6 @@ fn a_group_press_sends_nothing_to_prw_and_an_older_read_never_reopens_it() {
         );
     }
 
-    // an answer read before the press: the story's fold open, as `prw` sent it then
     answers.lock().unwrap().push_back(Ok(grouped()));
     harness.get_by_label("Refresh My PRs").click();
     harness.run_steps(4);

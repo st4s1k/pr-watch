@@ -1,6 +1,3 @@
-// A chat message's words as Jira shows them (the page's `chatText`): `#` headings, `**bold**` and `*single stars*` (bold, as
-// the ticket's body sends them), `code`, `[links](https://…)`, bullet and numbered lists, `|` tables, `>` quotes and ``` code
-// blocks; the rest is paragraphs with a single line break kept. Only http(s) links are links, and nothing the session wrote runs.
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{
     Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Role, Sense, Stroke, Ui, Vec2,
@@ -8,13 +5,11 @@ use eframe::egui::{
 };
 use prw_ui::theme::{self, Palette};
 
-/// A stretch of one line: its words, and how they stand.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub text: String,
     pub bold: bool,
     pub code: bool,
-    /// The address a link goes to.
     pub link: Option<String>,
 }
 
@@ -27,7 +22,6 @@ impl Span {
     }
 }
 
-/// One block of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
     Heading(usize, Vec<Span>),
@@ -35,13 +29,10 @@ pub enum Block {
     Numbered(usize, Vec<Vec<Span>>),
     Quote(Vec<Vec<Span>>),
     Code(Vec<String>),
-    /// The header row and the rows under it.
     Table(Vec<Vec<Span>>, Vec<Vec<Vec<Span>>>),
     Paragraph(Vec<Vec<Span>>),
 }
 
-/// What a run of lines is: a heading of a level (1 to 6), a bullet list, a numbered list, a quote, a table, code or a
-/// paragraph.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RunKind {
     Heading(usize),
@@ -53,19 +44,15 @@ enum RunKind {
     Paragraph,
 }
 
-/// Lines of one kind in a row, before they are read into a block: the kind, the lines without their markers, and the
-/// number a numbered list starts at.
 struct Run {
     kind: RunKind,
     lines: Vec<String>,
     start: usize,
 }
 
-/// A message's text, read into blocks.
 pub struct ChatText;
 
 impl ChatText {
-    /// `**bold**`, `*bold*` or a link at the start of `rest`: how many bytes it takes and what it makes.
     fn marked(rest: &str) -> Option<(usize, Span)> {
         if let Some(body) = rest.strip_prefix("**") {
             let end = body.find('*').filter(|end| *end > 0)?;
@@ -112,7 +99,6 @@ impl ChatText {
             })
     }
 
-    /// A line cut into spans: what stands between two backticks is code, the rest is read for bold and links.
     pub fn spans(line: &str) -> Vec<Span> {
         let mut out = Vec::new();
         let mut rest = line;
@@ -127,7 +113,6 @@ impl ChatText {
                     });
                     rest = &after[close + 1..];
                 }
-                // a mark with no mate stays plain text
                 None => {
                     Self::inline(&rest[..=open], &mut out);
                     rest = after;
@@ -158,7 +143,6 @@ impl ChatText {
         }
     }
 
-    /// The text of the spans, as a screen reader reads it.
     pub fn plain(spans: &[Span]) -> String {
         spans.iter().map(|span| span.text.as_str()).collect()
     }
@@ -171,7 +155,6 @@ impl ChatText {
             .collect()
     }
 
-    /// The `|---|` line under a table's head.
     fn is_rule(line: &str) -> bool {
         let line = line.trim();
         line.len() > 1
@@ -182,8 +165,6 @@ impl ChatText {
                 .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
     }
 
-    /// The marker and the words of a line that starts a heading, bullet, numbered item or quote: its kind, its words and the
-    /// number of an item.
     fn kind(line: &str) -> (RunKind, &str, usize) {
         let hashes = line.chars().take_while(|c| *c == '#').count().min(6);
         if hashes > 0 {
@@ -214,8 +195,6 @@ impl ChatText {
         (RunKind::Paragraph, line, 0)
     }
 
-    /// The text read into blocks: lines of one kind in a row become one list, quote, table or paragraph; a blank line ends
-    /// the run, and a heading stands alone.
     pub fn blocks(text: &str) -> Vec<Block> {
         let rows: Vec<&str> = text.split('\n').collect();
         let mut runs: Vec<Run> = Vec::new();
@@ -290,12 +269,10 @@ impl ChatText {
     }
 }
 
-/// How the words of one block are inked.
 #[derive(Clone, Copy)]
 struct Ink {
     text: Color32,
     size: f32,
-    /// The whole block is bold: a heading, a table's head.
     bold: bool,
 }
 
@@ -309,7 +286,6 @@ impl Ink {
     }
 }
 
-/// A message's blocks drawn over the free width.
 pub struct ChatView<'a> {
     pub blocks: &'a [Block],
 }
@@ -346,7 +322,6 @@ impl ChatView<'_> {
         }
     }
 
-    /// Lines of spans as one run of text that wraps: a link in it opens in the browser.
     fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
@@ -362,7 +337,6 @@ impl ChatView<'_> {
                 .sum::<usize>()
                 + breaks,
         );
-        // each link's range, in characters of the whole run
         let mut links: Vec<(usize, usize, &str)> = Vec::new();
         let mut chars = 0;
         for (at, line) in lines.iter().enumerate() {
@@ -426,7 +400,6 @@ impl ChatView<'_> {
         }
     }
 
-    /// A list: each item in a column beside its marker.
     fn items(ui: &mut Ui, items: &[Vec<Span>], marker: impl Fn(usize) -> String) {
         let t = theme::tokens(ui.ctx());
         for (at, item) in items.iter().enumerate() {

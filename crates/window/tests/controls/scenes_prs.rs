@@ -1,4 +1,3 @@
-// The scenes of My PRs: what a picked card's bar and rows send, and what a running review's presses send.
 use crate::scene::{Scene, Target};
 use crate::worlds::{Worlds, GROUPED};
 use prw_window::pane::Pane;

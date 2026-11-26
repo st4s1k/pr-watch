@@ -1,14 +1,5 @@
-// The controls list as a test reads it: the control lines of `dev/specs/controls-list.md`, each with the window's segment(s).
-// A control line is a `- ` line under a card or under Replaced; a `page only:` line is no control. Its first part is the
-// control's words and its kind, then come ` · ` parts: backticked requests, and the window's segments, each of them
-//   `window: <pane> › <label>`          the control by its pane (as the View menu names it) and its accessible label,
-//   `asks first`                        after a window segment: its press shows a question first,
-//   `sends <request>`                   anywhere in the line, no backticks: a request the window sends that is not the page's,
-//   `window: dropped`, then `DECISIONS "<title>"`   the window drops it on purpose,
-//   `window: missing <pane> › <label>`  the window has not got it yet (reported in `no_listed_control_is_missing_from_the_window`).
 use std::path::{Path, PathBuf};
 
-/// One control line of the list.
 pub struct Listed {
     pub text: String,
     parts: Vec<Part>,
@@ -21,7 +12,6 @@ enum Part {
     Missing(String),
 }
 
-/// One control of the window a line names.
 #[derive(Clone)]
 pub struct Control {
     pub pane: String,
@@ -31,7 +21,6 @@ pub struct Control {
 }
 
 impl Control {
-    /// The name a scene is found by: `<pane> › <label>`.
     pub fn key(&self) -> String {
         format!("{} › {}", self.pane, self.label)
     }
@@ -42,7 +31,6 @@ impl Listed {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// Every control line of the list, in order.
     pub fn read() -> Vec<Listed> {
         let file = Self::root().join("dev/specs/controls-list.md");
         let list = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{file:?}: {err}"));
@@ -58,11 +46,8 @@ impl Listed {
         lines
     }
 
-    /// One control line as the list writes it, with or without its leading `- `.
     pub fn of(line: &str) -> Listed {
         let mut parts = Vec::new();
-        // a label with ` · ` in it (a tab's "Errors · 2 open") comes in pieces: the pieces that follow a window segment and
-        // are no segment of their own belong to its label
         let mut in_label = false;
         for part in line.trim_start_matches("- ").split(" · ").skip(1) {
             let segment = part.starts_with("window: ")
@@ -114,7 +99,6 @@ impl Listed {
         }
     }
 
-    /// The controls of the window this line names.
     pub fn controls(&self) -> Vec<Control> {
         self.parts
             .iter()
@@ -125,7 +109,6 @@ impl Listed {
             .collect()
     }
 
-    /// The line's text when it says nothing of the window.
     pub fn unsaid(&self) -> Option<String> {
         let said = self
             .parts
@@ -134,7 +117,6 @@ impl Listed {
         (!said).then(|| self.text.clone())
     }
 
-    /// The decision this line names when it drops its control: the line and the title.
     pub fn dropped(&self) -> Vec<(String, String)> {
         let dropped = self.parts.iter().any(|part| matches!(part, Part::Dropped));
         let titles = self.parts.iter().filter_map(|part| match part {
@@ -154,7 +136,6 @@ impl Listed {
             .collect()
     }
 
-    /// The controls this line says the window lacks, as `<pane> › <label>` (empty when it names none).
     pub fn missing(&self) -> Vec<(String, String)> {
         self.parts
             .iter()
@@ -171,8 +152,6 @@ impl Listed {
             .any(|part| matches!(part, Part::Missing(_)))
     }
 
-    /// Whether the line names `request`: in backticks, as the page sends it, or after `sends`, as the window does when it
-    /// asks `prw` another way. The request ends there: `GET /api/health` is not `GET /api/health_old`.
     pub fn names(&self, request: &str) -> bool {
         self.text.match_indices(request).any(|(at, _)| {
             let after = self.text[at + request.len()..].chars().next();
@@ -180,7 +159,6 @@ impl Listed {
         })
     }
 
-    /// The titles of DECISIONS.md.
     pub fn decision_titles() -> Vec<String> {
         let file = Self::root().join("DECISIONS.md");
         let text = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{file:?}: {err}"));

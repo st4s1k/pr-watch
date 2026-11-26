@@ -1,6 +1,3 @@
-// A chat message's words as Jira shows them, and what you put into the box: the text read into blocks (headings, lists, a table,
-// a quote, code, paragraphs with a single line break kept), the inline marks (`code`, **bold**, *bold*, links that are web
-// addresses and nothing else), and the box's rows (a long paste becomes a text, a text added by hand, a file over 8 MB left out).
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::chat::Thread;

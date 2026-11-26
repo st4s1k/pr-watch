@@ -1,4 +1,3 @@
-// Waits for someone: Set waits for who and what.
 use prw_window::myprs::Card;
 use prw_window::waitform::WaitForm;
 

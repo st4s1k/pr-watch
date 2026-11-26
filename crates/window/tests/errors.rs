@@ -1,7 +1,3 @@
-// The Errors tab in the new window: Health on top, every error below it, as `prw` keeps them (`GET /api/errors`,
-// `GET /api/health`). The types are tested alone (the world's rows, the filter and what Acknowledge sends, what Check
-// again says), then the window over a `prw` that records what it was asked: the status bar opens the tab, a
-// press goes out once, and the badges say the open count. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::scrolled_click;
@@ -53,7 +49,6 @@ fn check(id: &str, level: &str) -> Check {
     }
 }
 
-/// What a quiet read of `/api/health` gives: the checks, and no word of what changed.
 fn health(checks: Vec<Check>) -> Health {
     Health {
         at: "2026-11-23T14:41:00Z".into(),
@@ -63,7 +58,6 @@ fn health(checks: Vec<Check>) -> Health {
     }
 }
 
-/// What a new run gives (Check again): the checks, and the ones `prw` says moved, by id.
 fn health_after(checks: Vec<Check>, moved: &[&str]) -> Health {
     Health {
         changed: Some(moved.iter().map(|id| moved_check(id)).collect()),
@@ -78,20 +72,17 @@ fn moved_check(id: &str) -> Moved {
     }
 }
 
-/// What the window asked of its `prw`, kept for a test to read.
 #[derive(Default)]
 struct Log {
     error_reads: usize,
     health_reads: Vec<bool>,
     acknowledged: Vec<Acknowledge>,
     revealed: Vec<Reveal>,
-    /// While true a press is not answered: its answer waits here, with its words, until a test sends it.
     hold: bool,
     held: Vec<(mpsc::Sender<Result<String, String>>, String)>,
 }
 
 impl Log {
-    /// The answer to a press: at once, or held while `hold` is set.
     fn answer(&mut self, words: &str) -> Receiver<Result<String, String>> {
         let (send, receive) = mpsc::channel();
         if self.hold {
@@ -102,7 +93,6 @@ impl Log {
         receive
     }
 
-    /// Answers every press that was held.
     fn release(&mut self) {
         for (send, words) in self.held.drain(..) {
             let _ = send.send(Ok(words));
@@ -110,9 +100,6 @@ impl Log {
     }
 }
 
-/// A `prw` that answers each read of the errors with the one it holds, each read of Health with the next answer it was
-/// given (the last again when they run out), and every press with a few words. My PRs answers empty at once; the rest never
-/// answers.
 struct Recorder {
     errors: Mutex<Errors>,
     health: Mutex<VecDeque<Checks>>,
@@ -275,7 +262,6 @@ fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// The window over `recorder`, with its first reads in.
 fn window(name: &str, recorder: Recorder) -> Harness<'static, App> {
     let layout = fresh(name);
     let mut harness = Harness::builder()
@@ -287,7 +273,6 @@ fn window(name: &str, recorder: Recorder) -> Harness<'static, App> {
     harness
 }
 
-/// The same window with the Errors tab shown and read.
 fn errors_window(name: &str) -> (Harness<'static, App>, Arc<Mutex<Log>>) {
     let (recorder, log) = Recorder::new(Ok(world()), vec![]);
     let mut harness = window(name, recorder);
@@ -304,7 +289,6 @@ fn ids<'a>(rows: &[&'a ErrorRow]) -> Vec<&'a str> {
     rows.iter().map(|row| row.id.as_str()).collect()
 }
 
-/// The words `clock::when` gives a stamp, as the times line says it.
 fn when(stamp: &str) -> String {
     clock::when(clock::parse(stamp).unwrap(), clock::now())
 }
@@ -496,7 +480,6 @@ fn check_again_says_what_changed() {
 
 #[test]
 fn check_again_names_only_what_prw_says_changed() {
-    // The shown b is green and the new b is red, yet prw says nothing moved: the window compares nothing itself.
     let (recorder, _) = Recorder::new(
         Ok(world()),
         vec![
@@ -763,8 +746,6 @@ fn reveal_words_are_the_words_prw_parses_to_the_same_buttons() {
     }
 }
 
-/// The buttons that press something of `prw`, by the name a screen reader gives them: the two links in the head, Acknowledge
-/// on the list's bar and on a row.
 const PRESSES: [&str; 4] = [
     "Logs folder",
     "Support bundle",
@@ -822,7 +803,7 @@ fn the_buttons_wait_while_a_press_runs() {
 fn copy_details_copies_the_row_text() {
     let (mut harness, _) = errors_window("copy.json");
     scrolled_click(&mut harness, "Copy details: GitHub rejected the token");
-    harness.step(); // the click is the last of its three frames: its output holds the copy
+    harness.step();
     let copied: Vec<&str> = harness
         .output()
         .platform_output

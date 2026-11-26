@@ -3,24 +3,18 @@ use eframe::egui::{accesskit::Role, RichText, TextEdit, Ui, WidgetInfo};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The longest answer `prw` takes, in characters: a pasted Slack or Jira thread fits as it is.
 const LONGEST: usize = 20_000;
 
-/// How many lines the field shows at first; it grows with what is written.
 const ROWS: usize = 3;
 
-/// The hint beside Send.
 pub const HINT: &str =
     "Write it, or paste the thread as it is. Return sends; Shift+Return adds a line.";
 
-/// One answer box: the name of its field (its accessible name), the words of its Send, and what to say beside it.
 pub struct AnswerBox<'a> {
     pub field: &'a str,
     pub send: &'a str,
     pub hint: &'a str,
-    /// Why the last send was refused.
     pub why: Option<&'a str>,
-    /// A press is on its way: Send waits.
     pub busy: bool,
 }
 

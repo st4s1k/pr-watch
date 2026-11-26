@@ -1,8 +1,3 @@
-// The Draft pane: the New ticket chat's draft as Jira will show it, a tab of the main group where the list was, so the chat stays
-// beside it and usable. The fields stand on the left (the title is the one you edit; Relates to has a × for each link, which
-// takes it off the draft), the body in the middle (an edit's as a diff against the description now in Jira), Create it at the
-// foot. A change the session makes shows "Updated 14:41 · what · Undo". A refusal shows its words; a ticket that may be the same
-// asks "Create anyway". Nothing goes to Jira before that press.
 use crate::chattext::ChatView;
 use crate::draft::Draft;
 use crate::draftrow::{DraftGo, WriteButton};
@@ -15,10 +10,8 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// How wide the column of fields is.
 const FIELDS: f32 = 280.0;
 
-/// The pane over the draft's state.
 pub struct DraftPane<'a> {
     pub state: &'a mut DraftState,
 }
@@ -59,7 +52,6 @@ impl DraftPane<'_> {
         go
     }
 
-    /// "Create in Jira" with its first line under it, and the Close ×.
     fn head(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -80,7 +72,6 @@ impl DraftPane<'_> {
         });
     }
 
-    /// The foot: what a refusal said, then Close and the button that writes.
     fn foot(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         let t = theme::tokens(ui.ctx());
         if let Some(said) = self
@@ -117,7 +108,6 @@ impl DraftPane<'_> {
         });
     }
 
-    /// One field: its name over its value.
     fn field(ui: &mut Ui, name: impl Into<String>, value: impl FnOnce(&mut Ui)) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::TIGHT_GAP);
@@ -125,7 +115,6 @@ impl DraftPane<'_> {
         value(ui);
     }
 
-    /// The fields: the title, which you edit, and what `prw` read of the rest.
     fn fields(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -176,7 +165,6 @@ impl DraftPane<'_> {
         });
     }
 
-    /// The links the draft makes, each with a × that takes it off.
     fn links(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         if draft.links.is_empty() {
@@ -199,7 +187,6 @@ impl DraftPane<'_> {
         }
     }
 
-    /// The body as Jira will show it, with the note of the newest change above it.
     fn read(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -226,7 +213,6 @@ impl DraftPane<'_> {
                         }
                     });
                 }
-                // a new ticket's body is shown as Jira will show it; an edit's is the diff against the description now in Jira
                 match &draft.body.diff {
                     Some(_) => draft.body.show(ui, &mut self.state.folds),
                     None if draft.body.body.trim().is_empty() => {

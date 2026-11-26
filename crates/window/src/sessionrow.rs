@@ -1,7 +1,3 @@
-// A session's row in the Sessions pane: a dot in the tone `prw` gave it, its name, how long it ran at the right, and under
-// them what it is now, what it says it does and what its watch says, and last the presses `prw` offers on it (Stop, End
-// session, Export, End it). Painted by hand, as the log rows are. A row that opens answers hover and click; a session of
-// yours is not PR Watch's to show, so its row only reads. A press is a child of its own, so it is no click on the row.
 use crate::inplace::InPlace;
 use crate::pending::Pending;
 use crate::sessions::SessionRow;
@@ -11,23 +7,18 @@ use eframe::egui::{
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// One row of the list, with `now` to say how long it ran.
 pub struct SessionRowView<'a> {
     pub row: &'a SessionRow,
     pub now: i64,
     pub pending: &'a Pending,
 }
 
-/// What painting a row gave.
 pub struct Painted {
-    /// The row's click, when it opens: not a click on one of its presses.
     pub response: Response,
-    /// The press clicked, by its place in the row's `presses`.
     pub pressed: Option<usize>,
 }
 
 impl SessionRowView<'_> {
-    /// Draws the row across the free width and gives its response (a click when it opens) and the press clicked.
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -102,8 +93,6 @@ impl SessionRowView<'_> {
         Painted { response, pressed }
     }
 
-    /// The presses in a line of their own at the foot of the row, each a link: a red word for one that asks first. The one
-    /// clicked is Some.
     fn presses(&self, ui: &mut Ui, strip: Rect) -> Option<usize> {
         if self.row.presses.is_empty() {
             return None;

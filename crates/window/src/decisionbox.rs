@@ -1,6 +1,3 @@
-// Add a decision, under a ticket's decisions in Expand: an agreement made outside Jira (a Slack thread, a call), kept with the
-// link to where it was made as the story's decision, which its PRs' reviews read. The box and the link, Decide and Cancel. A
-// decision sent says where it was kept. Nothing is kept until Decide; Cancel drops what was typed.
 use crate::answerbox::{AnswerBox, HINT};
 use crate::linkfield::{LinkField, MISSING};
 use crate::ticketasks::{AskPress, TicketAsks};
@@ -11,14 +8,12 @@ use prw_ui::widgets;
 const FIELD: &str = "Decision";
 const SEND: &str = "Decide";
 
-/// The box on the ticket `key`: `adding` says whether it is open.
 pub struct DecisionBox<'a> {
     pub key: &'a str,
     pub adding: &'a mut bool,
 }
 
 impl DecisionBox<'_> {
-    /// Draws "Add a decision", or its box while it is open.
     pub fn show(&mut self, ui: &mut Ui, asks: &mut TicketAsks) {
         let t = theme::tokens(ui.ctx());
         let id = AskPress::Decision {

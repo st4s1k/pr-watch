@@ -1,5 +1,3 @@
-// The symbols Claude Code draws on a session's screen (its spinner and its tool marks) have a glyph in the window's
-// monospace face, so none draws as the missing-glyph box. Drawn headless; nothing opens a window.
 use eframe::egui::{Context, FontId, RawInput};
 use prw_window::window::Window;
 

@@ -1,7 +1,3 @@
-// The bar of an opened My PRs card: its two switches (Auto-fix, Auto-push), then what the card offers besides, each as `prw`
-// words it: Review now or Go first, Send all to my session, the moves of the session told (Stop telling, Tell again, Start a
-// new fix session, Keep in a fix session, Set aside), Wait for someone, Stop the ticket's session, and the two views of the PR,
-// Stages and What it did. A press that cannot be taken back asks first (DECISIONS "Every dangerous action asks first").
 use crate::ask::Ask;
 use crate::cardouts::Outs;
 use crate::inplace::InPlace;
@@ -77,7 +73,6 @@ impl CardBar {
         action
     }
 
-    /// The line of what else the card offers; its Stages chip is always there.
     fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
         let did = card.did.as_ref();
         ui.add_space(theme::ROW_GAP);
@@ -127,7 +122,6 @@ impl CardBar {
         action
     }
 
-    /// Blue words that act, with their hover.
     fn words(ui: &mut Ui, words: &str, tip: &str) -> Response {
         widgets::link(ui, words, false).on_hover_text(tip)
     }
@@ -141,7 +135,6 @@ impl CardBar {
         }
     }
 
-    /// Review now or Go first; cut off, with the reason in its hover, while private reviews do not run.
     fn go(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
         let go = card.go.as_ref()?;
         let action = CardAction::Press {
@@ -160,7 +153,6 @@ impl CardBar {
         pressed.then_some(action)
     }
 
-    /// The session told, and the moves `prw` offers on it. Keep and Set aside ask first (Set aside names the files).
     fn tell(ui: &mut Ui, card: &Card, tell: &Tell, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if !tell.name.is_empty() {
@@ -190,7 +182,6 @@ impl CardBar {
         action
     }
 
-    /// The question a move asks first: Set aside moves files into a git stash.
     fn ask_of(card: &Card, tell: &Tell, one: &TellMove, go: &CardAction) -> Option<Ask> {
         if one.word != "throw" {
             return None;
@@ -207,7 +198,6 @@ impl CardBar {
         Some(Ask::new(&title, &sub.join("\n"), "Set aside", go.clone()))
     }
 
-    /// Stop the ticket's session: it ends; its branch and plan stay. Asks first.
     fn stop(ui: &mut Ui, stop: &TicketStop, outs: &mut Outs) {
         let tip = "Ends the ticket's session; its branch and plan stay";
         if !widgets::stop_link(ui, "Stop the ticket's session")

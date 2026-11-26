@@ -1,4 +1,3 @@
-// The native window: its start, and the setup of its look.
 use crate::app::App;
 use crate::appstart::AppStart;
 #[cfg(target_os = "macos")]
@@ -18,14 +17,12 @@ use std::path::PathBuf;
 pub struct Window;
 
 impl Window {
-    /// Sets the context up: the system font, the look and the SVG loader for the icons
     pub fn setup(ctx: &egui::Context) {
         SystemFont::install(ctx);
         theme::install(ctx, &theme::SPRING_NIGHT);
         egui_extras::install_image_loaders(ctx);
     }
 
-    /// Native window options: title, size, and app icon.
     pub fn options() -> eframe::NativeOptions {
         eframe::NativeOptions {
             viewport: egui::ViewportBuilder::default()
@@ -37,8 +34,6 @@ impl Window {
         }
     }
 
-    /// Opens the window with the layout kept in `layout`, and runs it until it closes. `app`: it is the PR Watch app (`prw window
-    /// --app`), which starts the dashboard, stops everything at Quit and opens at login.
     pub fn open(
         layout: PathBuf,
         prw: impl FnOnce(Wake) -> Box<dyn Prw>,
@@ -53,7 +48,6 @@ impl Window {
                 let app_window = App::new(layout, prw(wake.clone()));
                 #[cfg(target_os = "macos")]
                 let app_window = {
-                    // a click on the Dock icon or a launch shows the window again after its close hid it; Cmd-Q runs Quit
                     Dock::listen(app_window.knocks(), cc.egui_ctx.clone());
                     app_window.with_tray(Tray::new(Box::new(MacBar)))
                 };

@@ -1,4 +1,3 @@
-// "Newer", "Page 2 of 3" and "Older" under a list that `prw` pages: Activity and Sessions draw it the same.
 use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -6,7 +5,6 @@ use prw_ui::widgets;
 pub struct Pager;
 
 impl Pager {
-    /// The pager, only with more than one page, each end off where there is no more. The page pressed, counted from 1.
     pub fn show(ui: &mut Ui, page: usize, pages: usize) -> Option<usize> {
         if pages <= 1 {
             return None;

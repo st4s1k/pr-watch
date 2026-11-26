@@ -1,5 +1,3 @@
-// The scenes of My tickets: a row's buttons by weight, an opened card's Stop and its Fully automatic switch, the Stages map
-// and Expand.
 use crate::common::fixed::{ACTIONS_WORLD, STAGES_TICKETS_WORLD, STARTED_WORLD};
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;

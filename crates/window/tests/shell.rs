@@ -1,8 +1,4 @@
 #![allow(clippy::disallowed_methods)]
-// The PR Watch app around the window (part 36a, `prw window --app`): Quit stops everything first, an update's swap makes the app
-// leave, open at login once by default, a click on a notification, the right-click menu of the icon, the refusal that stops a copy
-// on the disk image, and a window that opens hidden. Drawn headless by egui_kittest, which never opens a window: the harness reads
-// the commands the app sends to its window. The system's login item and `prw`'s doors are fakes.
 mod common;
 #[path = "common/panelled.rs"]
 mod panelled;
@@ -43,9 +39,6 @@ use std::time::Duration;
 const WORLD: &str = include_str!("worlds/panel.json");
 const OFF: &str = include_str!("worlds/panel-off.json");
 
-// ---------- the fakes ----------
-
-/// What the fake `prw` was asked, and the stop that has not answered yet.
 #[derive(Default)]
 struct Asked {
     calls: Mutex<Vec<String>>,
@@ -57,7 +50,6 @@ impl Asked {
         self.calls.lock().unwrap().clone()
     }
 
-    /// The stop is done.
     fn finish_stop(&self) {
         let stop = self.stop.lock().unwrap().take().expect("a stop began");
         stop.send("prw serve stopped".into()).unwrap();
@@ -102,13 +94,10 @@ impl Around for FakeAround {
 
 type Asks = Arc<Mutex<Vec<&'static str>>>;
 
-/// The system's login item: its state, and what it was asked.
 struct FakeLogin {
     state: Arc<Mutex<LoginState>>,
     asked: Asks,
-    /// Registering fails with this.
     refuses: Option<&'static str>,
-    /// Registering leaves it waiting for the person's approval.
     approval: bool,
 }
 
@@ -163,8 +152,6 @@ fn folder(name: &str) -> PathBuf {
     folder
 }
 
-// ---------- open at login ----------
-
 #[test]
 fn the_first_start_opens_at_login_and_no_later_start_asks_again() {
     let dir = folder("login-once");
@@ -172,7 +159,6 @@ fn the_first_start_opens_at_login_and_no_later_start_asks_again() {
     let mut login = Login::new(Box::new(fake), dir.join("login-asked"));
     login.once_by_default().unwrap();
     assert_eq!(*state.lock().unwrap(), LoginState::On);
-    // the person turns it off: the next start leaves it off
     login.toggle().unwrap();
     login.once_by_default().unwrap();
     assert_eq!(*state.lock().unwrap(), LoginState::Off);
@@ -392,8 +378,6 @@ fn a_login_toggle_off_asks_macos_for_no_state_on_the_frames_thread() {
         .contains(&std::thread::current().id()));
 }
 
-// ---------- Quit ----------
-
 #[test]
 fn quit_stops_everything_once_and_ends_when_that_is_done() {
     let told = Arc::new(Asked::default());
@@ -424,7 +408,6 @@ fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
     let told = Arc::new(Asked::default());
     let around = FakeAround(told.clone());
     let mut quit = Quit::default();
-    // a logout or Cmd-Q: the stop runs and is waited for (the fake answers at once, the real one takes a while)
     let stopper = {
         let told = told.clone();
         std::thread::spawn(move || {
@@ -437,7 +420,6 @@ fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
     quit.on_exit(&around);
     stopper.join().unwrap();
     assert_eq!(told.calls(), ["stop"]);
-    // and what is stopped is not stopped again
     quit.on_exit(&around);
     assert_eq!(told.calls(), ["stop"]);
 }
@@ -451,8 +433,6 @@ fn an_update_or_an_uninstall_ends_the_app_with_no_stop() {
     quit.on_exit(&around);
     assert!(told.calls().is_empty());
 }
-
-// ---------- an update's swap ----------
 
 #[test]
 fn the_app_sees_that_an_update_swapped_its_program() {
@@ -468,7 +448,6 @@ fn the_app_sees_that_an_update_swapped_its_program() {
         swapped.recv_timeout(Duration::from_millis(150)).is_err(),
         "nothing swapped it yet"
     );
-    // the update puts another file in its place
     let new = dir.join("PR Watch.new");
     std::fs::write(&new, "new").unwrap();
     std::fs::rename(&new, &program).unwrap();
@@ -490,8 +469,6 @@ fn a_program_that_is_not_there_while_the_swap_runs_is_looked_at_again() {
     std::fs::write(&program, "new").unwrap();
     assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
 }
-
-// ---------- the refusal ----------
 
 #[test]
 fn a_copy_on_the_disk_image_or_in_quarantine_is_asked_to_move_to_applications() {
@@ -544,8 +521,6 @@ fn the_refusal_is_the_only_thing_the_window_draws_and_its_quit_ends_the_app() {
     assert!(commands.contains(&ViewportCommand::Close));
 }
 
-// ---------- what the system tells the app ----------
-
 #[test]
 fn a_click_on_a_notification_tells_the_app_what_it_opens() {
     let banner = Banner::parse(
@@ -553,7 +528,6 @@ fn a_click_on_a_notification_tells_the_app_what_it_opens() {
     )
     .unwrap();
     assert_eq!(banner.target().as_deref(), Some("card:api/209"));
-    // the window names a card as `api#209`
     assert_eq!(
         Heard::of(banner.target().as_deref()),
         Heard::Card("api#209".into())
@@ -581,11 +555,8 @@ fn the_system_opens_the_app_at_login_by_an_open_application_event_with_the_login
         "a launch by hand has no property"
     );
     assert!(!LoginLaunch::is(u32::from_be_bytes(*b"odoc"), Some(lgit)));
-    // no event is being handled here: not a login launch
     assert!(!LoginLaunch::detect());
 }
-
-// ---------- the right-click menu ----------
 
 fn answer(world: &str) -> PanelAnswer {
     PanelAnswer::parse(world).unwrap()
@@ -714,8 +685,6 @@ fn each_row_of_the_menu_has_its_own_id_the_mac_hands_back() {
     assert_eq!(Choice::named("nothing"), None);
 }
 
-// ---------- a window that opens hidden ----------
-
 #[test]
 fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show() {
     let ctx = Context::default();
@@ -736,15 +705,11 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
     };
     let told: Vec<bool> = (0..5).map(|n| hides(&mut presence, f64::from(n))).collect();
     assert_eq!(told, [true, true, true, false, false]);
-    // a Dock click during the first passes shows it for good
     let mut again = Presence::hidden_at_start();
     again.show(&ctx);
     assert!(!hides(&mut again, 9.0));
 }
 
-// ---------- the app, drawn ----------
-
-/// The tray's menu bar: the choices it was given a way to send, and the menus it was set to.
 #[derive(Clone, Default)]
 struct Bars {
     choices: Arc<Mutex<Option<Sender<Choice>>>>,
@@ -780,7 +745,6 @@ impl Drop for FakeItem {
     }
 }
 
-/// An app over `world` with a fake `prw`, a fake menu bar and a shell; the harness, and the doors to the fakes.
 struct Running {
     harness: Harness<'static, App>,
     told: Arc<Asked>,
@@ -789,7 +753,6 @@ struct Running {
     login_asked: Asks,
     swap: Sender<()>,
     heard: Sender<Heard>,
-    /// Everything the app told its window, and every link it opened, since the start.
     commands: Vec<ViewportCommand>,
     opened: Vec<String>,
 }
@@ -832,8 +795,6 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     }
 }
 
-/// Runs `steps` frames and gives what the app told its window in them (the harness keeps only the last frame's output), and the
-/// links it asked the browser to open.
 fn collected(
     harness: &mut Harness<'static, App>,
     steps: usize,
@@ -859,7 +820,6 @@ fn collected(
 }
 
 impl Running {
-    /// A row of the icon's menu is chosen, and the app takes it.
     fn choose(&mut self, choice: Choice) {
         let sender = self.bars.choices.lock().unwrap().clone();
         sender.expect("the icon was made").send(choice).unwrap();
@@ -939,7 +899,6 @@ fn an_update_that_swapped_the_app_makes_it_say_it_leaves_and_end_with_no_stop() 
 #[test]
 fn an_update_that_swapped_a_hidden_app_says_its_window_was_hidden() {
     let mut run = running("swap-hidden", WORLD, FakeLogin::new().0);
-    // the window's close hides it
     run.harness
         .input_mut()
         .viewports
@@ -1052,7 +1011,6 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     harness.run_steps(4);
     harness.get_by_label("Uninstall").click();
     harness.run_steps(6);
-    // the press says the app moves itself to the Trash
     assert_eq!(
         seen.lock().unwrap().tool_posts,
         [(
@@ -1062,7 +1020,6 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     );
     assert_eq!(*state.lock().unwrap(), LoginState::Off);
     assert_eq!(asked.calls(), ["uninstalled"]);
-    // the window stays to say what was removed, and a close of it ends the app
     harness.get_by_label("The watcher is removed");
     let (commands, _) = collected(&mut harness, 1);
     assert!(!commands.contains(&ViewportCommand::Close));
@@ -1078,7 +1035,6 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
         !commands.contains(&ViewportCommand::CancelClose),
         "{commands:?}"
     );
-    // and the app moves itself to the Trash as it ends, with no stop
     eframe::App::on_exit(harness.state_mut());
     assert_eq!(asked.calls(), ["uninstalled", "trash"]);
 }
@@ -1141,10 +1097,6 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
     assert!(shell.poll(4.0, true).is_empty(), "the exit is told once");
 }
 
-// ---------- pictures ----------
-
-/// With `PRW_PICTURES=<folder>`: `app-refusal.png` (the question a copy on the disk image meets) and `app-login-failed.png` (the
-/// question after Open at Login could not be turned on). The icon's right-click menu is the Mac's own and is not drawn here.
 #[test]
 fn app_dialog_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {

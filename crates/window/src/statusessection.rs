@@ -1,4 +1,3 @@
-// The line under Jira moves, drawn: what was read and when, in red why the last read failed, and Read again.
 use crate::statuses::StatusesState;
 use crate::toolparts;
 use crate::tools::ToolAsk;
@@ -6,7 +5,6 @@ use eframe::egui::Ui;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The statuses line over its state.
 pub struct StatusesSection<'a> {
     pub state: &'a StatusesState,
 }

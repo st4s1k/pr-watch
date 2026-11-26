@@ -1,5 +1,3 @@
-// The scenes of an opened My PRs card's own controls: what its bar and the bodies of its fold rows offer and send. Each is a
-// press of a button `prw` offers, in the page's words.
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
 use prw_window::pane::Pane;
@@ -23,7 +21,6 @@ impl MineScenes {
         all
     }
 
-    /// Review now, Go first, Send all, Wait for someone, Stop the ticket's session, Stages and What it did.
     fn bar() -> Vec<Scene> {
         vec![
             Scene::of("My PRs › Review now", Pane::List, || {
@@ -68,7 +65,6 @@ impl MineScenes {
         ]
     }
 
-    /// The moves of the session told about the PR.
     fn session() -> Vec<Scene> {
         let moves = || {
             Worlds::telling(
@@ -102,8 +98,6 @@ impl MineScenes {
         ]
     }
 
-    /// What the opened rows of the fold offer: a finding's Send and mark, a comment's mark and Post, a check's Re-run, Solve and
-    /// Rebase now, the waits' Clear.
     fn rows() -> Vec<Scene> {
         vec![
             Scene::of(

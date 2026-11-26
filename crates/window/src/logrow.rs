@@ -1,5 +1,3 @@
-// A log row: an icon, what happened in bold, and under it when and the details, muted. Activity, Events and the errors
-// log draw their rows with it, so a row looks the same in each. It is painted by hand, as the My PRs rows are.
 use eframe::egui::{
     CursorIcon, Frame, Margin, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
 };
@@ -8,27 +6,19 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use std::borrow::Cow;
 
-/// Under this many seconds a row's age reads "just now".
 const JUST_NOW: i64 = 10;
 
-/// One row of a log: what it says, and what it is drawn with.
 pub struct LogRow<'a> {
     pub icon: Icon,
-    /// The icon's colour.
     pub tone: Tone,
     pub what: Cow<'a, str>,
-    /// The line under `what`: the time, how long ago, and the details.
     pub when: String,
-    /// The row's time as the log keeps it, shown in UTC on hover.
     pub at: &'a str,
-    /// What the row says on hover before its time: where a click goes, or the log's own line. Empty for none.
     pub title: &'a str,
-    /// Whether a click on the row goes somewhere: the row answers hover and click, and a screen reader calls it a link.
     pub link: bool,
 }
 
 impl LogRow<'_> {
-    /// "just now" under ten seconds, else "5 min ago": how long before `now` a row of `secs` is.
     pub fn ago(secs: i64, now: i64) -> String {
         let age = now - secs;
         if age < JUST_NOW {
@@ -38,7 +28,6 @@ impl LogRow<'_> {
         }
     }
 
-    /// The line under an Activity row: "yesterday 14:41 · 5 min ago", or what the log says when its time does not read.
     pub fn when_ago(at: &str, now: i64) -> String {
         match clock::parse(at) {
             Some(secs) => format!("{} · {}", clock::when(secs, now), Self::ago(secs, now)),
@@ -46,7 +35,6 @@ impl LogRow<'_> {
         }
     }
 
-    /// Draws the row across the free width and gives its response: a click when it is a link.
     pub fn show(self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -92,7 +80,6 @@ impl LogRow<'_> {
         }
     }
 
-    /// The row's hover text: its title, then its time in UTC.
     fn hover(response: Response, title: &str, at: &str) -> Response {
         let utc = (!at.is_empty()).then(|| format!("{at} (UTC)"));
         let lines: Vec<&str> = [
@@ -110,7 +97,6 @@ impl LogRow<'_> {
     }
 }
 
-/// A text in a box, to read or select: an error's details, the whole text of a row of the Errors tab.
 pub fn detail_box(ui: &mut Ui, text: &str) {
     let t = theme::tokens(ui.ctx());
     Frame::new()

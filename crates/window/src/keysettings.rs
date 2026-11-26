@@ -1,7 +1,3 @@
-// The Keys section of Settings: every action of the window with its key. A click on a key records a new one (the first
-// press with Cmd, Ctrl or Alt), a key another action holds asks before it moves, and Reset puts a default back. `prw`
-// keeps only the keys that differ from the defaults (`Prw::keep_keys`); a look, so there is no Save and no Undo. The
-// window reads them once at start and works with the defaults until they have come.
 use crate::keys::{Act, KeyTable, Shortcut};
 use crate::prw::Prw;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
@@ -16,10 +12,8 @@ use prw_ui::widgets;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// What a recording that was not a key says, and keeps recording
 const NEEDS: &str = "A key needs Cmd, Ctrl or Alt.";
 
-/// A key another action holds, asked about before it moves to `act`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Move {
     act: Act,
@@ -27,7 +21,6 @@ struct Move {
     from: Act,
 }
 
-/// The keys in use, and what is going on with them: the read, the recording, the question, the keep in flight.
 #[derive(Default)]
 pub struct KeysState {
     pub table: KeyTable,
@@ -43,22 +36,18 @@ pub struct KeysState {
 }
 
 impl KeysState {
-    /// Reads the changed keys from `prw`. One at a time: a second ask while one runs does nothing.
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_none() {
             self.reading = Some(prw.keys());
         }
     }
 
-    /// Reads again only while no read has landed, so a read that failed is tried once more at the next My PRs read
     pub fn read_unloaded(&mut self, prw: &dyn Prw) {
         if !self.loaded {
             self.read(prw);
         }
     }
 
-    /// Keeps `kept` as the whole set of changed keys; the table takes it when `prw` has kept it, and keeps its last
-    /// state when `prw` refuses.
     pub fn keep(&mut self, kept: BTreeMap<String, String>, prw: &dyn Prw) {
         if self.keeping.is_some() {
             return;
@@ -71,7 +60,6 @@ impl KeysState {
         self.keeping = Some((next, prw.keep_keys(kept)));
     }
 
-    /// Takes the answers of the read and of the keep when they have come
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
             match rx.try_recv() {
@@ -99,18 +87,14 @@ impl KeysState {
         }
     }
 
-    /// Whether a key is being recorded: the table's keys do nothing meanwhile
     pub fn is_recording(&self) -> bool {
         self.recording.is_some()
     }
 
-    /// The start of a frame: nothing has drawn the section yet
     pub fn begin_frame(&mut self) {
         self.drawn = false;
     }
 
-    /// The end of a frame: a recording or a question of a section that was not drawn is dropped, or the keys would stay
-    /// off with nobody to record
     pub fn finish_frame(&mut self) {
         if !self.drawn {
             self.recording = None;
@@ -119,7 +103,6 @@ impl KeysState {
         }
     }
 
-    /// The first key press of this frame, taken so no widget sees it
     fn take_press(ctx: &Context) -> Option<(Modifiers, Key)> {
         ctx.input_mut(|input| {
             let at = input
@@ -133,8 +116,6 @@ impl KeysState {
         })
     }
 
-    /// Records the press of this frame on `act`: Escape stops, a key with no Cmd, Ctrl or Alt says what it needs and
-    /// goes on, any other key is wanted on `act`.
     fn record(&mut self, ctx: &Context, act: Act, asks: &mut Vec<SettingsAsk>) {
         let Some((modifiers, key)) = Self::take_press(ctx) else {
             return;
@@ -154,7 +135,6 @@ impl KeysState {
         }
     }
 
-    /// `act` on `key`: asked about first when another action holds the key, else sent to `prw` at once
     fn want(&mut self, act: Act, key: Option<KeyboardShortcut>, asks: &mut Vec<SettingsAsk>) {
         if self.table.key_of(act) == key {
             return;
@@ -170,7 +150,6 @@ impl KeysState {
     }
 }
 
-/// Settings › Keys drawn over `SettingsState`.
 pub struct KeysSection<'a> {
     pub settings: &'a mut SettingsState,
 }
@@ -225,8 +204,6 @@ impl KeysSection<'_> {
         }
     }
 
-    /// One action: its name, the face of its key, Reset when the key is not the default, and under it the question
-    /// or the note that belongs to it
     fn row(ui: &mut Ui, keys: &mut KeysState, act: Act, busy: bool, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -281,7 +258,6 @@ impl KeysSection<'_> {
         }
     }
 
-    /// "⌘R is the key of Check now.", with Move it here and Cancel
     fn question(ui: &mut Ui, keys: &mut KeysState, ask: Move, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {

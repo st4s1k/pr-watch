@@ -1,5 +1,3 @@
-// Every control of the window that the controls list names, as a scene to walk. One type for each pane's scenes sits in its own
-// file; this holds them all and finds a line's control among them.
 use crate::list::Control;
 use crate::scene::Scene;
 use crate::scenes_bars::BarScenes;

@@ -1,6 +1,3 @@
-// Open at login: the app opens when you log in, once by default and by the right-click menu's "Open at Login" after that. The
-// Mac's own login item is behind `LoginItem` (`smlogin.rs`), so a test hands it a fake. What was asked once is a mark in a file
-// of the state folder; an uninstall takes the item and the mark away, so a reinstall opens at login again.
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
@@ -9,34 +6,27 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-/// Whether the system opens the app at login.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginState {
     On,
     Off,
-    /// Registered, but the person has to approve it in System Settings.
     NeedsApproval,
 }
 
-/// The system's login item of this app.
 pub trait LoginItem: Send + Sync {
     fn state(&self) -> LoginState;
     fn register(&self) -> Result<(), SystemError>;
     fn unregister(&self) -> Result<(), SystemError>;
-    /// Shows System Settings › General › Login Items.
     fn open_settings(&self);
 }
 
-/// Why Open at Login could not be turned on or off.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoginFailed {
-    /// `on` or `off`.
     pub way: &'static str,
     pub detail: String,
 }
 
 impl LoginFailed {
-    /// What the question over the window says: the title and the line under it.
     pub fn words(&self) -> (String, String) {
         (
             format!("Open at Login could not be turned {}", self.way),
@@ -44,7 +34,6 @@ impl LoginFailed {
         )
     }
 
-    /// What Errors keeps: the message with its hint, and the detail.
     pub fn error(&self) -> (String, String) {
         (
             format!(
@@ -66,10 +55,8 @@ impl LoginFailed {
 
 pub const LOOK_EVERY: f64 = 2.0;
 
-/// The app's Open at Login.
 pub struct Login {
     pub item: Arc<dyn LoginItem>,
-    /// The mark that the default was applied once.
     asked: PathBuf,
     wake: Wake,
     on: Option<bool>,
@@ -113,7 +100,6 @@ impl Login {
         self.on
     }
 
-    /// The first start opens the app at login by default, and never again: a person who turned it off keeps it off.
     pub fn once_by_default(&self) -> Result<(), LoginFailed> {
         if self.asked.exists() {
             return Ok(());
@@ -125,7 +111,6 @@ impl Login {
         self.turn(true)
     }
 
-    /// The menu's Open at Login: on when it is off, off when it is on.
     pub fn toggle(&mut self) -> Result<(), LoginFailed> {
         let on = !self
             .on
@@ -139,7 +124,6 @@ impl Login {
         turned
     }
 
-    /// An uninstall ran: the item goes, and so does the mark.
     pub fn forget(&mut self) {
         self.on = Some(false);
         self.looking = None;
@@ -171,7 +155,6 @@ impl Login {
     }
 }
 
-/// The answer to the question that says Open at Login could not be turned on or off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginGo {
     OpenSettings,
@@ -179,7 +162,6 @@ pub enum LoginGo {
 }
 
 impl LoginFailed {
-    /// Draws the question over the window, with the two answers: Open Login Items, and OK.
     pub fn show(&self, ctx: &Context) -> Option<LoginGo> {
         let (title, text) = self.words();
         let modal = Modal::new(Id::unique("prw-login-failed")).show(ctx, |ui| {
@@ -207,7 +189,6 @@ impl LoginFailed {
     }
 }
 
-/// Where the system has no login item for the app (not a Mac): it is never on, and cannot be turned on.
 #[cfg(not(target_os = "macos"))]
 pub struct NoLogin;
 

@@ -1,6 +1,3 @@
-// The buttons of a My tickets row, by weight: which `prw` gives a row, which of them is its one green box (Start, Resume,
-// Move or Write the note) and which are blue words; where an opened card shows them (at its foot, not twice); and what
-// each press sends. Drawn headless by egui_kittest with a `prw` that keeps the presses it is sent.
 mod common;
 
 use common::*;
@@ -17,7 +14,6 @@ use prw_window::rowactions::{Does, RowAction, RowActions, Weight};
 use prw_window::sessions::Watch;
 use prw_window::tickets::{TicketRow, Tickets};
 
-/// Every row of the world and each subtask under it.
 fn rows_of(tickets: &Tickets) -> Vec<&TicketRow> {
     tickets
         .groups
@@ -34,8 +30,6 @@ fn row_in<'a>(tickets: &'a Tickets, key: &str) -> &'a TicketRow {
         .unwrap_or_else(|| panic!("the world has {key}"))
 }
 
-/// What a row's buttons are: each one's words and weight, in the order they stand. Stages and Expand, which every row
-/// shows at its end (`tests/stages.rs`), are not among them.
 fn weights(key: &str) -> Vec<(String, Weight)> {
     let tickets = actions_world();
     RowActions::of(row_in(&tickets, key), "1.0")
@@ -52,7 +46,6 @@ fn named(words: &[(&str, Weight)]) -> Vec<(String, Weight)> {
         .collect()
 }
 
-/// The world with only the rows of `keys`, so each button's words are in the window once.
 fn only(keys: &[&str]) -> Tickets {
     let mut tickets = actions_world();
     tickets.groups[0]
@@ -250,7 +243,6 @@ fn an_opened_row_shows_its_buttons_at_its_foot_only() {
     );
 }
 
-/// The Start button of the dialog is the one that stands lowest: the row's button is at the top of the pane.
 fn dialog_start<'a>(harness: &'a Harness<'static, App>) -> egui_kittest::Node<'a> {
     harness
         .get_all_by_role_and_label(egui::Role::Button, "Start")
@@ -410,7 +402,6 @@ fn the_note_is_written_in_jira_and_sends_nothing() {
     assert!(opened, "its page in Jira opens in a new tab");
 }
 
-/// `API-202`'s plan, drawn with the switch of a started ticket, as `prw` would answer after the press: `full` on.
 fn world_after_auto(full: bool) -> Tickets {
     let mut tickets = only(&["API-202"]);
     tickets.groups[0].rows[0].card.as_mut().unwrap().prs.full = full;
@@ -426,7 +417,7 @@ fn full_of(harness: &Harness<'static, App>) -> bool {
 fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
     let answers = vec![Ok(world_after_auto(false))];
     let (mut harness, _, handles) = window_answering("action-auto.json", answers);
-    *handles.answer.lock().unwrap() = None; // `prw` answers when the test says
+    *handles.answer.lock().unwrap() = None;
     harness.get_by_label("Void the market state").click();
     harness.run_steps(3);
     assert!(!full_of(&harness));
@@ -481,7 +472,6 @@ fn the_fully_automatic_switch_keeps_its_new_state_when_follow_up_read_fails() {
         .is_busy());
 }
 
-/// The ids of the screens the window asked `prw` for.
 fn screens(handles: &Handles) -> Vec<String> {
     handles.screens.lock().unwrap().clone()
 }

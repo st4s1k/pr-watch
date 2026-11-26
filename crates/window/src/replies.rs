@@ -1,6 +1,3 @@
-// The replies of an opened finding or comment as `prw` gives them (`minereplies`): a line says who and when over its
-// parts (text, list, code, diff); a thread has its earlier replies behind their words, the newest lines, and the wait
-// for the review's answer. The window draws them; it splits and orders nothing itself.
 use crate::myprs::Piece;
 use eframe::egui::{Id, RichText, Ui};
 use prw_ui::inline::{InlineText, Piece as UiPiece};
@@ -11,7 +8,6 @@ use serde_json::Value;
 pub struct Replies;
 
 impl Replies {
-    /// One thread: the older replies behind their words, the newest, then the wait. Nothing for a null thread.
     pub fn thread(ui: &mut Ui, thread: &Value) {
         if !thread.is_object() {
             return;
@@ -41,7 +37,6 @@ impl Replies {
         }
     }
 
-    /// One line: who said it and when, over its parts.
     pub fn line(ui: &mut Ui, line: &Value) {
         if !line.is_object() {
             return;
@@ -85,7 +80,6 @@ impl Replies {
         }
     }
 
-    /// A list: bullets, or numbers counting from `start`.
     fn list(ui: &mut Ui, part: &Value) {
         let t = theme::tokens(ui.ctx());
         let start = part["start"].as_i64();
@@ -101,7 +95,6 @@ impl Replies {
         }
     }
 
-    /// Text as it was written, in the code style.
     fn code(ui: &mut Ui, text: &str) {
         let t = theme::tokens(ui.ctx());
         if !text.is_empty() {
@@ -115,8 +108,6 @@ impl Replies {
             .unwrap_or_default()
     }
 
-    /// Words that open and close what is under them, as a page's `<details>` does, without keeping it: the state is
-    /// the toolkit's own for this drawing, not a setting.
     fn toggle(ui: &mut Ui, id: Id, closed: &str, open: &str) -> bool {
         let shown = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         let words = if shown { open } else { closed };

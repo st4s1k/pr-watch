@@ -1,7 +1,3 @@
-// The detail pane: the picked PR card's head, its bar (the switches Auto-fix and Auto-push, and what else the card offers: Review
-// now, Send all to my session, the session's moves, Stages, What it did: `CardBar`), step strip, Not ready fold with the presses
-// `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies (`FoldBody`), Plan row with inline code
-// pieces, and Review row.
 use crate::cardbar::CardBar;
 use crate::cardouts::Outs;
 use crate::fold::Fold;
@@ -22,12 +18,10 @@ use prw_ui::spin::Spin;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable, FoldNote};
 
-/// The detail pane, over the window's state.
 pub struct Detail<'a> {
     pub state: &'a mut State,
 }
 
-/// One acceptance criterion of a plan: a dot for how far it got, then its words with the code pieces drawn as code.
 pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
     let t = theme::tokens(ui.ctx());
     ui.horizontal_top(|ui| {
@@ -151,7 +145,6 @@ impl Detail<'_> {
         }
     }
 
-    /// Horizontal step strip: Review, Fix, Push, Merge with state dot and fact.
     fn steps(ui: &mut Ui, steps: &[CardStep]) {
         let t = theme::tokens(ui.ctx());
         Frame::new()
@@ -194,8 +187,6 @@ impl Detail<'_> {
         }
     }
 
-    /// The Not ready fold: summary header, foldable rows with their bodies, clear-points line, heads-up lines,
-    /// and optional checks fold.
     fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if fold.line.state == "ready" {
@@ -239,7 +230,6 @@ impl Detail<'_> {
         Self::fold_tail(ui, card, fold, outs).or(action)
     }
 
-    /// Heads-up lines and optional checks fold, shown both when Ready to merge and inside an opened Not ready fold.
     fn fold_tail(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut action = None;
@@ -367,7 +357,6 @@ impl Detail<'_> {
         pressed
     }
 
-    /// The Plan row: each acceptance criterion drawn with `InlineText::draw` for inline code pieces.
     fn plan(ui: &mut Ui, card: &Card, folds: &mut Folds) {
         let count = card.plan.len().to_string();
         let note = card.ticket.as_deref().unwrap_or("");
@@ -382,8 +371,6 @@ impl Detail<'_> {
         }
     }
 
-    /// The Review row: while the review runs its bar, steps and presses (`Running`), else summary and criteria count
-    /// behind its fold.
     fn review(
         ui: &mut Ui,
         card: &Card,
@@ -426,8 +413,6 @@ impl Detail<'_> {
         None
     }
 
-    /// A fold's header over what the window kept for `key`, else its `start`. A press is kept in `folds`, which draws at
-    /// once. Whether the fold is open is returned.
     fn fold_header(
         ui: &mut Ui,
         folds: &mut Folds,

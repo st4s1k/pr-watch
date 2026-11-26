@@ -1,8 +1,3 @@
-// The Stages map in a dialog over the window (the page's popup of a ticket row's or a PR card's "Stages"): the head with Back
-// to the map it was opened from and Close, the ticket or the PR, one line (done, now and to go, or a story's subtasks), the
-// list beside the picture, and the picture's legend at its foot. About 92 % of the window's width and height, the window
-// dimmed behind it; Close, Escape and a press on the dim close it. It is read when it opens and when another map is picked,
-// never by a timer. A PR's dialog with several PRs on its ticket picks between them in a list of its own.
 use crate::prw::Prw;
 use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView, Zoom};
 use crate::stagesdiagram::Diagram;
@@ -17,24 +12,18 @@ use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
 use std::collections::HashSet;
 
-/// What the dialog's head and body ask for in a frame.
 #[derive(Debug, PartialEq, Eq)]
 enum Go {
     Close,
     Back,
-    /// Another PR of the ticket, picked in the list of the map's head: it replaces this map, so Back is unchanged.
     Pick(String),
     List(ListGo),
-    /// The picture's box of this name was pressed: its row shows.
     Box(String),
 }
 
-/// The Stages map in its dialog.
 pub struct StagesDialog;
 
 impl StagesDialog {
-    /// Draws the dialog while a map is open, and does what the frame asked: Close, Escape and a press outside drop the map,
-    /// and the read with it; Back, a PR picked or a subtask or PR opened reads another map.
     pub fn show(ctx: &Context, slot: &mut Option<StagesView>, prw: &dyn Prw) {
         crate::profile_fn!();
         let Some(view) = slot.as_mut() else {
@@ -59,7 +48,6 @@ impl StagesDialog {
         }
     }
 
-    /// The dialog's content, `size` wide and high with its margin.
     fn body(ui: &mut Ui, view: &mut StagesView, size: Vec2) -> Option<Go> {
         let margin = f32::from(theme::KIT_CARD_PAD);
         Frame::new()
@@ -72,7 +60,6 @@ impl StagesDialog {
             .inner
     }
 
-    /// The head, the ticket line, the one line of words, the notes and the body, in the room `body` made.
     fn content(ui: &mut Ui, view: &mut StagesView) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let mut go = Self::head(ui, view);
@@ -100,7 +87,6 @@ impl StagesDialog {
         go.or(Self::columns(ui, answer, shown, zoom))
     }
 
-    /// Back (to the map this one was opened from), the title and Close.
     fn head(ui: &mut Ui, view: &StagesView) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let (mut back, mut close) = (false, false);
@@ -125,7 +111,6 @@ impl StagesDialog {
         }
     }
 
-    /// The ticket and the repo, and for a PR whose ticket has several, the list that picks between them.
     fn sub(ui: &mut Ui, answer: &StagesAnswer) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -151,13 +136,11 @@ impl StagesDialog {
         go
     }
 
-    /// `api #195` for `api#195`.
     fn pr_name(key: &str) -> String {
         let number = key.split('#').nth(1).unwrap_or(key);
         format!("PR #{number}")
     }
 
-    /// The line between two rules: "3 done · now Building: words · 4 to go", the numbers and the one it is in in bold.
     fn line(ui: &mut Ui, t: &Palette, pieces: &[Piece]) {
         let mut job = LayoutJob::default();
         for piece in pieces {
@@ -182,7 +165,6 @@ impl StagesDialog {
         }
     }
 
-    /// The list, and beside it the picture with its legend.
     fn columns(
         ui: &mut Ui,
         answer: &StagesAnswer,
@@ -209,7 +191,6 @@ impl StagesDialog {
         go
     }
 
-    /// The picture over its legend. Gives the box pressed.
     fn picture(ui: &mut Ui, answer: &StagesAnswer, zoom: &mut Zoom) -> Option<Go> {
         let mut go = None;
         Panel::bottom("stages-legend")
@@ -227,7 +208,6 @@ impl StagesDialog {
         go
     }
 
-    /// The picture's legend, one line: each mark and what it says.
     fn legend(ui: &mut Ui, answer: &StagesAnswer) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_centered(|ui| {

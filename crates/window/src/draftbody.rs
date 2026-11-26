@@ -1,7 +1,3 @@
-// The description of a New ticket draft, as `GET /api/newticket/draft` gives it: a new ticket's body whole, an edit's body
-// as a diff against the description now in Jira. `prw` works the diff out (`prw_newticket::bodydiff`): the count line, each
-// line with its changed words, one line of context and a fold for each longer run of unchanged lines. The window draws
-// them, and keeps which folds are open.
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{Color32, FontId, Pos2, Rect, Role, Sense, TextFormat, Ui, Vec2, WidgetInfo};
 use prw_ui::icons::Icon;
@@ -10,10 +6,8 @@ use prw_ui::widgets::{self, FoldNote};
 use serde::Deserialize;
 use std::collections::HashSet;
 
-/// What shows when a draft has no body yet.
 const NO_BODY: &str = "(no body yet)";
 
-/// The body of a draft: its text, and for an edit the diff against the ticket as it is in Jira.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct DraftBody {
     #[serde(default)]
@@ -22,7 +16,6 @@ pub struct DraftBody {
     pub diff: Option<BodyDiff>,
 }
 
-/// An edit's description as a diff: the count line, whether nothing changed, and the rows under it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct BodyDiff {
     pub head: String,
@@ -32,15 +25,12 @@ pub struct BodyDiff {
     pub rows: Vec<DiffRow>,
 }
 
-/// One row of the diff.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum DiffRow {
-    /// A line that did not change, next to a change.
     Context {
         text: String,
     },
-    /// A run of `n` unchanged lines, which a click shows.
     Fold {
         n: usize,
         text: String,
@@ -55,7 +45,6 @@ pub enum DiffRow {
     },
 }
 
-/// A stretch of a changed line: marked when its words are the ones that changed.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Piece {
     pub text: String,
@@ -63,7 +52,6 @@ pub struct Piece {
     pub marked: bool,
 }
 
-/// How a line stands in the diff.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
     Same,
@@ -72,7 +60,6 @@ enum Side {
 }
 
 impl Side {
-    /// The line's fill, the fill of its changed words, the colour of its sign, and what a screen reader says first.
     fn look(self, t: &Palette) -> (Color32, Color32, Color32, &'static str) {
         match self {
             Side::Same => (Color32::TRANSPARENT, Color32::TRANSPARENT, t.faint, ""),
@@ -87,8 +74,6 @@ impl DraftBody {
         serde_json::from_str(json)
     }
 
-    /// Draws the body across the free width: the diff when there is one, else the text whole. `open` holds the folds that
-    /// were opened, which the caller keeps from one frame to the next.
     pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -99,7 +84,6 @@ impl DraftBody {
         });
     }
 
-    /// A new ticket's body, line by line.
     fn whole(&self, ui: &mut Ui) {
         if self.body.trim().is_empty() {
             Line::whole(NO_BODY).show(ui);
@@ -112,8 +96,6 @@ impl DraftBody {
 }
 
 impl BodyDiff {
-    /// The count line, then the rows. A fold is keyed by its count and its first line, so a fresh read of the same draft
-    /// keeps it open.
     pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
         crate::profile_fn!();
         self.head_line(ui);
@@ -144,7 +126,6 @@ impl BodyDiff {
         }
     }
 
-    /// "Description · 4 added, 1 changed · 9 lines unchanged": the name in bold, the counts after it.
     fn head_line(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (name, counts) = self.head.split_once(" · ").unwrap_or((&self.head, ""));
@@ -176,13 +157,11 @@ impl BodyDiff {
     }
 }
 
-/// The words of a line: one unmarked text, or pieces some of which are marked.
 enum Words<'a> {
     Whole(&'a str),
     Pieces(&'a [Piece]),
 }
 
-/// One line of the diff: a sign, and its words with the changed ones marked.
 pub struct Line<'a> {
     side: Side,
     words: Words<'a>,
@@ -203,7 +182,6 @@ impl<'a> Line<'a> {
         }
     }
 
-    /// The line as one run of text: each piece in its own section, the marked ones on the marking fill.
     pub fn job(parts: &[Piece], room: f32, ink: Color32, mark: Color32) -> LayoutJob {
         let mut job = LayoutJob::default();
         job.wrap.max_width = room;

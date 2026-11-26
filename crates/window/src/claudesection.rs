@@ -1,7 +1,3 @@
-// Settings › Claude Code, drawn: each switch with the line `prw` says under it and its "How it works"; Your instructions as a
-// list (where it applies, its kind, what it says, Edit and Remove) with an editor opening in the row's place and Add a file,
-// Add a skill and Add text under it; Permission rules with Add them for me; and the skill pick of Start in my session. A press
-// is asked of `prw`, which answers with the list as it stands, so the window shows what is kept and nothing else.
 use crate::claudetool::{ClaudeState, Editor, How, Instruction, Instructions, FIRST_HOW};
 use crate::folds::Folds;
 use crate::toolparts;
@@ -10,18 +6,15 @@ use eframe::egui::{self, RichText, TextEdit, Ui};
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
-/// What never runs, whatever an instruction says: the hover of the line under the list.
 const NEVER: &str =
     "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
 
-/// The kinds an instruction may be, as "Add a file", "Add a skill", "Add text".
 const KINDS: [(&str, &str); 3] = [
     ("file", "Add a file"),
     ("skill", "Add a skill"),
     ("text", "Add text"),
 ];
 
-/// Claude Code's tools, drawn over their state.
 pub struct ClaudeSection<'a> {
     pub state: &'a mut ClaudeState,
     pub folds: &'a mut Folds,
@@ -63,7 +56,6 @@ impl ClaudeSection<'_> {
         }
     }
 
-    /// "How it works": the skill (a list when the switch has several), its steps and what applies throughout.
     fn how(&mut self, ui: &mut Ui, which: &str, skills: &[String], asks: &mut Vec<ToolAsk>) {
         let fold = Folds::how(which);
         let was = self.folds.open(&fold, false);
@@ -114,7 +106,6 @@ impl ClaudeSection<'_> {
         toolparts::said(ui, self.state.presses.said("reveal"));
     }
 
-    /// The panel of one skill: its about line, a fold for each step and each rule that applies throughout.
     fn panel(ui: &mut Ui, how: &How) {
         toolparts::muted(ui, &how.about);
         for part in &how.steps {
@@ -198,8 +189,6 @@ impl ClaudeSection<'_> {
         );
     }
 
-    /// One instruction: where it applies, its kind, what it says (red with its reason on hover once it is gone), Edit and
-    /// Remove, which asks first.
     fn row(&mut self, ui: &mut Ui, item: &Instruction, asks: &mut Vec<ToolAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -388,7 +377,6 @@ impl ClaudeSection<'_> {
         }
     }
 
-    /// While Claude Code's list is not in: why the read failed, or that it reads.
     fn unread(&self, ui: &mut Ui) {
         match &self.state.feed.failed {
             Some(why) => toolparts::red(ui, why),

@@ -1,5 +1,3 @@
-// Uninstall PR Watch, at the foot of the section index of Settings: it asks first (Cancel sends nothing), sends whether to keep the
-// settings, and says what `prw` did and what still runs. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
 use common::watching::{window, Seen, Watching};

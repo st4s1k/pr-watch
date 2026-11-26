@@ -1,6 +1,3 @@
-// One ticket of the My tickets pane, painted by hand as a My PRs row is: a first line with the key, the title and, at the
-// right, the status, points and priority; under it the owner line, the step, a new comment and what a future ticket waits
-// for, each only when `prw` gave it. The colours come from the tone `prw` names, through the tables below.
 use crate::rowactions::RowAction;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
@@ -13,7 +10,6 @@ use std::sync::Arc;
 
 type Ink = fn(&Palette) -> Color32;
 
-/// A status by its kind. A kind that is not here (to do, or none) is calm.
 const STATUS: [(&str, Ink); 4] = [
     ("prog", |t| t.blue),
     ("rev", |t| t.violet),
@@ -21,21 +17,18 @@ const STATUS: [(&str, Ink); 4] = [
     ("done", |t| t.green),
 ];
 
-/// A priority by Jira's own word. Low and lowest are calm.
 const PRIORITY: [(&str, Ink); 3] = [
     ("highest", |t| t.red),
     ("high", |t| t.amber),
     ("medium", |t| t.text),
 ];
 
-/// An owner line by its tone: it waits for you, it is at work, it needs a fix. Any other tone is calm.
 const OWNER: [(&str, Ink); 3] = [
     ("you", |t| t.amber),
     ("run", |t| t.blue),
     ("fix", |t| t.red),
 ];
 
-/// The colour a table gives `kind`, none when the kind is not in it.
 fn ink(table: &[(&str, Ink)], kind: &str, t: &Palette) -> Option<Color32> {
     table
         .iter()
@@ -43,41 +36,30 @@ fn ink(table: &[(&str, Ink)], kind: &str, t: &Palette) -> Option<Color32> {
         .map(|(_, ink)| ink(t))
 }
 
-/// The ink of a status of this kind (`TicketRow::tone`): the one table the row and Expand share. A calm kind is muted.
 pub fn status_ink(kind: &str, t: &Palette) -> Color32 {
     ink(&STATUS, kind, t).unwrap_or(t.muted)
 }
 
-/// How a row stands in the list.
 #[derive(Clone, Copy, Default)]
 pub struct RowLook {
-    /// A subtask: one caret in from its story.
     pub indent: bool,
-    /// A story that shows its subtasks.
     pub open: bool,
     pub picked: bool,
-    /// The list is the one before a read that failed: its words go quiet.
     pub stale: bool,
 }
 
-/// A row, ready to paint, with the buttons `prw` gave it.
 pub struct RowView<'a> {
     pub row: &'a TicketRow,
     pub look: RowLook,
     pub actions: &'a [RowAction<'a>],
 }
 
-/// What painting a row gave.
 pub struct Painted {
-    /// The row's click, which is not a click on the key's link or on a button.
     pub response: Response,
-    /// The button pressed, by its place in `actions`.
     pub pressed: Option<usize>,
 }
 
 impl RowView<'_> {
-    /// Paints the row. Its buttons stand at the right of the first line, unless it is open with a card under it: the
-    /// card shows them at its foot.
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -119,7 +101,6 @@ impl RowView<'_> {
         Painted { response, pressed }
     }
 
-    /// The key as a link to its page, the title, and at the right the status, the points and the priority.
     fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Option<usize> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
@@ -176,9 +157,6 @@ impl RowView<'_> {
         pressed
     }
 
-    /// The row's buttons in a strip that ends at `right` and grows to the left, the first of them leftmost, each in a
-    /// child of its own so a click on one is not a click on the row. They stand only while the row has no open card.
-    /// Gives the button pressed and where the title must end: before the strip, with a gap.
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {
         if self.actions.is_empty() || (self.look.open && self.row.has_card()) {
             return (None, right);
@@ -201,7 +179,6 @@ impl RowView<'_> {
         (pressed, child.min_rect().left() - theme::WIDE_GAP)
     }
 
-    /// A Done title is quiet, someone else's is grey, and so is every title of a list that is out of date.
     fn title_look(&self, t: &Palette) -> (FontId, Color32) {
         let row = self.row;
         if row.theirs {
@@ -213,8 +190,6 @@ impl RowView<'_> {
         }
     }
 
-    /// The lines under the first, in the order they stand: the owner line, the step, the comment, what it waits for. A
-    /// started ticket that is open leaves the step out: the bar under it says it.
     fn under(&self, t: &Palette) -> Vec<Under<'_>> {
         let row = self.row;
         let mut lines = Vec::new();
@@ -242,16 +217,13 @@ impl RowView<'_> {
     }
 }
 
-/// One line under a row's first: its words, and the dot before them when it has one.
 struct Under<'a> {
     dot: Option<Color32>,
     words: LayoutJob,
-    /// The page the whole line opens, when it is a link.
     link: Option<&'a str>,
 }
 
 impl<'a> Under<'a> {
-    /// A dot in the tone, the label in the tone's colour, then the words: calm ones are muted.
     fn owner(now: &OwnerLine, t: &Palette) -> Under<'a> {
         let tone = ink(&OWNER, &now.tone, t);
         let mut words = LayoutJob::default();
@@ -272,7 +244,6 @@ impl<'a> Under<'a> {
         }
     }
 
-    /// The step's words in grey, then when it was last reminded in amber.
     fn step(stage: &Note, t: &Palette) -> Under<'a> {
         let mut words = LayoutJob::default();
         let plain = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
@@ -288,7 +259,6 @@ impl<'a> Under<'a> {
         }
     }
 
-    /// A new comment by someone else: an amber dot and amber words.
     fn comment(note: &Note, t: &Palette) -> Under<'a> {
         let mut words = LayoutJob::default();
         words.append(
@@ -317,16 +287,12 @@ impl<'a> Under<'a> {
         }
     }
 
-    /// A Jira call that failed, or what a story's move waits for: muted words, a link when `prw` gave a page (main's red
-    /// run). Its dot is none: the owner line carries the tone.
     fn jira(line: &'a JiraLine, t: &Palette) -> Under<'a> {
         let mut under = Under::later(&line.text, t);
         under.link = Some(line.href.as_str()).filter(|href| !href.is_empty());
         under
     }
 
-    /// Paints the line at height `cy` of `rect`, its words cut with … at the row's right edge. `key` is the row's, so a
-    /// link has an id of its own.
     fn paint(self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, key: &str) {
         if let Some(colour) = self.dot {
             widgets::dot(ui, Pos2::new(left + theme::TIGHT_GAP * 2.0, cy), colour);
@@ -346,7 +312,7 @@ impl<'a> Under<'a> {
             return;
         }
         let galley = Self::one_line(ui, self.words, room);
-        let unset = theme::tokens(ui.ctx()).text; // every section of the words has its own colour
+        let unset = theme::tokens(ui.ctx()).text;
         ui.painter()
             .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, unset);
     }

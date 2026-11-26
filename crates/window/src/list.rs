@@ -1,5 +1,3 @@
-// The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
-// optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
 use crate::folds::Folds;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
@@ -18,16 +16,13 @@ use prw_ui::spin::Spin;
 use prw_ui::theme::{self, board::Tone as BoardTone, Palette};
 use prw_ui::widgets::{self, FoldNote};
 
-/// An action requested by a button in the My PRs pane, handled by `App`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListAction {
     Refresh,
     CheckNow,
-    /// A press on the Merged list under the cards.
     Merged(MergedGo),
 }
 
-/// The My PRs list pane, over the window's state.
 pub struct List<'a> {
     pub state: &'a mut State,
 }
@@ -98,8 +93,6 @@ impl List<'_> {
         action
     }
 
-    /// Rebase all behind (N): two or more of your PRs are behind main and no rebase runs on them. It asks first, in the
-    /// window's question, what it would push.
     fn rebase_all(&mut self, ui: &mut Ui) {
         let State {
             my_prs,
@@ -160,7 +153,6 @@ impl List<'_> {
         }
     }
 
-    /// The band's cards, or the words that say why there are none.
     fn cards(
         ui: &mut Ui,
         my_prs: &Option<MyPrs>,
@@ -185,7 +177,6 @@ impl List<'_> {
         }
     }
 
-    /// One head line: "My PRs N", the counts, " · private reviews", and the Refresh My PRs icon button at the right.
     fn header(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         PaneHead {
@@ -238,7 +229,6 @@ impl List<'_> {
         job
     }
 
-    /// The offline or failed-read cover over the list only: red callout + optional Retry button or spinner.
     pub(crate) fn cover_bar(ui: &mut Ui, line: &str, sub: &str, retry: bool, spin: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut retried = false;
@@ -288,8 +278,6 @@ impl List<'_> {
             });
     }
 
-    /// The band's cards: under the title lines `prw` groups them by, or one plain list when it names no group (Jira
-    /// signed out, or an older `prw serve`). A press on a title line is kept in `folds`.
     fn band(ui: &mut Ui, band: &Band, selected: &mut Option<String>, folds: &mut Folds) {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
@@ -320,7 +308,6 @@ impl List<'_> {
             .fold(0.0, f32::max)
     }
 
-    /// One group: a plain card, or a title line that folds its cards (a story's own, then each subtask's line and cards).
     fn group(
         ui: &mut Ui,
         band: &Band,
@@ -362,7 +349,6 @@ impl List<'_> {
         }
     }
 
-    /// A story's subtask line, "API-8 ↗ · Settle its bets", over its cards.
     fn sub_line(ui: &mut Ui, sub: &Sub) {
         let t = theme::tokens(ui.ctx());
         let (rect, _) =
@@ -420,7 +406,6 @@ impl List<'_> {
         let mark_x = rect.left() + theme::PAD + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
-        // Right side first: optional "needs your call · N" in amber, then the state word (with optional spinner).
         let mut right = rect.right() - theme::PAD;
         let left = mark_x + theme::CARET;
         if let Some(calls) = card.calls_words() {
@@ -472,7 +457,6 @@ impl List<'_> {
         }
     }
 
-    /// The "#N ↗" link in its column, the title, then "repo · N lines · draft · age". Truncates meta first, then title.
     fn title_and_meta(
         ui: &mut Ui,
         card: &Card,
@@ -532,7 +516,6 @@ impl List<'_> {
         (title_cut, link_hovered)
     }
 
-    /// "api · 142 lines · draft · 1 h": the repo semibold, the rest muted.
     fn meta_job(t: &Palette, card: &Card, width: f32) -> LayoutJob {
         let mut job = LayoutJob::default();
         if !card.repo.is_empty() {

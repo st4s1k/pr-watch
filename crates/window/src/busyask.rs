@@ -1,9 +1,3 @@
-// The question when a press sends a PR to the front of a queue whose workers are all busy (DECISIONS "A PR you send to the
-// front of a full queue asks how"): "All 2 PR-review workers are busy · Start web #78 now?". `prw` words it (`BusyQuestion`:
-// the title, the line under it and each answer it offers). Pause <the review that started last> and start it, Add another
-// worker and start it, or Wait at the front: one box each, a bold title over its words, and a click answers. "Do this every
-// time" keeps the answer in Settings. Escape, a click outside and Cancel send nothing, so the PR stays at the front, as Wait.
-// The first box takes the focus. The answer gives the press to send.
 use crate::myprs::null_default;
 use crate::prw::CardAction;
 use eframe::egui::{
@@ -14,7 +8,6 @@ use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 use serde::Deserialize;
 
-/// One answer `prw` offers: its bold title and the words under it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct BusyWay {
@@ -24,9 +17,6 @@ pub struct BusyWay {
     pub text: String,
 }
 
-/// The question as `prw` gives it, in the answer of Review now: the PR `key` (`repo#number`), the queue it waits in, the
-/// title and the line under it, and the answers it offers (none for one that cannot be taken: nothing to pause, no worker to
-/// add). `kept` is the answer the person kept with "Do this every time": the window sends it and asks nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct BusyQuestion {
@@ -45,7 +35,6 @@ pub struct BusyQuestion {
 }
 
 impl BusyQuestion {
-    /// The answers offered, in the order the question lists them: each with the word `prw` takes it by.
     pub fn ways(&self) -> Vec<(&'static str, &BusyWay)> {
         [
             ("pause", &self.pause),
@@ -57,7 +46,6 @@ impl BusyQuestion {
         .collect()
     }
 
-    /// The press that answers `how`, and keeps it for next time when `always`. None when the key names no PR.
     pub fn answer(&self, how: &str, always: bool) -> Option<CardAction> {
         let (repo, number) = self.key.split_once('#')?;
         Some(CardAction::Busy {
@@ -70,7 +58,6 @@ impl BusyQuestion {
     }
 }
 
-/// What the person answered this frame.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Answer {
     Waiting,
@@ -78,13 +65,10 @@ enum Answer {
     Cancel,
 }
 
-/// The question over the window while it is open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BusyAsk {
     question: BusyQuestion,
-    /// "Do this every time" is ticked.
     always: bool,
-    /// Not drawn yet: the first box takes the focus in its first frame only, so Tab can move off it.
     fresh: bool,
 }
 
@@ -97,8 +81,6 @@ impl BusyAsk {
         }
     }
 
-    /// Draws the question while one is open. An answer closes it and gives back the press to send; Cancel, Escape and a click
-    /// outside close it and send nothing.
     pub fn show(ctx: &Context, asking: &mut Option<BusyAsk>) -> Option<CardAction> {
         let ask = asking.as_mut()?;
         let modal = Modal::new(Id::unique("prw-busy-ask")).show(ctx, |ui| ask.body(ui));
@@ -119,7 +101,6 @@ impl BusyAsk {
         }
     }
 
-    /// The question's body: its heading, one box for each answer, the keep switch and Cancel.
     fn body(&mut self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
@@ -149,8 +130,6 @@ impl BusyAsk {
         answer
     }
 
-    /// One answer as a box across the dialog: its title in bold over its words, lit under the pointer and ringed while it has
-    /// the focus. It is a button, named by its title.
     fn way(ui: &mut Ui, way: &BusyWay) -> egui::Response {
         let t = theme::tokens(ui.ctx());
         let inner = ui.available_width() - theme::PAD * 2.0;

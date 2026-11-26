@@ -1,8 +1,3 @@
-// Expand: the whole ticket in a dialog over the window, read only, as the page's side column shows it: the key as a link to
-// Jira and the title, the facts (status, priority, assignee, type, sprint, points, parent), the decisions of the story, the
-// description and the comments, newest last. The dialog is about 80 % of the window's width and height, the window dimmed
-// behind it; Close, Escape and a press on the dim close it. The facts come with the ticket's row; the comments are read from
-// Jira through `prw` when it opens. A ticket that leaves the list closes it.
 use crate::decisionbox::DecisionBox;
 use crate::expand::{Adf, Block, BlockKind, Comment, Comments, ExpandView, Run};
 use crate::ticketasks::TicketAsks;
@@ -16,15 +11,11 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 
-/// How far a reply, a list's inner list or a quote stands in, in points.
 const INDENT: f32 = 18.0;
 
-/// The ticket open in Expand.
 pub struct ExpandDialog;
 
 impl ExpandDialog {
-    /// Draws the dialog while a ticket is open, over its row in the list `tickets` holds now (none once it left the list: the
-    /// dialog closes). Close, Escape and a press outside close it.
     pub fn show(
         ctx: &Context,
         slot: &mut Option<ExpandView>,
@@ -35,7 +26,7 @@ impl ExpandDialog {
             return;
         };
         let Some(tickets) = tickets else {
-            return; // no answer yet: the dialog waits for the list that holds the ticket
+            return;
         };
         let Some(row) = tickets.row(&view.key) else {
             *slot = None;
@@ -68,7 +59,6 @@ impl ExpandDialog {
             .inner
     }
 
-    /// The head, then the ticket in a scroll of its own. True when Close was pressed.
     fn content(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow, asks: &mut TicketAsks) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut closed = false;
@@ -116,7 +106,6 @@ impl ExpandDialog {
         closed
     }
 
-    /// A small heading over a part of the ticket.
     fn heading(ui: &mut Ui, t: &Palette, words: &str) {
         ui.add_space(theme::WIDE_GAP);
         ui.label(
@@ -127,7 +116,6 @@ impl ExpandDialog {
         ui.add_space(theme::TIGHT_GAP);
     }
 
-    /// The facts, a name and its value a line each: the ones the ticket has.
     fn facts(ui: &mut Ui, t: &Palette, row: &TicketRow) {
         let side = row.side.clone().unwrap_or_default();
         egui::Grid::new("expand-facts")
@@ -145,7 +133,6 @@ impl ExpandDialog {
             });
     }
 
-    /// One fact; nothing for an empty value.
     fn fact(ui: &mut Ui, t: &Palette, name: &str, value: &str, ink: egui::Color32) {
         if value.is_empty() {
             return;
@@ -155,7 +142,6 @@ impl ExpandDialog {
         ui.end_row();
     }
 
-    /// The story a subtask is under: its key as a link, and its title.
     fn parent(ui: &mut Ui, t: &Palette, side: &Side) {
         let Some(parent) = &side.parent else {
             return;
@@ -168,7 +154,6 @@ impl ExpandDialog {
         ui.end_row();
     }
 
-    /// The story's decisions, newest first: the day, what it says and the link to where it was decided.
     fn decisions(ui: &mut Ui, t: &Palette, list: &[Decision]) {
         if list.is_empty() {
             return;
@@ -185,7 +170,6 @@ impl ExpandDialog {
         }
     }
 
-    /// "Comments · N", then each thread oldest first, a reply under its first comment.
     fn comments(ui: &mut Ui, t: &Palette, view: &ExpandView) {
         let count = match &view.comments {
             Some(Ok(all)) if all.failure().is_none() => {
@@ -225,7 +209,6 @@ impl ExpandDialog {
         }
     }
 
-    /// One comment: who wrote it, when (a link to it in Jira), and its body.
     fn comment(ui: &mut Ui, t: &Palette, one: &Comment) {
         ui.add_space(theme::ROW_GAP);
         ui.horizontal(|ui| {
@@ -243,7 +226,6 @@ impl ExpandDialog {
         Self::blocks(ui, t, &Adf::blocks(&one.body));
     }
 
-    /// Jira's blocks as the page draws them: paragraphs, headings, list items with their markers, code and quotes.
     fn blocks(ui: &mut Ui, t: &Palette, blocks: &[Block]) {
         for block in blocks {
             match block.kind {
@@ -290,7 +272,6 @@ impl ExpandDialog {
         }
     }
 
-    /// A stretch of words in its style: bold, italic or code; a link opens in the browser.
     fn run(ui: &mut Ui, t: &Palette, run: &Run, heading: bool) {
         if run.text == "\n" {
             ui.end_row();

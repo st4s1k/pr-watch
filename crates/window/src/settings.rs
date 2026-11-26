@@ -1,7 +1,3 @@
-// Settings in the egui window: a left index of sections (GitHub, Jira, Credentials and Keys) and the section's fields on
-// the right. Every field shows its default as a grey hint, and saves on Enter or when focus leaves it with a changed value.
-// `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
-// any refusal rules.
 use crate::accounts::{Access, Accounts};
 use crate::appearance::{Appearance, AppearanceSection, AppearanceState};
 use crate::fields::FieldsState;
@@ -24,7 +20,6 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// How often the pane reads `/api/settings` while a GitHub device sign-in runs, in seconds.
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -49,7 +44,6 @@ pub enum Section {
 }
 
 impl Section {
-    /// In the order of the page's Settings, GitHub, Jira, Credentials and Keys among them
     pub const ALL: [Section; 16] = [
         Section::General,
         Section::Github,
@@ -90,7 +84,6 @@ impl Section {
         }
     }
 
-    /// The key of the section in `GET /api/settings/fields`, for a section that draws its settings from there
     pub fn table_key(self) -> Option<&'static str> {
         match self {
             Section::General => Some("general"),
@@ -112,7 +105,6 @@ impl Section {
         }
     }
 
-    /// Whether the section draws what `GET /api/settings` gives; Keys has its own read, the rest read their fields
     fn needs_accounts(self) -> bool {
         matches!(self, Section::Github | Section::Jira | Section::Credentials)
     }
@@ -175,17 +167,11 @@ pub enum SettingsAsk {
         email: String,
         token: String,
     },
-    /// Keeps the whole set of changed keys: action name to key text, `""` for no key
     KeepKeys(BTreeMap<String, String>),
-    /// Keeps the look: the mode and the theme of each side
     KeepLook(Appearance),
-    /// A tool of a section asks (Repos & rules, Claude Code, the Jira statuses, the phone, Undo last save).
     Tool(ToolAsk),
-    /// The section is on screen: its tools read what they show, once.
     Show(Section),
-    /// Check for updates, under the Updates section.
     CheckUpdates,
-    /// The Search settings text changed: the fields read again with it.
     Find(String),
 }
 
@@ -203,9 +189,7 @@ pub struct SettingsState {
     pub update_check: UpdateCheck,
     pub fields: FieldsState,
     pub tools: Tools,
-    /// The Search settings text.
     pub find: String,
-    /// The sections whose tools were asked to read.
     ensured: BTreeSet<Section>,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
@@ -297,7 +281,6 @@ impl SettingsState {
         self.reading = Some(prw.accounts());
     }
 
-    /// Polls in-flight requests; returns true when fresh `Accounts` landed.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
         let mut reread = false;
         let mut saving = Vec::with_capacity(self.saving.len());
@@ -550,8 +533,6 @@ impl SettingsState {
         }
     }
 
-    /// The text box of `key`, `width` wide, named by `label`: what is typed (else `saved`) with `hint` while it is empty.
-    /// It is saved when Enter or a click elsewhere leaves it with a changed value; the ask comes back.
     pub(crate) fn edit(
         &mut self,
         ui: &mut Ui,
@@ -585,7 +566,6 @@ impl SettingsState {
         ask
     }
 
-    /// Under a field: "Saving…" while its save runs, or in red the rule its last save broke.
     pub(crate) fn status(&self, ui: &mut Ui, key: &str) {
         let t = theme::tokens(ui.ctx());
         if self.saving.iter().any(|(k, _)| k == key) {
@@ -637,8 +617,6 @@ impl Settings<'_> {
         asks
     }
 
-    /// How many settings of the section Search keeps, while a search is on and the section is one `prw` lists (GitHub, Jira,
-    /// Credentials and Keys have a screen of their own and no count).
     fn hits(&self, section: Section) -> Option<usize> {
         let key = section
             .table_key()
@@ -647,10 +625,8 @@ impl Settings<'_> {
         Some(fields.section(key).len())
     }
 
-    /// The sections, and under them Uninstall PR Watch, which asks first.
     fn index(&mut self, ui: &mut Ui) -> Option<SettingsAsk> {
         let mut ask = None;
-        // the sections scroll above Uninstall, which stays in view
         let foot = theme::ROW + theme::KIT_SECTION_GAP;
         ScrollArea::vertical()
             .id_salt("settings_index_scroll")
@@ -785,7 +761,6 @@ impl Settings<'_> {
             });
     }
 
-    /// Search settings: the settings of every section that have the words, in a field over the page. The index counts them.
     fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let mut find = self.state.find.clone();
         let res = ui.add(

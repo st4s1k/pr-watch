@@ -152,14 +152,27 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
     );
     assert_eq!(
         cargo_steps(&["dev/board-window/tests/ship.rs"]),
-        ["cargo dev/board-window abc1234def"]
+        ["cargo guard dev/board-window abc1234def"]
     );
+    assert_eq!(
+        cargo_steps(&["dev/board-window/tests/x.rs"]),
+        ["cargo guard dev/board-window abc1234def"]
+    );
+    assert_eq!(
+        cargo_steps(&["dev/mockups/egui-app/src/z.rs"]),
+        ["cargo guard abc1234def"]
+    );
+    assert!(cargo_steps(&["dev/scripts/x.sh"]).is_empty());
 }
 
 #[test]
 fn the_ticket_boards_crate_runs_only_its_own_fmt_and_clippy() {
     assert_eq!(
         cargo_steps(&["dev/ticketboard/crates/ticketboard/src/y.rs"]),
+        ["cargo guard dev/ticketboard/crates/ticketboard abc1234def"]
+    );
+    assert_eq!(
+        cargo_steps(&["dev/ticketboard/crates/ticketboard/Cargo.toml"]),
         ["cargo dev/ticketboard/crates/ticketboard abc1234def"]
     );
 }

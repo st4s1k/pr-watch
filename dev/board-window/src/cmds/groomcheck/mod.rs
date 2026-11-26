@@ -1,19 +1,3 @@
-// `prw-dev run groom-check`: the queue groom's code, no model and no usage (the maintainer, 2026-11-06 10:27: "I need a
-// scheduled or conditional grooming sweep of all queue items, in all quques, for consistency and relevance, it should be
-// in rust in the devboard app"). It reads every lane, parked and later, and flags what it finds. The flags are the model
-// sweep's short list, never questions (the maintainer, 2026-11-08: the groom asks nothing). It drops nothing.
-//   groom-check                  the checks now; the flags printed
-//   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
-//                                the queue changed; the line "sweep due: daily|weekly|refill" when the model should sweep
-//   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
-//                                runner whose lane holds an item starts; the head of a lane that cannot build is marked VIP
-//   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
-//                                file, no fold rule that wants the model), else "not clean: <why>"; reads only
-//   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
-//                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
-//                                too): the due one, else the weekly one, due or not
-//   groom-check start            the devboard's Run: `prw-dev run groom sweep` with PRW_GROOM_NOW=1 in the tmux session
-//                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
 mod stuck;
 pub mod sweep;
@@ -39,7 +23,6 @@ use std::path::Path;
 
 const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
 
-/// The tmux session of a model sweep: the watchdog starts it (watchdog/daily.rs), the devboard's Run too
 pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
 
@@ -84,7 +67,6 @@ fn seen_of(o: &Map<String, Value>) -> Seen {
     }
 }
 
-/// The queue's files by name, size and time, as one word: it changes when an item is added, moved, changed or cut
 fn fingerprint(tools: &Path) -> String {
     let mut parts = vec![];
     for (folder, _) in crate::reader::items::lanes() {
@@ -115,7 +97,6 @@ fn fingerprint(tools: &Path) -> String {
     sweep::hash(&parts.join("\n"))
 }
 
-/// The checks run, the record kept. The flags, and the report's lines
 fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Error> {
     let flags = checks::all(w, tools, now);
     let before = set_of(&object(&state_file(tools)), "flagged");
@@ -149,7 +130,6 @@ fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Error
     Ok((flags, lines.join("\n")))
 }
 
-/// The DECISIONS titles the last sweep did not see, and the flags new since it
 fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, HashSet<String>) {
     let gained = w
         .decisions
@@ -164,9 +144,6 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
     (gained, fresh)
 }
 
-/// The watchdog's call. `tend` looks at every call (a runner that went down, a lane that has a freed item, no reading of the
-/// whole queue), the checks at most hourly and when the queue changed. A tend that failed is not tried again within the hour
-/// while the queue is the same, so a stuck move is not said at every look.
 pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
     let state = object(&state_file(tools));
     let failed = state
@@ -238,7 +215,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
             .into_iter()
             .filter(|e| !read.contains(e.item.id.as_str()))
             .collect();
-        list.extend(more); // every later and parked item, each once
+        list.extend(more);
     }
     let titles: Vec<String> = w.decisions.iter().map(|t| sweep::hash(t)).collect();
     let keys: Vec<String> = flags.iter().map(key).collect();
@@ -250,7 +227,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
                 .copied()
                 .filter(|&at| now - at < jobclock::DAY)
                 .collect();
-            refills.push(now); // a refill leaves the daily time, the decisions and the flags alone
+            refills.push(now);
             s.insert("refills".into(), json!(refills));
         } else {
             s.insert("daily".into(), json!(now));
@@ -263,7 +240,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
         s.insert("refill_key".into(), json!(short.unwrap_or_default()));
     })?;
     if list.is_empty() {
-        return Ok(String::new()); // a day with nothing to read: marked, no session
+        return Ok(String::new());
     }
     let new: Vec<&String> = if kind == Sweep::Daily { gained } else { vec![] };
     let prompt = sweep::prompt(
@@ -282,7 +259,6 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
     Ok(json!({"kind": kind.word(), "count": list.len(), "prompt": prompt}).to_string())
 }
 
-/// Why the model should look at these just-added items, or none
 fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
     let mut why = vec![];
     for t in titles {
@@ -350,8 +326,6 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
     }
 }
 
-/// Starts the sweep session unless one lives: `has` says whether a tmux session of that name runs, `spawn` starts one
-/// detached with its command. The sweep is asked for now (PRW_GROOM_NOW), as the Run button means it
 pub fn start_with(
     tools: &Path,
     has: impl Fn(&str) -> bool,
@@ -384,7 +358,6 @@ fn start(tools: &Path) -> Result<String, Error> {
 
 pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     let now = jiff::Timestamp::now().as_second();
-    // the sweep the Run button started asks for itself: the groom's sweep call is `groom-check sweep`, no more
     if args == ["sweep"] && std::env::var_os("PRW_GROOM_NOW").is_some_and(|v| v == "1") {
         return run_at(tools, &["sweep".into(), "--now".into()], now);
     }

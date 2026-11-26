@@ -1,13 +1,3 @@
-// The groom session (the maintainer, 2026-10-07: "you can even groom the queue"; then, 2026-10-19, once a day was too slow: groom each
-// time an item is added). After a pass applies items, one short session looks at the lists: it drops what it proves shipped or
-// duplicated and decides the rest itself (prw-dev run groom drop, move and words; state/groom.json). Two scopes: the queues (PR
-// Watch's Queue, Bugs and Refactor lane; their runners share one) and the tools' queue (the tools runner's own). A groom's drops start
-// no groom: only an add does. What was added waits in a wants file until a session takes it; a lock keeps one session per scope, and
-// the one that holds it runs what was added meanwhile. The twin of what runner/ts/groom.ts and groomworld.mjs were: `groom_on`,
-// `sweep_on` and the prompts take the world as a `GroomWorld`; the real one is below: the scope's wants file (state/.groom-wanted, the
-// tools': .groom-wanted-tools) and lock (state/.groom.lock, .groom-tools.lock; its pid, the same text node wrote, so a runner on the
-// old code and one on the new keep out of each other), state/.groomed (when the last groom began), the record (groom.rs) and a Claude
-// session in the clone. One groom runs at a time on the queue: a sweep waits for the lock, and what was added meanwhile is groomed after it.
 use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
@@ -24,59 +14,41 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const WAIT: u64 = 30; // seconds a sweep waits between looks at a lock another groom holds
-const NO_PID: u64 = 10; // seconds a lock may stand with no pid in it: its holder is still writing
-const GUARD: u64 = 60; // seconds a takeover guard may stand: an older one was left by a runner that died inside
+const WAIT: u64 = 30;
+const NO_PID: u64 = 10;
+const GUARD: u64 = 60;
 
-/// What a groom needs of the world. The scope: queues, tools or all (the model sweep's, every lane)
 pub trait GroomWorld {
-    /// The tools root
     fn tools(&self) -> String;
-    /// The pr-watch clone
     fn repo(&self) -> String;
     fn scope(&self) -> String;
-    /// "<list>\t<title>" lines added to the scope's wants file
     fn want(&mut self, lines: &[String]);
-    /// The lines waiting there
     fn wanted(&mut self) -> Vec<String>;
-    /// All the wanted lines, taken out in one step: an add made meanwhile is not lost, it waits for the next take
     fn take(&mut self) -> Vec<String>;
-    /// The scope's groom lock taken; one held by a dead pid is taken over
     fn lock(&mut self) -> bool;
-    /// One look later: a lock another groom holds
     fn wait(&mut self);
     fn unlock(&mut self);
-    /// state/.groomed: the last groom began now
     fn groomed(&mut self);
-    /// groom begin <scope>: that scope's record afresh
     fn begin(&mut self);
-    /// groom summary <scope>: what the session did, in one line
     fn summary(&mut self) -> String;
-    /// A line told to the dev chat (pr-watch-dev): why it was not reached, none when it was
     fn tell(&mut self, line: &str) -> Option<String>;
-    /// groom-check add: the code finds nothing about these items, no session
     fn clean(&mut self, titles: &[String]) -> bool;
-    /// groom-check sweep: the task of a sweep that is due (marked as begun by asking), else none
     fn sweep_task(&mut self) -> Option<String>;
-    /// One Claude session in the clone
     fn session(&mut self, task: &str, label: &str) -> End;
-    /// A queue.log line
     fn say(&mut self, line: &str);
 }
 
-/// A list's name in a sentence
 fn named(list: &str) -> &str {
     match list {
         "Queue" => "the Queue",
         "Refactor" => "the Refactor lane",
         "tools" => "the tools' queue",
-        other => other, // Bugs
+        other => other,
     }
 }
 
-/// What started the groom, from the "<list>\t<title>" lines: "1 added to the Queue, 2 to Bugs"
 pub fn started_by(lines: &[String]) -> String {
-    let mut counts: Vec<(&str, usize)> = vec![]; // in the order first seen
+    let mut counts: Vec<(&str, usize)> = vec![];
     for line in lines {
         let list = line.split('\t').next().unwrap_or("");
         match counts.iter_mut().find(|(seen, _)| *seen == list) {
@@ -99,27 +71,19 @@ pub fn started_by(lines: &[String]) -> String {
         .join(", ")
 }
 
-/// The groom asks nothing (the maintainer, 2026-11-08 19:00: "groom should not ask questions, ever, it shoudl be an independent
-/// operator, it grooms, it's responsibility is grooming, not doubting itself"): each case has an action it takes alone
 pub const DECIDE: &str = "You decide every case yourself and ask nobody; report what you did, never a question. \
 When two decisions disagree, the newer decision wins; a Needs loop is broken by the DECISIONS order, the item the older \
 decision rules keeps its place. What no decision settles stays as it is. ";
 
-/// When items fold: the groom's, the sweep's and queue-add's question say it the same (DECISIONS, the groom's entry, Then of 2026-11-14,
-/// 12:06 and 12:08: by feature, shipped in parts, in every lane; it widens the same-code rule of 2026-11-08)
 pub const FOLD_BY_FEATURE: &str = "Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, \
 become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs. \
 A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list.";
 
-/// How a fold writes its parts: the text an item built in parts has (reader/parts.rs reads it)
 pub const FOLD_PARTS: &str = "The merged item's text says \"Built in <N> parts: 1 <what part 1 does>; 2 <what part 2 does>\" \
 and holds each part's own text, part 1 first.";
 
 const END: &str = "Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>.";
 
-/// The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what we did now
-/// with the queue becomes part of the grooming session"): the folds and the kind. How a fold is done the same in both
-/// scopes: queue-add for the merged item, groom drop for each part (their queues are the folders dev/queue/<lane>/)
 pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let tools = scope == "tools";
     let lane = if tools {
@@ -153,7 +117,6 @@ An item is about 10 lines: what you'll see first, then the smallest build; an XL
     )
 }
 
-/// What the groom may change itself, and the one exception (a real cut opens a delete topic): shared by an add's groom and the sweep
 pub fn freedom(t: &str, list: &str) -> String {
     let g = format!("{t}/{PROGRAM} run groom");
     format!(
@@ -176,7 +139,6 @@ pub fn freedom(t: &str, list: &str) -> String {
     )
 }
 
-/// The groom session's task: `added` the new titles, read first
 pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> String {
     let home = DevHome::of(t);
     let home = home.display();
@@ -224,7 +186,6 @@ and proven: {t}/{PROGRAM} run groom move <queue|bugs|refactor> \"<title start>\"
     )
 }
 
-/// Whether a summary line says the session did something: any of its counts is above 0
 pub fn acted(line: &str) -> bool {
     line.split(" · ").any(|part| {
         let digits = part.bytes().take_while(u8::is_ascii_digit).count();
@@ -232,8 +193,6 @@ pub fn acted(line: &str) -> bool {
     })
 }
 
-/// What a groom session did, said in queue.log as "groom: <summary>" and told to the dev chat once when it did something (a count
-/// above 0); one that did nothing tells nobody. A chat that is not reached is one queue.log line
 pub fn report(w: &mut dyn GroomWorld) {
     let done = w.summary();
     w.say(&format!("groom: {done}"));
@@ -245,19 +204,16 @@ pub fn report(w: &mut dyn GroomWorld) {
     }
 }
 
-/// One take of the wants under the lock: whether the loop goes on. A session cut by the usage limit, the network or the login wants
-/// its lines again and ends the loop (the next pass tries it: going on here would spin)
 fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
     let lines = w.take();
     if lines.is_empty() {
-        return false; // the holder before us took them
+        return false;
     }
     let titles: Vec<String> = lines
         .iter()
         .map(|l| l.split('\t').nth(1).unwrap_or(l).to_string())
         .collect();
     if w.clean(&titles) {
-        // the code check finds nothing (the maintainer, 2026-11-06 10:37: "yes to both groom questions"): the model is skipped
         w.say(&format!(
             "groom: {}: the code check found nothing, no session",
             started_by(&lines)
@@ -278,9 +234,6 @@ fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
     true
 }
 
-/// After an add: `added` the titles just added to `list` (none: only what is wanted already). Runs a groom session for what is wanted
-/// while the scope's lock is ours, again for an add made meanwhile. How many sessions ran. A lock held by another runner: none, the
-/// wants kept; that holder's loop, or either runner's next pass, runs them
 pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
     if !added.is_empty() {
         w.want(
@@ -301,9 +254,6 @@ pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
     ran
 }
 
-/// The model sweep (the maintainer, 2026-11-06 10:37): when the code check says one is due (a short list once a day, every live item
-/// once a week; groomcheck/), one session reads the list it built. The scope's lock keeps it from an add's groom: a held lock makes it wait, and it asks
-/// for nothing meanwhile, so nothing is marked as begun. A sweep cut by the usage limit waits for the next day's. Whether a session ran
 pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
     if !w.lock() {
         w.say("groom: the sweep waits for the groom that runs");
@@ -322,7 +272,6 @@ pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
     task.is_some()
 }
 
-/// A sweep, then the grooms of what was added while it ran (they wait in the wants files). How many sessions ran
 pub fn sweep_then(w: &mut dyn GroomWorld, after: &mut [&mut dyn GroomWorld]) -> usize {
     let mut ran = usize::from(sweep_on(w));
     for a in after.iter_mut() {
@@ -331,7 +280,6 @@ pub fn sweep_then(w: &mut dyn GroomWorld, after: &mut [&mut dyn GroomWorld]) -> 
     ran
 }
 
-/// The real world of one scope's groom in a tools folder
 pub struct Real {
     session: SessionWorld,
     scope: String,
@@ -339,7 +287,6 @@ pub struct Real {
     locks: Vec<PathBuf>,
 }
 
-/// The groom's real world for `scope` (queues, tools or all). The sweep (all) takes both locks, so no add's groom runs beside it
 pub fn real(tools: &Path, scope: &str) -> Real {
     let state = DevHome::of(tools).join("state");
     let locks = [
@@ -362,7 +309,6 @@ pub fn real(tools: &Path, scope: &str) -> Real {
     }
 }
 
-/// A file made with this pid in it; false when it is there
 fn make(path: &Path) -> bool {
     let made = fs::OpenOptions::new()
         .write(true)
@@ -373,11 +319,9 @@ fn make(path: &Path) -> bool {
 }
 
 fn rid(path: &Path) {
-    let _ = fs::remove_file(path); // gone already
+    let _ = fs::remove_file(path);
 }
 
-/// The lock's holder runs: its pid is alive and that process did not begin after the lock was written (a younger one got the pid from a
-/// reboot; a process `ps` cannot tell about still holds); however long it holds. No pid yet: a holder a moment old
 fn held(lock: &Path) -> bool {
     let Some(age) = age_of(lock) else {
         return false;
@@ -393,7 +337,6 @@ fn held(lock: &Path) -> bool {
     runs
 }
 
-/// One lock taken; a dead holder's taken over, by only one runner at a time
 fn take_lock(lock: &Path) -> bool {
     if make(lock) {
         return true;
@@ -406,7 +349,7 @@ fn take_lock(lock: &Path) -> bool {
         return false;
     }
     let got = !held(lock) && {
-        rid(lock); // looked at again inside the guard: the other may have just done it
+        rid(lock);
         make(lock)
     };
     rid(&guard);
@@ -427,7 +370,6 @@ impl Real {
         self.session.ship.q.tools.clone()
     }
 
-    /// One of the record's verbs for this scope (groom.rs): what it printed, "" when it broke
     fn record(&self, verb: &str) -> String {
         Survived::of(|| {
             groom::run_on(
@@ -473,7 +415,6 @@ impl GroomWorld for Real {
         lines_of(&self.wants)
     }
 
-    /// One rename: an add after it starts a new file, none is lost
     fn take(&mut self) -> Vec<String> {
         let mine = PathBuf::from(format!("{}.{}", self.wants.display(), std::process::id()));
         if fs::rename(&self.wants, &mine).is_err() {
@@ -484,7 +425,6 @@ impl GroomWorld for Real {
         taken
     }
 
-    /// Every lock of the scope, or none
     fn lock(&mut self) -> bool {
         for (i, lock) in self.locks.iter().enumerate() {
             if !take_lock(lock) {
@@ -519,7 +459,6 @@ impl GroomWorld for Real {
         self.session.ship.tell_dev(line)
     }
 
-    /// The check not answering "clean" (a refusal, a queue it cannot read, a check that broke): the model runs, as before
     fn clean(&mut self, titles: &[String]) -> bool {
         let asked: Vec<String> = ["add".to_string()]
             .into_iter()
@@ -529,7 +468,6 @@ impl GroomWorld for Real {
             .is_some_and(|said| said.is_ok_and(|said| said.trim() == "clean"))
     }
 
-    /// Nothing due prints nothing
     fn sweep_task(&mut self) -> Option<String> {
         let said =
             Survived::of(|| groomcheck::run(&self.tools_dir(), &["sweep".to_string()]))?.ok()?;

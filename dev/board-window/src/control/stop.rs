@@ -1,13 +1,3 @@
-// The board's Stop, once node's (runner/ts/stop.ts; the maintainer, 2026-10-07: "a [ Stop ] button, which would also be a graceful
-// shutdown of all devboard operations and sessions, different from pause ... Stop/Start would be a bit more agressive, terminal,
-// still graceful"). `stop` and `stop-all now|after` write state/STOPPED; the end runs in tmux pr-watch-stop (`stop-wait`), so the
-// caller never waits. Stop now: no Claude session and no push starts any more; a push or release under way (the ship lock) or a
-// tools merge (its land lock) finishes; then every loop ends and every runner session with it. After the current items: each loop
-// finishes its item and ends by itself, then the same. state/STOPPED: "<time> now|after", a "waits: <what>" line for each wait,
-// "ending" and "ended <time>" at the end. Kept: the queues, the logs, the branches; what a build left uncommitted goes on
-// a new branch stopped/<folder>-<time>. Never touched: the maintainer's own sessions. Every builder of every lane ends too, and
-// its two work folders are kept. The groom and docs sweeps end too. The processes, git and origin come in as `Ends` (stopworld.rs).
-// Start, the end of the stop, is start.rs.
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, Kind};
 use super::runners::{
@@ -28,14 +18,10 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::path::Path;
 
-/// Seconds between two looks while the end waits
 const LOOK: u64 = 5;
-/// Looks of one second the runners' sessions get to be gone
 const GONE: u32 = 10;
-/// The kept commit's message starts so
 const STOPPED_BY_YOU: &str = "Stopped by you";
 
-/// The loops the end waits for and ends, as the board names them
 const LOOPS: [(&str, &str); 8] = [
     (QUEUE, "the runner"),
     (BUGS, "the bug runner"),
@@ -50,7 +36,6 @@ const LOCKS: [(&str, &str); 2] = [
     (".ship.lock", "a push or release"),
     (".tools-land.lock", "a tools merge"),
 ];
-/// The work folders of the builds; the tools runner's `tools` is one too
 const BUILDS: [&str; 8] = [
     "dev",
     "bugs",
@@ -62,14 +47,11 @@ const BUILDS: [&str; 8] = [
     "refactor-fix",
 ];
 
-/// The Stop in one world
 pub(crate) struct StopAll<'a> {
     pub(crate) w: &'a World<'a>,
 }
 
 impl StopAll<'_> {
-    /// Whether state/STOPPED's text asks Stop now: its first line is "<time> now" (after the current items: "<time> after"). The Stop
-    /// reads it (stop_wait), and so does the ship lock, which none takes while stopping now (ship/hold.rs)
     pub(crate) fn stops_now(text: &str) -> bool {
         text.lines()
             .next()
@@ -77,7 +59,6 @@ impl StopAll<'_> {
             .is_some_and(|time| !time.contains(' '))
     }
 
-    /// The builders from 2 up that run, by their tmux session and the words the board says for them
     fn more_builders(&self) -> Vec<(String, String)> {
         let mut found: Vec<_> = LoopSessions { w: self.w }
             .running()
@@ -92,7 +73,6 @@ impl StopAll<'_> {
         found
     }
 
-    /// The work folders of the builders from 2 up: those of each count in sessions.json, and of each one that runs
     fn more_folders(&self) -> Vec<String> {
         let sessions = self.w.read("sessions.json");
         let mut all = vec![];
@@ -121,12 +101,10 @@ impl StopAll<'_> {
         all
     }
 
-    /// A queue.log line of Stop
     fn say(&self, line: &str) {
         self.w.say(&format!("stop: {line}"));
     }
 
-    /// A line at the end of state/<name>
     fn append(&self, name: &str, line: &str) {
         if let Ok(mut file) = std::fs::OpenOptions::new()
             .create(true)
@@ -141,7 +119,6 @@ impl StopAll<'_> {
         at.strftime("%Y-%m-%dT%H:%M:%S").to_string()
     }
 
-    /// stop-all now|after; pressed again before the end, the latest way counts
     pub(crate) fn stop_all(&self, how: &str) -> Told {
         let w = self.w;
         if how != "now" && how != "after" {
@@ -161,7 +138,7 @@ impl StopAll<'_> {
                     Kind::Stopped,
                     id,
                     &json!({"at": w.stamp(), "why": ""}),
-                ); // each runner ends after its item
+                );
             }
             self.say("Stop pressed (after the current items): each loop finishes its item, then everything ends");
         }
@@ -179,7 +156,6 @@ impl StopAll<'_> {
         lines(&[format!("stopping {way} (state/STOPPED)")])
     }
 
-    /// What Stop now lets finish: a push or release (the ship lock), a tools merge (its land lock)
     fn under_way(&self) -> String {
         let w = self.w;
         let on: Vec<&str> = LOCKS
@@ -199,7 +175,6 @@ impl StopAll<'_> {
         }
     }
 
-    /// What After the current items waits for: each loop that has not ended yet
     fn still_on(&self) -> String {
         let mut on: Vec<String> = LOOPS
             .iter()
@@ -214,8 +189,6 @@ impl StopAll<'_> {
         }
     }
 
-    /// stop-wait, the end (tmux pr-watch-stop): a restart under way starts no runner again; each wait is said once, in STOPPED and
-    /// queue.log; after Start it ends nothing
     pub(crate) fn stop_wait(&self) -> Told {
         let w = self.w;
         w.tmux.kill(RESTART);
@@ -244,7 +217,6 @@ impl StopAll<'_> {
         lines(&[])
     }
 
-    /// The runners' Claude sessions still alive: ended, not kept for a resume; then up to 10 s for them to be gone
     fn end_sessions(&self) {
         let w = self.w;
         let mut left = w.ends.sessions();
@@ -260,7 +232,6 @@ impl StopAll<'_> {
         }
     }
 
-    /// What <dir> had uncommitted goes on a branch (queue/branch.rs), said
     fn keep(&self, dir: &Path, name: &str, why: &str) {
         let last = dir
             .file_name()
@@ -278,7 +249,6 @@ impl StopAll<'_> {
         }
     }
 
-    /// tests-job.json says the tests job is off
     fn tests_off(&self, at: &str) {
         let path = self.w.state("tests-job.json");
         let mut job = files::object(&path);
@@ -287,8 +257,6 @@ impl StopAll<'_> {
         let _ = files::put_beside(&path, &files::pretty(&Value::Object(job)));
     }
 
-    /// Every loop ends, then what is left of the runners' sessions; the lock on origin is let go; what a build left uncommitted is
-    /// kept; the tests job and the tools' In flight say nothing runs
     fn end_all(&self) {
         let w = self.w;
         self.append(STOPPED, "ending");
@@ -298,7 +266,6 @@ impl StopAll<'_> {
         for (name, _) in self.more_builders() {
             w.tmux.kill(&name);
         }
-        // the sweeps end too (the maintainer's tray: Stop all ends all the devboard's sessions)
         for name in [SWEEP, DOCS_SWEEP] {
             w.tmux.kill(name);
         }
@@ -317,9 +284,9 @@ impl StopAll<'_> {
         if flight.contains("\"by\": \"runner\"")
             && (flight.contains("\"stage\": \"build\"") || flight.contains("\"stage\": \"check\""))
         {
-            w.remove("tools-flight.json"); // the tools' In flight: nothing builds now
+            w.remove("tools-flight.json");
         }
-        self.append(STOPPED, &format!("ended {}", Self::stamp_of(&w.ends.now()))); // the wait can take minutes: the time now
+        self.append(STOPPED, &format!("ended {}", Self::stamp_of(&w.ends.now())));
         self.say(
             "everything ended (stopped by you); Start (prw-dev run start) starts it all again",
         );

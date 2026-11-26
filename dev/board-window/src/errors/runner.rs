@@ -1,7 +1,3 @@
-// The runners' own red errors as error records, for the errors loop to triage like PR Watch's (the maintainer, 2026-10-26:
-// "Errors, sorted, and I'm told"): a stop of either runner, an item not queued, a Stuck row. Each is a record of the
-// tools lane, whose id holds the error's own key: the same error is one record, however often it is read. Pure: the board's
-// data comes in (`Progress::json`, progress/mod.rs). Twin of runner/ts/runnererrors.ts, which is gone.
 use super::store::Store;
 use jiff::{ToSpan, Zoned};
 use regex::Regex;
@@ -9,18 +5,16 @@ use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 static OWN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopped|failed):").expect("a fixed pattern")); // the stops are told by their runner, a failed test is a test result
+    LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopped|failed):").expect("a fixed pattern"));
 static CLOCK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[0-9]{2}:[0-9]{2}$").expect("a fixed pattern"));
 static FULL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$").expect("a fixed pattern")
 });
 
-/// The runners' red errors as records: one function reads the board's data
 pub struct RunnerErrors;
 
 impl RunnerErrors {
-    /// The runner errors on the board now, in the board's order
     pub fn of(data: &Value, now: &Zoned) -> Vec<Value> {
         let mut out: Vec<Value> = [
             Self::stop(&data["runner"], "stopped", "Runner", now),
@@ -43,7 +37,7 @@ impl RunnerErrors {
         for x in data["stuck"].as_array().into_iter().flatten() {
             let (key, down) = (text(x, "key"), x["tone"] == "error");
             if OWN.is_match(&key) || (key.starts_with("doctors:") && !down) {
-                continue; // a lane out of doctors only when it is down: amber is no alarm
+                continue;
             }
             out.push(Self::record(
                 &format!("stuck:{key}"),
@@ -56,7 +50,6 @@ impl RunnerErrors {
         out
     }
 
-    /// A lane's runner
     fn source_of(lane: &str) -> &'static str {
         match lane {
             "bugs" => "Bug runner",
@@ -66,7 +59,6 @@ impl RunnerErrors {
         }
     }
 
-    /// Twelve hex digits of the text: two 32-bit FNV-1a runs from different starts, over its UTF-16 units as node counted them
     fn hash(text: &str) -> String {
         let (mut a, mut b) = (0x811c_9dc5_u32, 0x0100_0193_u32);
         for unit in text.encode_utf16() {
@@ -76,7 +68,6 @@ impl RunnerErrors {
         format!("{a:08x}{b:08x}")[..12].to_string()
     }
 
-    /// "09:15" as today's date, or yesterday's when it is later than now; "2026-10-26 11:05" as ISO; null when neither
     fn since(time: &str, now: &Zoned) -> Value {
         if CLOCK.is_match(time) {
             let day = if time <= now.strftime("%H:%M").to_string().as_str() {
@@ -102,8 +93,6 @@ impl RunnerErrors {
         json!({"id": id, "severity": severity, "source": source, "message": message, "detail": null, "link": null, "failingSince": failing_since, "firstSeen": key, "count": 1, "lane": "tools"})
     }
 
-    /// A runner's stop as a record: none while it runs, with no stop, or with a calm one (reader/lanes.rs's `calm`: its queue ran
-    /// out, or you stopped it)
     fn stop(runner: &Value, tag: &str, source: &str, now: &Zoned) -> Option<Value> {
         let s = runner["stopped"].as_object()?;
         let text = |key: &str| s.get(key).and_then(Value::as_str).unwrap_or("");

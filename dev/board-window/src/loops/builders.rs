@@ -1,15 +1,9 @@
-// Which item each builder of a lane holds (it was runner/ts/builders.ts's takenBy and buildworld.mjs's claims; the Refactor
-// lane builds two at once: the maintainer, 2026-11-03: "go with A"; now any lane, any count). state/builders-<lane>.json holds each builder's titles,
-// its build and its ship, written only under the record's lock: at a builder's start, at a claim, at a ship's start, and when a
-// look finds the ship ended. A lane with one builder: it claims all.
 use crate::cmds::files::{object, update_record};
 use crate::reader::items::same_title;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
-/// One builder of a lane: the item it claimed last, the ship in flight (its item's title, "" once it ended) and, for the
-/// claims file with its name in it
 pub struct Builder {
     claims: Option<(PathBuf, String)>,
     building: String,
@@ -17,8 +11,6 @@ pub struct Builder {
 }
 
 impl Builder {
-    /// The other builder holds `title`: its list in `record` ({"1": [titles], "2": [titles]}) has it; a pair or a part ("A · B")
-    /// counts by each of its pieces
     pub fn taken_by(record: &Map<String, Value>, me: &str, title: &str) -> bool {
         let held_by_other = |held: &Value| {
             held.as_str().is_some_and(|held| {
@@ -34,8 +26,6 @@ impl Builder {
         })
     }
 
-    /// A builder that holds nothing; `claims`: the lane's file and this builder's name in it; `count`: the lane's builders. A
-    /// start clears its own earlier claim and every claim of a number over the count (a builder cut off never cleared its own)
     pub fn new(claims: Option<(PathBuf, String)>, count: u32) -> Builder {
         let builder = Builder {
             claims,
@@ -51,7 +41,6 @@ impl Builder {
         builder
     }
 
-    /// The titles a builder of `building` holds: that one, then its ship's
     fn held<'a>(&'a self, building: &'a str) -> Vec<&'a str> {
         let shipping = self
             .shipping
@@ -65,23 +54,20 @@ impl Builder {
         held
     }
 
-    /// What it holds, written for the other builder
     fn note(&self) {
         if let Some((file, me)) = &self.claims {
             let _ = update_record(file, |record| {
                 drop(record.insert(me.to_string(), json!(self.held(&self.building))))
-            }); // not written: the next look writes it
+            });
         }
     }
 
-    /// This builder's claim gone: it ends
     pub fn leave(&self) {
         if let Some((file, me)) = &self.claims {
             let _ = update_record(file, |record| drop(record.remove(me.as_str())));
         }
     }
 
-    /// The title being shipped, "" when no ship runs. A ship that ended hides its item from no pick any more
     pub fn ship_title(&mut self) -> String {
         if self
             .shipping
@@ -103,7 +89,6 @@ impl Builder {
         self.claims.as_ref().is_some_and(theirs)
     }
 
-    /// `item` taken to build, unless the other builder holds it: whether it was taken
     pub fn claim(&mut self, item: &str) -> bool {
         self.ship_title();
         let mut ok = true;
@@ -121,13 +106,11 @@ impl Builder {
         ok
     }
 
-    /// A ship of the item `title` started
     pub fn ship(&mut self, title: String, ship: JoinHandle<String>) {
         self.shipping = Some((title, ship));
         self.note();
     }
 
-    /// That ship waited for: its answer, "" when it gave none
     pub fn shipped(&mut self) -> String {
         let answer = self
             .shipping

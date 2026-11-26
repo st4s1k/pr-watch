@@ -34,7 +34,7 @@ fn a_command_that_ends_gives_its_status_and_all_it_said() {
         &|| false,
         &mut kill,
     );
-    assert_eq!((none.status, none.log.is_empty()), (1, false)); // it never started: the log says why
+    assert_eq!((none.status, none.log.is_empty()), (1, false));
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn past_its_limit_or_at_a_stop_it_is_ended_the_caller_s_way() {
     assert_eq!(
         (slow.status, slow.timed_out, slow.stopped, ends),
         (-libc::SIGKILL, true, false, 1)
-    ); // minus the signal's number
+    );
     let stopped = run(
         &mut sh("exec sleep 30"),
         Duration::from_secs(30),

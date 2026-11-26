@@ -1,5 +1,3 @@
-// The usage gate is closed: the wait until its room time, said, and ended by its stop or by a change to the gate
-// (what the build loops do alike at each pass is passworld.rs; the other waits are nap.rs).
 use super::passworld::{PassWorld, GATE_WAIT, STOP_WAIT};
 use crate::session::waits::LOOK;
 use jiff::civil::DateTime;
@@ -7,11 +5,9 @@ use jiff::{Span, Timestamp, Zoned};
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// The wait at a shut usage gate
 pub struct GateWait;
 
 impl GateWait {
-    /// When the wait a gate note names ("11:31", "Thu 14:20") ends: its minute and one more; none when it names no time or an odd one
     pub fn room_end(room: &str, now: &Zoned) -> Option<Zoned> {
         static ROOM: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
@@ -40,10 +36,6 @@ impl GateWait {
             .ok()
     }
 
-    /// The wait before the gate is asked again: until a minute after the room time its note gave (the board's reader/lanes.rs reads
-    /// the same notes), never over 30 min, never under one look; no time, or one over 30 min away: 30 min. The maintainer,
-    /// 2026-10-20: "room about 11:31" shown at 11:51 while paused: the gate said 11:31, the runner slept to 12:01. The second: when
-    /// the wait ends, said as "about 11:32"; "" for the 30 min
     pub fn sleep(room: &str, now: &Zoned) -> (u64, String) {
         let at = now.timestamp().as_second();
         let end = Self::room_end(room, now).map(|end| end.timestamp().as_second());
@@ -57,8 +49,6 @@ impl GateWait {
         ((look - at) as u64, if named { ends } else { String::new() })
     }
 
-    /// When the gate is asked again, seconds since 1970: at `end` (the room time, when there is one) if it is at most 30 min away,
-    /// never under one look from `now`; else 30 min from `now`
     pub fn look_again(end: Option<i64>, now: i64) -> i64 {
         match end {
             Some(end) if end - now <= GATE_WAIT as i64 => end.max(now + LOOK as i64),
@@ -66,9 +56,6 @@ impl GateWait {
         }
     }
 
-    /// The usage gate is closed: said, then until the gate's room time (or 30 min), ended early by its stop or by a change to the
-    /// gate itself (the board's Gate box: switched off, more points), looked at every LOOK seconds. The maintainer, 2026-10-09:
-    /// "why didn't it unpause as soon as I disabled the gate? check all runners for that bug"
     pub fn run<W: PassWorld + ?Sized>(w: &mut W) {
         let (room, now) = (w.room(), w.now());
         let (seconds, at) = Self::sleep(&room, &now);
@@ -81,7 +68,7 @@ impl GateWait {
             "paused by the usage gate; looking again {again}, or as soon as the gate changes"
         );
         w.say(&why);
-        w.waiting(&why); // a wait by a rule, in the holds
+        w.waiting(&why);
         let was = w.gate_file();
         let mut reads = was.clone();
         let mut looks = seconds.div_ceil(LOOK);
@@ -96,7 +83,7 @@ impl GateWait {
         } else if reads != was {
             w.say("gate changed: going on");
         } else {
-            w.say("gate open: going on"); // the wait ran out: the board ends the pause here
+            w.say("gate open: going on");
         }
     }
 }

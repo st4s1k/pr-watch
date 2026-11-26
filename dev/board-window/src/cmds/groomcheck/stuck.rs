@@ -1,6 +1,3 @@
-// The lanes that cannot move (the queue-stuck topic, 2026-11-10: "are queues stuck, does groom job analyze that as well?"):
-// a lane whose queued items all wait on needs, and a lane that finished nothing for 3 h while ready items wait and no hold
-// says why. The stuck lane's head (the item at the root of its chain) is what `tend` marks VIP.
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
 use crate::control::builder::LaneBuilder;
@@ -12,7 +9,6 @@ use std::collections::HashSet;
 
 const IDLE: i64 = 3 * 3600;
 
-/// The stamp of the newest "queue folder: <folder>: <title>: queued → done (" line
 pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
     let re = Regex::new(&format!(
         r"queue folder: {}: .+: \S+ → done \(",
@@ -26,7 +22,6 @@ pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
         .max()
 }
 
-/// What the runner of `state` started last: the title and the time (a lane may have builders 2..n)
 pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
     let runners = lanes::split(log);
     let mine = runners
@@ -48,7 +43,6 @@ pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
         .max_by_key(|(_, at)| *at)
 }
 
-/// The head of the chain a need leads to: the live item whose own needs are all met
 fn head<'a>(w: &'a World, id: &str, seen: &mut HashSet<String>) -> Option<&'a Entry> {
     if !seen.insert(id.to_string()) {
         return None;
@@ -63,7 +57,6 @@ fn head<'a>(w: &'a World, id: &str, seen: &mut HashSet<String>) -> Option<&'a En
         .find_map(|n| head(w, parts::need_of(n).0, seen))
 }
 
-/// The rule that holds the lane, in words
 fn hold(w: &World, folder: &str, state: &str) -> Option<String> {
     let h = &w.holds;
     if h.stop.is_some() {
@@ -85,12 +78,11 @@ pub struct Look<'a> {
     pub queued: usize,
     pub ready: usize,
     pub idle: Option<i64>,
-    pub head: Option<(&'a Entry, usize)>, // the head of the chain that blocks most items, and how many it blocks
+    pub head: Option<(&'a Entry, usize)>,
     pub hold: Option<String>,
     pub building: Option<(String, i64)>,
 }
 
-/// The queued items of a lane, the head that blocks the most (the lower id on a tie)
 fn blocking<'a>(w: &'a World, folder: &str) -> Option<(&'a Entry, usize)> {
     let mut count: Vec<(&Entry, usize)> = vec![];
     for e in w

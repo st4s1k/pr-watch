@@ -1,6 +1,3 @@
-// The delete topic a groom cut opens (DECISIONS "Groom the queue", Then of 2026-11-14 00:59; ~/.pr-watch-dev/topics/groom-delete-topic.md):
-// `groom cut <list> <title start> <file>` parks the item and writes `topics/delete-<id>.md` from the four lines in `<file>`, and
-// `groom settle <id> delete|keep|later ["<why>"]` carries out the maintainer's pick and marks the topic settled.
 use super::files::with_lock;
 use super::groom::{changing, chop, note};
 use super::told::Told;
@@ -13,7 +10,6 @@ use std::fs;
 
 const KEYS: [&str; 4] = ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"];
 
-/// The four lines a cut file must hold: `Why:`, `Replaced by:`, `Proof:` and `Lost if deleted:`
 pub struct Cut {
     pub why: String,
     pub replaced: String,
@@ -22,7 +18,6 @@ pub struct Cut {
 }
 
 impl Cut {
-    /// The four lines from a cut file's text. A missing or empty one is refused
     pub fn read(text: &str) -> Result<Cut, Error> {
         let line = |key: &str| {
             text.lines()
@@ -40,7 +35,6 @@ impl Cut {
         })
     }
 
-    /// The delete topic text for `topics/delete-<id>.md`
     #[allow(clippy::too_many_arguments)]
     pub fn topic(
         &self,
@@ -81,7 +75,6 @@ impl Cut {
     }
 }
 
-/// `groom cut <list> <title start> <file>`: parks the item and opens `topics/delete-<id>.md`
 pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
@@ -166,7 +159,6 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     )
 }
 
-/// The state and old parked why from a topic's `Was:` line
 fn parse_was(line: &str) -> (&str, Option<&str>) {
     let rest = line.trim_end_matches('.');
     if let Some(why) = rest
@@ -179,7 +171,6 @@ fn parse_was(line: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// `groom settle <id> delete|keep|later ["<why>"]`: runs the maintainer's pick and marks the topic settled
 pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
     if pick == "later" && why.trim().is_empty() {
         return Told::failed(1, "groom settle: later needs a why".into());
@@ -222,7 +213,7 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
                 .into(),
         );
     }
-    std::env::remove_var("QUEUE_BY"); // the maintainer's pick, run by hand
+    std::env::remove_var("QUEUE_BY");
     let res = with_lock(
         &DevHome::of(&q.tools).join("state/queue-folder.lock.d"),
         || -> Result<(), Error> {

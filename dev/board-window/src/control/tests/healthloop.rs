@@ -14,7 +14,7 @@ fn the_watchdog_finds_the_check_this_loop_starts() {
         "{} {}",
         check.get_program().to_string_lossy(),
         words.join(" ")
-    ); // as ps shows it
+    );
     assert!(
         crate::watchdog::look::Look::is_health_check(&line),
         "{line}"

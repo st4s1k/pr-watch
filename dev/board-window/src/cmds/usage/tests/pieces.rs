@@ -10,7 +10,6 @@ const WORK: Workday = Workday {
     end: 18.0,
 };
 
-/// The day piece of Tue 2026-11-10 07:00, from `y0` at 5 % a day
 fn tuesday_piece(tz: &TimeZone, y0: f64) -> Piece {
     Piece::new(
         crate::clock::Clock::iso("2026-11-10T07:00:00", tz).unwrap(),
@@ -84,7 +83,6 @@ fn a_first_piece_mid_day_starts_at_the_look_from_the_builds_use_then() {
         "from what the builds used by then, got {}",
         made[0].y0
     );
-    // Mon 10:14: Mon to Fri = 5 × 12, Sat and Sun = 2 × 6 kept; the rest of the week over the time to the reset
     let target = (100.0 - 1.3 - 72.0) / Track::secs(reset - now);
     assert!(
         (made[0].per_sec - target).abs() < 1e-12,
@@ -102,12 +100,11 @@ fn an_overrun_starts_the_line_at_the_builds_use() {
         at("2026-11-10T13:01:00"),
         Gate::default(),
     );
-    let saved = vec![tuesday_piece(&tz, 1.3 - 5.0 * 361.0 / 1440.0)]; // the line is 1.3 % at 13:01
+    let saved = vec![tuesday_piece(&tz, 1.3 - 5.0 * 361.0 / 1440.0)];
     let (walk, week): (Walk, Walk) = (vec![(now, 3.2)], vec![(now, 27.6)]);
     let made = Piece::update(&g, &saved, &walk, &week, now, reset, WORK, &tz);
     let last = made.last().unwrap();
     assert_eq!((last.at, last.y0, last.is_overrun()), (now, 3.2, true));
-    // kept 4 × 10 + 2 × 5 = 50, room 100 - 27.6 - 50 = 22.4 over 5.75 days
     assert!((last.per_sec - 22.4 / Track::secs(reset - now)).abs() < 1e-12);
     let track = Piece::line_for(&made, reset, &tz)(now);
     let back = track.gate(3.2, 27.6, now, reset, 0.4, 50.0).back.unwrap();
@@ -161,7 +158,6 @@ fn a_pace_piece_comes_once_an_hour_and_eases_to_the_target() {
     );
     let made = Piece::update(&g, &saved, &walk, &week, hour, reset, WORK, &tz);
     assert_eq!(made.len(), 2);
-    // kept 4 × 10 + 2 × 5 = 50, so the room is 50 over the time to the reset
     let (before, target) = (saved[0].per_sec, 50.0 / Track::secs(reset - hour));
     assert!(
         (made[1].per_sec - (before + (target - before) / 3.0)).abs() < 1e-12,

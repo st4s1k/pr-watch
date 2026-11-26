@@ -1,15 +1,3 @@
-// `usage --gate [POINTS] [--cost C] [--running R]` (part 6 of the item "The devboard's usage figures and its own eight commands run
-// in Rust"; twin of the old usage.ts gateRun and words.ts): before a build, whether it waits for room, by gate.json's mode. A wait
-// is the words it says (`Some`, and the command's exit status 2); room is none. R is what the builds running in the other runners
-// still spend, C this build's expected cost, both in % of the week.
-//   whole: never. workdays and share: while the week plus R and C is over 100 % less the share kept for the maintainer's own
-//   work (the maintainer, 2026-10-15: "I want at least 20% left for my work"), whatever else is set. calendar: while the week is
-//   over the pace line plus its points (R and C counted only with the resume line off; the maintainer, 2026-10-14: "disable that
-//   fit check when resume is on"); never in the last 12 h before the weekly reset; POINTS only without gate.json. budget and
-//   rate: the builds alone, their own use plus R and C over their line, or the week plus them past 100 %. auto and auto (daily):
-//   the same on their own line, with no override and no last-12-h exemption. line: the whole week against one line from the week
-//   used now to 100 % at the reset; a build waits what the line needs to climb its need (C and R), counted from its ask (its lane's, kept
-//   in state/gate-line.json for the same week) and cut at the reset; an ask with no lane and no figures (the Workflow tool) never waits; a runner's ask with no figures waits 5 min.
 use super::builds::Builds;
 use super::lineask::LineAsk;
 use super::lines::{BudgetGate, Line, Track, DAY_SECS};
@@ -23,17 +11,13 @@ use crate::reader::gaterule::{Gate, Mode};
 use serde_json::Value;
 use std::path::Path;
 
-/// Every wait's words start with this; the command's exit status is 2 for them
 pub const WAITS: &str = "Build waits for room: ";
 
-/// How long a runner's ask with no figures waits in line mode, ms
 const UNKNOWN_WAIT: i64 = 5 * 60 * 1000;
 
-/// `usage --gate` (twin of the old usage.ts gateRun)
 pub struct GateRun;
 
 impl GateRun {
-    /// The runner's lane, `--lane L` ("" when not given: a hand's ask)
     fn lane(rest: &[String]) -> &str {
         rest.iter()
             .position(|a| a == "--lane")
@@ -41,8 +25,6 @@ impl GateRun {
             .map_or("", String::as_str)
     }
 
-    /// POINTS (none when not given), --cost C and --running R in % of the week (0 when not given or not a number: the gate then
-    /// looks at the week alone, never at a figure it cannot read); `--lane L` is the ask's, not a figure
     fn args(rest: &[String]) -> (Option<f64>, f64, f64) {
         let (mut cost, mut running, mut bare) = (0.0, 0.0, Vec::new());
         let mut i = 0;
@@ -67,17 +49,14 @@ impl GateRun {
         (bare.first().and_then(|p| p.parse().ok()), cost, running)
     }
 
-    /// A number as `%g` says it: no trailing zeros ("20", "24.5"); a hair under 0 is "0"
     fn num(x: f64) -> String {
         ((x * 1e4).round() / 1e4 + 0.0).to_string()
     }
 
-    /// A whole number; a hair under 0 is "0", never "-0"
     pub fn whole(x: f64) -> String {
         format!("{:.0}", x + 0.0).replace("-0", "0")
     }
 
-    /// A number with one decimal; a hair under 0 is "0.0", never "-0.0"
     fn tenth(x: f64) -> String {
         let said = format!("{x:.1}");
         if said == "-0.0" {
@@ -87,7 +66,6 @@ impl GateRun {
         }
     }
 
-    /// What a wait's words say of the builds' costs; nothing when neither was given
     fn needs(cost: f64, running: f64) -> String {
         if cost == 0.0 && running == 0.0 {
             return String::new();
@@ -97,7 +75,6 @@ impl GateRun {
         )
     }
 
-    /// A time the gate says: "02:10" today, else "Tue 02:10"
     fn when(w: &World, at: i64, now: i64) -> String {
         w.said(
             at,
@@ -109,8 +86,6 @@ impl GateRun {
         )
     }
 
-    /// "Room about 02:10, no pause from Tue 14:00. Small fixes can go on; the maintainer lifts it for today with: ..." (the end of a
-    /// wait that an override lifts)
     fn ends(w: &World, back: Option<i64>, opens: i64, now: i64, over: &Path) -> String {
         let room = back.map_or("No".to_string(), |b| {
             format!("Room about {}, no", GateRun::when(w, b, now))
@@ -118,7 +93,6 @@ impl GateRun {
         format!(" {room} pause from {}. Small fixes can go on; the maintainer lifts it for today with: date +%Y-%m-%d > {}", w.said(opens, "%a %H:%M"), over.display())
     }
 
-    /// Why auto (daily)'s builds wait: nothing left of the week for them, the week full, or over the day's line
     fn auto_why(
         w: &World,
         bg: &BudgetGate,
@@ -144,8 +118,6 @@ impl GateRun {
         format!("the builds used {} % today; their line is at {} % ({:.1} % a day: what is left over the time to the reset).", GateRun::tenth(own - l.y0), GateRun::tenth(bg.line - l.y0), l.per_sec * DAY_SECS)
     }
 
-    /// The wait's words in budget, rate, auto and auto (daily) mode: the builds' own use plus what they need over their line, or the
-    /// week plus them over its top (100 %, auto (daily): less the share kept). `over`: the override file's place, for the modes it lifts
     fn builds_words(
         w: &World,
         g: &Gate,
@@ -211,15 +183,11 @@ impl GateRun {
         Some((format!("{WAITS}{why}{needs}{tail}"), bg.back))
     }
 
-    /// Whether the ask gives a figure (--cost or --running with a number): a runner's ask with none could not read the board
     fn has_figures(rest: &[String]) -> bool {
         rest.windows(2)
             .any(|p| (p[0] == "--cost" || p[0] == "--running") && p[1].parse::<f64>().is_ok())
     }
 
-    /// The wait's words in line mode: a build waits the time the week's line takes to climb its need, from its ask (its lane's
-    /// kept ask in the same week, else now) and at most to the reset; none with no need. A runner's ask with no figures (the board
-    /// could not be read) waits `UNKNOWN_WAIT` from its ask, so a failed read never lets builds through unpaced
     fn line_words(
         w: &World,
         rest: &[String],
@@ -262,7 +230,6 @@ impl GateRun {
         })
     }
 
-    /// The wait's words in calendar mode: the week over the pace line plus its points, or none when there is room
     fn calendar_words(
         w: &World,
         g: &Gate,
@@ -272,8 +239,8 @@ impl GateRun {
         need: (f64, f64),
         over: &Path,
     ) -> Option<(String, Option<i64>)> {
-        let (_, drop) = Pause::watch(w, g, rows, used, reset, now, points); // the resume line while builds wait
-        let (cost, running) = if g.resume { (0.0, 0.0) } else { need }; // the resume line on: the two lines alone, no cost counted
+        let (_, drop) = Pause::watch(w, g, rows, used, reset, now, points);
+        let (cost, running) = if g.resume { (0.0, 0.0) } else { need };
         let gt = Pause::of(g, used, reset, now, points, drop, cost + running);
         if !gt.waits {
             return None;
@@ -297,25 +264,21 @@ impl GateRun {
         Some((words, gt.back))
     }
 
-    /// What `usage --gate` says before a build: the wait's words, or none when there is room. `rest`: the words after `--gate`. The
-    /// answer is also the one thing that writes state/gate-held.json (pause.rs): the file says what the gate just said
     pub fn words(w: &World, rest: &[String], now: i64) -> Option<String> {
         let file = w.json(&w.state("gate.json"));
         let g = Gate::read(file.as_ref());
         let lane = GateRun::lane(rest);
         if g.mode == Mode::Line && lane.is_empty() && !GateRun::has_figures(rest) {
-            return None; // an ask with no lane and no figures (the Workflow tool) never waits, and leaves a held build's hold as it is
+            return None;
         }
         let answer = GateRun::answer(w, rest, now, false, (file.as_ref(), &g));
         if g.mode == Mode::Line {
-            // this runner's ask, apart from the others': the hold is the latest end of the asks still waiting
             let wait = answer
                 .as_ref()
                 .and_then(|(_, back, reset)| back.map(|b| (*reset, b)));
             Pause::hold(w, LineAsk::settle(w, lane, wait, now), now);
             return answer.map(|(words, ..)| words);
         }
-        // the file says the week against the line, never one ask's cost
         let (_, cost, running) = GateRun::args(rest);
         let held = if cost + running > 0.0 {
             GateRun::answer(w, rest, now, true, (file.as_ref(), &g))
@@ -330,8 +293,6 @@ impl GateRun {
         answer.map(|(words, ..)| words)
     }
 
-    /// The wait's words, when it ends (the gate's room time) and its week's reset; none when there is room. `bare`: with no
-    /// cost and nothing running counted (the week against the line alone)
     fn answer(
         w: &World,
         rest: &[String],
@@ -346,23 +307,23 @@ impl GateRun {
             given.unwrap_or(g.points)
         } else {
             g.points
-        }; // the devboard's Gate box sets them; POINTS only without gate.json
+        };
         let over = w.state("gate-override");
         let (mode, need) = (g.mode, (cost, running));
         if mode == Mode::Whole {
-            return None; // builds never wait
+            return None;
         }
         let free =
             mode == Mode::Workdays || mode == Mode::Share || mode.is_auto() || mode == Mode::Line;
         if !free
             && std::fs::read_to_string(&over).is_ok_and(|t| t.trim() == w.said(now, "%Y-%m-%d"))
         {
-            return None; // today's override
+            return None;
         }
-        let rows = Logs::new(w).since(now - WEEK); // read once: the week's figure and its course
+        let rows = Logs::new(w).since(now - WEEK);
         let week = Reading::week_now(w, now, &rows);
         if mode == Mode::Workdays || mode == Mode::Share {
-            let (used, reset) = week?; // no override and no last-12-h exemption
+            let (used, reset) = week?;
             let work = (mode == Mode::Workdays).then(|| Workday::now(w, now));
             let keep = Workday::kept(g, mode, now, reset, work, &w.tz);
             return (used + cost + running > 100.0 - keep).then(|| {
@@ -378,7 +339,7 @@ impl GateRun {
                 )
             });
         }
-        let week = week?; // no calibration: no gate (said elsewhere)
+        let week = week?;
         let said = match mode {
             Mode::Auto | Mode::AutoDaily => {
                 GateRun::builds_words(w, g, &rows, week, now, need, None)

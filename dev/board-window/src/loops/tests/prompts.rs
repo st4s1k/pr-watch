@@ -55,7 +55,7 @@ fn each_lane_has_its_words_on_tests() {
     }
     let fix = built(DEV, "testfix", "SECTION X");
     assert!(fix.contains(TESTS_NOTE) && !fix.contains("SECTION X"));
-    assert!(!built(DEV, "", "").contains("word for word")); // no section: no TESTS part
+    assert!(!built(DEV, "", "").contains("word for word"));
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn the_lanes_that_build_rust_have_the_cargo_words() {
         assert!(built(DEV, lane, "").contains(CARGO_NOTE), "lane '{lane}'");
     }
     assert!(!built("/w/pr-watch-work/testfix", "testfix", "").contains(CARGO_NOTE));
-    assert!(CARGO_NOTE.contains("by name") && !CARGO_NOTE.contains("`cargo test` must pass")); // only the tests it wrote
+    assert!(CARGO_NOTE.contains("by name") && !CARGO_NOTE.contains("`cargo test` must pass"));
     assert!(
         CARGO_NOTE.contains("released at once")
             && CARGO_NOTE.contains("## Unreleased")

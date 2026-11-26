@@ -1,27 +1,3 @@
-// The installed PR Watch's new error records, for the errors loop to triage (mod.rs; the maintainer, 2026-10-06: "why isn't
-// it auto handled by the main job ... orchestrator"), and what became of each, for the devboard's Errors card (store.rs,
-// state/errors.json). Twin of runner/ts/errorwatch.ts, which is gone.
-//
-//   prw-dev run errorwatch --take        the records to triage now, as JSON, marked told and kept, each with the PR Watch
-//                                         version it happened on (its "version" field, else null); [] when none yet
-//   ... --outcome ID KIND TEXT            the triage's word on one: KIND bug, already, network, known or other; for bug and
-//                                         already TEXT is the item's exact bold title
-//   ... --back ID ITEM VERSION COMMIT FIX one that came back after its fix shipped: when it happened on VERSION (the fix's) or
-//                                         later, ITEM opens with the fix (FIX, its title; COMMIT, its commit), is queued
-//                                         (queue-add --force error-ID) and kind back is recorded; else it says "not back"
-//   ... --settle ID…                      after a triage that ended READY: those with an outcome acknowledged in PR Watch (as
-//                                         --ack), those without given back (as --untake); prints the batch in words
-//   ... --lines ID…                       after the settle: the dev chat's line for each of those with an outcome and not told
-//                                         yet (Error: <source>: <what>. Queued: ...), marked told; one line each
-//   ... --ack ID…                         acknowledged in PR Watch's own Errors; prints how many
-//   ... --untake [ID…]                    given back: they come again in the next batch; no ID: every one taken and not
-//                                         settled (a loop stopped mid-batch)
-//   ... --clear-shown ID…                 the devboard's × and Clear done: those records' decided entries out of the store, as
-//                                         the devboard saw them finished; prints how many
-//
-// The runner depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
-// devboard, devboard is for development only"): it uses PR Watch's public command, `prw errors --json` and `prw errors-ack`.
-// Pure: the world comes in as a WatchWorld, the real one in world.rs. The `--back` verb is cameback.rs's.
 use super::cameback::CameBack;
 use super::store::{Entry, Store, KINDS};
 use super::world::Real;
@@ -33,10 +9,10 @@ use jiff::Zoned;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-const DROP_WINDOW: f64 = 5.0; // minutes: drops this close to a told one are the same drop
+const DROP_WINDOW: f64 = 5.0;
 
 pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...)";
-pub const EVERY: f64 = 600.0; // s: at most one batch per 10 min
+pub const EVERY: f64 = 600.0;
 const SEVERE: [&str; 3] = ["warning", "error", "critical"];
 const SHOWN: [&str; 10] = [
     "id",
@@ -51,7 +27,6 @@ const SHOWN: [&str; 10] = [
     "count",
 ];
 
-/// state/.errors-told.json: since when each record told fails, and when the last batch went (null: none yet)
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Told {
     pub told: Map<String, Value>,
@@ -60,34 +35,24 @@ pub struct Told {
 
 pub trait WatchWorld {
     fn now(&mut self) -> Zoned;
-    /// PR Watch's command: its exit status and what it printed; (2, "") when it cannot run
     fn ctl(&mut self, args: &[String]) -> (i32, String);
-    /// None when there is no file or no JSON in it
     fn told(&mut self) -> Option<Told>;
     fn save_told(&mut self, told: &Told);
     fn store(&mut self) -> Vec<Entry>;
     fn save_store(&mut self, entries: &[Entry]);
-    /// state/health.json, none when there is none or no JSON in it
     fn health(&mut self) -> Option<Value>;
-    /// Why PR Watch's errors cannot be read, none when they can
     fn read_failed(&mut self, why: Option<&str>);
-    /// An item's text
     fn read(&mut self, path: &str) -> Result<String, Error>;
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
-    /// queue-add --force: its exit status and what it said
     fn queue_add(&mut self, name: &str, item: &str) -> (i32, String);
-    /// The runners' own red errors now (runner.rs); none when the board cannot be read
     fn runner_errors(&mut self) -> Option<Vec<Value>>;
     fn print(&mut self, line: &str);
-    /// On stderr: the run fails (exit 1)
     fn fail(&mut self, line: &str);
 }
 
-/// The error watch's calls: each verb of `prw-dev run errorwatch`, on a `WatchWorld`
 pub struct ErrorWatch;
 
 impl ErrorWatch {
-    /// One call, as its command line says it
     pub fn run(w: &mut dyn WatchWorld, argv: &[String]) {
         let (cmd, args) = argv
             .split_first()
@@ -132,7 +97,6 @@ impl ErrorWatch {
         }
     }
 
-    /// `errorwatch <verb> ...`: exit 1 when a line failed, else 0
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let (out, errs) = Self::call(tools, args);
         out.iter().for_each(|line| println!("{line}"));
@@ -140,7 +104,6 @@ impl ErrorWatch {
         i32::from(!errs.is_empty())
     }
 
-    /// The devboard's press (Clear on its Errors card), in the window's own process: what it printed, or what it failed with
     pub fn press(tools: &Path, args: &[String]) -> Result<String, Error> {
         let (out, errs) = Self::call(tools, args);
         if errs.is_empty() {
@@ -150,15 +113,13 @@ impl ErrorWatch {
         }
     }
 
-    /// One call under the lock: what it printed, and what it failed with
     fn call(tools: &Path, args: &[String]) -> (Vec<String>, Vec<String>) {
         let mut w = Real::at(tools);
-        w.ship.loud = false; // a queue.log line is not printed: `--take` prints JSON alone
+        w.ship.loud = false;
         w.locked(|w| Self::run(w, args));
         (w.out, w.errs)
     }
 
-    /// PR Watch's error records (the "errors" list of `prw errors --json`): the list, or why it cannot be read
     pub fn look(w: &mut dyn WatchWorld) -> Result<Vec<Value>, Error> {
         let (code, out) = w.ctl(&["errors".to_string(), "--json".to_string()]);
         if code != 0 {
@@ -177,8 +138,6 @@ impl ErrorWatch {
         Ok(list.iter().filter(|r| r.is_object()).cloned().collect())
     }
 
-    /// failingSince, else firstSeen. A runner's own error is the same one while its key is (its time is only HH:MM: a stop that
-    /// lasts into the next day is no new failure)
     fn failing(r: &Value) -> Value {
         let own = r["lane"] == "tools";
         Store::or_null(if own || !truthy(r.get("failingSince")) {
@@ -188,7 +147,6 @@ impl ErrorWatch {
         })
     }
 
-    /// A value JavaScript counts as true, as text; "" for one it does not
     fn text_of(v: &Value) -> String {
         if truthy(Some(v)) {
             Store::said(Some(v))
@@ -208,7 +166,6 @@ impl ErrorWatch {
             && (recovered.is_empty() || recovered.encode_utf16().lt(since.encode_utf16()))
     }
 
-    /// The health check green, or too old to hold for, or none (no health loop: nothing to hold for)
     pub fn green(health: Option<&Value>, now: &Zoned) -> bool {
         let Some(h) = health.and_then(Value::as_object) else {
             return true;
@@ -226,7 +183,6 @@ impl ErrorWatch {
         h.get("green").is_none_or(|green| truthy(Some(green))) || !fresh
     }
 
-    /// A record as the triage reads it: each field as text, its first 600 characters
     fn shown(r: &Value) -> Entry {
         let mut out: Entry = SHOWN
             .iter()
@@ -240,12 +196,11 @@ impl ErrorWatch {
             })
             .collect();
         if truthy(r.get("lane")) {
-            out.insert("lane".into(), r["lane"].clone()); // a runner's own error says its lane
+            out.insert("lane".into(), r["lane"].clone());
         }
         out
     }
 
-    /// A record's key in the told file
     fn key_of(r: &Value) -> String {
         Store::said(r.get("id"))
     }
@@ -254,7 +209,7 @@ impl ErrorWatch {
         let state = w.told();
         let read = Self::look(w);
         w.read_failed(read.as_ref().err().map(Error::to_string).as_deref());
-        let Ok(app) = read else { return vec![] }; // cannot read PR Watch's errors: no triage for it (queue.log says why)
+        let Ok(app) = read else { return vec![] };
         let (mut kept, now) = (Store::from(w.store()), w.now());
         let board = w.runner_errors();
         let found: Vec<Value> = app
@@ -269,11 +224,10 @@ impl ErrorWatch {
                 .map(|r| r["id"].clone())
                 .collect();
             if kept.gone(&open, &now) {
-                w.save_store(&kept); // given back, then closed meanwhile (in PR Watch, or off the board): settled
+                w.save_store(&kept);
             }
         }
         let Some(mut state) = state else {
-            // the first run: what is there is known, nothing is said
             w.save_told(&Told {
                 told: found
                     .iter()
@@ -284,7 +238,6 @@ impl ErrorWatch {
             return vec![];
         };
         if let Some(board) = &board {
-            // a runner error off the board is forgotten: it is news if it comes again
             let before = state.told.len();
             state.told.retain(|i, _| {
                 !i.starts_with("runner-") || board.iter().any(|r| r["id"].as_str() == Some(i))
@@ -327,7 +280,7 @@ impl ErrorWatch {
             } else {
                 Value::Null
             }
-        }; // its release, when PR Watch writes it
+        };
         let taken: Vec<Value> = fresh
             .iter()
             .map(|r| {
@@ -344,8 +297,6 @@ impl ErrorWatch {
         taken
     }
 
-    /// Acknowledged through PR Watch's own command: how many (a record that fails again later is no longer acknowledged there,
-    /// and is taken again here)
     pub fn ack(w: &mut dyn WatchWorld, ids: &[String]) -> u64 {
         let (code, out) = w.ctl(&[&["errors-ack".to_string()], ids].concat());
         let said = out.trim();
@@ -395,7 +346,6 @@ impl ErrorWatch {
         w.save_store(&kept);
     }
 
-    /// A kind in the settle's words
     fn word_of(kind: &str) -> &str {
         match kind {
             "bug" => "bug queued",
@@ -405,7 +355,6 @@ impl ErrorWatch {
         }
     }
 
-    /// After READY: what has an outcome acknowledged in PR Watch, what has none given back; the batch in words
     pub fn settle(w: &mut dyn WatchWorld, ids: &[String]) -> String {
         let kept = Store::from(w.store());
         let kind_of = |i: &String| {
@@ -420,7 +369,7 @@ impl ErrorWatch {
             .iter()
             .filter(|i| !i.starts_with("runner-"))
             .cloned()
-            .collect(); // a runner's own error is not in PR Watch
+            .collect();
         let mut counts: Vec<(String, usize)> = vec![];
         for kind in done.iter().filter_map(kind_of) {
             match counts.iter_mut().find(|(k, _)| *k == kind) {
@@ -451,17 +400,15 @@ impl ErrorWatch {
         }
     }
 
-    /// The queued item a decided record belongs to: its title, none when it has no item
     fn item_title(e: &Entry) -> Option<String> {
         let title = e.get("outcome")?.get("title")?.as_str()?;
         (!title.is_empty()).then(|| Checks::cut(&words(title), 60))
     }
 
-    /// The dev chat's lines for those records the triage decided, each once (marked told, saved)
     pub fn lines(w: &mut dyn WatchWorld, ids: &[String]) -> Vec<String> {
         let (mut kept, now) = (Store::from(w.store()), w.now());
-        let mut told: Vec<(Option<String>, Vec<String>)> = vec![]; // per queued item (None: no item), its records' lines
-        let mut drops: Vec<String> = vec![]; // the sources of the network drops, each once
+        let mut told: Vec<(Option<String>, Vec<String>)> = vec![];
+        let mut drops: Vec<String> = vec![];
         let sent_lately = Self::drop_sent_lately(&kept, &now);
         for i in ids {
             let Some(e) = kept.newest_mut(i) else {
@@ -497,7 +444,7 @@ impl ErrorWatch {
                 |(title, mut lines)| match title.filter(|_| lines.len() > 1) {
                     Some(t) => {
                         format!("{} records fold into the queued item \"{t}\".", lines.len())
-                    } // one message per item
+                    }
                     None => lines.remove(0),
                 },
             )
@@ -513,7 +460,6 @@ impl ErrorWatch {
         said
     }
 
-    /// A record the triage called a network drop
     fn is_drop(e: &Entry) -> bool {
         e.get("outcome")
             .and_then(|o| o.get("kind"))
@@ -521,7 +467,6 @@ impl ErrorWatch {
             == Some("network")
     }
 
-    /// A network drop was told in the last `DROP_WINDOW` minutes: the drop goes on, it is not told again
     fn drop_sent_lately(kept: &Store, now: &Zoned) -> bool {
         let now = now.datetime();
         kept.iter()

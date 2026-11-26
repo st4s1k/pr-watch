@@ -1,8 +1,3 @@
-// The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs): the landing's world
-// (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder, tools-flight, the check, the push) and a
-// pass's (pass.rs: the usage gate, the lock on origin, the waits; the lane's queue with its VIP marks is lanequeue.rs). On
-// top of them: the groom, the plan files. The landing, the groom and the flight run in this
-// process.
 use super::lanequeue::LaneQueue;
 use super::pass::{HasPass, Pass};
 use super::pick::Pick;
@@ -19,16 +14,14 @@ use crate::toolsland::{LandWorld, ToolsLand};
 use std::fs;
 use std::path::Path;
 
-const LANE: &str = "tools"; // the lane's id, its queue folder and its state name
+const LANE: &str = "tools";
 
-/// The real world of the tools loop: one landing's world for every landing, and a pass's
 pub struct Real {
     land: Land,
     pass: Pass,
 }
 
 impl Real {
-    /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
         Real {
             land: Land::at(tools),
@@ -64,7 +57,6 @@ impl ToolsWorld for Real {
         self.land.flight(args);
     }
 
-    /// In the worktree's tools: its paths as here
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
         LaneStart(self.ship()).session(&self.land.in_tree(), task, label, size, item, ask)
     }
@@ -131,7 +123,7 @@ impl ToolsWorld for Real {
     }
 
     fn vip_item(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).vip_item(&|_| false) // one builder, no ship beside: no item is passed over
+        LaneQueue(self.ship()).vip_item(&|_| false)
     }
 
     fn vip_done(&mut self, name: &str) {

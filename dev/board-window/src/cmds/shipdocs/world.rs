@@ -1,6 +1,3 @@
-// The World of ship-docs, read and written for real: the build folder's files, what the build adds (diff.rs, git in that
-// folder), its side-by-side pictures' words (pictures/realwords.rs by the Swift tools) and the installed prw's writing
-// check, run in the caller's folder. It was runner/ts/shipdocsworld.mjs.
 use super::diff::{Added, Diff};
 use super::{Ran, World};
 use crate::error::IoAt;
@@ -15,15 +12,13 @@ use std::process::Command;
 
 const PNG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/// The ship-docs World on a real build folder
 pub struct Real {
     tools: PathBuf,
     wt: PathBuf,
-    pairs: Option<Vec<Pair>>, // the real words, read once, only when there is a picture to read
+    pairs: Option<Vec<Pair>>,
 }
 
 impl Real {
-    /// The build folder `wt`, for the tools folder `tools`
     pub fn at(tools: &Path, wt: &str) -> Real {
         Real {
             tools: tools.to_path_buf(),
@@ -32,7 +27,6 @@ impl Real {
         }
     }
 
-    /// Whether the file starts as a PNG does; not one the build deleted
     fn is_png(path: &Path) -> bool {
         let mut head = [0u8; 8];
         std::fs::File::open(path)
@@ -52,7 +46,7 @@ impl World for Real {
             .components()
         {
             if part == Component::ParentDir {
-                whole.pop(); // "..": the folder above, so its last name is a folder's own
+                whole.pop();
             } else {
                 whole.push(part);
             }
@@ -62,7 +56,7 @@ impl World for Real {
 
     fn read(&mut self, path: &str) -> Result<String, Error> {
         let bytes = std::fs::read(path).at(path)?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned()) // bad bytes read as node read them
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error> {
@@ -77,7 +71,7 @@ impl World for Real {
         Diff::looks(&self.wt)
             .into_iter()
             .filter(|name| Real::is_png(&self.wt.join(name)))
-            .collect() // sorted: a set
+            .collect()
     }
 
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
@@ -102,7 +96,7 @@ impl World for Real {
             .args(["writing", "check", section])
             .output()
         {
-            Err(e) if e.kind() == ErrorKind::NotFound => None, // no prw on the PATH
+            Err(e) if e.kind() == ErrorKind::NotFound => None,
             Err(e) => Some(Ran {
                 status: 1,
                 out: String::new(),

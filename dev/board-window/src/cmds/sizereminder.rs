@@ -1,10 +1,3 @@
-// `prw-dev run session-size-reminder`: a UserPromptSubmit hook for sessions opened in the pr-watch clone. When this
-// session's transcript passes 5 MB it adds one reminder to Claude's context: save progress first (the open topic's file
-// in dev/topics/, memory), then Claude runs /handover itself and never asks the maintainer to type it. Again only after
-// 5 MB more. Never blocks, always exit 0. The maintainer (2026-10-04): "remind me to clear the chat ... from time to time,
-// have a limit of some kind ... but before suggesting always save progress somewhere, so that info isn't lost".
-// It reads the hook's JSON on stdin, the transcript's size and what was said
-// before (state/.session-size-reminded.json: each session's size when last reminded).
 use crate::cmds::devhome::DevHome;
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -14,11 +7,9 @@ use std::path::Path;
 const FIRST_MB: f64 = 5.0;
 const STEP_MB: f64 = 5.0;
 
-/// The reminder of a chat's size, as one type
 pub struct SizeReminder;
 
 impl SizeReminder {
-    /// The reminder for a transcript of `size_mb`, last reminded at `last` MB (none: never); none when none is due
     pub fn reminder(size_mb: f64, last: Option<f64>, topics: &str) -> Option<String> {
         if size_mb < FIRST_MB || last.is_some_and(|l| size_mb < l + STEP_MB) {
             return None;
@@ -33,18 +24,16 @@ impl SizeReminder {
         ))
     }
 
-    /// What the hook prints: the reminder as context for Claude
     fn output(note: &str) -> String {
         json!({ "hookSpecificOutput": { "hookEventName": "UserPromptSubmit", "additionalContext": note } }).to_string()
     }
 
-    /// The hook's one run: what to print, if anything. Anything failing: nothing
     fn remind(tools: &Path) -> Option<String> {
         let mut text = String::new();
         std::io::stdin().read_to_string(&mut text).ok()?;
         let hook: Value = serde_json::from_str(&text).ok()?;
         if !crate::devchat::DevChat::is(&hook) {
-            return None; // a worker tab is cleared by message, never asked to hand over
+            return None;
         }
         let path = hook["transcript_path"].as_str().unwrap_or("");
         let session = hook["session_id"].as_str().unwrap_or("");
@@ -52,7 +41,7 @@ impl SizeReminder {
             0.0
         } else {
             fs::metadata(path).map_or(0.0, |m| m.len() as f64 / 1e6)
-        }; // no such transcript: 0
+        };
         if size_mb < FIRST_MB {
             return None;
         }
@@ -71,7 +60,6 @@ impl SizeReminder {
         Some(Self::output(&note))
     }
 
-    /// The hook never blocks: exit 0
     pub fn main(tools: &Path) -> i32 {
         if let Some(said) = Self::remind(tools) {
             println!("{said}");

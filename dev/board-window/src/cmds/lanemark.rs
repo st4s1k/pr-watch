@@ -1,6 +1,3 @@
-// `lane-mark <lane> <kind> <text>`: the devboard's Mark all seen. That lane's mark of that kind is kept in
-// state/lane-<lane>.json (the file the runners and the watchdog write, under the same lock). Twin of
-// setLaneMark in runner/ts/lanestate.mjs.
 use super::files::update_record;
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
@@ -11,17 +8,15 @@ use std::path::Path;
 const KINDS: [&str; 5] = ["seen", "tries", "shipped", "doneSeen", "pause-here"];
 pub const USAGE: &str = "usage: lane-mark <lane> <kind> <text>";
 
-/// A lane's mark file, as one type
 pub struct LaneMark;
 
 impl LaneMark {
-    /// The lane's file in state/: lane-<id>.json once the ids are taken (.lane-ids), else lane-<state name>.json
     pub(crate) fn file_name(state: &Path, lane: &str) -> String {
         let name = if lane.is_empty() || lane == "runner" {
             "queue"
         } else {
             lane
-        }; // the features runner is queue
+        };
         let moved = state.join(".lane-ids").exists();
         let id = PAUSE_ROWS
             .iter()

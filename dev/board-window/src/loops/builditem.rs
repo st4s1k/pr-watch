@@ -1,5 +1,3 @@
-// What the build loop (build.rs) hands on of its world: one item's sessions as plan.rs builds them, and the tests runner's
-// recheck (batch.rs).
 use super::batch::{BatchItem, RecheckWorld};
 use super::build::BuildWorld;
 use super::pick::Pick;
@@ -9,8 +7,6 @@ use crate::queue::text::slug_of;
 use crate::reader::parts::Parts;
 use crate::session::{End, Session};
 
-/// One item of the build loop, as plan.rs builds it: its sessions in the clone, on the base `base`; `batch`: the tests runner's
-/// items for one session
 pub(super) struct OneItem<'a> {
     pub w: &'a mut dyn BuildWorld,
     pub pick: &'a Pick,
@@ -19,7 +15,6 @@ pub(super) struct OneItem<'a> {
 }
 
 impl OneItem<'_> {
-    /// The item as a prompt names it: its title, a blank line, then its own text
     fn spec(&self) -> String {
         if self.pick.text.is_empty() {
             self.pick.title.clone()
@@ -47,7 +42,6 @@ impl Build for OneItem<'_> {
         self.w.session(task, label, &size, &self.pick.title, ask)
     }
 
-    /// A batch of 2 or more is planned as an M item
     fn size(&self) -> String {
         if self.batch.len() > 1 {
             "M".to_string()
@@ -91,7 +85,6 @@ impl Build for OneItem<'_> {
             }
     }
 
-    /// What an earlier session left uncommitted goes on a branch; the folder can always be made clean
     fn fresh(&mut self, first: bool) -> bool {
         if self.w.lane() != "testfix" {
             let item = self.pick.title.clone();
@@ -104,7 +97,6 @@ impl Build for OneItem<'_> {
         true
     }
 
-    /// A batch is one session over several items, a commit each: the review sees one commit, so it has none
     fn reviewed(&self) -> bool {
         self.batch.len() < 2 && Session::reviewed(&self.size())
     }
@@ -131,11 +123,9 @@ impl Build for OneItem<'_> {
         self.w.review_on(&size)
     }
 
-    /// The plan and build sessions say it in queue.log themselves
     fn stage(&mut self, _note: &str) {}
 }
 
-/// The build loop's world as a recheck takes it
 pub(super) struct Rechecker<'a>(pub &'a mut dyn BuildWorld);
 
 impl RecheckWorld for Rechecker<'_> {

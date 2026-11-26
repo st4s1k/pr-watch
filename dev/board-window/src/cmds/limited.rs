@@ -1,6 +1,3 @@
-// A command run under a time limit, for the checks a build runs (sonarcheck.rs, linuxtest.rs) and the finder pass's clippy
-// (refactorfind.rs): what it says goes to one temp file, it is looked at every 200 ms, and at the limit or at the caller's
-// stop it is ended the caller's way.
 use std::fs::{self, File};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, Command};
@@ -8,12 +5,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(200);
-const GRACE: Duration = Duration::from_secs(10); // a child that outlives its end by this long is killed
+const GRACE: Duration = Duration::from_secs(10);
 
-static RUNS: AtomicU32 = AtomicU32::new(0); // one log file per run of this process
+static RUNS: AtomicU32 = AtomicU32::new(0);
 
-/// How a command ended. `status`: its exit status, minus the signal's number when a signal ended it, 1 when it never started
-/// (`log` then says why). `log`: all it said, stdout and stderr as one text
 pub struct Ended {
     pub status: i32,
     pub timed_out: bool,
@@ -21,8 +16,6 @@ pub struct Ended {
     pub log: String,
 }
 
-/// Runs `cmd` until it ends. Past `limit`, or once `stop()` is true, `end` is called on it (a signal, a `docker rm`) and it
-/// is waited for. The caller sets its stdin
 pub fn run(
     cmd: &mut Command,
     limit: Duration,
@@ -53,7 +46,6 @@ pub fn run(
     ended
 }
 
-/// Waits for the child, ending it at the limit or the stop: its status
 fn wait(
     child: &mut Child,
     limit: Duration,
@@ -62,7 +54,7 @@ fn wait(
     ended: &mut Ended,
 ) -> i32 {
     let started = Instant::now();
-    let mut asked: Option<Instant> = None; // when `end` was called
+    let mut asked: Option<Instant> = None;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
@@ -71,7 +63,7 @@ fn wait(
                     .unwrap_or_else(|| -status.signal().unwrap_or(1))
             }
             Ok(None) => {}
-            Err(_) => return 1, // it cannot be asked: no wait without end
+            Err(_) => return 1,
         }
         match asked {
             None => {
@@ -83,7 +75,7 @@ fn wait(
                 }
             }
             Some(at) if at.elapsed() >= GRACE => {
-                let _ = child.kill(); // the end did not end it
+                let _ = child.kill();
             }
             Some(_) => {}
         }

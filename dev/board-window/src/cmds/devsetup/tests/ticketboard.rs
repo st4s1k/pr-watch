@@ -1,7 +1,6 @@
 use super::*;
 use std::path::PathBuf;
 
-/// A temp home and a temp clone, and a Setup over the clone
 fn world(tag: &str) -> (Setup, PathBuf) {
     let base = std::env::temp_dir().join(format!(
         "prw-ticketboard-setup-{tag}-{}",
@@ -23,7 +22,6 @@ fn world(tag: &str) -> (Setup, PathBuf) {
     )
 }
 
-/// The Mac as it was before the move: the link and both files name plugins/ticketboard, each with one other key
 fn before_the_move(s: &Setup, home: &Path) {
     let old = s.repo.join("plugins/ticketboard");
     fs::create_dir_all(home.join(".claude/skills")).unwrap();
@@ -134,7 +132,6 @@ fn a_real_folder_in_claude_skills_is_left_alone() {
     let _ = fs::remove_dir_all(home.parent().unwrap());
 }
 
-/// The program as a build leaves it: a file that runs
 fn build_the_program(s: &Setup) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let program = s
@@ -192,7 +189,6 @@ fn a_real_file_in_local_bin_is_left_alone() {
 
 const OWN: &str = ".config/ticketboard/config.json";
 
-/// PR Watch's config on this Mac, with the folder its tickets are in
 fn prw_config(home: &Path, text: &str) {
     fs::create_dir_all(home.join(".pr-watch")).unwrap();
     fs::write(home.join(".pr-watch/config.json"), text).unwrap();

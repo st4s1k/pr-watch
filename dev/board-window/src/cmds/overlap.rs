@@ -1,6 +1,3 @@
-// `prw-dev run overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
-// with the shared files. A name is a word of the item's json or its content files that is a file git tracks in the repo
-// (the dev chat folds the overlapping items by hand at queue time; the runner builds each as it is).
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::donegit::git;
@@ -11,7 +8,6 @@ use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: prw-dev run overlap <item id | title start>";
 
-/// One queued or later item: its lane, id, title and the text that names its files
 struct Queued {
     lane: &'static str,
     later: bool,
@@ -20,8 +16,6 @@ struct Queued {
     text: String,
 }
 
-/// The files a text names that `tracked` holds: a word (letters, digits, `_ . / -`) with its closing `.` and leading `./`
-/// off; a tools item tries `dev/<word>` first, any other lane the bare word first
 pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for word in
@@ -45,7 +39,6 @@ pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeS
     out
 }
 
-/// Every queued item of every lane, then every later one (never parked or done), and the lines of the files that could not be read
 fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
     let (queue, mut kept) = (DevHome::of(tools).join("queue"), Kept::default());
     let (mut out, mut bad) = (vec![], vec![]);
@@ -110,7 +103,7 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         .filter(|q| !q.later)
         .find(|q| q.id == *arg || q.title == *arg)
     {
-        Some(q) => vec![q], // an id or a whole title is exact
+        Some(q) => vec![q],
         None => all
             .iter()
             .filter(|q| !q.later && q.title.starts_with(arg.as_str()))

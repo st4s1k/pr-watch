@@ -9,7 +9,7 @@ fn a_failed_scan_says_its_error_line() {
     assert_eq!(
         scan_error("[WARN] slow\nINFO start\nat x.y\nplain words\nmore"),
         "plain words"
-    ); // no ERROR: the first plain line
+    );
     assert_eq!(scan_error("INFO only\n"), "INFO only");
     assert_eq!(scan_error(""), "");
 }
@@ -37,7 +37,7 @@ fn a_page_is_read_after_the_cli_s_first_line() {
             file: "dev/b.ts".into(),
             ..Issue::default()
         }
-    ); // a missing line is 0, no impact no quality
+    );
     assert_eq!(found.len(), 2);
 }
 
@@ -50,8 +50,8 @@ fn a_scan_s_end_is_done_timed_out_or_failed() {
         log: log.into(),
     };
     assert_eq!(scan_of(&ended(0, false, "")), Scan::Done);
-    assert_eq!(scan_of(&ended(143, true, "")), Scan::TimedOut); // ended at the limit
-    assert_eq!(scan_of(&ended(-15, false, "")), Scan::TimedOut); // a signal ended it
+    assert_eq!(scan_of(&ended(143, true, "")), Scan::TimedOut);
+    assert_eq!(scan_of(&ended(-15, false, "")), Scan::TimedOut);
     assert_eq!(
         scan_of(&ended(3, false, "Docker not running\n")),
         Scan::Failed("Docker not running".into())

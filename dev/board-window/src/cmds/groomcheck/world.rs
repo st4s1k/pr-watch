@@ -1,5 +1,3 @@
-// What the groom's code check reads, once per run: every live item of every lane (queued, parked, later) with the text of
-// its files, the ids done, the repo's tracked files and the files git shows deleted, and DECISIONS.md's titles.
 use crate::cmds::devhome::DevHome;
 use crate::reader::donegit::git;
 use crate::reader::holds::{self, Holds};
@@ -27,7 +25,6 @@ impl Place {
     }
 }
 
-/// One live item: where it stands, its fields, the text of its files and its path under dev/queue
 pub struct Entry {
     pub folder: &'static str,
     pub state: &'static str,
@@ -36,7 +33,6 @@ pub struct Entry {
     pub text: String,
 }
 
-/// What an id is: done, or cut; anything else with an id is live
 #[derive(Clone, PartialEq, Debug)]
 pub enum Fate {
     Live,
@@ -47,19 +43,18 @@ pub enum Fate {
 #[derive(Default)]
 pub struct World {
     pub live: Vec<Entry>,
-    pub fates: HashMap<String, (String, Fate)>, // id -> (title, fate)
-    pub notes: Vec<String>, // faults not bound to an item (a file nobody lists, one that cannot be read)
+    pub fates: HashMap<String, (String, Fate)>,
+    pub notes: Vec<String>,
     pub repo: PathBuf,
     pub tracked: HashSet<String>,
-    pub gone: HashSet<String>, // files git shows deleted and the repo no longer tracks
-    pub decisions: Vec<String>, // each title in bold, as DECISIONS.md writes it
-    pub log: Vec<String>,      // the lines of state/queue.log (none when there is no file)
+    pub gone: HashSet<String>,
+    pub decisions: Vec<String>,
+    pub log: Vec<String>,
     pub holds: Holds,
-    pub waits: BTreeMap<String, String>, // holds.json "waiting" by lane id: the Bugs-first wait, the usage gate's pause
+    pub waits: BTreeMap<String, String>,
 }
 
 impl World {
-    /// The needs not met yet: an item's needs by id and part (reader/parts.rs `unmet`), a live item's own text for its parts
     pub fn unmet(&self, needs: &[String]) -> Vec<String> {
         let done = |id: &str| matches!(self.fates.get(id), Some((_, Fate::Done)));
         parts::unmet(needs, done, |id| {
@@ -71,14 +66,12 @@ impl World {
     }
 }
 
-/// The repo around the tools folder: PR_WATCH_REPO, else its parent (overlap's rule)
 pub fn repo_of(tools: &Path) -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_REPO")
         .map(PathBuf::from)
         .or_else(|| tools.parent().map(Path::to_path_buf))
 }
 
-/// DECISIONS.md's titles: the bold words after a line's "- **", across line ends, spaces made single
 pub fn titles_of(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = vec![];
@@ -92,7 +85,7 @@ pub fn titles_of(text: &str) -> Vec<String> {
             let title = bold
                 .strip_prefix('[')
                 .and_then(|b| b.rfind("](").map(|i| &b[..i]))
-                .unwrap_or(bold); // the index links its titles: [title](decisions/name.md)
+                .unwrap_or(bold);
             out.push(title.split_whitespace().collect::<Vec<_>>().join(" "));
         }
     }
@@ -129,11 +122,10 @@ fn stray(queue: &Path, sub: &str, notes: &mut Vec<String>) {
     }
 }
 
-/// Every item of every lane, the done ids and the repo's files; `git` calls that fail leave their set empty and say why in `notes`
 pub fn load(tools: &Path) -> World {
     let (queue, mut kept) = (DevHome::of(tools).join("queue"), Kept::default());
     let (mut live, mut fates, mut notes) = (vec![], HashMap::new(), vec![]);
-    let mut listed: HashSet<String> = HashSet::new(); // every items/…md some json lists, live or done
+    let mut listed: HashSet<String> = HashSet::new();
     for (folder, state) in items::lanes() {
         for (place, sub) in [
             (Place::Queued, folder.to_string()),
@@ -227,7 +219,7 @@ pub fn load(tools: &Path) -> World {
             .filter(|f| !f.is_empty() && !tracked.contains(*f))
             .map(str::to_string)
             .collect(),
-        Err(_) => HashSet::new(), // a repo with no commit yet
+        Err(_) => HashSet::new(),
     };
     let decisions = fs::read_to_string(repo.join("DECISIONS.md"))
         .map(|t| titles_of(&t))

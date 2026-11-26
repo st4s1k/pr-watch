@@ -1,17 +1,3 @@
-// prw-dev run live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one line
-// per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer file>.sid,
-// the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's tokens so far
-// in .tokens (the total at the end), and its final answer in <answer file>. session/world.rs runs it beside claude
-// as `prw-dev run live <answer> <label>`, the command line the board and the watchdog find a runner session by (reader/procs).
-//
-//   00:31 read   WORK.md
-//   00:32 run    TEST_JOBS=4 tests/run.sh test_sessions
-//   00:35 note   The skill now says to use Glob for the tickets folder…
-//   00:36 think  Which of the two files holds it…   (a thinking block, when the stream carries one)
-//
-// An Antigravity stream (init, step_update and a last result event, told from Claude's by their shape) gives the same: a step
-// line per tool call, the answer, and its tokens (the sum of the steps' so far, the result's total at the end).
-// Every answer passes through here: a field the stream lacks counts as empty, nothing in it can stop the run.
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
 use serde_json::{Map, Value};
@@ -21,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 type Given = Map<String, Value>;
 
-/// A Claude tool's word (a tool not here: its first 6 letters)
 const KIND: &[(&str, &str)] = &[
     ("Read", "read"),
     ("Edit", "edit"),
@@ -36,7 +21,6 @@ const KIND: &[(&str, &str)] = &[
     ("WebFetch", "fetch"),
 ];
 const FILES: &[&str] = &["Read", "Edit", "Write", "MultiEdit"];
-/// Antigravity's tools by their words
 const AGY_KIND: &[(&str, &str)] = &[
     ("run_command", "run"),
     ("view_file", "read"),
@@ -57,16 +41,12 @@ const AGY_WHAT: &[&str] = &[
     "File",
     "Query",
     "Pattern",
-]; // what a call works on
+];
 
-// Python's ways of printing (runner/ts/pyform.ts): where a person or a test reads the exact text
-
-/// str.split() splits at these
 fn py_space(c: char) -> bool {
     matches!(c, '\t'..='\r' | '\x1c'..='\x1f' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
 }
 
-/// " ".join(text.split()): its words, one space between them
 pub(crate) fn words(text: &str) -> String {
     text.split(py_space)
         .filter(|w| !w.is_empty())
@@ -74,7 +54,6 @@ pub(crate) fn words(text: &str) -> String {
         .join(" ")
 }
 
-/// The lines of text.splitlines()
 fn splitlines(text: &str) -> Vec<String> {
     let mut lines = vec![String::new()];
     let mut chars = text.chars().peekable();
@@ -97,12 +76,10 @@ fn splitlines(text: &str) -> Vec<String> {
     lines
 }
 
-/// JavaScript's trim (what the answer's emptiness is judged by)
 fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
-/// json.dumps(value): ", " between items, ": " after a key, every character past ASCII as \uXXXX (per UTF-16 unit)
 pub(crate) fn py_json(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
@@ -140,7 +117,6 @@ pub(crate) fn py_json(value: &Value) -> String {
     }
 }
 
-/// str(value): a text as it is, True and False, None, a number as written; a list or a record as JSON
 pub(crate) fn py_str(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
@@ -151,7 +127,6 @@ pub(crate) fn py_str(value: &Value) -> String {
     }
 }
 
-/// Whether JavaScript counts the value as true (a text, number or flag that is not empty, zero or false)
 pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) | Some(Value::Bool(false)) => false,
@@ -161,7 +136,6 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// A field's text: none for a field that is missing
 fn text(v: Option<&Value>) -> String {
     match v {
         None | Some(Value::Null) => String::new(),
@@ -169,18 +143,15 @@ fn text(v: Option<&Value>) -> String {
     }
 }
 
-/// The record in a field; an empty one when it is not there or not a record
 fn record(v: Option<&Value>) -> &Given {
     static NONE: std::sync::LazyLock<Given> = std::sync::LazyLock::new(Map::new);
     v.and_then(Value::as_object).unwrap_or(&NONE)
 }
 
-/// The first `n` characters
 fn cut(text: &str, n: usize) -> String {
     text.chars().take(n).collect()
 }
 
-/// Its words on one line, cut at 150 characters with "…"
 fn short(said: &str) -> String {
     let t = words(said);
     if t.chars().count() <= 150 {
@@ -190,8 +161,6 @@ fn short(said: &str) -> String {
     }
 }
 
-/// What a tool works on: a file (its path from the folder that holds the clone), a command's description, a search, an
-/// agent's task; `parent`: the folder that holds the clone
 fn what(tool: &str, given: &Given, parent: &str) -> String {
     let field = |k: &str| text(given.get(k));
     if FILES.contains(&tool) {
@@ -213,7 +182,6 @@ fn what(tool: &str, given: &Given, parent: &str) -> String {
     }
 }
 
-/// A tool's word: its own, else its name, small, its first 6 letters
 fn kind_of(table: &[(&str, &str)], name: &str) -> String {
     table
         .iter()
@@ -221,13 +189,10 @@ fn kind_of(table: &[(&str, &str)], name: &str) -> String {
         .map_or_else(|| cut(&name.to_lowercase(), 6), |(_, k)| k.to_string())
 }
 
-/// A step's line: "00:31 read   WORK.md"
 fn step_line(at: &str, kind: &str, said: &str) -> String {
     format!("{at} {kind:<6} {}", short(said))
 }
 
-/// A step line read back: its time, its word and its headline ("17:16", "read", "pr-watch/BUILDING.md"); none for a line that
-/// starts with no time
 pub fn parse_step(line: &str) -> Option<(&str, &str, &str)> {
     let at = line.get(..5).filter(|t| {
         t.bytes().enumerate().all(|(i, c)| {
@@ -245,7 +210,6 @@ pub fn parse_step(line: &str) -> Option<(&str, &str, &str)> {
     Some((at, kind, said.trim()))
 }
 
-/// The steps of an assistant event: each tool it calls, each thing it says
 fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
     let blocks = record(event.get("message"))
         .get("content")
@@ -276,12 +240,10 @@ fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
     steps
 }
 
-/// An Antigravity event told from Claude's: it has "event" and no "type"
 fn is_agy(event: &Given) -> bool {
     event.get("event").is_some_and(Value::is_string) && !event.contains_key("type")
 }
 
-/// The step of a step_update event: a tool call when it starts (it comes again when it is done), else none
 fn agy_step(event: &Given, parent: &str) -> Option<(String, String)> {
     let u = record(event.get("step_update"));
     if u.get("step_type").and_then(Value::as_str) != Some("tool")
@@ -300,7 +262,6 @@ fn agy_step(event: &Given, parent: &str) -> Option<(String, String)> {
     Some((kind_of(AGY_KIND, &name), said))
 }
 
-/// The answer's last line, for the end step; "no answer" when it has none
 fn last_line(answer: &str) -> String {
     let trimmed = js_trim(answer);
     if trimmed.is_empty() {
@@ -310,8 +271,6 @@ fn last_line(answer: &str) -> String {
     }
 }
 
-/// Where a follow writes: `live`: live.log, `parent`: the folder that holds the clone, `at`: the time of a step, `print`:
-/// the screen, `spend`: a keyed session's cost, `by_token`: the session runs on the ant sign-in's token
 pub struct To<'a> {
     pub live: &'a Path,
     pub parent: &'a str,
@@ -321,14 +280,12 @@ pub struct To<'a> {
     pub spend: &'a mut dyn FnMut(f64),
 }
 
-/// `line` and a new line at the end of `file`; a failure is not the stream's
 fn append(file: &Path, line: &str) {
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(file) {
         let _ = writeln!(f, "{line}");
     }
 }
 
-/// A number as JavaScript writes it: a whole one without a point
 fn number(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {
         format!("{}", n as i64)
@@ -337,13 +294,10 @@ fn number(n: f64) -> String {
     }
 }
 
-/// The file beside the answer: `<answer><suffix>`
 fn beside(answer: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(format!("{}{suffix}", answer.display()))
 }
 
-/// What an Antigravity event adds: its conversation id in .sid, a step, the tokens so far, the answer at the result.
-/// Returns the answer when the event is the result
 fn agy_event(
     event: &Given,
     answer: &Path,
@@ -372,7 +326,7 @@ fn agy_event(
         }
     }
     if kind == "init" {
-        let _ = fs::write(beside(answer, ".tokens"), "0\n"); // the board's row: tokens so far
+        let _ = fs::write(beside(answer, ".tokens"), "0\n");
     }
     if let Some(used) = record(event.get("step_update"))
         .get("usage")
@@ -398,8 +352,6 @@ fn agy_event(
     None
 }
 
-/// The stream's `lines` read to their end, a step line each, then the answer file and the `end` step. A line that is no
-/// JSON record is skipped
 pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &str, to: To) {
     let To {
         live,
@@ -418,8 +370,8 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
     say("start", &format!("{label} session"));
     let mut answer = String::new();
     let mut sid = String::new();
-    let mut tokens = 0.0; // Antigravity's, summed over the steps (the result gives the total)
-    let mut keyed = false; // the session runs on the API credit: its cost is counted
+    let mut tokens = 0.0;
+    let mut keyed = false;
     for raw in lines {
         let Ok(Value::Object(event)) = serde_json::from_str::<Value>(&raw) else {
             continue;
@@ -437,7 +389,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
             .and_then(Value::as_str)
             .filter(|i| !i.is_empty() && *i != sid)
         {
-            sid = id.to_string(); // <answer file>.sid: the runner resumes a session the network or a pause cut off
+            sid = id.to_string();
             let _ = fs::write(beside(answer_file, ".sid"), format!("{sid}\n"));
         }
         let kind = (
@@ -446,9 +398,8 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
         );
         if kind == (Some("system"), Some("init")) {
             keyed = by_token
-                || event.get("apiKeySource").and_then(Value::as_str) == Some("ANTHROPIC_API_KEY"); // a bearer token says "none"
+                || event.get("apiKeySource").and_then(Value::as_str) == Some("ANTHROPIC_API_KEY");
             for part in ["model", "effort", "apiKeySource"] {
-                // <answer file>.model, .effort: what "default" runs on, at what effort
                 if let Some(v) = event
                     .get(part)
                     .filter(|v| !v.is_null() && v.as_str() != Some(""))
@@ -485,7 +436,6 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
 
 const USAGE: &str = "live: usage: prw-dev run live <answer file> [<label>]";
 
-/// `prw-dev run live <answer file> [<label>]`: the stream on stdin followed to its end; exit 0, 1 on a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let Some(answer) = args.first() else {
         eprintln!("{USAGE}");

@@ -1,10 +1,3 @@
-// The week every 15 minutes, for the devboard's chart (twin of usage/usage.ts series(), watch.ts course() and
-// builds.ts): {points: [[x, y], ...] with x in % of the week's time from its start (Monday to Monday) and y in % of the
-// week used; builds: the same for the runners' own sessions, at the same x; prwatch: what PR Watch's sessions used;
-// extra: only in a week past 100 % (from its moment on, to now: the account's extra usage as % of its monthly cap above 100, with
-// extra_cap, that cap in dollars; else 100 plus the use since as % of the use before it, a guess);
-// falls: this week's resets, each {x, before, after, estimate} (falls.rs: the lines fall straight down there);
-// opens: where the week's last 12 h start; days: each day's name from the start; start: when the week started (ISO), for the Day view's hours}.
 use super::extra::Extra;
 use super::falls::{Falls, Span};
 use super::logs::{Logs, Row};
@@ -15,14 +8,11 @@ use super::{World, DAY, HOUR, MINUTE, WEEK};
 use jiff::Timestamp;
 use serde_json::{json, Value};
 
-const STEP: i64 = 15 * MINUTE; // a point every 15 minutes: a spike within an hour shows
+const STEP: i64 = 15 * MINUTE;
 
-/// The week's series for the devboard's chart
 pub struct Series;
 
 impl Series {
-    /// The week's course: [moment, % of the week used], 15 minutes apart from `begin`, the last one `now` at `used`: the
-    /// replies' units since `begin` added up, scaled so they end at `used`
     pub(super) fn course(rows: &[&Row], used: f64, begin: i64, now: i64) -> Vec<(i64, f64)> {
         let mut rs: Vec<(i64, f64)> = rows
             .iter()
@@ -45,8 +35,6 @@ impl Series {
         points
     }
 
-    /// The week's course over its `spans`: in each, the replies' climb from the level it starts at to the one it ends at. At a
-    /// fall there are two points, the level before, then the level after
     pub(super) fn week_walk(all: &[&Row], spans: &[Span]) -> Vec<(i64, f64)> {
         spans
             .iter()
@@ -58,8 +46,6 @@ impl Series {
             .collect()
     }
 
-    /// The course of `part` (the builds, PR Watch) over the week's `spans`: in each, its share of the week's climb there, on
-    /// top of what it had; a fall leaves it the week's share (after / before): who got how much back is not known
     pub(super) fn across(part: &[&Row], all: &[Row], spans: &[Span]) -> Vec<(i64, f64)> {
         let (mut walk, mut level) = (vec![], 0.0);
         for s in spans {
@@ -75,14 +61,13 @@ impl Series {
         walk
     }
 
-    /// What `part` used of the week from `begin` to `now`, in %: its units' share of all of `rows`' there, of `used`
     pub(super) fn share(part: &[&Row], rows: &[Row], used: f64, begin: i64, now: i64) -> f64 {
         let units = |rs: &mut dyn Iterator<Item = &Row>| {
             rs.filter(|r| begin <= r.at && r.at <= now)
                 .map(|r| r.units)
                 .sum::<f64>()
                 + 0.0
-        }; // the sum of none is -0.0
+        };
         let total = units(&mut rows.iter());
         if total != 0.0 {
             used * units(&mut part.iter().copied()) / total
@@ -95,8 +80,6 @@ impl Series {
         (v * 100.0).round() / 100.0
     }
 
-    /// When the week reached 100 % this week, from the live reading's rise (`rose.to` 100, kept by real.rs for this week's
-    /// reset); none before it, in another week, or when it is not between `begin` and `now`
     fn full_at(w: &World, week_reset: i64, begin: i64, now: i64) -> Option<i64> {
         let live = w.json(&w.usage("usage-live.json"))?;
         let reset = w.moment(live["week_reset"].as_str()?)?;
@@ -109,8 +92,6 @@ impl Series {
             .filter(|at| begin < *at && *at < now)
     }
 
-    /// The week past 100 %: the replies' units after `full` against those before it, added to 100, every 15 minutes to `now`.
-    /// The units before it stand for `points`: the 100, and what the week's falls gave back
     fn past_full(rows: &[Row], begin: i64, full: i64, now: i64, points: f64) -> Vec<(i64, f64)> {
         let before = Row::sum(rows, |r| begin <= r.at && r.at <= full);
         if before == 0.0 {
@@ -129,9 +110,8 @@ impl Series {
             .collect()
     }
 
-    /// The series, or none with no numbers to draw
     pub fn read(w: &World, now: i64) -> Option<Value> {
-        let rows = Logs::new(w).since(now - WEEK); // as the plain run each minute, so the cache keeps the same files
+        let rows = Logs::new(w).since(now - WEEK);
         let (used, week_reset) = Reading::week_now(w, now, &rows)?;
         let start = week_reset - WEEK;
         let falls = Falls::read(w, week_reset);
@@ -171,7 +151,7 @@ impl Series {
             );
             extra = Series::past_full(&rows, start, full, now, 100.0 + falls.back());
             if let Some((line, cap)) = Extra::course(&Extra::readings(w), full, now) {
-                (extra, cap_of) = (line, Some(cap)); // read from the account
+                (extra, cap_of) = (line, Some(cap));
             }
         }
         let mut series = json!({
@@ -184,7 +164,6 @@ impl Series {
             "start": World::iso(start),
         });
         if extra.iter().any(|p| p.1 > 100.0) {
-            // flat at 100 is no week past it; a month's fall still draws
             series["extra"] = json!(drawn(extra));
             if let Some(cap) = cap_of {
                 series["extra_cap"] = json!(cap);

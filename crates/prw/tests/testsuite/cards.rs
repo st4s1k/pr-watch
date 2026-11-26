@@ -2260,7 +2260,7 @@ mod cards_mine_opens {
     }
 
     #[test]
-    fn the_call_row_opens_to_each_open_comment_not_a_call() {
+    fn the_call_row_opens_to_each_open_comment() {
         let call = json!({"id": "PRRT_1", "label": "c1", "by": "lena", "said": {"state": "your call"},
             "comments": [{"by": "lena", "text": "Why not reuse it?"}]});
         let plain = json!({"id": "PRRT_2", "label": "c2", "by": "sam", "comments": [{"by": "sam", "text": "Rename it."}]});
@@ -2282,9 +2282,115 @@ mod cards_mine_opens {
             .collect();
         assert_eq!(
             ids,
-            [&json!("PRRT_2")],
-            "the call itself and the answered one are not listed"
+            [&json!("PRRT_1"), &json!("PRRT_2")],
+            "both open comments, including the call, are listed while the answered one stays out"
         );
+    }
+
+    #[test]
+    fn an_ended_call_row_lists_a_your_call_comment_and_matches_the_titles_count() {
+        let call = thread(json!({
+            "id": "PRRT_1",
+            "label": "c1",
+            "url": "https://github.com/acme/api/pull/191#discussion_r1",
+            "said": {"state": "your call", "why": "Did anyone change the org by hand?"},
+        }));
+        let plain = thread(json!({
+            "id": "PRRT_2",
+            "label": "c2",
+            "url": "https://github.com/acme/api/pull/191#discussion_r2",
+            "comments": [{"by": "sam", "at": "2026-11-02T09:32:00Z", "text": "Rename it."}],
+        }));
+        let items = json!([point(
+            7,
+            "calls",
+            "1 fix session ended, 1 comment still open · you",
+            "you"
+        )]);
+
+        let one_comment = open_fold(&card(
+            json!([]),
+            items.clone(),
+            json!({
+                "state": "your_call",
+                "fromReviewers": {"threads": [call.clone()]},
+                "thread": {"tell": {"state": "none"}},
+            }),
+        ));
+        let opens = &row(&one_comment, "ended")["opens"];
+        let parts = opens["parts"].as_array().unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0]["id"], "PRRT_1");
+        assert_eq!(
+            parts[0]["place"]["url"],
+            "https://github.com/acme/api/pull/191#discussion_r1"
+        );
+        assert!(
+            parts[0]["state"]["said"]["text"]
+                .as_str()
+                .unwrap_or("")
+                .contains("your call"),
+            "{}",
+            parts[0]
+        );
+
+        let two_comments = open_fold(&card(
+            json!([]),
+            items,
+            json!({
+                "state": "your_call",
+                "fromReviewers": {"threads": [call, plain]},
+                "endedFix": [{"id": "PRJ-191-api-191-fix", "endedAt": "2026-11-02T09:50:00Z"}],
+                "thread": {"tell": {"state": "none"}},
+            }),
+        ));
+        let ended = row(&two_comments, "ended");
+        assert!(
+            ended["title"]
+                .as_str()
+                .unwrap_or("")
+                .contains("1 fix session ended, 2 comments still open"),
+            "{}",
+            ended["title"]
+        );
+        let parts = ended["opens"]["parts"].as_array().unwrap();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0]["kind"], "session");
+        assert_eq!(parts[0]["id"], "PRJ-191-api-191-fix");
+        assert_eq!(parts[0]["endedAt"], "09:50");
+        assert_eq!(parts[1]["id"], "PRRT_1");
+        assert_eq!(parts[2]["id"], "PRRT_2");
+    }
+
+    #[test]
+    fn a_call_row_whose_only_comment_is_answered_is_not_counted_and_has_no_chevron() {
+        let answered = thread(json!({"id": "PRRT_3", "answered": true}));
+        let items = json!([point(
+            7,
+            "calls",
+            "Fix sessions ended, 1 comment still open · you",
+            "you"
+        )]);
+        let fold = open_fold(&card(
+            json!([]),
+            items,
+            json!({
+                "state": "your_call",
+                "fromReviewers": {"threads": [answered]},
+                "thread": {"tell": {"state": "none"}},
+            }),
+        ));
+        let ended = row(&fold, "ended");
+        assert!(
+            !ended["title"]
+                .as_str()
+                .unwrap_or("")
+                .contains("1 comment still open"),
+            "{}",
+            ended["title"]
+        );
+        assert_eq!(ended["body"], false);
+        assert!(ended["opens"].is_null());
     }
 
     #[test]

@@ -31,7 +31,7 @@ use crate::panelgrip::PanelGrip;
 use crate::panelsizes::PanelSizes;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
-use crate::pending::{Control, Ended, Listed};
+use crate::pending::{self, Control, Ended, Listed};
 use crate::presence::Presence;
 #[cfg(feature = "dev")]
 use crate::profile::Profiler;
@@ -41,7 +41,6 @@ use crate::queuepane::QueueGo;
 use crate::raisedialog::RaiseDialog;
 use crate::recentpane::RecentGo;
 use crate::refusal::Refusal;
-use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
 use crate::rowactions::Show;
 use crate::screendialog::ScreenDialog;
@@ -224,7 +223,6 @@ impl App {
         self.poll_recent();
         self.poll_chat(now);
         self.state.update.poll(&*self.prw);
-        self.poll_review_now();
         self.poll_panel(ui.ctx(), now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
@@ -782,32 +780,6 @@ impl App {
         }
     }
 
-    fn poll_review_now(&mut self) {
-        let polled = self.state.reviews.now.poll();
-        if polled.is_empty() {
-            return;
-        }
-        for one in polled {
-            match one {
-                Polled::Done(words) => {
-                    if !words.is_empty() {
-                        self.said = words;
-                    }
-                }
-                Polled::Refused => {}
-                Polled::Busy(question) => match question.kept.clone() {
-                    Some(how) => {
-                        if let Some(press) = question.answer(&how, false) {
-                            self.send_card_action(press);
-                        }
-                    }
-                    None => self.state.busy = Some(BusyAsk::new(*question)),
-                },
-            }
-        }
-        self.state.reviews.read_after_press(&*self.prw);
-    }
-
     fn reviews_go(&mut self, go: Option<ReviewsGo>, ctx: &Context) {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
@@ -816,7 +788,8 @@ impl App {
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
             Some(ReviewsGo::Card(action)) => self.send_card_action(action),
             Some(ReviewsGo::ReviewNow { key, repo, number }) => {
-                self.state.reviews.now.send(&*self.prw, &key, &repo, number);
+                self.state.reviews.now.forget(&key);
+                self.send_card_action(CardAction::ReviewNow { key, repo, number });
             }
             Some(ReviewsGo::Copy(prompt)) => {
                 ctx.copy_text(prompt);
@@ -1054,10 +1027,8 @@ impl App {
     }
 
     fn send_card_action(&mut self, action: CardAction) {
-        let prw = &self.prw;
-        self.state
-            .pending
-            .press(action, |action| prw.card_action(action));
+        let prw = &*self.prw;
+        self.state.pending.press(action, |action| action.send(prw));
     }
 
     fn poll_actions(&mut self) {
@@ -1066,6 +1037,7 @@ impl App {
         let mut reviews_pressed = false;
         let mut queue_pressed = false;
         let mut sessions_pressed = false;
+        let mut review_now_pressed = false;
         for Ended { action, result } in self.state.pending.poll() {
             refresh = true;
             ticket_pressed |= matches!(action, CardAction::Ticket { .. });
@@ -1081,22 +1053,38 @@ impl App {
                 CardAction::Press { .. } | CardAction::Busy { .. } | CardAction::HeldMine { .. }
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
+            review_now_pressed |= matches!(action, CardAction::ReviewNow { .. });
             match result {
-                Ok(words) => {
+                Ok(pending::Heard::Words(words)) => {
                     if !words.is_empty() {
                         self.said = words;
                     }
                 }
-                Err(why) => {
-                    if let CardAction::Ticket {
-                        key,
-                        press: TicketPress::Answer { text },
-                        ..
-                    } = &action
-                    {
-                        self.state.tickets.asks.unsent(key, text, why.clone());
+                Ok(pending::Heard::Busy(question)) => match question.kept.clone() {
+                    Some(how) => {
+                        if let Some(press) = question.answer(&how, false) {
+                            self.send_card_action(press);
+                        }
                     }
-                    self.said = why;
+                    None => self.state.busy = Some(BusyAsk::new(*question)),
+                },
+                Err(why) => {
+                    if let CardAction::ReviewNow { key, .. } = &action {
+                        for (control, target) in action.keys() {
+                            self.state.pending.clear_reasons(&control, &[target]);
+                        }
+                        self.state.reviews.now.refuse(key, why);
+                    } else {
+                        if let CardAction::Ticket {
+                            key,
+                            press: TicketPress::Answer { text },
+                            ..
+                        } = &action
+                        {
+                            self.state.tickets.asks.unsent(key, text, why.clone());
+                        }
+                        self.said = why;
+                    }
                 }
             }
         }
@@ -1111,6 +1099,9 @@ impl App {
         }
         if queue_pressed {
             self.state.queue.read_after_press(&*self.prw);
+        }
+        if review_now_pressed {
+            self.state.reviews.read_after_press(&*self.prw);
         }
         if reviews_pressed && self.on_screen(Pane::Reviews) {
             self.state.reviews.refresh(&*self.prw);

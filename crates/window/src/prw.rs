@@ -11,7 +11,7 @@ use crate::merged::{MergedAnswer, MergedPress};
 use crate::minepress::MinePress;
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
-use crate::pending::{Control, Intent};
+use crate::pending::{Control, Flight, Intent};
 use crate::queue::QueueAnswer;
 use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
@@ -73,6 +73,11 @@ pub enum CardAction {
     },
     HeldMine {
         key: String,
+    },
+    ReviewNow {
+        key: String,
+        repo: String,
+        number: u32,
     },
     Ticket {
         key: String,
@@ -170,6 +175,9 @@ impl CardAction {
             CardAction::Session { id, word: w, .. } => (Control::Session(w.clone()), id.clone()),
             CardAction::Busy { key, .. } => (Control::Review("busy".into()), key.clone()),
             CardAction::HeldMine { key } => return in_each_list("held-mine", key),
+            CardAction::ReviewNow { key, .. } => {
+                (Control::Review("review-now".into()), key.clone())
+            }
             CardAction::Start { key, .. } => word("start", key),
             CardAction::Approve { key, .. } => (Control::Review("approve".into()), key.clone()),
             CardAction::Mine {
@@ -208,6 +216,14 @@ impl CardAction {
             CardAction::Busy { how, .. } if how == "wait" => Some(Intent::Words("Queuing\u{2026}")),
             CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
             CardAction::HeldMine { .. } => Some(Intent::Words("Opening\u{2026}")),
+            CardAction::ReviewNow { .. } => Some(Intent::Words("Queuing\u{2026}")),
+        }
+    }
+
+    pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
+        match self {
+            CardAction::ReviewNow { repo, number, .. } => Box::new(prw.review_now(repo, number)),
+            action => Box::new(prw.card_action(action)),
         }
     }
 

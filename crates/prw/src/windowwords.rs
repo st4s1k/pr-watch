@@ -182,6 +182,10 @@ impl Served {
                 json!({"action": "review-busy", "repo": repo, "pr": number, "how": how, "always": always}),
             ),
             CardAction::HeldMine { key } => ("/api/usage/mine", json!({"key": key})),
+            CardAction::ReviewNow { repo, number, .. } => (
+                "/api/action",
+                json!({"action": "review-now", "repo": repo, "pr": number}),
+            ),
             CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
             CardAction::Ticket {
                 key,
@@ -473,9 +477,13 @@ impl Prw for Served {
     }
 
     fn review_now(&self, repo: String, number: u32) -> Receiver<Result<Pressed, String>> {
+        let (path, body) = Self::request(CardAction::ReviewNow {
+            key: String::new(),
+            repo,
+            number,
+        });
         self.on_thread(move |state_dir| {
-            let body = json!({"action": "review-now", "repo": repo, "pr": number}).to_string();
-            match prw_serve::Serve::of(state_dir).post("/api/action", &body) {
+            match prw_serve::Serve::of(state_dir).post(path, &body.to_string()) {
                 Ok((status, raw)) if Self::accepted(status, &raw).is_some() => Pressed::parse(&raw)
                     .map_err(|err| format!("could not read the Review now answer: {err}")),
                 Ok((status, raw)) => Err(Self::refusal(status, &raw)),

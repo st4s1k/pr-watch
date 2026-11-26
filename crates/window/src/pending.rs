@@ -1,4 +1,6 @@
+use crate::busyask::BusyQuestion;
 use crate::prw::CardAction;
+use crate::reviewnow::Pressed;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -63,22 +65,70 @@ struct Held {
     stage: Stage,
 }
 
-pub struct Ended {
-    pub action: CardAction,
-    pub result: Result<String, String>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heard {
+    Words(String),
+    Busy(Box<BusyQuestion>),
 }
 
-type Answer = Receiver<Result<String, String>>;
+impl Heard {
+    pub fn words(&self) -> &str {
+        match self {
+            Heard::Words(words) => words,
+            Heard::Busy(_) => "",
+        }
+    }
+}
+
+impl From<String> for Heard {
+    fn from(words: String) -> Self {
+        Heard::Words(words)
+    }
+}
+
+impl From<Pressed> for Heard {
+    fn from(pressed: Pressed) -> Self {
+        match pressed.busy {
+            Some(question) => Heard::Busy(Box::new(question)),
+            None => Heard::Words(pressed.message),
+        }
+    }
+}
+
+pub trait Flight {
+    fn land(&self) -> Option<Result<Heard, String>>;
+}
+
+impl<T: Into<Heard>> Flight for Receiver<Result<T, String>> {
+    fn land(&self) -> Option<Result<Heard, String>> {
+        match self.try_recv() {
+            Ok(result) => Some(result.map(Into::into)),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                Some(Err("Card action ended without an answer".to_string()))
+            }
+        }
+    }
+}
+
+pub struct Ended {
+    pub action: CardAction,
+    pub result: Result<Heard, String>,
+}
 
 #[derive(Default)]
 pub struct Pending {
     held: BTreeMap<String, BTreeMap<Control, Held>>,
-    flying: Vec<(CardAction, Answer)>,
+    flying: Vec<(CardAction, Box<dyn Flight>)>,
     fresh: bool,
 }
 
 impl Pending {
-    pub fn press(&mut self, action: CardAction, send: impl FnOnce(CardAction) -> Answer) -> bool {
+    pub fn press(
+        &mut self,
+        action: CardAction,
+        send: impl FnOnce(CardAction) -> Box<dyn Flight>,
+    ) -> bool {
         let keys = action.keys();
         if keys
             .iter()
@@ -95,26 +145,20 @@ impl Pending {
             self.held.entry(target).or_default().insert(control, held);
         }
         self.fresh = true;
-        let receiver = send(action.clone());
-        self.flying.push((action, receiver));
+        let flight = send(action.clone());
+        self.flying.push((action, flight));
         true
     }
 
     pub fn poll(&mut self) -> Vec<Ended> {
         let mut ended = Vec::new();
-        for (action, receiver) in std::mem::take(&mut self.flying) {
-            let result = match receiver.try_recv() {
-                Ok(result) => result,
-                Err(TryRecvError::Empty) => {
-                    self.flying.push((action, receiver));
-                    continue;
-                }
-                Err(TryRecvError::Disconnected) => {
-                    Err("Card action ended without an answer".to_string())
-                }
+        for (action, flight) in std::mem::take(&mut self.flying) {
+            let Some(result) = flight.land() else {
+                self.flying.push((action, flight));
+                continue;
             };
             match &result {
-                Ok(words) => self.answered(&action, words),
+                Ok(heard) => self.answered(&action, heard.words()),
                 Err(why) => self.fail(&action.keys(), why),
             }
             ended.push(Ended { action, result });

@@ -208,7 +208,6 @@ impl ReviewsPane<'_> {
                 card,
                 all_checks: state.shows_all_checks(&row.key),
                 caret: can_open,
-                queuing: state.now.is_queuing(&row.key),
                 refused: state.now.refused(&row.key, &card.stamp),
                 pending: self.pending,
             };

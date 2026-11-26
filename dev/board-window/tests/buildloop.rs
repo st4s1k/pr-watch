@@ -2451,3 +2451,164 @@ fn part_one_clears_an_old_plan_file_then_plans() {
     );
     assert!(w.writes[1].0.ends_with("x-parts.base"), "{:?}", w.writes);
 }
+
+const KEPT: &str = "/t/state/plans/x-item.kept";
+
+fn fix_cut_off(then: Vec<End>) -> Kit {
+    let mut fix = ended("", "opus");
+    fix.offline = true;
+    let mut sessions = vec![
+        ended("READY /t/plan.md", "opus"),
+        ready("sha1", "Item."),
+        ended("READY 2 finds", "opus"),
+        fix,
+    ];
+    sessions.extend(then);
+    let mut w = kit("", &[], sessions);
+    w.raw_work = Some(vec![medium()]);
+    w
+}
+
+#[test]
+fn a_fix_cut_off_goes_on_from_its_built_commit_and_plans_nothing_new() {
+    let mut w = fix_cut_off(vec![ready("sha2", "Item."), ended("READY 0 finds", "opus")]);
+    w.stop_after = 6;
+    run(&mut w);
+    assert_eq!(
+        w.starting("session"),
+        [
+            "session plan",
+            "session build",
+            "session review",
+            "session build",
+            "session build",
+            "session review"
+        ]
+    );
+    assert!(
+        w.tasks[4].contains("git cherry-pick sha1")
+            && w.tasks[4].contains("A review found these 2 things")
+            && w.tasks[4].ends_with("THE PLAN"),
+        "{}",
+        w.tasks[4]
+    );
+    assert!(
+        w.says("  part 1 goes on from its built commit sha1: 2 finds left"),
+        "{:?}",
+        w.said
+    );
+    let kept: Vec<&str> = w
+        .writes
+        .iter()
+        .filter(|(path, _)| path == KEPT)
+        .map(|(_, text)| text.lines().next().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            "part 1 round 0 finds 0 sha1",
+            "part 1 round 1 finds 2 sha1",
+            "part 1 round 1 finds 2 sha1",
+            "part 1 round 1 finds 0 sha2",
+            ""
+        ]
+    );
+    assert!(w.has("ship sha2"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_kept_commit_that_is_gone_is_planned_and_built_again() {
+    let mut w = fix_cut_off(vec![
+        ended("READY /t/plan.md", "opus"),
+        ready("sha2", "Item."),
+        ended("READY 0 finds", "opus"),
+    ]);
+    w.lost_commit = true;
+    w.stop_after = 7;
+    run(&mut w);
+    assert_eq!(w.count("session plan"), 2, "{:?}", w.steps);
+    assert!(w.tasks.iter().all(|task| !task.contains("cherry-pick")));
+}
+
+#[test]
+fn the_kept_commit_is_on_disk_while_a_fix_or_a_resume_runs() {
+    let mut w = fix_cut_off(vec![ready("sha2", "Item."), ended("READY 0 finds", "opus")]);
+    w.stop_after = 6;
+    w.on_session = Some(|k| {
+        let held = k.files.get(KEPT).cloned().unwrap_or_default();
+        k.writes.push(("seen".into(), held));
+    });
+    run(&mut w);
+    let seen: Vec<&str> = w
+        .writes
+        .iter()
+        .filter(|(path, _)| path == "seen")
+        .map(|(_, held)| held.as_str())
+        .collect();
+    let first: Vec<&str> = seen
+        .iter()
+        .map(|held| held.lines().next().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        first,
+        [
+            "",
+            "",
+            "part 1 round 0 finds 0 sha1",
+            "part 1 round 1 finds 2 sha1",
+            "part 1 round 1 finds 2 sha1",
+            "part 1 round 1 finds 0 sha2"
+        ]
+    );
+    assert_eq!(w.files[KEPT], "");
+}
+
+#[test]
+fn a_resume_cut_off_is_gone_on_from_at_the_next_start_too() {
+    let mut cut = ended("", "opus");
+    cut.offline = true;
+    let mut w = fix_cut_off(vec![
+        cut,
+        ready("sha2", "Item."),
+        ended("READY 0 finds", "opus"),
+    ]);
+    w.stop_after = 7;
+    run(&mut w);
+    assert_eq!(w.count("session plan"), 1, "{:?}", w.steps);
+    assert!(
+        w.tasks[5].contains("git cherry-pick sha1"),
+        "{}",
+        w.tasks[5]
+    );
+    assert!(w.has("ship sha2"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_runner_that_died_in_a_review_goes_on_from_the_built_commit() {
+    for round in [0, 1] {
+        let mut w = kit(
+            "",
+            &[],
+            vec![ready("sha2", "Item."), ended("READY 0 finds", "opus")],
+        );
+        w.raw_work = Some(vec![medium()]);
+        w.files
+            .insert(KEPT.into(), format!("part 1 round {round} finds 0 sha1\n"));
+        w.stop_after = 2;
+        run(&mut w);
+        assert_eq!(w.count("session plan"), 0, "{:?}", w.steps);
+        assert!(
+            w.tasks[0].contains("git cherry-pick sha1") && !w.tasks[0].contains("A review found"),
+            "{}",
+            w.tasks[0]
+        );
+        assert_eq!(w.count("session review"), 1, "{:?}", w.steps);
+        assert!(
+            w.says("  part 1 goes on from its built commit sha1: its review left"),
+            "{:?}",
+            w.said
+        );
+        assert_eq!(w.files[KEPT], "");
+        assert!(w.has("ship sha2"), "{:?}", w.steps);
+    }
+}

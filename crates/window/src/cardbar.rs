@@ -4,6 +4,7 @@
 // Stages and What it did. A press that cannot be taken back asks first (DECISIONS "Every dangerous action asks first").
 use crate::ask::Ask;
 use crate::cardouts::Outs;
+use crate::inplace::InPlace;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, Tell, TellMove, TicketStop};
 use crate::pending::{Control, Intent, Pending};
@@ -83,13 +84,15 @@ impl CardBar {
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
-            action = Self::go(ui, card);
+            action = Self::go(ui, card, outs.pending);
             if card.send_all {
                 let tip = "The open findings not told yet, to the PR's ticket's Claude session in one message";
-                if Self::words(ui, "Send all to my session", tip).clicked() {
-                    let all = MinePress::Send { id: None };
-                    action = Some(Self::press(card, all));
+                let all = Self::press(card, MinePress::Send { id: None });
+                let place = InPlace::of(outs.pending, &all);
+                if !place.draw(ui) && Self::words(ui, "Send all to my session", tip).clicked() {
+                    action = Some(all);
                 }
+                place.reason(ui);
             }
             if let Some(tell) = &card.tell {
                 action = Self::tell(ui, card, tell, outs).or(action.take());
@@ -99,9 +102,12 @@ impl CardBar {
                     "This PR and the ones on it, or every PR of {}, turn amber; Merge holds them until you clear it",
                     card.wait_ticket
                 );
-                if Self::words(ui, "Wait for someone", &tip).clicked() {
+                let control = MinePress::wait_set(&card.wait_ticket);
+                let place = InPlace::at(outs.pending, control, card.key.clone());
+                if !place.draw(ui) && Self::words(ui, "Wait for someone", &tip).clicked() {
                     *outs.wait = Some(WaitForm::new(card));
                 }
+                place.reason(ui);
             }
             if let Some(stop) = &card.ticket_stop {
                 Self::stop(ui, stop, outs);
@@ -136,18 +142,22 @@ impl CardBar {
     }
 
     /// Review now or Go first; cut off, with the reason in its hover, while private reviews do not run.
-    fn go(ui: &mut Ui, card: &Card) -> Option<CardAction> {
+    fn go(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
         let go = card.go.as_ref()?;
-        let pressed = ui
-            .add_enabled_ui(!go.off, |ui| Self::words(ui, &go.words, &go.tip))
-            .inner
-            .clicked();
-        pressed.then(|| CardAction::Press {
+        let action = CardAction::Press {
             key: card.key.clone(),
             repo: card.repo.clone(),
             number: card.number,
             word: go.word.clone(),
-        })
+        };
+        let place = InPlace::of(pending, &action);
+        let pressed = !place.draw(ui)
+            && ui
+                .add_enabled_ui(!go.off, |ui| Self::words(ui, &go.words, &go.tip))
+                .inner
+                .clicked();
+        place.reason(ui);
+        pressed.then_some(action)
     }
 
     /// The session told, and the moves `prw` offers on it. Keep and Set aside ask first (Set aside names the files).
@@ -158,9 +168,6 @@ impl CardBar {
         }
         let mut action = None;
         for one in &tell.moves {
-            if !Self::words(ui, &one.words, &one.tip).clicked() {
-                continue;
-            }
             let go = Self::press(
                 card,
                 MinePress::Tell {
@@ -169,6 +176,12 @@ impl CardBar {
                     name: tell.name.clone(),
                 },
             );
+            let place = InPlace::of(outs.pending, &go);
+            let clicked = !place.draw(ui) && Self::words(ui, &one.words, &one.tip).clicked();
+            place.reason(ui);
+            if !clicked {
+                continue;
+            }
             match Self::ask_of(card, tell, one, &go) {
                 Some(ask) => *outs.asking = Some(ask),
                 None => action = Some(go),

@@ -12,10 +12,11 @@ pub enum Control {
     Word(String),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Intent {
     On(bool),
     Words(&'static str),
+    Picked(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +80,7 @@ impl Pending {
         let intent = action.intent();
         for (control, target) in keys {
             let held = Held {
-                intent,
+                intent: intent.clone(),
                 stage: Stage::Waits,
             };
             self.held.entry(target).or_default().insert(control, held);
@@ -178,7 +179,7 @@ impl Pending {
     }
 
     pub fn intent(&self, control: &Control, target: &str) -> Option<Intent> {
-        self.held(control, target)?.intent
+        self.held(control, target)?.intent.clone()
     }
 
     pub fn waits(&self, control: &Control, target: &str) -> bool {

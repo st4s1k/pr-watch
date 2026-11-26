@@ -1,8 +1,10 @@
 use super::endwords::EndWords;
+use super::kept::Kept;
 use super::pick::Pick;
 use super::planfit::PlanFit;
 use super::prompts::On;
 use crate::session::{End, Session, Settings};
+use crate::ship::short;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ask {
@@ -108,12 +110,62 @@ impl PlanBuild {
         Ok(fit.section(&plan))
     }
 
+    fn kept(b: &mut dyn Build, fit: &PlanFit) -> Option<Kept> {
+        let path = Kept::path(&b.plan_file());
+        Kept::of(&b.read(&path), fit.n).filter(|k| b.touched(&k.sha, &k.sha, &[]).is_some())
+    }
+
+    fn keep(b: &mut dyn Build, kept: &Kept) {
+        let path = Kept::path(&b.plan_file());
+        b.write(&path, &kept.line());
+    }
+
+    fn settle(b: &mut dyn Build, end: End) -> End {
+        if !(end.stopped || end.cut_off()) {
+            let path = Kept::path(&b.plan_file());
+            b.write(&path, "");
+        }
+        end
+    }
+
+    fn resume(b: &mut dyn Build, fit: &PlanFit, kept: Kept, ask: &mut Ask) -> End {
+        let (left, stage) = if kept.finds == 0 {
+            ("its review left".to_string(), "building again")
+        } else {
+            (
+                format!("{} finds left", kept.finds),
+                "fixing the review's finds",
+            )
+        };
+        b.say(&format!(
+            "  part {} goes on from its built commit {}: {left}",
+            fit.n,
+            short(&kept.sha)
+        ));
+        let file = b.plan_file();
+        let plan = fit.section(b.read(&file).trim());
+        b.stage(stage);
+        let task = b.build_task(&plan) + &Self::resume_note(&kept);
+        Self::keep(b, &kept);
+        let mut end = b.session(&task, "build", ask);
+        if end.result.starts_with("READY") && b.reviewed() {
+            end = Self::review_rounds(b, fit, &plan, end, ask, false, kept.round);
+        }
+        Self::settle(b, end)
+    }
+
     pub fn run(b: &mut dyn Build) -> Option<End> {
         let size = b.size();
         let fit = PlanFit::of(&b.pick());
         let mut ask = Ask::default();
         let mut wrong = String::new();
         let mut first = true;
+        if let Some(kept) = Self::kept(b, &fit) {
+            if !b.fresh(true) {
+                return None;
+            }
+            return Some(Self::resume(b, &fit, kept, &mut ask));
+        }
         loop {
             if !b.fresh(first) {
                 return None;
@@ -161,7 +213,8 @@ impl PlanBuild {
             }
             if end.result.starts_with("READY") && b.reviewed() {
                 let plan = if why.is_empty() { plan.as_str() } else { "" };
-                end = Self::review_rounds(b, &size, plan, end, &mut ask, retried);
+                end = Self::review_rounds(b, &fit, plan, end, &mut ask, retried, 0);
+                end = Self::settle(b, end);
             }
             return Some(end);
         }
@@ -169,7 +222,32 @@ impl PlanBuild {
 
     pub fn review_note(finds: &str, sha: &str, n: usize) -> String {
         format!(
-            "\n\nRUNNER NOTE, overrides step 1 and the base above: your commit {sha} is built in this folder; check out nothing. A review found these {n} things. Fix each real one, test first. Run your check again. Fold the fix into that ONE commit (git commit --amend). End `READY <full sha> <title> · fixed <M> of {n}`, and name each find you dropped and why. The finds:\n\n{finds}"
+            "\n\nRUNNER NOTE, overrides step 1 and the base above: your commit {sha} is built in this folder; check out nothing. {}",
+            Self::fix_words(finds, n)
+        )
+    }
+
+    fn fix_words(finds: &str, n: usize) -> String {
+        format!(
+            "A review found these {n} things. Fix each real one, test first. Run your check again. Fold the fix into that ONE commit (git commit --amend). End `READY <full sha> <title> · fixed <M> of {n}`, and name each find you dropped and why. The finds:\n\n{finds}"
+        )
+    }
+
+    fn resume_note(kept: &Kept) -> String {
+        let (before, rest) = if kept.finds == 0 {
+            (
+                "its review ended",
+                "Run your check. End `READY <full sha> <title>`.".to_string(),
+            )
+        } else {
+            (
+                "its review's finds were fixed",
+                Self::fix_words(&kept.text, kept.finds),
+            )
+        };
+        format!(
+            "\n\nRUNNER NOTE, overrides step 1: an earlier start of this part built commit {sha}, and it stopped before {before}. Do not build the part again. Run `git cherry-pick {sha}` in your folder; settle a conflict by the item. {rest}",
+            sha = kept.sha
         )
     }
 
@@ -188,15 +266,24 @@ impl PlanBuild {
 
     fn review_rounds(
         b: &mut dyn Build,
-        size: &str,
+        fit: &PlanFit,
         plan: &str,
         mut end: End,
         ask: &mut Ask,
         retry: bool,
+        round: usize,
     ) -> End {
-        let on = b.review_on();
-        for _ in 0..2 {
+        let (size, on) = (b.size(), b.review_on());
+        for k in round..2 {
             let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
+            let mut kept = Kept {
+                part: fit.n,
+                round: k,
+                finds: 0,
+                sha: sha.clone(),
+                text: String::new(),
+            };
+            Self::keep(b, &kept);
             let file = b.review_file();
             b.stage("reviewing");
             let task = b.review_task(&file, &sha);
@@ -224,14 +311,13 @@ impl PlanBuild {
             }
             b.stage("fixing the review's finds");
             let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
-            let fix = b.session(
-                &task,
-                "build",
-                &Ask {
-                    retry,
-                    ..ask.clone()
-                },
-            );
+            (kept.round, kept.finds, kept.text) = (k + 1, n, text);
+            let ask = Ask {
+                retry,
+                ..ask.clone()
+            };
+            Self::keep(b, &kept);
+            let fix = b.session(&task, "build", &ask);
             let fixed = EndWords(&fix.result)
                 .fixed()
                 .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));

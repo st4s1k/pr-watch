@@ -9,6 +9,7 @@ pub mod cmd;
 pub mod endwords;
 pub mod gate;
 pub mod gatewait;
+pub mod kept;
 pub mod lanequeue;
 pub mod nap;
 pub mod pass;

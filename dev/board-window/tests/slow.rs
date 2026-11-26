@@ -4,6 +4,7 @@
 mod common;
 use common::World;
 use prw_dev::live::{self, Reading};
+use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::Kept;
 use prw_dev::slow::{self, Calls};
 use prw_dev::Error;
@@ -154,7 +155,7 @@ fn a_gate_change_runs_usage_again() {
 
 #[test]
 fn a_stale_list_is_read_and_kept() {
-    use prw_dev::reader::agy::{self, AgyCatalog};
+    use prw_dev::reader::agy;
     let w = World::new("slow-list");
     // the other calls wait until the test lets them go, so the only wake is the list's
     let calls = Calls {
@@ -166,6 +167,7 @@ fn a_stale_list_is_read_and_kept() {
         newer: |_| false,
     };
     let state = w.path().join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
     let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
     let now = || jiff::Timestamp::now().as_second();
     assert!(agy::stale(&state, now()), "no list is kept yet");
@@ -184,6 +186,35 @@ fn a_stale_list_is_read_and_kept() {
         "the read was not woken"
     );
     fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: both end before the folder goes
+    assert!(
+        woken.recv_timeout(Duration::from_secs(10)).is_ok(),
+        "the other calls did not end"
+    );
+    assert!(
+        until(10, || ["fetched", "used"]
+            .iter()
+            .all(|m| w.path().join(m).exists())),
+        "a call was left waiting"
+    );
+}
+
+#[test]
+fn with_the_switch_off_a_stale_list_is_not_read() {
+    let w = World::new("slow-list-off");
+    let calls = Calls {
+        fetch: sh(&format!("{WAIT}; touch fetched")),
+        usage: sh(&format!("{WAIT}; touch used")),
+        series: sh("true"),
+        quota_dir: w.path().to_path_buf(),
+        catalog: |_| Ok(AgyCatalog::fallback("")),
+        newer: |_| false,
+    };
+    let state = w.path().join("state");
+    let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
+    let (wake, woken) = std::sync::mpsc::channel();
+    let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
+    assert!(!until(2, || kept().is_some()), "the switch is off");
+    fs::write(w.path().join("release"), "").unwrap();
     assert!(
         woken.recv_timeout(Duration::from_secs(10)).is_ok(),
         "the other calls did not end"

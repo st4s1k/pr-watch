@@ -368,7 +368,13 @@ approvals and no input, on a paid Gemini API key and never on the Google AI Pro 
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
 - Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). The waits
-  stay when it goes on. The Sources card holds both switches, editable Plan and Build tables, skip lines for excluded models still named, and an Excluded table under them. Each step row has Source, Model, Move up, Move down, and Remove step controls, with Add step under each table. Each Excluded row lists excluded models with remove buttons and an Exclude dropdown. Edits run `prw-dev run set-order <plan|build> add|remove|up|down|source|model ...` and `prw-dev run set-order exclude <api|antigravity|subscription> add|remove <model>`. Under Excluded sits a striped Equal levels table with model and effort dropdowns, remove buttons, and an Add level button that adds a pair no row names yet. Its edits run `prw-dev run set-order equal add|set|remove ...`. `prw-dev run source <runner> antigravity` picks it, and `order` follows the table.
+  stay when it goes on. While Antigravity is off nothing starts `agy`, so no session, model list or quota read does. A
+  session that already runs goes on to its end. The Sources card holds both switches, editable Plan and Build tables, skip lines for excluded models still named, and an Excluded table under them. Each step row has Source, Model, Move up, Move down, and Remove step controls, with Add step under each table. Each Excluded row lists excluded models with remove buttons and an Exclude dropdown. Edits run `prw-dev run set-order <plan|build> add|remove|up|down|source|model ...` and `prw-dev run set-order exclude <api|antigravity|subscription> add|remove <model>`. Under Excluded sits a striped Equal levels table with model and effort dropdowns, remove buttons, and an Add level button that adds a pair no row names yet. Its edits run `prw-dev run set-order equal add|set|remove ...`. `prw-dev run source <runner> antigravity` picks it, and `order` follows the table.
+- A run on the Google sign-in turns Antigravity off. After each `agy` run the session reads agy's logs in
+  `~/.gemini/antigravity-cli/log` (`session/agylog.rs`). It looks for a log that sent a message to its conversation
+  (`Print mode: conversation=<id>`) and says `authMethod=consumer`. A log that only mentions the id does not count.
+  When it finds one, the switch goes off and no pool rests. queue.log and the dev chat get "Antigravity ran on the
+  Google sign-in, so it is off now" with the log's name. The session goes on as after any stop partway.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
@@ -386,7 +392,9 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 - The model and the effort go to agy apart: `--model gemini-3.8-flash --effort low` (2026-11-12; it was one id,
   `gemini-3.8-flash-low`). A model that takes no effort (GPT-OSS 120B) gets no `--effort`. The call passes any effort that `AgyCatalog::efforts_of` lists for the model, such as `xhigh` for `gemini-4-neon`. Unlisted efforts fall back to `low`, `medium`, or `high`, or `high`.
 - agy's models and each model's efforts are kept in `state/agy-models.json` (`board-window/src/reader/agy.rs`). The
-  devboard reads them from `agy acp`, agy's JSON server, and sends no prompt, so the read costs no quota. It reads again
+  devboard reads them from `agy acp`, agy's JSON server, and sends no prompt, so the read costs no quota. It reads only
+  while the Antigravity switch is on. It signs in with the key by the `authenticate` request, and a refused sign-in ends
+  the read before it asks for a session. It reads again
   when the file is a day old, or when a job's Source is set to Antigravity. A read that fails keeps the old list and is
   tried again after 5 min. With no list at all, the pickers show the one list in code, and their hover says it is the
   fallback list. The list is read only while the devboard is open.

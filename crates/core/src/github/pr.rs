@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
-use super::reviews::{ALREADY, NODES};
-use super::threads::{thread, THREADS};
+use super::reviews::{Review, ALREADY, NODES};
+use super::threads::THREADS;
 use super::{
     Edit, Facts, Github, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
     REPLY,
@@ -153,16 +153,9 @@ impl GithubPr<'_> {
     }
 
     fn approved_at(&self, head: &str) -> bool {
-        let Ok(reviews) = self.reviews() else {
-            return false;
-        };
-        let mine = reviews.iter().rev().find(|one| {
-            one["user"]["login"]
-                .as_str()
-                .is_some_and(|login| login.eq_ignore_ascii_case(&self.repo.me))
-                && one["state"] != "PENDING"
-        });
-        mine.is_some_and(|one| one["state"] == "APPROVED" && one["commit_id"] == head)
+        self.reviews_out()
+            .and_then(|out| Review::read(&out))
+            .is_ok_and(|reviews| Review::approved_at(&reviews, &self.repo.me, head))
     }
 
     pub(super) fn fold_notes_after_merge(&self) -> Result<(), Error> {
@@ -363,12 +356,15 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn reviews(&self) -> Result<Vec<Value>, Error> {
-        let path = format!("{}?per_page=100", self.reviews_path());
-        let out = self.github.read(self.repo, &["api", &path])?;
-        serde_json::from_str(&out).map_err(|why| Error::Garbled {
+        serde_json::from_str(&self.reviews_out()?).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
             why,
         })
+    }
+
+    fn reviews_out(&self) -> Result<String, Error> {
+        let path = format!("{}?per_page=100", self.reviews_path());
+        self.github.read(self.repo, &["api", &path])
     }
 
     pub(super) fn nodes(&self) -> Result<Value, Error> {
@@ -405,13 +401,7 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn threads(&self) -> Result<Vec<Thread>, Error> {
-        let out = self.github.graphql(self.repo, THREADS, self.number)?;
-        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-            what: "GitHub's threads".into(),
-            why,
-        })?;
-        let nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"].as_array();
-        Ok(nodes.into_iter().flatten().map(thread).collect())
+        Thread::list(&self.github.graphql(self.repo, THREADS, self.number)?)
     }
 
     pub(super) fn view(&self, fields: &str) -> Result<Value, Error> {

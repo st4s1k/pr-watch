@@ -73,7 +73,7 @@ enum RestState {
     Closed,
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum ReviewState {
     Approved,
@@ -96,6 +96,41 @@ impl Standing {
             | ReviewState::ChangesRequested
             | ReviewState::Commented
             | ReviewState::Pending => Standing::Active,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct Login {
+    pub(super) login: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Review {
+    #[serde(deserialize_with = "Option::deserialize")]
+    user: Option<Login>,
+    state: ReviewState,
+    #[serde(deserialize_with = "Option::deserialize")]
+    commit_id: Option<String>,
+}
+
+impl Review {
+    pub(super) fn read(out: &str) -> Result<Vec<Review>, Error> {
+        serde_json::from_str(out).map_err(|why| Error::Garbled {
+            what: "GitHub's reviews".into(),
+            why,
+        })
+    }
+
+    pub(super) fn approved_at(reviews: &[Review], me: &str, head: &str) -> bool {
+        let mine = reviews.iter().rev().find(|one| {
+            one.user
+                .as_ref()
+                .is_some_and(|user| user.login.eq_ignore_ascii_case(me))
+                && one.state != ReviewState::Pending
+        });
+        mine.is_some_and(|one| {
+            one.state == ReviewState::Approved && one.commit_id.as_deref() == Some(head)
         })
     }
 }

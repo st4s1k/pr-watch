@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use serde_json::json;
 use testkit::Whole;
 
-use super::{Facts, Standing};
+use super::{Facts, Review, Standing};
 
 fn facts() -> Whole {
     Whole::of(json!({
@@ -18,7 +18,28 @@ fn standing() -> Whole {
     Whole::line("DISMISSED\n")
 }
 
+fn reviews() -> Whole {
+    Whole::of(json!([
+        {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abc"},
+        {"user": {"login": "me"}, "state": "COMMENTED", "commit_id": "old"},
+        {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"},
+        {"user": {"login": "me"}, "state": "PENDING", "commit_id": null}
+    ]))
+}
+
+fn approved(text: &str) -> Option<bool> {
+    Review::read(text)
+        .ok()
+        .map(|reviews| Review::approved_at(&reviews, "me", "abc"))
+}
+
 proptest! {
+    #[test]
+    fn broken_reviews_are_an_error_or_the_whole_approval(text in reviews().broken()) {
+        let read = approved(&text);
+        prop_assert!(read.is_none() || read == Some(true), "{read:?} from {text:?}");
+    }
+
     #[test]
     fn broken_facts_are_an_error_or_the_whole_facts(text in facts().broken()) {
         let truth = Facts::read(facts().text()).ok();
@@ -61,4 +82,22 @@ fn an_empty_standing_is_an_error_not_an_active_review() {
         Some(Standing::Dismissed)
     );
     assert_eq!(Standing::read("APPROVED\n").ok(), Some(Standing::Active));
+}
+
+#[test]
+fn the_whole_reviews_say_approved_at_the_head() {
+    assert_eq!(approved(reviews().text()), Some(true));
+}
+
+#[test]
+fn a_review_with_no_commit_id_is_an_error_not_unapproved() {
+    let text = r#"[{"user": {"login": "me"}, "state": "APPROVED"}]"#;
+    assert_eq!(approved(text), None);
+}
+
+#[test]
+fn a_review_with_no_user_is_an_error_not_an_older_approval() {
+    let text = r#"[{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"},
+        {"state": "CHANGES_REQUESTED", "commit_id": "abc"}]"#;
+    assert_eq!(approved(text), None);
 }

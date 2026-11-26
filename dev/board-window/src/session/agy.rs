@@ -1,8 +1,3 @@
-// A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"; they were
-// runner/ts/agy.ts and antigravity.mjs): agy -p, the Gemini models, on a paid Gemini API key (2026-11-25: Google bars a task
-// queue on the Google sign-in), never counted in the Claude week. What it starts with (its model id, its arguments), how a refusal reads, when
-// to try again. Its state files (the master switch antigravity.on, antigravity-until and antigravity-misses) are in pool.rs.
-// The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
 use super::ends::Ends;
 use super::reset::Reset;
 use super::Settings;
@@ -11,7 +6,7 @@ use jiff::Timestamp;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const REST: i64 = 5 * 3600; // seconds of rest when the refusal names no time
+const REST: i64 = 3600;
 pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
 
 /// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
@@ -88,8 +83,6 @@ impl Agy {
         args
     }
 
-    /// agy gave up: an "AGY_ERROR:" line (a model or API failure, the quota the usual one) or a sign-in line, in the last 5 lines
-    /// of its stderr; "" when it did not
     pub fn refusal_line(err: &str) -> String {
         Ends::split_lines(err)
             .into_iter()
@@ -102,6 +95,18 @@ impl Agy {
 
     pub fn refused(err: &str) -> bool {
         !Self::refusal_line(err).is_empty()
+    }
+
+    pub fn refusal_why(line: &str) -> &'static str {
+        let line = line.to_lowercase();
+        let says = |words: &[&str]| words.iter().any(|word| line.contains(word));
+        if says(&[r#""error_code":402"#, "prepay", "failed_precondition"]) {
+            "billing"
+        } else if says(&[r#""error_code":429"#, "resource_exhausted"]) {
+            "rate limit"
+        } else {
+            ""
+        }
     }
 
     /// The seconds in each "2h", "49m", "28s" at the start of `text`, one after the other ("500ms" is none: no minutes)
@@ -133,8 +138,6 @@ impl Agy {
         (at.as_millisecond() + 500).div_euclid(1000)
     }
 
-    /// When Antigravity is tried again, in seconds since 1970: the wait the refusal names ("Resets in 2h49m28s", "in 2h 30m",
-    /// "after 3h58m"), a clock time ("resets 21:40"), else 5 hours
     pub fn refusal_until(line: &str, now: Timestamp) -> i64 {
         let left = WAIT
             .captures(line)

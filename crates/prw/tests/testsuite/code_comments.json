@@ -9,7 +9,7 @@
     "comments": 4
   },
   "board-window/src": {
-    "comments": 2011
+    "comments": 2008
   },
   "board-window/src/bin": {
     "comments": 7
@@ -39,7 +39,7 @@
     "comments": 1616
   },
   "board-window/src/session": {
-    "comments": 433
+    "comments": 423
   },
   "board-window/src/ship": {
     "comments": 574
@@ -60,7 +60,7 @@
     "comments": 353
   },
   "board-window/tests": {
-    "comments": 2994
+    "comments": 2992
   },
   "cards": {
     "comments": 0

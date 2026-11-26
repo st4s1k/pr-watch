@@ -466,3 +466,16 @@ fn the_antigravity_row_has_no_quota_link() {
     picture(&mut h, "sources-antigravity", Some(frame));
     assert_eq!(h.query_all(By::new().label("Quota")).count(), 0);
 }
+
+#[test]
+fn the_antigravity_row_says_no_key_in_the_keychain() {
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.antigravity_on = true;
+        s.antigravity_no_key = true;
+    });
+    let mut h = open(r, &Recorder::new());
+    let frame = card(&h, "SOURCES").frame;
+    picture(&mut h, "sources-antigravity-no-key", Some(frame));
+    h.get_by_label("No key in the keychain");
+}

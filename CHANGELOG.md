@@ -9,56 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A new head waits for its own checks and approval
-
-- **Fixed** After PR Watch rebases, pushes, or solves a conflict, the card clears the old head's checks and approval. The app waits for GitHub to report the new head before it merges.
-
-### The Review queue's presses show at once
-
-- **Fixed** Move up, Move down, Reset to automatic order and the workers' plus and minus show their
-  new state dim in the next frame. A refused worker press now says why on its queue's bar.
-
-### Review now shows at once
-
-- **Fixed** Review now on a PR reviews card says "Queuing…" dim in the next frame. It now looks like
-  every other press.
-
-### A session's screen can type into the session, behind Allow input
-
-- **Added** The foot of a session's screen has an Allow input switch. It is off each time the screen opens.
-- **Added** Turning it on asks first. It says why this is a bad idea. A key can approve a tool, answer a
-  question or stop the review. Your own terminal (`prw attach`) is the safe way.
-- **Added** While it is on, the keys typed in the dialog go to the session, Esc and Tab too. The foot says
-  "Keys are sent". It works in the window on the Mac only, never from the phone.
-
-### A session's screen says when it keeps the session's own size
-
-- **Fixed** A session started by an older PR Watch takes no size from the screen dialog. The dialog no longer
-  waits for it, and its foot says "Shown at the session's own size".
-- **Fixed** A size that fails writes one line in the log, with the session and the reason.
-
-### The list row and the card's head say Rebasing…
-- **Fixed** After your yes to Rebase now, the PR's row in My PRs and its card's head say "Rebasing…" at
-  once, dim. Before, both kept their old words until the answer came.
-
-### A chat can give a ticket's body as a file
-
-- **Changed** A chat can write a ticket's body to a file and run `prw ticket-draft <chat> body @<file>`.
-  The draft takes the file's text whole, with its backticks, `$` and apostrophes.
-- **Changed** A missing file, or one over 1 MB, is refused with a line that names it. The draft's body stays as it was.
-
-### The Review queue's presses and a running review's presses show at once
-
-- **Fixed** Pause, Resume and Stop of a running review say their word at once, dim. This holds on
-  My PRs, PR reviews and the Review queue.
-- **Fixed** Move to Quiet, Back to Your turn and Open in my session say "Moving…", "Moving back…"
-  and "Opening…" at once.
-- **Fixed** A refused press puts the link back and says why beside it.
-
 ## 2026-11
 
+- [v1.391.3](changelog/v1.391.3.md) · 2026-11-26 · A new head waits for its own checks and approval; The Review queue's presses show at once; Review now shows at once; A session's screen can type into the session, behind Allow input; A session's screen says when it keeps the session's own size; The list row and the card's head say Rebasing…; A chat can give a ticket's body as a file; The Review queue's presses and a running review's presses show at once
 - [v1.391.2](changelog/v1.391.2.md) · 2026-11-26 · The ticket presses show at once; Approve and a Sessions row's press show at once; End chat session answers at once; Every press of a My PRs card shows at once; `prw jira row` finds a row by its PR link, and `--remove` takes a row off
 - [v1.391.1](changelog/v1.391.1.md) · 2026-11-26 · A chat presses a card's buttons; A session's screen fills its dialog and draws Claude Code's symbols; A chat on a PR or a ticket starts with the card's whole text; A review reads its checklist right before the verdict; A chat reads any session and every page of the app; The window draws an answer when it comes; Tool buttons can be dragged between the icon bars; Tool buttons can be dragged between the icon bars; Settings, Welcome and Usage open in their own windows; Settings, Welcome and Usage open in their own windows; A press shows at once; Messages send on Return
 - [v1.391.0](changelog/v1.391.0.md) · 2026-11-24 · The window works like IntelliJ, with no tabs; A review session may run gh search prs; Ended chats keep their message box; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; One chat with no guard and no rule of its own; Cmd-Q ends the app, and a launch while the window is hidden shows it; A plan session may search code, and a session may list branches; prw serve stops keeping fold state; A fix the review read while staged is not reviewed again after the push; The UI kit is for the developer edition; My PRs rows open in Detail, and the icon bar holds the main features; The web page and its UI kit are gone; A ticket whose plan is ready offers Build it; The new window answers what your tickets ask; The new window's PR reviews, Review queue and Settings get their last controls; The new window has the chat dock; The new window's My PRs card has every control the old page's card had; PR Watch.app opens the new window; The new window's controls are listed and each one is pressed in a test; The new window stays in the menu bar, and its top bar works; The new window has fourteen themes; The new window closes My PRs and PR reviews with the merged PRs, and Recent shows what happened; Repos & rules, Claude Code, Phone and the Jira lists in the new window's Settings; The new window shows a waiting update beside its buttons; The other Settings sections in the new window; The menu-bar icon and its panel in the new window; A fold in the new window no longer bounces; A New ticket edit shows its description as a diff in the new window; Stages and Expand in the new window; A refused mv is told to use git mv; Usage in the new window; The Review queue in the new window; My tickets names who claimed a ticket; A comment handed over with your-call no longer starts the fix session again; A push that only rebased a PR of yours keeps its private review; Every session may read its git remotes; Fixed a product name flagged by the writing check; PR reviews start a review in the new window; A fix session reads the verify-changes skill on the first try; Fixed a moved ticket's session keeping the old repo's name; A "Repo / Module:" line decides the repo of a ticket; A "Repo / Module:" line decides the repo of a ticket; A ticket folder that cannot move says what to do next; PR reviews open a card in the new window; PR reviews move to the new window; Open terminal and the session presses move to the new window; Sessions move to the new window; Activity and Logs move to the new window; Errors and Health move to the new window; A ticket's buttons stand by weight in the new window; A started ticket opens on My tickets in the new window; My tickets has a Waiting for you band; The new window shows My tickets; PR Watch no longer ships the ticket board; The new window has a search popup; The new window has a Welcome tab; The new window has Settings › Keys; The new window has Settings for Jira, and hides tickets while signed out; The new window has Settings, with GitHub and Credentials; Automatic review turned on reviews at once

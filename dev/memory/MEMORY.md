@@ -24,7 +24,7 @@
 - [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one
 - [Machine always moves](machine-always-moves.md) — every state moves towards something; a stuck card is an app bug, name who moves next
 - [Never block the user](never-block-the-user.md) — a guard on what the maintainer asked for only asks in the chat with buttons, never refuses
-- [Claude docs as markdown](claude-docs-markdown.md) — add .md to any platform.claude.com/docs page; the two model pages the maintainer named
+- [Docs as markdown](claude-docs-markdown.md) — add .md to any docs URL that takes it (Claude, AI Studio, Antigravity) and fetch that first; the two model pages the maintainer named
 - [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into its owner item, or remove
 - [Source order](source-order.md) — Antigravity > subscription > API credit last (monthly gift); pools to 0 %; back to Antigravity on reset; gate share
 - [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains

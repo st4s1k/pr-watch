@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1d457af94b01eb9a591418d3c21b47b6e8a0fef5a410536581717d47320aff49 # shrinks to text = "[{\"commit_id\":\"abc\",\"state\":\"APPROVED\",\"user\":{\"login\":\"ann\"}},{\"commit_id\":\"old\",\"state\":\"COMMENTED\",\"user\":{\"login\":\"me\"}},{\"state\":\"APPROVED\",\"user\":{\"login\":\"me\"}},{\"commit_id\":null,\"state\":\"PENDING\",\"user\":{\"login\":\"me\"}}]"

@@ -7,6 +7,7 @@ use super::session_id;
 pub fn world_for(prs: &[(u32, Value)]) -> Value {
     let mut nodes = serde_json::Map::new();
     nodes.insert("defaultBranchRef".into(), json!({"name": "main"}));
+    nodes.insert("pullRequest".into(), json!({"reviewThreads": no_nodes()}));
     for (number, node) in prs {
         nodes.insert(format!("pr{number}"), node.clone());
     }
@@ -111,9 +112,31 @@ pub fn no_threads() -> Value {
     answer(
         &["api", "graphql"],
         &["reviewThreads(first: 100)"],
-        json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": []}}}}})
-            .to_string(),
+        threads(vec![]),
     )
+}
+
+fn no_nodes() -> Value {
+    json!({"totalCount": 0, "nodes": []})
+}
+
+pub fn threads(mut nodes: Vec<Value>) -> String {
+    for node in &mut nodes {
+        let fields = node.as_object_mut().expect("a thread");
+        for name in ["resolvedBy", "line"] {
+            fields.entry(name).or_insert(Value::Null);
+        }
+        let comments = node["comments"]["nodes"].as_array_mut().expect("comments");
+        for comment in comments.iter_mut() {
+            let fields = comment.as_object_mut().expect("a comment");
+            fields.entry("url").or_insert_with(|| "".into());
+        }
+        let count = comments.len();
+        node["comments"]["totalCount"] = count.into();
+    }
+    json!({"data": {"repository": {"pullRequest": {"reviewThreads":
+        {"totalCount": nodes.len(), "nodes": nodes}}}}})
+    .to_string()
 }
 
 pub fn thread_quiet() -> Value {

@@ -817,13 +817,13 @@ mod github_owner_reviews {
 
     #[test]
     fn the_threads_are_one_graphql_read_and_a_thread_resolves_by_its_node() {
-        let nodes = json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+        let nodes = crate::common::ghworld::threads(vec![json!(
         {"id": "T1", "isResolved": true, "isOutdated": false, "path": "a.rs", "line": 3,
          "resolvedBy": {"login": "ann"},
-         "comments": {"nodes": [{"author": {"login": "bob"}, "body": "first\nsecond"}]}}]}}}}});
+         "comments": {"nodes": [{"author": {"login": "bob"}, "body": "first\nsecond"}]}})]);
         let s = sandbox(json!([
             {"args": ["api", "graphql", "-f", "query=mutation"], "stdout": "{}"},
-            {"args": ["api", "graphql"], "stdout": nodes.to_string()}
+            {"args": ["api", "graphql"], "stdout": nodes}
         ]));
         let github = Github::find().expect("the fake gh");
         let threads = github.threads(&repo(), 167).expect("the threads");

@@ -66,7 +66,11 @@ impl PlanBuild {
             let (kept, base) = (b.read(&beside), b.base());
             let why = fit.misfit(&old, &kept, &mut |sha, paths| b.touched(sha, &base, paths));
             if why.is_empty() {
-                b.say(&format!("  part {} reuses the plan {}", fit.n, PlanFit::answer(&kept)));
+                b.say(&format!(
+                    "  part {} reuses the plan {}",
+                    fit.n,
+                    PlanFit::answer(&kept)
+                ));
                 return Ok(fit.section(&old));
             }
             why

@@ -1,5 +1,3 @@
-//! The Usage tab of Settings: `GET /api/usage`, your plan's numbers (only with the read on) and PR Watch's share of
-//! them (what it says is in prw-usage); and `POST /api/usage/mine`, Open in my session on a pass a limit holds.
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -11,7 +9,6 @@ use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 
-/// The addresses of the Usage tab.
 pub struct UsagePress;
 
 impl UsagePress {
@@ -33,8 +30,6 @@ impl UsagePress {
         })
     }
 
-    /// `POST /api/usage/mine {"key": "web#77"}`: your own session on the PR, in your folder of the repo, started with the
-    /// line the held pass would run. Only a PR a limit holds; its pass stays in line until you stop it there.
     fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
         let refuse = |code: u16, message: String| (code, json!({"ok": false, "message": message}));
         let key = request["key"].as_str().unwrap_or_default();

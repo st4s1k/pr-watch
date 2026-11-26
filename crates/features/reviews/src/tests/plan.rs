@@ -12,12 +12,10 @@ fn lines(words: &[&str]) -> Vec<String> {
 fn a_reset_of_the_hour_is_the_next_time_it_names_in_this_zone() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "120");
     let said = "You've hit your session limit · resets 9pm (Europe/Chisinau)";
-    // 10:00 UTC is 12:00 there: 9pm is that evening, 19:00 UTC
     assert_eq!(
         PlanLimit::reset_at(said, at("2026-11-05T10:00:00Z")),
         at("2026-11-05T19:00:00Z")
     );
-    // 20:00 UTC is 22:00 there: 9pm has passed, so it is tomorrow's
     assert_eq!(
         PlanLimit::reset_at(said, at("2026-11-05T20:00:00Z")),
         at("2026-11-06T19:00:00Z")

@@ -1,4 +1,3 @@
-//! A value `pr-watch.db` keeps as JSON under a kind and a key: read back or written whole.
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};

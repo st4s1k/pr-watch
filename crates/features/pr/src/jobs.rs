@@ -1,5 +1,3 @@
-//! What a job is, in one place: its kind (its id starts with it), the state it runs in, and the outcomes it can end
-//! with. An enum, not a trait: the eight jobs differ only by this data, so a table of methods says it in less code.
 use crate::outcome::Outcome;
 use crate::pr::Pr;
 
@@ -27,7 +25,6 @@ impl Job {
         Job::Merge,
     ];
 
-    /// The word that starts the job's id, stored and logged.
     pub fn kind(self) -> &'static str {
         match self {
             Job::Review => "review",
@@ -41,7 +38,6 @@ impl Job {
         }
     }
 
-    /// The state this job runs in.
     pub fn state(self) -> Pr {
         match self {
             Job::Review => Pr::InReview,
@@ -55,7 +51,6 @@ impl Job {
         }
     }
 
-    /// What the job can end with.
     pub fn outcomes(self) -> &'static [Outcome] {
         match self {
             Job::Review => &[Outcome::ReviewFindings, Outcome::ReviewNothing],
@@ -82,33 +77,26 @@ impl Job {
         }
     }
 
-    /// The job a state runs; None: the state runs none.
     pub fn of(state: Pr) -> Option<Job> {
         Self::ALL.into_iter().find(|job| job.state() == state)
     }
 
-    /// The kind of job a state runs, as text; None: the state runs none.
     pub fn kind_in(state: Pr) -> Option<&'static str> {
         Self::of(state).map(Job::kind)
     }
 
-    /// The job whose id starts with `kind`.
     pub fn parse(kind: &str) -> Option<Job> {
         Self::ALL.into_iter().find(|job| job.kind() == kind)
     }
 
-    /// The job an id names: its kind starts it.
     pub fn of_id(id: &str) -> Option<Job> {
         Self::parse(id.split('-').next().unwrap_or(id))
     }
 
-    /// Who made the call a PR in Your call holds: the id of its move's why starts with the job; only the check
-    /// session and the conflict session make one.
     pub fn of_call(why: &str) -> Option<Job> {
         Self::of_id(why.split(' ').next()?).filter(|job| matches!(job, Job::Check | Job::Conflict))
     }
 
-    /// The outcome this job ends with when it says `word`.
     pub fn outcome(self, word: &str) -> Option<Outcome> {
         self.outcomes()
             .iter()

@@ -1,7 +1,3 @@
-//! The PR's checkout for a rebase or a conflict session. One that holds unsaved changes left from an earlier session
-//! is not tried again at the same heads: the PR is Your call at once with the reason (the card's Keep or Throw away
-//! moves the changes), and a PR in Your call is not rebased until its owner sends it on. A rebase stopped in the
-//! checkout is not unsaved changes: the checkout gives it up (`prw_push::stopped`) and the rebase runs again.
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
@@ -22,7 +18,6 @@ use prw_sessions::{owner::Owner, record::Record};
 
 use crate::Error;
 
-/// The PR's worktree, as a rebase finds it.
 pub struct Worktree<'a> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
@@ -33,30 +28,21 @@ impl Worktree<'_> {
         Checkouts::new(self.state_dir).pr_worktree(self.pr)
     }
 
-    /// True while a rebase is stopped in the PR's worktree.
     fn stopped(&self) -> bool {
         Stopped(&self.folder()).is()
     }
 
-    /// True while a rebase of the PR at `head` is stopped in its worktree. One that started from an older head says
-    /// nothing of this one.
     pub fn stopped_at(&self, head: &str) -> bool {
         let folder = self.folder();
         folder.exists()
             && Git::find().is_ok_and(|git| git.rebasing_from(&folder).as_deref() == Some(head))
     }
 
-    /// The kind of session that owns the PR's kept state: its job, so it is no one's to close.
     fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {
         let pr = PullRequest::load(ctx, &self.pr.to_string()).ok()?;
         ctx.table().ok()?.state(pr.id())?.owner.session()
     }
 
-    /// PR Watch's own fix, conflict or check session that holds the PR is closed when the state's job is not its own,
-    /// so the session the state waits for takes the PR: in Conflicts with main a fix session goes and the conflict
-    /// session takes it. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed. Any
-    /// other holder stays, and so does a session with a file of its own staged or unsaved in the folder (with or
-    /// without a stopped rebase).
     pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
         let owner = self.owner_kind(ctx);
         let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
@@ -75,8 +61,6 @@ impl Worktree<'_> {
         Ok(true)
     }
 
-    /// `prw watch unblock`: the session that holds the PR's folder is closed when its job is not the PR's state. Your
-    /// own session stays (an error). The line says what happened.
     pub fn unblock(&self, ctx: &mut Ctx) -> Result<String, Error> {
         let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
             return Ok("nothing holds its folder".into());
@@ -96,8 +80,6 @@ impl Worktree<'_> {
         ))
     }
 
-    /// `prw watch give-up-rebase`: the rebase stopped in the PR's folder is given up, unless a session works there
-    /// (`Stopped::give_up`). The line says what happened.
     pub fn give_up_rebase(&self, ctx: &Ctx) -> String {
         let folder = self.folder();
         let stopped = Stopped(&folder);
@@ -118,8 +100,6 @@ impl Worktree<'_> {
         }
     }
 
-    /// Who is on the PR in Conflicts with main, for a press that is refused there: its conflict session, another
-    /// session that holds it, your hold on it, or nobody, with what starts a conflict session.
     pub fn who_is_on(&self, ctx: &Ctx) -> String {
         let key = self.pr.to_string();
         match Record::worker_of_pr(ctx.conn, &key).ok().flatten() {
@@ -135,8 +115,6 @@ impl Worktree<'_> {
         }
     }
 
-    /// True when real leftover files block the rebase of the PR at `head`: unsaved changes in its worktree, with no
-    /// rebase stopped there and no live session working in it. `ensure` would refuse it.
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
         !self.stopped()
             && Checkout::session_in(ctx, &self.folder()).is_none()
@@ -147,8 +125,6 @@ impl Worktree<'_> {
             })
     }
 
-    /// `Checkout::ensure` (prw_push); a refusal for unsaved changes also moves the PR to Your call, and the refusal is
-    /// still returned for the caller's one line in the actions log.
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
         let found =
             Checkout::ensure(ctx, self.state_dir, repo, self.pr, picture).map_err(Error::Push);
@@ -173,7 +149,6 @@ impl Worktree<'_> {
         found
     }
 
-    /// True when the checkout was refused for unsaved changes, which is only said of one no live session works in.
     fn unsaved(found: &Result<PathBuf, Error>) -> bool {
         matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
     }

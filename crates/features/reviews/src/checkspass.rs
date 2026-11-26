@@ -1,8 +1,3 @@
-//! The failing-check pass's two words (`bin/checkpass.py` and `bin/failingchecks/` are the reference): `prw review
-//! checks-start` names each failing required check of another person's PR with its run; `prw review checks-end` posts
-//! the session's file (a `## <check>` section with a `Verdict:` line each) as ONE comment on the PR, a fold per check
-//! under "Failing checks at <sha>", the earlier one deleted.
-
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -14,13 +9,10 @@ use prw_pr::engine::Ctx;
 use crate::short::Kind;
 
 const FILE: &str = "checks.md";
-/// The failing checks at `checks-start` (key: the PR), one name a line.
 const NAMES: &str = "checks-names";
 const MARKER: &str = "<!-- pr-watch:failing-checks-comment -->";
-/// A verdict is one sentence: this only stops a runaway one.
 const VERDICT_CHARS: usize = 1000;
 
-/// The failing-check pass's two words and the comment they post.
 pub struct ChecksPass;
 
 impl ChecksPass {
@@ -34,7 +26,6 @@ impl ChecksPass {
             .replace('>', "&gt;")
     }
 
-    /// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
     pub fn gh_repo(state_dir: &StateDir, name: &str) -> String {
         Settings::of(state_dir)
             .watched()
@@ -91,7 +82,6 @@ impl ChecksPass {
         Ok(out)
     }
 
-    /// The file's sections: (check name, verdict, details), in the file's order.
     fn sections(text: &str) -> Vec<(String, String, String)> {
         let mut found: Vec<(String, Vec<&str>)> = Vec::new();
         for line in text.lines() {
@@ -139,7 +129,6 @@ impl ChecksPass {
     )
     }
 
-    /// Posts the session's file (or nothing, with `--none`) and ends the pass at once.
     pub fn end(
         ctx: &mut Ctx,
         state_dir: &StateDir,

@@ -1,5 +1,3 @@
-//! The state tables of a PR and of a PR's items (a finding, a comment, a handed change, a failing check), and the
-//! check as the others see it: who runs it, what it reads on GitHub (the PRs and main's CI) and what it reports.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod autofix;
 pub mod call;

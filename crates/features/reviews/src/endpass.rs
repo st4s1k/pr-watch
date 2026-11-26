@@ -1,7 +1,3 @@
-//! The end of a pass: the lock gets its final body and comes off, the verdict and the triage note go up, the head is
-//! marked reviewed only when both were posted, and the claim is released when the whole end is done. `run` writes what is to be posted,
-//! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
-//! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -26,20 +22,16 @@ use crate::view::View;
 use crate::Error;
 
 const ANSWER: Duration = Duration::from_secs(25);
-/// A posting nobody finished (its program died) is taken up again by the next check after this long.
 const ABANDONED: i64 = 120;
 
-/// What a session asked end-pass for.
 pub struct Ask<'a> {
     pub session: &'a str,
     pub head: &'a str,
-    /// approve, request, comment or none
     pub verdict: &'a str,
     pub note: Option<String>,
     pub no_mark: bool,
 }
 
-/// The end of a pass: its posting, its verdict and its triage note.
 pub struct EndPass;
 
 impl EndPass {
@@ -50,8 +42,7 @@ impl EndPass {
             .map_or(ANSWER, Duration::from_millis)
     }
 
-    /// Check the ask, keep what is to be posted, start the posting and wait for it, the answer's limit at most.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn run(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -68,7 +59,6 @@ impl EndPass {
                 "--no-mark ends a pass early: it takes no verdict and no note",
             ));
         }
-        // the pass read the head it started at: a mark for another head would name content it did not read
         if !ask.no_mark && ask.head != claim.head {
             return Err(refused(format!(
             "{key}: this pass read {}, not {}: end it with --head {}, or start a new pass for the new head",
@@ -110,7 +100,6 @@ impl EndPass {
             note: ask.note.clone(),
             no_mark: ask.no_mark,
         };
-        // an end that is Ending keeps its ask while it posts; one that failed takes the session's new ask
         let ending = pass.ending(ctx)?;
         let same = claim.end.as_ref().is_some_and(|end| {
             end.verdict == new_ask.verdict
@@ -123,7 +112,6 @@ impl EndPass {
                 pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
             }
             Some(ending) if !same && ending.failed.is_some() => {
-                // a new ask starts the end again: the receipts of the old ask no longer count
                 Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
                 pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
             }
@@ -160,15 +148,13 @@ impl EndPass {
         }
     }
 
-    /// Whether every open finding of yours on the PR is Already there; a failed read says no.
     fn only_existing(pr: &PrKey, repo: &Repo) -> bool {
         Github::find()
             .and_then(|github| github.pr(repo, pr.number()).threads())
             .is_ok_and(|threads| Thread::only_existing(&threads, &repo.me))
     }
 
-    /// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     fn start(state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
         let program = std::env::current_exe()
             .map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
@@ -191,8 +177,6 @@ impl EndPass {
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
 
-    /// Do the posting of `key`'s end. One poster takes it (a move pinned to the version it read); a second, or a first
-    /// that is still going, does nothing. The claim is released when the whole end is done, and stays when it failed.
     pub fn finish(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -216,7 +200,6 @@ impl EndPass {
         let Some((claim, ask)) = Claim::held(ctx.conn, &key, ctx.now)?
             .and_then(|claim| Some((claim.clone(), claim.end?)))
         else {
-            // its session died: the claim went stale, nothing is left to post
             log::action(&format!(
                 "{key}: the end has no claim to post for: it is let go"
             ));
@@ -227,7 +210,6 @@ impl EndPass {
             Ok(()) => {
                 pass.keep_run(ctx, &claim, ask.no_mark);
                 if ask.no_mark {
-                    // ended early: the pass is done, it is no finished review
                     pass.advance(ctx, PassEvent::Done, Who::App)?;
                 } else {
                     pass.settle(ctx, &claim.session, &claim.head)?;
@@ -242,7 +224,6 @@ impl EndPass {
         View::write(ctx, state_dir)
     }
 
-    /// Ends nobody is posting any more (their poster died, or they failed), done again by the check.
     pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
         let settings = Settings::of(state_dir);
         for key in ReviewPass::keys_in(ctx, "ending").unwrap_or_default() {
@@ -260,8 +241,6 @@ impl EndPass {
         }
     }
 
-    /// The four effects, each skipped when its receipt is there and followed by its own: the lock off, the verdict, the
-    /// triage note and the head's mark (the mark only when verdict and note went).
     fn post_all(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -280,7 +259,6 @@ impl EndPass {
                 let off = if ask.no_mark {
                     Off::Early
                 } else {
-                    // A moved head posts no verdict and offers nothing: no reason is true then.
                     let current = facts.open && facts.head == claim.head;
                     Off::Reviewed(
                         current
@@ -322,8 +300,6 @@ impl EndPass {
         Ok(())
     }
 
-    /// Why a pass that ends with a comment gives no approval, for its "Reviewed" line: its level, or a base that is not
-    /// the default branch (post.md's rule).
     fn no_approval(level: &Level, ask: &EndAsk, to_default: bool) -> Option<&'static str> {
         if ask.verdict != "comment" {
             return None;
@@ -334,30 +310,25 @@ impl EndPass {
         level.no_approval()
     }
 
-    /// True when the PR's base is known not to be the default branch (unreadable facts: false, the end reads them again).
     fn off_default_base(repo: &Repo, pr: &PrKey) -> bool {
         Github::find()
             .and_then(|github| github.pr(repo, pr.number()).facts())
             .is_ok_and(|facts| !facts.to_default())
     }
 
-    /// The PR's threads, or none when they cannot be read: the raw note then holds the approval, the safe side.
     fn threads_or_none(repo: &Repo, pr: &PrKey) -> Vec<Thread> {
         Github::find()
             .and_then(|github| github.pr(repo, pr.number()).threads())
             .unwrap_or_default()
     }
 
-    /// Whether the note lists an ask of ours that is still open: lines of resolved threads do not count.
     fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
         note.is_some_and(|text| Self::lists(&Self::without_resolved(text, threads), &Self::OURS))
     }
 
-    /// The heads of the note's asks of ours. Another reviewer's question goes under `OTHERS` and is theirs.
     const OURS: [&'static str; 3] = ["spec", "standards", "still open"];
     const OTHERS: &'static str = "other reviewers";
 
-    /// Whether the note has a line that is only one of the heads (bold, a heading or with a colon).
     fn lists(text: &str, heads: &[&str]) -> bool {
         text.lines().any(|line| {
             let plain = line.trim_start_matches(['*', '#', '_', ' ']).to_lowercase();
@@ -383,7 +354,6 @@ impl EndPass {
         let key = &pr.to_string();
         let head = claim.head.as_str();
         let (event, body) = match ask.verdict.as_str() {
-            // The comment review is the triage: its body is the triage text.
             "comment" => (
                 "COMMENT",
                 Self::note_body(
@@ -394,7 +364,6 @@ impl EndPass {
                 ),
             ),
             "approve" => ("APPROVE", String::new()),
-            // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
             "request" => {
                 Claim::offer(ctx.conn, key, None)?;
                 return Ok(false);
@@ -437,8 +406,6 @@ impl EndPass {
         Ok(carried)
     }
 
-    /// A post that may have landed (`Unsure`) is looked for before any retry: its id when it is there, else the error,
-    /// and the retry posts it again.
     fn found_if_unsure(
         wrote: Wrote,
         find: impl FnOnce() -> Option<String>,
@@ -451,7 +418,6 @@ impl EndPass {
         Ok(wrote.landed()?)
     }
 
-    /// The id of the newest of `me`'s entries that `wanted` takes.
     fn newest(entries: &[Value], me: &str, wanted: impl Fn(&Value) -> bool) -> Option<String> {
         entries
             .iter()
@@ -461,8 +427,6 @@ impl EndPass {
             .map(|id| id.to_string())
     }
 
-    /// The note as it goes up, from the threads read now: lines that link only resolved threads are left out, and
-    /// anything open (a thread of ours, or a listed ask) keeps "Nothing outstanding." off.
     fn note_body(head: &str, threads: &[Thread], me: &str, text: &str) -> String {
         let text = Self::without_resolved(text, threads);
         let open = Thread::any_open(threads, me)
@@ -471,12 +435,10 @@ impl EndPass {
         Self::framed(head, open, &text)
     }
 
-    /// The note without the lines that link only resolved threads, and without a head left with nothing under it.
     fn without_resolved(text: &str, threads: &[Thread]) -> String {
         let is_head =
             |line: &str| Self::lists(line, &Self::OURS) || Self::lists(line, &[Self::OTHERS]);
         let mut kept: Vec<&str> = Vec::new();
-        // Index in `kept` of the last head, and whether it lost a line.
         let mut head: Option<(usize, bool)> = None;
         let emptied = |kept: &mut Vec<&str>, head: Option<(usize, bool)>| {
             if let Some((at, true)) = head {
@@ -501,8 +463,6 @@ impl EndPass {
         kept.join("\n")
     }
 
-    /// The note's first line is PR Watch's: the head, and "Nothing outstanding." when nothing is open. The
-    /// session's file goes under it.
     fn framed(head: &str, open: bool, text: &str) -> String {
         let short: String = head.chars().take(7).collect();
         let first = if open {
@@ -510,9 +470,7 @@ impl EndPass {
         } else {
             format!("**Triage: head `{short}`.** Nothing outstanding.")
         };
-        // The session may have written its own head line; the app's is the only one.
         let text = Self::without_head_line(text.trim());
-        // With no thread of ours open the app's line already says it.
         let text = match open {
             true => text,
             false => text
@@ -525,8 +483,6 @@ impl EndPass {
         }
     }
 
-    /// The text without its first line when that line names the head: "Triage: head" or "Head", bold or not, the
-    /// sha a link, in backticks or bare.
     fn without_head_line(text: &str) -> &str {
         let first = text.lines().next().unwrap_or_default();
         let plain = first.trim_start_matches(['*', '_', ' ']).to_lowercase();
@@ -546,7 +502,6 @@ impl EndPass {
         }
     }
 
-    /// The triage note is the last thing on the PR; the one before it is deleted.
     fn triage_note(
         ctx: &mut Ctx,
         repo: &Repo,

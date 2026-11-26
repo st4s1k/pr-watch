@@ -1,7 +1,3 @@
-//! A PR past its state's limit is read again from the world, once a stay: its sessions and its folder (gathered by
-//! `prw_push::world`), GitHub in the picture (`World::reread` decides). It moves when they say another state, and nothing
-//! parks. A PR it did not move, with no living owner, gets one look by the watch (`Judge::wake_key`); with the 3 looks
-//! of 12 hours used it goes to Your call. A park a limit wrote before this read is lifted first.
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::door;
@@ -19,10 +15,8 @@ use prw_push::world::WorldOf;
 use prw_push::yourcall::YourCall;
 use prw_sessions::judge::{Judge, KeyLook};
 
-/// How the line of a park at a limit ended, before a limit read the key again.
 const OLD_PARK: &str = " minutes: parked";
 
-/// The read again, as a step of the check.
 pub(crate) struct Reread;
 
 impl Reread {
@@ -95,9 +89,6 @@ impl Reread {
         Ok(())
     }
 
-    /// The look by the watch at a PR the read did not move: one start, or Your call when the key had its looks of 12
-    /// hours. The words are what the line of the read adds, and whether the PR is read again when the look is over (a
-    /// look started, or failed to start).
     fn look(
         ctx: &mut Ctx,
         state_dir: &StateDir,

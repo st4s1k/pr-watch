@@ -1,7 +1,3 @@
-//! The tools of the window's Settings that read and press through `prw`: Repos & rules (`/api/settings/repos`, its view and
-//! one press at a time), Claude Code (`/api/settings/claude`: the three switches, the permission rules and your
-//! instructions; its switches, "How it works", Open SKILL.md and Add them for me), and the words of Undo last save
-//! (`/api/settings/undo`). What each does is in prw-settings and prw-install. The guard keeps every address on this computer.
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -20,7 +16,6 @@ use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 
-/// The addresses of the window's Settings tools.
 pub struct ToolRoutes;
 
 impl ToolRoutes {
@@ -50,7 +45,6 @@ impl ToolRoutes {
             .await
     }
 
-    /// What Claude Code's section draws: the switches, the rules Permission rules adds and your instructions.
     fn claude_view(shared: &Shared) -> Value {
         json!({
             "switches": Extras::listed(&shared.state_dir),
@@ -63,7 +57,6 @@ impl ToolRoutes {
         app.0.work(|shared| (200, Self::claude_view(shared))).await
     }
 
-    /// One switch pressed: it does its `prw install` flag, or undoes it. The answer is what was done, or why not, and the view.
     async fn switch(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
@@ -84,7 +77,6 @@ impl ToolRoutes {
             .await
     }
 
-    /// "How it works ›": the numbered steps and what applies throughout, from your installed copy else the release's.
     async fn how(app: State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         app.0
             .work(move |shared| {
@@ -100,7 +92,6 @@ impl ToolRoutes {
             .await
     }
 
-    /// "Open SKILL.md": the file shown where it lives.
     async fn reveal(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
@@ -121,7 +112,6 @@ impl ToolRoutes {
             .await
     }
 
-    /// "Add them for me": the permission rules into ~/.claude/settings.json after a backup, once.
     async fn rules(app: State<App>) -> Response {
         app.0
             .work(|shared| {
@@ -135,7 +125,6 @@ impl ToolRoutes {
             .await
     }
 
-    /// Undo last save's list in Settings' words: what the undo changes back, each line with its section and name.
     async fn undo(app: State<App>) -> Response {
         app.0
             .work(|shared| (200, UndoView::view(&Undo::of(&shared.state_dir).preview())))

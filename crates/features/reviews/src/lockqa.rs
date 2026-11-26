@@ -1,8 +1,3 @@
-//! What the review checked: the questions a pass asks, the broad search it makes and what it did not check, kept in
-//! `pr-watch.db` for the PR. The session writes them with `prw review ask|answer|searched|limit`; the lock shows them as
-//! one fold under its line and stepper, closed while the pass runs and open once it ended (`checked_fold`). Never a finding's text beyond the one line that says what
-//! decided a question: it is the answer, not the comment.
-
 use prw_core::action::{Parsed, PlanWord};
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -18,7 +13,6 @@ const PLAN: &str = "review-plan";
 pub struct Question {
     pub q: String,
     pub source: String,
-    /// None while open.
     pub ok: Option<bool>,
     pub answer: String,
     pub link: Option<String>,
@@ -82,8 +76,6 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// A text that renders as written: one line, no HTML ("List<Order>"), no mention of a GitHub user ("@Transactional"),
-    /// no math ("$").
     pub(crate) fn plain(text: &str) -> String {
         let one: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
         one.chars()
@@ -107,13 +99,10 @@ impl Plan {
         keep::Keep::on(conn).note_put(PLAN, key, &text)
     }
 
-    /// A new pass starts with an empty plan.
     pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(PLAN, key)
     }
 
-    /// `ask|answer|searched|limit` of a session: what it prints. The call is parsed in prw-core (`PlanWord`); a wrong
-    /// shape says its line (exit 2) once the plan is read.
     pub fn command(
         conn: &mut Connection,
         key: &str,
@@ -177,8 +166,6 @@ impl Plan {
         format!("#### Checked on purpose\n\n{}", blocks.join("\n\n"))
     }
 
-    /// The fold "What the review checked" ("is checking" while it runs), "" when the plan has no question, no search and no
-    /// limit. Closed while it runs, open once the pass ended.
     pub fn checked_fold(&self, running: bool) -> String {
         let (questions, limits) = (&self.questions, &self.limits);
         if questions.is_empty() && self.searched.is_none() && limits.is_empty() {
@@ -225,18 +212,15 @@ impl Plan {
     }
 }
 
-/// One reference repo as the last sync recorded it.
 pub struct Source {
     pub name: String,
     pub kind: Kind,
     pub sha: String,
     pub error: Option<String>,
-    /// The repo's GitHub web address, when it has one.
     pub web: Option<String>,
 }
 
 impl Source {
-    /// The reference repos the last sync recorded (no network).
     pub fn all(state_dir: &StateDir) -> Vec<Source> {
         let text = |record: &serde_json::Value, field: &str| {
             record[field].as_str().unwrap_or_default().to_string()

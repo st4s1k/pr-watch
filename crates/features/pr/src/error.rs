@@ -1,6 +1,3 @@
-//! What one repo's read could not do (the pattern: `crates/features/firstrun/src/error.rs`).
-
-/// A repo's read that failed; the words are what the check reports and the failing-read note keeps.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("reading {repo} took over {limit}: stopped, tried again at the next check")]

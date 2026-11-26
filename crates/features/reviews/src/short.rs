@@ -1,10 +1,3 @@
-//! Short passes on other people's PRs (`bin/shortpasses/` is the reference): a short session that does one job and posts
-//! no review: no claim, no lock, no verdict. Two kinds today, each a row of `KINDS`: the conflict pass suggests how to
-//! resolve a conflict with main, the failing-check pass looks into the failing required checks at the PR's head. A
-//! kind is due when the PR's picture says so; it is queued by `Kind::look`, waits after the full reviews, counts toward
-//! the day's limit when it starts and ends without marking a head read. What a kind leaves on GitHub is one comment on
-//! the PR, and the one it left before gone (`replace`); nothing is posted unless gh posts as you.
-
 use prw_core::door;
 use prw_core::github::Github;
 use prw_core::keep;
@@ -30,12 +23,9 @@ use crate::rules::Rules;
 use crate::view::View;
 use prw_pr::request::PullRequest;
 
-/// The note of what a kind was last queued for (key: `<kind key>/<PR>`).
 const DONE: &str = "short-done";
-/// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
 pub(crate) const COMMENT: &str = "short-comment";
 
-/// The comment a kind left, and the run that left it.
 #[derive(Deserialize, Serialize)]
 pub(crate) struct Left {
     pub id: String,
@@ -43,7 +33,6 @@ pub(crate) struct Left {
 }
 
 impl Left {
-    /// A bare id (before runs were named) is a comment of run 0.
     pub(crate) fn read(raw: &str) -> Left {
         serde_json::from_str(raw).unwrap_or_else(|_| Left {
             id: raw.into(),
@@ -51,7 +40,6 @@ impl Left {
         })
     }
 
-    /// The comment is this run's: a run is named by its pass row's time, and 0 names none.
     fn is_of(&self, run: i64) -> bool {
         run != 0 && self.run == run
     }
@@ -63,21 +51,13 @@ impl Left {
 
 pub struct Kind {
     pub key: &'static str,
-    /// How the logs and the first words name it.
     pub noun: &'static str,
-    /// The kind its session shows in the sessions' list (a worker of the PR, like a fix of that kind).
     pub session: session::Kind,
-    /// The switch of the PR's rules that turns it on.
     pub on: fn(&Level) -> bool,
-    /// What makes it due for the PR now, as text: the same text while nothing changed, another when something did.
     pub due: fn(&Picture) -> Option<String>,
-    /// The first words of its session: the repo's name and the PR's number.
     pub words: fn(&str, &str) -> String,
-    /// The hidden line its comment carries (`shortclear` finds a comment from before the note by it).
     pub marker: &'static str,
-    /// Whether what it was about is gone from the PR (the conflict, the failing checks): its comment is then out of date.
     pub gone: fn(&Picture) -> bool,
-    /// The one line an out-of-date comment is edited to when GitHub refuses its deletion, for the head.
     pub out_of_date: fn(&str) -> String,
 }
 
@@ -130,7 +110,6 @@ const CHECKS: Kind = Kind {
     },
 };
 
-/// The kinds, in the order a PR is looked at.
 pub const KINDS: [Kind; 2] = [CONFLICT, CHECKS];
 
 impl Kind {
@@ -138,7 +117,6 @@ impl Kind {
         KINDS.iter().find(|kind| kind.key == key)
     }
 
-    /// The kind and the cause of the short pass queued or running on `key`, if there is one.
     pub fn of(conn: &Connection, key: &str) -> Option<(&'static Self, String)> {
         let note = keep::Keep::on(conn)
             .note_get(PASS_SHORT, key)
@@ -148,8 +126,6 @@ impl Kind {
         Some((Self::find(kind)?, due.to_string()))
     }
 
-    /// Whether a short pass of this kind is wanted on the PR of `picture`: another person's open PR that is not Not
-    /// reviewed, the kind's switch on for it, Automatic review on for its repo and the PR within the size limit.
     pub fn wanted(&self, state_dir: &StateDir, rules: &Rules, picture: &Picture) -> Option<String> {
         let repo = PrKey::repo_of(&picture.key)?;
         if picture.mine || picture.draft || picture.merged || picture.closed {
@@ -165,7 +141,6 @@ impl Kind {
         (self.due)(picture)
     }
 
-    /// Whether this kind was queued for exactly this cause before: it does not go in line again for it.
     pub fn done(&self, conn: &Connection, key: &str, due: &str) -> bool {
         keep::Keep::on(conn)
             .note_get(DONE, &format!("{}/{key}", self.key))
@@ -179,14 +154,10 @@ impl Kind {
         keep::Keep::on(ctx.conn).note_put(DONE, &format!("{}/{key}", self.key), due)
     }
 
-    /// The note for `ReviewPass::queue_short`.
     pub fn note(&self, due: &str) -> String {
         format!("{}\t{due}", self.key)
     }
 
-    /// Each check: every open PR of someone else that has no pass in line gets the first kind that is due for it, once
-    /// for each cause (the conflict at this head, these failing checks at this head). The working hours and the day's
-    /// limit hold a queued pass at its start (`Start::holds_for`), like any other.
     pub fn look(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         for key in PullRequest::open_keys(ctx)? {
@@ -222,12 +193,10 @@ impl Kind {
         Ok(())
     }
 
-    /// Where a short session writes its file (the session's own folder).
     pub fn file_of(state_dir: &StateDir, session: &str, name: &str) -> std::path::PathBuf {
         state_dir.join("jobs").join(session).join(name)
     }
 
-    /// The short pass of this kind runs on `key`, or why this word refuses.
     pub fn running(&self, ctx: &Ctx, key: &str) -> Result<(), Failure> {
         match Self::of(ctx.conn, key) {
             Some((found, _)) if found.key == self.key => Ok(()),
@@ -238,7 +207,6 @@ impl Kind {
         }
     }
 
-    /// `body` is posted as a comment of the PR; the comment this kind left before is deleted after. Returns a line.
     pub fn replace(
         &self,
         ctx: &mut Ctx,
@@ -257,7 +225,6 @@ impl Kind {
         let earlier = keep::Keep::on(ctx.conn)
             .note_get(COMMENT, &at)?
             .map(|raw| Left::read(&raw));
-        // the pass row's `since` names the run: a second post of the same run makes no second comment
         let run = door::Kept::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
         if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
             let said = format!("{key}: the {} is already posted ({})", self.noun, left.id);
@@ -292,8 +259,6 @@ impl Kind {
         Ok(format!("{said}\n"))
     }
 
-    /// The short pass has said its end word (or nothing to post): it is over at once. Its pass is Ended (a short pass
-    /// keeps no run), its worker is free, no head is marked read and its session stays as it is.
     pub fn finish(
         ctx: &mut Ctx,
         state_dir: &StateDir,

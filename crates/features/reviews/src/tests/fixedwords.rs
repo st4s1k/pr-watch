@@ -1,9 +1,3 @@
-//! The texts PR Watch posts itself on GitHub pass the writing check: no sentence over 25 words and no AI tell, by the
-//! writing-std skill. Each is built here with sample values, and every sample is short and plain, so a failure points
-//! at the fixed words and not at the sample. The marks DECISIONS sets are allowed (unslop 18 and 33) in the lock, for the
-//! ✅ ❌ ⏳ ⚪ of the questions fold ("The lock shows the review's questions"), and in the AI notes, for the 🤖 ("The
-//! review session's words are prw's"). Session words (questions and answers), exports, instruction files and installed
-//! skills are not fixed text and are not checked.
 use prw_core::footer::Footer;
 
 use crate::lock::OFF;
@@ -13,7 +7,6 @@ use prw_settings::refs::Kind;
 
 const MOMENT: i64 = 1_791_000_000;
 
-/// Fails on a sentence over 25 words or on any AI tell. `marks`: the marks DECISIONS sets are allowed (unslop 18, 33).
 fn check(name: &str, text: &str, marks: bool) {
     let (lines, _) = prw_writing::Check { path: name, text }.report();
     let set_by_decisions =
@@ -94,7 +87,6 @@ fn ended(skipped: &[(usize, String)]) -> Ended<'_> {
     }
 }
 
-/// The running lock at step 3 with Ticket skipped, waiting for `waiting` (nothing when empty).
 fn running_lock(waiting: &str) -> String {
     let skips = vec![(2, "no ticket".to_string())];
     let pass = Running {
@@ -107,7 +99,6 @@ fn running_lock(waiting: &str) -> String {
     LockBody::running(&pass, &plan(), &repos(), MOMENT)
 }
 
-/// The lock's texts, each built with sample values.
 fn the_lock_and_the_verdict() -> Vec<(&'static str, String, bool)> {
     let ticket_skipped = vec![(2, "no ticket".to_string())];
     let comments_skipped = vec![(5, "nothing posted".to_string())];
@@ -137,7 +128,6 @@ fn every_text_the_lock_and_the_verdict_post_passes_the_writing_check() {
     for (name, text, marks) in the_lock_and_the_verdict() {
         check(name, &text, marks);
     }
-    // DECISIONS sets the AI note and its inline twin; they carry the 🤖 mark the check would flag (unslop 18).
     check("the AI note", Footer::Short.text(), true);
     check("the inline AI note", Footer::Inline.text(), true);
 }

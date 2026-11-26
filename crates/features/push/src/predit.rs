@@ -1,7 +1,3 @@
-//! `prw pr-edit`: a session asks PR Watch to change its PR's title, description or base: a session PR Watch started, or
-//! a session of yours that holds the PR (title and description only). No session writes on GitHub:
-//! PR Watch makes the edit through `Github`, says in the Activity which session asked, and keeps a note that the
-//! description was edited, which `prw settled <id> no-code` finds.
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -14,40 +10,31 @@ use prw_core::{clock, keep, log, paths};
 use prw_pr::engine::Ctx;
 use prw_sessions::{owner::Owner, record::Record};
 
-/// The note kept for a PR whose title or description a session had edited, until a reply uses it up.
 const EDITED: &str = "description_edited";
 
-/// The note of one PR's edited title or description.
 pub struct Edited<'a>(pub &'a str);
 
 impl Edited<'_> {
-    /// Whether a session had the PR's title or description edited since the last `used`.
     pub fn is_kept(&self, conn: &prw_core::store::Connection) -> bool {
         keep::Keep::on(conn)
             .note_get(EDITED, self.0)
             .is_ok_and(|note| note.is_some())
     }
 
-    /// The edit is used up: the findings it closed are closed.
     pub fn used(&self, conn: &mut prw_core::store::Connection) {
         let _ = keep::Keep::on(conn).note_del(EDITED, self.0);
     }
 }
 
-/// One session's ask to edit one PR.
 pub struct Ask<'a, 'c> {
     pub ctx: &'a mut Ctx<'c>,
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
-    /// The session PR Watch started (its `PR_WATCH_BACKGROUND`); none in a shell of yours.
     pub session: Option<&'a str>,
 }
 
-/// Who asks for the edit.
 enum Asker {
-    /// A session PR Watch started.
     Ours(Box<Record>),
-    /// The session of yours that holds the PR, by the name the card gives it.
     Yours(String),
 }
 
@@ -59,7 +46,6 @@ impl Asker {
         }
     }
 
-    /// Why this asker may not set the base; none for a build session.
     fn no_base(&self) -> Option<&'static str> {
         match self {
             Self::Ours(session) if session.kind == Kind::Fix => {
@@ -70,14 +56,11 @@ impl Asker {
         }
     }
 
-    /// Whether the edit closes a finding about the description: a build session's never does.
     fn closes_findings(&self) -> bool {
         !matches!(self, Self::Ours(session) if session.kind != Kind::Fix)
     }
 }
 
-/// The first line (from 1) where the description on GitHub differs from the file's text; none when they are the same.
-/// Line ends and the blank lines at the end do not count: GitHub may keep `\r\n` and a last newline.
 fn first_difference(file: &str, shown: &str) -> Option<usize> {
     let lines = |text: &str| -> Vec<String> {
         text.trim_end()
@@ -91,7 +74,6 @@ fn first_difference(file: &str, shown: &str) -> Option<usize> {
         .map(|at| at + 1)
 }
 
-/// What the session asked for, as the Activity line says it.
 fn named(edit: &Edit) -> String {
     [
         ("title", edit.title.is_some()),
@@ -106,7 +88,6 @@ fn named(edit: &Edit) -> String {
 }
 
 impl Ask<'_, '_> {
-    /// Whether the PR belongs to the session: its own, or a PR of yours that names the session's ticket.
     fn owns(&self, session: &Record, key: &str) -> Result<bool, Failure> {
         if session.pr == key {
             return Ok(true);
@@ -123,7 +104,6 @@ impl Ask<'_, '_> {
         Ok(picture.mine && !ticket.is_empty() && tickets.iter().any(|own| own == ticket))
     }
 
-    /// Who asks: the session PR Watch started when it owns the PR, else the session of yours that holds the PR.
     fn asker(&self, key: &str) -> Result<Asker, Failure> {
         let ours = match self.session {
             Some(id) => Record::get(self.ctx.conn, id).map_err(usage)?,
@@ -144,7 +124,6 @@ impl Ask<'_, '_> {
             .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))
     }
 
-    /// The edit of `pr` that the session asked for. Each refusal is one line.
     pub fn run(self, edit: &Edit) -> Result<String, Failure> {
         let (pr, state_dir) = (self.pr, self.state_dir);
         if edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none() {

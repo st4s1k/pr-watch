@@ -1,6 +1,3 @@
-//! The queue of passes that wait for a worker: one entry per PR, and the order they start in. The ones asked for (Review
-//! now, Go first) go first in the order they were asked, then the ones you placed, then the ones that waited `max_wait`
-//! or longer (oldest first), then the smallest. The retries come after those, and the short passes last of all.
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
@@ -14,27 +11,17 @@ const ASKS: &str = "asks";
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Entry {
-    /// When it was queued, and how many lines the PR has.
     pub at: i64,
     pub lines: u32,
-    /// The number of the press that asked for it (Review now, Go first); the next press has the next number.
     pub asked: Option<u64>,
-    /// Its rank in the order you put the queue in.
     pub placed: Option<u32>,
-    /// The try after a first stop at the time limit: it starts last.
     pub retry: bool,
-    /// A short pass (the conflict pass, the failing-check pass): it waits after the full reviews.
     pub short: bool,
-    /// The head and the latest word of others as the check last read them, and when either last changed: the quiet
-    /// wait counts from there.
     pub head: String,
     pub said: String,
     pub event_at: i64,
-    /// Your own PR after a push to a head already reviewed: its private review waits for the pushes to stop.
     pub pushes: bool,
-    /// Your own PR (the old app lists those newest first, and starts them in that order when the rest ties).
     pub mine: bool,
-    /// Another's PR where some of your threads wait for an answer: its pass waits while the author works through them.
     pub unanswered: bool,
 }
 
@@ -60,7 +47,6 @@ impl Entry {
             .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
             .collect())
     }
-    /// An entry as the check sees the PR now: its head, the latest word of others, and what makes it wait.
     pub fn seen(picture: &Picture, at: i64) -> Entry {
         Entry {
             at,
@@ -77,7 +63,6 @@ impl Entry {
         }
     }
 
-    /// The check looks again: a new head, or a new word of others on another's PR, moves the quiet wait on.
     pub fn look(&mut self, picture: &Picture, now: i64) {
         let said = Self::latest_said(picture);
         if self.head != picture.head || (!picture.mine && self.said != said) {
@@ -88,20 +73,15 @@ impl Entry {
         self.unanswered = picture.unanswered > 0;
     }
 
-    /// It waited `max_wait` or longer: it goes ahead of the smaller ones (0: smallest first only).
     pub fn late(&self, now: i64, max_wait: i64) -> bool {
         max_wait > 0 && now - self.at >= max_wait
     }
 
-    /// When the wait for the author, or for the pushes to stop, ends: `quiet` after the last event, at most 3 × `quiet`
-    /// after the first. None: this pass does not wait (a pass you asked for or the try after a time limit, no push, no
-    /// thread waiting for an answer, or `quiet` 0).
     pub fn quiet_until(&self, quiet: i64) -> Option<i64> {
         let waits = self.asked.is_none() && !self.retry && (self.pushes || self.unanswered);
         (waits && quiet > 0).then(|| (self.event_at + quiet).min(self.at + 3 * quiet))
     }
 
-    /// The newest word of someone else on the PR (a stamp; "" when none).
     fn latest_said(picture: &Picture) -> String {
         picture
             .said
@@ -112,7 +92,6 @@ impl Entry {
             .to_string()
     }
 
-    /// The number of the next press that asks for a pass.
     pub fn next_ask(conn: &mut Connection) -> Result<u64, Failure> {
         let next = keep::Keep::on(conn)
             .note_get(ASKS, "count")?
@@ -123,7 +102,6 @@ impl Entry {
         Ok(next)
     }
 
-    /// The keys of `entries` in the order they start in.
     pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> Vec<String> {
         let late = |entry: &Entry| entry.late(now, max_wait);
         let rank = |entry: &Entry| {
@@ -153,7 +131,6 @@ impl Entry {
         entries.into_iter().map(|(key, _)| key).collect()
     }
 
-    /// The last tie-break, as the old app lists them: another's PRs by number, your own newest (the highest number) first.
     fn tie(key: &str, mine: bool) -> (String, i64) {
         let Ok(pr) = key.parse::<PrKey>() else {
             return (key.to_string(), 0);

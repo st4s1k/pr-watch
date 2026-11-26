@@ -1,7 +1,3 @@
-//! The findings we got wrong, one JSON line each in `wrong-findings.log`, next to pr-watch.db and never in git (it
-//! holds job PR names). Collect only: nothing reads it back yet. A finding ends wrong when its thread is resolved by
-//! someone else with no new head, when it is marked not relevant or left as is, or when the review drops it after a
-//! debate. The first line of a new log is seeded once from the "withdrawn by the author" notes of the ticket notes.
 use prw_core::config::Settings;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -16,14 +12,11 @@ use serde_json::json;
 
 const FILE: &str = "wrong-findings.log";
 const NOTE_LINE: &str = "withdrawn by the author";
-/// How deep under the tickets folder the seed looks for WORK.md files (job, story, subtask).
 const SEED_DEPTH: usize = 5;
 
-/// The log, written through the pass's `Ctx`.
 pub struct Wrongs<'a, 'b>(pub &'a mut Ctx<'b>);
 
 impl Wrongs<'_, '_> {
-    /// The threads of yours that someone resolved since the last pass began on the same head: no change answered them.
     pub fn resolved_unchanged<'a>(
         before: &Mark,
         head: &str,
@@ -38,8 +31,6 @@ impl Wrongs<'_, '_> {
             .collect()
     }
 
-    /// The finding `id` of PR `key` ended with `how` (a mark, or the review's verdict): only "not relevant" and
-    /// "left as is" are wrong ones.
     pub fn ended(&mut self, key: &str, id: &str, how: &str) {
         if !matches!(how, "not relevant" | "not a problem" | "left as is") {
             return;
@@ -71,7 +62,6 @@ impl Wrongs<'_, '_> {
         }
     }
 
-    /// The new log's first lines: each "withdrawn by the author" note of the tickets folder, with its PR when it names one.
     fn seed(file: &Path) {
         let state = StateDir::from(file.parent().unwrap_or(Path::new("")));
         let tickets = Settings::of(&state).setting("tickets_dir");
@@ -88,7 +78,6 @@ impl Wrongs<'_, '_> {
         Self::append(file, &lines);
     }
 
-    /// The number after "PR " in a note, "" when it names none.
     fn pr_named(note: &str) -> String {
         note.split("PR ")
             .skip(1)
@@ -119,7 +108,6 @@ impl Wrongs<'_, '_> {
     }
 }
 
-/// One finding that ended wrong: `how` it ended, on PR `pr` at `head`.
 pub struct Wrong<'a> {
     pub pr: &'a str,
     pub head: &'a str,

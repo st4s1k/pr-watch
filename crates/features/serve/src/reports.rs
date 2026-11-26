@@ -1,5 +1,3 @@
-//! What the page reads of what PR Watch did and what went wrong: Errors, Health, Activity and the Logs sheet. Each
-//! address answers from the kept records and the logs; only Health calls gh.
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -21,7 +19,6 @@ type Query_ = Query<HashMap<String, String>>;
 const START_HINT: &str = "Press Reload on its line. If it stays, quit PR Watch and open it again.";
 const LATE_HINT: &str = "Reload the page. If it comes back, the card that broke needs a fix.";
 
-/// The addresses of Errors, Health, Activity and the Logs sheet.
 pub struct Reports;
 
 impl Reports {
@@ -40,7 +37,6 @@ impl Reports {
         (StatusCode::INTERNAL_SERVER_ERROR, Json(said)).into_response()
     }
 
-    /// The Errors panel: every record newest first with its text for Copy details, the badge's summary.
     fn panel(app: &App, message: Option<&str>) -> Response {
         let shared = &app.shared;
         let read = shared
@@ -93,7 +89,6 @@ impl Reports {
         }
     }
 
-    /// A page that could not start (or broke later) leaves one record in Errors.
     async fn page_error(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let cut = |text: &str, most: usize| {
             text.split_whitespace()
@@ -164,7 +159,6 @@ impl Reports {
         Json(sheet)
     }
 
-    /// "Models this week" over the sheet: a line per kind of session and model; none when the sessions cannot be read.
     fn models_of_week(app: &App, now: i64) -> Value {
         let passes = app
             .shared

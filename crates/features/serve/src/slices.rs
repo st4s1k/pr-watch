@@ -1,6 +1,3 @@
-//! The stream's slices: the parts of /api/status the page puts in place when the stream sends them, with no full read.
-//! `errors` (errorslice.rs): the Errors badge and the announcements of the last 15 minutes (the page's toasts); `session`: the passes
-//! that run and their cards' locks.
 use std::collections::HashMap;
 
 use prw_core::clock;
@@ -11,12 +8,10 @@ use crate::app::Shared;
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
 
-/// What the stream sent last of each slice: a slice goes again only when it changed.
 #[derive(Default)]
 pub struct Sent(HashMap<&'static str, Value>);
 
 impl Sent {
-    /// The passes that run (`background.running`) and the lock and reason of each of their cards, from the page's state.
     pub fn session(state: &Value) -> Value {
         let running = &state["background"]["running"];
         let names: Vec<&str> = running
@@ -46,7 +41,6 @@ impl Sent {
         json!({"running": running, "cards": cards})
     }
 
-    /// Each slice as it is now; one that cannot be read is left out.
     pub fn read(shared: &Shared) -> Vec<(&'static str, Value)> {
         let mut found = Vec::new();
         if let Some(errors) = shared
@@ -62,7 +56,6 @@ impl Sent {
         found
     }
 
-    /// The events of the slices in `now` that changed since the last call, each a line of the stream.
     pub fn changed(&mut self, now: Vec<(&'static str, Value)>) -> Vec<String> {
         let mut events = Vec::new();
         for (kind, slice) in now {

@@ -1,6 +1,5 @@
 use super::batch;
 
-/// The depth after each `{`/`}`, ending at 0 when the braces balance.
 fn depths(query: &str) -> Vec<i32> {
     query
         .chars()

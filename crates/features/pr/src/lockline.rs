@@ -1,12 +1,7 @@
-//! The lock of a review pass as GitHub shows it: a change request of yours whose body starts "**Reviewing** · step 4 of
-//! 6" (an older version: "### 🟡 reviewing: step 4 of 6, Find"). The card reads its step from it, whoever holds the pass
-//! (the old app's `parse_lock` and `is_lock`, bin/cardread.py and bin/core/reviewbody.py).
 use serde::{Deserialize, Serialize};
 
-/// The six steps of a pass, in order.
 pub const STEPS: [&str; 6] = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
 
-/// What the lock's first line says; `step` is 0 before the pass reached one ("reviewing: starting.").
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Lock {
@@ -16,7 +11,6 @@ pub struct Lock {
 }
 
 impl Lock {
-    /// "Reviewing · step 4 of 6 · Find", or "Reviewing now" before a step.
     pub fn line(&self) -> String {
         if self.step == 0 {
             "Reviewing now".into()
@@ -29,7 +23,6 @@ impl Lock {
     }
 }
 
-/// The lock a review body is, by its exact format; none for a person's words that only use the same ones.
 pub fn of(body: &str) -> Option<Lock> {
     let body = body.trim_start();
     let first = body.lines().next().unwrap_or("");
@@ -62,7 +55,6 @@ fn finished_heading(heading: &str) -> bool {
     heading.to_lowercase().starts_with("reviewed:") || heading.starts_with("**Reviewed**")
 }
 
-/// A lock whose pass finished: its heading says "reviewed" (the record of what the pass did).
 pub fn finished(body: &str) -> bool {
     let first = body.trim_start().lines().next().unwrap_or("");
     finished_heading(first.trim_start_matches(|c: char| {
@@ -70,7 +62,6 @@ pub fn finished(body: &str) -> bool {
     }))
 }
 
-/// (step, of) from "step 4 of 6".
 fn step_of(line: &str) -> Option<(u32, u32)> {
     let after = line.split_once("step ")?.1;
     let (step, rest) = after.split_once(" of ")?;

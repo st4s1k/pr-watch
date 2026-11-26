@@ -1,9 +1,8 @@
-#![allow(clippy::disallowed_methods)] // a test of a socket measures real time
+#![allow(clippy::disallowed_methods)]
 use super::*;
 use std::io::Read;
 use std::net::TcpListener;
 
-/// A serve in this test: a socket that takes one request, answers its head and then `after`.
 fn serving(after: fn(&mut TcpStream)) -> (Running, std::thread::JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let to = listener.local_addr().unwrap();

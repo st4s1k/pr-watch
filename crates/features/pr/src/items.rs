@@ -1,5 +1,3 @@
-//! A PR's items as rows: a finding, a comment, a handed change, a failing check. Only the PR's owner moves an item
-//! (its job's id); a rebase moves the PR, never an item. An item belongs to one PR.
 use prw_core::door::{self, Call, Machine, Moved};
 use prw_core::keep;
 use prw_core::state::State;
@@ -13,18 +11,12 @@ use crate::item::{Item, ItemEvent};
 use crate::request::PullRequest;
 
 pub const ITEM: &str = <Item as State>::TABLE;
-/// The note of where an item's fix was made: a worktree or a diff file (key: `<pr>/<item>`).
 pub const FIXED_AT: &str = "fixat";
-/// The note of what the card shows of a finding: its place, point, problem and fix (key: `<pr>/<item>`).
 pub const DETAIL: &str = "finding";
-/// The note of the one line a private review said of the PR (key: the PR).
 pub const SUMMARY: &str = "reviewsummary";
-/// The note of what was last said of an item: your session's words, or the review's verdict (key: `<pr>/<item>`).
 pub const SAID: &str = "said";
-/// The note of the ticket's criteria, one by one, a private review wrote (key: the PR).
 pub const CRITERIA: &str = "criteria";
 
-/// The word the card's mark box shows for an item in `state`; "" while it is still open.
 pub fn mark_of(state: &str) -> &'static str {
     match state {
         "done" => "done",
@@ -39,12 +31,10 @@ fn key_of(pr: &str, item: &str) -> String {
     format!("{pr}/{item}")
 }
 
-/// The PR and the item an item's key names: the inverse of `key_of`.
 pub fn split_key(key: &str) -> Option<(&str, &str)> {
     key.rsplit_once('/')
 }
 
-/// One item of a PR. Only the PR's owner moves it: you, or the job that runs the PR.
 pub struct PrItem<'a> {
     pr: &'a str,
     item: &'a str,
@@ -60,13 +50,11 @@ impl<'a> PrItem<'a> {
         }
     }
 
-    /// The kind a new item is found as: finding, comment, change or check.
     pub fn of_kind(mut self, kind: Option<&'a str>) -> PrItem<'a> {
         self.kind = kind;
         self
     }
 
-    /// One move of the item. Your own needs no job; the app's and a session's need the PR's owner job in `job`.
     pub fn advance(
         &self,
         ctx: &mut Ctx,
@@ -80,7 +68,6 @@ impl<'a> PrItem<'a> {
             .send(ctx.conn, ctx.reg, ctx.now)
     }
 
-    /// The move as a `prw` word says it, in text: an event or a sender the table does not know is the door's to refuse.
     pub fn say(&self, ctx: &mut Ctx, event: &str, by: &str, job: &str) -> Result<Moved, Failure> {
         self.refuse_another_owner(ctx, by == "you", job)?;
         let machine = self.ready(ctx, event == "found")?;
@@ -96,7 +83,6 @@ impl<'a> PrItem<'a> {
         call.send(ctx.conn, ctx.reg, ctx.now)
     }
 
-    /// Refuses a move that is not yours when `job` does not run the PR, and an item that belongs to another PR.
     fn refuse_another_owner(&self, ctx: &Ctx, yours: bool, job: &str) -> Result<(), Failure> {
         let (pr, item) = (self.pr, self.item);
         let kept = PullRequest::load(ctx, pr)?.into_kept();
@@ -119,9 +105,7 @@ impl<'a> PrItem<'a> {
         Ok(())
     }
 
-    /// The PR ended: its open items are done.
     pub fn close_all(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
-        // with no item table registered this refuses, as it did when the end of a state was read from the table
         ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
         for (item, _) in keep::Keep::on(ctx.conn).items_of(pr)? {
             let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
@@ -135,12 +119,10 @@ impl<'a> PrItem<'a> {
         Ok(())
     }
 
-    /// The item as the door keeps it, with no look at who owns its PR: the app's own moves start here.
     pub fn machine(&self, conn: &Connection) -> Result<Machine<Item>, Failure> {
         Machine::read(conn, &key_of(self.pr, self.item))
     }
 
-    /// The kept item a move may be sent to: `found`, a new one is kept as its kind first; else it must be there already.
     fn ready(&self, ctx: &mut Ctx, found: bool) -> Result<Machine<Item>, Failure> {
         let (pr, item) = (self.pr, self.item);
         if found {
@@ -157,8 +139,6 @@ impl<'a> PrItem<'a> {
     }
 }
 
-/// The states of a finding that still wait for a fix: the review's, the fix session's and yours. Debating is the
-/// review's (its answer to your session), so it holds the merge but not the fix session (`picture.debating`).
 pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally", "your_call"];
 
 #[derive(Serialize)]
@@ -174,7 +154,6 @@ pub struct ItemRow {
 }
 
 impl ItemRow {
-    /// The items of a PR, in the order they were found.
     pub fn list(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
         let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
         let mut rows = Vec::new();
@@ -198,7 +177,6 @@ impl ItemRow {
         Ok(rows)
     }
 
-    /// The findings of the PR (items of kind finding) that still wait for a fix.
     pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
         let mut rows = ItemRow::list(ctx, pr)?;
         rows.retain(|row| {

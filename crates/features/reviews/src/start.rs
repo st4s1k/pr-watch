@@ -1,5 +1,3 @@
-//! Starting passes: what holds a queued pass, and the turn of the queue when a worker is free. A paused pass that goes
-//! on next takes the free worker before the queue does.
 use prw_core::prkey::PrKey;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
@@ -26,28 +24,21 @@ use crate::rules::Rules;
 use crate::time::Day;
 use crate::Error;
 
-/// The queue the passes of other people's PRs are in.
 pub const PRS: &str = "prs";
-/// The queue of the private reviews of your own PRs.
 pub const MINE: &str = "mine";
 
-/// Said in every review's first words: its folder is no checkout, so the plain git and `gh` forms of the skill fail.
 pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
 Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`; a search there: `prw read pr {repo} {number} grep <pattern>`. \
 Another watched repo's full name is the first line of `prw read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
 
-/// The sessions that work for a PR: a review, fix, conflict or check session that is starting, working or waiting for
-/// approval. An idle one, a paused review's and a ticket's plan, build or chat session work for none.
 const WORKING: [Kind; 4] = [Kind::Review, Kind::Fix, Kind::Conflict, Kind::Check];
 
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
-/// The passes of the queue: who holds a worker, who starts next, and what a started pass is told.
 pub struct Start;
 
 impl Start {
-    /// The queue a PR's pass is in: yours (private) or someone else's.
     pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
         if ctx.picture(key).is_ok_and(|picture| picture.mine) {
             MINE
@@ -56,9 +47,6 @@ impl Start {
         }
     }
 
-    /// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
-    /// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not
-    /// taken for a duplicate.
     fn first_words(
         repo: &str,
         gh_repo: &str,
@@ -83,7 +71,6 @@ impl Start {
     )
     }
 
-    /// `NOT_A_CHECKOUT` for one PR: `repo` is its short name, `gh_repo` what `gh -R` takes.
     pub fn not_a_checkout(repo: &str, gh_repo: &str, number: &str) -> String {
         NOT_A_CHECKOUT
             .replace("{gh_repo}", gh_repo)
@@ -91,8 +78,6 @@ impl Start {
             .replace("{number}", number)
     }
 
-    /// Why `entry` cannot start now: Claude's plan limit, outside the working hours (a Review now ignores them), the day's
-    /// limit, the author's quiet time and the limits of Settings › Usage.
     pub fn holds_for(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -107,7 +92,6 @@ impl Start {
             until: Some(until),
             limit: None,
         };
-        // Claude's plan has no room until its reset, for a pass you asked for too
         if let Some(reset) = PlanLimit::until(ctx.conn, now)? {
             holds.push(hold("plan", reset));
         }
@@ -136,12 +120,10 @@ impl Start {
         Ok(holds)
     }
 
-    /// The passes that run now, in every queue.
     pub fn running(ctx: &Ctx) -> Result<Vec<String>, Failure> {
         ReviewPass::keys_in(ctx, "running")
     }
 
-    /// The passes that run now in one queue.
     pub fn running_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
         Ok(Self::running(ctx)?
             .into_iter()
@@ -149,8 +131,6 @@ impl Start {
             .collect())
     }
 
-    /// The PRs that hold a worker: one with a pass that runs, or with a session that works. A worker is one PR's whole
-    /// review flow, so a PR counts once, whatever its sessions.
     pub fn workers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
         let mut prs = Self::running(ctx)?;
         for (pr, _) in Self::working_sessions(ctx)? {
@@ -162,7 +142,6 @@ impl Start {
         Ok(prs)
     }
 
-    /// The sessions that work for a PR, as (the PR's key, the session's id).
     fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
         let paused = ReviewPass::keys_in(ctx, "paused")?;
         let sessions = Record::live(ctx.conn).map_err(wire::refused)?;
@@ -181,7 +160,6 @@ impl Start {
             .collect())
     }
 
-    /// The session that works for `key` and so holds its worker, if one does.
     pub fn holder(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
         Ok(Self::working_sessions(ctx)?
             .into_iter()
@@ -189,7 +167,6 @@ impl Start {
             .map(|(_, id)| id))
     }
 
-    /// The PRs that hold a worker of one queue.
     pub fn workers_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
         Ok(Self::workers(ctx)?
             .into_iter()
@@ -197,13 +174,10 @@ impl Start {
             .collect())
     }
 
-    /// Free workers of a queue.
     pub fn free(ctx: &Ctx, state_dir: &StateDir, queue: &str) -> Result<usize, Failure> {
         Ok(Rules::at_once(state_dir, queue).saturating_sub(Self::workers_in(ctx, queue)?.len()))
     }
 
-    /// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
-    /// closed first. `None`: dropped, or a session holds the PR; its line is logged. `Err`: a real fault.
     pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
@@ -241,7 +215,6 @@ impl Start {
             kind: Kind::Review,
             repo,
             pr: &number,
-            // the old app names a review of another's PR `review-<repo>-<PR>`; the ticket is in the name of your own
             ticket: if picture.mine { &picture.ticket } else { "" },
             folder: None,
             input: &words,
@@ -262,7 +235,6 @@ impl Start {
         }
         match started {
             Started::Started(id) => {
-                // a private review of your own PR: the PR is In review from its start, never from the press
                 if picture.mine {
                     if let Err(why) = PrivateReview::take_for_review(ctx, key) {
                         prw_core::log::action(&format!(
@@ -293,7 +265,6 @@ impl Start {
         }
     }
 
-    /// A paused pass goes on: its session hears "continue".
     pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Resume, Who::App)?;
@@ -303,7 +274,6 @@ impl Start {
         Ok(())
     }
 
-    /// Type `text` into the pass's session, if it has one.
     pub fn tell(ctx: &Ctx, state_dir: &StateDir, key: &str, text: &str) {
         let session = ReviewPass::of(key)
             .session(ctx)
@@ -315,8 +285,6 @@ impl Start {
         }
     }
 
-    /// The queue's turn: every free worker takes the paused pass that goes on next, then the first queued pass nothing
-    /// holds. Every queued pass keeps its holds as the record says.
     pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         let working = Self::workers(ctx)?;
@@ -340,14 +308,12 @@ impl Start {
             let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
                 continue;
             };
-            // background off: the pass waits queued, only one you asked for starts
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
             let holds = Self::holds_for(ctx, state_dir, &rules, entry)?;
             Hold::put(ctx.conn, &key, holds.clone())?;
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
-            // a PR that holds a worker already needs no other
             let has = working.contains(&key);
             if !holds.is_empty() || (*workers == 0 && !has) {
                 continue;
@@ -369,15 +335,10 @@ impl Start {
         Ok(())
     }
 
-    /// Whether a pass queued since `since` has waited `FAULT_WAIT` at `now` and is not reported yet (`reported`: the `since`
-    /// of the pass that was). A hold is no fault: only a real failure of `begin` comes here. No timer: the pass row's stamp
-    /// is the clock.
     fn fault_due(since: i64, now: i64, reported: Option<i64>) -> bool {
         now - since >= FAULT_WAIT && reported != Some(since)
     }
 
-    /// The turn's failure `why` to start the pass of `key`, queued `FAULT_WAIT` ago: the one record in Errors (once per pass,
-    /// never at each turn).
     fn note_fault(ctx: &mut Ctx, state_dir: &StateDir, key: &str, why: &str) {
         let Some(since) = door::Kept::read(ctx.conn, PASS, key)
             .ok()

@@ -1,7 +1,3 @@
-//! Behind main, owned by the app: the PR's worktree rebased on its base's head, pushed with a lease on the head its
-//! owner read. A PR built on another of yours follows that one (it waits while that one is behind, in conflict or
-//! being pushed, and then moves only its own commits). Clean: done(rebased). A conflict git cannot replay: done(conflict)
-//! and the rebase stays stopped for the conflict session.
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -27,27 +23,20 @@ use crate::start::Start;
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
 
-/// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
 const FROM: &str = prw_push::push::REBASED_FROM;
 
-/// What a rebase came to.
 pub enum Ran {
     Done(Answer, &'static str),
-    /// Not now: why. The PR is tried again at the next check.
     Waits(String),
-    /// Left alone: why. The card says "not rebased" and the PR is tried again once its head or its base moves.
     Skipped(String),
 }
 
-/// Who asks for the rebase: the watcher after a check (inside the working hours, one try per head and base, never
-/// waiting for another rebase), or a press of Rebase now (whenever it is pressed, and it waits for its turn).
 #[derive(Clone, Copy)]
 pub enum By {
     Check,
     Press,
 }
 
-/// One rebase's places: where the app keeps its state, the repo, git, the PR and its worktree and picture.
 pub struct Rebase<'a> {
     pub state_dir: &'a StateDir,
     pub repo: &'a Repo,
@@ -58,7 +47,6 @@ pub struct Rebase<'a> {
 }
 
 impl Rebase<'_> {
-    /// The repo, the git and the parsed key of `key`.
     pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();
@@ -68,12 +56,10 @@ impl Rebase<'_> {
         Ok((repo, Git::find().map_err(usage)?, pr))
     }
 
-    /// Run the rebase of `key`, which must be in Behind main with its job.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir, key: &str, by: By) -> Result<Ran, Failure> {
         Self::run_under(ctx, state_dir, key, None, by)
     }
 
-    /// The same, for a PR whose base was set to main already: `under` is the merged PR it was on.
     pub fn run_under(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -127,7 +113,6 @@ impl Rebase<'_> {
         let under = match (under, &built_on) {
             (Some(one), _) => Some(one),
             (None, None) if picture.base == git.default_branch(&folder) => {
-                // a plain conflict of its own finds none; a lifted PR whose first run did not finish finds its parent
                 if picture.conflicts {
                     Under::squashed(&rebase)?
                 } else {
@@ -185,19 +170,12 @@ impl Rebase<'_> {
         }
     }
 
-    /// The rebase is left alone: the actions log, the card and the caller say why.
     fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
         log::action(&format!("{}: not rebased: {}", self.picture.key, skip.text));
         Last::skipped(ctx, self.state_dir, self.picture, skip)?;
         Ok(Ran::Skipped(skip.text.clone()))
     }
 
-    /// A rebase that went through (git did it or the conflict session did): pushed with a lease on the head it started
-    /// from (`Start`), never on the picture's, which the check refreshes meanwhile. The job ends with how the push came
-    /// out. `kind` is the job's kind, `rebase` or `conflict`, `job` its id, and `told` for a rebase how the PR moved
-    /// (what its comment and its card say). Nothing is pushed when no start head was kept (a job from before PR Watch
-    /// kept them), when the base moved since the start, while gh posts as another account, or when the repo's check
-    /// command fails.
     pub fn ended(
         &self,
         ctx: &mut Ctx,
@@ -218,7 +196,6 @@ impl Rebase<'_> {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked(ctx, key, job, "no start head", why);
         };
-        // Nothing to replay: the branch is level with its base already, so there is nothing to push and nothing to say.
         if kind == "rebase"
             && git
                 .run(folder, &["rev-parse", "HEAD"])
@@ -283,8 +260,6 @@ impl Rebase<'_> {
         Ok(Ran::Done(answer, said))
     }
 
-    /// Push nothing: the job ends as a lost lease (it asks your user and posts no note). `said` and `why` are for the
-    /// caller and the log.
     fn parked(
         ctx: &mut Ctx,
         key: &str,
@@ -298,7 +273,6 @@ impl Rebase<'_> {
         Ok(Ran::Done(answer, said))
     }
 
-    /// The open PR of the same repo whose branch is `picture`'s base: the one it is built on.
     fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
         let pr_key: PrKey = picture.key.parse()?;
         let repo = pr_key.repo();

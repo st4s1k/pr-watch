@@ -1,25 +1,18 @@
-//! Main's CI from its check runs: red, running, green, or none, the failing checks and `going` jobs (the earliest first),
-//! and when main went red. The runs are as `RUNS` picks them from GitHub's answer, read from the check runs of one commit
-//! of main (its newest, or a merge commit): GitHub's latest of each name.
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::settings::Repo;
 use serde_json::{json, Value};
 
-/// The `--jq` that picks what is read of each check run.
 pub const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
 
-/// Checks that are not main's build: the repos' own Stale main check, and Dependabot's upkeep jobs.
 const NOT_MAINS: [&str; 2] = ["stale main", "dependabot"];
 
-/// A finished check run's conclusions that are no failure.
 const PASSED: [&str; 3] = ["SUCCESS", "NEUTRAL", "SKIPPED"];
 
 fn text<'a>(item: &'a Value, key: &str) -> &'a str {
     item[key].as_str().unwrap_or_default()
 }
 
-/// A check run's state in one word: red, running or green.
 fn state_of(run: &Value) -> &'static str {
     if !text(run, "status").eq_ignore_ascii_case("completed") {
         "running"
@@ -33,7 +26,6 @@ fn state_of(run: &Value) -> &'static str {
     }
 }
 
-/// When main went red: its first red, kept across checks (a new commit, a run again) until main settles green.
 fn red_since(state: &str, failing: &[Value], before: Option<&Value>) -> Value {
     let kept = before.map_or(Value::Null, |ci| ci["redSince"].clone());
     match state {
@@ -44,13 +36,11 @@ fn red_since(state: &str, failing: &[Value], before: Option<&Value>) -> Value {
     }
 }
 
-/// A failure on one line, as long as the Errors panel keeps.
 fn said(why: &str) -> String {
     let text = why.split_whitespace().collect::<Vec<_>>().join(" ");
     text.chars().take(200).collect()
 }
 
-/// Main's CI as one check judges it: `before` is the last check's (None: not read yet), `now` a stamp.
 pub(super) struct Ci<'a> {
     before: Option<&'a Value>,
     now: &'a str,
@@ -61,7 +51,6 @@ impl<'a> Ci<'a> {
         Ci { before, now }
     }
 
-    /// Main's CI from the check runs.
     pub fn of(&self, runs: &[Value]) -> Value {
         let (before, now) = (self.before, self.now);
         let runs: Vec<&Value> = runs
@@ -108,7 +97,6 @@ impl<'a> Ci<'a> {
             "going": going, "redSince": red_since(state, &failing, before), "readAt": now, "error": null})
     }
 
-    /// Main's CI as the last check read it, with what this read met (`error`) and when its reads began to fail.
     pub fn failed(&self, why: &str) -> Value {
         let (before, now) = (self.before, self.now);
         let mut kept = before
@@ -128,7 +116,6 @@ impl<'a> Ci<'a> {
         kept
     }
 
-    /// Main's CI of `repo` on `commit` now, or the last state with what the read met.
     pub fn read(&self, github: &Github, repo: &Repo, commit: &str) -> Value {
         let path = format!(
             "repos/{}/commits/{commit}/check-runs?per_page=100",
@@ -148,7 +135,6 @@ impl<'a> Ci<'a> {
     }
 }
 
-/// When `stamp` is, in seconds (0 for a text that is no stamp).
 pub fn secs(stamp: &str) -> i64 {
     clock::parse(stamp).unwrap_or(0)
 }

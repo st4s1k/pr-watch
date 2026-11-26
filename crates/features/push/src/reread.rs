@@ -1,6 +1,3 @@
-//! A thread read again from GitHub just before a reply goes to it: the check's read may be minutes old, and your
-//! session replies on GitHub by its own rules. Nothing is posted when the thread is gone or resolved, when a reply of
-//! yours is there already, or when a teammate commented after the session wrote the reply (it waits for a new word).
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::keep::Reply;
@@ -17,7 +14,6 @@ const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on 
 const GONE: &str = "it is no longer on GitHub";
 const THERE: &str = "a reply of yours is there already";
 
-/// What a thread has now: (who, when, yours) of each comment, oldest first.
 type Said = Vec<(String, i64, bool)>;
 
 fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
@@ -70,8 +66,6 @@ fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static 
         .collect()))
 }
 
-/// The PR's conversation as the card reads it: the say `thread` and every say of a teammate; `Err` when it is gone,
-/// or a reply of yours names it already.
 fn conversation(
     github: &Github,
     repo: &Repo,
@@ -111,13 +105,11 @@ fn conversation(
         .collect()))
 }
 
-/// Why nothing is to be posted: the reply is no longer wanted (`Drop`), or it waits for a new word (`Hold`).
 pub enum Refusal {
     Drop(String),
     Hold(String),
 }
 
-/// Why nothing is to be posted on the reply's thread as GitHub has it now, or None. Err: GitHub was not read.
 pub fn refusal(
     github: &Github,
     repo: &Repo,

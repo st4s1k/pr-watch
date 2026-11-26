@@ -1,6 +1,3 @@
-//! The chats' addresses: the chat part (`/api/chat`, its open, send, stop, close, undo and seen), the Ticket chat's line
-//! on its card (`/api/ticketchat`) and the New ticket chat's draft, Create and asks (`/api/newticket`). The work is in
-//! prw-chat and prw-newticket; these only carry the request in and the answer out.
 use std::collections::HashMap;
 
 use axum::extract::{DefaultBodyLimit, Query, State};
@@ -23,7 +20,6 @@ use crate::cardsources::CardSources;
 
 type Ask = Query<HashMap<String, String>>;
 
-/// The chats' addresses.
 pub struct ChatRoutes;
 
 impl ChatRoutes {
@@ -31,7 +27,6 @@ impl ChatRoutes {
         Router::new()
             .route("/api/chat", get(Self::read))
             .route("/api/chat/open", post(Self::open))
-            // files go with a message, up to 8 MB each and any number: the request is no smaller than they are
             .route(
                 "/api/chat/send",
                 post(Self::send).layer(DefaultBodyLimit::disable()),

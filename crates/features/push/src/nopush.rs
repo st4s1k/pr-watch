@@ -1,11 +1,3 @@
-//! A fix that is no commit: its files are outside the repo (a document written in the session's own folder), or the
-//! only change is the description. Nothing is staged and no push could carry it, so the session's "fixes staged" ends
-//! its job with nothing to push: the findings it fixed that way are done, and the replies it wrote go up now. With no
-//! finding fixed that way, only a reply that speaks of no change goes up: one that speaks of a change would point at
-//! a fix that is not on GitHub.
-//!
-//! A fix that is already in the pushed head (the review agreed, and the fix came with a rebase or your own push) has
-//! nothing to stage either: its finding goes to Pushed, and the review reads the head again, as after a push.
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -26,17 +18,13 @@ use crate::predit::Edited;
 use prw_pr::items::ItemRow;
 use prw_pr::request::PullRequest;
 
-/// The outcome the session hears: its fixes are settled and nothing was pushed.
 pub const NO_PUSH: &str = "no_push";
 
-/// What a refusal says of a fix with nothing to stage: the word for each kind.
 pub const NO_STAGE: &str = "a fix with no code: `prw settled <id> no-code`; one already in the pushed head: `prw settled <id> fixed`";
 
-/// The pushed head of a PR (its key), as the place of a fix that needs no staging.
 pub struct PushedHead<'a>(pub &'a str);
 
 impl PushedHead<'_> {
-    /// The fix is already in the pushed head: `folder` is a worktree at that head, with no change of its own.
     pub fn holds(&self, ctx: &Ctx, folder: &Path) -> Result<bool, Failure> {
         let head = ctx.picture(self.0)?.head;
         let git = Git::find().map_err(usage)?;
@@ -50,13 +38,9 @@ impl PushedHead<'_> {
     }
 }
 
-/// What the session's word "fixes staged" does when nothing is staged.
 pub struct NoPush;
 
 impl NoPush {
-    /// The session's word with nothing staged in `folder`: refused unless its fixes are no commit, or are in the pushed
-    /// head already. Any other finding fixed in a folder of the repo needs its `git add`; a job that is not a fix
-    /// session's has no such fix.
     pub fn run(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -116,7 +100,6 @@ impl NoPush {
             }
         }
         if !pushed.is_empty() {
-            // the review confirms a fix it has not read as one: the head is no longer reviewed
             keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
             keep::Keep::on(ctx.conn).note_del(PASS_ENDED, key)?;
         }
@@ -131,8 +114,6 @@ impl NoPush {
         Ok(Staged::new(answer, NO_PUSH))
     }
 
-    /// The reply on `thread` speaks of a change: the session's word for it is no "not changed" and no "your call". A plain
-    /// reply has no word.
     fn speaks_of_change(ctx: &Ctx, key: &str, thread: &str) -> Result<bool, Failure> {
         let word = keep::Keep::on(ctx.conn)
             .note_get(items::SAID, &format!("{key}/{thread}"))?
@@ -140,8 +121,6 @@ impl NoPush {
         Ok(!(word.starts_with(Thread::UNCHANGED) || word.starts_with("your call")))
     }
 
-    /// The diff at `place` changes only files on this Mac by their absolute path, as a document written in the session's
-    /// own folder does; a path of the repo does not. A folder is no diff.
     fn outside_repo(place: &str) -> bool {
         let Ok(text) = std::fs::read_to_string(place) else {
             return false;
@@ -155,8 +134,6 @@ impl NoPush {
         !paths.is_empty() && paths.iter().all(|path| Self::on_this_mac(path))
     }
 
-    /// A diff path ("b/private/tmp/x", its first folder is git's) is a file on this Mac, or was one: its first two folders
-    /// exist, as those of a scratchpad do after the session deleted its file.
     fn on_this_mac(path: &str) -> bool {
         let rest = path.split_once('/').map_or(path, |(_, rest)| rest);
         let absolute = format!("/{rest}");

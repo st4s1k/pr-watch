@@ -1,6 +1,3 @@
-//! The page's Export, on a session's row, a card's closed session and the terminal panel: `POST /api/terminal/export
-//! {"repo", "pr", "session"}`. The session's Claude Code log becomes a Markdown file of its turns in `exports/` of the
-//! state folder (prw-activity's sessionlog), shown where it lives when the request comes from the computer itself.
 use prw_core::config::Settings;
 use std::path::PathBuf;
 
@@ -25,7 +22,6 @@ pub fn routes() -> Router<App> {
     Router::new().route("/api/terminal/export", post(export))
 }
 
-/// Where the session worked, in words: `orders #121`, else its ticket, else its id.
 fn place(session: &Record) -> String {
     match session.pr.parse::<PrKey>() {
         Ok(pr) => pr.shown(),
@@ -34,7 +30,6 @@ fn place(session: &Record) -> String {
     }
 }
 
-/// One export request of a state folder.
 struct Export<'a> {
     state_dir: &'a StateDir,
     request: &'a Value,
@@ -45,8 +40,6 @@ impl<'a> Export<'a> {
         Self { state_dir, request }
     }
 
-    /// The export's title and the facts under it: the PR (its address when its repo is watched), the ticket, the session,
-    /// when it started and when it was exported.
     fn facts_of(&self, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
         let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
             let repos = Settings::of(self.state_dir).watched();
@@ -72,7 +65,6 @@ impl<'a> Export<'a> {
         (title, facts)
     }
 
-    /// Writes the session's export file.
     fn write(&self, now: i64) -> Result<PathBuf, Refused> {
         let conn = store::open(&self.state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;

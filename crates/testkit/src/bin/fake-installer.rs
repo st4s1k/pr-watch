@@ -1,6 +1,3 @@
-//! The fake installer (brew, winget, the distro's): writes its arguments as one JSON line at the end of
-//! `FAKE_INSTALLER_LOG` and ends well, installing nothing. While a file `installer-holds` sits beside that log, it waits
-//! first (a check every 50 ms, 60 s at most), so a test can see the screen of a running installer.
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;

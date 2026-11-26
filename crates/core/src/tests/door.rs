@@ -1,6 +1,5 @@
 use super::*;
 
-/// A key's accepted moves, as (from, to, at), version counted from 1.
 fn history(steps: &[(&str, &str, i64)]) -> (Connection, Kept) {
     let conn = Connection::open_in_memory().expect("memory db");
     conn.execute(
@@ -55,8 +54,6 @@ fn a_trip_through_another_state_starts_again() {
     );
 }
 
-/// A step row and its moves as the db keeps them: (event, from, to, why, refused) per move, then the row's park
-/// and why.
 fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -> Connection {
     let conn = Connection::open_in_memory().expect("memory db");
     conn.execute_batch(
@@ -116,7 +113,6 @@ fn a_row_parked_by_a_refused_claim_loses_the_park_and_takes_back_its_last_why() 
         park_and_why(&conn),
         (false, "its session reports done".into())
     );
-    // run again, it changes nothing
     assert_eq!(CLAIMED.unpark(&mut conn).unwrap(), 0);
     assert_eq!(
         park_and_why(&conn),
@@ -161,7 +157,6 @@ fn a_row_parked_with_a_line_loses_that_park_alone_and_takes_back_its_last_why() 
         park_and_why(&conn),
         (false, "its session reports done".into())
     );
-    // run again, it changes nothing
     assert!(!ParkedLine {
         tbl: "step",
         key: "SHOP-12",

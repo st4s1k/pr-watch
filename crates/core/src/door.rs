@@ -1,8 +1,3 @@
-//! The door every state is written through. One `BEGIN IMMEDIATE` transaction per move, in this order: read the key's
-//! row; refuse a sender that read another version as stale; ask the table, which gives a row for the state, the event
-//! and the sender, or none; with no row the key parks with one line on its row and in state-machine.log, and nothing
-//! moves; a rule of the state it leads to that the key fails parks it the same, with the rule named; else write the state, the version plus one, since, by and why, and add the move; log one line. The same event
-//! twice changes nothing. A refusal is a line, never a panic and never a silent drop.
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 
@@ -13,31 +8,28 @@ use crate::{clock, log};
 
 pub use crate::doormachine::{Advance, Machine};
 
-/// One move asked for.
 pub struct Call<'a> {
     pub tbl: &'a str,
     pub key: &'a str,
     pub event: &'a str,
     pub by: &'a str,
-    /// The version of the key the sender read; None: the sender does not say.
     pub version: Option<i64>,
     pub why: Option<&'a str>,
-    /// The kind of job the state it leads to runs: the row keeps its id, `<kind>-<key>-<version>`.
     pub job_kind: Option<&'a str>,
 }
 
-/// What a move that was not refused did.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Moved {
     Moved {
         from: String,
         to: String,
         version: i64,
-        /// The id of the job that owns the new state; empty when it runs none.
         job: String,
     },
-    /// The event had already led to the state the key is in: nothing changed.
-    Same { state: String, version: i64 },
+    Same {
+        state: String,
+        version: i64,
+    },
 }
 
 #[derive(Serialize)]
@@ -52,9 +44,7 @@ pub struct KeyState {
     pub by: String,
     pub why: String,
     pub parked: bool,
-    /// The job that owns the state now.
     pub job: String,
-    /// What waits for its turn, one line each (a done from a job that does not own the state).
     pub waiting: String,
 }
 
@@ -74,7 +64,6 @@ pub struct MoveRow {
 }
 
 impl Call<'_> {
-    /// The only way in: move the key as the call says, or refuse with one line.
     pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
         let table = reg.table(self.tbl).ok_or_else(|| {
             usage(format!(
@@ -170,7 +159,6 @@ impl Call<'_> {
     }
 }
 
-/// A move with no row, or one that fails a rule: the key is parked with the line, and the refusal is the answer.
 fn park_refused(
     tx: Transaction,
     call: &Call,
@@ -185,7 +173,6 @@ fn park_refused(
     Err(refused(line))
 }
 
-/// A refused move is kept as a move with `refused` set; when it is a missing row, the key is parked with the line.
 fn refuse(
     tx: &Transaction,
     call: &Call,
@@ -225,7 +212,6 @@ fn add_move(
 }
 
 impl KeyState {
-    /// The kept states, one table's or all, sorted by table and key.
     pub fn list(
         conn: &Connection,
         reg: &Registry,
@@ -285,20 +271,17 @@ impl KeyState {
     }
 }
 
-/// A kept key as one row.
 pub struct Kept {
     pub state: String,
     pub version: i64,
     pub since: i64,
     pub job: String,
     pub parked: bool,
-    /// When it was parked (seconds); 0: not parked, or parked before the time was kept.
     pub parked_at: i64,
     pub why: String,
 }
 
 impl Kept {
-    /// The key's row, if it has one.
     pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
         conn.query_row(
             "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
@@ -319,8 +302,6 @@ impl Kept {
         .map_err(broken)
     }
 
-    /// When the key first entered its state, counting a trip out to `via` and straight back as no break: the state's
-    /// `since`, moved back to the entry before each such trip.
     pub fn held_since(
         &self,
         conn: &Connection,
@@ -345,7 +326,6 @@ impl Kept {
         let Some(mut at) = steps.iter().position(|(_, to, _)| *to == self.state) else {
             return Ok(since);
         };
-        // steps[at] entered the state; steps[at + 1] left it for `via`; steps[at + 2] is the entry before.
         while let [(from, ..), (out_from, out_to, _), (_, before, entered), ..] = &steps[at..] {
             if from != via || out_to != via || *out_from != self.state || *before != self.state {
                 break;
@@ -356,7 +336,6 @@ impl Kept {
         Ok(since)
     }
 
-    /// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.
     pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failure> {
         let tx = Store::write(conn).map_err(broken)?;
         let gone = delete_key(&tx, tbl, key).map_err(broken)?;
@@ -367,7 +346,6 @@ impl Kept {
         Ok(gone)
     }
 
-    /// The daily step: a key's rows go `keep_days` after its end state. Returns how many keys went.
     pub fn prune(
         conn: &mut Connection,
         reg: &Registry,
@@ -391,18 +369,15 @@ impl Kept {
     }
 }
 
-/// The moves of one `event` that the door refused on `tbl`.
 pub struct Refused<'a> {
     pub tbl: &'a str,
     pub event: &'a str,
 }
 
-/// The repair of a park: it loses the park and takes back the why of its last move that was not refused.
 const UNPARK: &str = "UPDATE states SET parked = 0, parked_at = 0, why = COALESCE(
      (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 0
       ORDER BY id DESC LIMIT 1), '')";
 
-/// One key of `tbl` and the line it is parked with.
 pub struct ParkedLine<'a> {
     pub tbl: &'a str,
     pub key: &'a str,
@@ -410,8 +385,6 @@ pub struct ParkedLine<'a> {
 }
 
 impl ParkedLine<'_> {
-    /// Park a key that has a state, with one line on its row and in state-machine.log; nothing else changes.
-    /// Ok(false): it is parked with that line already.
     pub fn park(&self, conn: &mut Connection) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
         let tx = Store::write(conn).map_err(broken)?;
@@ -428,8 +401,6 @@ impl ParkedLine<'_> {
         Ok(changed > 0)
     }
 
-    /// When the key is still parked with exactly this line, it loses the park and takes back the why of its last move
-    /// that was not refused. Ok(true): it did.
     pub fn unpark(&self, conn: &mut Connection) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
         let tx = Store::write(conn).map_err(broken)?;
@@ -448,9 +419,6 @@ impl ParkedLine<'_> {
 }
 
 impl Refused<'_> {
-    /// The repair of the rows these refusals parked, when no state after it can clear the park: each row still
-    /// parked with that refusal's line loses the park and takes back the why of its last move that was not refused.
-    /// Returns how many rows changed; run again, none.
     pub fn unpark(&self, conn: &mut Connection) -> Result<usize, Failure> {
         let (tbl, event) = (self.tbl, self.event);
         let tx = Store::write(conn).map_err(broken)?;
@@ -491,7 +459,6 @@ fn move_row(row: &rusqlite::Row) -> rusqlite::Result<MoveRow> {
 }
 
 impl MoveRow {
-    /// The moves made at or after `since` (seconds), oldest first.
     pub fn since(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
         let mut query = conn
             .prepare(&format!(
@@ -502,7 +469,6 @@ impl MoveRow {
         rows.collect::<Result<_, _>>().map_err(broken)
     }
 
-    /// The newest move of `key` on `tbl` that the door took (not a refused one), none when it never moved.
     pub fn last(conn: &Connection, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
         conn.query_row(
             &format!(
@@ -516,7 +482,6 @@ impl MoveRow {
         .map_err(broken)
     }
 
-    /// The newest move of `event` on `key` of `tbl` that the door took, none when it never made that move.
     pub fn newest(
         conn: &Connection,
         tbl: &str,
@@ -535,7 +500,6 @@ impl MoveRow {
         .map_err(broken)
     }
 
-    /// The newest `count` moves of `key` on `tbl` that the door took, oldest first.
     pub fn recent(
         conn: &Connection,
         tbl: &str,
@@ -556,7 +520,6 @@ impl MoveRow {
         Ok(moves)
     }
 
-    /// The moves the door took for `key` after its newest `event` move (all of them when it has none), oldest first.
     pub fn after_last(
         conn: &Connection,
         tbl: &str,

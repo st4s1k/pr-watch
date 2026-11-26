@@ -1,10 +1,3 @@
-//! What PR Watch can be asked to do. A call of `prw` is parsed once, here: its first word is a `Word`, and the word
-//! with its arguments is an `Action`. `prw` does each action in one `match`. A press of a button of the page is
-//! parsed once into a `Button` (`button`), and prw-serve does each button in one `match`.
-//! The words about one PR carry their PR and their own fields (`pr`), and so do the words of a ticket's session, of
-//! a review session and its plan, of the judge, of the updates, of Jira, of the door, of a PR's flow, of the reads,
-//! of the ticket board's reader, of the working hours and of a chat's session (`chat`). A list of ids, paths or
-//! text words is a plain slice.
 mod button;
 mod chat;
 mod flow;
@@ -41,7 +34,6 @@ use crate::chat::Chat;
 use crate::prkey::PrKey;
 use crate::wire::{usage, Args, Failure};
 
-/// One call of `prw`, parsed.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action<'a> {
     Version,
@@ -49,7 +41,6 @@ pub enum Action<'a> {
     Paths,
     Tables,
     State(Parsed<State<'a>>),
-    /// `state pictures | done | job | change | item | items`: a word of a PR's flow.
     Flow(Parsed<Flow<'a>>),
     Check,
     LogsRotate,
@@ -65,7 +56,6 @@ pub enum Action<'a> {
     Daily,
     Serve,
     Quit,
-    /// `status`, `run`, `shutdown`, `power-on` or `reopen`: a button of the page's header, said as a word.
     Press(LoopButton),
     Cards,
     Host(&'a str),
@@ -89,7 +79,6 @@ pub enum Action<'a> {
     Chat(Parsed<ChatPost<'a>>),
     TicketDraft(Parsed<TicketDraft<'a>>),
     ReadRefs(Parsed<Refs<'a>>),
-    /// `read ...`: none for a shape no read takes. Its owner writes that line, for the calling session's kind.
     Read(Option<Read<'a>>),
     Event {
         id: &'a str,
@@ -102,7 +91,6 @@ pub enum Action<'a> {
     Checkout(Parsed<PrKey>),
     CheckoutKeep(Parsed<PrKey>),
     CheckoutThrow(Parsed<PrKey>),
-    /// `fixes-staged`, or `check-staged` as the check session says it.
     FixesStaged(Parsed<PrKey>),
     Reply {
         pr: Parsed<PrKey>,
@@ -116,7 +104,6 @@ pub enum Action<'a> {
     },
     PrEdit(Parsed<PrKey>),
     Button(Parsed<Button<'a>>),
-    /// A card's switch. Its key stays text: the row is kept under the key as it was typed.
     Switch {
         key: &'a str,
         name: &'a str,
@@ -143,14 +130,10 @@ pub enum Action<'a> {
     InstallSwitch,
     Install,
     Uninstall,
-    /// The egui window. `app`: it is the PR Watch app (`PR Watch.app` starts it so): it starts and holds the dashboard,
-    /// stops everything at Quit and sends the notifications' clicks to itself. `relaunched`: an update's swap or a crash opened
-    /// the app again, in the background, its window as it was.
     Window {
         app: bool,
         relaunched: Option<crate::open::Window>,
     },
-    /// One notification in the app's name, from the JSON text `core::notify` writes (`title`, `message`, `card`, ...).
     WindowNotify(&'a str),
     WindowIcon {
         path: &'a str,
@@ -162,16 +145,12 @@ pub enum Action<'a> {
 }
 
 impl<'a> Action<'a> {
-    /// The action `words` and the flags of `args` say. None for a first word that is not one of prw's, or for
-    /// arguments no action of that word takes: the caller reports it once. A word about one PR in a wrong shape
-    /// is an action all the same, and it carries the line of that shape (`Parsed`).
     pub fn parse(words: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         let (first, rest) = words.split_first()?;
         let word = Word::parse(first)?;
         Self::basic_words(word, rest, args)
     }
 
-    /// The words that read no PR: the plain commands, the dashboard's presses and the chat words.
     fn basic_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::Version => bare(rest, Action::Version),
@@ -210,7 +189,6 @@ impl<'a> Action<'a> {
             Word::PowerOn => bare(rest, Action::Press(LoopButton::PowerOn)),
             Word::Reopen => bare(rest, Action::Press(LoopButton::Reopen)),
             Word::Cards => bare(rest, Action::Cards),
-            // `main` answers it before the flags are read: a library file's own flags are not prw's
             Word::Libfile => None,
             Word::Host => one(rest).map(Action::Host),
             Word::Attach => one(rest).map(Action::Attach),
@@ -265,7 +243,6 @@ impl<'a> Action<'a> {
         }
     }
 
-    /// The words of the conflict, fix, review and merge sessions.
     fn fix_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::ConflictsSolved => {
@@ -327,7 +304,6 @@ impl<'a> Action<'a> {
         }
     }
 
-    /// The Jira and ticket words.
     fn ticket_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
@@ -354,7 +330,6 @@ impl<'a> Action<'a> {
         }
     }
 
-    /// The install, watch, update and writing words.
     fn app_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::NotifyTest => bare(rest, Action::NotifyTest),
@@ -373,13 +348,10 @@ impl<'a> Action<'a> {
                 ["check", paths @ ..] => Some(Action::WritingCheck(paths)),
                 _ => None,
             },
-            // each word is read by the one function above that lists it
             _other => None,
         }
     }
 
-    /// `window [--app] [--relaunched shown|hidden]` (open the native window), `window notify <json>` or `window icon
-    /// <path> [--size <N>]`.
     fn window(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match rest {
             [] if !args.has("--size") => {
@@ -407,12 +379,10 @@ impl<'a> Action<'a> {
     }
 }
 
-/// `parsed` for a word that takes no argument, or no more of them.
 fn bare<T>(rest: &[&str], parsed: T) -> Option<T> {
     rest.is_empty().then_some(parsed)
 }
 
-/// The one argument of a word that takes one.
 fn one<'a>(rest: &'a [&'a str]) -> Option<&'a str> {
     match rest {
         [only] => Some(only),
@@ -420,7 +390,6 @@ fn one<'a>(rest: &'a [&'a str]) -> Option<&'a str> {
     }
 }
 
-/// The two arguments of a word that takes two.
 fn two<'a>(rest: &'a [&'a str]) -> Option<(&'a str, &'a str)> {
     match rest {
         [first, second] => Some((first, second)),
@@ -428,12 +397,10 @@ fn two<'a>(rest: &'a [&'a str]) -> Option<(&'a str, &'a str)> {
     }
 }
 
-/// The line of a word in a shape it does not take, with `how` it is written.
 fn not_how(word: Word, how: &str) -> Failure {
     usage(format!("that is not how prw {word} is written: {how}"))
 }
 
-/// `sessions`: the list, a chat's words, or PR Watch's own `start`, `restart` and `tell`.
 fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     match rest {
         [] => Some(Action::Sessions),
@@ -447,7 +414,6 @@ fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     }
 }
 
-/// `reply <repo> <pr> <id> <text>`, or with `--drop` the reply taken back.
 fn reply<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     match rest {
         [repo, pr, id, text @ ..] if args.has("--drop") => Some(Action::ReplyDrop {
@@ -464,7 +430,6 @@ fn reply<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     }
 }
 
-/// A word of the fix session about one PR: `shape` reads the words after `<repo> <pr>`.
 fn fix<'a>(
     word: Word,
     rest: &'a [&'a str],
@@ -473,7 +438,6 @@ fn fix<'a>(
     Some(Action::Fix(pr::fix(word, rest, shape)))
 }
 
-/// A word of the conflict session.
 fn conflict<'a>(
     word: Word,
     rest: &'a [&'a str],
@@ -487,7 +451,6 @@ fn conflict<'a>(
     )))
 }
 
-/// A word of what a PR needs to merge.
 fn merge<'a>(
     word: Word,
     rest: &'a [&'a str],
@@ -496,7 +459,6 @@ fn merge<'a>(
     Some(Action::Merge(pr::on_pr(word, pr::FIX_WORDS, rest, shape)))
 }
 
-/// A word of the review queue about one PR.
 fn queue<'a>(
     word: Word,
     rest: &'a [&'a str],
@@ -510,12 +472,10 @@ fn queue<'a>(
     )))
 }
 
-/// A word of a ticket's own session: what `shape` read, or the family's usage line.
 fn ticket<'a>(shape: Option<Ticket<'a>>) -> Option<Action<'a>> {
     Some(Action::Ticket(ticket::said(shape)))
 }
 
-/// A word of a ticket's own session whose ticket is checked before its shape: `shape` reads the words after `<KEY>`.
 fn on_ticket<'a>(
     rest: &'a [&'a str],
     shape: impl FnOnce(&'a str, &'a [&'a str]) -> Option<Ticket<'a>>,

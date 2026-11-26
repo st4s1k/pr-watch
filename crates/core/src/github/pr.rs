@@ -1,5 +1,3 @@
-//! One PR on GitHub: its reads and writes, each asking only for what is new.
-
 use serde_json::{json, Value};
 
 use super::reviews::{ALREADY, NODES};
@@ -9,7 +7,6 @@ use crate::footer::Footer;
 use crate::settings::Repo;
 use crate::GithubError as Error;
 
-/// One PR on GitHub: its repo and number are held, so a method asks only for what is new.
 pub struct GithubPr<'a> {
     pub(super) github: &'a Github,
     pub(super) repo: &'a Repo,
@@ -17,12 +14,10 @@ pub struct GithubPr<'a> {
 }
 
 impl GithubPr<'_> {
-    /// A comment on the PR's conversation with the `footer` on it: what PR Watch says in its own name.
     pub fn note(&self, body: &str) -> Wrote {
         self.comment(&Footer::Short.add(body))
     }
 
-    /// One comment in the PR's conversation (`body` is posted as it is: the caller frames it, see `footer`).
     pub fn comment(&self, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
         self.github.write(
@@ -31,7 +26,6 @@ impl GithubPr<'_> {
         )
     }
 
-    /// One reply in a review thread (`thread` is its node id); the `footer` goes on at the end.
     pub fn reply(&self, thread: &str, body: &str) -> Wrote {
         let body = Footer::Short.add(body);
         self.github.write(
@@ -49,8 +43,6 @@ impl GithubPr<'_> {
         )
     }
 
-    /// The commits of the PR (the first 100) as (GitHub login, author email) each: who made them. A commit GitHub
-    /// cannot tie to an account has no login.
     pub fn commits(&self) -> Result<Vec<(String, String)>, Error> {
         let path = format!(
             "repos/{}/pulls/{}/commits?per_page=100",
@@ -81,7 +73,6 @@ impl GithubPr<'_> {
             .collect())
     }
 
-    /// `gh pr edit <number> [--title <text>] [--body-file <file>] [--base <branch>]`.
     pub fn edit(&self, edit: &Edit) -> Wrote {
         let number = self.number.to_string();
         let mut args = vec!["pr", "edit", &number, "-R", &self.repo.repo];
@@ -97,7 +88,6 @@ impl GithubPr<'_> {
         self.github.write(self.repo, &args)
     }
 
-    /// The write that moves a stranded PR onto main.
     pub fn set_base(&self, base: &str) -> Wrote {
         self.edit(&Edit {
             base: Some(base),
@@ -105,18 +95,14 @@ impl GithubPr<'_> {
         })
     }
 
-    /// The PR as GitHub says it now, in one read: its state and who was asked to review. None when GitHub does not
-    /// answer.
     pub(super) fn requests_now(&self) -> Option<Value> {
         self.view("state,mergeCommit,reviewRequests").ok()
     }
 
-    /// True when the PR is merged or closed.
     pub(super) fn ended(&self) -> bool {
         matches!(self.state(), PrState::Merged { .. } | PrState::Closed)
     }
 
-    /// A comment in the PR's conversation unless the PR is merged or closed: a note nobody reads any more.
     pub fn comment_open(&self, body: &str) -> Wrote {
         if self.ended() {
             return Wrote::Already;
@@ -124,8 +110,6 @@ impl GithubPr<'_> {
         self.comment(body)
     }
 
-    /// `comment_open`, and not twice: a comment of yours with these very words in the last 100 is `Already`. For a note
-    /// that names what it is about (the heads of a rebase) or one sent again after an answer was lost.
     pub fn comment_once(&self, body: &str) -> Wrote {
         if self.ended() || self.said_already(body) {
             return Wrote::Already;
@@ -133,7 +117,6 @@ impl GithubPr<'_> {
         self.comment(body)
     }
 
-    /// True when a comment of yours in the last 100 has these words.
     fn said_already(&self, body: &str) -> bool {
         let found = self.nodes().unwrap_or(Value::Null);
         found["comments"]["nodes"]
@@ -150,8 +133,6 @@ impl GithubPr<'_> {
             })
     }
 
-    /// Your approval at `head`, unless GitHub shows one there already (`Already`). Refused when the PR is merged or
-    /// closed, or its head is not `head`: an approval of code you did not read.
     pub fn approve(&self, head: &str) -> Wrote {
         if let Ok(facts) = self.facts() {
             if !facts.open {
@@ -167,7 +148,6 @@ impl GithubPr<'_> {
         self.review("APPROVE", head, "", &[])
     }
 
-    /// True when the last review of yours that says anything is an approval at `head`.
     fn approved_at(&self, head: &str) -> bool {
         let Ok(reviews) = self.reviews() else {
             return false;
@@ -181,7 +161,6 @@ impl GithubPr<'_> {
         mine.is_some_and(|one| one["state"] == "APPROVED" && one["commit_id"] == head)
     }
 
-    /// The PR merged: fold away every note of PR Watch's kinds on it (one read of its comments).
     pub fn fold_notes_after_merge(&self) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, COMMENTS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
@@ -196,8 +175,6 @@ impl GithubPr<'_> {
         ))
     }
 
-    /// A pass started and its own lock (`lock`) is up: fold our earlier locks and change requests on the PR away. One
-    /// read of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
     pub fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, REVIEWS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
@@ -212,7 +189,6 @@ impl GithubPr<'_> {
         ))
     }
 
-    /// Fold each of these nodes away as outdated, stopping at the first GitHub refuses.
     fn fold(&self, ids: Vec<String>) -> Result<(), Error> {
         for id in ids {
             self.github.minimize(self.repo, &id).landed()?;
@@ -220,8 +196,6 @@ impl GithubPr<'_> {
         Ok(())
     }
 
-    /// `gh pr ready <number> -R <repo>`: marks a draft PR ready for review. Checks `view("state,isDraft")` first:
-    /// refuses a merged or closed PR, and returns `Already` when an open PR is already ready.
     pub fn ready(&self) -> Wrote {
         if let Ok(now) = self.view("state,isDraft") {
             match PrState::parse(&now) {
@@ -240,8 +214,6 @@ impl GithubPr<'_> {
             .write(self.repo, &["pr", "ready", &number, "-R", &self.repo.repo])
     }
 
-    /// `gh pr merge --<method> --match-head-commit <head>`: GitHub merges only the head that was read, never with
-    /// `--admin` and never by its own auto-merge: the repo's rules decide.
     pub fn merge(&self, method: &str, head: &str) -> Wrote {
         let number = self.number.to_string();
         let how = format!("--{method}");
@@ -260,8 +232,6 @@ impl GithubPr<'_> {
         )
     }
 
-    /// The logins asked to review the PR, in one request, unless GitHub shows no request is needed: the PR merged or
-    /// closed, or has every one of them asked already (`Already`).
     pub fn request_reviewers(&self, logins: &[&str]) -> Wrote {
         if self
             .requests_now()
@@ -307,9 +277,6 @@ impl GithubPr<'_> {
         })
     }
 
-    /// A review: `event` (REQUEST_CHANGES, COMMENT or APPROVE) with a body and inline comments; `Done` holds the id
-    /// GitHub gave it. The body goes up as JSON on stdin: gh's `-f comments[][path]` fields mix up the comments (and
-    /// drop fields) when there is more than one.
     pub fn review(&self, event: &str, head: &str, body: &str, inline: &[Inline]) -> Wrote {
         let mut payload = json!({"event": event});
         if !head.is_empty() {
@@ -335,7 +302,6 @@ impl GithubPr<'_> {
         )
     }
 
-    /// The body of a review of ours, replaced.
     pub fn edit_review(&self, id: &str, body: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
         let body = format!("body={}", Footer::Short.add(body));
@@ -343,7 +309,6 @@ impl GithubPr<'_> {
             .write(self.repo, &["api", &path, "-X", "PUT", "-f", &body])
     }
 
-    /// The review as GitHub shows it: active, dismissed (by anyone) or gone.
     pub fn standing(&self, id: &str) -> Result<Standing, Error> {
         let path = format!("{}/{id}", self.reviews_path());
         match self
@@ -366,14 +331,11 @@ impl GithubPr<'_> {
         }
     }
 
-    /// True when the review needs no dismissal: it is dismissed (by anyone) or gone, or the PR is merged or closed.
     pub fn review_off(&self, id: &str) -> bool {
         matches!(self.standing(id), Ok(Standing::Dismissed | Standing::Gone))
             || self.facts().is_ok_and(|facts| !facts.open)
     }
 
-    /// The review dismissed. One dismissed already, gone, or on a PR that merged or closed is `Already`: GitHub is asked
-    /// first, and a refusal that says dismissed (a person did it between) counts the same.
     pub fn dismiss(&self, id: &str, message: &str) -> Wrote {
         if self.review_off(id) {
             return Wrote::Already;
@@ -398,7 +360,6 @@ impl GithubPr<'_> {
         }
     }
 
-    /// Every review of the PR as the REST list gives it (the first 100).
     pub fn reviews(&self) -> Result<Vec<Value>, Error> {
         let path = format!("{}?per_page=100", self.reviews_path());
         let out = self.github.read(self.repo, &["api", &path])?;
@@ -408,7 +369,6 @@ impl GithubPr<'_> {
         })
     }
 
-    /// The last 100 reviews and comments of the PR as GraphQL gives them: `{"reviews": {"nodes"}, "comments": {"nodes"}}`.
     pub fn nodes(&self) -> Result<Value, Error> {
         let out = self.github.graphql(self.repo, NODES, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
@@ -418,7 +378,6 @@ impl GithubPr<'_> {
         Ok(data["data"]["repository"]["pullRequest"].clone())
     }
 
-    /// Fold a review of ours away (GitHub's "outdated" fold), by its REST id. A review that is gone is `Already`.
     pub fn hide_review(&self, id: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
         match self
@@ -431,8 +390,6 @@ impl GithubPr<'_> {
         }
     }
 
-    /// How the head `to` stands to the head `from`, GitHub's word for it: "ahead" (only commits added), "identical",
-    /// "diverged" (a rebase or a rewrite) or "behind".
     pub fn compare(&self, from: &str, to: &str) -> Result<String, Error> {
         let path = format!("repos/{}/compare/{from}...{to}?per_page=1", self.repo.repo);
         self.github
@@ -440,7 +397,6 @@ impl GithubPr<'_> {
             .map(|status| status.trim().to_string())
     }
 
-    /// The PR's state; `Unknown` when GitHub does not answer.
     pub fn state(&self) -> PrState {
         self.view("state,mergeCommit")
             .map_or(PrState::Unknown, |pr| PrState::parse(&pr))
@@ -456,7 +412,6 @@ impl GithubPr<'_> {
         Ok(nodes.into_iter().flatten().map(thread).collect())
     }
 
-    /// `gh pr view --json <fields>`, parsed.
     pub fn view(&self, fields: &str) -> Result<Value, Error> {
         let number = self.number.to_string();
         let out = self.github.read(
@@ -474,7 +429,6 @@ impl GithubPr<'_> {
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    /// The PR's whole diff.
     pub fn diff(&self) -> Result<String, Error> {
         let number = self.number.to_string();
         self.github.read(
@@ -483,7 +437,6 @@ impl GithubPr<'_> {
         )
     }
 
-    /// The last 100 comments in the PR's conversation, as GitHub's list gives them.
     pub fn conversation(&self) -> Result<Vec<Value>, Error> {
         let path = format!(
             "repos/{}/issues/{}/comments?per_page=100",
@@ -493,14 +446,12 @@ impl GithubPr<'_> {
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    /// The inline comments of the PR's review threads, as GitHub's list gives them.
     pub fn line_comments(&self) -> Result<Vec<Value>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
         let out = self.github.read(self.repo, &["api", &path])?;
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    /// The name of each file the PR changes.
     pub fn files(&self) -> Result<Vec<String>, Error> {
         let path = format!("repos/{}/pulls/{}/files", self.repo.repo, self.number);
         let out = self
@@ -510,15 +461,10 @@ impl GithubPr<'_> {
     }
 }
 
-// The read-first rule: a write reads its target as it is now, and writes nothing when what a person did by hand, or an
-// earlier write of ours, already did the job (DECISIONS "No outbox"). A read that does not answer does not stop the
-// write: the write meets the same trouble and says so, as `Unreached` or `Unsure`.
 fn refused(why: &str) -> Wrote {
     Wrote::Refused(Why(why.into()))
 }
 
-/// True when the PR as GitHub says it now needs no request: it merged or closed, or every one of `logins` is asked
-/// already. A draft is the owner's to skip: it reads the draft from its picture.
 fn needless(now: &Value, logins: &[&str]) -> bool {
     let asked: Vec<&str> = now["reviewRequests"]
         .as_array()
@@ -535,15 +481,9 @@ fn needless(now: &Value, logins: &[&str]) -> bool {
     ) || all_asked
 }
 
-// Hiding PR Watch's own older notes on the maintainer's PRs as outdated. A note carries a hidden line that names its
-// kind (`<!-- pr-watch:rebase -->`, `progress` or `lock`; PR Watch's rebase note and the ticket sessions' notes). Of
-// each kind only the newest stays shown; when the PR merges, all of them go. A note with no marker is never hidden
-// (a fix note, a reply, anything a person wrote), except an old rebase note from before the marker, which is known by
-// the exact start of its words.
 const KINDS: [&str; 3] = ["rebase", "progress", "lock"];
 const COMMENTS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { comments(last: 100) { nodes { id createdAt body isMinimized author { login } } } } } }";
 
-/// The kind of a note: the marker line it carries, or for a rebase note from before the marker, the start of its words.
 fn kind(body: &str) -> Option<&'static str> {
     if let Some(found) = KINDS.iter().find(|kind| {
         let marker = format!("<!-- pr-watch:{kind} -->");
@@ -559,8 +499,6 @@ fn kind(body: &str) -> Option<&'static str> {
         .then_some("rebase")
 }
 
-/// The node ids to fold away among a PR's comments (`comments` is GitHub's `nodes`, oldest first): the notes of `me`
-/// that are still shown and are not the newest of their kind, or all of them when the PR `merged`.
 pub fn outdated(comments: &[Value], me: &str, merged: bool) -> Vec<String> {
     let notes: Vec<(&Value, &str)> = comments
         .iter()
@@ -588,10 +526,6 @@ pub fn outdated(comments: &[Value], me: &str, merged: bool) -> Vec<String> {
 
 const REVIEWS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state body isMinimized author { login } } } } } }";
 
-/// The node ids of our reviews that a new pass folds away (`reviews` is GitHub's `nodes`): ours (`me`), with the AI
-/// footer, dismissed or a change request, not the new lock (`lock`, its REST id) and not folded yet. The new lock is our
-/// newest review, so every older change request is one GitHub no longer counts. Approvals, finding reviews and a
-/// person's review stay.
 fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
     reviews
         .iter()

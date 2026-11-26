@@ -1,7 +1,3 @@
-//! The buttons of the page: `POST /api/action {"action": <word>, ...}`. One closed set, written once (`ButtonWord`).
-//! A press is parsed once, here, into a `Button`, and prw-serve does each button in one `match`.
-//! A button carries its PR and its own fields, so no owner reads the request.
-//! The switches, `<id>-on`, `<id>-off` and `repo-<id>-on|off`, are an open set of the settings.
 use serde_json::Value;
 
 use super::{Parsed, Steer};
@@ -9,7 +5,6 @@ use crate::prkey::PrKey;
 use crate::wire::{refused, usage, Args};
 
 crate::worded! {
-    /// A word of the page's buttons, as the request's `action` says it.
     ButtonWord {
         Run = "run",
         Status = "status",
@@ -53,16 +48,12 @@ crate::worded! {
 }
 
 impl ButtonWord {
-    /// What Stop asks before it ends a private review of your own PR: what goes and what stays.
     pub const REVIEW_STOP_MINE: &'static str = "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.";
-    /// What Stop asks before it ends a review of someone else's PR.
     pub const REVIEW_STOP_THEIRS: &'static str = "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.";
 }
 
-/// A button of the header that the check loop answers. `prw` says each as a word too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopButton {
-    /// Check now.
     Run,
     Status,
     Shutdown,
@@ -71,7 +62,6 @@ pub enum LoopButton {
 }
 
 impl LoopButton {
-    /// The word a press of it says.
     pub const fn word(self) -> ButtonWord {
         match self {
             LoopButton::Run => ButtonWord::Run,
@@ -83,44 +73,23 @@ impl LoopButton {
     }
 }
 
-/// A press on a card of the fix session, with its PR: Send, the Auto-fix and Auto-push switches, and Tell.
 #[derive(Debug, PartialEq, Eq)]
 pub enum FixButton<'a> {
-    /// Send to my session: the ids named, or all the open work when none is.
-    Send {
-        pr: PrKey,
-        ids: Vec<&'a str>,
-    },
-    AutoFix {
-        pr: PrKey,
-        on: bool,
-    },
-    AutoPush {
-        pr: PrKey,
-        on: bool,
-    },
-    Tell {
-        pr: PrKey,
-        how: Tell<'a>,
-    },
+    Send { pr: PrKey, ids: Vec<&'a str> },
+    AutoFix { pr: PrKey, on: bool },
+    AutoPush { pr: PrKey, on: bool },
+    Tell { pr: PrKey, how: Tell<'a> },
     Push(PrKey),
     MarkReady(PrKey),
 }
 
-/// What the telling row asks.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Tell<'a> {
-    /// Keep the unsaved changes of the PR's checkout.
     Keep,
-    /// Throw them away.
     Throw,
-    /// A word about the session. One that is no way to tell carries its line: the owner says it after its own
-    /// checks.
     Session(Parsed<Told<'a>>),
 }
 
-/// A word of the telling row about the session: start the fix session now, or stop telling the one told, or tell
-/// it again. `name` is how the page names that session, empty when it sent none.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Told<'a> {
     Start,
@@ -128,14 +97,11 @@ pub enum Told<'a> {
     Again { session: &'a str, name: &'a str },
 }
 
-/// A press of the review queue, with its PR and its own fields.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReviewButton<'a> {
-    /// Review now, on a teammate's PR and on your own.
     Now(PrKey),
     QuietMove(PrKey),
     QuietBack(PrKey),
-    /// Your mark on a finding, and why you say so.
     MarkFinding {
         pr: PrKey,
         id: &'a str,
@@ -146,19 +112,16 @@ pub enum ReviewButton<'a> {
     Close(PrKey),
     Pause(PrKey),
     Resume(PrKey),
-    /// The busy question's answer; `always` keeps it for next time.
     Busy {
         pr: PrKey,
         how: &'a str,
         always: bool,
     },
-    /// Your own order of the queue, or `reset` for the automatic one. `moved` is the key you dragged to the front.
     Order {
         keys: Vec<&'a str>,
         reset: bool,
         moved: Option<&'a str>,
     },
-    /// How many passes of a queue run at once; `ack` is the yes to a higher number.
     AtOnce {
         queue: &'a str,
         n: Option<u64>,
@@ -166,15 +129,12 @@ pub enum ReviewButton<'a> {
     },
 }
 
-/// A button of Settings that is no switch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsButton<'a> {
-    /// A check interval in seconds, the after-hours one with `after`. None when the request names no whole number.
     Interval {
         after: bool,
         seconds: Option<i64>,
     },
-    /// The working hours. A time left out is empty and `on` left out is none: the saved one stays.
     Hours {
         from: &'a str,
         to: &'a str,
@@ -185,37 +145,20 @@ pub enum SettingsButton<'a> {
     },
 }
 
-/// One press of a button of the page, parsed.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Button<'a> {
     Loop(LoopButton),
     Quit,
-    /// One log's file, by the log's name.
     RevealLog(&'a str),
     RevealLogs,
     SupportBundle,
-    /// Rebase now on the PRs pressed; `ask` only says what it would do. A key stays text: its owner names one that
-    /// is no PR as it was sent.
-    RebaseNow {
-        keys: Vec<&'a str>,
-        ask: bool,
-    },
-    /// Solve on a conflict's row.
+    RebaseNow { keys: Vec<&'a str>, ask: bool },
     ConflictSolve(PrKey),
-    /// Re-run on a failing check's row.
-    CheckRerun {
-        pr: PrKey,
-        check: &'a str,
-    },
-    /// Try the fix again on a check session's call.
+    CheckRerun { pr: PrKey, check: &'a str },
     CheckAgain(PrKey),
-    /// Try the merge again on a merge refused twice.
     MergeAgain(PrKey),
-    /// A word of the LaunchAgent's watcher, which prw serve replaced: no other copy of the watcher runs.
     TakeWatcher,
-    /// The other one: no pause from before waits to be seen.
     PauseNoteSeen,
-    /// End it on a host no live record knows, by its window.
     EndRogue(&'a str),
     Fix(FixButton<'a>),
     Review(ReviewButton<'a>),
@@ -223,8 +166,6 @@ pub enum Button<'a> {
 }
 
 impl<'a> Button<'a> {
-    /// The button `request` presses. None for a word that is not one of the page's buttons: the caller reports
-    /// it once.
     pub fn parse(request: &'a Value) -> Option<Button<'a>> {
         let pr = || PrKey::pressed(request);
         let on = |field| request[field].as_bool();
@@ -251,7 +192,6 @@ impl<'a> Button<'a> {
             ButtonWord::MergeAgain => Button::MergeAgain(pr()),
             ButtonWord::TakeWatcher => Button::TakeWatcher,
             ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
-            // the page's End it names the row's window; `id` is the same
             ButtonWord::EndRogue => Button::EndRogue(
                 request["tmux"]
                     .as_str()
@@ -448,7 +388,6 @@ impl<'a> Tell<'a> {
         }
     }
 
-    /// What the request's `do` asks of the telling row of the PR it names.
     fn parse(request: &'a Value) -> Tell<'a> {
         let (session, name) = (text(request, "session"), text(request, "name"));
         match text(request, "do") {
@@ -465,12 +404,10 @@ impl<'a> Tell<'a> {
     }
 }
 
-/// A field of the request as text; "" when it is left out or is no text.
 fn text<'a>(request: &'a Value, field: &str) -> &'a str {
     request[field].as_str().unwrap_or_default()
 }
 
-/// The texts of a field of the request that is a list; none when it is left out or is no list.
 fn texts<'a>(request: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
     request[field]
         .as_array()
@@ -479,7 +416,6 @@ fn texts<'a>(request: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
         .filter_map(Value::as_str)
 }
 
-/// Whether a field of the request is `true`.
 fn yes(request: &Value, field: &str) -> bool {
     request[field].as_bool() == Some(true)
 }

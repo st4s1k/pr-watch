@@ -1,7 +1,5 @@
-//! What opening or reading `pr-watch.db` could not do.
 use std::path::PathBuf;
 
-/// What opening or reading `pr-watch.db` could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("{} cannot be opened: {why}", path.display())]

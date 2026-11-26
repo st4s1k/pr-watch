@@ -16,7 +16,6 @@ fn a_note_reads_into_its_holder() {
         read(json!({"by": "a terminal", "who": "terminal", "at": "t"})),
         Holder::Terminal
     );
-    // notes from before `who`
     assert_eq!(
         read(json!({"by": "a terminal", "at": "t"})),
         Holder::Terminal

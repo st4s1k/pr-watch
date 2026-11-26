@@ -1,6 +1,3 @@
-//! What finding your own folder of a repo could not do.
-
-/// What finding your own folder of a repo could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
     #[error("no folder of yours for {name}: none at ~/Workspace/{short}, and none set in the repo's card in Settings › Repos & rules")]

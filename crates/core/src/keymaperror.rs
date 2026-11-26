@@ -1,6 +1,3 @@
-//! The rule a map of changed keys breaks.
-
-/// The rule a map of changed keys breaks, in words for the one who typed it.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum KeyMapError {
     #[error("The keys are an object of action names and keys.")]

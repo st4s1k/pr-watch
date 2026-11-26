@@ -1,6 +1,3 @@
-//! What reading the Claude usage plan could not do.
-
-/// What reading the Claude usage plan could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum PlanError {
     #[error("no network")]

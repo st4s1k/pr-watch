@@ -1,15 +1,10 @@
-//! Inline formatting pieces for plain text, `code` between backticks on one line, and **bold** spans.
 use serde_json::{json, Value};
 
-/// Stands for one `code` span while the bold is looked for, so bold may hold code as the page's two replaces did.
 const CODE: char = '\u{E000}';
 
-/// Turns a line of text into inline pieces (`text`, `code`, `b`).
 pub struct Inline;
 
 impl Inline {
-    /// A text as pieces: `code` between backticks on one line, **bold** (which may hold code) between double stars,
-    /// the rest plain. Code is cut out first and bold looked for over the whole text.
     pub fn pieces(words: &str) -> Vec<Value> {
         let (marked, codes) = Self::cut_code(words);
         let mut codes = codes.into_iter();
@@ -30,7 +25,6 @@ impl Inline {
                     rest = &after[close + 2..];
                 }
                 _ => {
-                    // one star on, as a pattern would: `***word***` keeps its bold
                     Self::plain(&rest[..=open], &mut codes, &mut pieces);
                     rest = &rest[open + 1..];
                 }
@@ -40,7 +34,6 @@ impl Inline {
         pieces
     }
 
-    /// The words with each `code` span taken out for a mark, and the spans in order.
     fn cut_code(words: &str) -> (String, Vec<String>) {
         let (mut marked, mut codes) = (String::new(), Vec::new());
         let mut rest = words;
@@ -66,7 +59,6 @@ impl Inline {
         (marked, codes)
     }
 
-    /// Plain words as pieces, each mark given back as its code, the next of `codes`.
     fn plain(words: &str, codes: &mut impl Iterator<Item = String>, pieces: &mut Vec<Value>) {
         for (n, part) in words.split(CODE).enumerate() {
             if n > 0 {
@@ -80,8 +72,6 @@ impl Inline {
     }
 }
 
-/// A text as pieces: `code` between backticks on one line, **bold** (which may hold code) between double stars, the
-/// rest plain.
 pub fn inline(words: &str) -> Vec<Value> {
     Inline::pieces(words)
 }

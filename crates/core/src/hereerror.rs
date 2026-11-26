@@ -1,7 +1,5 @@
-//! What finding prw's own place or its upstream branch could not do.
 use crate::GitError;
 
-/// What finding prw's own place or its upstream branch could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum HereError {
     #[error("prw's own place is not known: {0}")]

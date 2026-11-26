@@ -1,5 +1,3 @@
-//! Your claims on tickets, read by every job that would start on a ticket's PRs: a claim (`ticket-claim`, {by, at}) says
-//! you are on the ticket, so PR Watch keeps off it. Writing the claim is the ticket flow's (`prw claim-ticket`).
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -11,22 +9,16 @@ use crate::keep;
 use crate::store::Connection;
 use crate::wire::{usage, Failure};
 
-/// The note a claim is kept as (key: the ticket).
 pub const NOTE: &str = "ticket-claim";
-/// The kept read of your tickets, where a subtask names its story.
 pub const READ: &str = "tickets-read";
-/// The read's small story index, kept beside it by `Claims::keep_read`.
 pub const STORIES: &str = "tickets-stories";
 
-/// Every row of a read, yours then the family's.
 pub fn rows(read: &Value) -> impl Iterator<Item = &Value> {
     ["rows", "family"]
         .iter()
         .flat_map(|name| read[name].as_array().into_iter().flatten())
 }
 
-/// The story a ticket belongs to: its parent, only when the ticket is a real subtask. A Task under an epic is a lone
-/// ticket, as in the old app's `search.story`.
 pub fn story_in(row: &Value) -> Option<&str> {
     row["parent"]["key"]
         .as_str()
@@ -41,7 +33,6 @@ fn label_in(row: &Value) -> Option<String> {
         .filter(|label| !label.is_empty() && !label.contains(' '))
 }
 
-/// A JSON string that borrows from the input when unescaped, and allocates only when an escape needs decoding.
 #[derive(Serialize)]
 #[serde(transparent)]
 struct Text<'a>(Cow<'a, str>);
@@ -86,8 +77,6 @@ impl<'de: 'a, 'a> Deserialize<'de> for Text<'a> {
     }
 }
 
-/// One ticket of the index, kept as the array [key, story, label]: unescaped text borrows with no copy, and escaped
-/// text still reads.
 #[derive(Serialize, Deserialize)]
 struct Place<'a>(
     #[serde(borrow)] Text<'a>,
@@ -95,7 +84,6 @@ struct Place<'a>(
     #[serde(borrow)] Option<Text<'a>>,
 );
 
-/// The story and the title number of each ticket of a read that has one; the first row of a key wins.
 struct Stories(BTreeMap<String, (Option<String>, Option<String>)>);
 
 impl Stories {
@@ -135,23 +123,18 @@ impl Stories {
     }
 }
 
-/// Your claims, read from the kept notes.
 pub struct Claims<'a>(pub &'a Connection);
 
 impl Claims<'_> {
-    /// Keep a read of your tickets and its small story index, in one write: the index never goes ahead of the read.
     pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
         let index = Stories::of(read).encode()?;
         keep::Keep::on(self.0).serve_put_all(&[(STORIES, &index), (READ, &read.to_string())])
     }
 
-    /// The kept read of your tickets; none before the first.
     pub fn read(&self) -> Option<Value> {
         serde_json::from_str(&keep::Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
     }
 
-    /// The (story, title number) of `key` from the index; when no index is kept yet (an upgraded db before its first
-    /// Jira read, or Manual mode), build and keep it once from the kept read so later lookups never reparse it.
     fn place_of(&self, key: &str) -> Option<(Option<String>, Option<String>)> {
         let kept = keep::Keep::on(self.0).serve_get(STORIES).ok().flatten();
         if let Some(Ok(places)) = kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
@@ -167,14 +150,12 @@ impl Claims<'_> {
         stories.remove(key)
     }
 
-    /// The claim kept on `key` itself.
     pub fn kept(&self, key: &str) -> Option<Claim> {
         let note =
             serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?);
         note.ok().map(|note| Claim::read(&note))
     }
 
-    /// Every claim: (ticket, claim), oldest `at` first; a note that does not read is left out.
     pub fn all(&self) -> Result<Vec<(String, Claim)>, Failure> {
         let mut found: Vec<(String, Claim)> = keep::Keep::on(self.0)
             .notes(NOTE)?
@@ -185,18 +166,14 @@ impl Claims<'_> {
         Ok(found)
     }
 
-    /// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.
     pub fn story_of(&self, key: &str) -> Option<String> {
         self.place_of(key)?.0
     }
 
-    /// The title number of a subtask's story ("ORD-028" in "ORD-028: Orders Retention"): the word the ticket board puts in the
-    /// name of the session it opens for the story.
     pub fn story_label(&self, key: &str) -> Option<String> {
         self.place_of(key)?.1
     }
 
-    /// The key whose claim holds `key` (its own, else its story's); none when nobody is on it or `key` is empty.
     pub fn holder(&self, key: &str) -> Option<String> {
         if key.is_empty() {
             return None;
@@ -207,8 +184,6 @@ impl Claims<'_> {
             .find(|claimed| self.kept(claimed).is_some())
     }
 
-    /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
-    /// `key` is empty. No time limit.
     pub fn held(&self, key: &str) -> Option<String> {
         let claimed = self.holder(key)?;
         let claim = self.kept(&claimed)?;
@@ -219,7 +194,6 @@ impl Claims<'_> {
         ))
     }
 
-    /// Who the claim that holds `key` (its own, or its story's) is by; none when nobody is on it or `key` is empty.
     pub fn by(&self, key: &str) -> Option<String> {
         Some(self.kept(&self.holder(key)?)?.name().to_string())
     }

@@ -1,6 +1,3 @@
-//! What a session's host process could not do.
-
-/// What a session's host process could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum HostError {
     #[error("no terminal: {0}")]

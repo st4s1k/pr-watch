@@ -1,5 +1,3 @@
-// The toolkit's icons: small line drawings (SVG, 16 x 16 box, from app-frame-2.html), drawn white and tinted when painted.
-// The loader that draws them is the window's: it installs egui_extras' image loaders once.
 use egui::{Color32, Image, Rect, Ui};
 
 macro_rules! svg {
@@ -24,7 +22,6 @@ pub enum Icon {
     BottomPanel,
     Moon,
     Bell,
-    /// The bell with a slash across it: notifications off.
     BellOff,
     Gear,
     Power,
@@ -37,14 +34,10 @@ pub enum Icon {
     Cross,
     Refresh,
     Pause,
-    /// Two arrows pointing apart: Lucide's maximize-2, the ticket's Expand.
     Expand,
     Download,
-    /// Two branches that join: a merged PR.
     Merge,
-    /// An open padlock: a hold that was released.
     Unlock,
-    /// An arrow up: Move up, a place earlier in a queue.
     ArrowUp,
     ArrowDown,
     Queue,
@@ -130,13 +123,11 @@ impl Icon {
         }
     }
 
-    /// The icon as a sized `Image`, ready for buttons, step controls and callouts
     pub fn image(self, size: f32) -> Image<'static> {
         let uri = format!("bytes://icon-{self:?}.svg");
         Image::from_bytes(uri, self.svg().as_bytes()).fit_to_exact_size(egui::Vec2::splat(size))
     }
 
-    /// Draws the icon in `rect`, in one colour
     pub fn paint(self, ui: &Ui, rect: Rect, colour: Color32) {
         let uri = format!("bytes://icon-{self:?}.svg");
         Image::from_bytes(uri, self.svg().as_bytes())

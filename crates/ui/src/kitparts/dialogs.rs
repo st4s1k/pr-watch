@@ -1,4 +1,3 @@
-// Dialog parts of `prw-ui` for the UI kit catalog.
 use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::question::{self, Question};
@@ -9,7 +8,6 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![Box::new(QuestionPart)]
 }
 
-/// UI kit entry for `question::show` and `question::body`: the kit draws the body in a popup frame, not over the pane
 pub struct QuestionPart;
 
 impl Part for QuestionPart {

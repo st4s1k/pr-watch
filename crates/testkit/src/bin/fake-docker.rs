@@ -1,8 +1,3 @@
-//! The fake docker. `context inspect` (any call but the next) answers with the text of `FAKE_DOCKER_HOST`, as the
-//! current context's endpoint. `image prune -f` works on the images file `FAKE_DOCKER_IMAGES`, a line each:
-//! `<id> <name or <none>> <used|free>`; it removes the unnamed free ones and says so as Docker does, with the GB
-//! freed taken as 1.5 each. `FAKE_DOCKER_FAIL=1` makes it fail, `FAKE_DOCKER_LOG` collects each call's words and the
-//! `DOCKER_HOST` it got.
 use std::io::Write;
 
 fn main() {

@@ -1,6 +1,4 @@
-//! The last screen of a session: the host writes it as its program ends, so the page can show what an ended session
-//! looked like. One small file for each session (`StateDir::session_screen`), gone after "Keep logs for N days".
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
@@ -8,7 +6,6 @@ use serde_json::Value;
 use crate::clock;
 use crate::statedir::StateDir;
 
-/// The kept last screens of one state folder.
 pub struct LastScreens<'a> {
     state: &'a StateDir,
 }
@@ -18,8 +15,6 @@ impl<'a> LastScreens<'a> {
         Self { state }
     }
 
-    /// Keeps `screen` (`cols`, `rows`, `ansi`: the host's answer to a screen request) as the session's last one, with the
-    /// time it ended and `how` its program ended ("Success", "Terminated by Killed: 9"). Written to a side file first, so a reader never sees half of it.
     pub fn keep(&self, id: &str, screen: &Value, how: &str, ended: i64) {
         let mut last = screen.clone();
         last["ended"] = clock::stamp(ended).into();
@@ -31,13 +26,11 @@ impl<'a> LastScreens<'a> {
         }
     }
 
-    /// The session's last screen: `cols`, `rows`, `ansi` and `ended`; none when it was never kept.
     pub fn of(&self, id: &str) -> Option<Value> {
         let text = std::fs::read_to_string(self.state.session_screen(id)).ok()?;
         serde_json::from_str(&text).ok()
     }
 
-    /// The daily step: a last screen older than `keep_days` goes. Returns how many went.
     pub fn prune(&self, now: SystemTime, keep_days: u32) -> usize {
         let limit = Duration::from_secs(u64::from(keep_days) * clock::DAY.unsigned_abs());
         let Ok(folder) = std::fs::read_dir(self.state.join("sessions")) else {

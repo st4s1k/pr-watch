@@ -1,6 +1,4 @@
-//! A session that waits for the computer leaves a mark while it waits, so PR Watch's own test runs and `prw mac-waits`
-//! know: `macwait/<pid>.json` in the state folder. A mark whose process is gone, or older than the limit, counts as none.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -11,7 +9,6 @@ use crate::clock;
 use crate::computer::Computer;
 use crate::statedir::StateDir;
 
-/// How often a waiting guard looks at the load, and how long it waits at most (a hook may run 10 min).
 const POLL_MS: u64 = 10_000;
 const LIMIT_S: u64 = 540;
 
@@ -23,7 +20,6 @@ pub struct Mark {
     pub key: Option<String>,
 }
 
-/// The marks of the sessions that wait for the computer, in one state folder.
 pub struct Macwait<'a> {
     state: &'a StateDir,
 }
@@ -35,7 +31,6 @@ fn setting(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-/// The ticket key a path names (the last one): capital letters, a dash, digits (`ABC-5169`).
 pub fn key_of(path: &str) -> Option<String> {
     let pieces: Vec<&str> = path
         .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
@@ -67,7 +62,6 @@ impl<'a> Macwait<'a> {
         self.state.join("macwait")
     }
 
-    /// Waits while the computer is loaded, with a mark for `prw mac-waits`; goes on when the load drops or at the limit.
     pub fn hold(&self, work: &str) {
         if !Computer::loaded() {
             return;
@@ -94,7 +88,6 @@ impl<'a> Macwait<'a> {
         }
     }
 
-    /// The marks of sessions that wait now, oldest first.
     pub fn live(&self) -> Vec<Mark> {
         let now = clock::now();
         let mut marks: Vec<Mark> = fs::read_dir(self.folder())

@@ -1,5 +1,4 @@
-//! Running an outside program with a limit: a call that goes past it is killed. The gh and git adapters share it.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,25 +11,20 @@ const LOOK: Duration = Duration::from_millis(20);
 
 static HALTED: AtomicBool = AtomicBool::new(false);
 
-/// Ends what runs: while halted, every call fails at once and a program that runs is killed. The loop halts a check
-/// that ran past its limit, so what it started stops with it, and lets go once the check has unwound.
 pub fn halt(on: bool) {
     HALTED.store(on, Ordering::SeqCst);
 }
 
-/// True while calls are halted: what runs is the check that was stopped, unwinding.
 pub fn is_halted() -> bool {
     HALTED.load(Ordering::SeqCst)
 }
 
-/// What a call says when it was stopped with its check (`<name> was stopped: ...`).
 pub const STOPPED: &str = "was stopped: its check ran past its limit";
 
 fn halted(name: &str) -> Failed {
     Failed::Said(format!("{name} {STOPPED}"))
 }
 
-/// One call's answer and how long it took.
 #[derive(Debug)]
 pub struct Reply {
     pub out: String,
@@ -39,14 +33,11 @@ pub struct Reply {
 
 #[derive(Debug)]
 pub enum Failed {
-    /// The call went past its limit and was killed.
     TimedOut,
-    /// The program said no, or could not run: its last words.
     Said(String),
 }
 
 impl Failed {
-    /// How far the call got: one that went past its limit was killed.
     pub fn reach(&self) -> Reach {
         match self {
             Failed::TimedOut => Reach::Lost,
@@ -54,7 +45,6 @@ impl Failed {
         }
     }
 
-    /// True when the call failed because the network is gone.
     pub fn is_network(&self) -> bool {
         match self {
             Failed::TimedOut => true,
@@ -63,12 +53,10 @@ impl Failed {
     }
 }
 
-/// Run `command` (its program, arguments and environment set by the adapter), killed after `limit`.
 pub fn run(command: Command, name: &str, limit: Duration) -> Result<Reply, Failed> {
     run_with_input(command, name, limit, "")
 }
 
-/// `run`, with `input` on the program's stdin.
 pub fn run_with_input(
     mut command: Command,
     name: &str,
@@ -123,8 +111,6 @@ pub fn run_with_input(
     Err(Failed::Said(reason(&err, &out, name)))
 }
 
-/// Why a program failed: the first non-empty line of its stderr that is not usage (gh prints the error, then usage),
-/// then what its answer body says (gh api prints GitHub's JSON `message` and `errors` to stdout on a 4xx).
 fn reason(err: &str, out: &str, name: &str) -> String {
     if let Some(refusal) = refusal(err) {
         return refusal;
@@ -140,11 +126,8 @@ fn reason(err: &str, out: &str, name: &str) -> String {
     }
 }
 
-/// The longest a refused push's reason is.
 const REFUSAL_LIMIT: usize = 300;
 
-/// What git says when a remote refuses a push: its `To` line and every `!` and `remote:` line, on one line, cut at
-/// `REFUSAL_LIMIT` characters; none when the answer holds no such line.
 fn refusal(err: &str) -> Option<String> {
     let lines: Vec<&str> = err.lines().map(str::trim).collect();
     let said = |line: &&str| line.starts_with('!') || line.starts_with("remote:");
@@ -158,7 +141,6 @@ fn refusal(err: &str) -> Option<String> {
     Some(kept.join(" ").chars().take(REFUSAL_LIMIT).collect())
 }
 
-/// GitHub's `message` and `errors` from an answer body, on one line; none when the body is not that.
 fn answer_detail(out: &str) -> Option<String> {
     let body: serde_json::Value = serde_json::from_str(out.trim()).ok()?;
     let message = body["message"].as_str().filter(|text| !text.is_empty());

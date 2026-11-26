@@ -1,5 +1,3 @@
-// The small parts every card and pane shares: a pill, facts ("17 waiting", the number first), a callout, a quiet line,
-// cut text that keeps its trailing time whole, inline backtick code, and unstriped facts grids.
 use crate::spin::Spin;
 use crate::theme::{self, board::Tone, regular, semibold, BODY, CONTROL_HIGH, PILL_CORNER, SMALL};
 use egui::{
@@ -11,15 +9,13 @@ use egui::{
 };
 
 const SPINNER: f32 = 10.0;
-const AIR: f32 = 3.0; // between the cut head's … and the end that stays
+const AIR: f32 = 3.0;
 
-/// One fact: a number (or a short word) and what it counts, "17 waiting"; the number takes the tone
 #[derive(Clone)]
 pub struct Fact {
     pub value: String,
     pub what: String,
     pub tone: Tone,
-    /// The words after the number take the tone too (a new Done), else they stay dim
     pub lit: bool,
 }
 
@@ -32,13 +28,11 @@ pub fn fact(value: impl ToString, what: impl Into<String>, tone: Tone) -> Fact {
     }
 }
 
-/// The width of `words` in `font`, measured with the context's fonts
 pub fn text_width(ctx: &Context, words: &str, font: FontId) -> f32 {
     let colour = theme::tokens(ctx).text;
     ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, colour).size().x)
 }
 
-/// Facts in a row, each its number then its words, room between them instead of dots
 pub fn facts(ui: &mut Ui, all: &[Fact]) {
     let t = theme::tokens(ui.ctx());
     for (i, f) in all.iter().enumerate() {
@@ -67,14 +61,10 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     }
 }
 
-/// A small mark with words in a tone, 17 pt high with a 3 pt corner: a lane's state, a size, VIP. A spinner before the
-/// words while it runs. One allocated box with its fill and words painted in it, so it sits in the middle of a 22 pt
-/// table row; a frame with a row inside would be as high as a control
 pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
     pill_within(ui, words, tone, busy, f32::INFINITY)
 }
 
-/// The same pill, one line at most `room` wide: words that do not fit end in "…" (the whole words are on the pill's label)
 pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) -> Response {
     let t = theme::tokens(ui.ctx());
     let colour = tone.colour_in(t);
@@ -107,7 +97,6 @@ pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) 
     res
 }
 
-/// A flat line in its tone: its icon, title, what explains it
 pub fn callout(ui: &mut Ui, tone: Tone, icon: Image<'_>, title: &str, detail: &str) {
     let t = theme::tokens(ui.ctx());
     let colour = tone.colour_in(t);
@@ -120,13 +109,10 @@ pub fn callout(ui: &mut Ui, tone: Tone, icon: Image<'_>, title: &str, detail: &s
     });
 }
 
-/// A line in the second or third text colour, cut with … where it does not fit (whole on hover), its time never
 pub fn quiet(ui: &mut Ui, words: impl Into<String>, colour: Color32) {
     cut(ui, &words.into(), regular(BODY), colour);
 }
 
-/// Where a time or a date at the end of `words` starts (a byte): "14:41", "Mon 07:00", "yesterday 14:41", "26 Sept 14:41",
-/// "Thu 4 Oct 07:00", or a date alone ("26 Sept"); a ")" or "." after it is part of it. None when the words end in neither
 pub fn time_tail(words: &str) -> Option<usize> {
     const DAYS: [&str; 10] = [
         "Mon",
@@ -182,12 +168,11 @@ pub fn time_tail(words: &str) -> Option<usize> {
         }
     }
     if first > 0 && is(first - 1, &DAYS) && !is(first, &DAYS) {
-        first -= 1; // the day's name before a date: "Thu 4 Oct"
+        first -= 1;
     }
     Some(words_at[first].0)
 }
 
-/// `words` cut into (piece, is code): what stands between two backticks is code. A last mark with no mate stays plain text
 fn pieces(words: &str) -> Vec<(&str, bool)> {
     let lone = if words.matches('`').count() % 2 == 1 {
         words.rfind('`')
@@ -205,8 +190,6 @@ fn pieces(words: &str) -> Vec<(&str, bool)> {
     out
 }
 
-/// `words` as one line of text where what stands between two backticks is code: in the monospace, on the code ground,
-/// with no backtick marks
 pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> LayoutJob {
     let mut job = LayoutJob::default();
     for (piece, code) in pieces(words) {
@@ -229,13 +212,10 @@ pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> LayoutJo
     job
 }
 
-/// `words` without the marks of its code pieces: what a tip says
 fn plain(words: &str) -> String {
     pieces(words).iter().map(|(p, _)| *p).collect()
 }
 
-/// `words` on one line, cut with … where it does not fit (whole on hover) but never in its time or date: that end
-/// gives way last, the words before it first. Says whether it was cut
 pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
     let label = |ui: &Ui, w: &str| Label::new(code_job(w, font.clone(), colour, ui));
     let width = |ui: &Ui, w: &str| {
@@ -244,15 +224,15 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
     let room = ui.available_width();
     let fits = width(ui, words) <= room;
     let Some(at) = time_tail(words).filter(|_| !fits) else {
-        return (ui.add(label(ui, words).truncate()), !fits); // a cut label shows its whole text itself
+        return (ui.add(label(ui, words).truncate()), !fits);
     };
     let (head, tail) = words.split_at(at);
     let left = room - width(ui, tail) - AIR;
     if left < 0.0 {
-        return (ui.add(label(ui, words).truncate()), true); // not even the end fits: cut as any text
+        return (ui.add(label(ui, words).truncate()), true);
     }
     let layout = egui::Layout::left_to_right(egui::Align::Center);
-    let high = ui.fonts_mut(|f| f.row_height(&font)); // one line high, so the cell centres it as it does any text
+    let high = ui.fonts_mut(|f| f.row_height(&font));
     let res = ui
         .allocate_ui_with_layout(vec2(room, high), layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -269,14 +249,11 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
     (res, true)
 }
 
-/// Facts as the egui demo's widget gallery has them: a grid, a name at the left of each row, its value after it, the
-/// rows as high as a control, the last column running to the section's edge. No stripes.
 pub fn grid<R>(ui: &mut Ui, id: &str, columns: usize, rows: impl FnOnce(&mut Ui) -> R) -> R {
     let least = ui.spacing().interact_size.x;
     grid_least(ui, id, columns, least, rows)
 }
 
-/// A grid whose columns are at least `least` wide: two grids with a block between them keep their names in line
 pub fn grid_least<R>(
     ui: &mut Ui,
     id: &str,
@@ -286,14 +263,13 @@ pub fn grid_least<R>(
 ) -> R {
     egui::Grid::new(id)
         .min_col_width(least)
-        .num_columns(columns) // the last one may then take what is left (`fill`)
+        .num_columns(columns)
         .spacing(vec2(12.0, 0.0))
         .min_row_height(CONTROL_HIGH)
         .show(ui, rows)
         .inner
 }
 
-/// A row of a facts grid: its name in the dim colour, then its value, a cell as wide as what is left
 pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(name).color(t.muted));
@@ -304,7 +280,6 @@ pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
     ui.end_row();
 }
 
-/// The last cell of a grid row: as wide as what is left of the grid
 pub fn fill(ui: &mut Ui) {
     ui.set_min_width(ui.available_width());
 }

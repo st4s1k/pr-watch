@@ -1,4 +1,3 @@
-//! Inline text with backticked `code` spans drawn in monospace on one line unless wider than the pane.
 use crate::theme;
 use egui::{
     text::LayoutJob, Color32, CornerRadius, FontId, Galley, Pos2, Rect, Response, Role, Sense,
@@ -6,7 +5,6 @@ use egui::{
 };
 use std::sync::Arc;
 
-/// One piece of an inline line: plain text, backticked code, or bold text holding pieces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {
     Text(String),
@@ -31,12 +29,9 @@ enum Placed {
     },
 }
 
-/// Draws inline pieces with monospace code spans kept on one line unless wider than the pane.
 pub struct InlineText;
 
 impl InlineText {
-    /// Draws `pieces` in `ui` with `colour` for plain and bold text.
-    /// Code pieces stay on one line in monospace on a raised pill unless wider than the available width.
     pub fn draw(ui: &mut Ui, pieces: &[Piece], colour: Color32) -> Response {
         let t = theme::tokens(ui.ctx());
         let max_width = ui.available_width().max(theme::BODY);
@@ -237,7 +232,6 @@ impl InlineText {
         }
     }
 
-    /// Splits text into alternating whitespace and non-whitespace runs so wrapping drops leading spaces on new lines.
     fn tokens(text: &str) -> Vec<&str> {
         let mut out = Vec::new();
         let mut start = 0;

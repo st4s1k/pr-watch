@@ -1,4 +1,3 @@
-// Button and link parts of `prw-ui` for the UI kit catalog.
 use crate::controls::{self, Kind};
 use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
@@ -18,7 +17,6 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     ]
 }
 
-/// UI kit entry for `controls::plain_button` and `controls::button_face`
 pub struct PlainButtonPart;
 
 impl Part for PlainButtonPart {
@@ -77,7 +75,6 @@ impl Part for PlainButtonPart {
     }
 }
 
-/// UI kit entry for `controls::walk`
 pub struct WalkButtonPart;
 
 impl Part for WalkButtonPart {
@@ -125,7 +122,6 @@ impl Part for WalkButtonPart {
     }
 }
 
-/// UI kit entry for `widgets::icon_button`
 pub struct IconButtonPart;
 
 impl Part for IconButtonPart {
@@ -175,7 +171,6 @@ impl Part for IconButtonPart {
     }
 }
 
-/// UI kit entry for `widgets::chip`
 pub struct ChipPart;
 
 impl Part for ChipPart {
@@ -216,7 +211,6 @@ impl Part for ChipPart {
     }
 }
 
-/// UI kit entry for `widgets::main_button`
 pub struct MainButtonPart;
 
 impl Part for MainButtonPart {
@@ -256,7 +250,6 @@ impl Part for MainButtonPart {
     }
 }
 
-/// UI kit entry for `widgets::link`
 pub struct LinkPart;
 
 impl Part for LinkPart {
@@ -313,7 +306,6 @@ impl Part for LinkPart {
     }
 }
 
-/// UI kit entry for `controls::web_link`
 pub struct WebLinkPart;
 
 impl Part for WebLinkPart {

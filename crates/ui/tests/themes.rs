@@ -1,11 +1,8 @@
-// The themes of the window: each palette gives every token, its text reads on its ground, the dark and light picks come
-// out right, and System follows the look of the system it is given.
 use egui::{Color32, Theme};
 use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_ui::themes::{Mode, Scheme};
 use std::collections::BTreeSet;
 
-/// The contrast ratio of two colours, as the WCAG gives it.
 fn contrast(a: Color32, b: Color32) -> f32 {
     let lum = |c: Color32| {
         let channel = |v: u8| {
@@ -116,8 +113,6 @@ fn a_theme_is_dark_when_its_ground_is() {
 
 #[test]
 fn each_palettes_text_reads_on_its_ground() {
-    // On the list, the ground most text stands on: text at 7:1, muted at 4.5:1, faint at 3:1. On the bars, the sidebar and a
-    // popup, which hold less text: text at 4.5:1, muted at 3:1, faint at 2.5:1.
     let mut short = vec![];
     for scheme in Scheme::ALL {
         let p = scheme.palette;

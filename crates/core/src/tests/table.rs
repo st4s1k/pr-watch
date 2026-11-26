@@ -29,11 +29,9 @@ fn a_state_is_overdue_past_its_limit() {
 #[test]
 fn overdue_counts_awake_time() {
     let none = settings(30);
-    // 70 minutes and a second, 20 of them paused: 50 awake, not overdue
     uncounted::paused(true, 1000 + 600);
     uncounted::paused(false, 1000 + 600 + 20 * 60);
     assert!(!STATE.overdue(1000, 1000 + 70 * 60 + 1, &none));
-    // 20 more awake minutes pass the 70
     assert!(STATE.overdue(1000, 1000 + 90 * 60 + 1, &none));
 }
 

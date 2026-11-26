@@ -1,7 +1,4 @@
-//! The open adapter: a file or a folder shown with the system's own opener (`open` on macOS, `start` on Windows,
-//! `xdg-open` on Linux). `PRW_OPEN_LOG` is the stand-in for tests on every system: each call is one JSON line in that
-//! file, `{"what": "open" | "reveal" | "app", "path": ...}`.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
@@ -11,17 +8,14 @@ use serde_json::{json, Value};
 
 use crate::OpenError;
 
-/// Open `path` with its program.
 pub fn path(path: &Path) -> Result<(), OpenError> {
     run("open", path)
 }
 
-/// Show `path` where it lives: macOS selects the file in Finder; elsewhere its folder opens.
 pub fn reveal(path: &Path) -> Result<(), OpenError> {
     run("reveal", path)
 }
 
-/// Whether the app's window shows when it opens again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Window {
     Shown,
@@ -45,8 +39,6 @@ impl Window {
     }
 }
 
-/// Open the app `bundle` in the background, its window `window`. macOS waits for `open`; elsewhere the app starts
-/// detached.
 pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     if let Some(done) = logged(json!({"what": "app", "path": bundle, "window": window.word()})) {
         return done;
@@ -54,7 +46,6 @@ pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     start_app(bundle, window)
 }
 
-/// The test stand-in: the call as one line of `PRW_OPEN_LOG`; None when no log is set.
 fn logged(line: Value) -> Option<Result<(), OpenError>> {
     let log = std::env::var_os("PRW_OPEN_LOG")?;
     let write = || -> Result<(), OpenError> {

@@ -1,10 +1,8 @@
-//! What preparing or removing a checkout could not do.
 use std::path::PathBuf;
 
 use crate::checkouts::UNSAVED;
 use crate::GitError;
 
-/// What preparing or removing a checkout could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum CheckoutsError {
     #[error("{} has changes: its owner is working there", .0.display())]

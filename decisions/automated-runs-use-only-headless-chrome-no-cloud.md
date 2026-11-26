@@ -40,3 +40,5 @@ builds again unless the plan or the git host changes.
 
 Then (2026-11-17): the git host changed, and pr-watch's own repo lives on the github.com copy. Cloud builds stay off
 until the maintainer asks.
+
+Then (2026-11-26): the maintainer asked. One lane, Tests, builds as a Claude Code cloud session for a trial, after the reset on Monday 2026-11-30. The cloud computer is free, but its tokens count toward the same week, so the gain is the Mac's RAM, CPU and disk, not usage. Plan, review, check and push stay on the Mac, and company repos never go to the cloud. After 5 items, the log compares the lane with its last 5 local items. Item: tools/item-one-queue-lane-can-run. The maintainer, 2026-11-26: "yes".

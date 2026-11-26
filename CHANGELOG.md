@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat can give a ticket's body as a file
+
+- **Changed** A chat can write a ticket's body to a file and run `prw ticket-draft <chat> body @<file>`.
+  The draft takes the file's text whole, with its backticks, `$` and apostrophes.
+- **Changed** A missing file, or one over 1 MB, is refused with a line that names it. The draft's body stays as it was.
+
 ### The Review queue's presses and a running review's presses show at once
 
 - **Fixed** Pause, Resume and Stop of a running review say their word at once, dim. This holds on

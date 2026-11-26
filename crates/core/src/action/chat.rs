@@ -83,7 +83,7 @@ pub enum DraftWord<'a> {
 }
 
 impl TicketDraft<'_> {
-    pub const USAGE: &'static str = "usage: prw ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | edit <KEY> | needs | like <KEY> | show";
+    pub const USAGE: &'static str = "usage: prw ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | body @<file> | edit <KEY> | needs | like <KEY> | show";
 }
 
 pub(super) fn draft<'a>(rest: &'a [&'a str]) -> Parsed<TicketDraft<'a>> {

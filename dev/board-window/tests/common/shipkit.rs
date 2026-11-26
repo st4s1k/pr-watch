@@ -54,6 +54,7 @@ pub struct Kit {
     pub ends: Vec<SessionEnd>,
     pub prompts: Vec<String>,
     pub bugs_now: BTreeMap<String, Vec<String>>,
+    pub blocked: BTreeMap<String, Vec<String>>,
     pub freeze: BTreeMap<String, Vec<String>>,
     pub gate: Option<i64>,
     pub seconds: i64,
@@ -129,6 +130,7 @@ pub fn kit() -> Kit {
         ends: vec![],
         prompts: vec![],
         bugs_now: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
+        blocked: BTreeMap::new(),
         freeze: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
         gate: None,
         seconds: 0,
@@ -366,6 +368,9 @@ impl World for Kit {
     }
     fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
         self.bugs_now.get(folder).cloned()
+    }
+    fn unmet_needs(&mut self, folder: &str) -> Vec<String> {
+        self.blocked.get(folder).cloned().unwrap_or_default()
     }
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
         self.freeze.get(folder).cloned()

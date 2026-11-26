@@ -36,9 +36,11 @@ use crate::queue::text::{slug_of, text_of};
 use crate::queue::vip::Vip;
 use crate::queue::{Queue, BRANCH};
 use crate::reader::holds::pause_id;
-use crate::reader::items::same_title;
-use crate::reader::parts::Parts;
+use crate::reader::items::{self, same_title};
+use crate::reader::parts::{self, Parts};
+use crate::reader::queue::{known, text_in, At};
 use crate::reader::testsjob::newest_release;
+use crate::reader::Kept;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::tell::Tell;
@@ -705,6 +707,31 @@ impl World for Real {
                 Some(file.rsplit_once('.')?.0.to_string())
             });
         Some(stems.filter(|id| !pushed.contains(id)).collect())
+    }
+
+    fn unmet_needs(&mut self, folder: &str) -> Vec<String> {
+        let queue = &self.q.pairs.root;
+        let mut kept = Kept::default();
+        let found: Vec<_> = items::folder(&mut kept, queue, folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .collect();
+        if !found.iter().any(|item| !item.needs.is_empty()) {
+            return vec![];
+        }
+        let known = known(&mut kept, queue);
+        let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
+        found
+            .into_iter()
+            .filter(|item| {
+                !parts::unmet(&item.needs, done, |id| {
+                    text_in(&mut kept, queue, &known, id)
+                })
+                .is_empty()
+            })
+            .map(|item| item.id)
+            .collect()
     }
 
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {

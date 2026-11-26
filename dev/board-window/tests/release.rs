@@ -4,6 +4,7 @@ mod queueworld;
 mod shipkit;
 use prw_dev::error::Error;
 use prw_dev::ship::docs::Docs;
+use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
@@ -484,6 +485,39 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
     (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, 10 * H3 - H3);
     ReleaseCut::cut(&mut old);
     assert_eq!(told(&old), ["  release goes out: the usage gate holds the builds and the last release is 3 hours old", "  released v1.3.0"]);
+}
+
+#[test]
+fn a_release_ignores_a_blocked_item_and_waits_only_for_buildable_ones() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["a"]), Some(&["a"]));
+    w.lists("refactor", Some(&["r"]), Some(&["r"]));
+    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    assert_eq!(
+        Freeze::hold(&mut w, false),
+        Some("  release waits for 1 bug queued at the last release".into())
+    );
+}
+
+#[test]
+fn a_release_goes_out_when_only_blocked_items_are_left() {
+    let mut w = kit();
+    w.lists("refactor", Some(&["r"]), Some(&["r"]));
+    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    assert_eq!(Freeze::hold(&mut w, false), None);
+    ReleaseCut::cut(&mut w);
+    assert_eq!(told(&w), ["  released v1.3.0"]);
+}
+
+#[test]
+fn reset_leaves_out_a_blocked_item_so_it_waits_for_the_next_release() {
+    let mut w = kit();
+    w.lists("refactor", None, Some(&["r"]));
+    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    Freeze::reset(&mut w);
+    assert_eq!(listed(&w, "refactor"), Some(vec![]));
+    w.blocked.clear();
+    assert_eq!(Freeze::hold(&mut w, false), None);
 }
 
 #[test]

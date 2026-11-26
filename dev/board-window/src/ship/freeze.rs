@@ -12,8 +12,14 @@ pub type NeedLook<'a> = dyn FnMut(&str) -> Option<(String, Vec<String>)> + 'a;
 pub struct Freeze;
 
 impl Freeze {
-    pub fn left(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
+    fn buildable(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
         let now = w.queued_now(folder)?;
+        let blocked = w.unmet_needs(folder);
+        Some(now.into_iter().filter(|id| !blocked.contains(id)).collect())
+    }
+
+    pub fn left(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
+        let now = Self::buildable(w, folder)?;
         let Some(listed) = w.freeze(folder) else {
             w.keep_freeze(folder, &now);
             return Some(now);
@@ -24,7 +30,7 @@ impl Freeze {
     fn count(w: &mut dyn World, folder: &str, look: bool) -> usize {
         if w.freeze(folder).is_none() {
             if !look {
-                if let Some(now) = w.queued_now(folder) {
+                if let Some(now) = Self::buildable(w, folder) {
                     w.keep_freeze(folder, &now);
                 }
             }
@@ -71,7 +77,7 @@ impl Freeze {
 
     pub fn reset(w: &mut dyn World) {
         for folder in LISTS {
-            if let Some(now) = w.queued_now(folder) {
+            if let Some(now) = Self::buildable(w, folder) {
                 w.keep_freeze(folder, &now);
             }
         }

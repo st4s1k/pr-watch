@@ -300,3 +300,30 @@ fn a_tickets_stop_holds_on_my_prs_until_my_prs_is_read() {
     pending.listed(Listed::MyPrs);
     assert_eq!(pending.intent(&on_my_prs, "API-12"), None);
 }
+
+#[test]
+fn a_review_press_holds_in_each_list_until_that_list_is_read() {
+    let mut pending = Pending::default();
+    let pause = CardAction::Press {
+        key: "web#77".into(),
+        repo: "web".into(),
+        number: 77,
+        word: "review-pause".into(),
+    };
+    let send = press(&mut pending, pause).expect("sent");
+    send.send(Ok(String::new())).unwrap();
+    pending.poll();
+    let word = Control::Word("review-pause".into());
+    let review = Control::Review("review-pause".into());
+    let queue = Control::Queue("review-pause".into());
+    let holds = |pending: &Pending| {
+        [&word, &review, &queue].map(|control| pending.intent(control, "web#77").is_some())
+    };
+    assert_eq!(holds(&pending), [true, true, true]);
+    pending.listed(Listed::MyPrs);
+    assert_eq!(holds(&pending), [false, true, true]);
+    pending.listed(Listed::Reviews);
+    assert_eq!(holds(&pending), [false, false, true]);
+    pending.listed(Listed::Queue);
+    assert_eq!(holds(&pending), [false, false, false]);
+}

@@ -411,9 +411,9 @@ fn a_limit_held_pass_can_be_opened_in_your_own_session() {
     harness.run_steps(4);
     harness.get_by_label("Review queued · Waits: week budget · 15:00");
     link(&harness, "Open in my session").click();
-    harness.run_steps(4);
-    link(&harness, "Open in my session").click();
-    harness.run_steps(4);
+    harness.run_steps(2);
+    harness.get_by_label("Opening\u{2026}");
+    assert!(harness.query_by_label("Open in my session").is_none());
     assert_eq!(
         presses(&seen),
         [CardAction::HeldMine {
@@ -460,6 +460,21 @@ fn a_held_pass_draws_the_words_prw_gives_it() {
         }],
         "a word of any name presses the same press"
     );
+}
+
+#[test]
+fn the_quiet_links_say_moving_at_once() {
+    let (prw, _) = Watching::new();
+    let mut harness = go_window("reviewgo-quiet-held.json", prw.holding_presses());
+    link(&harness, "Move to Quiet").click();
+    harness.run_steps(2);
+    harness.get_by_label("Moving\u{2026}");
+    assert!(harness.query_by_label("Move to Quiet").is_none());
+
+    link(&harness, "Back to Your turn").click();
+    harness.run_steps(2);
+    harness.get_by_label("Moving back\u{2026}");
+    assert!(harness.query_by_label("Back to Your turn").is_none());
 }
 
 #[test]

@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The Review queue's presses and a running review's presses show at once
+
+- **Fixed** Pause, Resume and Stop of a running review say their word at once, dim. This holds on
+  My PRs, PR reviews and the Review queue.
+- **Fixed** Move to Quiet, Back to Your turn and Open in my session say "Moving…", "Moving back…"
+  and "Opening…" at once.
+- **Fixed** A refused press puts the link back and says why beside it.
+
 ## 2026-11
 
 - [v1.391.2](changelog/v1.391.2.md) · 2026-11-26 · The ticket presses show at once; Approve and a Sessions row's press show at once; End chat session answers at once; Every press of a My PRs card shows at once; `prw jira row` finds a row by its PR link, and `--remove` takes a row off

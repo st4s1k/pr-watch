@@ -1,4 +1,4 @@
-use crate::pending::{Control, Intent, Pending};
+use crate::pending::{Control, Intent, Listed, Pending};
 use crate::prw::CardAction;
 use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
@@ -16,6 +16,15 @@ impl<'a> InPlace<'a> {
             .keys()
             .into_iter()
             .next()
+            .unwrap_or_else(|| (Control::Word(String::new()), String::new()));
+        Self::at(pending, control, target)
+    }
+
+    pub fn listed(pending: &'a Pending, action: &CardAction, list: Listed) -> Self {
+        let (control, target) = action
+            .keys()
+            .into_iter()
+            .find(|(control, _)| control.list() == list)
             .unwrap_or_else(|| (Control::Word(String::new()), String::new()));
         Self::at(pending, control, target)
     }
@@ -57,8 +66,12 @@ impl<'a> InPlace<'a> {
         true
     }
 
+    pub fn why(&self) -> Option<&'a str> {
+        self.pending.reason(&self.control, &self.target)
+    }
+
     pub fn reason(&self, ui: &mut Ui) {
-        if let Some(why) = self.pending.reason(&self.control, &self.target) {
+        if let Some(why) = self.why() {
             widgets::refused(ui, why);
         }
     }

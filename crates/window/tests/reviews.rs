@@ -886,11 +886,11 @@ fn a_running_card_pauses_and_stop_asks_first() {
     harness
         .get_by_role_and_label(egui::Role::Link, "Pause")
         .click();
-    harness.run_steps(4);
-    harness
-        .get_by_role_and_label(egui::Role::Link, "Pause")
-        .click();
-    harness.run_steps(4);
+    harness.run_steps(2);
+    harness.get_by_label("Pausing\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Pause")
+        .is_none());
     assert_eq!(presses(&seen), [pause()], "Pause goes out once");
 
     let question = "Stop the review of web #81?";
@@ -923,6 +923,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
         },
         "the red button sends Stop"
     );
+    harness.get_by_label("Stopping\u{2026}");
 }
 
 #[test]

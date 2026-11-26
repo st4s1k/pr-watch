@@ -1,5 +1,5 @@
 use crate::inplace::InPlace;
-use crate::pending::{Control, Pending};
+use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::HeldGo;
@@ -71,6 +71,8 @@ impl ReviewCardView<'_> {
                 key: &row.key,
                 repo: &row.repo,
                 number: row.number,
+                pending: self.pending,
+                list: Listed::Reviews,
             };
             if let Some(action) = Running::body(ui, on, &run.run, &mut asking, &mut watch) {
                 *go = Some(ReviewsGo::Card(action));
@@ -101,7 +103,7 @@ impl ReviewCardView<'_> {
             }
             ui.label(RichText::new(&line.words).color(t.muted));
             let Some(held) = &line.held else { return };
-            match held.links(ui) {
+            match held.links(ui, self.pending, Listed::Reviews) {
                 Some(HeldGo::Copy(prompt)) => *go = Some(ReviewsGo::Copy(prompt)),
                 Some(HeldGo::Mine(key)) => {
                     *go = Some(ReviewsGo::Card(CardAction::HeldMine { key }));
@@ -144,16 +146,20 @@ impl ReviewCardView<'_> {
             self.review_now(ui, go);
             self.busy().reason(ui);
             if let Some(quiet) = &card.quiet {
-                if widgets::link(ui, &quiet.words, false)
-                    .on_hover_text(&quiet.tip)
-                    .clicked()
-                {
-                    *go = Some(ReviewsGo::Card(CardAction::Press {
-                        key: row.key.clone(),
-                        repo: row.repo.clone(),
-                        number: row.number,
-                        word: quiet.does.clone(),
-                    }));
+                let action = CardAction::Press {
+                    key: row.key.clone(),
+                    repo: row.repo.clone(),
+                    number: row.number,
+                    word: quiet.does.clone(),
+                };
+                let place = InPlace::listed(self.pending, &action, Listed::Reviews);
+                let pressed = !place.draw(ui)
+                    && widgets::link(ui, &quiet.words, false)
+                        .on_hover_text(&quiet.tip)
+                        .clicked();
+                place.reason(ui);
+                if pressed {
+                    *go = Some(ReviewsGo::Card(action));
                 }
             }
             if let Some(did) = &card.did {

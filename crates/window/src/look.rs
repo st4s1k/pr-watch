@@ -72,6 +72,7 @@ impl Look<'_> {
             Tool::ReviewQueue => {
                 let go = (QueuePane {
                     state: &self.state.queue,
+                    pending: &self.state.pending,
                 })
                 .controls(ui);
                 self.queue_go = go.or(self.queue_go.take());
@@ -160,6 +161,7 @@ impl Look<'_> {
             Pane::Queue => {
                 if let Some(go) = (QueuePane {
                     state: &self.state.queue,
+                    pending: &self.state.pending,
                 })
                 .ui(ui)
                 {

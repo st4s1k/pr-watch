@@ -1,11 +1,7 @@
-// What a runner ships, read from its own lines and a temp git repo: a check that failed, a push that failed, a ship that
-// runs and wrote no line yet, and a commit git cannot find (an error with its reason, never a guess). The release side (a tag,
-// BUILDING.md only) is in runnerstate.rs.
 mod common;
 use common::{at, tagged_repo, Tools};
 use prw_dev::reader::shipping::{self, Ship, StageState};
 
-/// The ship of these lines (the stamps are all minutes of 2026-10-30), `run` the ship that runs now; read at 10:30
 fn read(
     t: &Tools,
     lines: &[String],
@@ -71,7 +67,7 @@ fn a_failed_check_and_a_failed_push_read_failed() {
 fn a_ship_that_runs_and_wrote_no_line_yet_is_checking() {
     let t = Tools::new("checking");
     let sha = tagged_repo(&t, ("a.txt", "The item. More words"), &[]).remove(0);
-    let run = (sha.clone(), 120, "9".to_string()); // began at 10:28
+    let run = (sha.clone(), 120, "9".to_string());
     let none = read(&t, &[], Some(&run)).unwrap().unwrap();
     assert_eq!(
         (
@@ -89,7 +85,7 @@ fn a_ship_that_runs_and_wrote_no_line_yet_is_checking() {
             "The item"
         )
     );
-    let old = vec![format!("2026-10-30 10:00   {} parses", &sha[..7])]; // an older check's line, before the ship began
+    let old = vec![format!("2026-10-30 10:00   {} parses", &sha[..7])];
     assert_eq!(
         read(&t, &old, Some(&run)).unwrap().unwrap().check,
         StageState::Running

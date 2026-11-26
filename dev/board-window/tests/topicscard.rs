@@ -1,5 +1,3 @@
-// The Topics section under the lanes (src/topicscard.rs), and the Lanes title that folds the group. A temp tools
-// folder with three topics, never the live dev/topics.
 mod common;
 use common::{card, fold, picture, saved, settle, H};
 
@@ -47,7 +45,6 @@ impl Drop for World {
     }
 }
 
-/// The board in a tall window with the top cards folded, so the lanes and the topics are what shows
 fn board(w: &World) -> H {
     let mut b = Board::new(saved());
     for k in [
@@ -78,7 +75,6 @@ fn a_row_per_topic_waiting_first_and_the_closed_ones_in_a_closed_fold() {
     );
     assert!(b.min.y < a.min.y, "the waiting topic is not first");
     assert_eq!(b.height(), 22.0);
-    // the heading counts each state word too ("1 follow-up"), so the word is looked for inside row a
     let in_row = h
         .query_all_by_label("follow-up")
         .any(|n| a.contains(n.rect().center()));
@@ -173,7 +169,7 @@ fn the_queues_title_folds_the_group_and_each_lane_keeps_its_own_fold() {
     assert!(h.get_by_label("Lanes").rect().min.y < card(&h, "TOPICS").frame.min.y);
     fold(&mut h, "Lanes");
     assert!(lane(&h), "the lanes do not come back");
-    fold(&mut h, "Features"); // a lane's own fold still works inside the group
+    fold(&mut h, "Features");
     assert!(
         !h.state().folded.contains("FEATURES"),
         "the lane's own fold does not open"

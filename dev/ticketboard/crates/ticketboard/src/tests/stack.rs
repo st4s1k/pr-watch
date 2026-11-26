@@ -22,7 +22,7 @@ fn every_open_branch_from_its_repos_default_branch_up_two_stacks_in_one_repo_the
     assert_eq!(
         shown,
         [
-            ("acme-platform", "main", vec![(Some(353), "ABC-101", true)]), // on main alone: a chain of one
+            ("acme-platform", "main", vec![(Some(353), "ABC-101", true)]),
             (
                 "acme-invoices",
                 "main",

@@ -1,6 +1,3 @@
-// The slow calls (slow.rs) never hold the read or a button: stand-in calls in a temp folder sleep or print, and the window's
-// read goes on and a press (run.rs) runs at once. The usage call's figures and the series are kept in state/ for the read, each run wakes the read, and a
-// change of gate.json runs the usage call again. No real git, no real command and no window.
 mod common;
 use common::World;
 use prw_dev::live::{self, Reading};
@@ -15,20 +12,17 @@ use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
-/// A read that counts its runs
 fn counting() -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
     let runs = AtomicI64::new(0);
     move |_, _| Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
 }
 
-/// Waits until the test writes `release`, or its folder is gone (a test that failed before the release leaves no loop behind)
 const WAIT: &str = "while [ ! -e release ] && [ -e state ]; do sleep 0.1; done";
 
 fn sh(script: &str) -> Vec<String> {
     ["sh", "-c", script].map(String::from).to_vec()
 }
 
-/// Waits until `ok` says so, at most `secs` seconds
 fn until(secs: u64, ok: impl Fn() -> bool) -> bool {
     let end = Instant::now() + Duration::from_secs(secs);
     while !ok() && Instant::now() < end {
@@ -45,10 +39,9 @@ fn lines(w: &World, name: &str) -> usize {
 fn ten_second_stand_ins_hold_nothing() {
     let w = World::new("slow-wait");
     let calls = Calls {
-        // the calls sleep until the test lets them go, not a guessed 10 s: a busy Mac may take longer than that to get here
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
-        series: sh("touch serieds"), // runs after the usage call
+        series: sh("touch serieds"),
         list_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
@@ -57,7 +50,7 @@ fn ten_second_stand_ins_hold_nothing() {
         w.path().join("ps.txt"),
         "    1     0 20-00:00:00 /sbin/launchd\n",
     )
-    .unwrap(); // this Mac's processes are not what is timed
+    .unwrap();
     fs::write(w.path().join("panes.txt"), "").unwrap();
     std::env::set_var("PRW_PS", w.path().join("ps.txt"));
     std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
@@ -78,7 +71,6 @@ fn ten_second_stand_ins_hold_nothing() {
         .recv_timeout(Duration::from_secs(30))
         .expect("a second reading while the calls sleep")
         .unwrap();
-    // a press runs at once, while both calls still sleep: they have not ended when its answer is in
     let said = Shell {
         tools: w.path().to_path_buf(),
     }
@@ -89,7 +81,6 @@ fn ten_second_stand_ins_hold_nothing() {
         !w.path().join("fetched").exists() && !w.path().join("used").exists(),
         "the press waited for a call"
     );
-    // no sleep is left behind for the check's left-behind test
     fs::write(w.path().join("release"), "").unwrap();
     let markers = ["fetched", "used", "serieds"];
     assert!(until(60, || markers
@@ -101,7 +92,7 @@ fn ten_second_stand_ins_hold_nothing() {
 fn usage_figures_are_kept_whole_and_wake_the_read() {
     let w = World::new("slow-keep");
     let calls = Calls {
-        fetch: sh("sleep 8; touch fetched"), // slow, so only the usage call can wake the read in 6 s
+        fetch: sh("sleep 8; touch fetched"),
         usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
         list_dir: w.path().to_path_buf(),
@@ -145,7 +136,7 @@ fn a_gate_change_runs_usage_again() {
     let (wake, _woken) = std::sync::mpsc::channel();
     let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
     assert!(until(3, || lines(&w, "ran") == 1), "the first run");
-    std::thread::sleep(Duration::from_millis(300)); // the watcher is up
+    std::thread::sleep(Duration::from_millis(300));
     w.touch("gate.json");
     assert!(
         until(2, || lines(&w, "ran") == 2),
@@ -157,13 +148,12 @@ fn a_gate_change_runs_usage_again() {
 fn a_stale_list_is_read_and_kept() {
     use prw_dev::reader::agy;
     let w = World::new("slow-list");
-    // the other calls wait until the test lets them go, so the only wake is the list's
     let calls = Calls {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Ok(AgyCatalog::fallback("")), // what a read of agy gave
+        catalog: |_| Ok(AgyCatalog::fallback("")),
         newer: |_| false,
     };
     let state = w.path().join("state");
@@ -185,7 +175,7 @@ fn a_stale_list_is_read_and_kept() {
         woken.recv_timeout(Duration::from_secs(5)).is_ok(),
         "the read was not woken"
     );
-    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: both end before the folder goes
+    fs::write(w.path().join("release"), "").unwrap();
     assert!(
         woken.recv_timeout(Duration::from_secs(10)).is_ok(),
         "the other calls did not end"

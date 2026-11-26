@@ -1,6 +1,3 @@
-// The groom's list verbs in Rust (src/cmds/groom.rs): turn, begin, drop, move, words and summary, in made-up clones with a bare origin in
-// temp folders, nothing of this Mac's read or written. They were runner/ts/tests/groomtool.test.mjs, whose queue was a stand-in: here the
-// real queue folder moves. Dropped with their node: an untagged item in a turn (a pair always has a size).
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::groom;
@@ -8,14 +5,12 @@ use queueworld::*;
 use serde_json::{json, Value};
 use std::fs;
 
-/// `groom <args>` on `w`'s queue: (exit code, stdout, stderr)
 fn run(w: &World, args: &[&str]) -> (i32, String, String) {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     let told = groom::run_on(&w.q, &args);
     (told.code, told.out, told.err)
 }
 
-/// This Mac's time `hours` ago, as an item's queued field
 fn ago(hours: i64) -> String {
     jiff::Zoned::now()
         .saturating_sub(jiff::SignedDuration::from_hours(hours))
@@ -23,7 +18,6 @@ fn ago(hours: i64) -> String {
         .to_string()
 }
 
-/// A queued item of `lane` that the 3-day rule leaves alone
 fn fresh(w: &World, lane: &str, id: &str, title: &str, size: &str) {
     put(
         &w.q,
@@ -52,7 +46,6 @@ fn turn(w: &World, lane: &str, word: &str, title: &str) -> (i32, String, String)
     )
 }
 
-/// The tools' queue with one item in each state, all on origin
 fn states(w: &World) {
     put(&w.q, "queued", "tools", "now", "Now one.", json!({}), false);
     put(
@@ -118,9 +111,9 @@ fn turn_moves_past_a_started_item() {
         assert_eq!(turn(&w, "app", "queue", title).0, 0, "{title}");
         assert_eq!(state(&w, "queue-turns.json")["queue"], json!(3), "{title}");
     }
-    turn(&w, "app", "queue", "M one."); // the first of the turns: M, then one on
+    turn(&w, "app", "queue", "M one.");
     assert_eq!(state(&w, "queue-turns.json")["queue"], json!(4));
-    turn(&w, "app", "queue", "S one"); // M one, then S one: two on, round the six
+    turn(&w, "app", "queue", "S one");
     assert_eq!(state(&w, "queue-turns.json")["queue"], json!(0));
 }
 
@@ -129,7 +122,7 @@ fn turn_keeps_a_key_per_folder() {
     let w = ready("groom-turn-keys");
     fresh(&w, "tools", "a", "S one.", "S");
     fresh(&w, "tools", "b", "M one.", "M");
-    let first = turn(&w, "tools", "queue", "M one"); // the folder says whose turn, not the word
+    let first = turn(&w, "tools", "queue", "M one");
     assert_eq!(
         (first.0, first.2.as_str()),
         (
@@ -137,9 +130,9 @@ fn turn_keeps_a_key_per_folder() {
             "queue turns: no state/queue-turns.json, starting at the first S\n"
         )
     );
-    assert_eq!(state(&w, "queue-turns.json")["tools"], json!(2)); // S one's slot, then M one's own
+    assert_eq!(state(&w, "queue-turns.json")["tools"], json!(2));
     fresh(&w, "tests", "c", "S one.", "S");
-    assert_eq!(turn(&w, "tests", "bugs", "S one").2, ""); // said once
+    assert_eq!(turn(&w, "tests", "bugs", "S one").2, "");
     let turns = state(&w, "queue-turns.json");
     assert_eq!(
         (&turns["testfix"], &turns["tools"], turns.get("tests")),
@@ -148,7 +141,7 @@ fn turn_keeps_a_key_per_folder() {
     fs::write(w.q.tools.join("state/queue-turns.json"), r#"{"queue": 3}"#).unwrap();
     fs::write(w.q.tools.join("state/.lane-ids"), "x\n").unwrap();
     fresh(&w, "app", "d", "S one.", "S");
-    turn(&w, "app", "queue", "S one"); // read under the old name, written under the id
+    turn(&w, "app", "queue", "S one");
     let turns = state(&w, "queue-turns.json");
     assert_eq!((&turns["app"], turns.get("queue")), (&json!(4), None));
 }
@@ -192,7 +185,7 @@ fn drop_notes_where_a_queued_item_went() {
             String::new()
         )
     );
-    assert_eq!(last(&w), "dropped: Shipped one."); // on origin
+    assert_eq!(last(&w), "dropped: Shipped one.");
     assert_eq!(
         state(&w, "groom.json")["dropped"],
         json!([{"list": "tools", "title": "Shipped one", "why": "in abc1234", "to": "left"}])
@@ -219,12 +212,12 @@ fn drop_notes_where_a_queued_item_went() {
         ]
     );
     assert!(files(&w.q, "tools").is_empty());
-    let gone = run(&w, &["drop", "tools", "Shipped", "in abc1234"]); // nothing to drop
+    let gone = run(&w, &["drop", "tools", "Shipped", "in abc1234"]);
     assert_eq!(
         (gone.0, gone.2.as_str()),
         (1, "groom drop: no item of tools starts with 'Shipped'\n")
     );
-    run(&w, &["begin", "queues"]); // the tools' notes stay
+    run(&w, &["begin", "queues"]);
     assert_eq!(noted(&w, "dropped").len(), 3);
     run(&w, &["begin", "tools"]);
     assert_eq!(state(&w, "groom.json")["dropped"], json!([]));
@@ -269,7 +262,7 @@ fn drop_deletes_a_later_or_parked_item() {
         log(&w.q).contains("later → gone (in abc1234; restore from "),
         "{}",
         log(&w.q)
-    ); // the proof, not "removed"
+    );
     put(
         &w.q,
         "queued",
@@ -295,7 +288,7 @@ fn drop_deletes_a_later_or_parked_item() {
         assert_eq!(
             run(&w, &["drop", list, &title[..7], "in abc1234"]).1,
             format!("dropped from {list}: {title}\n")
-        ); // the list's own folder
+        );
         assert!(files(&w.q, lane).is_empty(), "{list}");
         assert_eq!(
             state(&w, "groom.json")["dropped"]
@@ -350,7 +343,7 @@ fn move_goes_to_queued_or_later() {
         state(&w, "groom.json")["changed"][1]["why"],
         json!("the hold ended")
     );
-    assert_eq!(run(&w, &["move", "tools", "Nothing", "queued", "x"]).0, 1); // no such item: said, nothing noted
+    assert_eq!(run(&w, &["move", "tools", "Nothing", "queued", "x"]).0, 1);
     let there = run(&w, &["move", "tools", "Later", "queued", "x"]);
     assert_eq!(
         (there.0, there.2.as_str()),
@@ -535,7 +528,7 @@ fn settle_does_each_pick() {
     let par_topic = fs::read_to_string(w.q.tools.join("topics/delete-par.md")).unwrap();
     assert!(par_topic.contains("; keep). Opened: "), "{par_topic}");
 
-    assert_eq!(run(&w, &["settle", "lat", "later"]).0, 1); // needs a why
+    assert_eq!(run(&w, &["settle", "lat", "later"]).0, 1);
     assert_eq!(run(&w, &["settle", "lat", "later", "save for Q1"]).0, 0);
     assert_eq!(
         json_of(&w.q, "later/tools/lat.json")["valuable"],
@@ -543,7 +536,7 @@ fn settle_does_each_pick() {
     );
     let lat_topic = fs::read_to_string(w.q.tools.join("topics/delete-lat.md")).unwrap();
     assert!(lat_topic.contains("; later). Opened: "), "{lat_topic}");
-    assert_eq!(run(&w, &["settle", "lat", "delete"]).0, 1); // settled already
+    assert_eq!(run(&w, &["settle", "lat", "delete"]).0, 1);
 }
 
 #[test]
@@ -623,7 +616,7 @@ fn words_rewrites_the_text_and_keeps_the_title() {
 #[test]
 fn summary_counts_each_kind() {
     let w = ready("groom-summary");
-    assert_eq!(run(&w, &["summary", "tools"]).1, "0 to later · 0 deleted\n"); // no record yet
+    assert_eq!(run(&w, &["summary", "tools"]).1, "0 to later · 0 deleted\n");
     let record = json!({"at": "2026-11-10T10:00:00",
         "dropped": [{"list": "bugs", "title": "P", "why": "folded into M", "to": "deleted"}, {"list": "bugs", "title": "D", "why": "dup", "to": "deleted"},
             {"list": "bugs", "title": "B", "why": "dup"}, {"list": "tools", "title": "L", "why": "valuable", "to": "later"},
@@ -638,7 +631,6 @@ fn summary_counts_each_kind() {
 2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup) · \
 1 reworded: Parked one (tools: words rewritten) · 1 to a delete topic: Cut one (tools: gone)\n");
     assert_eq!(run(&w, &["summary", "queues"]).1, "0 to later · 2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup)\n");
-    // a scope sees only its lists
 }
 
 #[test]
@@ -666,7 +658,7 @@ fn a_whole_title_in_later_beats_a_title_start_in_the_queue() {
         run(&w, &["drop", "tools", "Groom digest", "shipped in abc1234"]).0,
         0
     );
-    assert!(files(&w.q, "later/tools").is_empty()); // the exact one, not the queued start match
+    assert!(files(&w.q, "later/tools").is_empty());
     assert_eq!(files(&w.q, "tools"), vec!["long.json"]);
 }
 

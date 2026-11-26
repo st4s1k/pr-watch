@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 use std::time::Instant;
 
 pub const CARGO_MISSING: &str = "cargo missing";
+pub const GUARD_TESTS: &str = "test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const JOBS: &str = "4";
@@ -38,7 +39,7 @@ const GUARD: [(&str, &[&str]); 2] = [
             "-p",
             "prw",
             "-E",
-            "test(each_crate_holds_its_baseline)",
+            GUARD_TESTS,
         ],
     ),
     (

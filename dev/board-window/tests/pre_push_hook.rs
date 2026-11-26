@@ -1,5 +1,3 @@
-// The pre-push hook (githooks.rs), run for real with a made-up ship lock: a push to main waits for a live holder and says
-// so once; the holder's own push, a push to another branch and a dead holder's lock pass.
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -12,7 +10,6 @@ fn home() -> PathBuf {
     dir
 }
 
-/// A lock held by `pid` doing `note`
 fn lock_for(pid: u32, note: &str, n: u32) -> PathBuf {
     let lock = home().join(format!("lock-{n}"));
     let _ = std::fs::remove_dir_all(&lock);
@@ -40,7 +37,6 @@ fn hook(lock: &PathBuf, reference: &str) -> Child {
     child
 }
 
-/// The hook's exit code, or None when it still ran after `secs` (it is then stopped)
 fn code_within(mut child: Child, secs: f64) -> (Option<i32>, String) {
     let end = Instant::now() + Duration::from_secs_f64(secs);
     while Instant::now() < end {
@@ -81,7 +77,7 @@ fn a_push_to_main_waits_for_a_live_holder_and_says_what_for_once() {
 #[test]
 fn the_holders_own_push_passes_at_once_so_does_a_push_to_another_branch() {
     let mut other = sleeper();
-    let mine = lock_for(std::process::id(), "the runner: release v1", 2); // this test is its ancestor
+    let mine = lock_for(std::process::id(), "the runner: release v1", 2);
     assert_eq!(code_within(hook(&mine, "refs/heads/main"), 5.0).0, Some(0));
     let queue = lock_for(other.id(), "the runner: release v2", 3);
     assert_eq!(

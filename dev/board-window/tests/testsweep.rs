@@ -1,4 +1,3 @@
-// `prw-dev run test-sweep <folder>` (src/cmds/testsweep.rs): a folder whose tests never built the sweep is left alone.
 use prw_dev::cmds::testsweep::TestSweep;
 use prw_dev::Error;
 use std::fs;

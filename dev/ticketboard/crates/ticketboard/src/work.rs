@@ -1,6 +1,3 @@
-//! A story's WORK.md as the ticket-workflow skill writes it (`dev/ticketboard/SPEC.md`, "What the board reads in WORK.md", is the
-//! contract): the heading, the subtask table, the blocker, the build order, Done, In progress, Todo per subtask,
-//! Acceptance. Pure.
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::words::Words;
@@ -38,14 +35,12 @@ pub struct AcRow {
     pub other: String,
 }
 
-/// The subtasks a blocker holds: `why` is the short reason (the row), `said` the blocker's own words.
 pub struct Blocker {
     pub keys: Vec<String>,
     pub why: BTreeMap<String, String>,
     pub said: BTreeMap<String, String>,
 }
 
-/// A `## ` or `### ` block: its heading and the lines under it.
 pub struct Section {
     pub name: String,
     pub lines: Vec<String>,
@@ -81,7 +76,6 @@ fn lines(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The blocks that start with `mark` ("## "), in order; with `keep_head`, the lines before the first one are under "".
 fn blocks(ls: &[String], mark: &str, keep_head: bool) -> Vec<Section> {
     let mut out = Vec::new();
     if keep_head {
@@ -103,7 +97,6 @@ fn blocks(ls: &[String], mark: &str, keep_head: bool) -> Vec<Section> {
     out
 }
 
-/// The number the text starts with, and its length in characters; none when it starts with no digit.
 fn number(s: &[char]) -> Option<(u32, usize)> {
     let end = s
         .iter()
@@ -119,7 +112,6 @@ fn skip_space(s: &[char], from: usize) -> usize {
         .unwrap_or(s.len())
 }
 
-/// Every `\bAC (\d+)\b` of `text`, in order.
 fn ac_plain(text: &str) -> Vec<u32> {
     let chars: Vec<char> = text.chars().collect();
     let mut found = Vec::new();
@@ -137,7 +129,6 @@ fn ac_plain(text: &str) -> Vec<u32> {
     found
 }
 
-/// The numbers and signs of an "AC" mention at `at` ("AC 1–6", "ACs 2, 3", "AC 1 and 4"), and where it ends.
 fn ac_group(chars: &[char], at: usize) -> Option<(String, usize)> {
     if !(chars[at..].starts_with(&['A', 'C']) && (at == 0 || !is_word(chars[at - 1]))) {
         return None;
@@ -165,7 +156,6 @@ fn ac_group(chars: &[char], at: usize) -> Option<(String, usize)> {
     Some((chars[from..end].iter().collect(), end))
 }
 
-/// A part of a mention: "1–4" is those four ACs, "7" is one.
 fn ac_part(part: &str, out: &mut BTreeSet<u32>) {
     let chars: Vec<char> = part.trim().chars().collect();
     let Some((low, len)) = number(&chars).filter(|(_, len)| *len > 0) else {
@@ -186,7 +176,6 @@ fn ac_part(part: &str, out: &mut BTreeSet<u32>) {
     }
 }
 
-/// A mention's text cut at its "+", ",", "&" and "and".
 fn ac_parts(group: &str) -> Vec<String> {
     let chars: Vec<char> = group.chars().collect();
     let mut parts = vec![String::new()];
@@ -208,7 +197,6 @@ fn ac_parts(group: &str) -> Vec<String> {
     parts
 }
 
-/// What a heading says after "(blocked": "on ABC-1" in "(blocked on ABC-1)".
 fn blocked_on(name: &str) -> Option<String> {
     let lower = name.to_ascii_lowercase();
     lower.match_indices("(blocked").find_map(|(at, word)| {
@@ -223,7 +211,6 @@ fn blocked_on(name: &str) -> Option<String> {
     })
 }
 
-/// The branch a Todo heading says it starts from: "from `main`".
 fn base_of(name: &str) -> String {
     name.match_indices("from")
         .find_map(|(at, word)| {
@@ -238,7 +225,6 @@ fn base_of(name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Whether the heading says "none" as a word.
 fn has_none(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.match_indices("none").any(|(at, word)| {
@@ -247,7 +233,6 @@ fn has_none(name: &str) -> bool {
     })
 }
 
-/// The heading without its "Blocker" or "Blockers" and the signs after it.
 fn strip_blockers(name: &str) -> &str {
     let lower = name.to_ascii_lowercase();
     let Some(rest) = lower.strip_prefix("blocker") else {
@@ -257,7 +242,6 @@ fn strip_blockers(name: &str) -> &str {
     name[cut..].trim_start_matches(|c: char| !is_word(c))
 }
 
-/// What a "NFR" cell says after the word, "NFR" when nothing; none when the cell does not start with NFR.
 fn nfr_of(cell: &str) -> Option<String> {
     let head = cell.get(..3).filter(|h| h.eq_ignore_ascii_case("nfr"))?;
     let rest = &cell[head.len()..];
@@ -271,19 +255,16 @@ fn nfr_of(cell: &str) -> Option<String> {
     })
 }
 
-/// How many UTF-16 units come before the character at `at` (the TypeScript counted its indexes so).
 fn utf16_before(text: &str, at: usize) -> usize {
     text.chars().take(at).map(char::len_utf16).sum()
 }
 
-/// The key a text starts with, after any stars: "**ABC-1** first".
 fn starred_key(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     let at = chars.iter().position(|c| *c != '*').unwrap_or(chars.len());
     Words::key_len(&chars, at).map(|len| chars[at..at + len].iter().collect())
 }
 
-/// The key of a build-order line: "2. **ABC-2** next".
 fn numbered_key(line: &str) -> Option<String> {
     let chars: Vec<char> = line.chars().collect();
     let (_, len) = number(&chars).filter(|(_, len)| *len > 0)?;
@@ -294,7 +275,6 @@ fn numbered_key(line: &str) -> Option<String> {
     starred_key(&chars[from..].iter().collect::<String>())
 }
 
-/// The `Class#method` names a "Proven by" cell holds in backticks.
 fn tests_of(cell: &str) -> Vec<AcTest> {
     let chars: Vec<char> = cell.chars().collect();
     let name_end = |from: usize, extra: &str| {
@@ -325,7 +305,6 @@ fn tests_of(cell: &str) -> Vec<AcTest> {
     found
 }
 
-/// What the heading line "# KEY — CODE: title" says: the key, the code and the title.
 fn heading(line: &str) -> Option<[String; 3]> {
     let chars: Vec<char> = line.strip_prefix('#')?.chars().collect();
     let key_at = skip_space(&chars, 0);
@@ -351,23 +330,19 @@ fn heading(line: &str) -> Option<[String; 3]> {
 }
 
 impl Work {
-    /// The `## ` sections in order; the lines before the first one are under "".
     pub fn sections(text: &str) -> Vec<Section> {
         blocks(&lines(text), "## ", true)
     }
 
-    /// The first section whose heading starts with `prefix`, in any case.
     pub fn section<'a>(secs: &'a [Section], prefix: &str) -> Option<&'a Section> {
         secs.iter()
             .find(|s| s.name.to_lowercase().starts_with(prefix))
     }
 
-    /// The lines of the section `prefix`, none when it is not there.
     fn body<'a>(secs: &'a [Section], prefix: &str) -> &'a [String] {
         Self::section(secs, prefix).map_or(&[], |s| s.lines.as_slice())
     }
 
-    /// Top-level list items with their continuation lines.
     pub fn bullets(ls: &[String]) -> Vec<Bullet> {
         let mut items: Vec<Bullet> = Vec::new();
         for line in ls {
@@ -414,12 +389,10 @@ impl Work {
         items
     }
 
-    /// `### ` blocks inside a section.
     pub fn subsections(ls: &[String]) -> Vec<Section> {
         blocks(ls, "### ", false)
     }
 
-    /// The first markdown table whose header's first column starts with `first`: a map of column to cell per row.
     pub fn table(ls: &[String], first: &str) -> Vec<BTreeMap<String, String>> {
         let mut rows = Vec::new();
         let mut header: Option<Vec<String>> = None;
@@ -453,7 +426,6 @@ impl Work {
         rows
     }
 
-    /// Every AC a line names: "AC 1–6", "AC 1+6", "ACs 2, 3", "AC 1–4, 7".
     pub fn ac_mentions(text: &str) -> Vec<u32> {
         let chars: Vec<char> = text.chars().collect();
         let mut out = BTreeSet::new();
@@ -472,7 +444,6 @@ impl Work {
         out.into_iter().collect()
     }
 
-    /// The ACs an AC item covers: the one before its colon ("AC 2: ..."), else every AC it names.
     pub fn ac_numbers(text: &str) -> Vec<u32> {
         let chars: Vec<char> = text.chars().collect();
         if chars.starts_with(&['A', 'C', ' ']) {
@@ -495,7 +466,6 @@ impl Work {
             .collect()
     }
 
-    /// "AC 1–4, 7".
     pub fn ranges(ns: &[u32]) -> String {
         let sorted: Vec<u32> = ns
             .iter()
@@ -610,7 +580,6 @@ impl Work {
         rows
     }
 
-    /// The work file read: its heading, tables, sections and ACs.
     pub fn parse(text: &str) -> Work {
         let secs = Self::sections(text);
         let head = &secs[0].lines;

@@ -1,5 +1,3 @@
-// Session is on only while a runner session of its lane runs; else greyed with its reason on hover. Clean up is greyed
-// while nothing is idle. A greyed press adds no note and runs nothing.
 mod common;
 use common::saved;
 
@@ -42,7 +40,6 @@ fn rust_session(minutes: u64) -> RunnerSession {
     }
 }
 
-/// The Refactor lane's item in its Check: cargo runs, 46 minutes, no Claude session
 fn rust_in_check() -> Flight {
     Flight {
         item: RUST_ITEM.into(),
@@ -84,7 +81,6 @@ fn rust_in_check() -> Flight {
     }
 }
 
-/// The same item in its Build: its session runs, 12 minutes
 fn rust_in_build() -> Flight {
     let mut all = vec![stages::building(12, 12 * 60 + 20, 38.0, "10:30")];
     all.extend(stages::to_come(1.0, 8.0));
@@ -127,7 +123,6 @@ fn rust_ship() -> Ship {
     }
 }
 
-/// The saved read with the Refactor runner in its Check: shipping, no session
 fn read_rust_in_check() -> Value {
     let mut r = saved();
     common::runner(&mut r, "refactor", |x| {
@@ -144,7 +139,6 @@ fn read_rust_in_check() -> Value {
     r
 }
 
-/// The saved read with the Refactor runner in its Build: its session runs
 fn read_rust_in_build() -> Value {
     let mut r = saved();
     common::runner(&mut r, "refactor", |x| {
@@ -171,7 +165,6 @@ fn read_rust_in_build() -> Value {
     r
 }
 
-/// The pointer on `at`, until its tooltip is open
 fn point_at(h: &mut Harness<'static, Board>, at: eframe::egui::Pos2) {
     h.hover_at(at);
     settle(h);
@@ -182,7 +175,6 @@ fn says(h: &Harness<'static, Board>, words: &str) -> bool {
     h.query_all_by_label(words).next().is_some()
 }
 
-/// Whether the card has a button named `name`
 fn has_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
     h.query_all(By::new().label(name).role(Role::Button))
         .any(|n| frame.contains(n.rect().center()))
@@ -204,7 +196,6 @@ fn in_check_the_build_stage_is_a_plain_label() {
     assert!(has_in(&h, frame, "Pause runner"));
 }
 
-/// The Check read, whose finished Build names its session
 fn read_rust_in_check_with_build_session() -> Value {
     let mut r = read_rust_in_check();
     common::flight(&mut r, "refactor", |f| {
@@ -358,7 +349,6 @@ fn a_failed_ps_says_its_error() {
         .is_some());
 }
 
-/// The Refactor runner's build session runs on Antigravity
 fn read_rust_in_build_on_antigravity() -> Value {
     let mut r = read_rust_in_build();
     let mut agy = rust_session(12);

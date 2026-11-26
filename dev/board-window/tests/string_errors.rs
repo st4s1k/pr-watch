@@ -1,13 +1,9 @@
-//! The devboard's functions that return `Result<_, String>` hold a ratchet per part of `src` (DECISIONS "Errors are
-//! typed inside a crate and carried with context at the edge"): `string_errors.json` holds the counts, which only go
-//! down. A part is the first folder under `src`; a file right in `src` is part `src`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
 const BASELINE: &str = include_str!("string_errors.json");
 
-/// The `.rs` files under `dir`, tests left out.
 fn sources(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).expect("src is readable").flatten() {
@@ -22,7 +18,6 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The places (`file name`) of one file whose return type is `Result<_, String>`.
 struct StringErrors {
     file: String,
     found: Vec<String>,

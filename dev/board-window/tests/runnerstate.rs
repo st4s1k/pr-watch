@@ -1,6 +1,3 @@
-// Each runner's state, read by the window from made-up files: a queue.log, a ps sample, the tmux panes given, a few hold
-// files, and a temp git repo with commits and tags. No tmux, no real state. One enum for all five runners; a ps that cannot
-// run is every runner's red reason, never five "Not running".
 mod common;
 use common::{at, tagged_repo, Tools};
 use jiff::Timestamp;
@@ -15,7 +12,6 @@ use prw_dev::reader::Kept;
 use prw_dev::Error;
 use serde_json::json;
 
-/// The feature runner's loop (pane 200) and the bug runner's (pane 300)
 const BOTH: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
@@ -33,7 +29,6 @@ fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
     }
 }
 
-/// What a read of the runners is given, besides the folder and the log
 struct Case {
     table: Result<Vec<Proc>, Error>,
     panes: Vec<(String, String)>,
@@ -65,7 +60,6 @@ impl Case {
         }
     }
 
-    /// The five runners after the log `lines` is written to the folder's state
     fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
         let log: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
@@ -206,7 +200,7 @@ fn only_a_runner_asleep_in_the_gates_wait_is_paused() {
 fn a_runner_asleep_in_the_wait_is_paused_with_no_file() {
     let t = Tools::new("own-wait-nofile");
     let mut case = Case::new(BOTH);
-    case.held.gate_wait = vec!["bugs".into()]; // its own ask's cost tipped it: the file is gone
+    case.held.gate_wait = vec!["bugs".into()];
     let all = case.read(&t, &["2026-10-31 01:00 [bugs] paused by the usage gate"]);
     assert_eq!(of(&all, "bugs").state, State::Paused);
 }
@@ -327,7 +321,7 @@ fn a_planned_restart_reads_restarting() {
     t.file("state/.restart-pr-watch-bugs", "");
     let mut case =
         Case::new("  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
-    case.now = Timestamp::now(); // the mark is a file just written: younger than 3 h
+    case.now = Timestamp::now();
     let all = case.read(&t, &["2026-10-30 09:00 [bugs] start: x"]);
     let bugs = of(&all, "bugs");
     assert_eq!(
@@ -454,7 +448,6 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
         lines[0],
         "Runners: Features: ps: exit 1: operation not permitted"
     );
-    // and no queue.log: every runner says so
     let gone = Case::new(BOTH);
     let bare = Tools::new("nolog");
     let with = Inputs {
@@ -538,7 +531,6 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
         State::Building,
         "a build beats idle"
     );
-    // gone, with a word of its own or none
     let gone = Case::new("");
     let all = gone.read(
         &t,
@@ -560,12 +552,12 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
 fn a_loop_in_another_runners_pane_is_not_the_tools_runners() {
     let t = Tools::new("tools-pane");
     let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
-    let bugs = Case::new("  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n"); // the bug runner's loop alone
+    let bugs = Case::new("  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
     assert!(
         !of(&bugs.read(&t, &log), "tools").running,
         "a loop under the bugs pane is the bug runner's"
     );
-    let tools = Case::new("  400     1    10:00 /x/board-window/target/release/prw-dev run loop\n"); // the tools runner's loop alone
+    let tools = Case::new("  400     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
     let all = tools.read(&t, &log);
     assert!(of(&all, "tools").running);
     assert!(
@@ -607,7 +599,7 @@ fn a_loop_the_program_started_runs() {
             format!("  {pid}     1    10:00 /x/board-window/target/release/prw-dev run loop\n")
         })
         .collect();
-    let mut case = Case::new(&table); // no bash above a loop: tmux starts the program itself
+    let mut case = Case::new(&table);
     for (tmux, pid) in [
         ("pr-watch-testfix", "500"),
         ("pr-watch-refactor", "600"),

@@ -1,4 +1,3 @@
-// A Dock start gets PATH=/usr/bin:/bin:/usr/sbin:/sbin; DockPath::fixed() appends the missing folders of BIN_DIRS.
 use prw_dev::dockpath::DockPath;
 
 #[test]

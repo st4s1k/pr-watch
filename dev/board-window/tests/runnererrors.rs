@@ -1,6 +1,3 @@
-// A runner's red errors (the stop of either runner, an item not queued, a Stuck row) as error records for the errors
-// loop (src/errors/runner.rs): what each source gives, and what is no error. One id is node's own, so a record taken by node's
-// loop is the same record here. They were runner/ts/tests/runnererrors.test.mjs. The records' taking: tests/errorwatch.rs.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -100,10 +97,9 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
             .len(),
         found.len()
     );
-    assert_eq!(RunnerErrors::of(&d, &now()), found); // the same read gives the same ids
+    assert_eq!(RunnerErrors::of(&d, &now()), found);
 }
 
-// The ids node gave for these three, taken from a run of runnererrors.ts before it went: a letter past ASCII counts as node counted it
 #[test]
 fn an_id_is_the_one_node_gave_the_same_error() {
     let d = json!({
@@ -152,7 +148,6 @@ fn a_runner_stopped_by_you_or_finished_gives_none() {
     )
     .is_empty());
     assert!(RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()).is_empty());
-    // a runner that could not be read
 }
 
 #[test]

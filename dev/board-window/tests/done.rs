@@ -1,6 +1,3 @@
-// Every lane's Done, read by the window from a real git repo made for each test (a main with a release tag, an orphan
-// `queue` branch of done and part commits), never a faked git: each item and part finished since the lane's last Mark
-// all seen, an app item once a release carried it live, a failed read in red and counted in the header.
 mod common;
 use common::saved;
 use common::{ago, drawn_from, git, WIDE};
@@ -14,7 +11,6 @@ use std::path::PathBuf;
 
 const DAY: i64 = 24 * 60;
 
-/// A repo with main (A, "Release v1.0.0" tagged, then B) and an orphan `queue`; its tools folder is `dev/`
 struct Repo {
     dir: PathBuf,
     a: String,
@@ -52,7 +48,6 @@ impl Repo {
         self.dir.join("dev")
     }
 
-    /// A commit on `queue` of the files `(path, text)`, `minutes` ago
     fn queue(&self, subject: &str, files: &[(&str, &str)], minutes: i64) {
         for (path, text) in files {
             let at = self.dir.join(path);
@@ -72,7 +67,6 @@ impl Repo {
         );
     }
 
-    /// `done: <title> (<main's commit>)` on done/<lane>/<id>.json
     fn done(&self, lane: &str, id: &str, title: &str, sha: &str, minutes: i64) {
         let path = format!("done/{lane}/{id}.json");
         self.queue(
@@ -94,7 +88,6 @@ impl Repo {
         all.into_iter().find(|(key, _)| *key == lane).unwrap().1
     }
 
-    /// A commit's time as a row shows it ("10-24 15:30", this Mac's)
     fn shown(&self, rev: &str) -> String {
         let said = git(&self.dir, &ago(0), &["log", "-1", "--format=%cI", rev]);
         said.parse::<jiff::Timestamp>()
@@ -104,7 +97,6 @@ impl Repo {
             .to_string()
     }
 
-    /// The lane's Mark all seen, as the board's press writes it
     fn press(&self, file: &str, time: &str) {
         fs::write(
             self.tools().join("state").join(file),
@@ -169,7 +161,6 @@ fn an_app_lane_keeps_an_item_older_than_five_days() {
 
 #[test]
 fn a_push_that_changed_the_sha_is_found_by_its_title() {
-    // the runner names the commit it built; main got the same commit rebased, with a sha of its own
     let r = Repo::new("rebased");
     r.queue(
         "done: A item (1234567)",
@@ -201,8 +192,6 @@ fn a_part_that_names_no_commit_is_found_by_its_title() {
 
 #[test]
 fn one_push_is_one_row_though_the_queue_branch_names_it_three_times() {
-    // as 2cef4c4 was: the queued item's text was rewritten twice by hand ("part:", no commit named) before its build, main's
-    // commit has the item's title for subject so the title finds it for each, and the done mark came after the release
     let r = Repo::new("thrice");
     r.queue("part: A item", &[("app/a.json", "{}")], 10 * DAY + 300);
     r.queue(
@@ -299,7 +288,6 @@ fn a_failed_git_read_shows_red_and_counts() {
     assert!(all.iter().all(|(_, d)| d.is_err()));
     let mut made = json!({});
     Moment::now(&tools).overlay(&mut Kept::default(), &mut made);
-    // the lines about Done: the machine's own runner sessions and a missing queue.log are others' (they are not this test's)
     let unread: Vec<&Value> = made["unread"]
         .as_array()
         .unwrap()
@@ -311,7 +299,7 @@ fn a_failed_git_read_shows_red_and_counts() {
     r["done"] = made["done"].clone();
     r["unread"] = json!(unread);
     let mut h = drawn_from(Board::new(r), WIDE);
-    common::fold(&mut h, "Tools"); // folded at first
+    common::fold(&mut h, "Tools");
     for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
         common::card(&h, &format!("{lane} DONE"));
     }
@@ -319,7 +307,7 @@ fn a_failed_git_read_shows_red_and_counts() {
         .query_all_by_label_contains("git log of the queue branch failed")
         .count();
     assert_eq!(n, 5, "each lane says why");
-    assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
+    assert_eq!(common::read_row(&mut h), "5 read problems");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -408,7 +396,6 @@ fn a_read_with_unchanged_refs_spawns_no_git() {
         "no ref moved: no git spawned"
     );
     assert_eq!(format!("{first:?}"), format!("{again:?}"));
-    // a new queue commit moves the queue refs: one queue log runs for all five lanes, main's does not
     r.done("tools", "z", "Z", &r.b, 10);
     let last = read(&mut kept, &r.tools()).lanes;
     assert_eq!(

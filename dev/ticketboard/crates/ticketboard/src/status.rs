@@ -1,11 +1,9 @@
-//! What one PR needs, worst first: its word, tone, next line and rank. Pure.
 use crate::ci::{Ci, CiState};
 use crate::facts::Review;
 use crate::model::Tone;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrStatus {
-    /// The required checks that failed.
     CiFailed(Vec<String>),
     ChangesAsked,
     Comments(u32),
@@ -59,7 +57,6 @@ impl PrStatus {
         }
     }
 
-    /// What to do next on PR `number`; nothing once merged.
     pub fn todo(&self, number: u64) -> String {
         match self {
             PrStatus::CiFailed(names) if names.is_empty() => format!("Fix CI on PR #{number}"),
@@ -73,7 +70,6 @@ impl PrStatus {
         }
     }
 
-    /// 0 is the worst. An explicit match: a derived order would also compare the names and the count.
     pub fn rank(&self) -> u8 {
         match self {
             PrStatus::CiFailed(_) => 0,

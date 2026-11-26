@@ -1,7 +1,3 @@
-// The Released card and Notifications' news of releases and red systems, read by the window from real files in a temp tools
-// folder (queue.log's lines, state/.progress-releases-2.json and .progress-boards.json) and a temp git repo with tags and
-// main's commits (the read in Rust, part 11). A git call that fails or a version it cannot read is red where the row would
-// be, and counted in the header.
 mod common;
 use common::saved;
 use common::{
@@ -15,21 +11,17 @@ use prw_dev::Board;
 use serde_json::{json, Value};
 
 const TICKETBOARD: &str = "dev/ticketboard/ticketboard/.claude-plugin/plugin.json";
-/// Where the board's plugin.json was before the move to dev/ticketboard (2026-11-23)
 const BEFORE_THE_MOVE: &str = "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json";
 
-/// 2026-10-31 12:00, this Mac's time
 fn now() -> jiff::Zoned {
     at("2026-10-31 12:00").to_zoned(TimeZone::system())
 }
 
-/// The Released card read with these queue.log lines of 2026-10-31
 fn read(t: &Tools, log: &[&str]) -> Released {
     let lines: Vec<String> = log.iter().map(|l| format!("2026-10-31 {l}")).collect();
     releases::read(&mut Kept::default(), t.path(), &lines, &now())
 }
 
-/// origin/main at the newest commit
 fn push(t: &Tools) {
     git(
         t.path().parent().unwrap(),
@@ -66,10 +58,8 @@ fn a_release_lists_mains_subjects_since_the_tag_before() {
         ),
         ("v1.0.1", "10:00", "")
     );
-    // no commit that touched only dev/, none of "Merge ", "Skills: edits" and "Release "; each cut at its first ". "
     assert_eq!(release.titles, ["Fix the pipe"]);
     assert_eq!(release.at, at("2026-10-31 10:00").as_second());
-    // a tag git does not have has no subjects, and no reason: the line says it was released
     let odd = read(&t, &["10:05   released v9.9.9"]);
     let row = odd.rows.iter().find(|r| r.tag == "v9.9.9").unwrap();
     assert!(row.titles.is_empty() && odd.bad.is_empty(), "{:?}", odd.bad);
@@ -258,7 +248,6 @@ fn a_second_read_runs_no_git_for_a_kept_tag() {
             .titles,
         ["Fix the pipe"]
     );
-    // both are kept in node's files, by the tag's sha and "<sha>:<kind>"
     let say = |name: &str, new: Value| {
         let file = t.path().join("state").join(name);
         let kept: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
@@ -273,7 +262,6 @@ fn a_second_read_runs_no_git_for_a_kept_tag() {
     };
     say(".progress-releases-2.json", json!(["Edited subject"]));
     say(".progress-boards.json", json!("9.9.9"));
-    // the kept ones show, even to a window that starts again: no git log for a tag or a commit it has
     let again = read(&t, &["10:00   released v1.0.1"]);
     assert_eq!(
         again
@@ -298,7 +286,6 @@ fn a_git_that_fails_is_red() {
     tag_head(&t, "v1.0.0");
     commit_files(&t, "Release v1.0.1", &[("b.txt", "b")]);
     tag_head(&t, "v1.0.1");
-    // origin/main is not there: the boards' own releases cannot be read, PR Watch's still are
     let got = read(&t, &["10:00   released v1.0.1"]);
     assert!(got.rows.iter().any(|r| r.tag == "v1.0.1"));
     assert!(
@@ -308,7 +295,6 @@ fn a_git_that_fails_is_red() {
         "{:?}",
         got.bad
     );
-    // the header counts it and the card says it in red, with a count of what it could not read
     t.file(
         "state/queue.log",
         &format!(
@@ -352,8 +338,8 @@ fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
         "2026-10-31 09:00 [refactor] systems abc1234: fails on windows, linux",
         "2026-10-31 09:05 systems abc1234: fails on windows",
         "2026-10-31 09:10 [refactor] systems def5678: fails on linux",
-        "2026-10-30 09:00 [refactor] systems 1111111: fails on windows", // over a day ago
-        "2026-10-31 09:15 systems abc12345: fails on mac",               // not a sha of 7
+        "2026-10-30 09:00 [refactor] systems 1111111: fails on windows",
+        "2026-10-31 09:15 systems abc12345: fails on mac",
     ]
     .iter()
     .map(|l| l.to_string())
@@ -372,7 +358,6 @@ fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
         ]
     );
     assert!(got.iter().all(|s| s.at.is_some()), "each says when");
-    // Notifications tells one note for each
     let mut r = saved();
     r["systems"] = json!(got);
     let mut h = drawn_from(Board::new(r), WIDE);
@@ -411,7 +396,6 @@ fn a_board_version_node_kept_as_nothing_is_read_again() {
     push(&t);
     let first = read(&t, &[]);
     assert_eq!(first.rows[0].tag, "Ticket board 1.27.3");
-    // node kept "" when it could not read a version: that is no version, and the commit is read again
     let file = t.path().join("state/.progress-boards.json");
     let kept: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let empty: serde_json::Map<String, Value> = kept

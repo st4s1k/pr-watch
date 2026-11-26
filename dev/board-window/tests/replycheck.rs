@@ -1,12 +1,9 @@
-// `prw-dev run reply-check`: the dev chat's Stop hook. A pick in the last reply must come with its reason and its cost,
-// else it exits 2 and the reply is refused once.
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// A temp folder holding one transcript and the hook's answer
 struct World(PathBuf);
 
 impl World {
@@ -18,7 +15,6 @@ impl World {
         World(dir)
     }
 
-    /// The transcript of a dev chat: each turn is a user line, then its assistant text, one block per line as Claude Code writes them
     fn transcript(&self, title: &str, turns: &[(&str, &str)]) -> String {
         let mut lines =
             vec![json!({"type": "custom-title", "customTitle": title, "sessionId": "s1"})];
@@ -40,7 +36,6 @@ impl World {
         file.to_string_lossy().into_owned()
     }
 
-    /// The hook's exit code and stderr
     fn check(&self, hook: &Value) -> (i32, String) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["run", "reply-check"])

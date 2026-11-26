@@ -1,7 +1,3 @@
-// `prw-dev run usage --figures` (src/cmds/usage/figures.rs, look.rs): the Usage card's numbers, made from the week's
-// reading and the gate's look, and the files the gate leaves (state/gate-held.json, state/gate-pieces.json,
-// usage/usage-workday.json, usage/usage-calibration.json). Each test takes its numbers from a node test it ports
-// (runner/ts/tests/usagegate, usageauto and usageplan) and asserts the figures where node asserted the words.
 mod usagecase;
 
 use jiff::Timestamp;
@@ -9,14 +5,12 @@ use serde_json::{json, Value};
 use std::fs;
 use usagecase::{iso, now, tz, week_with_builds, Case, DAY, HOUR};
 
-/// The "Ok" of the figures at `at`
 fn ok(c: &Case, at: i64) -> Value {
     let got = c.figures(at);
     assert!(got.get("Ok").is_some(), "{got}");
     got["Ok"].clone()
 }
 
-/// A time as the figures say it: "Thu 14:20" (this Mac's, Berlin)
 fn said(at: i64, pattern: &str) -> String {
     Timestamp::from_millisecond(at)
         .unwrap()
@@ -36,8 +30,6 @@ fn near(got: &Value, want: f64) {
     );
 }
 
-/// The week with its calendar now at `calendar` %, and its use over time: [calendar %, % of the week used] each, as replies
-/// at those moments (1000 units a %), the live reading their sum; its reset
 fn week(c: &Case, calendar: f64, used: &[(f64, f64)]) -> i64 {
     let start = now() - (7.0 * DAY as f64 * calendar / 100.0) as i64;
     let replies: Vec<(i64, f64)> = used
@@ -57,11 +49,11 @@ fn held(c: &Case) -> std::path::PathBuf {
 #[test]
 fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
     let c = Case::new("figures-held");
-    let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)]; // a long build: 57 % by the calendar's 36 %
-    c.write("state", "gate.json", json!({"points": 10, "gap": 5})); // pause 10 over the calendar, go on 5 over
-    let reset = week(&c, 50.0, &build); // nobody asked since: the pause line at 60 %
+    let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)];
+    c.write("state", "gate.json", json!({"points": 10, "gap": 5}));
+    let reset = week(&c, 50.0, &build);
     let got = ok(&c, now());
-    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.52) as i64; // where the resume line reaches 57 %
+    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.52) as i64;
     assert_eq!(
         (
             got["week"].as_f64(),
@@ -76,7 +68,7 @@ fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
         (json!(said(reset - 12 * HOUR, "%a %H:%M")), json!(false))
     );
     assert!(!held(&c).exists(), "the figures run leaves no file");
-    c.gate(&[]); // the gate's own answer writes it, by the keys the board reads
+    c.gate(&[]);
     let kept: Value = c.read("state", "gate-held.json");
     assert_eq!(kept["week_reset"], json!(iso(reset)));
     assert!(
@@ -85,7 +77,7 @@ fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
             .is_some_and(|t| t.ends_with("+00:00")),
         "{kept}"
     );
-    week(&c, 53.0, &build); // later: the resume line at 58 %
+    week(&c, 53.0, &build);
     c.gate(&[]);
     assert!(!held(&c).exists(), "under the resume line the file goes");
 }
@@ -94,7 +86,7 @@ fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
 fn the_resume_line_is_5_under_by_default() {
     let c = Case::new("figures-resume");
     let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)];
-    c.write("state", "gate.json", json!({"points": 10})); // no gap given: 5
+    c.write("state", "gate.json", json!({"points": 10}));
     week(&c, 51.5, &build);
     c.gate(&[]);
     assert!(held(&c).exists(), "over 56.5 %: it waits");
@@ -105,7 +97,7 @@ fn the_resume_line_is_5_under_by_default() {
         "state",
         "gate.json",
         json!({"points": 10, "gap": 5, "resume": false}),
-    ); // the switch off: the pause line now
+    );
     week(&c, 46.0, &build);
     c.gate(&[]);
     assert!(held(&c).exists(), "over 56 %");
@@ -117,9 +109,9 @@ fn the_resume_line_is_5_under_by_default() {
 #[test]
 fn budget_and_rate_figures_are_the_builds_own() {
     let c = Case::new("figures-builds");
-    let reset = now() + 7 * DAY / 2; // the calendar at 50 %
+    let reset = now() + 7 * DAY / 2;
     let start = reset - 7 * DAY;
-    week_with_builds(&c, reset, 60.0); // 10 % ahead: the builds 24 %, PR Watch 12 %
+    week_with_builds(&c, reset, 60.0);
     c.write(
         "state",
         "gate.json",
@@ -138,20 +130,19 @@ fn budget_and_rate_figures_are_the_builds_own() {
     assert_eq!(
         got["back"],
         json!(said(start + (7.0 * DAY as f64 * 0.6) as i64, "%a %H:%M"))
-    ); // their line reaches 24 % at 60 %
+    );
     c.gate(&[]);
     assert!(held(&c).exists(), "told to the devboard");
     c.write(
         "state",
         "gate.json",
         json!({"mode": "budget", "budget": 50}),
-    ); // their line at 25 %: under it
+    );
     let got = ok(&c, now());
     near(&got["builds"], 24.0);
     assert_eq!(got["back"], json!(""));
     c.gate(&[]);
     assert!(!held(&c).exists());
-    // the rate: one line for the week, 0 % at its start and 5 % a day, 3.5 days on: 17.5 %; the builds are at 37.5 % now
     let c = Case::new("figures-rate");
     let reset = now() + 7 * DAY / 2;
     c.runner("b1", now() - 3 * DAY, "build");
@@ -162,7 +153,7 @@ fn budget_and_rate_figures_are_the_builds_own() {
     );
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 10000.0)]);
     c.reading(50.0, reset, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line: 17.5 %
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5}));
     let got = ok(&c, now());
     near(&got["builds"], 37.5);
     assert_eq!(got["from"], Value::Null);
@@ -173,11 +164,11 @@ fn budget_and_rate_figures_are_the_builds_own() {
         "state",
         "gate.json",
         json!({"mode": "rate", "rate": 5, "rate_start": 25}),
-    ); // 25 % at the start: 42.5 %, they are under it
+    );
     near(&ok(&c, now())["allowed"], 42.5);
     c.gate(&[]);
     assert!(!held(&c).exists());
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 60}));
     c.gate(&[]);
     assert!(!held(&c).exists());
     for mode in ["whole", "workdays", "share"] {
@@ -195,12 +186,10 @@ fn budget_and_rate_figures_are_the_builds_own() {
     }
 }
 
-/// The day's start in the auto tests (the reset 3.5 days off, at 14:00 now): 12 h ago
 fn day_start() -> i64 {
     now() - 12 * HOUR
 }
 
-/// Auto (daily) with the learned day 1.0, the reading `used` %, the reset 3.5 days off
 fn auto_week(c: &Case, reset: i64, used: f64) {
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
@@ -218,17 +207,17 @@ fn auto_week(c: &Case, reset: i64, used: f64) {
 fn auto_has_no_pause_words() {
     let c = Case::new("figures-auto");
     auto_week(&c, now() + 7 * DAY / 2, 50.0);
-    ok(&c, day_start()); // the first look starts the day's line: what ran before it ran free
+    ok(&c, day_start());
     let got = ok(&c, now());
     assert_eq!(
         (got["opens"].clone(), got["free"].clone()),
         (json!(""), json!(false))
     );
     near(&got["day"], 1.0);
-    near(&got["day_rate"], 13.4); // 47 % left (100 - 50 - 3 work days), over the 3.5 days from now to the reset: the pace is set from now
+    near(&got["day_rate"], 13.4);
     near(&got["from"], 20.0);
     near(&got["builds"], 0.0);
-    near(&got["allowed"], 5.9); // half a day of it, the day having started 12 h ago
+    near(&got["allowed"], 5.9);
 }
 
 #[test]
@@ -243,7 +232,7 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
     );
     c.reading(50.0, reset, Value::Null);
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
-    ok(&c, day_start()); // the first look, at the day's start: a piece from there
+    ok(&c, day_start());
     let kept = c.read("state", "gate-pieces.json");
     assert_eq!(
         (kept["week_reset"].clone(), kept.get("start")),
@@ -259,7 +248,7 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
         one[0]["at"].as_str().unwrap().ends_with("+02:00"),
         "a day piece is written in this Mac's zone, Berlin in July"
     );
-    ok(&c, now()); // the line is not over, the last piece 12 h old: a pace piece
+    ok(&c, now());
     let two = c.read("state", "gate-pieces.json")["pieces"].clone();
     assert_eq!(two.as_array().unwrap().len(), 2, "a pace piece from now on");
     assert_eq!(two[0], kept["pieces"][0], "the first one as it was");
@@ -276,7 +265,6 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
         old,
         "the same pieces: not written again"
     );
-    // a fall leaves the pieces
     c.write("state", "gate-pieces.json", json!({"week_reset": iso(reset), "pieces": [{"at": iso(now() - 3 * HOUR), "y0": 18.0, "per_sec": 0.0001, "day": 2.0}]}));
     c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 60.0, "after": 50.0}]}));
     ok(&c, now());
@@ -298,9 +286,9 @@ fn the_work_day_is_learned_once_a_day() {
         "usage",
         "usage-calibration.json",
         json!({"week_per_pct": 10000.0}),
-    ); // 10000 units: 1 %
+    );
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
-    let noon = |back: i64| now() - 2 * HOUR - back * DAY; // 12:00 Berlin, `back` days before today
+    let noon = |back: i64| now() - 2 * HOUR - back * DAY;
     let weekend = |back: i64| matches!(said(noon(back), "%a").as_str(), "Sat" | "Sun");
     let own: Vec<(i64, f64)> = (1..=28)
         .map(|b| (noon(b), if weekend(b) { 50000.0 } else { 10000.0 }))
@@ -310,18 +298,18 @@ fn the_work_day_is_learned_once_a_day() {
         "-Users-x-pr-watch",
         "me",
         &[own.clone(), vec![(noon(29), 90000.0), (now(), 90000.0)]].concat(),
-    ); // too old, and today
-    c.log("-Users-x-pr-watch", "r1", &[(noon(2), 90000.0)]); // a runner's: left out
+    );
+    c.log("-Users-x-pr-watch", "r1", &[(noon(2), 90000.0)]);
     c.reading(50.0, now() + 7 * DAY / 2, Value::Null);
     ok(&c, now());
     let file = c.read("usage", "usage-workday.json");
     assert_eq!(file["date"], json!(today()));
-    near(&file["day"], 1.0); // 20 work days, 1 % each
-    near(&file["weekend"], 5.0); // 8 weekend days, 5 % each
-    near(&file["end"], 12.0); // one reply a day, at noon
+    near(&file["day"], 1.0);
+    near(&file["weekend"], 5.0);
+    near(&file["end"], 12.0);
     c.log("-Users-x-pr-watch", "me", &[(noon(3), 99999.0)]);
     ok(&c, now());
-    near(&c.read("usage", "usage-workday.json")["day"], 1.0); // the same day: the file
+    near(&c.read("usage", "usage-workday.json")["day"], 1.0);
     c.write(
         "usage",
         "usage-workday.json",
@@ -380,13 +368,13 @@ fn a_live_reading_calibrates_and_no_calibration_is_an_err() {
         (Some(10.0), json!(false))
     );
     let cal = c.read("usage", "usage-calibration.json");
-    near(&cal["week_per_pct"], 3750.0); // 150000 units over 40 %
-    near(&cal["window_per_pct"], 5000.0); // 50000 units in the window, over 10 %
+    near(&cal["week_per_pct"], 3750.0);
+    near(&cal["window_per_pct"], 5000.0);
     assert_eq!(
         (cal["week_reset"].clone(), cal["window_reset"].clone()),
         (json!(iso(reset)), json!(iso(now() + 2 * HOUR)))
     );
-    let later = ok(&c, now() + 10 * 60_000); // the live reading has gone stale and the fetch has no login: the last reading
+    let later = ok(&c, now() + 10 * 60_000);
     assert_eq!(
         (later["estimated"].clone(), later["week"].as_f64()),
         (json!(true), Some(40.0))
@@ -410,7 +398,7 @@ fn the_plan_s_name_and_its_limits_come_from_the_login_and_the_answer() {
         ),
         (json!("Ultra"), json!(true), Value::Null)
     );
-    let later = c.figures_as(now() + 10 * 60_000, Some("ultra"), || Ok(Value::Null))["Ok"].clone(); // an estimate from the anchor
+    let later = c.figures_as(now() + 10 * 60_000, Some("ultra"), || Ok(Value::Null))["Ok"].clone();
     assert_eq!(
         (
             later["plan"].clone(),

@@ -1,7 +1,3 @@
-// The flow watch (src/watchdog/signal.rs, flowlook.rs) on made-up samples of PR Watch's moves and tables as prw prints them (made-up
-// keys ABC-101.., repo shop): two signals (a refused move, a key past its state's time limit), one line each to the dev chat
-// once, a signal closed when its key moves on, a failed prw read said once with its reason, a look at most every 10 min, the
-// Mac's sleep no time in a state, Manual checks. They were runner/ts/tests/flow.test.mjs.
 #[path = "common/watchkit.rs"]
 mod watchkit;
 use prw_dev::watchdog::flowlook::FlowLook;
@@ -12,7 +8,6 @@ use prw_dev::watchdog::watch::Watch;
 use serde_json::{json, Value};
 use watchkit::*;
 
-/// A move, `minutes` before `now`, as prw prints it
 fn move_at(
     now: i64,
     minutes: i64,
@@ -38,7 +33,6 @@ fn moves(list: &[Value]) -> Value {
     json!({"version": 1, "moves": list})
 }
 
-/// What `prw tables --json` prints: a few tables with their states (made-up limits)
 fn tables() -> Value {
     let state = |id: &str, word: &str, owner: &str, limit: Value| json!({"id": id, "word": word, "owner": owner, "limit": limit, "end": false});
     json!({"version": 1, "log": "/state/state-machine.log", "tables": [
@@ -60,7 +54,6 @@ fn refused() -> Vec<Value> {
     )]
 }
 
-/// A failing-check pass waits 30 min
 fn pass_waits() -> Vec<Value> {
     vec![mv(
         30,
@@ -72,7 +65,6 @@ fn pass_waits() -> Vec<Value> {
     )]
 }
 
-/// A PR merged and the one above it conflicting, nobody rebased it
 fn conflict() -> Vec<Value> {
     vec![
         mv(
@@ -94,7 +86,6 @@ fn conflict() -> Vec<Value> {
     ]
 }
 
-/// The same tickets, every move with a row and in time
 fn quiet() -> Vec<Value> {
     vec![
         mv(
@@ -157,7 +148,6 @@ fn lines(sample: &[Value]) -> Vec<String> {
     lines_with(sample, &tables(), false)
 }
 
-/// A world that reads those moves and the sample tables
 fn flow_world(sample: &[Value]) -> Made {
     Made {
         moves: Ok(moves(sample)),

@@ -76,8 +76,8 @@ fn jira_the_tickets_where_each_hangs_and_what_others_changed_since_seen() {
             ),
             ("ABC-102", "qa.one", "comment: QA passed on dev", "Oct 6"),
             ("ABC-200", "pm.one", "assigned to qa.one", "Oct 6"),
-            ("ABC-103", "pm.one", "status: Closed → Open", "Oct 6"), // three moves in a minute: one line
-            ("ABC-103", "pm.one", "assigned to you", "Oct 6"), // your own comment and move are left out
+            ("ABC-103", "pm.one", "status: Closed → Open", "Oct 6"),
+            ("ABC-103", "pm.one", "assigned to you", "Oct 6"),
         ]
     );
     assert_eq!(card.new, 5);
@@ -107,7 +107,7 @@ fn jira_a_linked_ticket_shows_its_status_assignee_and_comments_not_its_field_mov
         .map(|e| format!("{} {}", e.key, e.what))
         .collect();
     assert!(!said.contains(&"ABC-200 Rank: - → Ranked higher".to_string()));
-    assert!(said.contains(&"ABC-102 Roadmap: - → Now".to_string())); // a subtask's: kept
+    assert!(said.contains(&"ABC-102 Roadmap: - → Now".to_string()));
     assert!(said.contains(&"ABC-200 assigned to qa.one".to_string()));
 }
 
@@ -214,7 +214,7 @@ fn a_linked_tickets_prs_hang_under_it_and_a_pr_that_only_mentions_the_key_is_not
         .expect("ABC-200");
     let prs = linked.prs.as_ref().expect("its PRs");
     let said: Vec<(u64, &str)> = prs.iter().map(|p| (p.number, p.state.as_str())).collect();
-    assert_eq!(said, [(44, "open"), (41, "deployed")]); // #150 only mentions another key
+    assert_eq!(said, [(44, "open"), (41, "deployed")]);
     let none = card_of(
         &Fake::new().with(json!({"key_prs": null}), Value::Null),
         &seen(&[]),
@@ -224,7 +224,7 @@ fn a_linked_tickets_prs_hang_under_it_and_a_pr_that_only_mentions_the_key_is_not
         .iter()
         .find(|t| t.key == "ABC-200")
         .expect("ABC-200");
-    assert!(linked.prs.is_none()); // GitHub does not answer: the ticket still shows
+    assert!(linked.prs.is_none());
 }
 
 #[test]
@@ -268,7 +268,7 @@ fn the_jira_word_gives_the_comments_by_someone_else_on_the_story_and_its_subtask
         json!([{"key": "jira:ABC-102:1", "line": line}])
     );
     let none = card(&Fake::new(), CWD, Path::new(TICKETS), &ask("ABC-999"));
-    assert_eq!(none["ok"], false); // a story that is not found has no comments to tell
+    assert_eq!(none["ok"], false);
     assert_eq!(none.get("comments"), None);
 }
 

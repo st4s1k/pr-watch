@@ -1,5 +1,3 @@
-// A chart's coloured area stays whole when the top of the chart is scrolled out of view (the maintainer, 2026-10-30:
-// "when it goes out of view, the colored area under it shrinks"): the strip just above 0 % looks the same scrolled or not.
 mod common;
 use common::saved;
 use common::{card, settle, WIDE};
@@ -11,7 +9,6 @@ use prw_dev::Board;
 
 type H = Harness<'static, Board>;
 
-/// The board in a 900 high window at 72 dpi, so a picture of it fits a texture
 fn board() -> H {
     let mut h = Harness::builder()
         .with_size(egui::vec2(WIDE, 900.0))
@@ -21,7 +18,6 @@ fn board() -> H {
     h
 }
 
-/// The pixels of a strip along the bottom of `chart`, 20 points high, its lower edge `lift` points over the chart's foot
 fn strip(h: &mut H, chart: Rect, lift: f32) -> Vec<u8> {
     let ppp = h.ctx.pixels_per_point();
     let img = h.render().expect("render");
@@ -40,9 +36,8 @@ fn whole_when_scrolled(mut h: H, key: &str, lift: f32) {
     let chart = card(&h, key).frame;
     assert!(chart.max.y < 900.0, "{key} is below the first screen");
     let before = strip(&mut h, chart, lift);
-    // scrolled so most of the chart is under the header: the line is out of view, the strip above 0 % is not
     let skip = chart.max.y - 110.0 - lift;
-    h.hover_at(egui::pos2(10.0, 500.0)); // beside the cards, not over a chart
+    h.hover_at(egui::pos2(10.0, 500.0));
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0.0, -skip),
@@ -54,7 +49,6 @@ fn whole_when_scrolled(mut h: H, key: &str, lift: f32) {
     let now = card(&h, key).frame;
     assert!(now.max.y < 115.0 + lift, "the board did not scroll");
     let after = strip(&mut h, now, lift);
-    // a dash of a line may start elsewhere: a few in a hundred bytes differ, a missing area is far more
     let differ = after.iter().zip(&before).filter(|(a, b)| a != b).count();
     assert!(
         differ < before.len() / 25,
@@ -78,5 +72,5 @@ fn the_day_chart_keeps_its_bands_when_scrolled_partly_out_of_view() {
         .expect("the option")
         .click();
     settle(&mut h);
-    whole_when_scrolled(h, "DAY CHART", 56.0); // over the hours under the bands
+    whole_when_scrolled(h, "DAY CHART", 56.0);
 }

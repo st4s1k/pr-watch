@@ -1,5 +1,3 @@
-// part-built (src/cmds/partbuilt.rs): a fold's build says it finished part N, one queue.log line in the lane's style. A made-up
-// clone in a temp folder, nothing of this Mac's. They were runner/ts/tests/partbuilt.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::partbuilt::PartBuilt;
@@ -33,7 +31,6 @@ fn a_part_built_is_one_line_and_a_wrong_call_says_why() {
     assert_eq!(said(&[], &parts, "1", "x"), no("this lane started no item"));
 }
 
-// The command over a made-up clone: the lane's start: line is in yesterday's archived log, not in today's
 #[test]
 fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
     let w = world("partbuilt-fold");
@@ -71,7 +68,7 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
         "{}",
         log(&w.q)
     );
-    let other = PartBuilt::run_on(&w.q, "bugs", "", &words(&["3", "x"]), "2026-11-06"); // another lane started nothing
+    let other = PartBuilt::run_on(&w.q, "bugs", "", &words(&["3", "x"]), "2026-11-06");
     assert_eq!(
         (other.code, other.err.as_str()),
         (1, "part-built: this lane started no item\n")
@@ -84,8 +81,6 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
     assert_eq!(log(&w.q).lines().count(), 1);
 }
 
-// Each runner's own start: line, queue folder and tag: the feature runner (LANE ""), the tests runner and the Refactor lane's two
-// builders, whose lines never mix (builder 2's fold alone has a third part)
 #[test]
 fn each_lane_says_its_own_fold_with_its_own_tag() {
     let w = world("partbuilt-lanes");
@@ -164,7 +159,7 @@ fn each_lane_says_its_own_fold_with_its_own_tag() {
         "1",
         &["3".to_string(), "x".to_string()],
         "2026-11-06",
-    ); // builder 1's fold has two parts
+    );
     assert_eq!(
         (third.code, third.err.as_str()),
         (1, "part-built: part 3 is not 1..2\n")

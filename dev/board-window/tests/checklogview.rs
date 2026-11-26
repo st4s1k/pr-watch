@@ -1,5 +1,3 @@
-// The Check log under In flight (checklog.rs): it sits in an area of a bounded height that scrolls (the wheel moves it once a
-// click selected it), and its text can be selected and copied (the maintainer, 2026-11-22: "check is not selectable/scrollable").
 mod common;
 use common::*;
 
@@ -98,7 +96,6 @@ fn read_in_check() -> Value {
     r
 }
 
-/// A log of 3 failures of 6 lines each and the last 30 lines, as the reader gives the most
 fn long_log() -> CheckLog {
     let failed = (1..=3)
         .map(|n| Failure {
@@ -115,7 +112,6 @@ fn long_log() -> CheckLog {
     }
 }
 
-/// The board in its Check with `log` opened under it
 fn showing(log: CheckLog) -> Harness<'static, Board> {
     let mut board = Board::running(read_in_check(), std::sync::Arc::new(Recorder::new()));
     board.check = Some(Open::shown(
@@ -181,7 +177,7 @@ fn selected_the_wheel_scrolls_the_log() {
     let inside = card(&h, CARD).content.center();
     click(&mut h, inside);
     let first = at_line(&h, "fail 1 line 1").min.y;
-    wheel(&mut h, inside, -120.0); // down
+    wheel(&mut h, inside, -120.0);
     assert!(
         at_line(&h, "fail 1 line 1").min.y < first - 40.0,
         "the log did not move"
@@ -201,7 +197,7 @@ fn its_text_is_selected_by_a_drag_and_copied() {
     h.drop_at(line.right_center() - vec2(1.0, 0.0));
     settle(&mut h);
     h.event(egui::Event::Copy);
-    h.step(); // the copy is in the output of the frame that took the event, and no later one
+    h.step();
     let copied = h
         .output()
         .platform_output

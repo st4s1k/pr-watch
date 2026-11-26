@@ -1,7 +1,3 @@
-// /progress as a Rust command (the item "/progress is a Rust command", part 14): `prw-dev progress <tools> [flags]` on
-// three saved state folders (tests/progress/: a normal day, builds waiting for room, a paused lane with parked items) prints
-// the lines node printed on them, kept as files; and the look it keeps, its flags and what it says when it cannot read.
-// The binary runs on a copy of each folder with ps, tmux, the clock and Claude's home stood in (common/progress.rs).
 mod common;
 use common::Case;
 use std::fs;
@@ -16,13 +12,13 @@ fn each_case_prints_nodes_lines() {
 
 #[test]
 fn peek_leaves_the_look() {
-    let parked = Case::new("parked"); // it keeps a look: 10:30
+    let parked = Case::new("parked");
     parked.lines(&["--peek"]);
     assert_eq!(
         fs::read_to_string(parked.path().join("state/.progress-seen")).unwrap(),
         "2026-10-31T10:30\n"
     );
-    let day = Case::new("day"); // it keeps none
+    let day = Case::new("day");
     day.lines(&["--peek"]);
     assert!(!day.path().join("state/.progress-seen").exists());
 }
@@ -43,7 +39,6 @@ fn without_peek_the_look_moves() {
     );
 }
 
-/// The first lines of what it printed: the header, a blank line and Released's lines
 fn released(case: &Case, args: &[&str]) -> Vec<String> {
     case.lines(args)
         .lines()
@@ -96,7 +91,7 @@ fn a_long_title_is_cut() {
 
 #[test]
 fn no_usage_line_says_unknown_usage() {
-    let case = Case::new("day").with_no_plan(); // no login, and no calibration to estimate from
+    let case = Case::new("day").with_no_plan();
     fs::remove_file(case.path().join("usage/usage-calibration.json")).unwrap();
     let lines = case.lines(&["--peek"]);
     assert!(
@@ -139,7 +134,7 @@ fn a_failed_fetch_is_said() {
         case.path().parent().unwrap(),
         "2026-10-31T16:00:00",
         &["remote", "add", "origin", "/no/such/repo"],
-    ); // it cannot be fetched
+    );
     let out = case.run(&["--peek"]);
     assert!(
         String::from_utf8_lossy(&out.stderr).starts_with("git fetch failed: git: exit 128"),
@@ -153,7 +148,6 @@ fn a_failed_fetch_is_said() {
     );
 }
 
-/// What `--json` prints: the names the health check and the error watch read
 fn json(name: &str) -> serde_json::Value {
     let out = Case::new(name).run(&["--json", "--peek"]);
     assert!(
@@ -217,7 +211,7 @@ fn json_has_the_names_the_runner_reads() {
             day["queue"]["count"].clone()
         ),
         (3.into(), 2.into(), 10.into())
-    ); // the dev health check reads these
+    );
     assert_eq!(day["tools"]["queue"]["count"], 4);
     assert_eq!(day["tools"]["runner"]["item"], "The groom runs once a day");
     assert_eq!(day["tools"]["flight"]["stage"], "build");
@@ -229,7 +223,7 @@ fn the_room_case_gives_each_runner_its_figures() {
         &fs::read_to_string(common::source("room").join("room.json")).unwrap(),
     )
     .unwrap();
-    let d = Case::new("room").read(); // the typed read the gate takes, made in this process
+    let d = Case::new("room").read();
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         let (figures, claim) = prw_dev::loops::gate::GateAsk::room(
             &d,
@@ -237,7 +231,7 @@ fn the_room_case_gives_each_runner_its_figures() {
             &serde_json::json!({}),
             jiff::Timestamp::now(),
         );
-        assert_eq!(serde_json::json!(figures), want[lane]["args"], "{lane}"); // the figures node's gate gave on it, kept as a file
+        assert_eq!(serde_json::json!(figures), want[lane]["args"], "{lane}");
         let claim = claim.map_or(
             serde_json::Value::Null,
             |c| serde_json::json!({"title": c.title, "cost": c.cost}),
@@ -286,7 +280,6 @@ fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_run
         std::slice::from_ref(&off)
     );
     assert!(!rows(Case::new("room")).contains(&off), "it runs");
-    // no runner runs: no alarm for the watchdog (the runners are the news)
     assert!(!rows(
         Case::new("room")
             .with_ps(|l| !l.contains("prw-dev run watch") && !l.contains("prw-dev run loop"))
@@ -297,7 +290,7 @@ fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_run
 #[test]
 fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_with_no_session() {
     let spent = |stage: &str| {
-        let case = Case::new("room"); // two finished builds: an item is expected to cost 0.9
+        let case = Case::new("room");
         case.tools.item(
             "tools",
             "tools-one",
@@ -324,7 +317,6 @@ fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_w
 
 #[test]
 fn a_lane_with_a_start_and_no_end_builds_and_a_pause_of_another_day_says_its_day() {
-    // the state of 2026-11-03 13:15: the Refactor lane started an item at 12:50 and has no flight file; two lanes were paused the day before
     let lines = Case::new("lanes").lines(&["--peek"]);
     assert!(
         lines.contains(
@@ -342,9 +334,6 @@ fn a_lane_with_a_start_and_no_end_builds_and_a_pause_of_another_day_says_its_day
     );
 }
 
-// The runners' own red errors from the real read (errors/runner.rs takes these names): the items two runners could not
-// queue in the parked case. A failed test is a stuck row too, but it is a test result, not a runner's error. It was node's
-// "the runners' own errors from the board's read" in errorwatch.test.mjs
 #[test]
 fn the_error_watch_finds_the_runners_own_errors_in_the_parked_case() {
     let found = prw_dev::errors::runner::RunnerErrors::of(&json("parked"), &jiff::Zoned::now());

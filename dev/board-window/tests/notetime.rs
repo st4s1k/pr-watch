@@ -1,5 +1,3 @@
-// The note-time rule of the dev session's guard (src/guard.rs): a note written into dev/topics/ or dev/memory/ with a
-// time more than 5 minutes later than the clock is refused. The cases are the seven of 2026-11-05 and 2026-11-06, each with the clock of its call.
 use jiff::civil::{datetime, DateTime};
 use prw_dev::guard::Guard;
 use serde_json::{json, Value};
@@ -12,7 +10,6 @@ fn bash(cmd: &str) -> Value {
     json!({"tool_name": "Bash", "tool_input": {"command": cmd}})
 }
 
-// the dev chat's habit: run `date` and append the note in one heredoc
 fn append(file: &str, note: &str) -> Value {
     bash(&format!("date; cat >> dev/{file} <<'EOF'\n\n{note}\nEOF"))
 }
@@ -118,7 +115,6 @@ fn a_time_equal_to_now_or_in_the_past_passes() {
     .is_none());
 }
 
-// 2026-11-19: hooks only stop damage; a note's time may run up to 5 minutes ahead of the clock
 #[test]
 fn a_time_up_to_five_minutes_ahead_passes_and_six_is_refused() {
     let t = "topics/a.md";
@@ -132,7 +128,6 @@ fn a_time_up_to_five_minutes_ahead_passes_and_six_is_refused() {
         "2026-11-05 22:37",
         "22:31",
     );
-    // across midnight: 00:02 is 4 minutes ahead of 23:58, 00:05 is 7
     assert!(Guard::refusal_at(
         &append(t, "- 00:02 (2026-11-06), a note"),
         at(2026, 11, 5, 23, 58)
@@ -148,13 +143,11 @@ fn a_time_up_to_five_minutes_ahead_passes_and_six_is_refused() {
 
 #[test]
 fn a_dateless_time_over_twelve_hours_ahead_is_yesterday() {
-    // at 00:06 "23:56" is yesterday, not the future
     assert!(Guard::refusal_at(
         &append("topics/a.md", "- 23:56. a note"),
         at(2026, 11, 6, 0, 6)
     )
     .is_none());
-    // at 12:00 "23:00" is 11 hours ahead: still a time of today
     blocked(
         &append("topics/a.md", "- 23:00. a note"),
         at(2026, 11, 6, 12, 0),

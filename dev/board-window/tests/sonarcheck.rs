@@ -1,7 +1,3 @@
-// The build's SonarQube check (src/cmds/sonarcheck.rs) on a made-up world: a new issue in a changed file prints its line
-// and "Sonar: 1 new", a clean scan says clean, Docker down, the server down, the time limit, a scan error and a refusing
-// server say skipped, a docs-only change says clean (no code) without asking Docker, and the throwaway project is deleted
-// every time. Then the real world's changed files, in a git repo of its own.
 mod common;
 
 use prw_dev::cmds::sonarcheck::{project_key, sonar_check, CheckWorld, Issue, Real, Scan};
@@ -21,7 +17,6 @@ fn issue(rule: &str, file: &str, hash: &str, line: u64) -> Issue {
     }
 }
 
-/// Git, Docker and the server as made up
 struct Made {
     changed: Vec<String>,
     docker: bool,
@@ -73,7 +68,7 @@ impl CheckWorld for Made {
             Ok(())
         } else {
             Err(Error::Failed("no such project".into()))
-        } // a first drop finds none: not read
+        }
     }
     fn scan(&mut self, _: &str, files: &[String]) -> Scan {
         self.scanned.push(files.to_vec());
@@ -101,7 +96,7 @@ fn a_new_issue_prints_its_line() {
         found: Ok(found),
         main: vec![issue("r3", "dev/a.ts", "h9", 3)],
         ..made()
-    }; // r2: a file not changed; r3: on main at another line
+    };
     assert_eq!(sonar_check(&mut w), "Sonar: 1 new");
     assert_eq!(w.lines, ["r1 dev/a.ts:7 bad", "Sonar: 1 new"]);
     assert_eq!(w.scanned, [["dev/a.ts"]]);
@@ -182,16 +177,16 @@ fn the_real_changed_files() {
     }
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "one"]);
-    fs::write(root.join("a.ts"), "y\n").unwrap(); // a staged edit
-    fs::write(root.join("new.mjs"), "z\n").unwrap(); // a new file
-    fs::remove_file(root.join("b.ts")).unwrap(); // a deleted file: left out
+    fs::write(root.join("a.ts"), "y\n").unwrap();
+    fs::write(root.join("new.mjs"), "z\n").unwrap();
+    fs::remove_file(root.join("b.ts")).unwrap();
     git(&["add", "a.ts"]);
     let mut changed = Real::at(Path::new("."), &root.join("sub"))
         .unwrap()
         .changed()
-        .unwrap(); // from any folder of the repo
+        .unwrap();
     changed.sort();
     assert_eq!(changed, ["a.ts", "new.mjs"]);
-    assert!(Real::at(Path::new("."), Path::new("/")).is_err()); // no repo: "skipped", never a false "clean"
+    assert!(Real::at(Path::new("."), Path::new("/")).is_err());
     let _ = fs::remove_dir_all(&root);
 }

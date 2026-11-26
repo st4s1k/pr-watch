@@ -1,5 +1,3 @@
-// The three bars around the tiles: the top bar (status, Check now, icons), the icon bar that picks the sidebar's view,
-// and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::{App, Pane};
 use crate::data;
 use crate::fonts;
@@ -34,7 +32,6 @@ impl App {
             });
     }
 
-    /// "OK · 20 s ago  next in 40 s": the check's state; it opens a menu for the interval
     fn status_chip(&mut self, ui: &mut Ui) {
         let (ring, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
         ui.painter()
@@ -115,7 +112,6 @@ impl App {
         }
     }
 
-    /// The icon bar: it picks what the sidebar shows
     pub fn icon_bar(&mut self, ui: &mut Ui) {
         let frame = Frame::new()
             .fill(theme::SIDE)
@@ -201,7 +197,6 @@ impl App {
     }
 }
 
-/// The "Check now" button: a green wash with a green edge
 fn check_now(ui: &mut Ui) -> Response {
     let button = egui::Button::new(
         RichText::new("Check now")
@@ -214,7 +209,6 @@ fn check_now(ui: &mut Ui) -> Response {
     ui.add(button)
 }
 
-/// One item of the status bar: a small icon, its name, a red count when there is one
 fn status_item(ui: &mut Ui, icon: Option<Icon>, text: &str, count: Option<usize>) -> Response {
     let font = fonts::regular(12.0);
     let galley = ui
@@ -253,7 +247,6 @@ fn status_item(ui: &mut Ui, icon: Option<Icon>, text: &str, count: Option<usize>
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// The queue's state at the right of the status bar: a dot, then words
 fn queue_item(ui: &mut Ui, text: &str, dot: egui::Color32) {
     ui.label(RichText::new(text).size(12.0).color(theme::MUTED));
     let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, theme::STATUS), Sense::hover());

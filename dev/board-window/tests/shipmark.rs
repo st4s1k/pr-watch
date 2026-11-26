@@ -1,7 +1,3 @@
-// An item leaves the queue when a doctor's push lands it (src/ship/flight.rs, the twin of markShipped, recordOf and markPushedIn in
-// runner/ts/shipmark.ts): by the title its build recorded, else by the commit's subject, in the queue folder that has it; a mark
-// that fails is said and kept in the record. They were in runner/ts/tests/shipmark.test.mjs. The last two are new: the parts left
-// by an item's words, and the real world's mark of a part on a made-up clone with a bare origin.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]
@@ -16,10 +12,9 @@ use shipkit::{kit, Kit};
 use std::fs;
 
 const BUILT: &str = "built00aaa";
-const SUBJECT: &str = "First item. What it does."; // the kit's commit subject
+const SUBJECT: &str = "First item. What it does.";
 const FOLDERS: [&str; 5] = ["app", "bugs", "tests", "tools", "refactor"];
 
-/// The feature queue's record: that item in flight for the built commit
 fn in_flight(title: &str) -> Vec<(String, Flight)> {
     vec![(
         "app".to_string(),
@@ -34,7 +29,6 @@ fn in_flight(title: &str) -> Vec<(String, Flight)> {
     )]
 }
 
-/// A kit with that record, after the feature runner's push of `sha` was marked
 fn marked(flights: Vec<(String, Flight)>, sha: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     w.flights = flights;
@@ -53,7 +47,7 @@ fn a_push_marks_the_recorded_item_though_the_subject_differs() {
 #[test]
 fn no_record_marks_by_the_subject() {
     let w = marked(vec![], BUILT, |_| {});
-    assert_eq!(w.steps, ["done app First item. What it does. built00aaa"]); // and no record is written
+    assert_eq!(w.steps, ["done app First item. What it does. built00aaa"]);
 }
 
 #[test]
@@ -69,7 +63,7 @@ fn a_record_of_another_commit_stays() {
 fn a_bugs_item_is_marked_in_bugs_not_app() {
     let w = marked(vec![], BUILT, |w| {
         w.queued = vec![("bugs".into(), SUBJECT.into())]
-    }); // the feature queue has no such item
+    });
     assert_eq!(
         w.steps_of("done"),
         ["done bugs First item. What it does. built00aaa"]
@@ -80,7 +74,7 @@ fn a_bugs_item_is_marked_in_bugs_not_app() {
 fn a_mark_that_fails_is_said_and_kept_in_the_record() {
     let w = marked(in_flight("First item."), "moved00bbb", |w| {
         w.done_whys = vec!["the queue branch did not push".into()]
-    }); // a replay: the same subject
+    });
     assert_eq!(
         w.said,
         ["  could not mark First item. done: the queue branch did not push"]
@@ -93,9 +87,9 @@ fn a_mark_that_fails_is_said_and_kept_in_the_record() {
         text: String::new(),
         ..Default::default()
     };
-    assert_eq!(w.flights, [("app".to_string(), kept.clone())]); // the next ship tries it again
+    assert_eq!(w.flights, [("app".to_string(), kept.clone())]);
     let line = r#"{"titles":["First item."],"sha":"moved00bbb","subject":"First item. What it does.","pushed":true}"#;
-    assert_eq!(serde_json::to_string(&kept).unwrap(), line); // node's key order: both read the file
+    assert_eq!(serde_json::to_string(&kept).unwrap(), line);
 }
 
 #[test]
@@ -106,25 +100,25 @@ fn parts_left_are_counted_from_the_items_words() {
     assert!(!Parts::more(
         "Built in 2 parts.\nPart 1 built.\nPart 2 built.\n"
     ));
-    assert!(!Parts::more("Part 1 built.\n")); // no "Built in" line: the mark stays to the last part
+    assert!(!Parts::more("Part 1 built.\n"));
     assert!(Parts::more(
         "Built in 2 parts.\nParts are built one by one.\n"
-    )); // no part named: none built
+    ));
     assert!(!Parts::not_last(
         "Built in 3 parts.\nPart 1 built.\nPart 2 built.\n"
-    )); // one left: a build with no part text was the last
+    ));
     assert!(Parts::not_last("Built in 3 parts.\nPart 1 built.\n"));
     assert!(Parts::more(
         "Built in three parts.\nPart 1 built.\nPart 2 built.\n"
-    )); // a total in words counts too
+    ));
     assert!(Parts::not_last("Built in five parts.\nPart 1 built.\n"));
     assert!(!Parts::not_last("Words only.\n"));
     assert!(!Parts::more(
         "Tests: an item \"Built in 3 parts\" with two lines is done.\n"
-    )); // a quoted one is talk about parts, not the item's own line
+    ));
     assert!(Parts::not_last(
         "He asked for \"Built in 9 parts\". Built in 3 parts.\nPart 1 built.\n"
-    )); // the item's own line still counts
+    ));
 }
 
 #[test]
@@ -145,7 +139,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     let part = q.tools.join("state/items/tools-big-item.item");
     let mut w = Real::on(q, Lane::of("tools", "", "", ""));
 
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), ""); // a part with no new text: nothing more to try
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
     assert_eq!(
         w.said,
         ["  'Big item' has parts left and its build wrote no part text: it stays queued"]
@@ -206,7 +200,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
         "the whole title only, its full stop or not"
     );
 
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), ""); // one part left and no new text: the last part, done
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
     assert!(
         queueworld::files(&w.q, "tools").is_empty(),
         "the last part closes its item"
@@ -285,7 +279,7 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
         left.said,
         ["  built00 dropped from the shipping record: its item left the queue"]
     );
-    let mut stopped = kit(); // a ship that stopped left its record: not shipped again
+    let mut stopped = kit();
     stopped.flights = in_flight("First item.");
     queued(&mut stopped);
     assert!(Flight::resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());

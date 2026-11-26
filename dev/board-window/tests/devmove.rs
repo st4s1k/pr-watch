@@ -177,7 +177,7 @@ fn pending_is_true_when_any_local_folder_remains_without_state() {
 fn a_folder_made_early_in_the_home_merges_and_only_a_file_clash_stops() {
     let (w, home, mv) = old_world("devmove-merge");
     let tools = w.clone.join("dev");
-    fs::create_dir_all(home.join("topics")).unwrap(); // a session wrote there before the move
+    fs::create_dir_all(home.join("topics")).unwrap();
     fs::write(home.join("topics/early.md"), "e").unwrap();
     fs::create_dir_all(home.join("mockups/m2")).unwrap();
     fs::create_dir_all(tools.join("mockups/m2")).unwrap();
@@ -208,7 +208,7 @@ fn a_folder_made_early_in_the_home_merges_and_only_a_file_clash_stops() {
 fn a_failed_step_puts_the_moved_ones_back() {
     let (w, home, mv) = old_world("devmove-undo");
     fs::create_dir_all(&home).unwrap();
-    fs::write(home.join("mockups"), "a file in the way").unwrap(); // the mockups step cannot make its folder
+    fs::write(home.join("mockups"), "a file in the way").unwrap();
     let why = mv.run().unwrap_err().to_string();
     assert!(!why.is_empty());
     let tools = w.clone.join("dev");

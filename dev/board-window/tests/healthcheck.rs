@@ -1,6 +1,3 @@
-// The health check's verdict (prw-dev run health-check, cmds/healthcheck.rs): green only when all three answer, red since the
-// first check that found it red (kept while it stays red), the cached record used while it is young enough, its one line, and
-// the GitHub host read from the clone's origin. Made-up records only: no call goes to the network.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use prw_dev::cmds::healthcheck::{fresh, health_line, host_of, next_health};
@@ -54,7 +51,7 @@ fn cached_n_uses_a_record_younger_than_n_seconds() {
     let start = at(17, 32, 5).timestamp().as_millisecond();
     assert!(fresh(&h, start + 89_000, 90.0, &TimeZone::UTC));
     assert!(!fresh(&h, start + 91_000, 90.0, &TimeZone::UTC));
-    assert!(!fresh(&Map::new(), start, 90.0, &TimeZone::UTC)); // none written: checked now
+    assert!(!fresh(&Map::new(), start, 90.0, &TimeZone::UTC));
 }
 
 #[test]

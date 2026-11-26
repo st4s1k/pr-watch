@@ -1,13 +1,9 @@
-// The personal and company strings check (prw-dev run strings), as the tools meet it: the pre-commit hook refuses a commit whose
-// staged file has one and names the file and the line; a clean commit passes; the user id is one only as a number of its
-// own. Found 2026-10-15: nine dev/ files gained such strings and nothing in the tools said so. All in a temp repo with a
-// made-up words file (PRW_STRINGS_FILE); the words are put together here, so this file has none.
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const USER_ID: &str = "777"; // a made-up user id, as a number of its own
-const NAME: &str = "Zorblax"; // a made-up name from a note
+const USER_ID: &str = "777";
+const NAME: &str = "Zorblax";
 const WORDS: &str = "# made-up words\nzorblax\n(^|[^0-9])777([^0-9]|$)\n";
 
 fn git(dir: &Path, args: &[&str]) -> Output {
@@ -41,7 +37,7 @@ fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line
         PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("strings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.with_extension("words"), WORDS).unwrap(); // beside the repo, not in it
+    std::fs::write(dir.with_extension("words"), WORDS).unwrap();
     let hooks = dir.join("hooks");
     std::fs::create_dir_all(&hooks).unwrap();
     symlink(env!("CARGO_BIN_EXE_dev-git-hook"), hooks.join("pre-commit")).unwrap();
@@ -74,11 +70,11 @@ fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line
     git(&dir, &["reset", "-q", "--hard"]);
     assert!(commit("dev/b.txt", &format!("N = 1{USER_ID}2\n"))
         .status
-        .success()); // inside a longer number it passes
+        .success());
     let log = git(&dir, &["log", "--oneline"]);
     assert_eq!(String::from_utf8_lossy(&log.stdout).lines().count(), 3);
     std::fs::remove_file(dir.with_extension("words")).unwrap();
-    let refused = commit("dev/c.txt", "clean\n"); // no words file: the check cannot run, so it fails
+    let refused = commit("dev/c.txt", "clean\n");
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&refused.stdout),
@@ -91,8 +87,6 @@ fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// The queue branch's old items name company repos: the check never scanned it (tests/strings.sh cd'd to main's tree); a commit on
-// the branch named queue passes with a word in an old file, the same commit on another branch is refused (2026-11-17).
 #[test]
 fn the_pre_commit_hook_leaves_the_queue_branch_alone_but_refuses_the_same_word_on_another_branch() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -110,9 +104,9 @@ fn the_pre_commit_hook_leaves_the_queue_branch_alone_but_refuses_the_same_word_o
     git(&dir, &["commit", "-q", "-m", "old", "--no-verify"]);
     write(dir.join("new.md"), "clean\n");
     git(&dir, &["add", "new.md"]);
-    assert!(!git(&dir, &["commit", "-q", "-m", "more"]).status.success()); // another branch: the old word is scanned
+    assert!(!git(&dir, &["commit", "-q", "-m", "more"]).status.success());
     git(&dir, &["checkout", "-q", "-b", "queue"]);
-    assert!(git(&dir, &["commit", "-q", "-m", "more"]).status.success()); // the queue branch: not scanned
+    assert!(git(&dir, &["commit", "-q", "-m", "more"]).status.success());
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_file(dir.with_extension("words")).unwrap();
 }

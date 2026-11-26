@@ -1,7 +1,3 @@
-// The Usage card from the saved read and the chart's numbers the terminal board's model made from it: the gate in auto
-// (daily), named so on its dropdown; "Day" over the chart opens the Day view on the day that holds now, which steps to
-// the day before and back to the week; a day on the week chart shows who used how much of it, and a click opens it.
-// With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
 use common::saved;
 use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
@@ -12,7 +8,6 @@ use egui_kittest::Harness;
 use prw_dev::reader::gateheld::GatePause;
 use prw_dev::Board;
 
-/// The days the chart offers, from the saved chart: (its first hour in ms, where it starts and ends in % of the week)
 fn days() -> Vec<(i64, f64, f64)> {
     saved()["usage"]["chart"]["days"]
         .as_array()
@@ -44,7 +39,6 @@ fn shows(h: &Harness<'static, Board>, words: &str) -> bool {
 
 #[test]
 fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
-    // the maintainer, 2026-10-29, of auto (daily): "auto daily works great"; the read's mode is auto-daily
     let h = board(WIDE);
     let face = h
         .get_by_label("builds may use")
@@ -66,7 +60,6 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
 
 #[test]
 fn builds_go_on_time_is_said_in_the_callout_and_the_usage_card() {
-    // the maintainer, 2026-10-30, "yes": the lanes and Usage say when builds go on (goeson.rs has the rest)
     let h = board(WIDE);
     assert!(shows(&h, "Waits for room"), "the callout has no wait");
     assert!(
@@ -132,7 +125,6 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
 
 #[test]
 fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
-    // the maintainer, 2026-10-29: "there's no hover on day to view usage split by who used what and stuff"
     let mut h = board(WIDE);
     let chart = card(&h, "WEEK CHART").frame;
     let (start, from, to) = days()[1];
@@ -176,7 +168,6 @@ fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
 
 #[test]
 fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
-    // the maintainer, 2026-10-30: the chart's cursor followed the pointer anywhere in the window
     let mut h = board(WIDE);
     settle(&mut h);
     let chart = card(&h, "WEEK CHART").frame;
@@ -184,7 +175,6 @@ fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
     let x = chart
         .lerp_inside(egui::vec2(((from + to) / 2.0 / 100.0) as f32, 0.5))
         .x;
-    // the chart asks for a frame by itself only when its lit day changes (egui asks on a pointer move, too)
     let chart_asks = |h: &mut Harness<'static, Board>| {
         (0..8)
             .filter(|_| {
@@ -211,7 +201,6 @@ fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
     assert!(shows(&h, "Tue 27 Oct"), "a pointer on Tuesday shows no day");
 }
 
-/// The percent the tag on the week chart's axis reads (a number and " %", left of the chart), nearest to height `y`
 fn axis_tag(h: &Harness<'static, Board>, chart: egui::Rect, y: f32) -> f64 {
     let (texts, _) = texts_and_dots(h);
     let tag = texts
@@ -228,8 +217,6 @@ fn axis_tag(h: &Harness<'static, Board>, chart: egui::Rect, y: f32) -> f64 {
 
 #[test]
 fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_grow() {
-    // the maintainer, 2026-11-02: "don't lock horizontal usage line indicator at 100, but also don't let it expand the
-    // horizontal axis to infinity, let it cover all visible range"
     let mut h = board(WIDE);
     settle(&mut h);
     let chart = card(&h, "WEEK CHART").frame;
@@ -248,10 +235,9 @@ fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_g
             "{name}: the chart grew under the line ({first} then {later})"
         );
         assert!(
-            if above { later > 100.0 } else { later <= 1.0 }, // the top is 104 %, the foot is 0 %: no margin under it
+            if above { later > 100.0 } else { later <= 1.0 },
             "{name}: the tag reads {later} %, not at the edge"
         );
-        // the tag sits left of the chart: the picture takes in its width
         picture(
             &mut h,
             name,
@@ -262,7 +248,6 @@ fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_g
 
 #[test]
 fn the_gates_words_show_beside_the_week_pill_only_while_the_gate_holds() {
-    // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour; now "Waits for room"
     for held in [false, true] {
         let mut r = saved();
         common::usage(&mut r, |u| u.held = held.then(GatePause::default));
@@ -275,8 +260,6 @@ fn the_gates_words_show_beside_the_week_pill_only_while_the_gate_holds() {
     }
 }
 
-/// The maintainer, 2026-10-31: the week row read "Resets Mon 07:…" with both pills beside its value. The time is whole
-/// at 760 pt, at 1,100 and at 1,700, where the figures sit in one row
 #[test]
 fn the_week_row_keeps_its_reset_whole() {
     let reset = "Resets Mon 07:00";
@@ -305,7 +288,6 @@ fn the_week_row_keeps_its_reset_whole() {
     }
 }
 
-/// The words painted inside the Usage card
 fn words_in_usage(h: &Harness<'static, Board>) -> Vec<common::Text> {
     let frame = card(h, "USAGE").frame;
     common::texts_and_dots(h)
@@ -317,7 +299,6 @@ fn words_in_usage(h: &Harness<'static, Board>) -> Vec<common::Text> {
 
 #[test]
 fn a_failed_usage_call_shows_red_not_0() {
-    // no usage line: the old card drew "0 %", "0.0 %" and "Resets " as if they were real
     let why = "no usage line yet: prw-dev run usage has not answered";
     let mut r = saved();
     common::usage(&mut r, |u| u.line = Err(why.into()));
@@ -328,7 +309,6 @@ fn a_failed_usage_call_shows_red_not_0() {
         .find(|x| x.words == why)
         .expect("the reason is drawn");
     assert_eq!(red.colour, prw_dev::theme::RED);
-    // (the chart's own axis says "0 %": the figures are what must not be drawn)
     for made_up in [
         "0.0 %",
         "Resets",
@@ -342,7 +322,6 @@ fn a_failed_usage_call_shows_red_not_0() {
             "{made_up} is drawn with no line"
         );
     }
-    // the chart still draws what the series says; the gate still names its choice
     assert!(shows(&h, "builds may use"));
 }
 
@@ -373,9 +352,8 @@ fn the_share_column_says_reading_unknown_or_a_number() {
             .filter(|x| frame.contains(x.rect.center()))
             .collect::<Vec<_>>()
     };
-    // every session read once: a number each, its part of all the use counted ("< 1 %" is a runner under half a percent)
     let mut r = saved();
-    let one = common::usage_of(&r).week_unit.expect("a week unit"); // M units in 1 % of the week
+    let one = common::usage_of(&r).week_unit.expect("a week unit");
     r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner {
         runner: one,
         bugs: 2.0 * one,
@@ -389,7 +367,6 @@ fn the_share_column_says_reading_unknown_or_a_number() {
         "{:?}",
         words.iter().map(|x| &x.words).collect::<Vec<_>>()
     );
-    // a session not read yet: "reading", not "< 1 %"
     r["shares"] = serde_json::json!(Ok::<_, String>(None::<ByRunner>));
     let words = col(r.clone());
     assert!(
@@ -397,7 +374,6 @@ fn the_share_column_says_reading_unknown_or_a_number() {
         "the Share column says reading"
     );
     assert!(!words.iter().any(|x| x.words == "< 1 %"));
-    // shares that cannot be said, or no unit of the week: "unknown" in red
     r["shares"] = serde_json::json!(Err::<Option<ByRunner>, _>(
         "the week's start is not known: no usage calibration".to_string()
     ));
@@ -407,7 +383,6 @@ fn the_share_column_says_reading_unknown_or_a_number() {
         .find(|x| x.words == "unknown")
         .expect("unknown");
     assert_eq!(unknown.colour, prw_dev::theme::RED);
-    // a share is its part of the use counted, so no unit of the week leaves the number as it is
     let mut r = saved();
     r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner {
         runner: one,
@@ -424,7 +399,6 @@ fn the_share_column_says_reading_unknown_or_a_number() {
 
 #[test]
 fn a_course_that_is_not_read_is_not_0_in_the_sessions_line() {
-    // an older usage gave PR Watch's use as one number: no course, so no "PR Watch 0 %" and no inflated "Your sessions"
     let mut r = saved();
     let h = drawn_from(Board::new(r.clone()), WIDE);
     assert!(shows(&h, "Your sessions") && shows(&h, "the gate never stops these"));
@@ -444,7 +418,6 @@ fn a_course_that_is_not_read_is_not_0_in_the_sessions_line() {
 
 #[test]
 fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
-    // the maintainer, 2026-11-04: "day view still follows my cursor outside the chart unlike week view on usage"
     let mut h = board(WIDE);
     pick(&mut h, "chart", "Day");
     settle(&mut h);
@@ -464,8 +437,6 @@ fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
     );
 }
 
-/// The maintainer, 2026-11-08: "after we get rid of the split, tese could be horizontal, no Runs out on a second row".
-/// A plan with no 5-hour limit has three figures, in one row inside the Usage card
 #[test]
 fn three_figures_sit_in_one_row() {
     let mut r = saved();
@@ -494,7 +465,6 @@ fn three_figures_sit_in_one_row() {
     }
 }
 
-/// The week as it is on 2026-11-07: 82.9 % used with 74.7 % of the week gone, used at an even pace
 fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
     common::usage(r, |u| {
         u.gate.mode = mode;
@@ -510,8 +480,6 @@ fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
     prw_dev::chart::Chart::fill_in(r, &tz);
 }
 
-/// The 2026-11-07 dig: in share mode the card said "Not this week" at 82.9 % used with 74.7 % of the week gone, when the
-/// week runs out on Sunday before the Monday reset; the Day view's path (zigzag) knows it, the card read the plan alone
 #[test]
 fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_reset() {
     use prw_dev::reader::gaterule::Mode;
@@ -541,7 +509,6 @@ fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_re
     }
 }
 
-/// A mode with a plan of its own keeps the plan's time (auto (daily) of the saved read runs out Sunday 21:17 in its plan)
 #[test]
 fn runs_out_keeps_the_plan_s_time_in_a_mode_with_a_plan() {
     let r = saved();
@@ -576,7 +543,6 @@ fn a_week_that_lasts_says_not_before_the_reset() {
     );
 }
 
-/// The week's path up to `used` % at `gone` % of the week, the builds' use flat from 40 % of the week on
 fn paused_week(
     r: &mut serde_json::Value,
     mode: prw_dev::reader::gaterule::Mode,
@@ -624,8 +590,6 @@ fn runs_out_says_out_at_100() {
     }
 }
 
-/// Guards the item's case: 98.9 % used at 81.2 % of the week, the builds paused. It passed before the item's change (3b606989b
-/// had fixed the cause); the card must keep finding the hour
 #[test]
 fn runs_out_finds_an_hour_with_the_builds_paused() {
     use prw_dev::reader::gaterule::Mode;

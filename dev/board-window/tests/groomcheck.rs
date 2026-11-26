@@ -1,7 +1,3 @@
-// `prw-dev run groom-check` (src/cmds/groomcheck/): the queue groom's code checks, the hourly tick, the model sweep's due
-// times and list, and the just-added items' clean check, on made-up tools folders (a git repo around dev/). The cases are
-// the real ones of dev/topics/queue-groom.md: the four waits that were already done, the DECISIONS quotes that match no
-// title. No model, nothing real read.
 mod common;
 use common::Tools;
 use prw_dev::cmds::groomcheck::sweep::{due, Seen, Sweep};
@@ -14,7 +10,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
-const T0: i64 = 1_793_000_000; // 2026-11-06 ~07:00 UTC
+const T0: i64 = 1_793_000_000;
 const DAY: i64 = 86_400;
 const WEEK: i64 = 7 * DAY;
 
@@ -26,7 +22,6 @@ fn check(t: &Tools, w: &[&str], now: i64) -> String {
     run_at(t.path(), &args(w), now).unwrap()
 }
 
-/// The flags the check reports, as (lane, title, why): its lines read "lane · title: why"
 fn flags(t: &Tools) -> Vec<(String, String, String)> {
     let out = check(t, &[], T0);
     let line = |l: &str| {
@@ -72,7 +67,6 @@ fn commit_all(t: &Tools, message: &str) {
     git(t, &["commit", "-q", "-m", message]);
 }
 
-/// An item whose file holds `text` (written after the item: `Tools::item` writes its own words)
 fn worded(t: &Tools, sub: &str, id: &str, extra: Value, text: &str) {
     t.item(sub, id, extra);
     t.file(&format!("queue/items/{id}.md"), &format!("{text}\n"));
@@ -82,7 +76,6 @@ fn done(t: &Tools, id: &str) {
     t.item("done/refactor", id, json!({"done": {"sha": "abc1234"}}));
 }
 
-/// The four waits that were already done on 2026-11-06 (dev/topics/queue-groom.md, Dig), with the needs they name
 fn stale_waits(t: &Tools) {
     for id in [
         "rust-switch",
@@ -440,7 +433,7 @@ fn a_daily_sweep_needs_a_day_and_a_new_decision_or_a_new_flag_and_reads_the_shor
         "old",
         json!({"title": "Old one.", "queued": "2026-10-01 09:00"}),
     );
-    check(&t, &["sweep"], T0); // the weekly one, marks the decisions seen
+    check(&t, &["sweep"], T0);
     assert_eq!(
         check(&t, &["sweep"], T0 + 2 * DAY),
         "",
@@ -594,7 +587,7 @@ fn a_wrong_call_says_how_to_call_it_and_the_help_lists_the_command() {
 fn a_sweep_asked_for_now_runs_though_none_is_due_and_is_marked_like_the_due_one() {
     let t = Tools::new("gc-now");
     t.item("app", "a", json!({"title": "An app one."}));
-    check(&t, &["sweep"], T0); // the weekly one
+    check(&t, &["sweep"], T0);
     assert_eq!(check(&t, &["sweep"], T0 + 100), "", "none is due");
     let out: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + 100)).unwrap();
     assert_eq!(
@@ -640,7 +633,7 @@ fn the_sweep_session_starts_once_in_a_tmux_session_of_its_own_with_the_sweep_ask
 }
 
 fn write_queue(t: &Tools, body: &str) {
-    let sh = t.path().join("board-window/target/release/prw-dev"); // the program's place: the groom starts that
+    let sh = t.path().join("board-window/target/release/prw-dev");
     fs::create_dir_all(sh.parent().unwrap()).unwrap();
     fs::write(
         &sh,
@@ -1015,7 +1008,7 @@ fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts(
         "needs": ["d1", "live-need", "nowhere"], "valuable": "after the port"}),
     );
     t.file("queue/parked/bugs/p1.json", &json!({"id": "p1", "title": "Parked one.", "size": "S", "kind": "feature", "lane": "bugs", "content": ["items/p1.md"],
-        "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}).to_string()); // no queued time: its age is ?
+        "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}).to_string());
     t.file("queue/items/p1.md", "Why: p1 text.\n");
     t.item(
         "later/tests",
@@ -1091,9 +1084,6 @@ fn due_is_weekly_7_days_after_the_full_sweep_at_any_hour() {
     );
 }
 
-// ---- a lane that cannot build, and a lane that finished nothing for 3 h (the queue-stuck topic, 2026-11-10)
-
-/// A queue.log line stamped `secs` ago, in this Mac's time as `say` writes it
 fn log_line(t: &Tools, ago: i64, line: &str) {
     let at = jiff::Timestamp::from_second(T0 - ago)
         .unwrap()
@@ -1108,7 +1098,6 @@ fn log_line(t: &Tools, ago: i64, line: &str) {
 const GUARD: &str = "Guard tests hold the code's shape.";
 const SEVEN_FORTY: i64 = 7 * 3600 + 40 * 60;
 
-/// tools: the guard and a free item; refactor: a chain of two and 18 items behind it; refactor's last done 7 h 40 min ago
 fn chain(name: &str) -> Tools {
     let t = Tools::new(name);
     t.item("tools", "code-shape-guard", json!({"title": GUARD}));

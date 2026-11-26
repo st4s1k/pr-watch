@@ -1,7 +1,3 @@
-// prw-dev run side-by-side in Rust (cmds/sidebyside.rs): the finished picture is refused while its built half shows a real
-// word, naming it, and nothing is written; --blur-built blurs it; a failed shot keeps the earlier picture and leaves no file.
-// And the names guard's pattern and swap, which Rust's regex engine reads, not node's. Chrome and the Swift tools are made up
-// here: nothing is shot or read for real.
 use fancy_regex::Regex;
 use prw_dev::cmds::sidebyside::{draw, parse, World};
 use prw_dev::error::Error;
@@ -21,7 +17,6 @@ fn folder(name: &str) -> PathBuf {
     d
 }
 
-/// A black PNG of that size, at 144 dpi when asked
 fn png(width: u32, height: u32, dpi: bool) -> Vec<u8> {
     let mut data = Vec::new();
     let img = image::RgbImage::new(width, height);
@@ -37,7 +32,6 @@ fn png(width: u32, height: u32, dpi: bool) -> Vec<u8> {
     }
 }
 
-/// The made-up world's words: the picture's text lines (text, x, y), the blur calls it saw
 struct Made {
     lines: RefCell<Vec<(String, f64, f64)>>,
     blurred: RefCell<Vec<String>>,
@@ -56,7 +50,6 @@ impl Made {
         }
     }
 
-    /// readwords: each line's matches of the pattern it is given, 10 px a letter, 20 px high; blurboxes: the call kept, the lines it touches gone
     fn swift(&self, name: &str, args: &[String], given: &str) -> Result<String, Error> {
         if name == "blurboxes" {
             self.blurred.borrow_mut().push(args[1..].join(" "));
@@ -86,7 +79,6 @@ impl Made {
     }
 }
 
-/// A shot of 2 x the window in black; nothing written, and an error, for the page named
 fn shoot(fail: &'static str) -> impl Fn(&Path, &Path, u32, u32) -> Result<(), Error> {
     move |html, out, w, h| {
         if html.file_name().unwrap().to_str().unwrap() == fail {
@@ -97,7 +89,6 @@ fn shoot(fail: &'static str) -> impl Fn(&Path, &Path, u32, u32) -> Result<(), Er
     }
 }
 
-/// A folder with a built shot, a mockup and its page; `args` are the call's own
 struct World1 {
     dir: PathBuf,
     out: PathBuf,
@@ -186,7 +177,6 @@ fn a_failed_shot_keeps_the_earlier_picture_and_leaves_no_files() {
     fs::write(&w.out, &before).unwrap();
     let made = Made::new(&[]);
     for fail in [".item.png.html", ".item.png.mockup.png.html"] {
-        // the picture's shot, the mockup's copy
         let err = call(&w, &w.out, &["--redraw", "300"], &made, fail)
             .unwrap_err()
             .to_string();

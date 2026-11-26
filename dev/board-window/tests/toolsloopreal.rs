@@ -1,8 +1,3 @@
-// The tools loop's world on a real git and a real queue folder (src/loops/toolsworld.rs and lane.rs, and the worktree's making in
-// src/toolsland/world.rs): a made-up clone with a bare origin in a temp folder, the item's worktree beside it. A fresh worktree
-// is at main as origin has it, on its own branch; the first item follows the queue rule; the items added since the last look;
-// the VIP marks; the lane's "pause here"; the program's stamp. Ported from the queue's half of runner/ts/tests/toolsreal.test.mjs. No test starts a session, asks the usage
-// gate or tells this Mac's tmux anything. The loop's steps on a made-up world: toolsloop.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::lanemark::LaneMark;
@@ -20,7 +15,6 @@ use std::fs;
 
 const BRANCH: &str = "tools/first-item";
 
-/// A clone with its queue made, and the landing's real world on it (its ship world is the loop's too)
 fn made(name: &str) -> (World, Real) {
     let w = ready(name);
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
@@ -35,7 +29,6 @@ fn made(name: &str) -> (World, Real) {
     (w, real)
 }
 
-/// The first VIP item, none passed over
 fn vip_item(ship: &Ship) -> Option<Pick> {
     LaneQueue(ship).vip_item(&|_| false)
 }
@@ -47,7 +40,7 @@ fn queued(w: &World, id: &str, title: &str, extra: Value) {
 #[test]
 fn a_fresh_tree_is_at_origin_main_on_its_branch() {
     let (w, mut real) = made("fresh-tree");
-    let other = second(&w).branch.repo; // another Mac moves main: the clone has not taken it
+    let other = second(&w).branch.repo;
     fs::write(other.join("dev/new.txt"), "new\n").unwrap();
     git(&other, &["add", "-A"]);
     git(&other, &["commit", "-q", "-m", "main moved"]);
@@ -61,10 +54,10 @@ fn a_fresh_tree_is_at_origin_main_on_its_branch() {
     assert_eq!(real.branch_now(), BRANCH);
 
     assert!(real.branch_exists(BRANCH) && !real.branch_exists("tools/first-item-2"));
-    let free = Tree::free_branch("First item.", &mut |branch| real.branch_exists(branch)); // a kept branch is passed
+    let free = Tree::free_branch("First item.", &mut |branch| real.branch_exists(branch));
     assert_eq!(free, "tools/first-item-2");
 
-    assert!(real.fresh_tree(&free)); // the worktree made again: the first branch stays
+    assert!(real.fresh_tree(&free));
     assert_eq!(real.branch_now(), free);
     assert!(real.branch_exists(BRANCH));
 
@@ -88,7 +81,7 @@ fn the_first_item_follows_the_queue_rule() {
 
     queued(&w, "a-waits", "A waits.", json!({"needs": ["never-built"]}));
     queued(&w, "b-plain", "B plain.", json!({"size": "M"}));
-    let first = LaneQueue(ship).first_item().unwrap(); // an item with a need not done is passed over
+    let first = LaneQueue(ship).first_item().unwrap();
     assert_eq!(
         first,
         Pick {
@@ -105,10 +98,10 @@ fn the_first_item_follows_the_queue_rule() {
         first.text
     );
 
-    queued(&w, "a-waits", "A waits.", json!({})); // its need gone: S before M, it goes first
+    queued(&w, "a-waits", "A waits.", json!({}));
     assert_eq!(LaneQueue(ship).first_item().unwrap().name, "a-waits.json");
 
-    fs::write(w.q.pairs.root.join("tools/broken.json"), "{").unwrap(); // a broken pair: named, passed over
+    fs::write(w.q.pairs.root.join("tools/broken.json"), "{").unwrap();
     assert!(
         LaneQueue(ship)
             .unread_line()
@@ -123,7 +116,7 @@ fn the_first_item_follows_the_queue_rule() {
 fn new_items_are_the_files_added_since_the_last_look() {
     let (w, real) = made("new-items");
     queued(&w, "old-one", "Old one.", json!({}));
-    assert!(LaneQueue(&real.ship).new_items().is_empty()); // the first look only notes the files there are
+    assert!(LaneQueue(&real.ship).new_items().is_empty());
     put(
         &w.q,
         "queued",
@@ -132,7 +125,7 @@ fn new_items_are_the_files_added_since_the_last_look() {
         "New one.",
         json!({}),
         false,
-    ); // written by hand: the look commits it first
+    );
     assert_eq!(LaneQueue(&real.ship).new_items(), ["New one."]);
     assert!(
         git(&w.origin, &["ls-tree", "-r", "--name-only", "queue"]).contains("tools/new-one.json")
@@ -142,7 +135,7 @@ fn new_items_are_the_files_added_since_the_last_look() {
         w.q.tools.join("state/queue-seen-tools.json"),
         "[\"old-one.item\"]",
     )
-    .unwrap(); // a file turned into a pair is not new
+    .unwrap();
     assert_eq!(LaneQueue(&real.ship).new_items(), ["New one."]);
 }
 
@@ -161,12 +154,12 @@ fn a_vip_mark_whose_item_left_is_dropped() {
         json!([mark("gone", "Gone."), mark("here", "Here.")]).to_string(),
     )
     .unwrap();
-    assert_eq!(vip_item(ship).unwrap().name, "here.json"); // before the other one
+    assert_eq!(vip_item(ship).unwrap().name, "here.json");
     let left: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(left, json!([mark("here", "Here.")]));
 
     queued(&w, "needed", "Needed.", json!({}));
-    queued(&w, "here", "Here.", json!({"needs": ["needed"]})); // what a VIP needs is built first
+    queued(&w, "here", "Here.", json!({"needs": ["needed"]}));
     assert_eq!(vip_item(ship).unwrap().name, "needed.json");
 
     fs::write(
@@ -174,7 +167,7 @@ fn a_vip_mark_whose_item_left_is_dropped() {
         "Built in 3 parts.\nPart 1 built 2026-11-10.\n",
     )
     .unwrap();
-    LaneQueue(ship).vip_done("here.json"); // more parts to build: its mark stays
+    LaneQueue(ship).vip_done("here.json");
     assert!(file.exists());
     fs::write(w.q.pairs.root.join("items/here.md"), "Words of Here.\n").unwrap();
     LaneQueue(ship).vip_done("here.json");
@@ -194,7 +187,7 @@ fn pause_here_is_the_lanes_own_mark() {
             "First item.".to_string(),
         ],
     )
-    .unwrap(); // the devboard's ‖
+    .unwrap();
     LaneMark::run(
         &w.q.tools,
         &[
@@ -209,7 +202,7 @@ fn pause_here_is_the_lanes_own_mark() {
         &w.q.tools,
         &["tools".to_string(), "pause-here".to_string(), String::new()],
     )
-    .unwrap(); // the line taken away
+    .unwrap();
     assert_eq!(pause_mark().trim(), "");
 }
 
@@ -219,19 +212,17 @@ fn the_stamp_changes_with_the_program() {
     let program = w.tmp.join("prw-dev");
     fs::write(&program, "one").unwrap();
     let first = Pass::stamp_of(&program);
-    assert_eq!(Pass::stamp_of(&program), first); // the same file: no restart after every item
+    assert_eq!(Pass::stamp_of(&program), first);
     fs::write(&program, "a new build").unwrap();
     assert_ne!(Pass::stamp_of(&program), first);
 }
 
-/// One runner pass: its first item, held (none) when its picture is missing
 fn pass(ship: &Ship) -> Option<Pick> {
     LaneQueue(ship)
         .first_item()
         .filter(|pick| LaneQueue(ship).picture_ready(pick))
 }
 
-/// The passes until an item is ready to build (a held item is passed over); none when no pass gives one
 fn picked(ship: &Ship) -> Option<Pick> {
     while let Some(pick) = LaneQueue(ship).first_item() {
         if LaneQueue(ship).picture_ready(&pick) {
@@ -241,7 +232,6 @@ fn picked(ship: &Ship) -> Option<Pick> {
     None
 }
 
-/// The same for the VIP pick
 fn vip_picked(ship: &Ship) -> Option<Pick> {
     while let Some(pick) = LaneQueue(ship).vip_item(&|_| false) {
         if LaneQueue(ship).picture_ready(&pick) {
@@ -406,12 +396,12 @@ fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
     .unwrap();
     queued(&w, "plain", "Plain.", json!({}));
 
-    assert_eq!(pass(ship), None); // pic-one is held, its mockup starts
+    assert_eq!(pass(ship), None);
     let draws = fs::read_to_string(ship.home.join("draws.txt")).unwrap();
     assert_eq!(draws.lines().count(), 1, "one mockup per pass: {draws}");
     assert!(draws.starts_with("pic-one:"), "{draws}");
 
-    assert_eq!(pass(ship), None); // then pic-two
+    assert_eq!(pass(ship), None);
     assert_eq!(
         fs::read_to_string(ship.home.join("draws.txt"))
             .unwrap()
@@ -440,7 +430,7 @@ fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
         prw_dev::queue::pictures::Waits::end_file(&state, "lost-pic"),
         "{}",
     )
-    .unwrap(); // the session ended, no file drawn
+    .unwrap();
     assert_eq!(picked(ship), None);
     assert!(!prw_dev::queue::pictures::Waits::read(&state)["lost-pic"].agent);
     assert_eq!(picked(ship), None);
@@ -472,5 +462,5 @@ fn pause_here_on_a_held_item_stops_the_items_under_it() {
         ],
     )
     .unwrap();
-    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "held-pic.json"); // the runner stops here before it checks the picture
+    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "held-pic.json");
 }

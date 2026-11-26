@@ -1,8 +1,3 @@
-// The errors loop (src/errors/mod.rs) on a made-up world: what a stopped loop took given back first, Stop ending it at its top,
-// Pause or a red health check taking nothing, a batch said and triaged by one session whose task holds the records, READY
-// settling the batch, a triage that did not finish giving it back, records with no id, a nap between looks. Then the real
-// world's Pause, and the triage session's own tag and Pause. They were runner/ts/tests/errorsloop.test.mjs. The records
-// themselves: tests/errorwatch.rs.
 use prw_dev::errors::world::Real;
 use prw_dev::errors::{ErrorsLoop, ErrorsWorld, NAP, SAID};
 use prw_dev::session::world::Real as SessionWorld;
@@ -12,7 +7,6 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 
-/// The records as the triage reads them, as the take prints them
 fn two_json() -> String {
     format!(
         r#"[{{"id": "e1", "message": "  GitHub\n  said   no "}}, {{"id": "e2", "message": "{}"}}]"#,
@@ -27,8 +21,6 @@ fn two() -> Vec<Value> {
     ]
 }
 
-/// A made-up world: the batches the take gives one after another (none left: none), the triage's result line, Pause, the health
-/// check, Stop pressed after `stop_after` naps; what it said, the calls, the sessions, the naps
 struct Made {
     batches: VecDeque<Vec<Value>>,
     result: String,
@@ -137,7 +129,6 @@ fn a_batch_is_said_triaged_by_one_session_with_the_records_under_its_task_and_se
         .ends_with(&format!("\n\nThe records (JSON):\n{}", two_json())));
 }
 
-// Node's own text for this call, kept from a run of errorsloop.ts before it went: the task is the same word for word
 #[test]
 fn the_triages_task_is_nodes_word_for_word() {
     let node = fs::read_to_string(
@@ -316,7 +307,6 @@ fn after_ready_each_line_of_lines_is_told_once_after_failed_none() {
     assert_eq!(failed.calls, ["take", "untake e1 e2"]);
 }
 
-// It was waits.test.mjs's line on the errors loop: a runner's own Pause holds only that runner, never the loop or its triage
 #[test]
 fn only_the_top_pause_holds_the_loop_and_its_triage_session() {
     let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -344,5 +334,5 @@ fn only_the_top_pause_holds_the_loop_and_its_triage_session() {
     )
     .unwrap();
     assert_eq!(paused(&tools), (true, true));
-    assert_eq!(Real::flags().tag.as_deref(), Some("errors: ")); // its lines in queue.log are the loop's
+    assert_eq!(Real::flags().tag.as_deref(), Some("errors: "));
 }

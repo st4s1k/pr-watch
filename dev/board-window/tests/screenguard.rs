@@ -1,11 +1,8 @@
-// The runner sessions' screen guard (src/cmds/screenguard.rs, the twin of runner/ts/screenguard.ts): it refuses a command
-// that could put something on the maintainer's screen. Each command here, and each refusal, as the node tests had them.
 use prw_dev::cmds::screenguard::ScreenGuard;
 use serde_json::json;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-/// The guard on one tool call: its refusal, "" when it runs
 fn guarded(command: &str) -> String {
     tool(command, "Bash")
 }
@@ -124,7 +121,6 @@ fn the_headless_browser_shoot_py_and_open_said_as_a_word_go_through() {
     }
 }
 
-/// The built program on the hook's JSON: its exit code and what it said on stderr
 fn hook(input: &str) -> (Option<i32>, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["run", "screenguard"])

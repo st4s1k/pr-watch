@@ -1,6 +1,3 @@
-// The counts in a lane's header and in the Lanes title (src/lanehead.rs): "N waiting  N done  N parked  N later", each lane's
-// own, and the Lanes title's the five lanes added up (the maintainer, 2026-11-14: the title shows the totals in the same look;
-// the item devboard-queue-tables-three-changes: "N later" in grey after parked in every lane's header).
 mod common;
 use common::{picture, running, saved, settle, WIDE};
 
@@ -69,7 +66,6 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
             ("7".to_string(), "later".to_string())
         ]
     );
-    // parked is amber while any is parked, plain at 0, as in a lane's header
     assert_eq!(
         format!("{:?}", total[2].tone),
         if sum(2) == "0" { "Plain" } else { "Warn" }

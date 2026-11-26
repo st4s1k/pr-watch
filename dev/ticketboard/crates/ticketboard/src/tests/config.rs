@@ -6,9 +6,9 @@ const FILE: &str = ".config/ticketboard/config.json";
 #[test]
 fn the_tickets_dir_is_read_and_home_tickets_is_the_default() {
     let home = Temp::new();
-    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets")); // no file
+    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets"));
     home.put(FILE, r#"{"jira_site": "https://jira.example"}"#);
-    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets")); // no key
+    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets"));
     home.put(
         FILE,
         r#"{"tickets_dir": "/work/tickets", "jira_site": "https://jira.example/"}"#,
@@ -19,8 +19,8 @@ fn the_tickets_dir_is_read_and_home_tickets_is_the_default() {
     home.put(FILE, r#"{"tickets_dir": "~/Workspace/tickets"}"#);
     assert_eq!(
         Config::read(&home.0).tickets_dir,
-        home.0.join("Workspace/tickets") // ~/ is the home
+        home.0.join("Workspace/tickets")
     );
     home.put(FILE, "not json");
-    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets")); // a broken file is no file
+    assert_eq!(Config::read(&home.0).tickets_dir, home.0.join("tickets"));
 }

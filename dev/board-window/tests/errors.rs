@@ -1,6 +1,3 @@
-// The Errors card, read by the window from real files in a temp tools folder: state/errors.json, the bug runner's lines of
-// queue.log (given as lines), the item files, and a temp git repo for the fixes that landed on main (the read in Rust,
-// part 10). What it cannot read is red where the card would show it and counted in the header, never a calm card.
 mod common;
 use common::saved;
 use common::{ago, at, commit_files, drawn_from, fold, git, tag_head, texts_and_dots, Tools, WIDE};
@@ -11,23 +8,19 @@ use prw_dev::Board;
 use serde_json::{json, Value};
 
 const ID: &str = "aaaaaaaaaaaa";
-/// The day the logs below are of, and a record taken long before any commit a test makes
 const TAKEN: &str = "2026-10-31T09:00:10";
 const OLD: &str = "2026-10-01T09:00:10";
 
-/// 2026-10-31 12:00, this Mac's time
 fn now() -> jiff::Zoned {
     at("2026-10-31 12:00").to_zoned(TimeZone::system())
 }
 
-/// A record the triage decided: its kind and title, taken at `taken` and decided five minutes later (`at` set)
 fn record(id: &str, kind: &str, title: &str, taken: &str) -> Value {
     json!({"id": id, "severity": "warning", "source": "reported by fix-x", "message": format!("{id} failed"),
         "link": "https://x/y/pull/1", "failingSince": "2026-10-31T08:00:00", "taken": taken, "untaken": null,
         "outcome": {"kind": kind, "text": title, "title": title, "at": "2026-10-31T09:05:00"}})
 }
 
-/// The Errors read from the store and these lines of 2026-10-31 (a queue.log that is there)
 fn read(t: &Tools, store: &[Value], log: &[&str]) -> Result<Errors, String> {
     t.file("state/errors.json", &json!(store).to_string());
     let mut kept = Kept::default();
@@ -36,7 +29,6 @@ fn read(t: &Tools, store: &[Value], log: &[&str]) -> Result<Errors, String> {
     errors::read(&mut kept, t.path(), &lines, true, &now()).map_err(|why| why.to_string())
 }
 
-/// The words painted inside a card
 fn words_in(h: &common::H, key: &str) -> Vec<common::Text> {
     let frame = common::card(h, key).frame;
     texts_and_dots(h)
@@ -50,7 +42,6 @@ fn status(t: &Tools, store: &[Value], log: &[&str]) -> Status {
     read(t, store, log).unwrap().rows[0].status.clone()
 }
 
-/// A repo above the tools folder with one commit, and origin/main at it
 fn main_with(t: &Tools, subject: &str) -> String {
     let sha = commit_files(t, subject, &[("a.txt", subject)]);
     git(
@@ -74,7 +65,6 @@ fn followed_through_the_bug_runners_lines() {
     );
     assert_eq!(status(&t, &store, &[start]), Status::Building);
     assert_eq!(status(&t, &store, &[start, ready]), Status::Shipping);
-    // a release of main after the push: the bug runner's own line names the tag
     let got = status(
         &t,
         &store,
@@ -83,12 +73,10 @@ fn followed_through_the_bug_runners_lines() {
     assert_eq!(got, Status::Fixed("v1.2.3".into()));
     assert_eq!(got.words(), "fixed in v1.2.3");
     assert!(got.finished());
-    // pushed, then main's own release line holds it
     let pushed = [start, ready, "09:30 [bugs]   nothing to release"];
     assert_eq!(status(&t, &store, &pushed), Status::Pushed);
     let later = [pushed.as_slice(), &["09:50   released v1.2.4"]].concat();
     assert_eq!(status(&t, &store, &later), Status::Fixed("v1.2.4".into()));
-    // the usual path: the bug runner's push line, then another job's release line without the [bugs] prefix
     let pushed_to_main = [start, ready, "09:25 [bugs]   pushed abc1234 to main"];
     assert_eq!(status(&t, &store, &pushed_to_main), Status::Pushed);
     let released = [pushed_to_main.as_slice(), &["09:50   released v1.2.5"]].concat();
@@ -96,7 +84,6 @@ fn followed_through_the_bug_runners_lines() {
         status(&t, &store, &released),
         Status::Fixed("v1.2.5".into())
     );
-    // a stop or no progress sends a build back to the list; a parked line parks it
     assert_eq!(
         status(
             &t,
@@ -115,7 +102,6 @@ fn followed_through_the_bug_runners_lines() {
         &[start, "09:10 [bugs]   parked \"Fix the thing.\": needs you"],
     );
     assert_eq!((parked.clone(), parked.finished()), (Status::Parked, true));
-    // lines before the record was taken, and another runner's, do not count
     assert_eq!(
         status(&t, &store, &["08:00 [bugs] start: Fix the thing."]),
         Status::Queued
@@ -124,7 +110,6 @@ fn followed_through_the_bug_runners_lines() {
         status(&t, &store, &["09:05 [tools] start: Fix the thing."]),
         Status::Queued
     );
-    // a record the triage did not queue is done; one not decided yet is being looked at, one given back waits
     let note = record(ID, "network", "Network drop", TAKEN);
     let done = status(&t, &[note], &[]);
     assert_eq!((done.clone(), done.finished()), (Status::Done, true));
@@ -138,7 +123,7 @@ fn followed_through_the_bug_runners_lines() {
 #[test]
 fn a_row_says_when_newest_first_and_the_counts() {
     let t = Tools::new("rows");
-    main_with(&t, "First"); // a git that answers, and the bug still in its queue
+    main_with(&t, "First");
     t.item(
         "bugs",
         "fix",
@@ -161,7 +146,6 @@ fn a_row_says_when_newest_first_and_the_counts() {
         (got.rows[0].when.as_str(), got.rows[1].when.as_str()),
         ("08:00", "yesterday 08:00")
     );
-    // handled today: decided today; in progress: not finished; done: finished
     assert_eq!(
         (
             got.counts.handled_today,
@@ -183,12 +167,10 @@ fn a_commit_with_its_title_is_fixed_in_the_first_tag_holding_it() {
         ("another", "Another title entirely"),
         ("yet", "Yet another title"),
     ] {
-        t.item("bugs", id, json!({"title": title, "lane": "bugs"})); // still queued: only main's commits can end them
+        t.item("bugs", id, json!({"title": title, "lane": "bugs"}));
     }
     main_with(&t, "First");
-    // no commit of the title yet: it stays queued
     assert_eq!(status(&t, &store, &[]), Status::Queued);
-    // the title as a subject, closing full stop or none: fixed, and no tag holds it yet
     commit_files(&t, "Fix the thing", &[("b.txt", "b")]);
     git(
         t.path().parent().unwrap(),
@@ -201,7 +183,6 @@ fn a_commit_with_its_title_is_fixed_in_the_first_tag_holding_it() {
         (Status::Unreleased, "fixed, not released yet")
     );
     assert!(got.finished());
-    // the first tag that holds it, not a later one
     tag_head(&t, "v1.2.4");
     commit_files(&t, "Another", &[("c.txt", "c")]);
     tag_head(&t, "v1.2.5");
@@ -211,7 +192,6 @@ fn a_commit_with_its_title_is_fixed_in_the_first_tag_holding_it() {
         &["update-ref", "refs/remotes/origin/main", "HEAD"],
     );
     assert_eq!(status(&t, &store, &[]), Status::Fixed("v1.2.4".into()));
-    // a commit under another title that names the record (whole) fixes it too; a longer id does not
     let named = [record("cccccccccccc", "bug", "Another title entirely", OLD)];
     assert_eq!(
         status(&t, &named, &[]),
@@ -242,7 +222,6 @@ fn a_commit_with_its_title_is_fixed_in_the_first_tag_holding_it() {
         Status::Queued,
         "ccccccccccc is not cccccccccccc"
     );
-    // a commit from before the record was taken is not its fix
     let late = [record(ID, "bug", "Fix the thing.", "2999-01-01T00:00:00")];
     assert_eq!(status(&t, &late, &[]), Status::Queued);
 }
@@ -258,7 +237,6 @@ fn a_queued_item_gone_from_every_folder_is_dropped() {
         (Status::Dropped, true),
         "no folder holds it"
     );
-    // still queued: by its title, its spaces and closing full stops as they fall
     t.item(
         "bugs",
         "gone-item",
@@ -266,13 +244,11 @@ fn a_queued_item_gone_from_every_folder_is_dropped() {
     );
     assert_eq!(status(&t, &store, &[]), Status::Queued);
     std::fs::remove_file(t.path().join("queue/bugs/gone-item.json")).unwrap();
-    // parked under a new title that names the record in its text
     t.item("parked/bugs", "other", json!({"title": "Another title.", "lane": "bugs", "parked": {"at": "2026-10-30 10:00", "why": "x"}}));
     assert_eq!(status(&t, &store, &[]), Status::Dropped);
     t.file("queue/items/other.md", &format!("Why: Error {ID} again.\n"));
     assert_eq!(status(&t, &store, &[]), Status::Queued);
     std::fs::remove_file(t.path().join("queue/parked/bugs/other.json")).unwrap();
-    // an item file that cannot be read could be this one: not dropped, and said
     t.file("queue/bugs/broken.json", "{ not json");
     let got = read(&t, &store, &[]).unwrap();
     assert_eq!(got.rows[0].status, Status::Queued);
@@ -330,7 +306,6 @@ fn a_kind_banana_is_red_and_counted() {
     );
     let why = format!("Error {ID}: kind \"banana\" is not one the triage gives");
     assert_eq!(got.bad, std::slice::from_ref(&why));
-    // the header counts it; the card says it in red and does not call the error done
     t.file("state/errors.json", &json!(store).to_string());
     let mut made = json!({});
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
@@ -373,7 +348,6 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
         .unwrap_err()
         .to_string();
     assert_eq!(err, "state/errors.json is not a list");
-    // the overlay counts it for the header, the card shows the reason and no 0 counts
     t.file("state/errors.json", "{ not json");
     let mut made = json!({});
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
@@ -439,7 +413,6 @@ fn no_errors_json_is_no_errors_yet() {
 
 #[test]
 fn a_git_that_fails_and_a_log_that_is_gone_are_said_and_the_rows_stay() {
-    // no commit in the temp repo: git cannot read origin/main
     let t = Tools::new("gitfails");
     let store = [record(ID, "bug", "Fix the thing.", OLD)];
     let got = read(&t, &store, &[]).unwrap();
@@ -453,7 +426,6 @@ fn a_git_that_fails_and_a_log_that_is_gone_are_said_and_the_rows_stay() {
         "{:?}",
         got.bad
     );
-    // a queue.log that is gone: where the bug stands is not known
     t.file("state/errors.json", &json!(store).to_string());
     let got = errors::read(&mut Kept::default(), t.path(), &[], false, &now()).unwrap();
     assert_eq!(got.rows[0].status, Status::Unknown);
@@ -468,15 +440,12 @@ fn a_git_that_fails_and_a_log_that_is_gone_are_said_and_the_rows_stay() {
 #[test]
 fn clear_done_leaves_an_id_that_failed_again_and_goes_on() {
     let t = Tools::new("again");
-    // the same record failed twice: the first entry was fixed (done), the newer is queued; the store clears every entry of an id,
-    // so Clear done must not name the id while the newer one goes on
     let mut first = record(ID, "network", "Network drop", "2026-10-30T09:00:10");
     first["failingSince"] = json!("2026-10-30T08:00:00");
     let newer = record(ID, "bug", "Fix the thing.", TAKEN);
     let other = record("bbbbbbbbbbbb", "known", "Known", "2026-10-30T10:00:10");
     let got = read(&t, &[first, newer, other], &[]).unwrap();
     assert_eq!(got.finished(), ["bbbbbbbbbbbb"]);
-    // and an id that is done in two entries is named once
     let twice = [
         record("cccccccccccc", "network", "a", TAKEN),
         record("cccccccccccc", "known", "b", "2026-10-30T09:00:10"),
@@ -509,7 +478,6 @@ fn a_tag_found_is_kept_for_the_next_read() {
     prw_dev::reader::landed::keep(&mut kept, t.path());
     let first = errors::read(&mut kept, t.path(), &[], true, &now).unwrap();
     assert_eq!(first.rows[0].status, Status::Fixed("v1.2.4".into()));
-    // a tag that holds a commit never changes: the same Kept asks git no more (the tag is gone from git, and still said)
     git(
         t.path().parent().unwrap(),
         &ago(0),
@@ -518,7 +486,6 @@ fn a_tag_found_is_kept_for_the_next_read() {
     prw_dev::reader::landed::keep(&mut kept, t.path());
     let again = errors::read(&mut kept, t.path(), &[], true, &now).unwrap();
     assert_eq!(again.rows[0].status, Status::Fixed("v1.2.4".into()));
-    // a commit no tag holds yet is asked again
     let mut fresh = Kept::default();
     prw_dev::reader::landed::keep(&mut fresh, t.path());
     assert_eq!(
@@ -589,7 +556,7 @@ fn a_read_with_unchanged_main_spawns_no_git() {
         t.path().parent().unwrap(),
         &ago(0),
         &["update-ref", "refs/heads/queue", "HEAD"],
-    ); // a queue commit is not a move of main
+    );
     prw_dev::reader::landed::keep(&mut kept, t.path());
     assert_eq!(
         prw_dev::reader::git_runs(),

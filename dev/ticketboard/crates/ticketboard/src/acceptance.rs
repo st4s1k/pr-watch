@@ -1,6 +1,3 @@
-//! Where each acceptance criterion stands, grouped by state: from WORK.md's Acceptance table (which test proves it, in
-//! which subtask, read against that subtask's PR, its CI and the code), or on older files from the AC items in Todo and
-//! the build order's lines. And the planning steps 1–6 from the story folder.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -11,7 +8,6 @@ use crate::subtask::Subtask;
 use crate::words::Words;
 use crate::work::{AcRow, Work};
 
-/// A state, the words about it, and what it needs.
 type Group = (String, String, String);
 
 const TABLE_ORDER: [&str; 10] = [
@@ -20,7 +16,6 @@ const TABLE_ORDER: [&str; 10] = [
 ];
 const ITEMS_ORDER: [&str; 6] = ["met", "review", "drafted", "open", "waits", "loose"];
 
-/// The mark and tone of a state.
 fn mark(state: &str) -> (&'static str, Tone) {
     match state {
         "met" => ("✓", Tone::Green),
@@ -30,7 +25,7 @@ fn mark(state: &str) -> (&'static str, Tone) {
         "missing" => ("!", Tone::Amber),
         "open" => ("○", Tone::Dim),
         "untested" | "waits" => ("○", Tone::Amber),
-        _ => ("·", Tone::Dim), // ignored, loose
+        _ => ("·", Tone::Dim),
     }
 }
 
@@ -49,7 +44,6 @@ pub struct Acceptance {
     pub total: u32,
     pub met: usize,
     pub groups: Vec<AccGroup>,
-    /// Read from the Acceptance table.
     pub table: bool,
 }
 
@@ -57,7 +51,6 @@ fn group_of(state: &str, what: &str, need: &str) -> Group {
     (state.into(), what.into(), need.into())
 }
 
-/// The groups built so far, in the order they were first named, each with its AC numbers.
 #[derive(Default)]
 struct Groups(Vec<(String, Group, Vec<u32>)>);
 
@@ -70,7 +63,6 @@ impl Groups {
         }
     }
 
-    /// In order of their state, then of their first AC.
     fn grouped(self, order: &[&str]) -> Vec<AccGroup> {
         let place = |state: &str| {
             order
@@ -96,7 +88,6 @@ impl Groups {
     }
 }
 
-/// A key's home row, when it has several repos.
 fn home_rows(subs: &[Subtask]) -> BTreeMap<&str, &Subtask> {
     let mut by_key = BTreeMap::new();
     for s in subs {
@@ -129,7 +120,6 @@ impl Acceptance {
             let g = if !r.ignored.is_empty() {
                 group_of("ignored", &r.ignored, "")
             } else if let (true, false, Some(s)) = (r.tests.is_empty(), r.other.is_empty(), s) {
-                // proven another way (a one-time check, a code reading): it follows its subtask's PR, marked not a test
                 if merged {
                     group_of("met", &format!("met in {}{pr}, not a test", s.key), "")
                 } else if main.is_some() {
@@ -189,7 +179,6 @@ impl Acceptance {
                 group_of("open", "its subtask is not in this story", "")
             };
             if !r.nfr.is_empty() {
-                // an NFR: a line of its own, under the ACs
                 nfrs.push((g, &r.nfr));
                 continue;
             }
@@ -222,8 +211,6 @@ impl Acceptance {
         }
     }
 
-    /// Older WORK.md files, with no Acceptance table: the AC items in Todo, and the build order's lines (`covers`, in
-    /// `order`) for the rest.
     fn from_items(
         subs: &[Subtask],
         total: u32,
@@ -258,19 +245,16 @@ impl Acceptance {
             .flat_map(|s| s.acs.iter().map(|a| a.0))
             .collect();
         let all = total.max(listed.iter().copied().max().unwrap_or(0));
-        // An AC with no item of its own follows the subtask whose build-order line covers it
         let by_key = home_rows(subs);
         let mut loose = Vec::new();
         for n in 1..=all {
             if listed.contains(&n) {
                 continue;
             }
-            // several lines may name it ("gates the AC 1 test"): the one that names the most ACs is the tests' subtask
             let mut lines: Vec<(&String, &Vec<u32>)> = covers
                 .iter()
                 .filter(|(k, ns)| ns.contains(&n) && by_key.contains_key(k.as_str()))
                 .collect();
-            // on a tie the line that comes first in the build order wins
             let first = |key: &str| order.iter().position(|k| k == key);
             lines.sort_by_key(|(k, ns)| (std::cmp::Reverse(ns.len()), first(k)));
             match lines.first().and_then(|(k, _)| by_key.get(k.as_str())) {
@@ -300,7 +284,6 @@ impl Acceptance {
     }
 }
 
-/// Where the ACs a subtask covers stand, from where the subtask stands.
 fn covered(s: &Subtask) -> (&'static str, String) {
     if s.group == crate::model::Group::Merged {
         return ("met", format!("met in {}", s.key));
@@ -318,8 +301,6 @@ fn covered(s: &Subtask) -> (&'static str, String) {
     }
 }
 
-/// An AC line split into its note and its words: `^AC \d+\s*\(([^)]*)\)` gives the note; the words are the line
-/// without `^AC \d+\s*(\([^)]*\))?\s*:?\s*`.
 fn split_ac(line: &str) -> (Option<String>, String) {
     let Some(rest) = line.strip_prefix("AC ") else {
         return (None, line.to_string());
@@ -341,21 +322,18 @@ fn split_ac(line: &str) -> (Option<String>, String) {
     (note, after.to_string())
 }
 
-/// Steps 1–6 of planning, from the story folder.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Planning {
     pub done: bool,
     pub steps: Vec<Step>,
 }
 
-/// The local time of `ms`, as `2026-11-11 09:30`.
 fn stamp(ms: i64) -> String {
     let secs = ms.div_euclid(1000);
     let local = clock::stamp(secs + clock::local_offset(secs));
     format!("{} {}", &local[..10], &local[11..16])
 }
 
-/// `synced (\d{4}-\d\d-\d\d(?: \d\d:\d\d)?)`: the date WORK.md says it synced.
 fn synced_in(text: &str) -> Option<String> {
     let shape = |s: &str, pattern: &str| {
         s.len() >= pattern.len()
@@ -374,8 +352,6 @@ fn synced_in(text: &str) -> Option<String> {
 }
 
 impl Planning {
-    /// Steps 1–6 from the story folder: the exports, a briefing, WORK.md and its sections; and the steps a session was
-    /// seen doing (`seen`). A brief not written is skipped once a later step is done.
     pub fn read(
         facts: &dyn Facts,
         folder: &Path,

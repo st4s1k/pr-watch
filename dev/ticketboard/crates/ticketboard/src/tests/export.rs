@@ -19,7 +19,7 @@ fn a_changed_ticket_is_saved_again_in_the_boards_own_folder() {
     let fake = FakeJira::start(&[(STORY_ROUTE, STORY_XML), (SUB_ROUTE, SUB_XML)]);
     let saved = Export::save(&jira_at(&fake), &folder.0, "ABC-100").expect("saved");
     assert_eq!(saved, ["ABC-100", "ABC-101"]);
-    assert_eq!(folder.text("ABC-100.xml").as_deref(), Some(STORY_XML)); // the old one is replaced
+    assert_eq!(folder.text("ABC-100.xml").as_deref(), Some(STORY_XML));
     assert_eq!(folder.text("ABC-101.xml").as_deref(), Some(SUB_XML));
     let left = fs::read_dir(&folder.0).expect("a folder").count();
     assert_eq!(left, 2, "no temp file is left");
@@ -37,6 +37,6 @@ fn an_answer_that_is_not_the_tickets_xml_saves_nothing() {
     assert_eq!(
         folder.text("ABC-100.xml").as_deref(),
         Some("<item>old</item>")
-    ); // kept as it was
+    );
     assert_eq!(folder.text("ABC-101.xml"), None);
 }

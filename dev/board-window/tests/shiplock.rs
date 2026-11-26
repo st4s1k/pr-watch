@@ -1,13 +1,9 @@
-// The ship lock (src/ship/hold.rs, the twin of runner/ts/hold.ts): a real lock folder in a temp folder, a made-up world around
-// it. A free lock is taken with its pid and note, a dead holder's too, a live holder is waited for and said once, and none is taken
-// while stopping now; who a lock names for each lane. They were the lock's tests of runner/ts/tests/waits.test.mjs.
 use prw_dev::ship::hold::{LockWorld, Step, LOOK};
 use prw_dev::ship::lane::Lane;
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// When the lock folder last changed, "HH:MM", this Mac's time
 fn since(lock: &Path) -> String {
     let at = jiff::Timestamp::try_from(fs::metadata(lock).unwrap().modified().unwrap()).unwrap();
     at.to_zoned(jiff::tz::TimeZone::system())
@@ -21,7 +17,6 @@ const QUEUE_CHANGE: Step = Step {
     next: "pushes the queue change",
 };
 
-/// state/.ship.lock in a temp folder of this test's own, not made yet
 fn lock_at(name: &str) -> PathBuf {
     let state = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("shiplock-{name}-{}", std::process::id()));
@@ -30,7 +25,6 @@ fn lock_at(name: &str) -> PathBuf {
     state.join(".ship.lock")
 }
 
-/// The lock held by `pid` for `note`
 fn held(lock: &Path, pid: &str, note: &str) {
     fs::create_dir(lock).unwrap();
     fs::write(lock.join("for"), format!("{note}\n")).unwrap();
@@ -41,8 +35,6 @@ fn text(lock: &Path, name: &str) -> String {
     fs::read_to_string(lock.join(name)).unwrap_or_default()
 }
 
-/// The lock taken for pid 77 by `step`: what was said and each sleep. `alive`: the pids that run; `slept`: called at each sleep
-/// with how many there were; `stopped`: state/STOPPED's text at each look, by how many sleeps there were
 fn take(
     lock: &Path,
     step: &Step,
@@ -95,7 +87,7 @@ fn a_live_holder_is_waited_for_and_said_once() {
     let at = since(&lock);
     let lets_go = |n| {
         if n == 2 {
-            fs::remove_dir_all(&lock).unwrap(); // its holder let go at the second look
+            fs::remove_dir_all(&lock).unwrap();
         }
     };
     let (said, slept) = take(&lock, &QUEUE_CHANGE, &["41"], &lets_go, &|_| String::new());
@@ -103,7 +95,6 @@ fn a_live_holder_is_waited_for_and_said_once() {
     assert_eq!(said, [format!("  waits for the bug runner's release v1.154.3 (since {at}), then pushes the queue change")]);
     assert_eq!(text(&lock, "pid"), "77\n");
 
-    // a waiter that is no runner names itself, and a holder with no note is named by its pid
     fs::remove_dir_all(&lock).unwrap();
     held(&lock, "41", "");
     let at = since(&lock);
@@ -126,7 +117,7 @@ fn a_new_holder_that_took_the_lock_meanwhile_is_said_too() {
     held(&lock, "41", "the bug runner: release v1.154.3");
     let changes = |n| match n {
         2 => {
-            fs::write(lock.join("for"), "the bug runner: queue change\n").unwrap(); // 41 let go and 43 took it
+            fs::write(lock.join("for"), "the bug runner: queue change\n").unwrap();
             fs::write(lock.join("pid"), "43\n").unwrap();
         }
         4 => fs::remove_dir_all(&lock).unwrap(),
@@ -155,7 +146,7 @@ fn no_lock_is_taken_while_stopped_says_now() {
     let there = Cell::new(true);
     let looks = |n| {
         if n < 3 {
-            there.set(there.get() && !lock.exists()); // no lock while the stop is on
+            there.set(there.get() && !lock.exists());
         }
     };
     let stopped = |n| {
@@ -164,7 +155,7 @@ fn no_lock_is_taken_while_stopped_says_now() {
         } else {
             String::new()
         }
-    }; // Start came at the third look
+    };
     let (said, slept) = take(&lock, &QUEUE_CHANGE, &[], &looks, &stopped);
     assert_eq!(
         (slept.len(), there.get(), text(&lock, "pid").as_str()),
@@ -172,14 +163,12 @@ fn no_lock_is_taken_while_stopped_says_now() {
     );
     assert!(said.is_empty());
 
-    // Stop after the current items holds no lock back
     let after = lock_at("stopped-after");
     let (_, slept) = take(&after, &QUEUE_CHANGE, &[], &|_| {}, &|_| {
         "2026-11-11T10:00:00 after\n".to_string()
     });
     assert!(slept.is_empty() && after.exists());
 
-    // Stop now coming the moment the lock was made lets it go again, and it is taken at the next look
     let late = lock_at("stopped-late");
     let asked = Cell::new(0);
     let second = |_| {
@@ -222,7 +211,7 @@ fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
     assert_eq!(
         of("tools", "", ""),
         ["the tools runner", "[tools] ", "", "tools"]
-    ); // it shares the feature runner's shipped mark
+    );
     assert_eq!(
         of("refactor", "1", ""),
         ["the Refactor runner", "[refactor] ", "refactor", "refactor"]
@@ -239,23 +228,21 @@ fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
     assert_eq!(
         of("bugs", "2", ""),
         ["the bug runner", "[bugs 2] ", "bugs2", "bugs"]
-    ); // any build lane has more builders
+    );
     assert_eq!(of("nonsense", "", ""), ["the runner", "", "", "app"]);
     assert_eq!(
         of("bugs", "", "a doctor"),
         ["a doctor", "[bugs] ", "bugs", "bugs"]
     );
-    assert_eq!(Lane::of("", "", "", "bugs").folder, "bugs"); // the board's Park names the row's queue folder
+    assert_eq!(Lane::of("", "", "", "bugs").folder, "bugs");
 }
 
-/// The two slots of a limit, in a temp folder of this test's own, not made yet
 fn slots_at(name: &str) -> [PathBuf; 2] {
     let first = lock_at(name);
     let second = first.with_file_name(".ship.lock.2");
     [first, second]
 }
 
-/// The slots taken for pid 77 by `step`: the one it took and what was said. `alive`: the pids that run; `slept`: called at each sleep
 fn take_slot(
     slots: &[PathBuf; 2],
     alive: &[&str],

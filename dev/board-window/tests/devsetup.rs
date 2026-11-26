@@ -1,12 +1,8 @@
-// `prw-dev run setup <part>` (src/cmds/devsetup/): a temp clone and a temp HOME,
-// never the real ~/.claude. They were runner/ts/tests/setup.test.mjs. The parts that act on this Mac (work, agent, githooks,
-// rust, mirror, sonar, ci, check) are not run here.
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// A temp clone (its .git is a folder) with a tools folder dev/; the clone's top folder is returned too
 fn clone(name: &str) -> (PathBuf, PathBuf) {
     let top = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("devsetup-{name}-{}", std::process::id()));
@@ -28,7 +24,6 @@ fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-/// `prw-dev run setup <part>` in that clone, with a HOME of its own and no GIT_* variable (a hook's would point git elsewhere)
 fn setup(top: &Path, repo: &Path, part: &str, env: &[(&str, &str)]) -> Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
     cmd.args(["run", "setup", part])
@@ -83,7 +78,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(
         hook("PreToolUse", 0),
         json!({"matcher": "Workflow", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run usage --gate"), "timeout": 120}]})
-    ); // the forwarder's old line, replaced in its place
+    );
     assert_eq!(
         hook("PreToolUse", 1),
         json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]})
@@ -100,19 +95,19 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
             "echo mine".to_string(),
             format!("{t}/board-window/target/release/prw-dev run session-size-reminder")
         ]
-    ); // yours kept, ours in the old one's place
+    );
     assert_eq!(
         prompt[2],
         format!("{t}/board-window/target/release/prw-dev run chat-room")
-    ); // the room, after the reminder
+    );
     let room_wait = settings["hooks"]["UserPromptSubmit"][2]["hooks"][0]["timeout"]
         .as_u64()
         .unwrap();
     assert!(
         room_wait > 15,
         "the room's wait {room_wait} s must pass the 15 s live fetch"
-    ); // else a slow fetch is killed and never refreshes the reading
-    assert_eq!(prompt.len(), 3, "{prompt:?}"); // no topics prompt hook (a prompt never renames the chat) and no topic check (hooks only stop damage)
+    );
+    assert_eq!(prompt.len(), 3, "{prompt:?}");
     assert_eq!(
         hook("SessionStart", 0),
         json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]})
@@ -121,11 +116,11 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(
         settings["hooks"]["Stop"],
         json!([stop("dev-live-state"), stop("prw-dev run reply-check")])
-    ); // the reply check, beside the live-state hook; the old settle, open-question and settle-due Stop hooks are gone
+    );
     assert_eq!(
         settings["hooks"]["SubagentStop"],
         json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]}])
-    ); // an agent worktree's target/ goes
+    );
     assert_eq!(
         settings["enabledPlugins"],
         json!({"settle-mod@pr-watch-tools": true})
@@ -141,7 +136,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
             format!("Edit({t}/**)"),
             format!("Bash({t}/board-window/target/release/prw-dev:*)")
         ])
-    ); // yours kept, then the two rules: the tools' files and the program
+    );
     let bytes = read(&file);
     let again = setup(&top, &repo, "hooks", &[]);
     assert_eq!(again.status.code(), Some(0), "{}", said(&again));
@@ -170,7 +165,7 @@ fn board_links_each_skill_and_merges_a_stale_copy() {
         .unwrap();
     stale
         .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000))
-        .unwrap(); // older than dev/skills' file
+        .unwrap();
     write(&skills.join("progress/extra.md"), "only in the copy: kept");
     let ran = setup(&top, &repo, "board", &[]);
     assert_eq!(
@@ -184,8 +179,8 @@ fn board_links_each_skill_and_merges_a_stale_copy() {
         t.join("skills/progress"),
         "{}",
         said(&ran)
-    ); // the copy is now a link
-    assert_eq!(read(&t.join("skills/progress/SKILL.md")), "progress"); // dev/skills' newer text stays
+    );
+    assert_eq!(read(&t.join("skills/progress/SKILL.md")), "progress");
     assert_eq!(
         read(&t.join("skills/progress/extra.md")),
         "only in the copy: kept"
@@ -203,7 +198,7 @@ fn board_links_each_skill_and_merges_a_stale_copy() {
     assert!(
         second.contains(&format!("skill: {} -> ", skills.join("ux-check").display())),
         "{second}"
-    ); // already right: said so
+    );
     assert!(
         second.contains(&format!(
             "skill: {} -> {}\n",
@@ -212,7 +207,7 @@ fn board_links_each_skill_and_merges_a_stale_copy() {
         )),
         "{second}"
     );
-    assert!(!second.contains("merged"), "{second}"); // a second run changes nothing
+    assert!(!second.contains("merged"), "{second}");
     let _ = fs::remove_dir_all(&top);
 }
 
@@ -221,7 +216,7 @@ fn a_build_with_no_cargo_names_its_own_part_as_the_next_step() {
     let (top, repo) = clone("nocargo");
     fs::create_dir_all(repo.join("dev/devboard")).unwrap();
     for part in ["board", "ticketboard"] {
-        let out = said(&setup(&top, &repo, part, &[])); // HOME has no ~/.cargo/bin/cargo
+        let out = said(&setup(&top, &repo, part, &[]));
         assert!(
             out.contains(&format!(
                 "  prw-dev run setup rust, then prw-dev run setup {part}\n"
@@ -319,7 +314,7 @@ fn a_wrong_part_prints_the_parts_and_exits_2() {
 fn the_check_part_says_the_strings_words_file_must_be_copied_by_hand_when_it_is_missing() {
     let (top, repo) = clone("strings-words");
     let words = top.join("home/.pr-watch-dev/strings.txt");
-    let env = [("PATH", "/usr/bin:/bin")]; // no gh and no claude to ask: the part says they are not installed
+    let env = [("PATH", "/usr/bin:/bin")];
     let out = said(&setup(&top, &repo, "check", &env));
     assert!(
         out.contains(&format!("strings words: {} is missing", words.display())),

@@ -7,9 +7,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// A stand-in for claude: its words, its folder, the pid file that names it and its environment kept in $OUT, then Claude
-/// Code's stream with a result line, and one line on stderr. As the messenger (a word to the dev chat) it keeps its task in
-/// $OUT/tell and says SENT
 const CLAUDE: &str = r#"#!/bin/sh
 case "$2" in "You are pr-watch's messenger"*) printf '%s\n' "$2" >> "$OUT/tell"; echo SENT; exit 0 ;; esac
 printf '%s\n' "$@" > "$OUT/args"
@@ -27,7 +24,6 @@ echo '{"type":"result","result":"READY - build","session_id":"s1"}'
 echo "a warning" >&2
 "#;
 
-/// A stand-in for the tools folder's own program: it keeps its words in $OUT and hands them to the real program
 const OWN: &str = r#"#!/bin/sh
 printf '%s\n' "$@" > "$OUT/own-words"
 exec "$PRW_DEV" "$@"
@@ -41,8 +37,6 @@ case "$*" in
 esac
 "#;
 
-/// A stand-in for the ant CLI: `ant auth print-credentials --access-token` gives $ANT_TOKEN (the access token, refreshed by
-/// ant itself), or fails as a profile that is not signed in; any other words fail
 const ANT: &str = r#"#!/bin/sh
 [ "$*" = "auth print-credentials --access-token" ] && [ -n "$ANT_TOKEN" ] || exit 1
 echo "$ANT_TOKEN"
@@ -72,8 +66,6 @@ fn program(path: &Path, text: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// A temp tools folder with its charter and a green health check, a folder for the session, the stand-ins, and the dev chat's
-/// record in the home's Claude folder: a live session in the clone (this test's own pid)
 fn home(name: &str) -> Home {
     let top = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("sessionreal-{name}-{}", std::process::id()));
@@ -123,12 +115,10 @@ fn home(name: &str) -> Home {
 }
 
 impl Home {
-    /// `prw-dev run <words>` as a loop of the feature runner starts it, in this home
     fn run(&self, words: &[&str]) -> Output {
         self.run_with(words, &[])
     }
 
-    /// The same, with more in its environment (HELD: the lock its caller holds)
     fn run_with(&self, words: &[&str], more: &[(&str, &str)]) -> Output {
         let mut program = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         program.arg("run").args(words).env(
@@ -230,9 +220,8 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
         ),
         (Some("sonnet"), Some(1800))
     );
-    assert_eq!(text(&started.display().to_string()), format!("{answer}\n")); // its caller finds the session by it
+    assert_eq!(text(&started.display().to_string()), format!("{answer}\n"));
 
-    // claude ran in the folder with its prompt after the charter, its pid in the answer's .pid while it ran, live beside it
     let args = h.out("args");
     assert!(args.starts_with("-p\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\nNothing on the maintainer's screen "), "{args}");
     assert!(args.contains("\n--name\npr-watch-build\n--model\nsonnet\n--permission-mode\nauto\n--effort\nmedium\n") && args.contains("\n--strict-mcp-config\n--mcp-config\n{\"mcpServers\":{}}\n"), "{args}");
@@ -247,14 +236,13 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert_eq!(
         (h.out("pid"), h.out("own").is_empty()),
         (h.out("own"), false)
-    ); // Pause and Stop end it by that pid
+    );
     assert_eq!(h.out("own-words"), format!("run\nlive\n{answer}\nbuild\n"));
     assert_eq!(
         h.out("env"),
         "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
-    ); // a loop's own: no tools folder, no lock, no key
+    );
 
-    // its files: the answer and its session id by live, how and where it ran, its stderr; the pid file gone after
     assert_eq!(
         [
             text(&answer).trim(),
@@ -266,7 +254,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert_eq!(
         text(&format!("{answer}.how")),
         "build · sonnet · medium · workflows off\nrunner\n\n"
-    ); // no runner's own Pause holds it
+    );
     assert_eq!(
         text(&format!("{answer}.source")),
         r#"{"source":"claude","model":"sonnet","effort":"medium","out_till":0}"#
@@ -285,7 +273,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert!(
         String::from_utf8_lossy(&ran.stdout).contains(said),
         "{said}"
-    ); // on the tmux pane too
+    );
 }
 
 #[test]
@@ -305,8 +293,7 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
         assert_eq!(ran.status.code(), Some(2), "{words:?}");
         assert!(String::from_utf8_lossy(&ran.stderr).starts_with("usage: prw-dev run session <label> <folder> <end file> <prompt> [--size S|M|L|XL] [--retry]"), "{words:?}");
     }
-    assert!(h.out("args").is_empty() && !Path::new(end).exists()); // no claude started
-                                                                   // the loop that started it is gone: it ends before it starts claude, with no end written
+    assert!(h.out("args").is_empty() && !Path::new(end).exists());
     let mut loop_gone = Command::new("true").spawn().unwrap();
     let pid = loop_gone.id().to_string();
     loop_gone.wait().unwrap();
@@ -322,9 +309,7 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
         ),
         (Some(1), true, false)
     );
-    assert!(!h.tools.join("sessions").exists()); // and leaves no file of a session that never ran
-                                                 // an end that cannot be written is said: exit 1. This one holds the ship lock (a fix in a push), so it finishes first: its
-                                                 // runner's own Pause does not hold it, and it is no runner's to pause (the third line of its .how)
+    assert!(!h.tools.join("sessions").exists());
     fs::write(
         h.tools.join("state/holds.json"),
         r#"{"paused":{"app":"2026-10-09T21:04:00"}}"#,
@@ -344,7 +329,7 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
     );
     assert!(
         h.out("args").contains("\n--model\nopus\n") && h.out("args").contains("\n--effort\nhigh\n")
-    ); // a retry: Opus, high
+    );
     let how = fs::read_dir(h.tools.join("sessions"))
         .unwrap()
         .flatten()
@@ -358,9 +343,8 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
     assert_eq!(
         h.out("env"),
         "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
-    ); // the lock is not claude's to know
+    );
     fs::remove_file(h.tools.join("state/holds.json")).unwrap();
-    // the settings tool prints the lane's line, or its source alone
     fs::write(
         h.tools.join("state/sessions.json"),
         r#"{"tools":{"plan":{"model":"opus","effort":"xhigh"},"source":"subscription"}}"#,
@@ -383,8 +367,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
     );
-    fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // a lane runs on the API credit till set, while its switch is on
-                                                               // the keychain's key wins, though ant is signed in too
+    fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
     let ran = h.run_with(
         &["session", "build", &repo, &end, "x"],
         &[("KEYCHAIN", "sk-made-up"), ("ANT_TOKEN", "tok-made-up")],
@@ -410,8 +393,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
         String::from_utf8_lossy(&ran.stdout),
         String::from_utf8_lossy(&ran.stderr)
     );
-    assert!(!shown.contains("sk-made-up")); // the key is never logged
-                                            // neither gives one (ant is not signed in): the session starts on the subscription, and one line says so
+    assert!(!shown.contains("sk-made-up"));
     let ran = h.run(&["session", "fix", &repo, &end, "x"]);
     assert!(
         ran.status.success(),
@@ -434,7 +416,6 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
         h.top.join("end.json").display().to_string(),
     );
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
-    // the keychain gave none: the token is claude's ANTHROPIC_AUTH_TOKEN, and a key the caller had is not left beside it
     let ran = h.run_with(
         &["session", "build", &repo, &end, "x"],
         &[
@@ -464,8 +445,7 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
         String::from_utf8_lossy(&ran.stdout),
         String::from_utf8_lossy(&ran.stderr)
     );
-    assert!(!shown.contains("tok-made-up")); // the token is never logged
-                                             // asked again for each session: the next one gets what ant gives then
+    assert!(!shown.contains("tok-made-up"));
     let ran = h.run_with(
         &["session", "fix", &repo, &end, "x"],
         &[("ANT_TOKEN", "tok-refreshed")],
@@ -489,7 +469,7 @@ fn refused_on_antigravity(name: &str, more: &[(&str, &str)]) -> (Home, PathBuf, 
     fs::write(h.tools.join("state/sources.json"), r#"{"plan":["subscription"],"build":["antigravity gemini-4-neon","antigravity gemini-4-argon","subscription"]}"#).unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
-    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap(); // room is open: no real repo scan in the test
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
     let mut env = vec![
         ("KEYCHAIN", "sk-made-up"),
         ("GEMINI_KEYCHAIN", "gem-made-up"),
@@ -612,7 +592,6 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
         !h.out.join("agy-usage").exists(),
         "nothing reads the plan's quota"
     );
-    // each message went to the dev chat's own socket, between the messenger's two lines of dashes
     let told = h.out("tell");
     let sent: Vec<&str> = told
         .lines()
@@ -643,7 +622,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
             until
         )),
         "{sources:?}"
-    ); // the Claude run after a refusal: out till then
+    );
 
     let user = std::env::var("USER").unwrap_or_default();
     assert_eq!(
@@ -870,7 +849,6 @@ fn a_session_that_names_company_data_never_starts_on_antigravity_nor_reads_the_k
 #[test]
 fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
     use prw_dev::ship::leftovers::{Leftovers, Proc};
-    // every process in the folder or run from it, a live parent or not; never this process
     let proc_of = |pid: i32, ppid: i32, command: &str, cwd: &str| Proc {
         pid,
         ppid,
@@ -888,7 +866,6 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
         Leftovers(Vec::from(procs)).leftover("/w/rust", 9),
         [5, 6, 7]
     );
-    // the watchdog's net: no parent, under the work folder, not tmux
     let procs = [
         proc_of(5, 1, "/bin/zsh -c loop", "/w/work/testfix"),
         proc_of(6, 99, "zsh", "/w/work/testfix"),
@@ -904,7 +881,6 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
         ["  ended 3 leftover processes of the rust build session", ""]
     );
 
-    // for real: a child that leaves its own child behind, then exits; one in another folder with its parent alive stays
     let h = home("leftovers");
     let other = h.top.join("other");
     fs::create_dir_all(&other).unwrap();
@@ -917,7 +893,7 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
         .args(["-c", "while :; do :; done"])
         .current_dir(&h.repo)
         .spawn()
-        .unwrap(); // a busy loop with a live parent
+        .unwrap();
     assert_eq!(String::from_utf8_lossy(&left.stdout), "ok\n");
     let mut stays = Command::new("sleep")
         .arg("60")
@@ -932,7 +908,7 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
     assert_eq!(Leftovers::end(&h.repo, "rust build session", &h.tools), "");
     assert!(loops.wait().is_ok());
     assert!(stays.try_wait().unwrap().is_none());
-    assert_eq!(Leftovers::end(&h.tools, "tools session", &h.tools), ""); // never the live tools folder, where the runners themselves run
+    assert_eq!(Leftovers::end(&h.tools, "tools session", &h.tools), "");
     stays.kill().unwrap();
     let _ = stays.wait();
 }

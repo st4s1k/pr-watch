@@ -1,6 +1,3 @@
-// The pauses and the Stop, read by the window from real files in a made-up tools folder: a paused entry that is no time is
-// red, a health.json older than 5 min pauses nothing, a PAUSED file and holds.json naming Bugs pause it once, the Stop's
-// lines, and what a pause, a resume and a "pause here" show at once.
 mod common;
 use common::saved;
 use common::Tools;

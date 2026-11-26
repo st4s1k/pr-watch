@@ -1,6 +1,3 @@
-// The tests job and a release's suite log, read by the window from real files in a temp tools folder: state/tests-job.json, the
-// job's lines in queue.log, a made-up ps, and sessions/suite-<sha7>.log of a tag's commit in a temp git repo. No node: Log reads
-// the lines itself and runs no command. A tests-job.json that is no JSON, or a log that is gone, is a reason in red.
 mod common;
 use common::saved;
 use common::{commit_files, drawn_from, settle, tag_head, texts_and_dots, Tools, WIDE};
@@ -18,7 +15,6 @@ use std::time::{Duration, Instant};
 
 const JOB: &str = "  400     1    10:00 /x/board-window/target/release/prw-dev run tests\n";
 
-/// The job from the file `state` (none: no file), the log lines (the times are minutes of 2026-10-30) and these processes
 fn job(t: &Tools, state: Option<&str>, log: &[&str], ps: &str) -> Result<TestsJob, String> {
     match state {
         Some(text) => t.file("state/tests-job.json", text),
@@ -74,7 +70,6 @@ fn a_failed_run_lists_its_failing_tests_with_the_queued_and_the_already_queued()
         (2, 1),
         "2 failing, 1 queued"
     );
-    // the file names them too: the file's names come first, each once; its queued list wins over the log's
     let file = json!({"state": "failed", "tag": "v1.2.3", "failed": ["test_a.A.test_z", "test_a.A.test_y"], "queued": ["test_a.A.test_y"], "sonar": "0 new queued, 31 maintainability"});
     let got = job(&t, Some(&file.to_string()), &log, JOB).unwrap();
     let names: Vec<_> = got
@@ -112,7 +107,6 @@ fn a_passed_run_shows_its_tag_and_no_failing_tests() {
         ),
         (JobState::Passed, "v1.2.3", Some(Outcome::Passed), 0, "")
     );
-    // idle with nothing done yet: no tag to show; the file's lastDone gives the result once it ended
     let got = job(&t, Some(r#"{"state": "idle", "tag": "v1.2.4"}"#), &[], JOB).unwrap();
     assert_eq!(
         (got.state, got.tag.as_str(), got.result),
@@ -133,7 +127,7 @@ fn a_job_whose_process_does_not_run_is_off_and_one_that_runs_says_so() {
         job(&t, Some(file), &[], JOB).unwrap().state,
         JobState::Running
     );
-    let program = "  400     1    10:00 /x/board-window/target/release/prw-dev run tests\n"; // tmux starts the program itself
+    let program = "  400     1    10:00 /x/board-window/target/release/prw-dev run tests\n";
     assert_eq!(
         job(&t, Some(file), &[], program).unwrap().state,
         JobState::Running
@@ -168,7 +162,6 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
         let err = job(&t, Some(text), &[], JOB).unwrap_err();
         assert!(err.contains(why), "{text}: {err}");
     }
-    // a ps that cannot run is every part's reason
     let table: Result<Vec<Proc>, Error> = Err(Error::Failed("ps: exit 1".into()));
     assert_eq!(
         testsjob::read(&mut Kept::default(), &t.path().join("state"), &[], &table)
@@ -176,7 +169,6 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
             .to_string(),
         "ps: exit 1"
     );
-    // the overlay counts it for the header and draws the reason in the card
     t.file("state/tests-job.json", "{ not json");
     let mut made = json!({});
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
@@ -227,9 +219,6 @@ fn the_card_says_the_tag_the_failing_and_queued_counts_and_the_sonar_note() {
     );
 }
 
-// ---- the suite log
-
-/// A temp tools folder in a repo whose one commit carries the tag; its session folder gets the log (and the rerun) for it
 fn logged(name: &str, log: &str, rerun: Option<&str>) -> (Tools, String) {
     let t = Tools::new(name);
     let sha = commit_files(&t, "The release", &[("a.txt", "x")]);
@@ -241,7 +230,6 @@ fn logged(name: &str, log: &str, rerun: Option<&str>) -> (Tools, String) {
     (t, sha)
 }
 
-/// The log of a unittest run with two failed tests (the test checkout's path in the frames) and a failed check of tests/run.sh
 fn suite(root: &str) -> String {
     format!(
         "== tests\n{b}\nFAIL: test_x (tests.test_app.Built)\nA docstring line.\n{d}\nTraceback (most recent call last):\n  File \"{root}tests/test_app.py\", line 12, in test_x\n    self.assertEqual(1, 2)\nAssertionError: 1 != 2\n\n{b}\nERROR: test_y (tests.test_app.Built)\n{d}\nTraceback (most recent call last):\n  File \"{root}tests/test_app.py\", line 20, in test_y\n    boom()\nKeyError: 'k'\n\n{d}\nRan 5 tests in 1.0s\n\nFAILED (failures=1, errors=1)\n== docs\nFAIL the docs check\ndev/a.md:12: bad words\n",
@@ -316,7 +304,6 @@ fn a_rerun_that_failed_too_wins_over_the_full_run() {
             .any(|l| l.starts_with("── the rerun of the failed tests")),
         "the whole log has the rerun after the full run"
     );
-    // a rerun that passed all of them does not replace the full run's failures
     let (t, _) = logged(
         "rerunpassed",
         &suite(&root),
@@ -383,7 +370,6 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
         "under its failure, and again in the whole log"
     );
     h.get_by_label("check.docs");
-    // a log that is gone shows its reason in red and the header counts it
     let mut board = Board::new(saved());
     board.tools = Some(t.path().to_path_buf());
     board.suite = None;
@@ -404,7 +390,6 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
     );
 }
 
-/// The same read as of a made-up moment (2026-10-07 10:50) with `latest` the newest release
 fn job_at(t: &Tools, file: serde_json::Value, latest: &str) -> TestsJob {
     t.file("state/tests-job.json", &file.to_string());
     let table: Result<Vec<Proc>, Error> = Ok(ps_lines(JOB));
@@ -484,8 +469,6 @@ fn an_idle_job_shows_the_kind_of_the_run_it_names() {
     );
 }
 
-/// A paused job ran nothing: it has no result and no release to name, whatever lastDone and the newest tag say (2026-11-05: the
-/// Notifications said "The tests job failed on v1.291.2: 0 tests" for a job paused since 2026-11-02)
 #[test]
 fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
     let t = Tools::new("pausedjob");
@@ -518,7 +501,6 @@ fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
     );
 }
 
-/// A paused job sends no "tests job failed" note (the job comes from the reader, as the runner's file gives it); a failed one does
 #[test]
 fn a_paused_job_sends_no_tests_job_note() {
     let note = "The tests job failed";
@@ -556,7 +538,6 @@ fn a_release_cuts_suite_reads_as_a_run_of_its_main_commit() {
     );
 }
 
-/// 2026-11-14: only a page test failed on main 16df480 (parked, the release went), yet the file said failed with no test: "0 tests"
 #[test]
 fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
     use prw_dev::testsjob::state::{JobFile, Step};

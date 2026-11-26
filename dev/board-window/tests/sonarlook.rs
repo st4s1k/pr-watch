@@ -1,7 +1,3 @@
-// The tests job's two looks after a run, on a made-up world: SonarQube's (src/testsjob/sonarlook.rs) and the bundled files'
-// (vendor.rs). The first scan sets the baseline and queues nothing, a key is queued once with one item per lane, a false
-// positive a build named is marked and not queued, Docker down is a line and no stop, and a hole in a bundled file is one bug
-// item. They were runner/ts/tests/sonar.test.mjs and vendored.test.mjs. No server, no Docker and no OSV-Scanner is asked.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -31,8 +27,6 @@ fn issue(key: &str, rule: &str, file: &str, line: u64) -> Issue {
     }
 }
 
-/// Main's head, what was seen, the scan's end, the open issues, the commit messages, what queue-add and the server refuse, the
-/// bundled files and OSV-Scanner's answer; and what the look did
 struct Made {
     head: String,
     seen: Option<Seen>,
@@ -151,7 +145,6 @@ fn keys(seen: &Option<Seen>) -> Vec<&str> {
     })
 }
 
-// sonar.test.mjs: what is open at the first scan is never queued
 #[test]
 fn the_first_scan_sets_the_baseline_and_queues_nothing() {
     let mut w = made(
@@ -180,7 +173,7 @@ fn the_first_scan_sets_the_baseline_and_queues_nothing() {
     );
 
     let mut same = made(Some(&["k1"]), vec![issue("k9", "ts:S1", "dev/a.ts", 7)]);
-    same.head = "old".into(); // the same main: a nightly run is not scanned again
+    same.head = "old".into();
     SonarLook::run(&mut same, "v1.2.3");
     assert_eq!(
         (
@@ -193,7 +186,6 @@ fn the_first_scan_sets_the_baseline_and_queues_nothing() {
     );
 }
 
-// sonar.test.mjs: one item per lane, grouped by file; the accepted pages and mockups never queue
 #[test]
 fn a_key_is_queued_once_one_item_per_lane() {
     let open = vec![
@@ -228,7 +220,7 @@ fn a_key_is_queued_once_one_item_per_lane() {
             "  sonar v1.2.3: tools: 2 findings: tools place 1 of 1"
         ]
     );
-    assert_eq!(keys(&w.saved), ["k1", "k4", "k3", "k2", "k5"]); // the skipped page too: never asked again
+    assert_eq!(keys(&w.saved), ["k1", "k4", "k3", "k2", "k5"]);
     assert_eq!(
         (w.saved.as_ref().unwrap().commit.as_str(), w.line.as_str()),
         ("new", "3 new queued, 5 maintainability")
@@ -237,7 +229,7 @@ fn a_key_is_queued_once_one_item_per_lane() {
     let mut refused = made(Some(&["k1"]), open);
     refused.refuse = vec!["tools"];
     SonarLook::run(&mut refused, "v1.2.3");
-    assert_eq!(keys(&refused.saved), ["k1", "k4", "k3"]); // a refused one is tried at the next scan
+    assert_eq!(keys(&refused.saved), ["k1", "k4", "k3"]);
     assert_eq!(refused.line, "1 new queued, 5 maintainability");
     assert_eq!(
         (
@@ -255,7 +247,6 @@ fn a_key_is_queued_once_one_item_per_lane() {
     );
 }
 
-// sonar.test.mjs: "Sonar false positive: <rule> <file>:<line>, <why>" in a commit message
 #[test]
 fn a_false_positive_is_marked_and_not_queued() {
     let message = "A title\n\nWords.\nSonar false positive: ts:S1 dev/a.ts:7, the line is node's old call\n\nSonar: 0 fixed\n".to_string();
@@ -272,17 +263,17 @@ fn a_false_positive_is_marked_and_not_queued() {
     let open = vec![
         issue("k2", "ts:S1", "dev/a.ts", 9),
         issue("k3", "ts:S2", "dev/a.ts", 7),
-    ]; // a later item moved the line
-    assert_eq!(named[0].match_of(&open).map(|i| i.key.as_str()), Some("k2")); // the one issue of that rule in that file
+    ];
+    assert_eq!(named[0].match_of(&open).map(|i| i.key.as_str()), Some("k2"));
     let two = vec![
         issue("k2", "ts:S1", "dev/a.ts", 9),
         issue("k4", "ts:S1", "dev/a.ts", 7),
         issue("k5", "ts:S1", "dev/a.ts", 2),
     ];
-    assert_eq!(named[0].match_of(&two).map(|i| i.key.as_str()), Some("k4")); // the same line first
+    assert_eq!(named[0].match_of(&two).map(|i| i.key.as_str()), Some("k4"));
     assert!(named[0]
         .match_of(&[two[0].clone(), two[2].clone()])
-        .is_none()); // two of the rule, neither on the line: none
+        .is_none());
 
     let mut w = made(Some(&[]), open.clone());
     w.messages = vec![message.clone()];
@@ -305,17 +296,16 @@ fn a_false_positive_is_marked_and_not_queued() {
     (w.messages, w.no_mark) = (vec![message], true);
     SonarLook::run(&mut w, "v1.2.3");
     assert_eq!(w.said[0], "  sonar v1.2.3: k2: not marked, sonar api post /api/issues/do_transition failed: Insufficient privileges");
-    assert!(w.added[0].2.contains("ts:S1")); // refused: queued as before
+    assert!(w.added[0].2.contains("ts:S1"));
 }
 
-// sonar.test.mjs: a scan that cannot run is a line, never a failure of the tests job
 #[test]
 fn docker_down_is_a_line_and_no_stop() {
     let look = |scan: Scan| {
         let mut w = made(Some(&[]), vec![issue("k1", "ts:S1", "dev/a.ts", 7)]);
         w.scan = scan;
         SonarLook::run(&mut w, "v1.2.3");
-        assert!(w.saved.is_none() && w.added.is_empty()); // the next release scans
+        assert!(w.saved.is_none() && w.added.is_empty());
         (w.said, w.line)
     };
     let skipped = |why: &str| Scan {
@@ -365,7 +355,6 @@ fn docker_down_is_a_line_and_no_stop() {
     );
 }
 
-// vendored.test.mjs
 #[test]
 fn a_hole_in_a_bundled_file_is_one_bug_item() {
     let listed = vec![Vendored {
@@ -377,7 +366,7 @@ fn a_hole_in_a_bundled_file_is_one_bug_item() {
         .iter()
         .map(|f| f.to_string())
         .collect();
-    assert_eq!(Vendored::unlisted(&files, &listed), ["extra.js"]); // licence files are not code
+    assert_eq!(Vendored::unlisted(&files, &listed), ["extra.js"]);
     assert_eq!(Vendored::lock_of(&listed), "{\n \"lockfileVersion\": 3,\n \"packages\": {\n  \"node_modules/htmx.org\": {\n   \"version\": \"1.9.0\"\n  }\n }\n}");
     let answer = r#"{"results":[{"packages":[{"package":{"name":"htmx.org","version":"1.9.0"},"vulnerabilities":[{"id":"GHSA-x","summary":"XSS in x.","affected":[{"ranges":[{"events":[{"introduced":"0"},{"fixed":"1.9.9"}]}]}]},{"id":"GHSA-y"}]}]}]}"#;
     let holes = Hole::all_of(answer).unwrap();
@@ -426,10 +415,10 @@ fn a_hole_in_a_bundled_file_is_one_bug_item() {
         look(there(), Some(Osv::Failed("exit 127".into()))),
         ["osv v1.2.3: failed, exit 127"]
     );
-    assert_eq!(look(there(), Some(Osv::Json("no json".into()))).len(), 1); // an answer that does not read: one line
+    assert_eq!(look(there(), Some(Osv::Json("no json".into()))).len(), 1);
     assert_eq!(
         look(Err("VENDORED.json: not read\nmore".into()), None),
         ["osv v1.2.3: failed, VENDORED.json: not read"]
     );
-    assert!(look(Ok((vec![], vec![])), None).is_empty()); // a release with no dashboard/vendor/
+    assert!(look(Ok((vec![], vec![])), None).is_empty());
 }

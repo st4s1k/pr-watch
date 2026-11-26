@@ -1,8 +1,3 @@
-// A built commit shipped (src/ship/shipping.rs, the twin of runner/ts/ship.ts, with its checks checked.rs, cargo.rs and covered.rs
-// and the tests batch each.rs) on a made-up world: the checks, one fix session for each that fails, the park when it still
-// fails, the push, the release and the item's mark. The last four run the real world: cargo's steps on a stand-in for cargo, a
-// fix session handed to a stand-in for the built program, bash -n on a real file, and a whole ship on a made-up clone with a bare origin.
-// Ported from runner/ts/tests/ship.test.mjs, shipeach.test.mjs, shipmark.test.mjs, covered.test.mjs and cargo.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]
@@ -33,7 +28,6 @@ fn lane(name: &str) -> Lane {
     Lane::of(name, "", "", "")
 }
 
-/// A kit whose commits changed these files (each with that text)
 fn changed(files: &[(&str, &str)]) -> Kit {
     let mut w = kit();
     w.changed = files.iter().map(|(path, _)| path.to_string()).collect();
@@ -44,7 +38,6 @@ fn changed(files: &[(&str, &str)]) -> Kit {
     w
 }
 
-/// A kit whose commits changed a Rust file, each cargo run failing with those steps
 fn cargo_fails(runs: &[&[&str]]) -> Kit {
     let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
     w.cargos = runs
@@ -66,13 +59,13 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         Shipped::Shipped
     );
     let steps = [
-        "flight app First item.", // the record, before the check
+        "flight app First item.",
         "parse run.sh",
         "hold",
         "fetch",
         "push abc1234def",
         "shipped abc1234def",
-        "flight app First item. pushed", // on main
+        "flight app First item. pushed",
         "let go",
         "done app First item. abc1234def",
         "flight app none",
@@ -286,7 +279,7 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
             .lines()
             .collect::<Vec<_>>(),
         [
-            "nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline)",
+            "nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)",
             "nextest run --no-fail-fast -p prw-ui --test rules",
         ]
     );
@@ -307,7 +300,7 @@ fn still_failing_after_the_fix_parks_with_the_checks_words() {
         w.steps_of("fix session").len() + w.steps_of("retry session").len(),
         2
     );
-    assert_eq!(w.steps_of("retry session"), ["retry session on fixed01"]); // one more, on Opus
+    assert_eq!(w.steps_of("retry session"), ["retry session on fixed01"]);
     assert_eq!(w.steps_of("park"), ["park First item. · its cargo check still fails after a fix session (clippy; log /t/sessions/cargo-fixed02.log) · fixed02"]);
     assert!(w.steps_of("push").is_empty());
     assert_eq!(w.steps.last().unwrap(), "flight app none");
@@ -378,7 +371,7 @@ fn a_usage_limit_waits_and_never_parks() {
     assert_eq!(
         w.steps_of("fix session"),
         ["fix session on abc1234def", "fix session on abc1234def"]
-    ); // a fix session of its own again
+    );
     assert!(w.steps_of("retry session").is_empty() && w.steps_of("park").is_empty());
 
     let mut credit = cargo_fails(&[&["fmt"], &["fmt"]]);
@@ -476,7 +469,7 @@ fn a_restart_with_no_title_takes_the_recorded_one_and_an_earlier_push_is_marked_
             ..Default::default()
         },
     )];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped); // a rebased sha: the same subject
+    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped);
     assert_eq!(w.steps_of("done"), ["done app Recorded item. abc1234def"]);
 
     let mut left = kit();
@@ -578,7 +571,7 @@ fn a_resumed_ship_keeps_its_record_and_judges_an_edit_by_the_recorded_text() {
         ..Default::default()
     };
     w.flights = vec![("app".into(), record)];
-    w.texts = vec![Some("New.".into())]; // the item now
+    w.texts = vec![Some("New.".into())];
     assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
     assert!(w.steps_of("push").is_empty());
@@ -609,7 +602,7 @@ fn the_item_ended_while_a_fix_session_waited() {
     };
     let mut shipped = cargo_fails(&[&["fmt"]]);
     shipped.ends = stopped();
-    shipped.dones = vec![false, true]; // another ship put it on main meanwhile
+    shipped.dones = vec![false, true];
     assert_eq!(
         Shipping::ship(&mut shipped, &lane(""), SHA, TITLE),
         Shipped::Shipped
@@ -622,7 +615,7 @@ fn the_item_ended_while_a_fix_session_waited() {
 
     let mut gone = cargo_fails(&[&["fmt"]]);
     gone.ends = stopped();
-    gone.texts = vec![Some("The item's words.".into()), None]; // queued at the start, parked or dropped now
+    gone.texts = vec![Some("The item's words.".into()), None];
     assert_eq!(
         Shipping::ship(&mut gone, &lane(""), SHA, TITLE),
         Shipped::Held
@@ -648,7 +641,7 @@ fn bugs_queued_hold_the_feature_runners_push() {
         w.flights.iter().all(|(_, record)| !record.pushed) && w.flights.len() == 1,
         "{:?}",
         w.flights
-    ); // it waits for its push
+    );
     for other in ["bugs", "testfix", "tools", "refactor"] {
         let mut w = kit();
         w.bugs = 8;
@@ -720,7 +713,7 @@ fn a_parser_timed_out_twice_stops_with_no_fix_session() {
     assert_eq!(
         Shipping::ship(&mut once, &lane(""), SHA, TITLE),
         Shipped::Parked
-    ); // the second try parsed; the file that does not parse gets a session
+    );
     assert!(
         once.prompts[0].starts_with(
             "Scripts of commit abc1234def do not parse (log: /t/sessions/syntax-abc1234.log)."
@@ -813,7 +806,7 @@ fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
     assert_eq!(
         Covered::check(&mut other, "", SHA),
         ["dashboard/ui/chat/chat.js (no changed test names it)"]
-    ); // chat.js is not sidechat.js
+    );
     let mut named = changed(&[(UI, "export {}\n"), (TEST, "// draws ui/chat/chat.js\n")]);
     assert!(Covered::check(&mut named, "", SHA).is_empty());
     assert_eq!(named.said, ["  abc1234 is covered by its own tests"]);
@@ -836,7 +829,6 @@ fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
 #[test]
 fn a_bug_commit_is_refused_a_page_test() {
     const PAGE: &str = "crates/prw/tests/testsuite/chat_page.rs";
-    // the marker is written in two halves, so that this file is not read as a page test itself
     let page = [
         (PAGE, concat!("use browser", "::open;\n")),
         (
@@ -868,7 +860,6 @@ fn a_bug_commit_is_refused_a_page_test() {
     );
 }
 
-/// A folder of this test in cargo's temp folder
 fn temp(name: &str) -> std::path::PathBuf {
     let dir =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ship-{name}-{}", std::process::id()));
@@ -882,7 +873,6 @@ fn program(path: &Path, text: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// A stand-in for cargo: it keeps its words in $CALLS; the whole nextest run fails one test, which passes alone
 const CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "$CALLS"
 if [ "$*" = "nextest run --no-fail-fast" ]; then
@@ -901,7 +891,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         dir.join("calls.txt"),
     );
     program(&cargo, CARGO);
-    std::env::set_var("CALLS", &calls); // this test's process only (nextest: one each)
+    std::env::set_var("CALLS", &calls);
     let (mut flakes, mut locked) = (vec![], 0);
     let bad = Cargo {
         root: &dir,
@@ -914,7 +904,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             ..Default::default()
         },
         &mut |run| {
-            locked += 1; // every build is inside the cargo slot: nothing has run yet
+            locked += 1;
             assert!(!calls.exists(), "cargo ran before the slot was held");
             run()
         },
@@ -983,7 +973,6 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     );
 }
 
-/// A stand-in for cargo: the first whole nextest run is stopped by a signal (nothing failed); with $ALWAYS every one is
 const STOPPED_CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "$CALLS"
 if [ "$*" = "nextest run --no-fail-fast" ]; then
@@ -1006,7 +995,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         dir.join("calls.txt"),
     );
     program(&cargo, STOPPED_CARGO);
-    std::env::set_var("CALLS", &calls); // this test's process only (nextest: one each)
+    std::env::set_var("CALLS", &calls);
     let mut flakes = vec![];
     let bad = Cargo {
         root: &dir,
@@ -1059,7 +1048,6 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     );
 }
 
-/// A stand-in for the built program: it keeps its words in $CALLS, and writes a session's end where `run session` is told
 const PRW_DEV: &str = r#"#!/bin/sh
 printf '%s\n' "$@" > "$CALLS"
 end="$5"
@@ -1080,8 +1068,8 @@ fn a_fix_session_starts_prw_dev_and_its_end_is_read() {
     );
     fs::create_dir_all(&bin).unwrap();
     program(&bin.join("prw-dev"), PRW_DEV);
-    std::env::set_var("PATH", "/usr/bin:/bin"); // this test's process only (nextest: one each); no node
-    std::env::set_var("HOME", &tmp); // no app settings of this Mac: PR Watch's state folder is the app's own
+    std::env::set_var("PATH", "/usr/bin:/bin");
+    std::env::set_var("HOME", &tmp);
     std::env::set_var("CALLS", &calls);
     std::env::remove_var("QUEUE_BY");
     let mut w = Real::on(q, lane("bugs"));
@@ -1131,8 +1119,6 @@ fn a_fix_session_starts_prw_dev_and_its_end_is_read() {
         format!("no over file\n{env}")
     );
 
-    // its item ended before the session starts (queued when the ship began, gone now): the over file is there at the start,
-    // and the runner's name in the queue's lines does not reach the session. No answer file: no --started
     std::env::set_var("QUEUE_BY", "the runner");
     w.answer = String::new();
     w.fix_session(
@@ -1212,7 +1198,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
     queueworld::git(&clone, &["checkout", "-q", "-b", "item"]);
     fs::write(clone.join("item.sh"), "echo fixed\n").unwrap();
     queueworld::git(&clone, &["add", "-A"]);
-    queueworld::git(&clone, &["commit", "-q", "-m", "Fix the test"]); // a session drops the title's full stop
+    queueworld::git(&clone, &["commit", "-q", "-m", "Fix the test"]);
     let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
     queueworld::git(&clone, &["checkout", "-q", "main"]);
     let (tools, answer) = (q.tools.clone(), tmp.join("answer"));
@@ -1224,15 +1210,15 @@ fn a_clean_ship_lands_on_a_real_origin() {
         "QUEUE_GIT",
         "QUEUE_BY",
     ] {
-        std::env::remove_var(name); // this test's process only (nextest: one each)
+        std::env::remove_var(name);
     }
-    std::env::set_var("LANE", "testfix"); // a test fix only pushes: no release script here
-    std::env::set_var("PR_WATCH_WORK", tmp.join("work")); // never this Mac's work folders
-    std::env::set_var("HOME", tmp.join("home")); // nor its prw: no ticket session is asked for
+    std::env::set_var("LANE", "testfix");
+    std::env::set_var("PR_WATCH_WORK", tmp.join("work"));
+    std::env::set_var("HOME", tmp.join("home"));
     std::env::set_var("PATH", "/usr/bin:/bin");
     fs::create_dir_all(tmp.join("work")).unwrap();
 
-    assert_eq!(Shipping::main(&tools, &[]), 2); // a wrong call: its sha missing, or a word too many
+    assert_eq!(Shipping::main(&tools, &[]), 2);
     assert_eq!(Shipping::main(&tools, &vec!["x".to_string(); 4]), 2);
     assert!(!answer.exists());
     assert_eq!(
@@ -1280,14 +1266,12 @@ fn a_clean_ship_lands_on_a_real_origin() {
     assert_eq!(w.item_text("Fix the test."), None);
 }
 
-// nextest's word for a test whose program could not start is XFAIL: it runs again alone like any failed test
 #[test]
 fn a_test_that_could_not_start_is_named_as_failed() {
     let log = "       XFAIL [   0.002s] (  77/1186) prw-dev::board an_opened_row\n        PASS [   5.9s] (  78/1186) prw-dev::board a_chart\n";
     assert_eq!(Cargo::failed_tests(log), ["prw-dev::board an_opened_row"]);
 }
 
-// cargo.test.mjs: what the tests job says of a failed test, and how its bug item runs it alone
 #[test]
 fn each_failed_test_is_named_with_the_line_after_its_panic() {
     let log = [
@@ -1312,7 +1296,7 @@ fn each_failed_test_is_named_with_the_line_after_its_panic() {
         "FAIL prw-core::a::b: named again at the end, with its error",
         "FAIL prw-core::slow: (no error line)",
     ];
-    assert_eq!(Cargo::nextest_failures(&log), named); // each once, in the order they came; an error found is never lost again
+    assert_eq!(Cargo::nextest_failures(&log), named);
     assert!(Cargo::nextest_failures(
         "     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n"
     )
@@ -1336,7 +1320,7 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
         ..Default::default()
     };
     w.flights = vec![("app".into(), record)];
-    w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())]; // the first unchanged, the second edited
+    w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())];
     assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
     assert!(w.steps_of("push").is_empty());
@@ -1344,7 +1328,7 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
         w.steps_of("syntax").is_empty() && w.steps_of("cargo").is_empty(),
         "{:?}",
         w.steps
-    ); // checked before: not again
+    );
 }
 
 #[test]

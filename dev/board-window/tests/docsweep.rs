@@ -1,6 +1,3 @@
-// The daily docs sweep's record and its queue item in Rust (src/cmds/docsweep/): begin, drift, picture and queue, in made-up clones with a
-// bare origin in temp folders, nothing of this Mac's read or written. They were runner/ts/tests/docsweepqueue.test.mjs. Dropped with
-// their node: two notes written at once (update_record's lock keeps both).
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::docsweep::sweep::{
@@ -23,7 +20,6 @@ const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](c
 const CARDS_PAGE: &str = "docs/using/cards/README.md";
 const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
 
-/// The head of a PNG of that size: all the size's reader looks at
 fn png(width: u32, height: u32) -> Vec<u8> {
     let mut out = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
     out.extend(b"IHDR");
@@ -38,7 +34,6 @@ fn file(clone: &Path, name: &str, data: &[u8]) {
     fs::write(path, data).unwrap();
 }
 
-/// What is in the clone goes to origin's main under the tag
 fn release(w: &World, tag: &str) {
     git(&w.clone, &["add", "-A"]);
     git(&w.clone, &["commit", "-q", "--allow-empty", "-m", tag]);
@@ -46,7 +41,6 @@ fn release(w: &World, tag: &str) {
     git(&w.clone, &["tag", tag]);
 }
 
-/// A clone with its pages and pictures on origin's main, tagged v1.3.1, its queue made
 fn sweeping(name: &str) -> World {
     let w = ready(&format!("docsweep-{name}"));
     file(
@@ -68,7 +62,6 @@ fn sweeping(name: &str) -> World {
     w
 }
 
-/// `docsweep <args>`, which must end well: what it printed
 fn sweep(w: &World, args: &[&str]) -> String {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     let Told { code, out, err } = docsweep::run_on(&w.q, &args);
@@ -80,7 +73,6 @@ fn drift(w: &World, page: &str, old: &str, new: &str) -> String {
     sweep(w, &["drift", page, old, new, "v1.3.1"])
 }
 
-/// (id, text) of the items in the lane's queue folder
 fn items(w: &World, lane: &str) -> Vec<(String, String)> {
     w.q.pairs
         .in_dir(lane)
@@ -99,7 +91,6 @@ fn only(w: &World, lane: &str) -> String {
     found[0].1.clone()
 }
 
-/// `text` queued in the app's queue folder, then parked when `park`: what waits for the sweep to see
 fn queued(w: &World, name: &str, text: &str, park: bool) {
     let path = w.tmp.join(format!("{name}.txt"));
     fs::write(&path, text).unwrap();
@@ -137,13 +128,13 @@ fn begin_starts_from_the_last_finished_sweep() {
     assert_eq!(
         (&record(&w)["drifts"], &record(&w)["finished"]),
         (&json!([]), &json!(false))
-    ); // afresh
-    sweep(&w, &["queue", "--unfinished"]); // cut by the usage limit
+    );
+    sweep(&w, &["queue", "--unfinished"]);
     release(&w, "v1.4.1");
     assert_eq!(
         sweep(&w, &["begin"]),
         r#"{"from": "v1.3.1", "upto": "v1.4.1"}"#
-    ); // the same from again
+    );
     sweep(&w, &["queue"]);
     assert_eq!(
         sweep(&w, &["begin"]),
@@ -182,11 +173,11 @@ fn a_drift_queues_one_item_for_its_page() {
         (&record(&w)["queued"], &record(&w)["finished"]),
         (&json!([CARDS_PAGE]), &json!(true))
     );
-    assert_eq!(last(&w), format!("added: Docs sweep: {CARDS_PAGE}.")); // on origin
+    assert_eq!(last(&w), format!("added: Docs sweep: {CARDS_PAGE}."));
     assert_eq!(
         git(&w.clone, &["status", "--short", "--", "README.md", "docs"]),
         ""
-    ); // no page changed
+    );
 }
 
 #[test]
@@ -209,7 +200,7 @@ fn pictures_of_a_drifted_page_are_listed_at_their_size() {
         "{text}"
     );
     for not in ["dashboard.png", "gone.png", "attachment"] {
-        assert!(!text.contains(not), "{not}: {text}"); // another page's, a missing file, a link in code
+        assert!(!text.contains(not), "{not}: {text}");
     }
     let alone = sweeping("picture-alone");
     sweep(&alone, &["begin"]);
@@ -243,7 +234,7 @@ fn five_pages_make_one_m_item() {
         sweep(&w, &["queue"]),
         format!("2 queued: README.md, {CARDS_PAGE}")
     );
-    let text = only(&w, "app"); // one item, a bullet per page, its drifts under it
+    let text = only(&w, "app");
     assert!(
         text.starts_with(&format!(
             "**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n"
@@ -288,7 +279,7 @@ fn a_dev_page_goes_to_tools_only_when_named() {
             "v1.3.1",
         ],
     );
-    assert_eq!(sweep(&w, &["queue"]), "nothing drifted"); // off the named list: neither its drift nor its pictures
+    assert_eq!(sweep(&w, &["queue"]), "nothing drifted");
     assert!(ids(&w, "app").is_empty() && ids(&w, "tools").is_empty());
     sweep(&w, &["begin"]);
     drift(
@@ -324,12 +315,12 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
     queued(&w, "docs-sweep-old", old, false);
     sweep(&w, &["begin"]);
     drift(&w, CARDS_PAGE, "Press Check", "Check now");
-    drift(&w, "README.md", "other", "new"); // waits already: left
+    drift(&w, "README.md", "other", "new");
     assert_eq!(
         sweep(&w, &["queue"]),
         format!("1 queued: {CARDS_PAGE} · 1 already queued: README.md")
     );
-    assert_eq!(ids(&w, "app"), vec!["docs-sweep"]); // the old pair went out, the new one holds both
+    assert_eq!(ids(&w, "app"), vec!["docs-sweep"]);
     assert!(!w.q.pairs.root.join("items/docs-sweep-old.md").exists());
     let text = only(&w, "app");
     assert!(
@@ -347,7 +338,7 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
         text.contains(&format!("\n- {CARDS_PAGE}\n  - It still says Press Check;")),
         "{text}"
     );
-    assert!(text.contains("\"fold them\""), "{text}"); // a maintainer line stays
+    assert!(text.contains("\"fold them\""), "{text}");
     assert_eq!(
         text.matches("Confirmed: the maintainer, 2026-10-13")
             .count(),
@@ -460,7 +451,7 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
         "{said}"
     );
     assert_eq!(record(&w)["failed"][0]["page"], json!(CARDS_PAGE));
-    assert_eq!(ids(&w, "app"), vec!["docs-sweep-old"]); // the old one stays, every file of it
+    assert_eq!(ids(&w, "app"), vec!["docs-sweep-old"]);
     assert_eq!(
         fs::read(w.q.pairs.root.join("app/docs-sweep-old.json")).unwrap(),
         before
@@ -476,11 +467,6 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     );
 }
 
-// The sweep session itself (src/cmds/docsweep/sweep.rs) on a made-up world: every page once a week, marked as begun before
-// its session, its two queue.log lines, no session when nothing was released. They were runner/ts/tests/docsweep.test.mjs.
-
-/// A made-up sweep world: the last sweep of every page (none: never), the releases begin finds, how the
-/// session ended; each step it took, in order
 struct Day {
     all_ago: Option<u64>,
     from: &'static str,
@@ -649,7 +635,7 @@ fn nothing_released_runs_no_session() {
             "say docs sweep: nothing released since v1.3.1",
             "queue"
         ]
-    ); // the record is closed
+    );
 }
 
 #[test]
@@ -677,14 +663,13 @@ fn every_page_once_a_week_or_with_no_last_sweep() {
     assert_eq!(daily.steps[0], "swept");
     assert!(!daily.task.contains("weekly"));
 
-    let mut first = day(); // no last sweep to start from: every page, though the weekly one was recent
+    let mut first = day();
     first.from = "";
     docs_day(&mut first, "");
     assert_eq!(first.steps[0], "swept");
     assert!(first.task.contains("This is the weekly sweep"));
 }
 
-/// A made-up tmux: the sessions that run, each start it was asked for
 struct Panes {
     runs: bool,
     started: RefCell<Vec<(String, String)>>,
@@ -746,9 +731,9 @@ fn a_release_sweep_up_to_a_sha_leaves_nothing_new_for_a_run_now_after_the_releas
     let w = sweeping("sha-then-release");
     let sha = git(&w.clone, &["rev-parse", "HEAD"]);
     sweep(&w, &["begin", &sha]);
-    sweep(&w, &["queue"]); // finished
-    release(&w, "v1.3.2"); // the release commit is the child of the swept sha
-    let said = sweep(&w, &["begin"]); // Run now: the newest release is that child
+    sweep(&w, &["queue"]);
+    release(&w, "v1.3.2");
+    let said = sweep(&w, &["begin"]);
     assert_eq!(said, format!(r#"{{"from": "{sha}", "upto": "{sha}"}}"#));
 }
 
@@ -760,6 +745,6 @@ fn a_named_point_one_commit_after_the_last_sweep_is_not_the_same_point() {
     sweep(&w, &["queue"]);
     release(&w, "v1.3.2");
     let child = git(&w.clone, &["rev-parse", "HEAD"]);
-    let said = sweep(&w, &["begin", &child]); // a named point: a real change
+    let said = sweep(&w, &["begin", &child]);
     assert_eq!(said, format!(r#"{{"from": "{sha}", "upto": "{child}"}}"#));
 }

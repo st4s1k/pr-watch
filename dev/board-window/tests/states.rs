@@ -1,6 +1,3 @@
-// A runner's state word and colour (the maintainer, 2026-10-30, quiz "Queue all three (Recommended)"): a runner paused
-// by you says so, in amber, before anything else; one colour per meaning (green builds, amber is paused or stopping,
-// grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
 use common::saved;
 use common::*;
@@ -24,7 +21,6 @@ fn read() -> Value {
     saved()
 }
 
-/// What a row paints: its state's words and colour, and its dot's fill
 struct Row {
     words: String,
     colour: Color32,
@@ -34,7 +30,6 @@ struct Row {
 
 fn row(h: &H, name: &str) -> Row {
     let (texts, dots) = texts_and_dots(h);
-    // the lanes' titles and Settings' rows carry the same names: the Runners card's own
     let card = card(h, "RUNNERS").frame;
     let at = texts
         .iter()
@@ -125,7 +120,6 @@ fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
 
 #[test]
 fn each_state_has_one_colour() {
-    // (what the bug runner is, the words, the colour); its gate pause is cleared unless the case sets it
     let cases = [
         (State::Building, "Building", GREEN),
         (State::Shipping, "Shipping", GREEN),
@@ -139,11 +133,9 @@ fn each_state_has_one_colour() {
         common::runner(&mut r, "bugs", |x| (x.state, x.paused) = (state, None));
         says(&rows(r, WIDE), "Bugs", words, colour);
     }
-    // the usage gate holds
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Paused);
     says(&rows(r, WIDE), "Bugs", "Waits for room · 17:35", TEXT2);
-    // the main runner waits for an item, or the gate holds it
     let mut r = read();
     common::runner(&mut r, "queue", |x| {
         (x.state, x.paused) = (State::Waiting, None)
@@ -160,7 +152,6 @@ fn each_state_has_one_colour() {
         (x.state, x.paused) = (State::Restarting, None)
     });
     says(&rows(r, WIDE), "Features", "Restarting", AMBER);
-    // not running, and paused by you
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.running = false);
     says(&rows(r, WIDE), "Bugs", "Not running", AMBER);
@@ -190,14 +181,13 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
         h.query_by_label("Not running").is_none(),
         "not five 'Not running'"
     );
-    assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
-                                                             // one runner unread, the others fine
+    assert_eq!(common::read_row(&mut h), "5 read problems");
     let mut r = read();
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
     says(&h, "Refactor", "state/queue.log is not there", red);
     says(&h, "Bugs", "Waits for room · 17:35", TEXT2);
-    h.get_by_label_contains("Not read"); // the lane's pill, where nothing is in flight
+    h.get_by_label_contains("Not read");
 }
 
 #[test]
@@ -294,7 +284,7 @@ fn a_press_shows_its_time() {
     let rec = Recorder::new();
     let before = minute();
     let mut h = running(read(), &rec, WIDE);
-    click(&mut h, "Pause", 2); // the tests runner's row (runner, bugs, tests)
+    click(&mut h, "Pause", 2);
     wait_for(&mut h, &rec, 1);
     let after = minute();
     assert_eq!(rec.calls(), ["pause testfix"]);
@@ -327,7 +317,6 @@ fn waits_in_lane_headings_are_grey() {
     });
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
-    // the saved read has a lane that goes on when the gate has room
     let h = rows(read(), WIDE);
     assert_eq!(colour_of(&h, "Waits for room · 17:35"), TEXT2);
 }
@@ -372,7 +361,7 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     set_top_pause(&mut r, "09:00");
     set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let mut h = running(r, &rec, WIDE);
-    click(&mut h, "Resume", 1); // the bug runner's row
+    click(&mut h, "Resume", 1);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["resume bugs"]);
     says(&h, "Bugs", "Waits for room · 17:35", TEXT2);

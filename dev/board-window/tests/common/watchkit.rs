@@ -1,8 +1,4 @@
-// A made-up world for the watchdog's tests (src/watchdog/): state/'s files in a map, the tmux sessions that run in a set,
-// queue.log's lines, the processes and the tmux panes, the doctors' results one a session, Stop at a given look, its code's
-// stamp, its sessions' steps, the Mac's sleep, PR Watch's tables and moves, and what it started, killed, said and told in
-// lists. It was runner/ts/tests/watchkit.mjs, controlkit.mjs and flowkit.mjs. Used by watchlook.rs, flowlook.rs and watchdaily.rs.
-#![allow(dead_code)] // each test file uses some of these
+#![allow(dead_code)]
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -16,8 +12,8 @@ use prw_dev::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub const NOW: i64 = 1_800_000_000; // seconds since 1970: the watchdog's clock
-pub const OFF: &str = "switched off: start turns it on"; // what a loop switched off waits for
+pub const NOW: i64 = 1_800_000_000;
+pub const OFF: &str = "switched off: start turns it on";
 
 pub fn at(seconds: i64) -> Timestamp {
     Timestamp::from_second(seconds).unwrap()
@@ -30,22 +26,18 @@ fn local(seconds: i64, format: &str) -> String {
         .to_string()
 }
 
-/// A queue.log line written `minutes` before now
 pub fn ago(minutes: i64, words: &str) -> String {
     format!("{} {words}", local(NOW - minutes * 60, "%Y-%m-%d %H:%M"))
 }
 
-/// "HH:MM" of `minutes` before now, this Mac's time
 pub fn hm_ago(minutes: i64) -> String {
     local(NOW - minutes * 60, "%H:%M")
 }
 
-/// A session's step, as live writes it in <answer>.live, `minutes` before now
 pub fn step(minutes: i64, words: &str) -> String {
     format!("{} {words}", hm_ago(minutes))
 }
 
-/// A process: its pid, its parent, how long it runs (minutes), its command
 pub fn proc(pid: &str, ppid: &str, minutes: u64, command: &str) -> Proc {
     Proc {
         pid: pid.into(),
@@ -55,10 +47,8 @@ pub fn proc(pid: &str, ppid: &str, minutes: u64, command: &str) -> Proc {
     }
 }
 
-/// Something that happens in the world: while a doctor runs, at the first look
 pub type Change = Box<dyn Fn(&mut Made)>;
 
-/// How one doctor session ends, and what happens in the world while it runs
 pub struct Doc {
     pub result: String,
     pub limited: bool,
@@ -67,7 +57,6 @@ pub struct Doc {
     pub then: Option<Change>,
 }
 
-/// A doctor that ends with that result line
 pub fn doc(result: &str) -> Doc {
     Doc {
         result: result.into(),
@@ -87,7 +76,6 @@ impl Doc {
     }
 }
 
-/// The lane id of a runner's tmux session
 fn id_of(tmux: &str) -> &'static str {
     match tmux {
         "pr-watch-queue" => "app",
@@ -100,22 +88,22 @@ fn id_of(tmux: &str) -> &'static str {
 
 pub struct Made {
     pub files: BTreeMap<String, String>,
-    pub marks: BTreeMap<(String, String), String>, // each lane's marks, by its key and kind
+    pub marks: BTreeMap<(String, String), String>,
     pub tmux: BTreeSet<String>,
     pub holds: Holds,
     pub log: Vec<String>,
     pub now: i64,
     pub results: VecDeque<Doc>,
-    pub stop_at: usize, // Stop at that look; 0: never
+    pub stop_at: usize,
     pub looks: usize,
-    pub at_first_look: Option<Change>, // the world changes at its first look
-    pub hand: fn(&Made) -> bool,       // a step by hand runs
+    pub at_first_look: Option<Change>,
+    pub hand: fn(&Made) -> bool,
     pub procs: Vec<Proc>,
     pub panes: Vec<(String, String)>,
     pub held: bool,
     pub yields: bool,
     pub cargo: Vec<String>,
-    pub steps: BTreeMap<String, String>, // each session's <answer>.live text, by its answer file
+    pub steps: BTreeMap<String, String>,
     pub mtimes: BTreeMap<String, i64>,
     pub asleep: Option<i64>,
     pub claude: Option<f64>,
@@ -129,13 +117,12 @@ pub struct Made {
     pub manual: bool,
     pub tables: Result<Value, String>,
     pub moves: Result<Value, String>,
-    pub dev: Vec<Problem>,               // the dev health's problems
-    pub app: Result<Value, String>,      // what prw health --json gave
-    pub tells: VecDeque<Option<String>>, // what the dev chat answers, one a message; none left: sent
+    pub dev: Vec<Problem>,
+    pub app: Result<Value, String>,
+    pub tells: VecDeque<Option<String>>,
     pub groom: String,
-    pub start_fails: bool, // tmux is gone: a start panics
-    pub tables_fail: bool, // the tables read panics
-    // what it did
+    pub start_fails: bool,
+    pub tables_fail: bool,
     pub started: Vec<String>,
     pub killed: Vec<String>,
     pub ended: Vec<String>,
@@ -149,8 +136,6 @@ pub struct Made {
     pub ticks: usize,
 }
 
-/// A world where the tests job runs, nothing is held, and the two daily jobs were started just now, so only a test of them sees
-/// them due
 pub fn world() -> Made {
     let files = [
         (".watchdog-systems", format!("{NOW}\n")),
@@ -224,18 +209,15 @@ impl Made {
     pub fn set_mark(&mut self, key: &str, kind: &str, text: &str) {
         self.marks.insert((key.into(), kind.into()), text.into());
     }
-    /// Those tmux sessions run, and no other
     pub fn alive(&mut self, names: &[&str]) {
         self.tmux = names.iter().map(|name| name.to_string()).collect();
     }
     pub fn pane(&mut self, session: &str, pid: &str) {
         self.panes.push((session.into(), pid.into()));
     }
-    /// state/healthlook.json as saved
     pub fn healthlook(&self) -> Value {
         serde_json::from_str(&self.file("healthlook.json")).unwrap_or(Value::Null)
     }
-    /// state/flow.json as saved
     pub fn flow(&self) -> Value {
         serde_json::from_str(&self.file("flow.json")).unwrap_or(Value::Null)
     }
@@ -313,7 +295,6 @@ impl WatchWorld for Made {
         self.killed.push(name.into());
         self.tmux.remove(name);
     }
-    /// As the switches start one: its stop and its old wait gone first
     fn start_runner(&mut self, name: &str, first: &str) {
         self.holds.stopped.remove(id_of(name));
         self.holds.waiting.remove(id_of(name));

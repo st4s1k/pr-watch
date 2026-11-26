@@ -1,6 +1,3 @@
-// A world of the runners' lanes for the In flight tests: a tools folder with real files, a made-up ps and tmux panes, the
-// sessions, holds and finished builds given, and the log written to state/queue.log. Its read runs the real runners' read
-// and then the lanes' In flight, as the window's overlay does.
 use super::{at, Tools};
 use jiff::Timestamp;
 use prw_dev::reader::buildcosts::Built;
@@ -16,25 +13,21 @@ use std::path::PathBuf;
 
 pub type Flights = Vec<(&'static str, Result<InFlight, Error>)>;
 
-/// The feature runner's loop (pane 200) and the bug runner's (pane 300)
 pub const LOOPS: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 pub struct Lanes {
     pub t: Tools,
-    /// The test checkout: a folder of the temp world, not there until a test makes it
     pub test: PathBuf,
     pub table: Vec<Proc>,
     pub panes: Vec<(String, String)>,
     pub sessions: Sessions,
     pub held: Holds,
-    /// The usage gate's hold now (the gate's own file), none by default
     pub gate: Option<prw_dev::reader::gateheld::GatePause>,
     pub built: Vec<Built>,
     pub watchdog: Result<bool, String>,
     pub now: Timestamp,
 }
 
-/// A runner session of a lane ("" is the feature runner's), with its newest step
 pub fn session(lane: &str, label: &str, pid: &str, minutes: u64, step: &str) -> RunnerSession {
     RunnerSession {
         label: label.into(),
@@ -51,7 +44,6 @@ pub fn session(lane: &str, label: &str, pid: &str, minutes: u64, step: &str) -> 
 }
 
 impl Lanes {
-    /// The world at 10:30 on 2026-10-30, with the processes `ps` (ps's lines)
     pub fn new(name: &str, ps: &str) -> Lanes {
         let panes = [
             ("pr-watch-queue", "200"),
@@ -76,7 +68,6 @@ impl Lanes {
         }
     }
 
-    /// The log's lines (the times are minutes of 2026-10-30; a line with no time is written as it is), written to state/queue.log
     pub fn log(&self, said: &[&str]) -> Vec<String> {
         let lines: Vec<String> = said
             .iter()
@@ -93,7 +84,6 @@ impl Lanes {
         lines
     }
 
-    /// The five runners as read from the log
     pub fn runners(&self, said: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         let lines = self.log(said);
         let with = runner::Inputs {
@@ -113,7 +103,6 @@ impl Lanes {
         )
     }
 
-    /// The In flight of the four lanes, from the log
     pub fn flights(&self, said: &[&str]) -> Flights {
         let lines = self.log(said);
         let apart = lanes::split(&lines);
@@ -137,7 +126,6 @@ impl Lanes {
     }
 }
 
-/// The In flight of a lane as an item; a panic with the reason for any other
 pub fn item_of(flights: &Flights, key: &str) -> Flight {
     match flights.iter().find(|(k, _)| *k == key).map(|(_, f)| f) {
         Some(Ok(InFlight::Item(f))) => (**f).clone(),

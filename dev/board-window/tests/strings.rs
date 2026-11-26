@@ -1,5 +1,3 @@
-// `prw-dev run strings [--staged]` (src/cmds/strings.rs): the personal and company strings check, with made-up words in a temp
-// strings file (PRW_STRINGS_FILE) and a temp repo. It replaced tests/strings.sh, whose words were in the repo.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -12,12 +10,11 @@ fn git(repo: &Path, args: &[&str]) {
     let mut cmd = Command::new("git");
     cmd.arg("-C").arg(repo).args(args);
     for (name, _) in std::env::vars().filter(|(name, _)| name.starts_with("GIT_")) {
-        cmd.env_remove(name); // a run from a git hook has git's own, and git here would follow them
+        cmd.env_remove(name);
     }
     assert!(cmd.output().unwrap().status.success(), "git {args:?}");
 }
 
-/// A temp repo (its dev/ is the tools folder) and a words file beside it
 fn world(name: &str, words: &str) -> World {
     let top = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("strings-{name}-{}", std::process::id()));
@@ -44,7 +41,6 @@ impl World {
         git(&self.repo, &["add", "-A"]);
     }
 
-    /// `prw-dev run strings <args>`: (exit status, stdout and stderr)
     fn run(&self, args: &[&str]) -> (i32, String) {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         for (name, _) in std::env::vars().filter(|(name, _)| name.starts_with("GIT_")) {
@@ -146,7 +142,7 @@ fn staged_looks_at_the_index_not_the_working_tree() {
             "start",
         ],
     );
-    w.put("a.md", "zorblax\n"); // changed, not staged
+    w.put("a.md", "zorblax\n");
     assert_eq!(w.run(&["--staged"]), (0, String::new()));
     assert_eq!(
         w.run(&[]).0,

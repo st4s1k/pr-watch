@@ -1,9 +1,7 @@
-// `--help` and `-h` print the usage, exit 0, and make no folder (prw-dev and prw-dev progress).
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-/// Runs the command in an empty temp folder: its exit code, what it printed, and what the folder holds after
 fn run(name: &str, args: &[&str]) -> (Option<i32>, String, usize) {
     let dir =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-{name}-{}", std::process::id()));
@@ -41,12 +39,11 @@ fn help_prints_the_usage_and_makes_no_folder() {
         assert!(
             args[0] == "progress" || said.contains("prw-dev run help"),
             "{args:?}: {said}"
-        ); // the top usage names the commands
+        );
         assert_eq!(left, 0, "{args:?} made a folder");
     }
 }
 
-/// Starts the command with a window-opening chance and gives it 5 seconds: its exit code (None when it still ran, killed), what it printed
 fn try_run(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(args)
@@ -71,7 +68,6 @@ fn try_run(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
 
 #[test]
 fn an_unknown_command_opens_no_window_and_makes_no_folder() {
-    // `prw-dev writing check README.md` (no `run`): `writing` is no tools folder; a folder without runner/ is none either
     let dir =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-unknown-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

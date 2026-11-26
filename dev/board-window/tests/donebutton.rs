@@ -1,5 +1,3 @@
-// The header's "Done N" (donebutton.rs): N is the sum of the lanes' done, a lane not read makes it "?", and the popup's
-// rows give each lane's mark in words. No window opens.
 use prw_dev::donebutton::{rows, since};
 use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;

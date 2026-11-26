@@ -1,6 +1,3 @@
-// The logs' daily step (src/control/logs.rs) on a made-up tools folder: yesterday's log moves to state/archive/ and is made again
-// empty, the day after it is zipped, archives and sessions' files past the keep days go. Last-write times are set by the test;
-// `now` is 2026-10-29 12:00. These were node's logrotate tests.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -25,7 +22,6 @@ fn tools(name: &str) -> PathBuf {
     dir
 }
 
-/// `file` written `days` days before `now`
 fn aged(file: &Path, text: &str, days: u64) {
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(file, text).unwrap();
@@ -72,7 +68,7 @@ fn yesterdays_log_moves_and_the_log_is_there_again_empty() {
     assert!(
         log.contains("logs: moved 1 to archive, removed 0 old files"),
         "{log}"
-    ); // the step's own line is written after the move
+    );
     assert_eq!(
         log.lines().count(),
         1,
@@ -97,7 +93,7 @@ fn a_plain_archive_is_zipped_the_day_after_and_a_second_member_is_read() {
         .arg(&zero)
         .output()
         .unwrap()
-        .stdout; // a day that has a .gz already
+        .stdout;
     fs::write(t.join("state/archive/queue-2026-10-27.log.gz"), zipped).unwrap();
     LogDay {
         tools: &t,

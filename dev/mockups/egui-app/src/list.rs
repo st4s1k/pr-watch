@@ -1,4 +1,3 @@
-// The main list: a fold for each group, a dense row for each PR. A click opens the row in place and fills the detail pane.
 use crate::data::{self, Group, Pr};
 use crate::fonts;
 use crate::icons::Icon;
@@ -77,7 +76,6 @@ fn row(ui: &mut Ui, state: &mut State, pr: &Pr) {
         pr.mark,
     );
 
-    // The right side first (the chip, then the state words), so the left side knows how much room it has
     let mut right = rect.right() - theme::PAD;
     if pr.stages {
         let chip = Rect::from_min_size(Pos2::new(right - CHIP.x, cy - CHIP.y / 2.0), CHIP);
@@ -112,8 +110,6 @@ fn row(ui: &mut Ui, state: &mut State, pr: &Pr) {
     }
 }
 
-/// The title, a red cross when a check failed, then "repo #num · by author · age". Each ends with "…" when the room is
-/// short, the meta first. Returns whether anything was cut.
 fn title_and_meta(ui: &Ui, pr: &Pr, left: f32, cy: f32, room: f32) -> bool {
     let cross = if pr.failed_check { 18.0 } else { 0.0 };
     let title_font = fonts::semibold(theme::BODY);
@@ -162,7 +158,6 @@ fn title_and_meta(ui: &Ui, pr: &Pr, left: f32, cy: f32, room: f32) -> bool {
     cut
 }
 
-/// "api #209 · by James Okafor · 1 h": the repo bold, the rest muted
 fn meta_job(pr: &Pr, width: f32) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.append(
@@ -182,7 +177,6 @@ fn meta_job(pr: &Pr, width: f32) -> LayoutJob {
     job
 }
 
-/// What an opened row adds under its line: the review line with its buttons, then the findings
 fn opened_lines(ui: &mut Ui, pr: &Pr) {
     let indent = theme::PAD + theme::CARET + 26.0;
     ui.horizontal(|ui| {

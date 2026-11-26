@@ -1,6 +1,3 @@
-// The Refactor lane's finder pass (src/cmds/refactorfind.rs) on a made-up world: a Refactor lane under 3 items is filled to 3 from
-// a fixed list of measures, in their order; a measure with no number is not queued; a refused add leaves its room to the next;
-// a lane with 3 gets none. Each reader turns a made-up string into measures. No test runs cargo, machete or a session.
 use prw_dev::cmds::refactorfind::{
     find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, slow_of, unused_of,
     worst_crates, worst_first, FinderWorld, Kind, Measure, MOST_ITEMS,
@@ -10,17 +7,17 @@ use prw_dev::session::End;
 
 struct Made {
     queued: usize,
-    measures: Option<Vec<Measure>>, // none: reading them fails the test
-    added: Vec<(String, String, String)>, // name, text, lane
+    measures: Option<Vec<Measure>>,
+    added: Vec<(String, String, String)>,
     said: Vec<String>,
-    refuse: usize,       // the first adds that are refused
-    unread: Vec<String>, // the readers that failed
+    refuse: usize,
+    unread: Vec<String>,
     seconds: i64,
-    last_read: i64,        // when the last model read ended
-    reply: Option<String>, // the model read's answer; none: it was cut
-    sessions: usize,       // the model reads started
-    paused: bool,          // the finder's own Pause
-    stamped: Option<i64>,  // the second the last read was stamped with
+    last_read: i64,
+    reply: Option<String>,
+    sessions: usize,
+    paused: bool,
+    stamped: Option<i64>,
 }
 
 fn made(queued: usize, measures: Option<Vec<Measure>>) -> Made {
@@ -37,7 +34,7 @@ fn made(queued: usize, measures: Option<Vec<Measure>>) -> Made {
         sessions: 0,
         paused: false,
         stamped: None,
-    } // the read is not due
+    }
 }
 
 fn measure(kind: Kind, what: &str, number: u64) -> Measure {
@@ -52,7 +49,7 @@ fn fixture() -> Vec<Measure> {
     vec![
         measure(Kind::Lint, "clippy::too_many_lines", 14),
         measure(Kind::File, "crates/core/src/big.rs", 1800),
-        measure(Kind::Slow, "cargo nextest", 0), // no number: no item
+        measure(Kind::Slow, "cargo nextest", 0),
         measure(Kind::Function, "run_all", 210),
         measure(Kind::Lint, "clippy::must_use_candidate", 9),
     ]
@@ -184,7 +181,7 @@ fn a_reader_that_failed_is_named_and_the_lane_is_not_called_clean() {
     let mut w = made(1, Some(vec![measure(Kind::File, "a.rs", 40)]));
     w.unread = vec!["clippy ran past 600 s".to_string()];
     finder_pass(&mut w);
-    assert_eq!(w.added.len(), 1); // what could be read is still queued
+    assert_eq!(w.added.len(), 1);
     assert!(w.said[0].contains("could not read: clippy ran past 600 s"));
 }
 
@@ -220,7 +217,7 @@ fn clippy_s_lints_are_counted_by_name_most_first_and_other_lines_skipped() {
             ("clippy::c".to_string(), 2),
             ("clippy::a".to_string(), 1)
         ]
-    ); // the top 3; the same count: the one seen first
+    );
     assert!(lints_of("warning: no json here\n").is_empty());
 }
 
@@ -229,7 +226,7 @@ fn a_lane_with_2_items_gets_one_item_and_a_lane_with_3_gets_none() {
     let mut w = made(2, Some(fixture()));
     finder_pass(&mut w);
     assert_eq!(w.added.len(), 1);
-    let mut w = made(3, None); // reads no measure
+    let mut w = made(3, None);
     finder_pass(&mut w);
     assert!(w.added.is_empty() && w.said.is_empty());
 }
@@ -248,7 +245,7 @@ fn a_refused_add_leaves_its_room_to_the_next_measure() {
     w.refuse = 1;
     finder_pass(&mut w);
     assert_eq!(w.added.len(), 3, "{:?}", w.said);
-    assert_eq!(w.added[0].0, "refactor-find-file-crates-core-src-big-rs"); // the first was refused, the next 3 tried
+    assert_eq!(w.added[0].0, "refactor-find-file-crates-core-src-big-rs");
 }
 
 #[test]
@@ -303,14 +300,13 @@ fn long_and_complex_functions_are_read_from_clippy_s_lines() {
         [
             (Kind::Function, "crates/a/src/x.rs::big".to_string(), 210),
             (Kind::Function, "crates/a/src/y.rs::medium".to_string(), 130),
-            (Kind::Function, "crates/a/src/w.rs:3".to_string(), 120), // no name in the source line: the line
+            (Kind::Function, "crates/a/src/w.rs:3".to_string(), 120),
             (Kind::Complex, "crates/a/src/z.rs::tangled".to_string(), 40)
         ]
     );
     assert!(lints_of(&printed)
         .iter()
         .all(|m| m.what != "clippy::too_many_lines" && m.what != "clippy::cognitive_complexity"));
-    // code above it moves the function: its name, and so its item, stays
     let moved = line(
         "clippy::too_many_lines",
         "crates/a/src/x.rs",
@@ -395,7 +391,6 @@ fn the_measures_take_turns_by_kind() {
     assert_eq!(names, ["f1", "s1", "t1", "f2", "t2", "t3"]);
 }
 
-/// One item block of the model's answer
 fn block(lane: &str, name: &str, gain: &str) -> String {
     format!(
         "ITEM {lane} {name}\n**Cut {name}.** *(S · refactor)* In crates/core/src/big.rs:10.\nGain: {gain}\n\
@@ -403,7 +398,6 @@ fn block(lane: &str, name: &str, gain: &str) -> String {
     )
 }
 
-/// What the model read added: the adds that are not the fill's
 fn from_read(w: &Made) -> Vec<&(String, String, String)> {
     w.added
         .iter()
@@ -436,7 +430,7 @@ fn a_second_pass_inside_one_week_starts_no_session() {
     finder_pass(&mut w);
     assert_eq!(w.sessions, 2);
 
-    let mut w = made(0, Some(fixture())); // a read that was cut stamps no week
+    let mut w = made(0, Some(fixture()));
     w.last_read = 0;
     finder_pass(&mut w);
     assert_eq!((w.sessions, w.stamped), (1, None));
@@ -519,14 +513,14 @@ fn the_worst_crates_are_the_ones_the_measures_name_most() {
         measure(Kind::Function, "crates/b/src/y.rs::f", 20),
         measure(Kind::Function, "crates/a/src/z.rs::g", 10),
         measure(Kind::Shape, "c", 5),
-        measure(Kind::Unused, "prw-d", 0), // no number: it counts for nothing
-        measure(Kind::Slow, "cargo nextest", 30), // no crate
+        measure(Kind::Unused, "prw-d", 0),
+        measure(Kind::Slow, "cargo nextest", 30),
         measure(Kind::Complex, "crates/c/src/w.rs::h", 7),
-        measure(Kind::Unused, "prw-b", 1), // machete names the package: it is the folder b
+        measure(Kind::Unused, "prw-b", 1),
     ];
     let worst = worst_crates(&all);
     let names: Vec<&str> = worst.iter().map(|c| c.0.as_str()).collect();
-    assert_eq!(names, ["a", "b", "c"]); // 2 each, in the order seen: b has its package reading too
+    assert_eq!(names, ["a", "b", "c"]);
     assert_eq!(worst[0].1.len(), 2);
     let deep = measure(
         Kind::Function,
@@ -581,5 +575,5 @@ fn a_pause_pressed_during_the_measures_holds_the_read() {
     w.reply = Some(block("refactor", "split-big", "40 lines cut"));
     finder_pass(&mut w);
     assert_eq!((w.sessions, w.stamped), (0, None));
-    assert_eq!(w.added.len(), MOST_ITEMS); // the fill is not the read
+    assert_eq!(w.added.len(), MOST_ITEMS);
 }

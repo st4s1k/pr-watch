@@ -1,5 +1,3 @@
-// The dev chat's room on each prompt (src/cmds/usage/chatroom.rs): the week used, the week's line and the room it climbs
-// to the next 07:00. Fixed clock Wed 2026-07-15 14:00 Berlin; the reset is Monday 07:00, 113 h on.
 mod usagecase;
 
 use prw_dev::cmds::usage::chatroom::ChatRoom;

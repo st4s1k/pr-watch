@@ -1,6 +1,3 @@
-// dev-git-hook as commit-msg drops every AI attribution line a commit message can carry: Co-Authored-By, "Generated with
-// Claude Code" and Claude Code's "Claude-Session:" link (2026-11-05: two commits reached main with one). Runs the real
-// program on the real message of ed18977b8.
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
@@ -54,5 +51,5 @@ fn a_plain_message_stays() {
 fn blank_lines_with_spaces_at_the_end_go() {
     assert_eq!(through_hook("end", &format!("{BODY}\n  \n\t\n")), BODY);
     let inside = "One\n\nTwo\n";
-    assert_eq!(through_hook("inside", inside), inside); // a blank line between lines stays
+    assert_eq!(through_hook("inside", inside), inside);
 }

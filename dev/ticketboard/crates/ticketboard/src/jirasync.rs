@@ -1,7 +1,3 @@
-//! The Jira card's change probe, and when the story's exports need a new save. One search asks Jira the `updated` of the
-//! card's tickets and of the story's subtasks, never from the cache; a save is due when the story's own
-//! tickets changed, not a linked one (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if
-//! you can optimize, please do"). The timer and the 4-minute full read stay in the plugin's hooks; its waits come from `pace`.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -13,7 +9,6 @@ use crate::jira::{asked, stamps_differ};
 use crate::real::Real;
 use crate::Error;
 
-/// The probe's times without the card's linked tickets: a new subtask (not on the card yet) still counts as the story's.
 pub fn own_stamps(
     linked: &BTreeSet<String>,
     stamps: &BTreeMap<String, String>,
@@ -26,8 +21,6 @@ pub fn own_stamps(
         .collect()
 }
 
-/// A save is due when the times differ from the last save, and from the last try (a failed save waits for the next
-/// change).
 pub fn sync_due(
     kept: &BTreeMap<String, String>,
     tried: Option<&BTreeMap<String, String>>,
@@ -36,7 +29,6 @@ pub fn sync_due(
     stamps_differ(kept, own) && stamps_differ(tried.unwrap_or(&BTreeMap::new()), own)
 }
 
-/// What the plugin asks of the probe: the card the board gave it, and what it remembers.
 pub struct Ask {
     story: String,
     keys: Vec<String>,
@@ -47,7 +39,6 @@ pub struct Ask {
     tried: Option<BTreeMap<String, String>>,
 }
 
-/// A list of times by key; none for anything but an object.
 pub fn times(v: &Value) -> Option<BTreeMap<String, String>> {
     let object = v.as_object()?;
     Some(
@@ -59,8 +50,6 @@ pub fn times(v: &Value) -> Option<BTreeMap<String, String>> {
 }
 
 impl Ask {
-    /// `{"card": <the card>, "stamps": {..}|null, "kept": {..}|null, "tried": {..}|null}`; none when the card has no
-    /// story row.
     pub fn of(v: &Value) -> Option<Ask> {
         let rows = v["card"]["tickets"].as_array()?;
         let story = rows.iter().find(|t| t["rel"] == "story")?;
@@ -86,9 +75,6 @@ fn map_json(map: &BTreeMap<String, String>) -> Value {
     json!(map)
 }
 
-/// One probe: Jira's times now (`seen`), the story's own among them (`own`), and whether the plugin must read the card
-/// again (`changed`). A save is made when due (`sync` is "saved" or "failed"), else `sync` is "none". Err is why Jira did
-/// not answer.
 pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, Error> {
     let seen = facts.jira_probe(&ask.keys, &ask.story)?;
     let own = own_stamps(&ask.linked, &seen);
@@ -106,8 +92,6 @@ pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, Error> 
     )
 }
 
-/// `ticketboard jira-probe <folder> <ask>`, ask `{"card": <the card>, "stamps": {..}|null, "kept": {..}|null,
-/// "tried": {..}|null}`: what Jira says now, a save when one is due, and whether the card must be read again.
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = Ask::of(&asked(ask)?).ok_or(Error::WrongCall)?;
     let real = Real::open(config)?;

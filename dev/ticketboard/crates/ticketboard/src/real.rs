@@ -1,7 +1,3 @@
-//! The reader's facts from the machine: git by its program (`Git`), GitHub by its (`Github`), the files by `std::fs`,
-//! Jira by the board's own `Jira` (the login in `~/.config/jira/credentials`, the site there or in the config).
-//! GitHub's answers are kept 30 seconds in the temp folder and Jira's 2 minutes, but the change probe's never; shared by
-//! every session.
 use crate::Error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,15 +22,10 @@ use crate::pace;
 use crate::process;
 use crate::words::Words;
 
-/// How long a GitHub answer is kept.
 const GH_KEEP_S: i64 = 30;
-/// Whether a test is in a commit never changes: a day, to stay small.
 const TEST_KEEP_S: i64 = 24 * 3600;
-/// The limit of one `gh` call.
 const GH_LIMIT: Duration = Duration::from_secs(60);
-/// The limit of one `ps` or `kill`.
 const PS_LIMIT: Duration = Duration::from_secs(10);
-/// How long a Jira answer is kept.
 const JIRA_KEEP_S: i64 = 120;
 const FIELDS: [&str; 6] = [
     "summary",
@@ -48,22 +39,14 @@ const KEY_PRS: &str = "query($q: String!) { search(query: $q, type: ISSUE, first
 
 pub struct Real {
     git: Git,
-    /// None when `gh` is not installed: every GitHub answer is then the empty one.
     github: Option<Github>,
-    /// Ask again whatever the cache holds.
     fresh: bool,
-    /// How long a GitHub answer is kept, in seconds.
     keep_s: i64,
-    /// Where the cached answers are kept: `ticketboard-cache` in the temp folder.
     pub(crate) cache: PathBuf,
-    /// The board's own settings: the tickets folder, where the exports are saved, and Jira's site.
     pub(crate) config: Config,
-    /// Jira, opened at the first ask.
     pub(crate) jira: OnceLock<Result<Jira, Fail>>,
 }
 
-/// A cached answer: the file of `name` in `dir`, read when it is younger than `max_s` seconds and `fresh` is not set,
-/// else asked again and written whole (a temp file, then renamed). An answer of none is not kept.
 fn cached_in(
     dir: &Path,
     fresh: bool,
@@ -110,7 +93,6 @@ impl Real {
         })
     }
 
-    /// The same, asking again whatever the cache holds.
     pub fn fresh(self) -> Real {
         Real {
             fresh: true,
@@ -118,8 +100,6 @@ impl Real {
         }
     }
 
-    /// The same, as the caller asked: `"fresh": true` asks again whatever the cache holds, and a number `"wait_ms"` is the
-    /// hooks' wait for GitHub: an answer is kept just under it (`pace::keep_s`; the wait grows, so the cache does too).
     pub fn asked(self, ask: &Value) -> Real {
         let real = if ask["fresh"] == true {
             self.fresh()
@@ -135,7 +115,6 @@ impl Real {
         }
     }
 
-    /// One git call in `repo`: its answer, "" when it fails.
     fn ask(&self, repo: &Path, args: &[&str]) -> String {
         self.git.run(repo, args).unwrap_or_default()
     }
@@ -149,8 +128,6 @@ impl Real {
         cached_in(&self.cache, self.fresh, name, max_s, ask)
     }
 
-    /// `gh <args>` on `host` as JSON, kept 30 s; none when gh is not there or does not answer. gh never runs in a
-    /// repo's folder: the repo is named in the arguments.
     pub(crate) fn gh(&self, host: &str, args: Vec<String>) -> Option<Value> {
         let github = self.github.as_ref()?;
         let name = json!([host, args]).to_string();
@@ -160,12 +137,10 @@ impl Real {
         })
     }
 
-    /// The host and `owner/name` of a repo's origin.
     pub(crate) fn origin(&self, repo: &Path) -> Option<(String, String)> {
         place(&self.ask(repo, &["remote", "get-url", "origin"]))
     }
 
-    /// `gh <args> -R owner/name` for the repo's origin, as a list.
     fn gh_list(&self, repo: &Path, args: &[&str]) -> Vec<Value> {
         let Some((host, name)) = self.origin(repo) else {
             return Vec::new();
@@ -178,7 +153,6 @@ impl Real {
             .unwrap_or_default()
     }
 
-    /// The PRs that name `key`, on the host of `repo`'s origin; none when GitHub does not answer.
     fn prs_naming(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
         let (host, _) = self.origin(repo)?;
         let args = [
@@ -193,13 +167,11 @@ impl Real {
         GhPr::naming(&found, key)
     }
 
-    /// Jira, opened at the first ask.
     fn opened(&self) -> Result<&Jira, Error> {
         let opened = self.jira.get_or_init(|| Jira::open(&self.config));
         opened.as_ref().map_err(Error::jira_open)
     }
 
-    /// One Jira answer kept 2 minutes under `name`; a failure is not kept.
     fn kept_ask(
         &self,
         name: &Value,
@@ -219,12 +191,10 @@ impl Real {
         self.kept_ask(&json!(["jira", path]), |jira| jira.get(path))
     }
 
-    /// The login's account id.
     fn account(&self) -> Result<String, Error> {
         Ok(text(&self.jira_get("/rest/api/3/myself")?, "accountId"))
     }
 
-    /// The change probe: one search, only `updated`, asked every time, never read from the cache or written to it.
     pub(crate) fn probe(
         &self,
         keys: &[String],
@@ -240,7 +210,6 @@ impl Real {
     }
 }
 
-/// The `updated` of each ticket of a search answer.
 fn stamps_of_search(found: &Value) -> BTreeMap<String, String> {
     let issues = found["issues"].as_array().into_iter().flatten();
     issues
@@ -248,7 +217,6 @@ fn stamps_of_search(found: &Value) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Every file under `dir`, by its path below `dir`, "/" between the parts (a branch name such as feature/ABC-1).
 fn below(dir: &Path, prefix: &str, out: &mut Vec<String>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
@@ -260,7 +228,6 @@ fn below(dir: &Path, prefix: &str, out: &mut Vec<String>) {
     }
 }
 
-/// The names a `packed-refs` file holds for branches here and on origin.
 fn packed(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| {
@@ -276,13 +243,11 @@ fn packed(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every file under `dir` but the dot ones, as paths.
 fn tree(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
-        // a link is not followed: it may lead back up, and `find -type f` does not list it either
         let Ok(kind) = entry.file_type() else {
             continue;
         };
@@ -294,7 +259,6 @@ fn tree(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A repo's name from its origin's url (`git@host:acme/repo.git`: repo); the folder's own name when it has no origin.
 fn repo_name(url: &str, root: &Path) -> String {
     if url.is_empty() {
         return Words::basename(root);
@@ -304,7 +268,6 @@ fn repo_name(url: &str, root: &Path) -> String {
     name.strip_suffix(".git").unwrap_or(name).to_string()
 }
 
-/// The processes `ps -o pid=,lstart=,stat=` lists: a line is the pid, the start's five words, the state.
 fn parse_ps(listing: &str) -> BTreeMap<i64, Proc> {
     let mut found = BTreeMap::new();
     for line in listing.lines() {
@@ -320,8 +283,6 @@ fn parse_ps(listing: &str) -> BTreeMap<i64, Proc> {
     found
 }
 
-/// The processes among `pids` that are there: one `ps` in the C locale. When ps cannot run, `kill -0` for each, and
-/// then neither start nor state is known.
 fn ps_of(pids: &[i64]) -> BTreeMap<i64, Proc> {
     let list: Vec<String> = pids.iter().map(i64::to_string).collect();
     let mut ps = Command::new("/bin/ps");
@@ -363,7 +324,6 @@ impl Facts for Real {
             .join("sessions")
     }
 
-    /// The program's parent: the hook that runs it is Claude Code's own process.
     fn own_pid(&self) -> i64 {
         i64::from(std::os::unix::process::parent_id())
     }
@@ -426,7 +386,6 @@ impl Facts for Real {
             .to_string()
     }
 
-    /// Whether `class` has a `method` at the commit of `at`, kept per commit: a warm read greps nothing.
     fn test_present(&self, repo: &Path, at: &str, class: &str, method: &str) -> Option<bool> {
         if repo.as_os_str().is_empty() {
             return None;
@@ -446,7 +405,6 @@ impl Facts for Real {
         let name = json!(["test", repo.to_string_lossy(), sha, class, method]).to_string();
         let found = self.cached(&name, TEST_KEEP_S, || {
             let simple = class.rsplit('.').next().unwrap_or(class);
-            // no \b: git grep -E does not know it, so the end of the name is spelled out
             let pattern = format!("(class|object|record) {simple}([^A-Za-z0-9_$]|$)");
             let listed = self
                 .git
@@ -488,8 +446,6 @@ impl Facts for Real {
         found.into_iter().collect()
     }
 
-    /// From the repo's .git folder (its refs and packed-refs), with no git program: every repo of the workspace can be
-    /// asked on each read.
     fn key_branches(&self, repo: &Path, keys: &[String]) -> Vec<String> {
         if keys.is_empty() {
             return Vec::new();
@@ -508,7 +464,6 @@ impl Facts for Real {
         found.into_iter().collect()
     }
 
-    /// GitHub's head: search matches a prefix, and finds merged follow-ups whose branch is deleted.
     fn prs_for(&self, repo: &Path, branch: &str) -> Vec<GhPr> {
         let search = format!("head:{branch}");
         let fields = "number,state,headRefName,baseRefName,url,title,headRefOid,mergedAt";
@@ -627,7 +582,6 @@ impl Facts for Real {
         self.probe(keys, parent)
     }
 
-    /// The story's exports saved again in the story's own folder, found from `cwd`: true when every file is saved.
     fn jira_sync(&self, story: &str, cwd: &Path) -> bool {
         let found = Story::locate(self, cwd, story, &self.config.tickets_dir);
         let (Ok(found), Ok(jira)) = (found, self.opened()) else {

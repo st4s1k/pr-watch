@@ -1,6 +1,3 @@
-// One devboard window at a time: the lock in state/ is held while a window runs. A second start opens nothing and asks
-// the open one to come to the front; a lock nobody holds is taken; a restart's new window waits for the old one, and
-// stops it if it stays past the wait. The library only, never the program, so no window opens.
 use prw_dev::once::{start, start_with, Start, ALREADY};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,3 @@
-// Every shared part exposed by the devboard wrappers (defined directly or re-exported from `prw-ui`) stays in the parts sheet.
 use std::fs;
 use std::path::Path;
 
@@ -6,7 +5,6 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Public functions defined in `text` (`pub fn`, `pub const fn`) or re-exported by `pub use` (lowercase names; types start uppercase)
 fn exported_fns(text: &str) -> Vec<String> {
     let code: String = text
         .lines()
@@ -58,7 +56,6 @@ fn exported_fns(text: &str) -> Vec<String> {
 fn every_shared_part_is_in_the_sheet() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let sheet = fs::read_to_string(src.join("partsheet.rs")).unwrap();
-    // helpers with nothing of their own to see: the table's own reads and its inset
     const LEFT_OUT: [&str; 14] = [
         "start",
         "drawn",

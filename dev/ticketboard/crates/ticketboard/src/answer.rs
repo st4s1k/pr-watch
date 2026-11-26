@@ -1,7 +1,3 @@
-//! The whole board as one JSON object, the plugin's `BoardData` and `NoBoard` (hooks/model.ts): the story half from
-//! `board.rs`, then the sessions, the stories, Jira and Slack, and the answers when no story is found. This file owns
-//! the board's JSON: the Rust fields differ from it (`place` is `where`, a status is its word), so each type has its own
-//! small function here and none derives serde. `ticketboard board <folder> <ask>` prints it.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -27,7 +23,6 @@ use crate::subtask::{Pr, Subtask};
 use crate::words::Words;
 use crate::Error;
 
-/// A JSON list of `items`, each drawn by `one`.
 fn list<T>(items: &[T], one: fn(&T) -> Value) -> Value {
     Value::Array(items.iter().map(one).collect())
 }
@@ -44,7 +39,6 @@ fn story_head(s: &StoryHead) -> Value {
     json!({"key": s.key, "code": s.code, "title": s.title, "kind": s.kind, "folder": s.folder, "work": s.work})
 }
 
-/// A PR: what it needs is its `status`, `tone` and `todo`. Its comments, checks and deploy are the `news` (news.rs).
 fn pr(p: &Pr) -> Value {
     json!({"number": p.number, "url": p.url, "state": p.state, "title": p.title, "follow": p.follow,
         "ci": p.ci, "ci_state": p.ci_state, "ci_failed": p.ci_failed, "ci_optional": p.ci_optional,
@@ -86,7 +80,6 @@ fn acc_group(g: &AccGroup) -> Value {
     json!({"state": g.state, "mark": g.mark, "tone": g.tone.word(), "acs": g.acs, "what": g.what, "need": g.need})
 }
 
-/// The acceptance card: `table` only when it was read from WORK.md's table.
 fn acceptance(a: &Acceptance) -> Value {
     let mut said = json!({"total": a.total, "met": a.met, "groups": list(&a.groups, acc_group),
         "summary": counts::acceptance(a)});
@@ -109,7 +102,6 @@ fn pr_ref(p: &PrRef) -> Value {
     json!({"number": p.number, "url": p.url, "status": p.status, "key": p.key})
 }
 
-/// A session as the card shows it: never `started` and `updated`, they only tell sessions apart.
 fn session(s: &Session) -> Value {
     json!({"name": s.name, "sessionId": s.session_id, "pid": s.pid, "cwd": s.cwd, "repo": s.repo,
         "branch": s.branch, "status": s.status, "for_s": s.for_s, "socket": s.socket, "story": s.story})
@@ -135,7 +127,6 @@ fn url_check(c: &UrlCheck) -> Value {
     json!({"what": c.what, "want": c.want, "urls": c.urls})
 }
 
-/// The repos of a story: its own and the ones its subtasks work in.
 pub fn story_repos(board: &Board) -> BTreeSet<String> {
     let repos = board.subtasks.iter().filter_map(|s| s.repo.as_deref());
     let mut found: BTreeSet<String> = repos.map(Words::basename).collect();
@@ -143,7 +134,6 @@ pub fn story_repos(board: &Board) -> BTreeSet<String> {
     found
 }
 
-/// The names of folders, for telling a repo's part from the repos beside it.
 fn names(paths: Vec<PathBuf>) -> Vec<String> {
     paths.iter().map(|p| Words::basename(p)).collect()
 }
@@ -164,7 +154,6 @@ fn names_json(
     Names::of(repo, shown, &listed, me).to_json()
 }
 
-/// The ask's clock when it has one, else the local `HH:MM` of now.
 fn now_of(facts: &dyn Facts, ask: &Value) -> String {
     let given = text(ask, "now");
     if !given.is_empty() {
@@ -174,19 +163,17 @@ fn now_of(facts: &dyn Facts, ask: &Value) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// The Jira card of the story, or null while Jira is read apart (`seen` is no object).
 fn jira_of(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
     let Some(seen) = jirasync::times(&ask["seen"]) else {
         return Value::Null;
     };
     let mut card = Card::read(facts, at, &seen).to_json();
     if let Some(card) = card.as_object_mut() {
-        card.remove("story"); // the board's card is the story's own
+        card.remove("story");
     }
     card
 }
 
-/// The board of a story that was found.
 fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
     let planned = strings(&ask["planned"][&at.story_key]);
     let board = Board::read(facts, at, &planned);
@@ -202,7 +189,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         &sessions,
     );
     let beside = names(facts.siblings(&at.own));
-    let repo = Words::repo_part(&Words::basename(&at.own), &beside); // the session's name says its own repo
+    let repo = Words::repo_part(&Words::basename(&at.own), &beside);
     let story = &board.story;
     let id = if story.code.is_empty() {
         &story.key
@@ -233,8 +220,6 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
     said
 }
 
-/// No story to draw. Outside a service repo, only who this session is (for the pick it keeps); outside git, only why;
-/// else the repo's stories still, to pick one from.
 fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
     if not.away == Some(true) {
         let (_, who, _) = Sessions::list(facts, &BTreeSet::new());
@@ -267,9 +252,6 @@ pub fn signature(said: &Value) -> String {
     Words::hash(&shown.to_string())
 }
 
-/// The board of the story of the session's folder `cwd`. The ask is `{"key": "", "seen": {..}|null, "now": "12:52",
-/// "planned": {"ABC-100": ["Read"]}}`: a picked key (or ""), what Jira's tickets were last marked read at (null: Jira
-/// is read apart), the clock when the caller has one, and the planning steps a session was seen doing.
 pub fn board(facts: &dyn Facts, cwd: &Path, tickets: &Path, ask: &Value) -> Value {
     let mut said = match Story::locate(facts, cwd, &text(ask, "key"), tickets) {
         Ok(at) => found(facts, &at, ask),
@@ -279,8 +261,6 @@ pub fn board(facts: &dyn Facts, cwd: &Path, tickets: &Path, ask: &Value) -> Valu
     said
 }
 
-/// `ticketboard board <folder> <ask>`: the board, one JSON line. The ask also says `"fresh": true` (ask GitHub again,
-/// past its cache) and `"wait_ms": 120000` (the hooks' wait for GitHub: an answer is kept just under it; 30 s when left out).
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = asked(ask)?;
     let real = Real::open(config)?.asked(&ask);

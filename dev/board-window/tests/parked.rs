@@ -1,6 +1,3 @@
-// Parked and Later, read by the window from real item files in a made-up tools folder: a parked item's time, why and
-// text, a cut item, a wait it can or cannot check, newest first, a half-done Unpark left out, a file that fails its
-// checks as a red row counted in the header, and Unpark and Queue it taking the row off at once.
 mod common;
 use common::saved;
 use common::{click, click_in, drawn_from, fold, hover, running, tall, Tools, WIDE};

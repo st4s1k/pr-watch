@@ -1,9 +1,3 @@
-// The watchdog's real world (src/watchdog/world.rs) on a temp tools folder: the lanes' marks land in the files the devboard
-// reads (named by the lane ids once state/.lane-ids is there), the lanes it saw running in state/.watchdog-up, a file's time
-// by a path with a star, the prw reads with the words they pass, and Manual checks from the app's settings. The tmux, the
-// processes and the panes are made up; HOME is the temp folder and `prw` is a made-up script or not on the PATH, so nothing
-// of this Mac's is read, and no session and no tmux session starts. The prw reads and Manual checks were tests of
-// runner/ts/tests/flowworld.test.mjs.
 use prw_dev::control::Tmux;
 use prw_dev::watchdog::watch::Watch;
 use prw_dev::watchdog::world::Real;
@@ -16,7 +10,6 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// A tmux where every session runs; what was started or killed in it
 struct AllUp(Rc<RefCell<Vec<String>>>);
 
 impl Tmux for AllUp {
@@ -64,19 +57,19 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     let dir = temp("marks");
     let (tools, state) = (dir.join("dev"), dir.join("dev/state"));
     fs::create_dir_all(&state).unwrap();
-    std::env::set_var("HOME", &dir); // each test is a process of its own (nextest)
+    std::env::set_var("HOME", &dir);
     std::env::set_var("PATH", "/usr/bin:/bin");
     fs::write(state.join(".lane-ids"), "").unwrap();
     fs::write(
         state.join("sessions.json"),
         r#"{"refactor":{"builders":2}}"#,
     )
-    .unwrap(); // builder 2 is a lane of its own
+    .unwrap();
     fs::write(
         state.join("holds.json"),
         r#"{"paused": {"all": "2026-11-12T10:00:00"}}"#,
     )
-    .unwrap(); // the top Pause: no health check runs
+    .unwrap();
     let log = [
         "2026-11-12 10:00 start: A feature.",
         "2026-11-12 10:01 tests v1.2.3: the full suite, beside the builds",
@@ -146,11 +139,10 @@ fn a_files_time_by_a_path_with_a_star_is_the_newest_file_that_fits() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A world on a temp folder that is HOME too, with no program of this Mac's on the PATH but git's
 fn at_home(name: &str) -> (PathBuf, Real) {
     let dir = temp(name);
     fs::create_dir_all(dir.join("dev/state")).unwrap();
-    std::env::set_var("HOME", &dir); // each test is a process of its own (nextest)
+    std::env::set_var("HOME", &dir);
     std::env::set_var("PATH", "/usr/bin:/bin");
     let w = Real::with(&dir.join("dev"), Box::new(AllUp(Rc::default())));
     (dir, w)
@@ -231,7 +223,7 @@ fn checks_are_manual_when_the_apps_settings_say_check_interval_0() {
 fn a_mark_or_a_state_file_that_cannot_be_kept_ends_the_look_before_any_doctor() {
     let dir = temp("unkept");
     fs::create_dir_all(dir.join("dev")).unwrap();
-    fs::write(dir.join("dev/state"), "no folder").unwrap(); // state is a file: nothing can be written under it
+    fs::write(dir.join("dev/state"), "no folder").unwrap();
     let mut w = Real::with(&dir.join("dev"), Box::new(AllUp(Rc::default())));
     let failed = |run: &mut dyn FnMut()| {
         catch_unwind(AssertUnwindSafe(run))

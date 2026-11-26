@@ -1,4 +1,3 @@
-// The bottom tabs: Recent (what happened), Logs, Sessions. Each is a plain list.
 use crate::data::{self, Kind};
 use crate::fonts;
 use crate::icons::Icon;

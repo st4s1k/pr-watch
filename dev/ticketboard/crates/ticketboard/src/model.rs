@@ -1,7 +1,3 @@
-//! What the reader gives the board, as small plain types: a colour in the reader's words, a subtask's group, and a step
-//! of a subtask or of planning with its state. The reader is the source of truth.
-
-/// A colour in the reader's words; the drawing turns it into a theme key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
     Green,
@@ -12,7 +8,6 @@ pub enum Tone {
 }
 
 impl Tone {
-    /// The group a PR of this tone puts its subtask in.
     pub fn group(self) -> Group {
         match self {
             Tone::Red => Group::NeedsYou,
@@ -33,7 +28,6 @@ impl Tone {
     }
 }
 
-/// Which group of the board's legend a subtask row sits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     NeedsYou,

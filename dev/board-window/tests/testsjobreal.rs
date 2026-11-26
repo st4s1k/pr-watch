@@ -1,9 +1,3 @@
-// The tests job's world on a real git and a real queue folder (src/testsjob/world.rs): a made-up clone with a bare origin in a
-// temp folder. A stale index.lock that no git holds is removed and the checkout tried once more, a bug item lands in the tests
-// queue folder, the marks and the state file are written where the devboard reads them, a ticket session's wait ends the whole
-// process group of a run, and so does the job's own end; a run holds the one cargo lock, and its doctests count. They were
-// runner/ts/tests/testsreal.test.mjs, gitlock.test.mjs, cargolock.test.mjs and the runYielding tests of macworld.test.mjs. Cargo is
-// a made-up script; no tmux and no `prw` runs, and nothing of this Mac's is read or written.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::ship::lane::Lane;
@@ -40,13 +34,12 @@ fn commit(w: &World, file: &str) -> String {
     git(&w.clone, &["rev-parse", "HEAD"])
 }
 
-// gitlock.test.mjs and testsreal.test.mjs: a git that was killed left the lock (2026-10-09, v1.126.0 went untested)
 #[test]
 fn a_stale_index_lock_that_no_git_holds_is_removed() {
     let w = ready("tests-lock");
     let mut real = real_of(&w);
     let first = commit(&w, "a.txt");
-    assert_eq!(real.checkout(&first), ""); // the folder is made at its first use
+    assert_eq!(real.checkout(&first), "");
     let test = w.tmp.join("work/test");
     assert_eq!(git(&test, &["rev-parse", "HEAD"]), first);
     assert!(real.index_lock().is_none());
@@ -64,7 +57,7 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
     fs::write(&lock, "").unwrap();
     let young = real.index_lock().unwrap();
     assert_eq!((young.minutes, young.held), (0, false));
-    assert!(TestsJob::checkout(&mut real, &second, "v1.0.1").contains("index.lock")); // too young: it stays, the next look tries again
+    assert!(TestsJob::checkout(&mut real, &second, "v1.0.1").contains("index.lock"));
     assert!(lock.exists());
 
     fs::File::options()
@@ -81,7 +74,7 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
         "tests v1.0.1: removed an index.lock of 11 min in ../pr-watch-work/test that no git held"
     ));
 
-    fs::write(&lock, "").unwrap(); // a lock a git holds is never removed: a process has it open, or a git works in the folder
+    fs::write(&lock, "").unwrap();
     let open = fs::File::open(&lock).unwrap();
     assert!(
         real.index_lock().unwrap().held,
@@ -98,16 +91,15 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
         .spawn()
         .unwrap();
     let held = (0..50).any(|_| {
-        std::thread::sleep(Duration::from_millis(100)); // git moves into the folder a moment after it starts
+        std::thread::sleep(Duration::from_millis(100));
         real.index_lock().unwrap().held
     });
-    drop(works.stdin.take()); // its input ends: it ends
+    drop(works.stdin.take());
     works.wait().unwrap();
     assert!(held, "a git works in the folder");
     assert!(!real.index_lock().unwrap().held);
 }
 
-// testsreal.test.mjs: the item, the marks and the state file, where the runners and the devboard read them
 #[test]
 fn a_bug_item_lands_in_the_tests_queue_folder() {
     let w = ready("tests-item");
@@ -127,7 +119,7 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert_eq!(
         last(&w),
         "added: prw::testsuite::status::the_x fails on v1.2.3."
-    ); // on origin's queue branch
+    );
     assert!(real
         .queue()
         .contains("**prw::testsuite::status::the_x fails on v1.2.3.**"));
@@ -171,15 +163,15 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
         r#"{"paused": {"suite": "2026-10-07T14:00:00"}}"#,
     )
     .unwrap();
-    assert!(real.paused()); // the job's own Pause
+    assert!(real.paused());
     fs::write(state.join("holds.json"), r#"{"paused": {"bugs": "x"}}"#).unwrap();
-    assert!(!real.paused()); // another runner's is not its own
+    assert!(!real.paused());
     fs::write(state.join("holds.json"), r#"{"paused": {"all": "x"}}"#).unwrap();
     assert!(real.paused());
     fs::write(state.join("STOPPED"), "14:00 after\n").unwrap();
     assert!(real.stopped());
     let began = Instant::now();
-    real.nap(120); // Stop ends a nap at once
+    real.nap(120);
     assert!(began.elapsed() < Duration::from_secs(5));
     assert!(real.slept() >= 0.0 && real.seconds() > 1.0e9);
     assert_eq!(
@@ -202,12 +194,11 @@ fn made_up_cargo(home: &Path) {
     fs::set_permissions(home.join("bin/cargo"), fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-// cargolock.test.mjs and testsreal.test.mjs: one full suite at a time on this Mac; a doctest that fails is a failure
 #[test]
 fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     let w = ready("tests-run");
     let mut real = real_of(&w);
-    fs::write(w.clone.join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap(); // a run starts in the checkout's workspace
+    fs::write(w.clone.join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
     let sha = commit(&w, "a.txt");
     assert_eq!(real.checkout(&sha), "");
     let home = w.tmp.join("cargo");
@@ -242,7 +233,7 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         &held,
     ]
     .map(String::from);
-    assert_eq!(release("0", "0"), (Suite::Green, whole.to_vec())); // the lock is this process's through the checkout and both steps
+    assert_eq!(release("0", "0"), (Suite::Green, whole.to_vec()));
     assert!(
         matches!(release("0", "5").0, Suite::Red { .. }),
         "a doctest that fails fails the run"
@@ -257,7 +248,7 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         panic!("nobody waits")
     };
     let alone = (status, lines);
-    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()])); // a rerun by name: no doctests, and no lock of its own
+    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()]));
     assert!(
         !log(&w.q).contains("waits"),
         "nobody held the lock: no wait is said"
@@ -265,7 +256,6 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
 }
 
 fn alive(pid: i32) -> bool {
-    // SAFETY: signal 0 only asks whether the process is there
     unsafe { libc::kill(pid, 0) == 0 }
 }
 
@@ -273,7 +263,6 @@ fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|word| word.to_string()).collect()
 }
 
-// macworld.test.mjs: the run has its own process group, so a wait stops what it started too
 #[test]
 fn a_waiting_ticket_ends_the_whole_group_of_the_run() {
     let tmp =
@@ -363,9 +352,8 @@ fn a_waiting_ticket_ends_the_whole_group_of_the_run() {
     fs::remove_dir_all(&tmp).unwrap();
 }
 
-const AS_JOB: &str = "PRW_TEST_RUN_AS_JOB"; // set: this test is the made-up tests job, in that folder
+const AS_JOB: &str = "PRW_TEST_RUN_AS_JOB";
 
-// macworld.test.mjs: a suite left running outside the watchdog's view (its tmux session killed, the board's Stop)
 #[test]
 fn the_run_ends_with_the_job() {
     let script = "sleep 60 & echo $! > child.pid; wait";
@@ -378,7 +366,7 @@ fn the_run_ends_with_the_job() {
             Duration::from_secs(10),
             false,
         );
-        return; // one run that nobody waits for: it ends only when the job does
+        return;
     }
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("tests-job-ends-{}", std::process::id()));
@@ -402,9 +390,8 @@ fn the_run_ends_with_the_job() {
         .parse()
         .unwrap();
     assert!(alive(child));
-    // SAFETY: SIGHUP to the made-up job this test started
     unsafe { libc::kill(job.id() as i32, libc::SIGHUP) };
-    assert_eq!(job.wait().unwrap().signal(), Some(libc::SIGHUP)); // the job ends as it would
+    assert_eq!(job.wait().unwrap().signal(), Some(libc::SIGHUP));
     let gone = (0..200).any(|_| {
         std::thread::sleep(Duration::from_millis(100));
         !alive(child)

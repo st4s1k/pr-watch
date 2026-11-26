@@ -1,14 +1,10 @@
-// The lock on origin (src/control/originlock.rs) on real git: one bare origin in a temp folder, a clone and a state folder for each
-// of two Macs (mac-a, mac-b), and a clock each test moves. One Mac takes it and builds, the other waits and says who holds it; a
-// lock 31 min old is taken, one 29 min old is not; the renewal every 5 min while a runner runs, and the lock let go once none runs;
-// a renewal that does not reach origin keeps the lock and starts no new build until one does. These were node's originlock tests.
 use prw_dev::control::originlock::Origin;
 use prw_dev::queue::Queue;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const NOW: i64 = 1_792_000_000; // 2026-10-14 17:46:40 UTC
+const NOW: i64 = 1_792_000_000;
 const REF: &str = "refs/runner/lock";
 
 fn git(folder: &Path, args: &[&str]) -> String {
@@ -29,7 +25,6 @@ fn git(folder: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// A bare origin and two Macs on it
 struct Lab {
     base: PathBuf,
     a: Origin,
@@ -68,17 +63,14 @@ impl Lab {
         self.base.join("origin.git")
     }
 
-    /// The lock's message on origin, "" with none
     fn on_origin(&self) -> String {
         git(&self.origin(), &["log", "-1", "--format=%s", REF])
     }
 
-    /// The lock's commit on origin, "" with none
     fn sha(&self) -> String {
         git(&self.origin(), &["rev-parse", "-q", "--verify", REF])
     }
 
-    /// A lock of `host` on origin, renewed `minutes` before NOW
     fn lock_of(&self, host: &str, minutes: i64) {
         let at = NOW - minutes * 60;
         let tree = git(&self.origin(), &["mktree"]);
@@ -205,7 +197,7 @@ fn a_lost_renewal_keeps_the_lock_and_stops_new_builds() {
         state(&lab.a)
     );
     fs::rename(moved, lab.origin()).unwrap();
-    lab.a.now = NOW + 6 * 60; // less than 5 min since the lost renewal's clock, yet it renews at once
+    lab.a.now = NOW + 6 * 60;
     let first = lab.sha();
     lab.a.keep_lock(true);
     assert_ne!(

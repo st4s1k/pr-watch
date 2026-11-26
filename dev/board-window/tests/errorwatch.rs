@@ -1,8 +1,3 @@
-// The error records (src/errors/: watch.rs, store.rs, cameback.rs) on a made-up world: what the errors loop takes for its
-// triage and when, what it keeps of each (state/errors.json), what each verb of `errorwatch` does, one that came back after
-// its fix shipped (from a made-up PR Watch record's "version"), and the runners' own errors beside PR Watch's. Then the real
-// world's two files in a temp tools folder. They were runner/ts/tests/errorwatch.test.mjs. PR Watch's command and queue-add
-// are made up: nothing real is read or written. The devboard's rows: tests/errors.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use jiff::civil::date;
@@ -33,7 +28,6 @@ fn words(w: &[&str]) -> Vec<String> {
     w.iter().map(|s| s.to_string()).collect()
 }
 
-/// A record of PR Watch's, failing since 17:00 UTC, with `more` over it
 fn record(id: &str, more: Value) -> Value {
     let failing = "2026-10-06T17:00:00Z";
     let mut r = json!({"id": id, "version": "v1.156.3", "severity": "warning", "source": "background reviews", "message": format!("record {id}"), "detail": "d",
@@ -44,7 +38,6 @@ fn record(id: &str, more: Value) -> Value {
     r
 }
 
-/// A runner's own error, as runner.rs makes one
 fn runner(more: Value) -> Value {
     let mut r = json!({"id": RUNNER, "severity": "error", "source": "Tests runner", "message": "not queued: x", "detail": null, "link": null,
         "failingSince": "2026-10-06T20:00:00", "firstSeen": "k", "count": 1, "lane": "tools"});
@@ -54,9 +47,6 @@ fn runner(more: Value) -> Value {
     r
 }
 
-/// A made-up world: PR Watch's records (`records`, or what its command gives: `read`), the runners' own errors (`runner`,
-/// none: the board cannot be read), the two state files in memory; what was asked of PR Watch (`calls`), what queue-add was
-/// given (`queued`), each word on the read (`unread`) and what a call printed (`out`, a refusal as "FAILED ...")
 struct Made {
     minutes: i64,
     records: Vec<Value>,
@@ -92,7 +82,6 @@ impl Made {
         }
     }
 
-    /// The ids a take gives, that many minutes after 21:00
     fn take(&mut self, minutes: i64) -> Vec<String> {
         self.minutes = minutes;
         let taken = ErrorWatch::take(self);
@@ -103,14 +92,12 @@ impl Made {
             .collect()
     }
 
-    /// `errorwatch <argv>` at 21:00: what it printed
     fn cli(&mut self, argv: &[&str]) -> String {
         self.out.clear();
         ErrorWatch::run(self, &words(argv));
         self.out.join("\n")
     }
 
-    /// Those records taken by a batch at 21:00 (the first run noted nothing)
     fn taken(&mut self, ids: &[&str]) {
         self.records = vec![];
         self.take(-30);
@@ -240,7 +227,7 @@ fn nothing_is_told_while_the_health_check_is_red_and_what_recovered_meanwhile_ne
         record("c", json!({})),
     ];
     assert!(k.take(0).is_empty());
-    assert!(k.take(4).is_empty()); // still fresh
+    assert!(k.take(4).is_empty());
     k.health = Some(json!({"green": true, "at": "2026-10-06T21:00:00"}));
     k.records = vec![
         record("a", json!({})),
@@ -250,7 +237,7 @@ fn nothing_is_told_while_the_health_check_is_red_and_what_recovered_meanwhile_ne
     assert_eq!(k.take(0), ["c"]);
     k.health = Some(json!({"green": false, "at": "2026-10-06T21:00:00"}));
     k.records.push(record("d", json!({})));
-    assert_eq!(k.take(16), ["d"]); // a red older than 5 min holds nothing: no health loop runs
+    assert_eq!(k.take(16), ["d"]);
 }
 
 #[test]
@@ -262,12 +249,12 @@ fn a_batch_given_back_is_new_again_and_records_are_acknowledged_through_pr_watch
     k.calls.clear();
     assert_eq!(ErrorWatch::ack(&mut k, &words(&["z", "y"])), 2);
     assert_eq!(k.calls, [words(&["errors-ack", "z", "y"])]);
-    assert_eq!(ErrorWatch::ack(&mut k, &words(&["p", "q", "r"])), 3); // many ids, one call
+    assert_eq!(ErrorWatch::ack(&mut k, &words(&["p", "q", "r"])), 3);
     assert_eq!(
         k.calls.last().unwrap(),
         &words(&["errors-ack", "p", "q", "r"])
     );
-    k.read = Some((2, String::new())); // no prw
+    k.read = Some((2, String::new()));
     assert_eq!(
         ErrorWatch::look(&mut k).map_err(|e| e.to_string()),
         Err("prw did not run".to_string())
@@ -339,7 +326,7 @@ fn outcome_records_the_triages_word_and_refuses_a_kind_or_a_record_it_does_not_k
     assert_eq!(
         k.cli(&["--outcome", "a", "network", "GitHub", "did", " not answer"]),
         ""
-    ); // the words after the kind are its text
+    );
     assert_eq!(k.outcome(0)["text"], "GitHub did not answer");
     assert_eq!(k.outcome(0)["title"], Value::Null);
 }
@@ -368,7 +355,7 @@ fn untake_with_no_ids_gives_back_what_a_stopped_loop_was_triaging() {
     assert_eq!(
         (&k.store[0]["untaken"], &k.store[1]["untaken"]),
         (&Value::Null, &json!("2026-10-06T21:00:00"))
-    ); // the decided one stays done
+    );
     assert_eq!(k.take(1), ["b"]);
 }
 
@@ -384,7 +371,7 @@ fn one_given_back_and_closed_in_pr_watch_meanwhile_is_settled_as_gone() {
         &json!({"kind": "gone", "text": "closed in PR Watch before the triage", "title": null, "at": "2026-10-06T21:01:00"})
     );
     k.take(5);
-    assert_eq!(k.outcome(0)["at"], "2026-10-06T21:01:00"); // settled once: a later look leaves it
+    assert_eq!(k.outcome(0)["at"], "2026-10-06T21:01:00");
 }
 
 #[test]
@@ -414,7 +401,7 @@ fn clear_shown_takes_out_what_the_board_saw_finished() {
     k.taken(&["a", "b", "c", "d"]);
     k.cli(&["--outcome", "a", "network", "x"]);
     k.cli(&["--outcome", "c", "bug", TITLE]);
-    assert_eq!(k.cli(&["--clear-shown", "c", "d"]), "1"); // landed from the cloud: the board says fixed; d is still looked at
+    assert_eq!(k.cli(&["--clear-shown", "c", "d"]), "1");
     let ids: Vec<&Value> = k.store.iter().map(|e| &e["id"]).collect();
     assert_eq!(ids, ["a", "b", "d"]);
     assert_eq!(k.cli(&["--clear-shown"]), "0");
@@ -451,7 +438,7 @@ fn each_record_taken_keeps_the_version_pr_watch_wrote_on_it_else_none() {
         taken[0],
         json!({"id": "a", "severity": "warning", "source": "background reviews", "message": "record a", "detail": "d", "fixHint": null, "link": null,
         "firstSeen": "2026-10-06T17:00:00Z", "failingSince": "2026-10-06T17:00:00Z", "count": null, "version": "v1.156.3"})
-    ); // what the triage reads
+    );
 }
 
 #[test]
@@ -488,7 +475,7 @@ fn versions_compare_by_their_numbers() {
 #[test]
 fn one_on_the_fixs_version_or_later_came_back_its_item_opens_with_that_fix_and_is_queued() {
     let mut k = Made::new();
-    k.taken(&["a"]); // on v1.156.3
+    k.taken(&["a"]);
     k.files.insert(ITEM_PATH.into(), item());
     assert_eq!(
         k.cli(&["--back", "a", ITEM_PATH, "v1.156.0", "abcdef1234567", FIX]),
@@ -543,16 +530,16 @@ fn a_queue_add_that_fails_records_nothing_and_the_item_opens_once_when_tried_aga
     assert_eq!(
         CameBack::opened("**A title.** Its words.", "L."),
         "**A title.** L. Its words."
-    ); // no tag: after the title alone
+    );
 }
 
 #[test]
 fn a_runner_error_is_taken_once_not_again_on_a_second_read() {
     let mut k = Made::new();
-    k.take(-30); // the first run notes nothing
+    k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     assert_eq!(k.take(0), [RUNNER]);
-    assert!(k.take(11).is_empty()); // read again 11 min later: told already
+    assert!(k.take(11).is_empty());
     let e = &k.store[0];
     assert_eq!(
         json!([e["id"], e["source"], e["lane"], e["failingSince"]]),
@@ -591,7 +578,7 @@ fn settle_acknowledges_no_runner_id_in_pr_watch() {
     assert_eq!(k.calls, [words(&["errors-ack", "r1"])]);
     k.calls.clear();
     k.cli(&["--settle", RUNNER]);
-    assert!(k.calls.is_empty()); // only runner ids: PR Watch is not asked
+    assert!(k.calls.is_empty());
 }
 
 #[test]
@@ -600,13 +587,13 @@ fn lines_prints_a_records_dev_line_once() {
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
-    assert_eq!(k.cli(&["--lines", RUNNER]), ""); // no outcome yet: no line
+    assert_eq!(k.cli(&["--lines", RUNNER]), "");
     k.cli(&["--outcome", RUNNER, "bug", "The queue takes a tree."]);
     assert_eq!(
         k.cli(&["--lines", RUNNER]),
         "Error: Tests runner: not queued: x. Queued: tools bug \"The queue takes a tree.\"."
     );
-    assert_eq!(k.cli(&["--lines", RUNNER]), ""); // told: not again
+    assert_eq!(k.cli(&["--lines", RUNNER]), "");
     assert_eq!(k.store[0]["toldDev"], "2026-10-06T21:00:00");
 }
 
@@ -624,12 +611,12 @@ fn network_drops_come_as_one_message_and_a_later_drop_as_another() {
     );
     k.records = vec![record("d", json!({}))];
     k.take(3);
-    k.minutes = 3; // the drop goes on: no new message
+    k.minutes = 3;
     k.cli(&["--outcome", "d", "network", "x"]);
     assert_eq!(k.cli(&["--lines", "d"]), "");
     k.records = vec![record("e", json!({}))];
     k.take(30);
-    k.minutes = 30; // a drop long after: a second message
+    k.minutes = 30;
     k.cli(&["--outcome", "e", "network", "x"]);
     assert_eq!(
         k.cli(&["--lines", "e"]),
@@ -644,17 +631,17 @@ fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_no
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
     ErrorWatch::untake(&mut k, &words(&[RUNNER]));
-    k.runner = None; // the board's read failed
+    k.runner = None;
     k.take(11);
     assert!(k.outcome(0).is_null());
-    k.runner = Some(vec![runner(json!({"failingSince": "2026-10-07T09:15:00"}))]); // the same stop, a day later
-    assert_eq!(k.take(22), [RUNNER]); // it was given back: it comes again, once
+    k.runner = Some(vec![runner(json!({"failingSince": "2026-10-07T09:15:00"}))]);
+    assert_eq!(k.take(22), [RUNNER]);
     assert!(k.take(33).is_empty());
     k.runner = Some(vec![runner(json!({"failingSince": "2026-10-08T09:15:00"}))]);
-    assert!(k.take(44).is_empty()); // the same key, a day later: no new failure
+    assert!(k.take(44).is_empty());
     k.runner = Some(vec![]);
     k.take(55);
-    k.runner = Some(vec![runner(json!({}))]); // gone, then back
+    k.runner = Some(vec![runner(json!({}))]);
     assert_eq!(k.take(66), [RUNNER]);
 }
 
@@ -671,11 +658,10 @@ fn a_wrong_call_says_the_usage_and_fails() {
     for argv in wrong {
         assert_eq!(k.cli(argv), format!("FAILED {USAGE}"), "{argv:?}");
     }
-    assert_eq!(k.cli(&["--ack"]), "0"); // no id: PR Watch is not asked
+    assert_eq!(k.cli(&["--ack"]), "0");
     assert!(k.calls.is_empty());
 }
 
-/// The real world of a temp tools folder, saying nothing on the screen
 fn real(name: &str) -> (Real, std::path::PathBuf) {
     let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("errorwatch-{name}-{}", std::process::id()));
@@ -706,7 +692,7 @@ fn the_real_world_keeps_both_files_as_node_wrote_them_and_the_newest_200() {
     );
     assert_eq!(w.told(), Some(told));
     fs::write(tools.join("state/.errors-told.json"), "{}").unwrap();
-    assert_eq!(w.told(), None); // an empty record is the first run
+    assert_eq!(w.told(), None);
     let many: Vec<Entry> = (0..205)
         .map(|n| json!({"id": format!("e{n}")}).as_object().unwrap().clone())
         .collect();
@@ -718,7 +704,7 @@ fn the_real_world_keeps_both_files_as_node_wrote_them_and_the_newest_200() {
     );
     assert!(fs::read_to_string(tools.join("state/errors.json"))
         .unwrap()
-        .starts_with("[\n {\n  \"id\": \"e5\"\n },\n")); // indent 1
+        .starts_with("[\n {\n  \"id\": \"e5\"\n },\n"));
     let left: Vec<String> = fs::read_dir(tools.join("state"))
         .unwrap()
         .map(|f| f.unwrap().file_name().to_string_lossy().to_string())
@@ -755,7 +741,6 @@ fn the_real_world_says_a_failed_read_once_while_the_reason_is_the_same() {
     assert!(!tools.join("state/errors-read.json").exists());
 }
 
-// The real queue-add, in this process: one that came back is in the Bugs queue folder with its fix named, and kept as back
 #[test]
 fn the_real_world_queues_one_that_came_back_in_this_process() {
     let made = queueworld::ready("errorwatch-back");

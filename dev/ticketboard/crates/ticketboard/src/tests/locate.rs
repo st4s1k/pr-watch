@@ -45,7 +45,7 @@ fn probe_says_the_service_the_story_and_away() {
 #[test]
 fn a_key_finds_its_story_and_main_takes_the_newest_branch_with_one() {
     let fake = Fake::new();
-    assert_eq!(story_key(&fake, "ABC-103").as_deref(), Some("ABC-100")); // a subtask's key: its story
+    assert_eq!(story_key(&fake, "ABC-103").as_deref(), Some("ABC-100"));
     assert_eq!(story_key(&fake, "ABC-100").as_deref(), Some("ABC-100"));
     assert_eq!(story_key(&fake, "ABC-999"), None);
     let main = fake.with(json!({"head": "main"}), json!({}));
@@ -54,7 +54,6 @@ fn a_key_finds_its_story_and_main_takes_the_newest_branch_with_one() {
 
 #[test]
 fn a_pick_holds_whatever_branch_the_folder_is_on() {
-    // two sessions share one folder: the other one's checkout must not undo this one's pick
     for head in ["feature/ABC-102", "feature/ABC-111", "main"] {
         let fake = Fake::new().with(json!({"head": head}), json!({}));
         let story = locate(&fake, CWD, "ABC-110")
@@ -137,7 +136,6 @@ fn before_a_work_md_the_subtasks_come_from_the_export_and_a_ticket_with_none_is_
         (story.story_key.as_str(), story.sx.kind.as_str()),
         ("ABC-100", "Story")
     );
-    // ABC-140 has no subtasks and no WORK.md: it is its own one subtask
     let alone = locate(&fake, CWD, "ABC-140")
         .ok()
         .expect("ABC-140 has an export");
@@ -150,7 +148,7 @@ fn the_repos_beside_this_one_that_carry_a_subtasks_key() {
     let keys = ["ABC-101".to_string(), "ABC-102".to_string()];
     let found = Story::found_in(&fake, Path::new(CWD), &keys);
     assert_eq!(found["ABC-101"], [Path::new("/work/acme-platform")]);
-    assert!(!found.contains_key("ABC-102")); // only this repo carries it
+    assert!(!found.contains_key("ABC-102"));
     assert_eq!(
         Story::sibling_repo(&fake, Path::new(CWD), "platform"),
         Some(PathBuf::from("/work/acme-platform"))
@@ -165,7 +163,7 @@ fn the_jira_form_gives_the_card_or_why_there_is_none() {
         (said["ok"].clone(), said["story"].clone()),
         (json!(true), json!("ABC-100"))
     );
-    assert_eq!(said["new"], 3); // ABC-102 was marked read
+    assert_eq!(said["new"], 3);
     let mut outside = Fake::new();
     outside.outside_git = true;
     let said = crate::jira::card(&outside, CWD, Path::new(TICKETS), &ask);

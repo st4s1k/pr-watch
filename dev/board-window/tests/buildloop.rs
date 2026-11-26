@@ -1,9 +1,3 @@
-// The feature, bug, tests and Refactor runners' loop (src/loops/build.rs) on a made-up world that records each step: an item
-// built, shipped beside the next build, the next one built on it; its stop, the usage gate, the Bugs wait; two parks in a row, a
-// ship that failed, an item that does not move, one built in parts; the replay onto a fixed item before, a park when it does
-// not replay; WAITING, the usage limit, the network, the login; a commit shipped first; the tests runner's drop, batch and
-// retry alone; the Refactor lane's park of a miss; the VIP marks. Ported from runner/ts/tests/buildloop.test.mjs (each test
-// names its line there). The real git and the real queue: buildloopreal.rs.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -17,57 +11,55 @@ use prw_dev::session::End;
 use std::collections::HashMap;
 
 const NET_WAIT: u64 = 300;
-const HALF_HOUR: u64 = 1800; // a usage limit with no reset time
+const HALF_HOUR: u64 = 1800;
 const BETWEEN: u64 = 30;
 
-/// The made-up runner: what it answers comes from its fields, which a test changes before the call. Everything goes well unless
-/// a test says otherwise
 #[derive(Default)]
 struct Kit {
     lane: String,
     steps: Vec<String>,
     said: Vec<String>,
     tasks: Vec<String>,
-    asks: Vec<(String, Ask)>, // each session's item size and what its caller said of it
-    titles: Vec<String>,      // the title each ship, park and retry was handed
-    pasts: Vec<bool>,         // each ship's "past Bugs" word
-    marks: Vec<usize>,        // what the board is told of Bugs at each look
-    pictures: Vec<bool>,      // whether each picked item's picture is there; none left: true
-    pictured: Vec<String>,    // the titles asked about
+    asks: Vec<(String, Ask)>,
+    titles: Vec<String>,
+    pasts: Vec<bool>,
+    marks: Vec<usize>,
+    pictures: Vec<bool>,
+    pictured: Vec<String>,
     slept: u64,
-    drops: usize,                           // how often the part file was dropped
-    items: Vec<(String, String)>, // the first item at each look, its title and body ("": an empty queue); none left: its stop comes
-    raw_work: Option<Vec<Pick>>,  // a fixed list at every look
-    sessions: Vec<End>,           // each session's end; none left: no result line, on Opus
-    stop_after: usize,            // its stop comes during this session (0: never)
-    ships: Vec<String>,           // each ship's answer; none left: shipped
-    flying: Option<String>,       // the answer of the ship in flight
-    behind: bool,                 // a held commit waits behind the ship in flight
-    record: Option<(String, String)>, // the shipping record of a held commit: its sha and first title
-    no_follow: bool,                  // follow finds no way to put the commit on the held one
-    first_title: String,              // the item of the commit shipped first, by its record
-    shipped: String,                  // the lane's shipped mark
-    mark_after: Option<fn(&str) -> String>, // what the shipped mark reads after a ship of that sha (none: the sha)
-    replays: Vec<String>,                   // each replay's new sha; none left: <sha>'
+    drops: usize,
+    items: Vec<(String, String)>,
+    raw_work: Option<Vec<Pick>>,
+    sessions: Vec<End>,
+    stop_after: usize,
+    ships: Vec<String>,
+    flying: Option<String>,
+    behind: bool,
+    record: Option<(String, String)>,
+    no_follow: bool,
+    first_title: String,
+    shipped: String,
+    mark_after: Option<fn(&str) -> String>,
+    replays: Vec<String>,
     no_park: bool,
-    gates: Vec<bool>,           // the usage gate at each look; none left: open
-    bug_counts: Vec<usize>,     // the Bugs queue's size at each look (the last one stays)
-    vips: Vec<Pick>,            // the VIP marks' items, in mark order
-    hide_shipping: bool, // the VIP ask skips the item whose ship is in flight (as the real one does)
-    on_main: Vec<String>, // the commits already on origin/main
-    head: String,        // origin/main ("": main0)
-    rechecks: Vec<Vec<String>>, // the tests still failing at each recheck; none left: all of them
+    gates: Vec<bool>,
+    bug_counts: Vec<usize>,
+    vips: Vec<Pick>,
+    hide_shipping: bool,
+    on_main: Vec<String>,
+    head: String,
+    rechecks: Vec<Vec<String>>,
     commit_subjects: Vec<String>,
-    refused: String, // the title the other builder holds
+    refused: String,
     stopping: bool,
-    new_code: bool,    // the program was rebuilt: its stamp reads another
-    over: Option<u32>, // the lane's builders when this one is over them
+    new_code: bool,
+    over: Option<u32>,
     idling: bool,
     wait: String,
     asked: bool,
     on_session: Option<fn(&mut Kit)>,
     on_park: Option<fn(&mut Kit)>,
-    on_ready: Option<fn(&mut Kit) -> bool>, // the wait before a session; none: it may start
+    on_ready: Option<fn(&mut Kit) -> bool>,
     on_shipped: Option<fn(&mut Kit)>,
     shipped_count: usize,
     part_files: Vec<(String, u32, String)>,
@@ -107,7 +99,6 @@ fn next<T>(looks: &mut Vec<T>) -> Option<T> {
     (!looks.is_empty()).then(|| looks.remove(0))
 }
 
-/// An S item as the queue folder gives it
 fn pick(title: &str, body: &str) -> Pick {
     Pick {
         name: title.into(),
@@ -117,12 +108,10 @@ fn pick(title: &str, body: &str) -> Pick {
     }
 }
 
-/// A tests item with one failing test, t::a::test_<n>
 fn tested(n: u32, extra: &str) -> Pick {
     pick(&format!("Item {n}."), &format!("{extra}Alone: `cargo nextest run -E 'package(=t) & (test(=a::test_{n}) | test(=test_{n}))'`."))
 }
 
-/// A runner of `lane` whose queue reads `items` look after look, its sessions ending as `sessions`
 fn kit(lane: &str, items: &[&str], sessions: Vec<End>) -> Kit {
     Kit {
         lane: lane.into(),
@@ -183,7 +172,6 @@ impl Kit {
         Parts::left_by(part, &pick.text)
     }
 
-    /// The title each task names as its item
     fn built(&self) -> Vec<&str> {
         self.tasks
             .iter()
@@ -295,7 +283,7 @@ impl BuildWorld for Kit {
         self.commit_subjects.clone()
     }
     fn work_at(&mut self, sha: &str) -> Vec<Pick> {
-        self.step(format!("base {sha}")); // the list is read at that base
+        self.step(format!("base {sha}"));
         if let Some(work) = &self.raw_work {
             let shipping = self
                 .flying
@@ -317,7 +305,7 @@ impl BuildWorld for Kit {
             vec![]
         } else {
             [vec![pick(&title, &body)], self.vips.clone()].concat()
-        } // the VIP items are in the list too
+        }
     }
     fn pull(&mut self) {}
     fn prompt(&mut self) -> String {
@@ -340,7 +328,7 @@ impl BuildWorld for Kit {
                 .iter()
                 .any(|vip| vip.title == title && !Parts::not_last(&vip.text))
         {
-            self.step("vip done".into()); // the queue's done drops the shipped item's mark; a held ship keeps it
+            self.step("vip done".into());
             self.vips.retain(|vip| vip.title != title);
         }
         match (answer.as_str(), self.mark_after) {
@@ -483,7 +471,7 @@ impl BuildWorld for Kit {
     }
     fn later_item(&mut self, title: &str, why: &str) {
         self.step(format!("later {title}: {why}"));
-        (self.raw_work, self.stopping) = (Some(vec![]), true); // the queue is empty now
+        (self.raw_work, self.stopping) = (Some(vec![]), true);
     }
     fn bugs_queued(&mut self) -> usize {
         if self.bug_counts.len() > 1 {
@@ -550,7 +538,7 @@ impl BuildWorld for Kit {
         if self.stop_after == self.tasks.len() {
             self.stopping = true;
         }
-        next(&mut self.sessions).unwrap_or_else(|| ended("", "opus")) // opus: no retry unless a test says another model
+        next(&mut self.sessions).unwrap_or_else(|| ended("", "opus"))
     }
     fn ready(&mut self) -> bool {
         self.on_ready.is_none_or(|ready| ready(self))
@@ -561,7 +549,6 @@ fn run(w: &mut Kit) -> LoopEnd {
     BuildLoop::run(w, "")
 }
 
-// buildloop.test.mjs:146
 #[test]
 fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "First.")]);
@@ -597,7 +584,6 @@ fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
     assert!(w.tasks[0].ends_with("\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES@main0\n\nYour item: First.\n\n**First.** *(S · bug)* x"), "{}", w.tasks[0]);
 }
 
-// :155
 #[test]
 fn the_next_item_builds_on_the_one_being_shipped() {
     let mut w = kit(
@@ -611,7 +597,6 @@ fn the_next_item_builds_on_the_one_being_shipped() {
     assert!(w.has("ship sha2"));
 }
 
-// :163
 #[test]
 fn a_builder_skips_the_item_the_other_one_builds() {
     let mut w = kit(
@@ -628,7 +613,7 @@ fn a_builder_skips_the_item_the_other_one_builds() {
 #[test]
 fn a_builder_over_the_count_ends_after_its_item() {
     let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
-    w.on_session = Some(|k| k.over = Some(1)); // the count goes down while it builds
+    w.on_session = Some(|k| k.over = Some(1));
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(
         w.has("ship sha1") && w.has("leave") && !w.has("unstop"),
@@ -645,7 +630,7 @@ fn a_builder_over_the_count_ends_after_its_item() {
 #[test]
 fn a_busy_queue_ends_after_its_item_when_the_program_is_new() {
     let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
-    w.on_session = Some(|k| k.new_code = true); // rebuilt while it builds; the queue never empties
+    w.on_session = Some(|k| k.new_code = true);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
     assert_eq!(
@@ -655,7 +640,6 @@ fn a_busy_queue_ends_after_its_item_when_the_program_is_new() {
     assert!(!w.says("start: Second."));
 }
 
-// :188
 #[test]
 fn its_stop_waits_for_the_item_being_shipped() {
     let mut w = kit("", &["First."], vec![ready("sha1", "x")]);
@@ -665,7 +649,6 @@ fn its_stop_waits_for_the_item_being_shipped() {
     assert_eq!(w.said.last().unwrap(), "stopped (STOP file)");
 }
 
-// :195
 #[test]
 fn two_items_parked_in_a_row_stop_it_and_a_ship_between_counts_from_none() {
     let built = || vec![ready("a", "x"), ready("b", "x"), ready("c", "x")];
@@ -676,13 +659,12 @@ fn two_items_parked_in_a_row_stop_it_and_a_ship_between_counts_from_none() {
         w.said.last().unwrap(),
         "stopping: two items parked in a row"
     );
-    assert!(w.has("replay b onto main-after-park from a")); // the item before parked: moved onto main
+    assert!(w.has("replay b onto main-after-park from a"));
     let mut again = kit("", &["A.", "B.", "C.", ""], built());
     again.ships = vec!["parked".into(), "shipped".into(), "parked".into()];
     assert_eq!(run(&mut again), LoopEnd::Stopped);
 }
 
-// :205 and :212
 #[test]
 fn a_ship_that_failed_stops_the_runner_once_the_next_build_ended() {
     for (answer, why) in [
@@ -697,7 +679,6 @@ fn a_ship_that_failed_stops_the_runner_once_the_next_build_ended() {
     }
 }
 
-// :218
 #[test]
 fn an_item_that_does_not_move_is_built_twice_then_it_stops() {
     let mut w = kit(
@@ -713,7 +694,6 @@ fn an_item_that_does_not_move_is_built_twice_then_it_stops() {
     assert_eq!(w.count("session build"), 2);
 }
 
-// :225
 #[test]
 fn an_item_built_in_parts_moves_by_its_text() {
     let bodies = [
@@ -738,7 +718,6 @@ fn an_item_built_in_parts_moves_by_its_text() {
     assert!(w.said_like(&["no progress"]).is_empty());
 }
 
-// :243
 #[test]
 fn an_item_is_replayed_onto_a_fixed_item_before_and_parked_when_it_does_not_replay() {
     let mut w = kit(
@@ -746,17 +725,16 @@ fn an_item_is_replayed_onto_a_fixed_item_before_and_parked_when_it_does_not_repl
         &["A.", "B.", "C.", ""],
         vec![ready("a", "x"), ready("b", "x"), ready("c", "x")],
     );
-    w.mark_after = Some(|sha| if sha == "a" { "a2".into() } else { sha.into() }); // a's fix session amended it: a2 went to main
+    w.mark_after = Some(|sha| if sha == "a" { "a2".into() } else { sha.into() });
     w.replays = vec![String::new(), "c2".into()];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("replay b onto a2 from a"));
     assert!(
         w.has("park b: it does not rebase onto main after the item before it was fixed or parked")
     );
-    assert!(w.has("base main0") && w.has("ship c")); // after the park: from main again
+    assert!(w.has("base main0") && w.has("ship c"));
 }
 
-// :258
 #[test]
 fn the_ship_and_the_park_get_the_title_the_build_started_with() {
     let mut w = kit(
@@ -767,10 +745,9 @@ fn the_ship_and_the_park_get_the_title_the_build_started_with() {
     w.mark_after = Some(|_| "fixed".into());
     w.replays = vec![String::new()];
     assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
-    assert_eq!(w.titles, ["", "A.", "B."]); // the commit shipped first has none: its subject names it
+    assert_eq!(w.titles, ["", "A.", "B."]);
 }
 
-// :266
 #[test]
 fn an_item_that_does_not_replay_and_cannot_be_parked_stops_it() {
     let mut w = kit(
@@ -788,7 +765,6 @@ fn an_item_that_does_not_replay_and_cannot_be_parked_stops_it() {
     );
 }
 
-// :281
 #[test]
 fn waiting_parks_the_item_with_its_question_and_counts_no_park() {
     let mut w = kit(
@@ -808,7 +784,6 @@ fn waiting_parks_the_item_with_its_question_and_counts_no_park() {
     assert_eq!(w.titles[..2], ["A.", "B."]);
 }
 
-// :290
 #[test]
 fn waiting_with_a_park_that_fails_stops_it() {
     let mut w = kit("", &["A.", ""], vec![ended("WAITING A.", "opus")]);
@@ -818,7 +793,6 @@ fn waiting_with_a_park_that_fails_stops_it() {
     assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
 }
 
-// :298
 #[test]
 fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
     let cut = |how: fn(&mut End)| {
@@ -855,10 +829,9 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
     assert_eq!(
         w.slept,
         1500 + HALF_HOUR + NET_WAIT + 2 * NET_WAIT + BETWEEN + IDLE_WAIT
-    ); // and 30 s after the item that shipped
+    );
 }
 
-// :313
 #[test]
 fn cut_off_by_the_login_it_builds_again_with_no_wait() {
     let mut login = ended("", "opus");
@@ -871,10 +844,9 @@ fn cut_off_by_the_login_it_builds_again_with_no_wait() {
     );
     assert_eq!(w.count("set aside main0"), 1);
     assert!(w.said_like(&["stopping"]).is_empty());
-    assert_eq!(w.slept, BETWEEN + IDLE_WAIT); // only the 30 s after the item that shipped
+    assert_eq!(w.slept, BETWEEN + IDLE_WAIT);
 }
 
-// :334
 #[test]
 fn the_usage_gate_holds_the_next_build() {
     let mut w = kit("", &[""], vec![]);
@@ -887,7 +859,6 @@ fn the_usage_gate_holds_the_next_build() {
     assert_eq!(w.slept, GATE_WAIT + IDLE_WAIT);
 }
 
-// :409
 #[test]
 fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
     let mut w = kit("", &["A.", ""], vec![ready("a", "x")]);
@@ -905,7 +876,6 @@ fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
     );
 }
 
-// :446
 #[test]
 fn cut_off_by_the_usage_limit_the_next_try_builds_on_the_same_base() {
     let mut limited = ended("", "opus");
@@ -919,7 +889,6 @@ fn cut_off_by_the_usage_limit_the_next_try_builds_on_the_same_base() {
     assert!(w.tasks[1].contains("build on commit main0, not origin/main"));
 }
 
-// :488
 #[test]
 fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
     let mut w = kit(
@@ -932,7 +901,7 @@ fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
         ],
     );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.starting("keep").len(), 3); // before each item, and before the one more build on Opus
+    assert_eq!(w.starting("keep").len(), 3);
     assert_eq!(
         w.steps[3..9],
         [
@@ -946,7 +915,6 @@ fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
     );
 }
 
-// :544 and :553
 #[test]
 fn a_base_already_on_main_gives_way_to_mains_head_and_one_still_shipping_stays() {
     let world = || {
@@ -957,7 +925,7 @@ fn a_base_already_on_main_gives_way_to_mains_head_and_one_still_shipping_stays()
         )
     };
     let mut landed = world();
-    (landed.on_main, landed.head) = (vec!["sha1".into()], "main3".into()); // sha1 shipped and main moved on
+    (landed.on_main, landed.head) = (vec!["sha1".into()], "main3".into());
     assert_eq!(run(&mut landed), LoopEnd::Stopped);
     assert!(
         landed.tasks[1].contains("build on commit main3, not origin/main")
@@ -969,7 +937,6 @@ fn a_base_already_on_main_gives_way_to_mains_head_and_one_still_shipping_stays()
     assert!(shipping.tasks[1].contains("build on commit sha1, not origin/main"));
 }
 
-// :630 and :640
 #[test]
 fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
     let mut w = kit(
@@ -991,7 +958,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
         )
     };
     let mut there = kit("", &["First.", ""], vec![built()]);
-    assert_eq!(BuildLoop::run(&mut there, "first0"), LoopEnd::Stopped); // its ship runs: no failure, nothing parked
+    assert_eq!(BuildLoop::run(&mut there, "first0"), LoopEnd::Stopped);
     assert!(
         there.says("  \"First.\" is already in the base: not a failure")
             && there.count("park") == 0
@@ -1001,7 +968,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
         &["First.", "Second.", ""],
         vec![built(), ready("sha2", "Second.")],
     );
-    assert_eq!(run(&mut alone), LoopEnd::Stopped); // no ship of it: parked with the build's words, the next item starts
+    assert_eq!(run(&mut alone), LoopEnd::Stopped);
     assert!(
         alone.has("park -: FAILED First. · already fixed at base abc1234, nothing left")
             && alone.has("ship sha2")
@@ -1042,7 +1009,7 @@ fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
             "sonnet",
         )
     };
-    let mut w = kit("testfix", &[], vec![end(), end()]); // a plan session, then the build
+    let mut w = kit("testfix", &[], vec![end(), end()]);
     w.raw_work = Some(vec![
         flaky("a.", "1310211"),
         flaky("b.", "1310211"),
@@ -1056,7 +1023,6 @@ fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
     assert!(!w.has("later c.") && !w.has("park") && !w.says("stopping: two items parked in a row"));
 }
 
-// :650
 #[test]
 fn a_tests_item_that_passes_on_main_is_dropped_with_no_session() {
     let mut w = kit("testfix", &[], vec![]);
@@ -1081,7 +1047,6 @@ fn a_tests_item_that_passes_on_main_is_dropped_with_no_session() {
     );
 }
 
-// :660
 #[test]
 fn three_small_tests_items_go_to_one_plan_and_one_build() {
     let mut w = kit(
@@ -1115,14 +1080,13 @@ fn three_small_tests_items_go_to_one_plan_and_one_build() {
             "retry Item 2.: its batch build made no commit for it",
             "ship sha1"
         ]
-    ); // no commit for it: back at the top, built alone
+    );
     assert_eq!(w.titles, ["Item 2.", "Item 1."]);
 }
 
-// :673 and :683
 #[test]
 fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() {
-    let left: fn(&mut Kit) = |w| (w.raw_work, w.stopping) = (Some(vec![]), true); // the item leaves the queue
+    let left: fn(&mut Kit) = |w| (w.raw_work, w.stopping) = (Some(vec![]), true);
     let mut alone = kit("testfix", &[], vec![ended("FAILED x", "opus")]);
     alone.raw_work = Some(vec![tested(1, "Retry alone: no commit. ")]);
     alone.on_park = Some(left);
@@ -1148,7 +1112,6 @@ fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() 
     );
 }
 
-// The Refactor lane plans its M and L items like the others, and not its S items
 #[test]
 fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
     for (size, plans) in [("M", 1), ("L", 1), ("S", 0)] {
@@ -1167,7 +1130,6 @@ fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
     }
 }
 
-// :692
 #[test]
 fn passes_that_drop_tests_items_are_no_build_tries() {
     let mut w = kit("testfix", &[], vec![ready("t1", "x")]);
@@ -1185,7 +1147,6 @@ fn passes_that_drop_tests_items_are_no_build_tries() {
     assert!(w.has("session build") && w.said_like(&["no progress"]).is_empty());
 }
 
-// :704 and :714
 #[test]
 fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "x")]);
@@ -1199,7 +1160,7 @@ fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
             "start: First."
         ]
     );
-    assert_eq!(w.marks, [3, 3, 0, 0, 0]); // the board is told the count at each look
+    assert_eq!(w.marks, [3, 3, 0, 0, 0]);
     assert!(w.slept >= 2 * IDLE_WAIT);
     let mut fewer = kit("", &["First.", ""], vec![ready("sha1", "x")]);
     fewer.bug_counts = vec![2, 1, 0];
@@ -1210,7 +1171,6 @@ fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
     );
 }
 
-// :728
 #[test]
 fn the_bug_runner_does_not_look_at_the_bugs_queue() {
     let mut w = kit("bugs", &["Bug.", ""], vec![ready("b1", "x")]);
@@ -1226,7 +1186,6 @@ fn the_bug_runner_does_not_look_at_the_bugs_queue() {
     );
 }
 
-// :737 and :752
 #[test]
 fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
     for (items, bugs) in [
@@ -1246,7 +1205,6 @@ fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
     }
 }
 
-// a restart: the record of a checked commit is all that is left
 #[test]
 fn a_restart_with_a_checked_unpushed_commit_ships_it_and_starts_no_session() {
     let mut w = kit("", &[""], vec![]);
@@ -1266,7 +1224,6 @@ fn a_restart_with_a_checked_unpushed_commit_ships_it_and_starts_no_session() {
     );
 }
 
-// :745
 #[test]
 fn an_item_built_on_a_held_one_is_kept_too() {
     let mut w = kit(
@@ -1276,7 +1233,7 @@ fn an_item_built_on_a_held_one_is_kept_too() {
     );
     w.ships = vec!["held".into()];
     run(&mut w);
-    assert_eq!(w.starting("ship"), ["ship sha1", "ship sha2"]); // sha2 carries both items: shipped once, from the record
+    assert_eq!(w.starting("ship"), ["ship sha1", "ship sha2"]);
     assert!(w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
     assert!(w.has("follow sha2 Second."), "{:?}", w.steps);
 }
@@ -1302,7 +1259,6 @@ fn mark(title: &str) -> Pick {
     pick(title, "x")
 }
 
-// :788
 #[test]
 fn vip_marks_build_in_mark_order_past_the_bugs() {
     let mut w = kit(
@@ -1322,13 +1278,12 @@ fn vip_marks_build_in_mark_order_past_the_bugs() {
     assert!(w.vips.is_empty());
 }
 
-// :801
 #[test]
 fn your_pause_holds_a_vip_mark() {
     let mut w = kit("", &["First.", "Third."], vec![ready("sha1", "Second.")]);
     w.vips = vec![mark("Second.")];
     w.on_ready = Some(|w| {
-        w.stopping = true; // the pause waits for Resume: its stop ends it
+        w.stopping = true;
         false
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
@@ -1342,7 +1297,6 @@ fn marked_once(w: &mut Kit) {
     }
 }
 
-// :847
 #[test]
 fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
     let mut w = kit(
@@ -1355,15 +1309,14 @@ fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
         ],
     );
     w.ships = vec!["held".into()];
-    w.on_session = Some(marked_once); // marked while the first item builds
+    w.on_session = Some(marked_once);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built()[1..], ["Second.", "Second."]);
     assert_eq!(w.pasts, [false, true]);
-    assert_eq!(w.count("vip done"), 1); // once, when the second build shipped
+    assert_eq!(w.count("vip done"), 1);
     assert_eq!(w.count("follow"), 0, "{:?}", w.steps);
 }
 
-// :863
 #[test]
 fn a_vip_build_cut_off_keeps_its_mark() {
     let mut limited = ended("", "opus");
@@ -1389,7 +1342,6 @@ fn a_vip_build_cut_off_keeps_its_mark() {
     assert_eq!(steps, ["session build", "session build", "vip done"]);
 }
 
-// :870, new here: the world's wait is one call
 #[test]
 fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
     let mut w = kit(
@@ -1405,7 +1357,6 @@ fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
     assert_eq!(w.built()[0], "Second.");
 }
 
-/// An M item as the queue folder gives it
 fn medium() -> Pick {
     Pick {
         size: "M".into(),
@@ -1413,7 +1364,6 @@ fn medium() -> Pick {
     }
 }
 
-// The runner's review after an M, L or XL build, on the Review row's model; an S build has none
 #[test]
 fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
     let mut w = kit(
@@ -1476,7 +1426,7 @@ fn review_finds_get_a_fix_and_a_second_review_and_no_third() {
             "review: M, opus high, 1 finds, 1 fixed"
         ]
     );
-    assert_eq!(w.drops, 1); // one drop, before the first build; // a fix session keeps the part text the build wrote
+    assert_eq!(w.drops, 1);
     assert!(w.tasks[3].contains("your commit sha1 is built in this folder; check out nothing. A review found these 2 things.") && w.tasks[3].ends_with("THE PLAN"), "{}", w.tasks[3]);
     assert!(
         w.tasks[5].contains("your commit sha2 is built in this folder"),
@@ -1521,7 +1471,7 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
     );
     (w.raw_work, w.stop_after) = (Some(vec![medium()]), 4);
     run(&mut w);
-    assert_eq!(w.count("session"), 4); // no second review
+    assert_eq!(w.count("session"), 4);
     assert!(
         w.says("review: M, opus high, 1 finds, fixed not said") && !w.has("ship sha1"),
         "{:?}",
@@ -1548,10 +1498,9 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
         l.says("review: L, opus high, 0 finds, 0 fixed"),
         "{:?}",
         l.said
-    ); // the row says Fable, the session ran on Opus
+    );
 }
 
-// the gate holds a new start, a VIP item's too: it waits while the gate is shut and starts when it opens
 #[test]
 fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
@@ -1577,7 +1526,6 @@ fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
         .any(|l| l.contains("past the shut usage gate")));
 }
 
-// the gate holds a new start (the maintainer, 2026-11-15, [refactor-stuck-1], [inflight-stale-3]): a VIP part waits behind it too
 #[test]
 fn a_vip_part_starts_after_the_last_one_is_pushed_when_the_gate_opens() {
     let mut w = kit(

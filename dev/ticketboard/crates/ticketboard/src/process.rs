@@ -1,4 +1,3 @@
-//! Finding an outside program and running it with a limit: a call that goes past the limit is killed. Git and gh share it.
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -7,11 +6,9 @@ use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(20);
 
-/// Why a program gave no answer: its last words, or that it ran too long.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Failed(pub String);
 
-/// The program `name`: on PATH, else the first of `places` that is a file.
 pub fn find(name: &str, places: &[&str]) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
@@ -20,7 +17,6 @@ pub fn find(name: &str, places: &[&str]) -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-/// Run `command`, killed after `limit`: its stdout, or why not.
 pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<String, Failed> {
     let began = Instant::now();
     let mut child = command
@@ -51,7 +47,6 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<String, 
     Err(Failed(last_words(&err, name)))
 }
 
-/// The first line of a program's stderr that is not usage, else that it failed.
 fn last_words(err: &str, name: &str) -> String {
     err.lines()
         .map(str::trim)

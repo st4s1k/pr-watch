@@ -1,6 +1,4 @@
-// What every board test needs: the board drawn from the saved read at 144 dpi in a window as tall as its cards, a fold
-// by its chevron, a card's place, and its picture when BOARD_PICTURES names a folder.
-#![allow(dead_code)] // each test file uses some of these
+#![allow(dead_code)]
 
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape};
@@ -24,24 +22,22 @@ mod reads;
 mod repo;
 #[allow(unused_imports)]
 pub use keychain::*;
-#[allow(unused_imports)] // each test file uses some
+#[allow(unused_imports)]
 pub use lanes::*;
 #[allow(unused_imports)]
 pub use progress::*;
-#[allow(unused_imports)] // each test file uses some
+#[allow(unused_imports)]
 pub use reads::*;
 #[allow(unused_imports)]
 pub use repo::*;
 
 pub type H = Harness<'static, Board>;
 
-/// A stamp "2026-10-30 10:30" as a moment, this Mac's time
 pub fn at(stamp: &str) -> Timestamp {
     let time: jiff::civil::DateTime = stamp.replace(' ', "T").parse().unwrap();
     time.to_zoned(TimeZone::system()).unwrap().timestamp()
 }
 
-/// A build that finished: its cost (M units), its item's size and kind, and its minutes
 pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built {
     Built {
         units,
@@ -54,7 +50,6 @@ pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built 
 
 pub const WIDE: f32 = 1100.0;
 
-/// Spinners ask for frames forever, so the harness runs a few steps instead of until it settles
 pub fn settle(h: &mut Harness<'static, Board>) {
     h.run_steps(4);
 }
@@ -63,7 +58,6 @@ pub fn board(width: f32) -> Harness<'static, Board> {
     drawn_from(Board::new(saved()), width)
 }
 
-/// The board whose buttons run their commands with the recorder, drawn from `read`
 pub fn running(read: Value, rec: &Recorder, width: f32) -> Harness<'static, Board> {
     drawn_from(Board::running(read, Arc::new(rec.clone())), width)
 }
@@ -72,7 +66,6 @@ pub fn drawn_from(board: Board, width: f32) -> Harness<'static, Board> {
     drawn_in(Harness::builder(), board, width)
 }
 
-/// The same, with a box for a mark no font has (a Markdown code block's copy button is drawn with one) instead of a panic
 pub fn drawn_with_boxes(board: Board, width: f32) -> Harness<'static, Board> {
     drawn_in(Harness::builder().allow_missing_glyphs(), board, width)
 }
@@ -80,32 +73,27 @@ pub fn drawn_with_boxes(board: Board, width: f32) -> Harness<'static, Board> {
 fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness<'static, Board> {
     let mut h = builder
         .with_size(egui::vec2(width, 900.0))
-        .with_pixels_per_point(2.0) // 144 dpi
+        .with_pixels_per_point(2.0)
         .build_ui_state(|ui, b: &mut Board| b.ui(ui), board);
     settle(&mut h);
     tall(&mut h);
     h
 }
 
-/// A command runs on a thread of its own: waits (3 s at most) until the recorder has `n` calls, then draws what came back
 pub fn wait_for(h: &mut Harness<'static, Board>, rec: &Recorder, n: usize) {
     let end = Instant::now() + Duration::from_secs(3);
     while rec.calls().len() < n && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
     }
-    std::thread::sleep(Duration::from_millis(50)); // its answer reaches the board's channel
+    std::thread::sleep(Duration::from_millis(50));
     settle(h);
 }
 
-/// Folds an open card or opens a folded one by its chevron: a title's words may show elsewhere (a "Tools" release),
-/// its chevron's name only once
 pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
     h.get_by_label(&format!("fold {title}")).click();
     settle(h);
 }
 
-/// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released,
-/// no build at twice its usual cost (a Tests lane's build the test makes)
 pub fn quiet() -> Value {
     let mut r = saved();
     tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
@@ -115,7 +103,6 @@ pub fn quiet() -> Value {
     r
 }
 
-/// The Status button's words in the header: "Status", or "Status 2" when two things want a look
 pub fn status(h: &H) -> String {
     let button = h
         .query_all_by_label_contains("Status")
@@ -127,7 +114,6 @@ pub fn status(h: &H) -> String {
         .unwrap_or_default()
 }
 
-/// Status pressed: its popup open under it
 pub fn open_status(h: &mut H) {
     let button = h
         .query_all_by_label_contains("Status")
@@ -137,7 +123,6 @@ pub fn open_status(h: &mut H) {
     settle(h);
 }
 
-/// Status opened and the words of its Read row: "5 read problems", "Read whole"
 pub fn read_row(h: &mut H) -> String {
     open_status(h);
     let row = h
@@ -145,10 +130,9 @@ pub fn read_row(h: &mut H) -> String {
         .next()
         .or_else(|| h.query_all_by_label_contains("Read whole").next());
     let node = row.expect("no Read row").accesskit_node();
-    node.value().or_else(|| node.label()).unwrap_or_default() // a text is a Label whose words are its value
+    node.value().or_else(|| node.label()).unwrap_or_default()
 }
 
-/// The window as tall as its cards, so a picture holds the whole board
 pub fn tall(h: &mut Harness<'static, Board>) {
     let foot = drawn(&h.ctx)
         .iter()
@@ -159,7 +143,6 @@ pub fn tall(h: &mut Harness<'static, Board>) {
     settle(h);
 }
 
-/// The band: the one node that says the gate holds ("Waits for room · 17:35") outside every card
 pub fn band_rect(h: &Harness<'static, Board>) -> Rect {
     let cards: Vec<Rect> = drawn(&h.ctx).into_iter().map(|d| d.frame).collect();
     let free: Vec<Rect> = h
@@ -182,9 +165,6 @@ pub fn card(h: &Harness<'static, Board>, key: &str) -> Drawn {
         .unwrap_or_else(|| panic!("no {key} card"))
 }
 
-/// Saves the picture, cut to `around` (the whole window when none), when BOARD_PICTURES names a folder. The window is
-/// first cut to what the picture needs, as a texture holds 8192 pixels a side at most (the whole board open is
-/// taller), then set back
 pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>) {
     let Ok(folder) = std::env::var("BOARD_PICTURES") else {
         return;
@@ -212,7 +192,6 @@ pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>
     cut.save(format!("{folder}/{name}.png")).expect("save");
 }
 
-/// The `nth` button called `name` (the board's order, top to bottom); a card's own
 pub fn click(h: &mut H, name: &str, nth: usize) {
     h.query_all(By::new().label(name).role(Role::Button))
         .nth(nth)
@@ -221,7 +200,6 @@ pub fn click(h: &mut H, name: &str, nth: usize) {
     settle(h);
 }
 
-/// The button called `name` inside the card `key`
 pub fn click_in(h: &mut H, key: &str, name: &str) {
     let frame = card(h, key).frame;
     h.query_all(By::new().label(name).role(Role::Button))
@@ -231,7 +209,6 @@ pub fn click_in(h: &mut H, key: &str, name: &str) {
     settle(h);
 }
 
-/// A dropdown's option: its words, not the face's label or the switch's
 pub fn choose(h: &mut H, dropdown: &str, option: &str) {
     h.get_by_label(dropdown).click();
     settle(h);
@@ -242,7 +219,6 @@ pub fn choose(h: &mut H, dropdown: &str, option: &str) {
     settle(h);
 }
 
-/// Hovers the row with `words` in it, so its actions show
 pub fn hover(h: &mut H, words: &str) {
     let at = h.get_by_label_contains(words).rect();
     h.hover_at(at.center());
@@ -250,7 +226,6 @@ pub fn hover(h: &mut H, words: &str) {
     settle(h);
 }
 
-/// Right-clicks the row (or card line) with `words` in it, so its menu opens
 pub fn right_click(h: &mut H, words: &str) {
     h.get_by_label_contains(words).click_secondary();
     settle(h);
@@ -265,8 +240,6 @@ pub fn first(h: &Value) -> String {
     title(&h["title"]).chars().take(30).collect()
 }
 
-/// A tools folder with the watched folders and a script at the program's place (a press starts that): it prints
-/// {"n": <the run's number>}, or fails while a file called fail is there
 pub struct World(PathBuf);
 
 impl World {
@@ -313,8 +286,6 @@ impl Drop for World {
     }
 }
 
-/// What the last frame painted: each rectangle (its place, whether it is filled, the width of its outline) and each
-/// straight line (its two ends, its width)
 pub type Painted = (Vec<(Rect, bool, f32)>, Vec<([Pos2; 2], f32)>);
 
 pub fn painted(h: &Harness<'static, Board>) -> Painted {
@@ -333,14 +304,12 @@ pub fn painted(h: &Harness<'static, Board>) -> Painted {
     out
 }
 
-/// One painted text: its words, its first colour and its place
 pub struct Text {
     pub words: String,
     pub colour: Color32,
     pub rect: Rect,
 }
 
-/// Each text the last frame painted, and each filled circle (its centre, its radius, its fill)
 pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32, Color32)>) {
     fn walk(shape: &Shape, out: &mut (Vec<Text>, Vec<(Pos2, f32, Color32)>)) {
         match shape {
@@ -366,8 +335,6 @@ pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32
     out
 }
 
-/// A tools folder (`<dir>/dev`) in the target's tmp folder with real queue, items and state files; its parent is a
-/// git repo with no commit, so the read's git calls fail at once and never reach a real repo
 pub struct Tools(PathBuf);
 
 impl Tools {
@@ -389,14 +356,12 @@ impl Tools {
         &self.0
     }
 
-    /// A file under the tools folder, its folders made
     pub fn file(&self, rel: &str, text: &str) {
         let at = self.0.join(rel);
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, text).unwrap();
     }
 
-    /// An item pair: queue/`sub`/`id`.json (the fields of `extra` over the usual ones) and queue/items/`id`.md
     pub fn item(&self, sub: &str, id: &str, extra: Value) {
         let lane = sub.rsplit('/').next().unwrap();
         let mut item = serde_json::json!({"id": id, "title": format!("Title of {id}."), "size": "S", "kind": "feature",

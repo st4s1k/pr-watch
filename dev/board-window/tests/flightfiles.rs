@@ -1,6 +1,3 @@
-// The In flight read from real processes and session files: a suite found by the folder it works in (lsof), an item checked by its
-// own full suite or a rerun of its failed tests, and a runner session's newest step in its <answer>.live, which keeps a quiet build
-// from looking stuck. The processes are real `sleep`s in the temp world, killed when the test ends; nothing outside it is touched.
 mod common;
 use common::{commit_files, item_of, tag_head, Lanes, LOOPS};
 use prw_dev::reader::models::ModelRow;
@@ -43,7 +40,6 @@ fn stage(f: &prw_dev::reader::flight::Flight, name: StageName) -> prw_dev::reade
     f.stages.iter().find(|s| s.name == name).unwrap().clone()
 }
 
-/// A real process that works in `dir` for a while (so lsof can say where), as ps would show it with `command`; killed by `Drop`
 struct Suite(std::process::Child, Proc);
 
 impl Suite {
@@ -55,7 +51,7 @@ impl Suite {
             .current_dir(dir)
             .spawn()
             .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(300)); // it has started, and `exec`ed
+        std::thread::sleep(std::time::Duration::from_millis(300));
         let proc = Proc {
             pid: child.id().to_string(),
             ppid: "1".into(),
@@ -103,7 +99,6 @@ fn a_suite_is_found_by_the_folder_it_works_in() {
 #[test]
 fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
     let mut w = Lanes::new("ownsuite", LOOPS);
-    // the test checkout is a git repo of its own, with the commit the suite runs
     std::fs::create_dir_all(&w.test).unwrap();
     let git = |args: &[&str]| common::git(&w.test, &common::ago(0), args);
     git(&["init", "-q"]);
@@ -115,7 +110,6 @@ fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
         "10:00 start: The tested item.",
         "10:10   the last suite: Ran 100 tests in 120.0s",
     ];
-    // its full suite: running 60 s of an expected 3.5 min, ending at 10:32
     let suite = Suite::start(&w.test, "/bin/bash tests/run.sh", 60);
     w.table = ps_lines(LOOPS);
     w.table.push(suite.1.clone());
@@ -126,7 +120,6 @@ fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
         (Running, "1", "of ~4 min", "the full suite · ends 10:32")
     );
     drop(suite);
-    // a rerun of the failed tests alone, while the item's ship checks
     let item = the_item(&w, CHANGELOG);
     let rerun = Suite::start(&w.test, "/bin/bash tests/run.sh test_a.B.c test_a.B.d", 125);
     w.table = ps_lines(&format!(
@@ -141,8 +134,6 @@ fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
     );
 }
 
-/// The feature runner's build session of 5 h 30 min as ps shows it (live beside claude, under one shell), its answer file in
-/// sessions/ with its pid and, when given, a .live file with these lines: the sessions as the reader makes them, and the table
 fn quiet_build(w: &Lanes, live: Option<&str>) -> (prw_dev::reader::sessions::Sessions, Vec<Proc>) {
     let name = "20261030-050000-build.txt";
     let answer = w.t.path().join("sessions").join(name);
@@ -186,7 +177,6 @@ fn a_steps_time_in_the_session_file_keeps_a_quiet_build_from_looking_stuck() {
             step,
         )
     };
-    // its newest step is 5 min old: alive, though its lane wrote nothing for 5 h 30 min
     let (alive, step) = build(
         &mut w,
         Some("05:00 run    start\n10:25 edit   board-window/src/lib.rs\n"),
@@ -196,7 +186,6 @@ fn a_steps_time_in_the_session_file_keeps_a_quiet_build_from_looking_stuck() {
         (Running, false, Some("10:25")),
         "the newest line that starts with a time"
     );
-    // its newest step is from 05:01: no step since, stuck
     let (quiet, step) = build(
         &mut w,
         Some("05:00 run    start\n05:01 edit   board-window/src/lib.rs\nnot a step\n"),
@@ -205,13 +194,11 @@ fn a_steps_time_in_the_session_file_keeps_a_quiet_build_from_looking_stuck() {
         (quiet.stuck, quiet.value.as_str(), step.as_deref()),
         (true, "stuck", Some("05:01"))
     );
-    // a line with a time that is no time ("75:10") is no sign of life, and the read does not stop
     let (odd, step) = build(
         &mut w,
         Some("05:01 edit   board-window/src/lib.rs\n75:10 junk\n"),
     );
     assert_eq!((odd.stuck, step.as_deref()), (true, Some("75:10")));
-    // no .live file at all: no step, and the build is judged by its lane's lines alone
     let (none, step) = build(&mut w, None);
     assert_eq!((none.stuck, step.as_deref()), (true, Some("")));
 }
@@ -252,7 +239,6 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
         ["2026-10-30 09:00 tests v1.2.3: the full suite, the night's run, beside the builds"];
     let lines = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     let tools = w.t.path();
-    // its full run goes on: the tests it has failed so far
     let got = prw_dev::reader::testsjob::live(
         tools,
         &w.test,
@@ -261,7 +247,6 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
     )
     .unwrap();
     assert_eq!(got, (2, None));
-    // an item's own suite is none of the job's
     assert_eq!(
         prw_dev::reader::testsjob::live(
             tools,
@@ -272,7 +257,6 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
         .unwrap(),
         (0, None)
     );
-    // its suite line said failed - rerunning: the failed tests run again
     let rerun = Suite::start(
         &w.test,
         "/bin/bash tests/run.sh test_app.Built.test_x test_app.Built.test_y",

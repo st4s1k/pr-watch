@@ -1,5 +1,3 @@
-// What the window keeps for the next start (the item, 2026-10-30): the cards you folded or opened, each list's rows
-// pick, and the Week or Day pick with its day. A card never touched is as at first. Tests use a stand-in storage.
 mod common;
 use common::saved;
 use common::{fold, settle, tall, WIDE};
@@ -56,7 +54,6 @@ fn save_writes_only_what_was_touched() {
     assert_eq!(folds, serde_json::json!({"ERRORS": false}));
     assert!(h.state().folded.contains("SETTINGS"));
     settle(&mut h);
-    // restored into a fresh board, Settings is as at first
     let mut b = Board::new(saved());
     b.restore(&s);
     assert!(!b.folded.contains("ERRORS") && b.folded.contains("SETTINGS"));

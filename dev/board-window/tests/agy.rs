@@ -1,7 +1,3 @@
-// Antigravity's models and each model's efforts (src/reader/agy.rs), built from two recorded replies of agy's ACP server
-// (fixtures/agy-acp-new.json, the `session/new` reply, and agy-acp-set-gpt-oss.json, a `session/set_config_option` reply):
-// every model once by the name agy gives, a new model with no code change, the fallback list with its reason, the cache
-// in state/agy-models.json and when it is stale. No test starts agy: the one that runs a process runs a stand-in `sh`.
 use prw_dev::reader::agy::{self, AcpConfig, AgyCatalog, AgyConfig, RecordedConfig};
 use prw_dev::Error;
 use serde_json::{json, Value};
@@ -32,7 +28,6 @@ fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|w| w.to_string()).collect()
 }
 
-/// A tools folder with an empty state/, under the target's temp folder
 fn tools(name: &str) -> PathBuf {
     let t =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("agy-{name}-{}", std::process::id()));
@@ -47,7 +42,7 @@ fn the_catalog_holds_every_model_once_by_its_name_with_its_efforts() {
     let options = twice["result"]["configOptions"][0]["options"]
         .as_array_mut()
         .unwrap();
-    options.push(options[1].clone()); // agy names Gemini 3.8 Flash twice: it shows once
+    options.push(options[1].clone());
     let mut config = RecordedConfig::new(twice, &[("gpt-oss-120b-medium", reply(SET_GPT))]);
     let cat = AgyCatalog::read(&mut config).unwrap();
     assert_eq!(cat.names(), NAMES);
@@ -161,7 +156,6 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
         "a reply with no model is no list"
     );
 
-    // the cache: missing, not JSON, or with no model in it: the fallback list, with why
     for (text, why) in [
         (None, "is not there"),
         (Some("{ bad"), "does not parse"),
@@ -185,7 +179,6 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
         );
     }
 
-    // a read is kept and is fresh for a day; a failed read keeps the old models and is tried again after 5 min
     let t = tools("cache");
     let state = t.join("state");
     let now = 1_800_000_000;
@@ -232,7 +225,6 @@ fn the_acp_reader_asks_in_order_and_gives_up_at_its_limit() {
     let t = tools("acp");
     fs::write(t.join("new.json"), NEW).unwrap();
     fs::write(t.join("set.json"), SET_GPT).unwrap();
-    // a stand-in for `agy acp`: an answer a line, a note between that is no answer, then silence
     let script = r#"read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
 read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"result":{}}'
 read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","method":"session/update","params":{}}'; cat new.json

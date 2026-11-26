@@ -1,5 +1,3 @@
-// The Settings card lines up (item jobs-card, step 1): the dropdown faces of a column are one width and end on one x, By
-// size stands under the runners' columns, and the Workflows switch starts under the Source text. By node rects, no pixels.
 mod common;
 use common::{drawn_from, fold, saved, settle, WIDE};
 use eframe::egui::{accesskit::Role, Rect};
@@ -9,7 +7,6 @@ use prw_dev::Board;
 
 const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
 
-/// The Settings card open, its faces drawn at their column's width (a face is measured first, then widened: two frames)
 fn open(width: f32) -> Harness<'static, Board> {
     let mut h = drawn_from(Board::new(saved()), width);
     fold(&mut h, "Settings");
@@ -26,7 +23,6 @@ fn face(h: &Harness<'static, Board>, name: &str) -> Rect {
         .rect()
 }
 
-/// The faces called `names` start on one x and end on one x
 fn one_column(h: &Harness<'static, Board>, what: &str, names: &[String]) {
     let rects: Vec<Rect> = names.iter().map(|n| face(h, n)).collect();
     let (lo, hi) = (
@@ -117,7 +113,6 @@ fn by_size_stands_under_the_runners_columns() {
 #[test]
 fn by_size_stands_under_the_runners_columns_in_two_lines_too() {
     let h = open(624.0);
-    // two lines: S under Plan (model and effort), M under Build, L under Source
     for (size, above) in [
         ("s", "runner plan model"),
         ("m", "runner build model"),
@@ -146,7 +141,7 @@ fn by_size_stands_under_the_runners_columns_in_two_lines_too() {
 fn a_pick_that_makes_the_widest_face_new_lines_its_column_up_again() {
     let mut h = open(WIDE);
     let before = face(&h, "runner plan model").width();
-    common::choose(&mut h, "bugs plan model", "Sonnet 5.5"); // longer words than the Opus 5.5 of its column
+    common::choose(&mut h, "bugs plan model", "Sonnet 5.5");
     for _ in 0..3 {
         settle(&mut h);
     }
@@ -176,7 +171,7 @@ fn the_workflows_switch_starts_under_the_source_text() {
     let h = open(624.0);
     let source = face(&h, "source runner");
     let switch = h.get_by_label("workflows runner").rect();
-    let pad = 7.0; // the board's button padding (theme.rs)
+    let pad = 7.0;
     assert!(
         (switch.min.x - (source.min.x + pad)).abs() <= 1.0,
         "the switch starts at {}, the Source text at {}",

@@ -1,6 +1,3 @@
-// `prw-dev settle`: /settle's save (the checks, the hand-over, the lessons' table, the flag) and `stop`, which prints
-// clear once when the flag is set (the settle mod runs it). A temp repo with its tools folder (`<dir>/dev`) in the
-// target's tmp folder.
 use prw_dev::settle::{handover, refusals, Fix, Lesson, Settle};
 use std::fs;
 use std::io::Write;
@@ -8,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-/// A repo folder with DECISIONS.md and its tools folder dev/state, removed at the end
 struct Repo(PathBuf);
 
 impl Repo {
@@ -33,13 +29,12 @@ impl Repo {
         self.tools().join("state/.settle-clear")
     }
 
-    /// `prw-dev settle <cmd> <tools>` with `input` on stdin
     fn run(&self, cmd: &str, input: &str) -> Output {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["settle", cmd])
             .env("PR_WATCH_TOOLS", self.tools())
             .arg(self.tools())
-            .env("HOME", self.0.join("home")) // a made-up home: the chat's transcript is found there
+            .env("HOME", self.0.join("home"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -130,7 +125,7 @@ fn carried_message_in_handover() {
     );
     let hand = fs::read_to_string(repo.tools().join("state/settle-handover.md")).unwrap();
     assert!(hand.contains("what about the build row numbers?"), "{hand}");
-    assert!(repo.flag().exists()); // save prints no clear: the next reply's end does
+    assert!(repo.flag().exists());
 }
 
 #[test]
@@ -199,7 +194,7 @@ fn handover_holds_paths_only() {
     assert_eq!(
         refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(),
         1
-    ); // no such file
+    );
     let mut done = settle(&["DECISIONS.md:6160"], "and the rows?", vec![]);
     done.done = true;
     let text = handover(&done);
@@ -256,7 +251,7 @@ fn stale_flag_prints_nothing() {
     let repo = Repo::new("stale");
     let flag = fs::File::create(repo.flag()).unwrap();
     flag.set_modified(std::time::SystemTime::now() - Duration::from_secs(600))
-        .unwrap(); // an Esc'd reply's, 10 min old
+        .unwrap();
     let out = repo.run("stop", "");
     assert_eq!(
         (out.status.code(), out.stdout.as_slice()),
@@ -280,11 +275,11 @@ fn bad_topic_names_and_a_done_topics_own_file_refused() {
             "{said:?}"
         );
     }
-    assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1); // no points
+    assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1);
     let mut s = settle(&["dev/topics/build-rows.md"], "", vec![]);
     assert!(refusals(&s, &repo.0).is_empty());
     s.done = true;
-    assert_eq!(refusals(&s, &repo.0).len(), 1); // it moves to topics/done/
+    assert_eq!(refusals(&s, &repo.0).len(), 1);
 }
 
 #[test]
@@ -329,7 +324,7 @@ fn a_carried_picture_needs_its_saved_copy() {
     fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
     fs::write(repo.tools().join("topics/images/build-rows-7.png"), "x").unwrap();
     let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
-    assert_eq!(repo.run("save", &json).status.code(), Some(1)); // saved, but not in points
+    assert_eq!(repo.run("save", &json).status.code(), Some(1));
     fs::write(repo.tools().join("topics/images/7.png"), "x").unwrap();
     let bare = serde_json::to_string(&settle(
         &["DECISIONS.md:1", "dev/topics/images/7.png"],
@@ -337,7 +332,7 @@ fn a_carried_picture_needs_its_saved_copy() {
         vec![],
     ))
     .unwrap();
-    assert_eq!(repo.run("save", &bare).status.code(), Some(1)); // a bare 7.png is no copy of this topic's
+    assert_eq!(repo.run("save", &bare).status.code(), Some(1));
     let json = serde_json::to_string(&settle(
         &["DECISIONS.md:1", "dev/topics/images/build-rows-7.png"],
         carried,
@@ -353,8 +348,6 @@ fn a_carried_picture_needs_its_saved_copy() {
     );
 }
 
-/// The real case, 2026-11-05: review-now-empty settled with no new message, so the oldest waiting topic's message
-/// "[Image #5]" was carried; the picture belongs to sessions-plan-row
 fn carried_from(from: &str, carried: &str) -> Settle {
     Settle {
         topic: "review-now-empty".into(),
@@ -389,7 +382,7 @@ fn a_carried_picture_of_a_waiting_topic_is_checked_under_its_name() {
     .unwrap();
     let mut s = carried_from("sessions-plan-row", "[Image #5]");
     s.points
-        .push("dev/topics/images/review-now-empty-5.png".into()); // the settling topic's name is no copy
+        .push("dev/topics/images/review-now-empty-5.png".into());
     let said = refusals(&s, &repo.0);
     assert!(
         said.iter().any(|l| l.contains("sessions-plan-row-5.png")),
@@ -441,7 +434,6 @@ fn the_handover_names_the_waiting_topic_it_opens() {
     );
 }
 
-/// `prw-dev topics start <tools>` as the start hook runs it after a /clear in a session of that name (none: no name)
 fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
     let mut hook = serde_json::json!({ "source": "clear", "session_id": sid });
     if let Some(name) = name {
@@ -451,7 +443,7 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
         .args(["topics", "start"])
         .env("PR_WATCH_TOOLS", repo.tools())
         .arg(repo.tools())
-        .env("HOME", &repo.0) // no dev mode file of the real home
+        .env("HOME", &repo.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()
@@ -465,7 +457,6 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
     assert_eq!(child.wait().unwrap().code(), Some(0));
 }
 
-/// `prw-dev settle resume <tools> <session id> [more]`: what the mod's start hook asks, printing resume or nothing
 fn resume_with(tools: &Path, sid: &str, more: &[&str]) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["settle", "resume"])
@@ -487,9 +478,9 @@ fn resume(tools: &Path, sid: &str) -> String {
 fn the_dev_chats_clear_gets_resume_once() {
     let repo = Repo::new("resume");
     cleared(&repo, "s1", Some("pr-watch-dev"));
-    assert_eq!(resume(&repo.tools(), "s1"), "resume\n"); // no name word: a mod of any age is answered
-    assert_eq!(resume(&repo.tools(), "s1"), ""); // the same clear's second handler
-    cleared(&repo, "s2", Some("pr-watch-dev")); // the next /clear, typed by the maintainer, has its own
+    assert_eq!(resume(&repo.tools(), "s1"), "resume\n");
+    assert_eq!(resume(&repo.tools(), "s1"), "");
+    cleared(&repo, "s2", Some("pr-watch-dev"));
     assert_eq!(
         resume_with(&repo.tools(), "s2", &["a word of the old mod"]),
         "resume\n"
@@ -498,7 +489,7 @@ fn the_dev_chats_clear_gets_resume_once() {
     let said: Vec<&str> = log
         .lines()
         .map(|l| l.splitn(3, ' ').nth(2).unwrap())
-        .collect(); // after the date and the time
+        .collect();
     assert_eq!(
         said,
         [
@@ -516,9 +507,9 @@ fn a_clear_in_a_session_of_another_name_or_none_gets_no_resume() {
     let repo = Repo::new("resume-worker");
     cleared(&repo, "s1", Some("temp-worker-1"));
     cleared(&repo, "s2", None);
-    assert_eq!(resume_with(&repo.tools(), "s1", &["pr-watch-dev"]), ""); // the name word no longer decides
+    assert_eq!(resume_with(&repo.tools(), "s1", &["pr-watch-dev"]), "");
     assert_eq!(resume(&repo.tools(), "s2"), "");
-    assert_eq!(resume(&repo.tools(), "s3"), ""); // no start hook ran at all
+    assert_eq!(resume(&repo.tools(), "s3"), "");
 }
 
 #[test]
@@ -552,7 +543,6 @@ fn handlers_asking_at_the_same_moment_get_one_resume() {
     );
 }
 
-/// dev/topics/<name>.md as /settle writes it
 fn topic_file(repo: &Repo, name: &str, state: &str) {
     fs::create_dir_all(repo.tools().join("topics")).unwrap();
     fs::write(
@@ -607,7 +597,6 @@ fn save_passes_when_the_other_topic_waits_and_mode_notes_are_no_topics() {
     );
 }
 
-/// `settle stop` as the mod runs it, the hook's JSON on stdin (`title` none: no name); what it printed
 fn stop_in(repo: &Repo, title: Option<&str>) -> String {
     let hook = title.map_or(String::new(), |t| {
         serde_json::json!({ "session_title": t }).to_string()

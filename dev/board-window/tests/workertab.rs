@@ -1,5 +1,3 @@
-// `prw-dev worker take|next`: a message whose first line is `worker: effort=<level>` is a task for a worker tab. take
-// keeps it in the tools' state folder and prints its name; next hands it over once (the settle mod clears between).
 use prw_dev::workertab::{task, Task};
 use std::fs;
 use std::io::Write;
@@ -8,7 +6,6 @@ use std::process::{Command, Stdio};
 
 const WRAPPED: &str = "<cross-session-message from=\"uds:/tmp/cc-socks/1.sock\" from-name=\"pr-watch-dev\" from-mode=\"prompting\">\nworker: effort=high\nBuild the row.\nThen push.\n</cross-session-message>";
 
-/// A tools folder in the target's tmp folder, removed at the end
 struct Tools(PathBuf);
 
 impl Tools {
@@ -20,7 +17,6 @@ impl Tools {
         Tools(dir)
     }
 
-    /// `prw-dev worker <args> ` with `input` on stdin: its exit code and what it printed
     fn run(&self, args: &[&str], input: &str) -> (Option<i32>, String) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .arg("worker")
@@ -86,7 +82,7 @@ fn every_level_is_taken_and_no_other_word() {
 fn a_message_with_no_such_first_line_is_no_task() {
     assert_eq!(task("Build the row.\nworker: effort=high"), None);
     assert_eq!(task(&WRAPPED.replace("worker: effort=high\n", "")), None);
-    assert_eq!(task("worker: effort=high"), None); // a line with no task under it
+    assert_eq!(task("worker: effort=high"), None);
 }
 
 #[test]

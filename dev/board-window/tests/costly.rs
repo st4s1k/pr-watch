@@ -1,7 +1,3 @@
-// The costly-build note in Notifications (the maintainer, 2026-10-31, "Build as drawn"): said once per build, when a build's own
-// cost is at least twice its usual, in M units ("Tools: <item> has cost 9.0 M, twice a usual build (3.0 M)"), amber, after the
-// red notes and before the green. A note wraps, so a long item never cuts its cost off. A dismissal is by the lane and the
-// item's part, so a cost that moves on, or a part whose words change while it builds, does not bring the note back.
 mod common;
 use common::saved;
 use common::{card, click, drawn_from, fold, item, quiet, settle, texts_and_dots, H, WIDE};
@@ -10,7 +6,6 @@ use prw_dev::Board;
 use serde_json::Value;
 use std::sync::Arc;
 
-/// The saved read with nothing else to tell and the tools lane's build at `units` M against a usual 3.0 M
 fn costly(units: f64, title: &str) -> Value {
     let mut r = quiet();
     item(&mut r, "tools", |f| {
@@ -21,8 +16,6 @@ fn costly(units: f64, title: &str) -> Value {
     r
 }
 
-/// The saved read whose Tests lane build cost 0.32 M against a usual 0.07 M, a long test name its item (the day case's build costs
-/// what its session did, no more than twice its usual)
 fn tests_costly() -> Value {
     let mut r = saved();
     item(&mut r, "testfix", |f| {
@@ -30,7 +23,6 @@ fn tests_costly() -> Value {
         f.units = Some(0.32);
         f.usual = Some(0.07);
     });
-    // an app release a minute old: the green note the red and costly ones sit before
     common::released(&mut r, |x| {
         x.rows[0].made = prw_dev::reader::releases::Made::PrWatch;
         x.rows[0].at = jiff::Timestamp::now().as_second() - 60;
@@ -43,8 +35,6 @@ fn say(h: &mut H, title: &str, units: f64) {
     settle(h);
 }
 
-/// A build at twice its usual cost is told in the old toast's words, once per build: dismissed, it stays so while its number
-/// moves on and the part's words change; the next build is told again
 #[test]
 fn a_costly_build_is_told_once_per_build() {
     let words = |item: &str, units: &str| {
@@ -94,7 +84,7 @@ fn a_costly_build_is_told_once_per_build() {
 fn under_one_m_it_writes_two_decimals_so_twice_reads_as_twice() {
     let mut h = drawn_from(Board::new(tests_costly()), WIDE);
     fold(&mut h, "Notifications");
-    h.get_by_label_contains("0.32 M, twice a usual build (0.07 M)"); // the Tests lane's build of `tests_costly`
+    h.get_by_label_contains("0.32 M, twice a usual build (0.07 M)");
 }
 
 #[test]
@@ -117,8 +107,6 @@ fn the_costly_note_sits_after_the_red_notes_and_before_the_green() {
     );
 }
 
-/// At 560 wide the Tests lane's long item (a 120-character test name) wraps, its mark and Dismiss on its first line, and the
-/// cost at its end stays in view
 #[test]
 fn a_long_item_wraps_and_its_cost_stays_in_view() {
     let mut h = drawn_from(Board::new(tests_costly()), 560.0);

@@ -1,6 +1,3 @@
-// The window: the egui_tiles tree that holds every pane, its look, and the saving of its layout. The top bar, the icon
-// bar and the status bar are outside the tree (bars.rs); the sidebar, list, detail and bottom tabs are inside it, so
-// each can be dragged, split, tabbed or closed.
 use crate::state::State;
 use crate::theme;
 use crate::{bottom, detail, list, sidebar};
@@ -9,7 +6,6 @@ use egui_tiles::{Container, SimplificationOptions, Tile, TileId, Tiles, Tree, Ui
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Every pane the window has
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Pane {
     Sidebar,
@@ -53,7 +49,6 @@ pub struct App {
 }
 
 impl App {
-    /// The window; its layout is read from `layout_file` when that holds one, else the default
     pub fn new(layout_file: Option<PathBuf>) -> Self {
         let saved = layout_file
             .as_ref()
@@ -72,7 +67,6 @@ impl App {
         self.tree = default_tree();
     }
 
-    /// Writes the layout as JSON; a failure is ignored, as the window has nothing to say about it
     pub fn save_layout(&self) {
         let Some(file) = &self.layout_file else {
             return;
@@ -85,7 +79,6 @@ impl App {
         }
     }
 
-    /// Brings a closed pane back, next to the others
     pub fn show_pane(&mut self, pane: Pane) {
         if self.tree.tiles.find_pane(&pane).is_some() {
             return;
@@ -100,7 +93,6 @@ impl App {
         }
     }
 
-    /// Makes a pane the shown tab of its tab group, and its group visible
     pub fn focus_pane(&mut self, pane: Pane) {
         self.show_pane(pane);
         self.tree
@@ -112,7 +104,6 @@ impl App {
         }
     }
 
-    /// Hides or shows the bottom tabs (the tab group that holds Recent)
     pub fn toggle_bottom(&mut self) {
         let group = self
             .tree
@@ -125,7 +116,6 @@ impl App {
         }
     }
 
-    /// The panes, drawn
     pub fn tiles_ui(&mut self, ui: &mut Ui) {
         let mut behavior = Look {
             state: &mut self.state,
@@ -134,7 +124,6 @@ impl App {
     }
 }
 
-/// The first layout: sidebar | (list | detail) over the bottom tabs
 pub fn default_tree() -> Tree<Pane> {
     let mut tiles = Tiles::default();
     let mut tabs = |panes: &[Pane]| {
@@ -162,7 +151,6 @@ fn share(tiles: &mut Tiles<Pane>, container: TileId, shares: &[(TileId, f32)]) {
     }
 }
 
-/// How the tiles look and what each pane draws
 struct Look<'a> {
     state: &'a mut State,
 }

@@ -1,8 +1,3 @@
-// The runners' session settings as the settings tool says them (src/session/settingsline.rs): the stage and the size pick the
-// line, "by size" from the Plan or Build row of the By size table, "default" said only to a caller that passes none, a job's
-// own line, a source only while its master switch is on (Antigravity's with no refusal wait ahead), the chain's first ready step for `--source`, a
-// lane from before the split and a file keyed by ids or old names. Made-up file contents only. Ported from
-// runner/ts/tests/settings.test.mjs and the state files' part of agy.test.mjs.
 mod common;
 
 use common::keychain;
@@ -37,7 +32,6 @@ fn source(lane: &str, json: &Value, masters: Masters) -> String {
     SettingsLine::line(&words(&[lane, "--source"]), Some(json), masters)
 }
 
-/// A tools folder of its own with an empty state/
 fn tools(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("settingsline-{name}-{}", std::process::id()));
@@ -50,7 +44,7 @@ fn tools(name: &str) -> PathBuf {
 #[test]
 fn no_file_gives_the_defaults() {
     let none = |args: &[&str]| SettingsLine::line(&words(args), None, OFF);
-    assert_eq!(none(&["", "--says-default"]), "sonnet medium off"); // nothing written: build, size unknown
+    assert_eq!(none(&["", "--says-default"]), "sonnet medium off");
     assert_eq!(none(&["", "--stage", "plan"]), "opus high off");
     assert_eq!(
         none(&["bugs", "--stage", "build", "--size", "S"]),
@@ -64,13 +58,12 @@ fn no_file_gives_the_defaults() {
         none(&["", "--stage", "build", "--size", "XL"]),
         "sonnet xhigh off"
     );
-    assert_eq!(none(&["--job", "doctor"]), "opus high off"); // a job with no key runs as before
+    assert_eq!(none(&["--job", "doctor"]), "opus high off");
     assert_eq!(none(&["--job", "docsweep"]), "sonnet medium off");
     assert_eq!(
         SettingsLine::line(&words(&["--job", "doctor", "--source"]), None, ON),
         "api"
     );
-    // the file is read in its tools folder: none there, or no JSON, is the defaults; the API credit only while its switch is on
     let t = tools("defaults");
     assert_eq!(
         SettingsLine::at(&t, &words(&["tools", "--stage", "plan"])),
@@ -87,7 +80,6 @@ fn no_file_gives_the_defaults() {
     );
     fs::write(t.join("state/api-key.on"), "x").unwrap();
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"])), "api");
-    // a value that cannot be read is its default
     let odd = json!({"tools": {"plan": {"model": "a b", "effort": 7}, "build": {"model": 3, "effort": "huge"}, "workflows": "yes", "source": "moon"}});
     assert_eq!(
         [
@@ -104,7 +96,6 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     let t = tools("lane-on-agy");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    // Build lands on Neon, Plan has none: the plan session runs on the subscription, so the gate stays
     assert_eq!(
         SettingsLine::at(&t, &words(&["tools", "--stage", "build", "--source"])),
         "antigravity"
@@ -264,12 +255,12 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
             &by(sizes),
         )
     };
-    assert_eq!(line_of("plan", "XL", Value::Null), "fable high off"); // no bySize: the defaults
+    assert_eq!(line_of("plan", "XL", Value::Null), "fable high off");
     assert_eq!(line_of("build", "XL", Value::Null), "sonnet xhigh off");
     assert_eq!(
         line_of("plan", "XL", json!({"XL": "high"})),
         "fable high off"
-    ); // an old flat map: the Plan row
+    );
     assert_eq!(
         line_of("build", "XL", json!({"XL": "high"})),
         "sonnet xhigh off"
@@ -277,7 +268,7 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
     assert_eq!(
         line_of("build", "S", json!({"build": {"S": "x"}})),
         "sonnet medium off"
-    ); // a bad cell: its default
+    );
     assert_eq!(
         line_of("build", "L", json!({"build": {"L": "max"}})),
         "sonnet max off"
@@ -285,10 +276,9 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
     assert_eq!(
         line_of("plan", "L", json!({"build": {"L": "max"}})),
         "fable high off"
-    ); // the other row as it is
-    assert_eq!(line_of("plan", "", Value::Null), "opus high off"); // no size said: M's
+    );
+    assert_eq!(line_of("plan", "", Value::Null), "opus high off");
     assert_eq!(line_of("build", "", Value::Null), "sonnet medium off");
-    // a set effort stays; "default" is said only to a caller that passes none; another lane has its own
     let set = json!({"tools": {"plan": {"model": "opus", "effort": "xhigh"}, "build": {"model": "default", "effort": "by-size"}, "workflows": true}});
     assert_eq!(
         said(&["tools", "--stage", "plan", "--size", "S"], &set),
@@ -304,7 +294,7 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
     assert_eq!(said(&["", "--stage", "build"], &set), "sonnet medium off");
     let x = json!({"": {"build": {"model": "x", "effort": "default"}}});
     assert_eq!(said(&["", "--says-default"], &x), "x default off");
-    assert_eq!(said(&[""], &x), "x xhigh off"); // a loop from before: claude takes no --effort default
+    assert_eq!(said(&[""], &x), "x xhigh off");
 }
 
 #[test]
@@ -318,7 +308,7 @@ fn a_job_has_its_own_line() {
         job(&["--job", "groom", "--source"], &own, ON),
         "subscription"
     );
-    assert_eq!(job(&["--job", "docsweep"], &own, ON), "opus medium off"); // by-size is not a job effort: M's cell of Build
+    assert_eq!(job(&["--job", "docsweep"], &own, ON), "opus medium off");
     assert_eq!(
         job(&["--job", "docsweep", "--source"], &own, ON),
         "antigravity"
@@ -334,12 +324,11 @@ fn a_job_has_its_own_line() {
         ),
         "subscription"
     );
-    // a job with no key falls back to the feature runner's line for the stage it borrowed
     let app = json!({"": {"plan": {"model": "haiku", "effort": "by-size"}, "build": {"model": "opus", "effort": "low"}, "source": "antigravity"}, "bySize": {"plan": {"M": "max"}}});
     assert_eq!(job(&["--job", "doctor"], &app, ON), "haiku max off");
     assert_eq!(job(&["--job", "docsweep"], &app, ON), "opus low off");
-    assert_eq!(job(&["--job", "triage", "--source"], &app, ON), "api"); // a job with no key reads Order, not the lane's pick
-    assert_eq!(job(&["--job", "nobody"], &app, ON), "opus low off"); // no job of that name: the lane's build line
+    assert_eq!(job(&["--job", "triage", "--source"], &app, ON), "api");
+    assert_eq!(job(&["--job", "nobody"], &app, ON), "opus low off");
     let cloud = json!({"": {"source": "moon", "cloud": true}, "groom": {"source": "cloud"}});
     assert_eq!(
         [
@@ -347,7 +336,7 @@ fn a_job_has_its_own_line() {
             job(&["--job", "groom", "--source"], &cloud, ON)
         ],
         ["api", "subscription"]
-    ); // no key reads Order, not the lane's old cloud
+    );
 }
 
 #[test]
@@ -395,7 +384,6 @@ fn a_source_counts_only_while_its_switch_is_on() {
         ],
         ["api", "subscription"]
     );
-    // the cloud left the sources: a stored cloud, or the old cloud true, reads as the subscription
     let stored = json!({"tools": {"source": "cloud"}, "bugs": {"source": "api"}});
     assert_eq!(
         ["tools", "bugs"].map(|lane| source(lane, &stored, ON)),
@@ -447,7 +435,6 @@ fn a_source_counts_only_while_its_switch_is_on() {
 
 #[test]
 fn an_old_file_and_the_ids_read_the_same() {
-    // a lane from before the split: its model for the build, effort by size; "default" there is Sonnet
     let old = json!({"tools": {"model": "opus", "effort": "low", "workflows": true}, "bugs": {"model": "default", "effort": "max"}});
     assert_eq!(
         said(&["tools", "--stage", "build", "--size", "S"], &old),
@@ -458,7 +445,6 @@ fn an_old_file_and_the_ids_read_the_same() {
         said(&["bugs", "--stage", "build"], &old),
         "sonnet medium off"
     );
-    // sessions.json is read by the id or the old key
     let lane = json!({"build": {"model": "x", "effort": "low"}});
     assert_eq!(said(&["testfix"], &json!({"testfix": lane})), "x low off");
     assert_eq!(said(&["testfix"], &json!({"tests": lane})), "x low off");
@@ -489,12 +475,11 @@ fn the_review_row_gives_its_model_and_effort() {
         [review("M", &none), review("L", &none), review("XL", &none)],
         ["opus high off", "opus high off", "opus high off"]
     );
-    assert_eq!(review("S", &none), "opus high off"); // a size with no review: M's
+    assert_eq!(review("S", &none), "opus high off");
     assert_eq!(
         said(&["tools", "--stage", "review"], &none),
         "opus high off"
     );
-    // a saved cell wins, one cell at a time; another stage's row is as it was
     let saved = json!({"bySize": {"review": {"L": {"model": "opus", "effort": "xhigh"}, "XL": {"effort": "max"}}}});
     assert_eq!(
         [
@@ -508,7 +493,6 @@ fn the_review_row_gives_its_model_and_effort() {
         said(&["tools", "--stage", "build", "--size", "L"], &saved),
         "sonnet high off"
     );
-    // a saved Sonnet or Haiku is not a review model: the cell's default
     let cheap = json!({"bySize": {"review": {"M": {"model": "sonnet"}, "L": {"model": "haiku"}}}});
     assert_eq!(
         [review("M", &cheap), review("L", &cheap)],

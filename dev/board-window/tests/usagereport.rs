@@ -1,5 +1,3 @@
-// `prw-dev run usage` with no arguments (src/cmds/usage/report.rs and sessions.rs): the lines of the plain run. The second
-// line's words are unit-tested in src/cmds/usage/tests/figures.rs; here the whole run on made-up logs, readings and runner sessions.
 mod usagecase;
 
 use prw_dev::Error;
@@ -42,7 +40,7 @@ fn the_biggest_list_has_one_row_per_session() {
 #[test]
 fn the_last_line_says_the_builds_own_use() {
     let c = Case::new("report-builds");
-    week_with_builds(&c, now() + 7 * DAY / 2, 40.0); // the runners' sessions 40 % of the units, PR Watch's 20 %
+    week_with_builds(&c, now() + 7 * DAY / 2, 40.0);
     let lines = c.report(none);
     let last = lines.last().unwrap();
     assert!(
@@ -132,7 +130,7 @@ fn two_falls_add_up_in_the_calibration_and_the_calendar_stays() {
     assert_eq!(
         c.read("usage", "usage-calibration.json")["week_per_pct"].as_f64(),
         Some(2200.0)
-    ); // 110000 units over 10 % and the 40 given back
+    );
 }
 
 #[test]
@@ -156,7 +154,7 @@ fn an_old_form_refill_file_never_starts_the_week_again() {
     assert_eq!(
         c.read("usage", "usage-calibration.json")["week_per_pct"].as_f64(),
         Some(11000.0)
-    ); // the week's 110000 units over its 10 %
+    );
 }
 
 #[test]

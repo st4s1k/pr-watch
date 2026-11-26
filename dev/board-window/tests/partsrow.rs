@@ -1,6 +1,3 @@
-// The Tools In flight card of an item built in parts: its Parts row under Size, and under Build the build session's last
-// step, which counts the quiet once no step came for 5 minutes. An item with no parts has no row. A made-up item; the
-// pictures of both states go to BOARD_PICTURES.
 mod common;
 use common::*;
 
@@ -12,7 +9,6 @@ use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::Recorder;
 
-/// Part 4 of 8, 5 pushes today
 fn parts() -> PartsRow {
     PartsRow {
         part: 4,
@@ -23,7 +19,6 @@ fn parts() -> PartsRow {
     }
 }
 
-/// The board with the Tools lane open, building an item for 26 minutes, its session's last step `age` seconds old
 fn building(age: u64, parts: Option<PartsRow>) -> H {
     let mut r = saved();
     common::item(&mut r, "tools", |f| {
@@ -55,7 +50,7 @@ fn building(age: u64, parts: Option<PartsRow>) -> H {
         x.paused = None;
     });
     let mut h = running(r, &Recorder::new(), WIDE);
-    h.state_mut().web = "https://example.test/oak".into(); // the commit is a link only when the clone's address is known
+    h.state_mut().web = "https://example.test/oak".into();
     fold(&mut h, "Tools");
     h
 }

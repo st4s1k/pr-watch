@@ -1,4 +1,3 @@
-// The dev session's guard (src/guard.rs): per rule the past mistake is refused and a clean input is allowed.
 use prw_dev::guard::Guard;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -22,7 +21,6 @@ fn stash_pop_is_refused_and_a_named_push_or_list_is_allowed() {
 fn pkill_that_matches_itself_is_refused() {
     assert!(Guard::refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
     let home = std::env::var("HOME").unwrap();
-    // the old allowed line, `[b]oard-window/...`, names no absolute folder: pkill-wide refuses it now, on purpose
     assert!(Guard::refusal(&bash(&format!(
         "pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"
     )))
@@ -153,7 +151,6 @@ fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
     }
 }
 
-// 2026-11-09 18:06 and 2026-11-10 00:28: a stray `python3 -` waited on stdin and hung the whole shell line
 #[test]
 fn a_bare_stdin_script_is_refused_and_a_fed_one_allowed() {
     assert!(Guard::refusal(&bash("cd x; python3 - 2>/dev/null; cat > /tmp/a.md")).is_some());
@@ -174,7 +171,6 @@ fn an_rm_with_a_glob_needs_nullglob() {
     assert!(Guard::refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
 }
 
-// 2026-11-17: a check piped into tail gave tail's exit, so the append ran after a failed check; the gate's exit was read from tail
 #[test]
 fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     let past_and = "prw writing check /tmp/x.md 2>&1 | tail -3 && cat /tmp/x.md >> decisions/a.md";
@@ -192,8 +188,6 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     assert!(Guard::refusal(&bash("tail -5 file && echo ok")).is_none());
 }
 
-// 2026-11-17: both builds of the night removed their worktree with --force, because it held a build folder; a forced
-// removal can delete work nobody pushed
 #[test]
 fn a_forced_worktree_removal_is_refused_and_a_plain_one_allowed() {
     let past = "git worktree remove --force ../pr-watch-work.noindex/pipe-exit";

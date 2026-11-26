@@ -1,6 +1,3 @@
-// The Usage the window reads from real files in a temp tools folder (the read in Rust, part 12): the usage line slow.rs keeps,
-// gate.json, gate-held.json, the calibration, the learned work day, auto (daily)'s pieces and the week hour by
-// hour. What it cannot read is a reason in red and counted in the header, never 0.
 mod common;
 use common::{at, Tools};
 use jiff::tz::TimeZone;
@@ -12,12 +9,10 @@ use serde_json::{json, Value};
 
 const NOW: &str = "2026-10-29 05:58:44";
 
-/// The figures as `prw-dev run usage --figures` prints them
 fn figures(f: Figures) -> String {
     serde_json::to_string(&Ok::<Figures, String>(f)).unwrap()
 }
 
-/// The figures of a plan with a 5 h window, the week with its tenths and the gate's times
 fn line() -> String {
     figures(Figures {
         window: Some(40.0),
@@ -34,7 +29,6 @@ fn line() -> String {
     })
 }
 
-/// A day's line of auto (daily): the builds' use and the work day
 fn daily() -> String {
     figures(Figures {
         window: Some(40.0),
@@ -52,7 +46,6 @@ fn daily() -> String {
     })
 }
 
-/// The usage read at `now` (a stamp, this Mac's time)
 fn read_at(t: &Tools, now: &str) -> Usage {
     usage::read(
         &mut Kept::default(),
@@ -106,7 +99,6 @@ fn the_usage_figures_give_their_numbers() {
         ("Wed 10:30", "Tue 09:00", false, true)
     );
     assert_eq!(u.used(), Some(62.4), "the week with its tenths");
-    // the builds' own use: a day's line says it from the day's start on, and the day's words
     t.file("state/.progress-usage", &daily());
     gate(&t, r#"{"mode": "auto-daily"}"#);
     let u = read(&t);
@@ -134,7 +126,6 @@ fn the_usage_figures_give_their_numbers() {
         (Some(3.0), None, None),
         "only a day's line adds the day's start"
     );
-    // the last 12 h
     t.file(
         "state/.progress-usage",
         &figures(Figures {
@@ -189,7 +180,6 @@ fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
         "{:?}",
         u.unread()
     );
-    // the overlay counts it for the header
     let mut made = json!({});
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     assert!(
@@ -230,7 +220,6 @@ fn budget_mode_from_mode_and_from_an_old_budget_40() {
         ),
         (Mode::Budget, Some(40.0), 3.0, 2.0, false)
     );
-    // an older file with only "budget": 40 reads budget too; the other older words
     for (text, mode) in [
         (r#"{"budget": 40}"#, Mode::Budget),
         (r#"{"on": true}"#, Mode::Calendar),
@@ -245,7 +234,6 @@ fn budget_mode_from_mode_and_from_an_old_budget_40() {
         gate(&t, text);
         assert_eq!(read(&t).gate.mode, mode, "{text}");
     }
-    // no file: the defaults, and the calendar
     std::fs::remove_file(t.path().join("state/gate.json")).unwrap();
     let u = read(&t);
     assert_eq!(u.gate, prw_dev::reader::gaterule::Gate::default());
@@ -260,7 +248,6 @@ fn budget_mode_from_mode_and_from_an_old_budget_40() {
         ),
         (Mode::Calendar, 0.0, 5.0, 40.0, 8.0, 17.0)
     );
-    // numbers are kept in their range
     gate(
         &t,
         r#"{"mode": "auto", "corner": 4, "free_day": 9, "free_hour": 30, "start": 250}"#,
@@ -289,7 +276,6 @@ fn a_points_string_is_red() {
         "{:?}",
         u.unread()
     );
-    // a mode it does not know is said, and an older file's words decide
     gate(&t, r#"{"mode": "banana", "budget": 40}"#);
     let u = read(&t);
     assert_eq!(u.gate.mode, Mode::Budget);
@@ -298,7 +284,6 @@ fn a_points_string_is_red() {
         "{:?}",
         u.gate.bad
     );
-    // a file that is no JSON
     gate(&t, "{ not json");
     let u = read(&t);
     assert!(
@@ -327,12 +312,12 @@ fn a_gate_held_past_its_next_look_holds_nothing() {
             r#"{{"week_reset": "2026-11-02T07:00:00", "goes_on": "2026-10-29T17:30:00", "next_look": "{look}"}}"#
         )
     };
-    t.file("state/gate-held.json", &at("2026-10-29T05:55:00")); // three minutes ago
+    t.file("state/gate-held.json", &at("2026-10-29T05:55:00"));
     assert!(
         read(&t).held.is_none(),
         "nobody looked again: not known to hold"
     );
-    t.file("state/gate-held.json", &at("2026-10-29T05:57:30")); // a minute ago: within two minutes
+    t.file("state/gate-held.json", &at("2026-10-29T05:57:30"));
     let pause = read(&t).held.expect("still held");
     assert_eq!(pause.until, "17:30");
 }
@@ -360,7 +345,6 @@ fn the_calibration_gives_units_and_the_pace_line() {
     );
     assert_eq!(u.pace_line, Some(line.clone()));
     assert_eq!(u.week_from(), Some(at("2026-10-26 07:00").as_second()));
-    // a reset moved on in whole weeks is the same week
     for reset in ["2026-10-26T07:00:00", "2026-11-09T07:00:00"] {
         t.file(
             "usage/usage-calibration.json",
@@ -429,10 +413,8 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
     t.file("state/.progress-usage", &daily());
     gate(&t, r#"{"mode": "share", "keep": 12.5, "keep_day": 8}"#);
     assert_eq!(read(&t).keep, Some(12.5));
-    // Thu morning with a Monday reset: Thu and Fri are left, 8 % each
     gate(&t, r#"{"mode": "workdays", "keep_day": 8}"#);
     assert_eq!(read(&t).keep, Some(16.0));
-    // after the end of the day (18:00 until it is learned) only Fri is left
     assert_eq!(read_at(&t, "2026-10-29 18:30").keep, Some(8.0));
     t.file(
         "usage/usage-workday.json",
@@ -448,13 +430,10 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
         (Some(20.5), Some(13.2)),
         "the learned day, in any choice"
     );
-    // auto (daily): the day the line says, else the learned one, else 8
     gate(&t, r#"{"mode": "auto-daily"}"#);
-    // Thu and Fri 7.5 %, Sat and Sun 4 %
     assert_eq!((read(&t).auto_day, read(&t).keep), (Some(7.5), Some(23.0)));
     gate(&t, r#"{"mode": "whole"}"#);
     assert_eq!(read(&t).keep, None);
-    // with no calibration the work days left are not known: no share kept, not 0
     std::fs::remove_file(t.path().join("usage/usage-calibration.json")).unwrap();
     gate(&t, r#"{"mode": "workdays"}"#);
     assert_eq!(read(&t).keep, None);

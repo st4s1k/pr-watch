@@ -1,10 +1,7 @@
-// `prw-dev run git-hooks` (githooks::install): four links in state/git-hooks to the built dev-git-hook, and the clone's
-// core.hooksPath at that folder, an absolute path so every worktree runs the main clone's program.
 use prw_dev::githooks::GitHooks;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// A temp clone with a tools folder (dev/) and, when `built`, a fake program where cargo puts it
 fn clone(name: &str, built: bool) -> (PathBuf, PathBuf) {
     let repo = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("install-{name}-{}", std::process::id()));

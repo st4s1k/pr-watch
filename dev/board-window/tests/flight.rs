@@ -1,7 +1,3 @@
-// The In flight of the Features, Bugs, Tests and Refactor lanes, read by the window from made-up files: a queue.log, a ps sample,
-// the tmux panes given, real item, session and sleep-note files, and a temp git repo with commits and a tag. Four stages, each
-// waiting, running, done, failed or held; a stage that is stuck; the title of a part; what a build cost; the last release. No
-// tmux, no real state.
 mod common;
 use common::{at, commit_files, item_of, session, tag_head, Lanes, LOOPS};
 use prw_dev::reader::buildcosts::Built;
@@ -16,7 +12,6 @@ use serde_json::json;
 
 const CHANGELOG: &str = "# Changelog\n\n## Unreleased\n\n**Fixed** a thing.\n\n## v1.2.3\n";
 
-/// The world with the item's commit (tagged v1.2.3, with this CHANGELOG) and its file; the commit's hash
 fn the_item(w: &Lanes, changelog: &str) -> String {
     let sha = commit_files(
         &w.t,
@@ -87,7 +82,6 @@ fn an_item_handed_to_its_check_shows_its_four_stages_and_the_step_it_is_on() {
         (Waits, "–", "", "next patch, v1.2.4"),
         "the CHANGELOG's Unreleased has no Added"
     );
-    // the changed files' tests passed and no ship runs: the check is done, with the time of its parse line
     w.table = ps_lines(LOOPS);
     let passed = format!("10:29   {s7} passes its changed files' tests");
     let f = item_of(
@@ -137,7 +131,6 @@ fn a_check_that_fails_is_red_with_its_files_and_the_fix_session() {
         stage(&f, StageName::Check).detail,
         "does not parse: b.sh c.sh · a fix session works on it"
     );
-    // another lane's fix session is not this lane's
     w.sessions.runner = vec![session("bugs", "fix", "301", 5, "")];
     assert_eq!(
         stage(&item_of(&w.flights(&log), "queue"), StageName::Check).detail,
@@ -157,7 +150,6 @@ fn a_push_that_main_moved_under_is_red_and_a_release_being_cut_runs() {
     ];
     let push = stage(&item_of(&w.flights(&moved), "queue"), StageName::Push);
     assert_eq!(words(&push), (Failed, "–", "", "main moved: by hand"));
-    // pushed at 10:29 and bin/release.sh runs for 30 s under no other runner
     let pushed = format!("10:29   pushed {sha} to main");
     w.table = ps_lines(&format!(
         "{LOOPS}  220   200     0:30 bash bin/release.sh v1.2.4\n"
@@ -199,7 +191,6 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
         (Running, true, "stuck", "5 h 30 min")
     );
     assert_eq!(build.detail, "(usually 30 min) · the watchdog is on it");
-    // the watchdog gave up, then is not running
     let gave_up = [
         "05:00 start: The item.",
         "09:00 watchdog: the runner Build stuck 4 h, left for the maintainer",
@@ -214,7 +205,6 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
         "(usually 30 min) · the watchdog is not running"
     );
     w.watchdog = Ok(true);
-    // its session wrote a step 5 min ago: alive
     w.sessions.runner = vec![session("", "build", "201", 330, "10:25")];
     let build = stage(&item_of(&w.flights(&log), "queue"), StageName::Build);
     assert_eq!((build.state, build.stuck), (Running, false));
@@ -223,7 +213,6 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
         (Running, "330", "of ~30 min", "ready ~10:30"),
         "past its time and still building"
     );
-    // a pause is a wait on purpose
     w.sessions.runner = vec![session("", "build", "201", 330, "")];
     w.held.pause = Some(prw_dev::reader::holds::Pause {
         by: prw_dev::reader::holds::By::You,
@@ -284,7 +273,6 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
             .map(|p| (p.part, p.total, p.list.len())),
         Some((2, Some(5), 5))
     );
-    // the part built and handed to its check says its own words, from its commit
     let sha = commit_files(
         &w.t,
         "One look across the app, part 2: the main page's rows. More words",
@@ -303,7 +291,6 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
         item_of(&w.flights(&log), "queue").item,
         "One look across the app, part 2 of 5: the main page's rows"
     );
-    // a commit of another title keeps its own words and takes no total
     let other = commit_files(
         &w.t,
         "Something else, part 3: other rows. More",
@@ -317,7 +304,6 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
     );
 }
 
-/// The last part writes no new item text (the item moves to done/ as it is): once pushed, its line reads built
 #[test]
 fn the_last_part_pushed_reads_built_in_its_list() {
     let w = Lanes::new("last-part", LOOPS);
@@ -360,7 +346,6 @@ fn the_last_part_pushed_reads_built_in_its_list() {
     );
 }
 
-/// A VIP mark on the item in flight (found by its id, not its title) makes its flight VIP: under its part title, and for builder 2
 #[test]
 fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() {
     let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
@@ -411,7 +396,6 @@ fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() 
         second.vip,
         "builder 2's item is not in the Rust rows: its id says it is marked"
     );
-    // an item that a VIP needs is VIP too
     w.t.file("state/vip-queue.json", "[]");
     w.t.item(
         "refactor",
@@ -445,7 +429,6 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
         ready: said.into(),
         sid: format!("sid-{lane}-{units}"),
     };
-    // building: its session's cost so far; a build like it usually costs the middle of those that finished
     w.sessions.runner = vec![session("", "build", "201", 9, "")];
     w.built = vec![
         ready("runner", 3.0, "abc1234 Another"),
@@ -453,7 +436,6 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
     ];
     let f = item_of(&w.flights(&["10:20 start: The item."]), "queue");
     assert_eq!((f.units, f.usual), (Some(0.59), Some(6.0)));
-    // shipped: the build of its lane whose result starts with its commit
     w.table = ps_lines(LOOPS);
     w.sessions.runner = vec![];
     let log = [format!("10:11   {s7} parses")];
@@ -470,10 +452,8 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
         "sid-runner-7.5",
         "the Build stage names that build's session"
     );
-    // else the one that names its title
     w.built = vec![ready("runner", 2.5, "zzz9999 The item.")];
     assert_eq!(item_of(&w.flights(&log), "queue").units, Some(2.5));
-    // none found: not known, never 0
     w.built = vec![ready("runner", 2.5, "zzz9999 Another")];
     let f = item_of(&w.flights(&log), "queue");
     assert_eq!((f.units, f.usual), (None, Some(2.5)));
@@ -588,7 +568,6 @@ fn nothing_in_flight_is_the_last_release_or_nothing() {
             at: Some("10:20".into())
         })
     );
-    // the tag holds the commit but no line says when it was cut: no time, never a guess
     let flights = w.flights(&[shipped[0].as_str(), shipped[1].as_str()]);
     assert_eq!(
         of(&flights, "queue"),
@@ -663,7 +642,6 @@ fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_l
     );
 }
 
-/// The fold of three parts: its JSON names three part files, each with its "What you'll see:" line (part 2's names a test)
 fn the_fold(w: &Lanes) {
     let parts = ["items/fold-1.md", "items/fold-2.md", "items/fold-3.md"];
     w.t.item(
@@ -701,7 +679,6 @@ fn a_fold_in_flight_says_the_part_that_builds() {
         f.item,
         "The item, part 3 of 3: the third words, which go on and on and on past the sixty…"
     );
-    // no part line yet, or one of an older start: the fold's own title, as before
     assert_eq!(item_of(&w.flights(&log[..1]), "queue").item, "The item");
     let again = ["10:21   part 1 of 3 built: a", "10:30 start: The item."];
     assert_eq!(item_of(&w.flights(&again), "queue").item, "The item");
@@ -793,7 +770,6 @@ fn a_third_bugs_builder_has_its_own_flight() {
 fn a_build_since_is_when_its_part_started_not_when_its_session_did() {
     let mut w = Lanes::new("since", LOOPS);
     the_item(&w, CHANGELOG);
-    // the part started at 05:00; its session is 20 minutes old: a fall over to another source began a new one
     w.sessions.runner = vec![session("", "build", "201", 20, "")];
     let log = ["05:00 start: The item.", "10:08   build session: Antigravity stopped partway: it goes on at once as a Claude Code session"];
     assert_eq!(item_of(&w.flights(&log), "queue").since, "05:00");

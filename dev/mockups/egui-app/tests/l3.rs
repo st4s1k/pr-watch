@@ -1,4 +1,3 @@
-// The one test: draws the whole window at 1600 x 900 and writes pictures/l3.png.
 use egui_kittest::Harness;
 use prw_egui_mockup::app::App;
 

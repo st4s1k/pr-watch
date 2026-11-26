@@ -1,6 +1,3 @@
-// The Parts row of the Tools In flight card opens to the item's parts as the board's paged table of 8 rows: a mark and the
-// number, when, commit, the part's words. Folded at first. A made-up item; the pictures of the folded and the paged list go
-// to BOARD_PICTURES.
 mod common;
 use common::*;
 
@@ -22,7 +19,6 @@ fn line(n: u32, mark: PartMark, when: &str, commit: &str, words: &str) -> PartLi
     }
 }
 
-/// `total` parts of an oak table: all but the last two built, the one after them in hand since 14:26
 fn parts(total: u32) -> PartsRow {
     let hand = total - 1;
     let list = (1..=total)
@@ -158,7 +154,6 @@ fn an_item_with_no_parts_has_no_caret() {
     assert!(h.query_all_by_label_contains("fold Part").next().is_none());
 }
 
-/// The 20 parts with part `hand` in hand
 fn hand_at(hand: u32) -> PartsRow {
     let mut p = parts(20);
     p.part = hand;
@@ -186,7 +181,7 @@ fn the_page_follows_the_part_in_hand() {
 }
 
 fn app_building(parts: Option<PartsRow>) -> H {
-    let mut r = read_of(parts); // the Tools lane's item in flight, handed to the Features lane too
+    let mut r = read_of(parts);
     let flight = common::flight_of(&r, "tools").expect("a flight");
     common::flight(&mut r, "queue", |f| *f = flight);
     let mut h = running(r, &Recorder::new(), WIDE);
@@ -206,7 +201,6 @@ fn the_app_lane_card_shows_the_parts_row() {
     picture(&mut h, "parts-foldout-app", Some(frame));
 }
 
-/// A queued item of 6 parts, 2 built: its row's title, and the board with that row open or not
 fn queued_row(total: u32, built: u32) -> (String, PartsRow) {
     let list = (1..=total)
         .map(|n| match n {
@@ -317,7 +311,6 @@ fn a_part_row_in_a_queue_row_does_not_close_it() {
     let was = h.state().opened.clone();
     assert!(was.is_some());
     for _ in 0..2 {
-        // the first press selects the list, the second finds it armed: a press on its row opens or shuts that row
         h.query_all_by_label("the oak drawer")
             .next()
             .expect("a part row")
@@ -348,7 +341,7 @@ fn a_press_in_the_list_of_a_queue_row_selects_the_list() {
 
 #[test]
 fn an_item_in_flight_and_queued_folds_each_place_alone() {
-    let mut r = read_of(Some(parts(6))); // the oak-table item in flight on the Tools lane, handed to the Features lane too
+    let mut r = read_of(Some(parts(6)));
     let flight = common::flight_of(&r, "tools").expect("a flight");
     common::flight(&mut r, "queue", |f| *f = flight);
     let (title, mut queued) = queued_row(6, 2);
@@ -368,14 +361,13 @@ fn an_item_in_flight_and_queued_folds_each_place_alone() {
     let mut h = running(r, &Recorder::new(), WIDE);
     h.state_mut().opened = Some(("FEATURES QUEUE".into(), title));
     settle(&mut h);
-    let drawers = h.query_all_by_label("the oak drawer").count(); // the Queue row's parts 4 to 6; the card's list is closed
+    let drawers = h.query_all_by_label("the oak drawer").count();
     assert_eq!(
         drawers, 3,
         "the card is closed at first and the Queue row open: {drawers} parts show"
     );
 }
 
-/// How far "When" stands right of "#" in the lowest table head of `card`'s frame: the Parts list's, under the rows' own
 fn when_from_hash(h: &H, key: &str) -> f32 {
     let frame = card(h, key).frame;
     let hash = h

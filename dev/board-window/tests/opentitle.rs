@@ -1,6 +1,3 @@
-// An opened table row shows its title once, whole and wrapped in its own Title cell, and the Later table has no Kept because
-// column (the item devboard-queue-tables-three-changes; the maintainer, 2026-11-14 01:42: "Yes, one item"). With
-// BOARD_PICTURES=<folder> each test also saves its picture.
 mod common;
 use common::{picture, running, saved, settle, tall, WIDE};
 

@@ -1,7 +1,7 @@
 use super::Check;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
-use crate::ship::cargo::Cargo;
+use crate::ship::cargo::{Cargo, GUARD_TESTS};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -51,9 +51,7 @@ impl WindowTests {
 
     fn shape_changed(tools: &Path) -> bool {
         Check::changed(tools, |path| {
-            Cargo::is_devboard_source(path)
-                || path == "crates/prw/tests/testsuite/code_shape.json"
-                || path == "crates/prw/tests/testsuite/code_comments.json"
+            Cargo::is_devboard_source(path) || path == "crates/prw/tests/testsuite/code_shape.json"
         })
     }
 
@@ -105,14 +103,7 @@ impl WindowTests {
         shape
             .args(["nextest", "run", "--manifest-path"])
             .arg(tools.join("../Cargo.toml"));
-        shape.args([
-            "-p",
-            "prw",
-            "--test",
-            "testsuite",
-            "-E",
-            "test(each_crate_holds_its_baseline)",
-        ]);
+        shape.args(["-p", "prw", "--test", "testsuite", "-E", GUARD_TESTS]);
         let (passed, shaped) = Check::command(&mut shape, tmp);
         said += &shaped;
         if !passed {

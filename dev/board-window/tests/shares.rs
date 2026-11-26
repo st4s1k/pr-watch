@@ -1,6 +1,3 @@
-// Each runner's share of the week, read by the window from real files in a temp tools folder (the answer files of
-// sessions/ and their .sid and .how) and Claude's logs in a temp config folder (the read in Rust, part 12): the replies of the
-// runners' own sessions since the week's start, summed by runner and "others", in M units, each reply once.
 mod common;
 use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
 use jiff::tz::TimeZone;
@@ -12,12 +9,10 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 
-/// A reply of `model` that made `output` tokens at `time`, as Claude's log writes it (output weighs 5)
 fn reply(id: &str, time: &str, model: &str, output: u64) -> String {
     json!({"timestamp": time, "requestId": format!("req-{id}"), "message": {"id": id, "model": model, "usage": {"input_tokens": 0, "output_tokens": output}}}).to_string()
 }
 
-/// A Claude config folder, a runner's session in it with these log lines
 struct World {
     tools: Tools,
     claude: PathBuf,
@@ -28,11 +23,10 @@ impl World {
         let tools = Tools::new(name);
         let claude = tools.path().parent().unwrap().join("claude");
         fs::create_dir_all(claude.join("projects/-work-pr-watch")).unwrap();
-        tools.file("state/.keep", ""); // the folder the store is kept in
+        tools.file("state/.keep", "");
         World { tools, claude }
     }
 
-    /// The answer file `name` (sessions/<name>) of session `sid`, run by `runner` ("" for no record), saying `result`, with a log
     fn session(&self, name: &str, sid: &str, runner: &str, result: &str, log: &[String]) {
         let t = &self.tools;
         t.file(
@@ -87,7 +81,6 @@ fn running(pid: &str) -> Proc {
 fn one_runners_answer_files_and_a_claude_log_give_its_share() {
     let w = World::new("share");
     let (opus, week) = ("claude-opus-5-5", "2026-10-29T03:00:00.000Z");
-    // the tools runner's build: a reply written in two lines counts once; a reply before the week's start is not the week's
     w.session(
         "20261029-050000-build.txt",
         "sid-tools",
@@ -99,7 +92,6 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
             reply("m0", "2026-10-25T00:00:00.000Z", opus, 500_000),
         ],
     );
-    // the bug runner's fix, still running (its pid is alive); Sonnet weighs 0.6 of Opus
     w.session(
         "20261029-060000-fix.txt",
         "sid-bugs",
@@ -109,7 +101,6 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
     );
     w.tools
         .file("sessions/20261029-060000-fix.txt.pid", "4242\n");
-    // a doctor of the watchdog is its own job, whatever its record says
     w.session(
         "20261029-070000-doctor.txt",
         "sid-doctor",
@@ -144,7 +135,6 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
         got, want,
         "M units: 5 for 1 M output, 3 at 0.6, 1 for 0.2 M"
     );
-    // the ended sessions keep only their sums, the running one its places; a second read changes nothing
     let store = w.store();
     assert_eq!(store["sids"]["sid-tools"]["done"], true);
     assert_eq!(store["sids"]["sid-tools"]["places"], json!({}));
@@ -167,7 +157,6 @@ fn a_session_not_read_yet_says_reading() {
             &[reply(&format!("m{i}"), week, "claude-opus-5-5", 1_000_000)],
         );
     }
-    // six chunks a read for sessions not read yet: a transcript looked for and a log read take two, so three sessions a read
     assert_eq!(
         w.read(&[]),
         Ok(None),
@@ -208,7 +197,6 @@ fn no_calibration_is_no_week_and_a_week_that_moved_starts_the_file_again() {
     );
     assert!(w.read(&[]).is_ok());
     let start = w.store()["start"].as_i64().unwrap();
-    // the same week, its start moved by seconds: kept; a week later: a new file
     let moved = shares::read(
         &mut Kept::default(),
         w.tools.path(),
@@ -237,8 +225,6 @@ fn no_calibration_is_no_week_and_a_week_that_moved_starts_the_file_again() {
 
 #[test]
 fn the_files_the_reader_saves_are_its_own_and_wake_no_read() {
-    // every file the overlay writes in state/ is one the watcher skips: else each save brings another read, all day while a
-    // runner session builds (its log grows, the places are saved, the save wakes a read ...)
     let w = World::new("own");
     let t = &w.tools;
     commit_files(t, "First", &[("a.txt", "a")]);
@@ -322,7 +308,6 @@ fn a_running_session_reads_on_only_what_grew_and_one_that_goes_on_is_read_again(
             .map(|i| reply(&format!("m{i}"), week, opus, 1_000_000))
             .collect::<Vec<_>>()
     };
-    // a session that runs: its pid is alive, its log has one reply, then two more are written
     w.session("20261029-050000-build.txt", "sid-1", "tools", "", &log(1));
     w.tools
         .file("sessions/20261029-050000-build.txt.pid", "4242\n");
@@ -350,7 +335,6 @@ fn a_running_session_reads_on_only_what_grew_and_one_that_goes_on_is_read_again(
         "the first reply is not counted twice"
     );
     assert!(place(&w) > was, "it read on from where it stopped");
-    // it ends (a result line, no pid) and is done; a newer answer file names the same session: read again, from its start
     w.tools.file(
         "sessions/20261029-050000-build.txt",
         "work\nREADY abc1234 a title\n",

@@ -1,4 +1,3 @@
-// The detail pane: the picked PR's title and state, then its Stages, Findings, Checks and Events, each in a fold.
 use crate::data::{self, Check, Event, Pr, Stage};
 use crate::fonts;
 use crate::icons::Icon;

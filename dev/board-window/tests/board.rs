@@ -1,8 +1,3 @@
-// Draws the board from the saved read, as the window does: every card and button of the terminal board
-// (dev/specs/devboard.md) is there, in reading order, and no text runs past its box or widens the cards; the pointer
-// on a cut line or on a chart point shows it whole; a click folds a card and sorts a table; the hovered queue row shows
-// Park and VIP. Every control is egui's own, one look per kind: no text glyph stands in for one.
-// With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -21,9 +16,6 @@ use common::{next, saved};
 use prw_dev::Recorder;
 use std::time::Duration;
 
-/// The cards in reading order, with the first folds (Settings, Jobs settings, Notifications, Errors and Sessions folded to
-/// their header, the Tools lane too): Usage first, then Runners, Jobs, Notifications and Errors; a lane's
-/// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
 const CARDS: [&str; 38] = [
     "USAGE",
     "WEEK CHART",
@@ -65,7 +57,6 @@ const CARDS: [&str; 38] = [
     "REFACTOR LATER",
 ];
 
-/// The sections and the lanes: each a card as wide as the others
 const SECTIONS: [&str; 11] = [
     "RUNNERS",
     "NOTIFICATIONS",
@@ -80,9 +71,6 @@ const SECTIONS: [&str; 11] = [
     "REFACTOR",
 ];
 
-/// Each button's face and how many the board has at least: Pause all and Stop all on Runners, Pause on each runner's row (5), Pause runner on each open
-/// lane's In flight (4, Tools folded), Pause job on the Tests lane's Test runs part; a page's arrows under a
-/// long table
 const BUTTONS: [(&str, usize); 10] = [
     ("Pause", 5),
     ("Pause runner", 4),
@@ -96,12 +84,8 @@ const BUTTONS: [(&str, usize); 10] = [
     ("Next page", 1),
 ];
 
-/// Session can be pressed only where a session runs or a log can be read: the building Tools runner's row, and the Jobs
-/// table's tests row, whose Session opens the suite log; the Tests lane's In flight waits at Release, where no session runs
 const SESSIONS_RUNNING: usize = 2;
 
-/// The cards in reading order: the top's left column (Runners), then its right one (Usage, when the window is wide
-/// enough for two), then the cards under both (Notifications and the rest), each top to bottom
 fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
     let mut cards = drawn(&h.ctx);
     let (under, left) = (
@@ -121,7 +105,6 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
 
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
-/// The cards folded at first (board.rs's FOLDED), by their titles
 const FOLDED: [&str; 6] = [
     "Settings",
     "Jobs settings",
@@ -131,12 +114,10 @@ const FOLDED: [&str; 6] = [
     "Tools",
 ];
 
-/// The text marks the terminal board drew for its controls and rules; the window draws egui's own instead
 const GLYPHS: [&str; 19] = [
     "▾", "▸", "●", "○", "◐", "◌", "✓", "┃", "│", "─", "◆", "›", "→", "↗", "[", "]", "▲", "▼", "×",
 ];
 
-/// The gate's eight choices, each with its own boxes under "Builds may use"
 const MODES: [&str; 8] = [
     "auto",
     "auto-daily",
@@ -148,7 +129,6 @@ const MODES: [&str; 8] = [
     "rate",
 ];
 
-/// The board with every folded card open, the gate on `mode`
 fn all_open(mode: &str) -> Harness<'static, Board> {
     let mut read = saved();
     common::usage(&mut read, |u| {
@@ -162,7 +142,6 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
     h
 }
 
-/// The title of the other-sessions fold in the saved read
 fn away_title() -> String {
     let n = saved()["sessions"]["away"].as_array().unwrap().len();
     format!(
@@ -206,9 +185,6 @@ fn a_fold_of_only_folds_gets_half_a_column() {
     assert!((card(&h, "OTHER SESSIONS").content.min.x - (c.min.x + c.width() + 4.0)).abs() < 0.5);
 }
 
-/// No section line touches or crosses a tree's guide line (the maintainer, 2026-11-13: nested content, its lines
-/// included, stays in the content cell): at the Lanes level and at a lane's, each line inside starts right of the guide,
-/// and the line above a nested lane starts at the lane's chevron
 #[test]
 fn no_line_inside_a_tree_touches_its_guide_line() {
     let h = board(WIDE);
@@ -293,7 +269,6 @@ fn every_card_is_drawn_in_reading_order() {
         "no pause mark in a queue"
     );
     picture(&mut h, "board", None);
-    // a folded card shows none of its actions, open it does (each lane's Done has a Mark all seen of its own)
     for (title, label, folded) in [
         ("Settings", "workflows runner", 0),
         ("Notifications", "Mark all seen", 4),
@@ -317,7 +292,7 @@ fn every_card_is_drawn_in_reading_order() {
         "no triage line under an error"
     );
     for title in ["Runners", "Features", "Bugs", "Tests", "Tools"] {
-        fold(&mut h, title); // the rest folded: the picture stays in one texture
+        fold(&mut h, title);
     }
     tall(&mut h);
     assert!(
@@ -354,7 +329,6 @@ fn no_text_runs_past_its_box_or_widens_the_cards() {
                 "{width}: {} runs past the window",
                 d.key
             );
-            // a line that runs past its card widens every card under it (Usage's gate line did at 640)
             if SECTIONS.contains(&d.key.as_str()) {
                 let edge = if d.key == "RUNNERS" { left } else { full };
                 assert!(
@@ -397,7 +371,7 @@ fn a_chart_point_shows_its_values_on_hover() {
         h.query_all_by_label("PR Watch").count() > legend,
         "the point's tooltip lacks PR Watch's share"
     );
-    let tip = h.get_all_by_label("Week used").last().unwrap().rect(); // the legend's comes first
+    let tip = h.get_all_by_label("Week used").last().unwrap().rect();
     picture(&mut h, "hover-chart-point", Some(chart.union(tip)));
 }
 
@@ -439,16 +413,16 @@ fn a_queue_sorts_by_a_column() {
             .collect::<String>()
     };
     let mut by_size: Vec<&serde_json::Value> = rows.iter().collect();
-    by_size.sort_by(|a, b| b["size"].as_str().cmp(&a["size"].as_str())); // the second click: the other way
+    by_size.sort_by(|a, b| b["size"].as_str().cmp(&a["size"].as_str()));
     let comes_up = by_size[..4]
         .iter()
         .find(|x| !rows[..4].contains(x))
         .expect("a row the sort brings into view");
     let mut h = board(WIDE);
     assert!(h.query_by_label_contains(&start(comes_up)).is_none());
-    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
     for _ in 0..2 {
-        h.get_all_by_label("Size").nth(1).unwrap().click(); // the second table's: Features' queue (its Done sits above)
+        h.get_all_by_label("Size").nth(1).unwrap().click();
         settle(&mut h);
     }
     assert_eq!(
@@ -467,10 +441,9 @@ fn a_queue_sorts_by_a_column() {
 #[test]
 fn a_queue_goes_back_to_queue_order() {
     let mut h = board(WIDE);
-    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
     let click = |h: &mut _, label: &str| {
         let h: &mut egui_kittest::Harness<'_, Board> = h;
-        // Size is also Done's column, above the queue: the queue's is the second
         h.get_all_by_label(label)
             .nth(usize::from(label == "Size"))
             .unwrap()
@@ -479,7 +452,7 @@ fn a_queue_goes_back_to_queue_order() {
     };
     click(&mut h, "Size");
     assert!(h.state().sorts.contains_key("FEATURES QUEUE"));
-    click(&mut h, "#"); // the first table's: Features' queue
+    click(&mut h, "#");
     assert!(
         h.state().sorts.is_empty(),
         "a click on # does not give queue order"
@@ -495,10 +468,6 @@ fn a_queue_goes_back_to_queue_order() {
 
 #[test]
 fn the_pointer_on_a_row_s_words_lights_the_row() {
-    // the maintainer, 2026-10-29, on the first round-3 window: "when I hover on an item in the list, on text
-    // specifically, it shows the text selection cursor and doesn't trigger the hover highlight". A label that can be
-    // selected took the pointer from the row under it, and its clicks: no light, and the item did not open. The light
-    // itself follows the pointer anywhere on the row (tables.rs), as Park and VIP do
     let mut h = board(WIDE);
     let read = saved();
     let title: String = next(&read, "queue", 2)["title"]
@@ -515,7 +484,7 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
         egui::CursorIcon::Text,
         "the row's words take the pointer as text to select"
     );
-    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
     h.get_by_label_contains(&title).click();
     settle(&mut h);
     assert!(
@@ -529,8 +498,6 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
 
 #[test]
 fn the_strip_between_two_rows_lights_the_row_above_it() {
-    // the maintainer, 2026-10-30: "there's a space between queue lines ... that is not highlighting the row on mouse
-    // hover, even though it looks like there is no gap". The strip under a row (the item spacing) is part of the row
     let mut h = board(WIDE);
     let read = saved();
     let title: String = next(&read, "queue", 0)["title"]
@@ -540,7 +507,6 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
         .take(30)
         .collect();
     let row = h.get_by_label_contains(&title).rect();
-    // the row's bottom edge is half a control under its title's centre; the strip starts there
     let strip = egui::pos2(row.center().x, row.center().y + 11.0 + 1.5);
     h.hover_at(strip);
     settle(&mut h);
@@ -554,11 +520,8 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
 
 #[test]
 fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
-    // the maintainer, 2026-10-29, on round 3's live window, where a row opened a window over the rows around it: "why
-    // not expand the row on click?", then quiz "Expand in place": its whole text under its title, one row open at a
-    // time, no window
     let mut read = saved();
-    common::queue(&mut read, "queue", |q| q.rows[0].md.clear()); // the row with no text says where it is
+    common::queue(&mut read, "queue", |q| q.rows[0].md.clear());
     let next = read["queues"]["queue"]["rows"].as_array().unwrap();
     let start = |i: usize| -> String {
         next[i]["title"]
@@ -568,10 +531,9 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
             .take(30)
             .collect()
     };
-    let (long, below) = (start(0), start(1)); // the first page's longest title, cut on its row, and the row under it
+    let (long, below) = (start(0), start(1));
     let mut h = common::drawn_from(prw_dev::Board::new(read.clone()), WIDE);
     let windows = |h: &Harness<'static, Board>| h.query_all(By::new().role(Role::Window)).count();
-    // an open row's title shows twice, cut on its first line and whole under it: the lower one
     let at = |h: &Harness<'static, Board>, words: &str| {
         h.query_all_by_label_contains(words)
             .map(|n| n.rect())
@@ -585,7 +547,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     let (windows0, title0, below0) = (windows(&h), at(&h, &long), at(&h, &below));
     assert_eq!(shown(&h), 0, "a row shows its details before it opens");
 
-    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
     h.get_by_label_contains(&long).click();
     settle(&mut h);
     assert_eq!(windows(&h), windows0, "a window opened over the board");
@@ -606,7 +568,6 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     let queue = card(&h, "FEATURES QUEUE").frame;
     picture(&mut h, "row-open", Some(queue));
 
-    // another row opens: the first folds, one open at a time
     h.get_by_label_contains(&below).click();
     settle(&mut h);
     assert!(
@@ -615,7 +576,6 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     );
     assert_eq!(shown(&h), 1, "two rows are open");
 
-    // a second click folds it: on its first line, the upper of its two titles
     h.query_all_by_label_contains(&below)
         .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
         .expect("the open row's first line")
@@ -631,7 +591,6 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
 
 #[test]
 fn a_vip_row_offers_un_vip() {
-    // the maintainer, 2026-10-29: "VIP item has a VIP button?"; the terminal board's VIP row says un-VIP (2026-10-27)
     let read = saved();
     let queue = common::queue_of(&read, "tools");
     let vip = queue
@@ -657,7 +616,6 @@ fn a_vip_row_offers_un_vip() {
     assert_eq!(buttons(&h, "un-VIP"), 1, "a VIP row does not offer un-VIP");
 }
 
-/// Every words of the board: a label's value or a widget's name
 fn words(h: &Harness<'static, Board>) -> Vec<String> {
     h.query_all(By::new())
         .filter_map(|n| {
@@ -676,7 +634,6 @@ fn no_glyph_stands_in_for_a_control() {
             .into_iter()
             .filter(|w| !read.contains(w.trim_end_matches('…')))
         {
-            // the read's own words (an item's title) may hold any mark; the board's own words may not
             for g in GLYPHS {
                 assert!(
                     !w.contains(g),
@@ -696,7 +653,7 @@ fn one_look_per_kind() {
         for n in buttons {
             let r = n.rect();
             let name = n.accesskit_node().label().unwrap_or_default().to_string();
-            let inner_arrow = name.ends_with(" up") || name.ends_with(" down"); // a field's arrows are 11 tall by design
+            let inner_arrow = name.ends_with(" up") || name.ends_with(" down");
             assert!(
                 inner_arrow || (r.height() - 22.0).abs() <= 0.5,
                 "{name} is {} tall, not 22 ({mode})",
@@ -724,7 +681,6 @@ fn one_look_per_kind() {
 fn settings_show_the_read_s_source() {
     let mut h = board(WIDE);
     fold(&mut h, "Settings");
-    // each runner's Source dropdown, its value what its face shows
     let sources = |h: &Harness<'static, Board>| -> Vec<String> {
         h.query_all(By::new().label_contains("source ").role(Role::ComboBox))
             .map(|n| n.accesskit_node().value().unwrap_or_default().to_string())
@@ -732,7 +688,7 @@ fn settings_show_the_read_s_source() {
     };
     assert_eq!(
         sources(&h),
-        vec!["Order"; 5], // the five runners; the jobs have a Settings part of their own
+        vec!["Order"; 5],
         "Order is not each runner's source"
     );
     h.get_by_label("source tools").click();
@@ -756,7 +712,7 @@ fn settings_show_the_read_s_source() {
         "the tools runner's Source does not show Subscription"
     );
     let settings = card(&h, "SETTINGS").frame;
-    h.set_size(egui::vec2(WIDE, settings.max.y + 32.0)); // the whole board open is past what one texture holds
+    h.set_size(egui::vec2(WIDE, settings.max.y + 32.0));
     h.remove_cursor();
     settle(&mut h);
     picture(&mut h, "settings-open", Some(settings));
@@ -824,15 +780,13 @@ fn the_small_controls_keep_and_record() {
 
 #[test]
 fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
-    // the maintainer, 2026-10-29: "if we remove text from pause/session buttons, and move those buttons to the start
-    // of the row, with some disabled depending on the case"
     let mut h = board(WIDE);
     let runners = card(&h, "RUNNERS").frame;
     let name = h
         .query_all_by_label("Bugs")
         .map(|n| n.rect())
         .find(|r| runners.contains(r.center()))
-        .unwrap(); // the lane titles say Bugs too
+        .unwrap();
     let jobs_top = ["Groom", "Docs sweep", "Doctors", "Errors triage"]
         .iter()
         .flat_map(|n| {
@@ -840,7 +794,7 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
                 .map(|x| x.rect().center().y)
         })
         .fold(f32::MAX, f32::min)
-        - 11.0; // the Jobs table below has its own Session icons
+        - 11.0;
     let in_rows = |h: &Harness<'static, Board>, label: &str| -> Vec<(Rect, bool)> {
         h.query_all(By::new().label(label).role(Role::Button))
             .filter(|n| {
@@ -956,7 +910,6 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
 
 #[test]
 fn an_open_rows_markdown_draws_formatted() {
-    // the maintainer, 2026-10-29, "yes to all five and the split": an item's text shows as formatted Markdown
     let mut read = saved();
     common::queue(&mut read, "queue", |q| {
         q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into()
@@ -969,14 +922,14 @@ fn an_open_rows_markdown_draws_formatted() {
         .collect();
     let rec = prw_dev::Recorder::new();
     let mut h = common::drawn_with_boxes(Board::running(read, std::sync::Arc::new(rec)), WIDE);
-    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
     h.get_by_label_contains(&title).click();
     settle(&mut h);
     let heading = h.get_by_label("Heading").rect();
     let one = h.get_by_label("one").rect();
     let two = h.get_by_label("two").rect();
     assert!(
-        h.query_all_by_value("let code = 1;").count() > 0, // a code block is a read-only text box
+        h.query_all_by_value("let code = 1;").count() > 0,
         "the code block does not show"
     );
     for raw in ["## ", "- one", "```"] {
@@ -987,7 +940,7 @@ fn an_open_rows_markdown_draws_formatted() {
         );
     }
     assert!(
-        heading.width() / 7.0 > one.width() / 3.0, // a letter of the heading is wider than one of the list
+        heading.width() / 7.0 > one.width() / 3.0,
         "the heading is not bigger than a list line: {heading:?} {one:?}"
     );
     let (why, expected) = (
@@ -1009,7 +962,6 @@ fn an_open_rows_markdown_draws_formatted() {
     );
 }
 
-/// The width a text takes on one line, in the time column's font
 fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
     h.ctx.fonts_mut(|f| {
         f.layout_no_wrap(
@@ -1027,18 +979,18 @@ fn a_column_is_as_wide_as_its_widest_cell() {
     let mut read = saved();
     common::released(&mut read, |x| x.rows[0].when = "00:14".into());
     let mut h = common::running(read.clone(), &prw_dev::Recorder::new(), WIDE);
-    common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into()); // a later read, with a wider cell
+    common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into());
     h.state_mut().read = std::sync::Arc::new(read);
     settle(&mut h);
     let when = h.get_by_label("yesterday 23:52").rect().min.x;
     let row = h.get_by_label("yesterday 23:52").rect().center().y;
-    let what = h // the nearest words to its right on the same row: the title
+    let what = h
         .query_all(By::new().label_contains(""))
         .filter(|n| {
             egui_kittest::kittest::NodeT::accesskit_node(n)
                 .bounding_box()
                 .is_some()
-        }) // a node with no box (a hover-only cell) has no place
+        })
         .map(|n| n.rect())
         .filter(|r| (r.center().y - row).abs() < 4.0 && r.min.x > when + 5.0)
         .map(|r| r.min.x)
@@ -1052,7 +1004,6 @@ fn a_column_is_as_wide_as_its_widest_cell() {
 
 #[test]
 fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
-    // the maintainer, 2026-10-29, quiz "Done rows show their text"
     let mut read = saved();
     read["done"]["queue"] = serde_json::json!({"Ok": [
         {"day": "10-29 12:00", "title": "Bump the zip crate", "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
@@ -1060,7 +1011,7 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     ]});
     let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
     tall(&mut h);
-    h.state_mut().selected = Some("FEATURES DONE".into()); // a click in an unselected table only selects it
+    h.state_mut().selected = Some("FEATURES DONE".into());
     h.get_by_label_contains("Bump the zip crate").click();
     settle(&mut h);
     assert_eq!(

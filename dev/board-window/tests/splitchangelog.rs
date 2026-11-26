@@ -1,6 +1,3 @@
-// `prw-dev run split-changelog` (src/cmds/splitchangelog.rs): CHANGELOG.md split into changelog/<release>.md, and the index check
-// that every line of CHANGELOG.md has its file, every file its line, and a file's first heading is its line's. The check also runs
-// on the real repo.
 mod common;
 use common::Tools;
 use prw_dev::cmds::splitchangelog::Split;

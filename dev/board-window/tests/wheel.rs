@@ -1,7 +1,3 @@
-// Only a selected table takes the wheel (the maintainer, 2026-11-04: "scroll on tables should work only when the table is
-// selected, with a highlight of some sort"). The wheel over a table that shows part of its rows moves it a row at a time, as the old terminal board did; `<` and `>`
-// still move a whole window of rows, the footer follows, and at the first or last row the wheel stays in the table
-// (the maintainer, 2026-11-03: "whould be nice to scroll through tables when rows is not "all"").
 mod common;
 use common::saved;
 use common::{card, settle, texts_and_dots, H};
@@ -41,7 +37,6 @@ fn board(high: f32) -> H {
     h
 }
 
-/// The range the table's footer reads, "1–4 of 19"
 fn range(h: &H) -> String {
     let frame = card(h, KEY).frame;
     texts_and_dots(h)
@@ -81,11 +76,10 @@ fn wheel(h: &mut H, notches: f32) {
         source: egui::MouseWheelSource::Wheel,
     });
     for _ in 0..12 {
-        settle(h); // the wheel glides over a few frames
+        settle(h);
     }
 }
 
-/// A click on the table's range text: it selects the table and opens no row
 fn select(h: &mut H) {
     let frame = card(h, KEY).frame;
     let at = texts_and_dots(h)
@@ -111,7 +105,6 @@ fn select(h: &mut H) {
     settle(h);
 }
 
-/// The 1 pt accent borders the last frame painted
 fn borders(h: &H) -> usize {
     fn walk(s: &egui::Shape, n: &mut usize) {
         match s {
@@ -168,7 +161,6 @@ fn the_arrows_still_move_a_whole_window() {
 
 #[test]
 fn at_the_last_row_a_selected_table_keeps_the_wheel() {
-    // tall enough to show the whole table under Done, short enough that the board could scroll
     let mut h = board(960.0);
     let top = card(&h, KEY).frame.min.y;
     select(&mut h);
@@ -244,8 +236,6 @@ fn within(h: &H, key: &str) {
     }
 }
 
-/// A long title, a long kept-because with a line break and a long kind never widen a table past its card, and a reason
-/// stays on one line
 #[test]
 fn a_table_stays_inside_its_card() {
     use prw_dev::reader::items::Kind;
@@ -262,7 +252,7 @@ fn a_table_stays_inside_its_card() {
         .collect();
     common::queue(&mut r, "refactor", |q| {
         q.rows = rows;
-        q.rows[0].building = true; // its "Building" line is under In flight, with how long it has built
+        q.rows[0].building = true;
         q.rows[0].ran = Some(16);
     });
     common::flight(&mut r, "refactor", |f| {
@@ -316,7 +306,6 @@ fn a_table_stays_inside_its_card() {
     common::picture(&mut h, "table-in-card", Some(frame));
 }
 
-/// The board's scroll after a wheel over the first row on screen, with the table `rows` set to `size` rows a page
 fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
     let mut r = saved();
     let rows = (1..=count)
@@ -411,8 +400,6 @@ fn centre_of(h: &H, words: &str) -> egui::Pos2 {
         .center()
 }
 
-/// The first click anywhere in an unselected table (a row, a head, a page arrow) only selects it (the maintainer, 2026-11-04
-/// 02:07); the Rows menu works at once
 #[test]
 fn a_first_click_only_selects_the_table() {
     let mut h = board(940.0);

@@ -1,6 +1,3 @@
-//! The board's own Jira: REST over HTTPS (reqwest with rustls), with timeouts. The login is the plain file
-//! `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the config's
-//! `jira_site`. The board only reads: `get`, `text` and `search`. A fake Jira at an `http://` site stands in for tests.
 use std::fmt;
 use std::fs;
 use std::path::Path;
@@ -14,18 +11,15 @@ use crate::config::{home, Config};
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
 
-/// The line of a board with no Jira login.
 pub const NO_LOGIN: &str =
     "no Jira login: write JIRA_SITE, JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials";
 const LOGIN_HINT: &str = "check JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials";
 
-/// Your Jira email and API token.
 pub struct Login {
     pub email: String,
     pub token: String,
 }
 
-/// What the credentials file says: each part none while it is missing or empty.
 struct Credentials {
     site: Option<String>,
     email: Option<String>,
@@ -33,7 +27,6 @@ struct Credentials {
 }
 
 impl Credentials {
-    /// The file of the user in `home`; a missing file says nothing.
     fn read(home: &Path) -> Credentials {
         let text = fs::read_to_string(home.join(".config/jira/credentials")).unwrap_or_default();
         let value = |name: &str| {
@@ -52,14 +45,10 @@ impl Credentials {
     }
 }
 
-/// Why a Jira call did not give its answer.
 #[derive(Debug)]
 pub enum Fail {
-    /// No site or no login.
     NoLogin(String),
-    /// Jira refused the login (HTTP 401 or 403).
     Refused(String),
-    /// Any other answer, or none.
     Failed { status: Option<u16>, line: String },
 }
 
@@ -80,12 +69,10 @@ pub struct Jira {
 }
 
 impl Jira {
-    /// Jira for the credentials of `$HOME` and the config's site.
     pub fn open(config: &Config) -> Result<Jira, Fail> {
         Self::open_in(&home(), config)
     }
 
-    /// `open` for the user in `home`.
     pub fn open_in(home: &Path, config: &Config) -> Result<Jira, Fail> {
         let saved = Credentials::read(home);
         let site = saved.site.unwrap_or_else(|| config.jira_site.clone());
@@ -97,7 +84,6 @@ impl Jira {
         }
     }
 
-    /// Jira for `site` and a login.
     pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
         let site = site.trim().trim_end_matches('/').to_string();
         let http = Client::builder()
@@ -126,7 +112,6 @@ impl Jira {
             line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
         })?;
         let code = sent.status().as_u16();
-        // an answer cut off before its end is no answer: an empty body would read as "nothing found"
         let body = sent.bytes().map_err(|why| Fail::Failed {
             status: Some(code),
             line: format!(
@@ -164,7 +149,6 @@ impl Jira {
         })
     }
 
-    /// Jira's JSON answer to GET `path`.
     pub fn get(&self, path: &str) -> Result<Value, Fail> {
         let request = self.asking(
             self.http.get(format!("{}{path}", self.site)),
@@ -173,14 +157,12 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    /// The text of GET `path` (the XML export).
     pub fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
         let body = self.answer(request, LONG)?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    /// A search: JQL goes in a POST body, and it only reads.
     pub fn search(&self, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
@@ -197,7 +179,6 @@ fn short(text: &str) -> String {
     text.chars().take(120).collect()
 }
 
-/// What an error body says is wrong, as one line: Jira's `errorMessages`, then each field's error.
 fn detail_of(body: &[u8]) -> String {
     let Ok(said) = serde_json::from_slice::<Value>(body) else {
         return String::new();

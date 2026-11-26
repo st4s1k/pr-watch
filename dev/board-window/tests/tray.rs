@@ -1,4 +1,3 @@
-// The menu bar icon's words and presses (tray/menu.rs), from the saved read with the runners and holds set. No icon is made.
 mod common;
 use common::saved;
 use prw_dev::lanehead::LaneHead;
@@ -153,6 +152,6 @@ fn a_row_is_the_lane_heads_words() {
 
 #[test]
 fn runners_stopped_one_by_one_still_offer_stop_all() {
-    let s = Shown::of(&world(false)); // no Stop hold: the loops run, the card says Stop all
+    let s = Shown::of(&world(false));
     assert!(s.runs);
 }

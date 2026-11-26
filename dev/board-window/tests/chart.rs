@@ -1,7 +1,3 @@
-// The chart's numbers the window makes (src/chart.rs) agree with the terminal board's model (dayroom.ts, keepsteps.ts,
-// budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
-// terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
-// case is the typed usage of fixtures/usage.json with the case's gate settings set.
 use jiff::tz::TimeZone;
 use prw_dev::chart::Chart;
 use prw_dev::reader::gateheld::GatePause;
@@ -9,7 +5,6 @@ use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::Usage;
 use serde_json::{json, Value};
 
-/// Where `got` and `want` differ, with the path to it; none when they agree
 fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
     match (got, want) {
         (Value::Number(a), Value::Number(b)) => {
@@ -62,13 +57,11 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         read["usage"] = json!(usage);
         Chart::fill_in(&mut read, &tz);
         let mut chart = read["usage"]["chart"].clone();
-        // Made after the terminal board's model, so not in its saved reads; tests/usagecalendar.rs and chartlimits.rs check them
         for day in chart["days"].as_array_mut().into_iter().flatten() {
             for key in ["calendar_up", "pause", "go_on", "floor", "extra"] {
                 day.as_object_mut().map(|d| d.remove(key));
             }
         }
-        // A day's use now counts its climbs, so "who" differs from the terminal board's saved reads; src/daywho.rs's own tests check it
         let mut want = case.clone();
         for day in chart["days"]
             .as_array_mut()

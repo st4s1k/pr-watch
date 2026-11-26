@@ -1,5 +1,3 @@
-// The Sessions card is one column (the maintainer, 2026-10-30, "One column"): Runners, your pr-watch sessions, then
-// the fold of the other Claude sessions, whose rows end from the right-click menu like every session row.
 mod common;
 use common::saved;
 use common::*;
@@ -13,7 +11,6 @@ fn read() -> Value {
     saved()
 }
 
-/// The saved read with `n` other Claude sessions
 fn with_away(n: usize) -> Value {
     let mut r = read();
     let one = r["sessions"]["away"][0].clone();
@@ -37,7 +34,6 @@ fn the_three_parts_stand_one_under_the_other() {
     tall(&mut h);
     let frame = card(&h, "SESSIONS").frame;
     let y = |words: &str| {
-        // the words, not the chevron's name ("fold <words>")
         let hits: Vec<_> = h
             .query_all_by_label_contains(words)
             .filter(|n| {
@@ -56,7 +52,6 @@ fn the_three_parts_stand_one_under_the_other() {
         runners.max.y <= yours.min.y && yours.max.y <= other.min.y,
         "{runners:?} {yours:?} {other:?}"
     );
-    // the fold's words follow its chevron's box (16 pt) and gap (4 pt)
     assert!((runners.min.x - yours.min.x).abs() < 1.0 && (yours.min.x - other.min.x).abs() < 21.0);
 }
 
@@ -94,8 +89,6 @@ fn the_fold_says_session_for_one_and_sessions_for_more() {
     }
 }
 
-/// The maintainer, 2026-10-31, "inconsistent spoiler, plz use a chevron and not white text": the fold has the card
-/// headers' chevron, its words are the subheadings' grey, closed and open
 #[test]
 fn the_fold_has_the_cards_chevron_and_the_subheadings_grey() {
     let rec = Recorder::new();
@@ -121,7 +114,6 @@ fn the_fold_has_the_cards_chevron_and_the_subheadings_grey() {
     );
 }
 
-/// The whole fold row opens and shuts it: its words as well as its chevron
 #[test]
 fn the_fold_opens_on_its_words_and_shuts_on_a_second_press() {
     let rec = Recorder::new();

@@ -1,5 +1,3 @@
-// When builds go on (the maintainer, 2026-10-30: "still unclear from devboard when builds resume"): a lane the usage
-// gate pauses says when in its pill, its next item and the Usage card.
 mod common;
 use common::saved;
 use common::*;
@@ -19,14 +17,12 @@ fn shows(h: &H, words: &str) -> bool {
     h.query_all_by_label_contains(words).count() > 0
 }
 
-/// Every runner free of the gate (one file holds them all now)
 fn free(r: &mut Value) {
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(r, lane, |x| (x.paused, x.state) = (None, State::Waiting));
     }
 }
 
-/// Free, and the file no longer says the gate holds
 fn unheld(r: &mut Value) {
     free(r);
     r["usage"]["held"] = Value::Null;
@@ -38,7 +34,6 @@ fn drawn(r: Value) -> H {
 
 #[test]
 fn the_lane_header_says_waits_for_room() {
-    // until
     let h = drawn(read());
     assert!(
         shows(&h, "Waits for room · 17:35"),
@@ -48,7 +43,6 @@ fn the_lane_header_says_waits_for_room() {
         !shows(&h, "Paused for usage"),
         "the old words are still drawn"
     );
-    // no until: the next look
     let mut r = read();
     runner(&mut r, "bugs", |x| {
         x.paused = Some(GatePause {
@@ -57,7 +51,6 @@ fn the_lane_header_says_waits_for_room() {
         })
     });
     assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
-    // not paused
     let mut r = read();
     unheld(&mut r);
     assert!(!shows(&drawn(r), "Waits for room"));
@@ -70,7 +63,6 @@ fn the_next_item_has_the_hover_and_no_pause_line_is_drawn() {
         h.query_all_by_label_contains("Builds pause here").count(),
         0
     );
-    // the mark's own words are the hover: the gate's words, on the Bugs lane's next item and the Features lane's
     assert!(
         shows(&h, "Waits for room · 17:35"),
         "no gate words on a next item"
@@ -103,7 +95,7 @@ fn a_runner_asleep_with_no_gate_file_shows_no_wait_on_the_lane_cards() {
     unheld(&mut r);
     runner(&mut r, "bugs", |x| {
         (x.paused, x.state) = (Some(GatePause::default()), State::Paused)
-    }); // asleep in the wait, the file gone
+    });
     let h = drawn(r);
     assert!(
         !shows(&h, "Waits for room · "),
@@ -157,7 +149,6 @@ fn the_held_row_says_why_in_grey_after_its_title() {
         bugs_first_row(&drawn(read())),
         "no gate note on the Bugs lane's first row"
     );
-    // no time: the gate's own words
     let mut r = read();
     runner(&mut r, "bugs", |x| {
         x.paused = Some(GatePause {
@@ -166,7 +157,6 @@ fn the_held_row_says_why_in_grey_after_its_title() {
         })
     });
     assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
-    // not held: no note
     let mut r = read();
     unheld(&mut r);
     assert!(!bugs_first_row(&drawn(r)));
@@ -196,7 +186,7 @@ fn a_held_row_with_an_after_note_shows_both_joined() {
     let mut r = read();
     queue(&mut r, "bugs", |q| {
         if let Some(first) = q.rows.iter_mut().find(|x| !x.building) {
-            first.after = vec!["other-lane-item".into()]; // a need in another lane: the row stays on top
+            first.after = vec!["other-lane-item".into()];
         }
     });
     assert!(shows(

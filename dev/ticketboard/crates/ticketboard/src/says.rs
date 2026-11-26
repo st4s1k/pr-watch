@@ -1,13 +1,7 @@
-//! The comments of someone else on a PR that wait for an answer, from GraphQL's pullRequest (ci.rs's `PR_QUERY`): a
-//! review thread, a conversation comment, a review that asks for changes or has text. Left out: the PR author's own, a
-//! bot's, a hidden one, a resolved thread, PR Watch's own posts, one the author answered, a review that is pending,
-//! dismissed or replaced by the same person's later one, and a review's text of a few words (the same limits as PR
-//! Watch's, in crates/features/pr/src/conversation.rs). Pure.
 use serde_json::Value;
 
 use crate::facts::{nodes, str_of, PrSay};
 
-/// The says of one pull request: the comments of others that wait for the author.
 pub struct Says<'a> {
     pull: &'a Value,
     me: &'a str,
@@ -21,7 +15,6 @@ impl<'a> Says<'a> {
         }
     }
 
-    /// A review's text this short or shorter is no say: a comment review 4 words, an approval 8.
     fn few(state: &str) -> Option<usize> {
         match state {
             "COMMENTED" => Some(4),
@@ -36,7 +29,6 @@ impl<'a> Says<'a> {
         str_of(&n["author"], "login")
     }
 
-    /// One line of at most `SHOWN` characters.
     fn squash(text: &str) -> String {
         text.split_whitespace()
             .collect::<Vec<_>>()
@@ -46,7 +38,6 @@ impl<'a> Says<'a> {
             .collect()
     }
 
-    /// Someone else's, and said by a person: not the PR author's, not a bot's, not hidden, not PR Watch's mark.
     fn person(&self, n: &Value) -> bool {
         !Self::login(n).is_empty()
             && Self::login(n) != self.me
@@ -63,14 +54,14 @@ impl<'a> Says<'a> {
             .filter(|c| Self::login(c) == me)
             .map(|c| str_of(c, "createdAt"))
             .collect();
-        let after = |at: &str| mine.iter().any(|m| *m > at); // the author wrote in the conversation since
+        let after = |at: &str| mine.iter().any(|m| *m > at);
         let mut out = Vec::new();
         for t in nodes(&pull["reviewThreads"]) {
             let Some(last) = nodes(&t["comments"]).last().copied() else {
                 continue;
             };
             if t["isResolved"].as_bool() == Some(true) || !self.person(last) {
-                continue; // the last word decides: a reply of the author's answers it
+                continue;
             }
             let path = str_of(t, "path");
             let line = t["line"]

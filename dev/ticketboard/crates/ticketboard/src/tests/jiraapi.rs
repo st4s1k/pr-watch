@@ -16,7 +16,7 @@ fn a_missing_credentials_file_is_no_login_in_one_line() {
             "no Jira login: write JIRA_SITE, JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials"
         );
     }
-    home.put(FILE, "JIRA_EMAIL=me@example.com\n"); // no token
+    home.put(FILE, "JIRA_EMAIL=me@example.com\n");
     assert!(matches!(
         Jira::open_in(&home.0, &config("https://jira.example")),
         Err(Fail::NoLogin(_))
@@ -31,12 +31,12 @@ fn the_site_is_the_credentials_one_else_the_configs() {
         "JIRA_SITE=\"https://one.example/\"\nJIRA_EMAIL = me@example.com\nexport JIRA_TOKEN='t'\n",
     );
     let jira = Jira::open_in(&home.0, &config("https://two.example")).expect("a login");
-    assert_eq!(jira.site(), "https://one.example"); // the credentials' site, no slash at the end
+    assert_eq!(jira.site(), "https://one.example");
     home.put(FILE, "JIRA_EMAIL=me@example.com\nJIRA_TOKEN=t\n");
     let jira = Jira::open_in(&home.0, &config("https://two.example/")).expect("a login");
-    assert_eq!(jira.site(), "https://two.example"); // else the config's
+    assert_eq!(jira.site(), "https://two.example");
     assert!(matches!(
         Jira::open_in(&home.0, &config("")),
-        Err(Fail::NoLogin(_)) // no site anywhere
+        Err(Fail::NoLogin(_))
     ));
 }

@@ -1,6 +1,3 @@
-// queue-add and unpark in Rust (src/cmds/queueadd.rs, unpark.rs; src/queue/mod.rs, checks.rs, scrub.rs):
-// made-up clones with a bare origin in temp folders, nothing of this Mac's read or written. They were runner/ts/tests/queueadd (but its three
-// fold-proposal tests) and unpark. Dropped with their node: the flaky park, the comfort check, the archive sort.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::queueadd;
@@ -14,7 +11,7 @@ use serde_json::json;
 use std::fs;
 use std::path::Path;
 
-const HOME: &str = "/Users/zorblax"; // a made-up user: any home path is scrubbed
+const HOME: &str = "/Users/zorblax";
 const WORDS: &str = "# made-up words\nquuxcorp\n(^|[^0-9])777([^0-9]|$)\n";
 const TESTS_ITEM: &str = "**tests.test_a.A.test_one fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
 const OTHER: &str = "**tests.test_b.B.test_two fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
@@ -23,7 +20,6 @@ fn item(title: &str, size: &str, kind: &str, extra: &str) -> String {
     format!("**{title}** *({size} · {kind})* Words of {title}.\n{extra}")
 }
 
-/// DECISIONS.md in the clone, one commit: its index line "Rule one"
 fn decided(w: &World) -> String {
     fs::write(
         w.clone.join("DECISIONS.md"),
@@ -39,7 +35,6 @@ fn bug(title: &str) -> String {
     item(title, "S", "bug", "")
 }
 
-/// queue-add on `w`'s queue with `text` written to a file: (exit code, stdout, stderr). No words file: nothing of this Mac is read
 fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, String) {
     add_words(
         w,
@@ -50,7 +45,6 @@ fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, Strin
     )
 }
 
-/// The same with the words of `strings` scrubbed out
 fn add_words(
     w: &World,
     name: &str,
@@ -148,7 +142,7 @@ fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
         .1
         .starts_with("tests place 2 of 2"));
     assert_eq!(files(&w.q, "tests"), ["bug-a.json", "bug-b.json"]);
-    let plain = add(&w, "bug-c", TESTS_ITEM, &[]); // with no lane: the bug runner's
+    let plain = add(&w, "bug-c", TESTS_ITEM, &[]);
     assert_eq!(plain.0, 0, "{}", plain.2);
     assert_eq!(files(&w.q, "bugs"), ["bug-c.json"]);
     let app = add(
@@ -175,7 +169,7 @@ fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
         "end",
         &item("Placed last.", "S", "bug", "Placed: last\n"),
         &[],
-    ); // Placed: last goes to later/, still said
+    );
     assert_eq!(last.0, 0, "{}", last.2);
     assert!(
         last.1.contains("wrote ~/.pr-watch-dev/queue/bugs/end.json"),
@@ -381,7 +375,7 @@ fn the_place_line_quotes_titles_as_pythons_repr() {
         Checks::place_line("", 1, &[]),
         "place 1 of 1: after '(top)', before '(end)'"
     );
-    let odd = ["a\\b\n".to_string(), "\u{e9}\u{7}".to_string()]; // a backslash and a line end are escaped, a bell is \x07, a letter stays
+    let odd = ["a\\b\n".to_string(), "\u{e9}\u{7}".to_string()];
     assert_eq!(
         Checks::place_line("", 3, &odd),
         "place 3 of 3: after 'é\\x07', before '(end)'"
@@ -394,7 +388,7 @@ fn the_place_line_quotes_titles_as_pythons_repr() {
 
 #[test]
 fn unpark_of_an_item_file_queues_it_in_its_lane() {
-    std::env::set_var("QUEUE_NO_FOLD", "1"); // no fold question: no session is asked
+    std::env::set_var("QUEUE_NO_FOLD", "1");
     let w = ready("unpark-file");
     let file = w.tmp.join("parked.item");
     let unpark = |lane: &str, title: &str, text: Option<&str>| {
@@ -471,16 +465,12 @@ fn a_parked_pair_goes_back_through_queuedir() {
     assert_eq!(last(&w), "unparked: Parked feature.");
 }
 
-// queue-add's fold question (src/cmds/queuepropose.rs) on a made-up world: after an add, one session asks whether the new item folds
-// with the items that share its files. They were runner/ts/tests/queueadd.test.mjs.
-
 const NEW: &str = "**New thing.** *(S · behaviour)* Words.";
 const SAME: [&str; 2] = [
     "tools/other (Other thing.): dev/README.md",
     "tools/mid (Middle thing.): dev/README.md",
 ];
 
-/// A made-up world of the fold question: the overlap's lines, the titles a lane builds, the session's answer; what was asked and printed
 #[derive(Default)]
 struct Asking {
     lines: Vec<String>,
@@ -672,7 +662,6 @@ fn a_confirmed_time_later_than_the_clock_is_refused() {
     assert!(err.contains("Confirmed says 2999-01-01 00:00"), "{err}");
 }
 
-/// A topic file in this world's tools folder
 fn topic(w: &World, dir: &str, name: &str, state: &str) {
     let folder = w.q.tools.join("topics").join(dir);
     fs::create_dir_all(&folder).unwrap();

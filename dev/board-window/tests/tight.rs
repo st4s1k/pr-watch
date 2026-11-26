@@ -1,12 +1,3 @@
-// The tight look (the maintainer, 2026-10-29 and 30, on the live window: "too much spacing in the runner", "a lot of
-// unnecessary spacing, I want compact content, but padding around and inside cards", "this devboard is not web UI ...
-// it is a technical instrument", "notifications should hide if empty", "share of the week could fill the empty
-// space", "for the settings, maybe adaptive?"): a table row and a control are 22 pt high, a figure is the body's size,
-// a pill is smaller than its row, Notifications is not drawn with nothing new, the runners' share bar fills its card,
-// and Settings is one row for each runner when its card is wide enough for that and two when it is not.
-// Then, on the first mock (the maintainer, 2026-10-30, quiz): no framed box inside a card's body, a 26 pt title row so
-// a 22 pt button has air above and below, and flat sections, not windows: the cards "look like windows inside some
-// environment", so the board is one surface, each card a title row and its body, a thin line between sections.
 mod common;
 use common::saved;
 use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
@@ -15,7 +6,6 @@ use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::Queryable;
 use prw_dev::{drawn, Board};
 
-/// A control and a table row, in points (theme.rs CONTROL_HIGH), and the gap a card's body keeps between its rows
 const ROW: f32 = 22.0;
 const GAP: f32 = 3.0;
 
@@ -27,15 +17,13 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
         "Notifications is drawn with nothing new"
     );
     assert!(h.query_by_label("fold Notifications").is_none());
-    let (sources, errors) = (card(&h, "SOURCES").frame, card(&h, "ERRORS").frame); // the top ends with the Sources card
+    let (sources, errors) = (card(&h, "SOURCES").frame, card(&h, "ERRORS").frame);
     let callout = common::band_rect(&h).max.y;
-    // the air over and under the line between them, 13 pt and a spacing: less than a card in between would take
     assert!(
         errors.min.y - sources.max.y.max(callout) < 20.0,
         "Errors is not right under the top: {} under Sources",
         errors.min.y - sources.max.y.max(callout)
     );
-    // with something new it is there, as wide as the cards under it
     let h = board(1400.0);
     let notes = card(&h, "NOTIFICATIONS").frame;
     assert!(
@@ -47,7 +35,7 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
 #[test]
 fn notifications_goes_when_all_are_seen() {
     let mut h = board(WIDE);
-    fold(&mut h, "Notifications"); // starts folded; its action shows open
+    fold(&mut h, "Notifications");
     click_in(&mut h, "NOTIFICATIONS", "Mark all seen");
     settle(&mut h);
     assert!(
@@ -59,21 +47,19 @@ fn notifications_goes_when_all_are_seen() {
 #[test]
 fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
     let h = board(WIDE);
-    // the runners' rows: the step from one name to the next is a row and the gap
     let runners = card(&h, "RUNNERS").frame;
     let named = |n: &str| {
         h.query_all_by_label(n)
             .map(|x| x.rect())
             .find(|r| runners.contains(r.center()))
             .unwrap()
-    }; // the lane titles say them too
+    };
     let (a, b) = (named("Bugs"), named("Tests"));
     assert!(
         (b.center().y - a.center().y - (ROW + GAP)).abs() <= 0.5,
         "a runner's row is not {ROW} high: {}",
         b.center().y - a.center().y - GAP
     );
-    // a queue's rows
     let read = saved();
     let next = read["queues"]["queue"]["rows"].as_array().unwrap();
     let (x, y) = (
@@ -85,7 +71,6 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
         "a queue row is not {ROW} high: {}",
         y.center().y - x.center().y - GAP
     );
-    // the size mark in a row
     let marks: Vec<_> = h.query_all_by_label("M").collect();
     assert!(!marks.is_empty(), "no size mark");
     for m in marks {
@@ -102,7 +87,6 @@ fn a_usage_figure_is_the_size_of_the_body() {
     let h = board(WIDE);
     let week = format!("{:.1} %", common::usage_of(&saved()).used().unwrap());
     let figure = h.get_by_label(&week).rect();
-    // a 24 pt figure was 29 pt high; the body's 13 pt is about 16
     assert!(
         figure.height() < 20.0,
         "a figure is {} high",
@@ -112,8 +96,6 @@ fn a_usage_figure_is_the_size_of_the_body() {
 
 #[test]
 fn the_share_of_the_week_fills_the_runners_card() {
-    // the maintainer, 2026-10-30, on a window about 860 pt wide: "a lot of unused space, share of the week could fill
-    // the empty space": the bar takes what the column leaves, the % at its right end
     let h = board(860.0);
     let card = card(&h, "RUNNERS").frame;
     let ends: Vec<f32> = h
@@ -130,11 +112,10 @@ fn the_share_of_the_week_fills_the_runners_card() {
     );
 }
 
-/// The y of two runners' plan-model dropdowns, and so how many rows a runner's settings take
 fn settings_step(width: f32) -> f32 {
     let mut h = drawn_from(Board::new(saved()), width);
-    fold(&mut h, "Settings"); // folded at first
-    settle(&mut h); // the dropdowns are drawn once, then the row's width is known
+    fold(&mut h, "Settings");
+    settle(&mut h);
     settle(&mut h);
     let (a, b) = (
         h.get_by_label("runner plan model").rect(),
@@ -145,8 +126,6 @@ fn settings_step(width: f32) -> f32 {
 
 #[test]
 fn settings_is_one_row_for_each_runner_when_it_fits_and_two_when_it_does_not() {
-    // the maintainer, 2026-10-30: "for the settings, maybe adaptive? one row if it fits, two rows if doesnt?" The width
-    // the row needs is measured from the dropdowns, not a fixed breakpoint
     let wide = settings_step(860.0);
     assert!(
         (wide - (ROW + GAP)).abs() <= 0.5,
@@ -159,12 +138,10 @@ fn settings_is_one_row_for_each_runner_when_it_fits_and_two_when_it_does_not() {
     );
 }
 
-/// A section's title row, in points (cards.rs TITLE_HIGH)
 const TITLE: f32 = 26.0;
 
 #[test]
 fn a_title_row_is_26_high_and_its_buttons_have_2_pt_of_air_above_and_below() {
-    // the maintainer, 2026-10-30: Pause and Stop sat against the edges of the title bar. They are 22 pt high, the row 26
     let h = board(1400.0);
     let runners = card(&h, "RUNNERS").frame;
     let row = Rect::from_min_size(runners.min, vec2(runners.width(), TITLE));
@@ -201,8 +178,6 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
         let f = card(&h, key).frame;
         let title = Rect::from_min_size(f.min, vec2(f.width(), TITLE));
         for &(r, filled, outline) in &rects {
-            // as wide as the section: its frame, a box round Usage's chart, a fill under its title. A button or a
-            // dropdown is narrower; the window's own fill is wider
             let wide = r.width() >= 0.8 * f.width() && r.width() <= f.width() + 4.0;
             assert!(
                 !(wide && outline > 0.0 && f.expand(2.0).contains_rect(r)),
@@ -243,11 +218,9 @@ fn a_line_separates_the_sections() {
 
 #[test]
 fn the_builds_callout_is_a_flat_line_with_no_box() {
-    // the maintainer, 2026-10-30, on the redrawn sheets: the callout is a line in its tone, not a boxed wash
     let h = board(1400.0);
     let t = common::band_rect(&h);
     let (rects, _) = painted(&h);
-    // a box round the line is a few points higher than it; the window's own surface is not it
     for &(r, filled, outline) in &rects {
         assert!(
             !((filled || outline > 0.0)
@@ -261,7 +234,6 @@ fn the_builds_callout_is_a_flat_line_with_no_box() {
 
 #[test]
 fn a_lane_s_in_flight_row_starts_a_little_below_its_title_row() {
-    // the maintainer, 2026-10-30: the gap between a lane's cards, not flush against the title row
     let h = board(1400.0);
     let lane = card(&h, "FEATURES").frame;
     let fl = card(&h, "FEATURES IN FLIGHT").frame;

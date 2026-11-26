@@ -39,8 +39,7 @@ fn the_folder_is_walked_top_down_and_a_story_folder_is_the_nearest_with_a_work_m
     let story = Path::new(TICKETS).join("acme-invoices/ABC-100");
     assert_eq!(tickets.story_folder("ABC-103"), Some(story.clone()));
     assert_eq!(tickets.story_folder("ABC-999"), None);
-    assert_eq!(tickets.story_index().get("ABC-102"), Some(&story)); // a subtask: its story's folder
-                                                                    // no WORK.md above it: the export's own folder
+    assert_eq!(tickets.story_index().get("ABC-102"), Some(&story));
     assert_eq!(
         tickets.story_folder("ABC-111"),
         Some(Path::new(TICKETS).join("acme-invoices/ABC-90/ABC-110"))

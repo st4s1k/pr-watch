@@ -40,20 +40,20 @@ fn files_leave_out_dot_folders_and_never_follow_a_link() {
         .map(|p| p.strip_prefix(&temp.0).expect("below").to_path_buf())
         .collect();
     assert_eq!(found, [PathBuf::from("a/b.xml"), PathBuf::from("a/c/d.md")]);
-    assert_eq!(real.siblings(&temp.0.join("a")).len(), 2); // a and .checkouts beside it
+    assert_eq!(real.siblings(&temp.0.join("a")).len(), 2);
 }
 
 #[test]
 fn a_cached_answer_is_read_when_young_asked_again_when_old_or_fresh_and_none_is_not_kept() {
     let temp = Temp::new();
     let ask = |n: i64| move || Some(json!(n));
-    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(1)), Some(json!(1))); // asked, then written
-    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(2)), Some(json!(1))); // young: read
-    assert_eq!(cached_in(&temp.0, false, "a", 0, ask(3)), Some(json!(3))); // older than 0 s: asked again
-    assert_eq!(cached_in(&temp.0, true, "a", 30, ask(4)), Some(json!(4))); // fresh: asked again
-    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(5)), Some(json!(4))); // and kept
+    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(1)), Some(json!(1)));
+    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(2)), Some(json!(1)));
+    assert_eq!(cached_in(&temp.0, false, "a", 0, ask(3)), Some(json!(3)));
+    assert_eq!(cached_in(&temp.0, true, "a", 30, ask(4)), Some(json!(4)));
+    assert_eq!(cached_in(&temp.0, false, "a", 30, ask(5)), Some(json!(4)));
     assert_eq!(cached_in(&temp.0, false, "b", 30, || None), None);
-    assert_eq!(cached_in(&temp.0, false, "b", 30, ask(6)), Some(json!(6))); // none was not kept
+    assert_eq!(cached_in(&temp.0, false, "b", 30, ask(6)), Some(json!(6)));
 }
 
 #[test]
@@ -69,7 +69,6 @@ fn a_search_answer_gives_the_times() {
     );
 }
 
-/// A reader with `config` on a fake Jira, its login made by hand, its cache in `temp`.
 fn real_with(config: &Config, jira: &FakeJira, temp: &Temp) -> Real {
     let mut real = Real::open(config).expect("a reader");
     real.cache = temp.0.join("cache");
@@ -82,12 +81,10 @@ fn real_with(config: &Config, jira: &FakeJira, temp: &Temp) -> Real {
     real
 }
 
-/// A reader on a fake Jira, in the fixture's settings, its cache in `temp`.
 fn real_on(jira: &FakeJira, temp: &Temp) -> Real {
     real_with(&config(""), jira, temp)
 }
 
-/// Settings whose tickets folder is `tickets` below the temp folder.
 fn config_in(temp: &Temp) -> Config {
     Config {
         tickets_dir: temp.0.join("tickets"),
@@ -110,7 +107,7 @@ fn a_sync_saves_the_story_in_its_own_folder_below_the_tickets_dir() {
     assert_eq!(
         temp.text(&format!("{folder}/ABC-100.xml")).as_deref(),
         Some(STORY_XML)
-    ); // the old one is replaced
+    );
     assert_eq!(
         temp.text(&format!("{folder}/ABC-101.xml")).as_deref(),
         Some(SUB_XML)
@@ -142,7 +139,6 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
     let keys = vec!["PROBECACHE-1".to_string()];
     let body = json!({"jql": "key in (PROBECACHE-1) OR parent = PROBECACHE-0", "fields": ["updated"], "maxResults": 100});
     let name = json!(["jira", &body]).to_string();
-    // an old answer kept under the name the cache would use
     let stale = json!({"issues": [{"key": "PROBECACHE-1", "fields": {"updated": "old"}}]});
     real_on(&jira, &temp)
         .fresh()
@@ -152,13 +148,12 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
     for _ in 0..2 {
         let stamps = real.probe(&keys, "PROBECACHE-0").expect("stamps");
         assert_eq!(stamps.get("PROBECACHE-1").map(String::as_str), Some("new"));
-        // not the kept "old"
     }
-    assert_eq!(jira.seen().len(), 2); // Jira was asked both times
+    assert_eq!(jira.seen().len(), 2);
     let kept = real
         .cached(&name, 120, || None)
         .expect("the old one is still there");
-    assert_eq!(kept["issues"][0]["fields"]["updated"], "old"); // the probe wrote nothing
+    assert_eq!(kept["issues"][0]["fields"]["updated"], "old");
 }
 
 #[test]
@@ -215,7 +210,7 @@ fn ps_lines_give_the_start_and_state_of_each_process() {
 fn ps_knows_this_test_process_and_not_a_pid_nobody_has() {
     let own = i64::from(std::process::id());
     let found = ps_of(&[own, 99_998]);
-    assert!(found[&own].start.contains(char::is_numeric)); // a start ps wrote
+    assert!(found[&own].start.contains(char::is_numeric));
     assert!(!found.contains_key(&99_998));
 }
 
@@ -230,7 +225,7 @@ fn a_folder_in_git_names_its_repo_and_one_that_is_none_names_nothing() {
         .status();
     assert!(init.expect("git runs").success());
     let real = Real::open(&config("")).expect("git is installed");
-    assert_eq!(real.git_info(&repo).0, "acme-repo"); // no origin: its folder's name
+    assert_eq!(real.git_info(&repo).0, "acme-repo");
     assert_eq!(
         real.git_info(&temp.0.join("none")),
         (String::new(), String::new())

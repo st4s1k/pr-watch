@@ -1,6 +1,3 @@
-// The Linux test command (src/cmds/linuxtest.rs): a normal end, a failure and a timeout each leave no container, the
-// container is the one named prw-linux-test-<lane>, and the image is built only when missing. Then the real program with a
-// stand-in docker: green, fails, and a SIGTERM that removes the container and the cargo lock before it exits.
 use prw_dev::cmds::limited::Ended;
 use prw_dev::cmds::linuxtest::{container_name, linux_test, LinuxWorld};
 use std::collections::BTreeSet;
@@ -10,7 +7,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-/// Docker as made up: a run puts its container in `live`, a remove takes it out
 struct Made {
     status: i32,
     timed_out: bool,
@@ -68,7 +64,7 @@ impl LinuxWorld for Made {
 fn green_fails_and_timed_out_leave_no_container() {
     let mut w = made();
     assert_eq!(linux_test(&mut w, "refactor"), "Linux: green");
-    assert_eq!(w.lines, ["a", "b", "Linux: green"]); // the log's tail first
+    assert_eq!(w.lines, ["a", "b", "Linux: green"]);
     assert_eq!(w.name, "prw-linux-test-refactor");
     assert!(w.live.is_empty());
 
@@ -98,7 +94,7 @@ fn the_image_is_built_once_and_docker_down_skips() {
     assert_eq!(w.built, 1);
     let mut there = made();
     linux_test(&mut there, "refactor");
-    assert_eq!(there.built, 0); // only when missing
+    assert_eq!(there.built, 0);
     let mut down = Made {
         up: false,
         ..made()
@@ -107,7 +103,7 @@ fn the_image_is_built_once_and_docker_down_skips() {
         linux_test(&mut down, "refactor"),
         "Linux: skipped, Docker not running"
     );
-    assert_eq!(down.name, ""); // nothing ran
+    assert_eq!(down.name, "");
 }
 
 #[test]
@@ -116,9 +112,6 @@ fn container_name_of_a_lane() {
     assert_eq!(container_name(""), "prw-linux-test-dev");
 }
 
-/// A stand-in docker: it keeps each container as a file in live/ holding the pid of its `run`; `rm` ends that `run`, as
-/// docker rm -f ends the container and with it the docker run client. HOME is the test's own, so the command takes its own
-/// cargo lock (~/.cargo/prw-test.lock), never the one a runner's cargo test holds on this Mac
 struct StandIn {
     root: PathBuf,
 }
@@ -141,7 +134,6 @@ impl StandIn {
         StandIn { root }
     }
 
-    /// The real program's `run linux-test` on the stand-in's work folder
     fn start(&self) -> Child {
         Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["run", "linux-test"])
@@ -192,7 +184,6 @@ fn the_command_ends_green_or_fails_with_no_container_left() {
     assert!(fails.live().is_empty());
 }
 
-/// A child that is killed when the test leaves it running
 struct Kept(Child);
 
 impl Drop for Kept {
@@ -204,7 +195,7 @@ impl Drop for Kept {
 
 #[test]
 fn sigterm_removes_the_container_and_the_lock() {
-    let s = StandIn::new("stop", "exec sleep 30"); // exec: the recorded pid is the sleep itself
+    let s = StandIn::new("stop", "exec sleep 30");
     let mut child = Kept(s.start());
     let container = s.root.join("live/prw-linux-test-refactor");
     for _ in 0..200 {
@@ -218,7 +209,6 @@ fn sigterm_removes_the_container_and_the_lock() {
         s.root.join(".cargo/prw-test.lock").exists(),
         "the cargo lock is held while it runs"
     );
-    // SAFETY: SIGTERM to the child this test started and still holds
     unsafe { libc::kill(child.0.id() as i32, libc::SIGTERM) };
     let status = child.0.wait().unwrap();
     assert!(s.live().is_empty());

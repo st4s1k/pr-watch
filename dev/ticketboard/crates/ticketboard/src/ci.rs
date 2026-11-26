@@ -1,11 +1,9 @@
-//! A PR's CI and reviews: the CI line (`Review::of`, GitHub's answer as plain facts, is in facts.rs). Pure.
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
 use crate::facts::{text, Check, GhPr, Run};
 
-/// The GraphQL query the facts ask for one PR.
 pub const PR_QUERY: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
 pullRequest(number:$number){author{login} reviewDecision
 latestOpinionatedReviews(first:30){nodes{state author{login}}}
@@ -16,7 +14,6 @@ commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){nodes{__t
 ... on CheckRun{name status conclusion detailsUrl isRequired(pullRequestNumber:$number)}
 ... on StatusContext{context state description targetUrl isRequired(pullRequestNumber:$number)}}}}}}}}}}";
 
-/// One entry of GraphQL's check rollup as a check: the bucket as `gh pr checks` names it.
 pub(crate) fn check_of(c: &Value) -> Check {
     if c["__typename"] == "StatusContext" {
         let bucket = match c["state"].as_str() {
@@ -68,7 +65,6 @@ impl CiState {
     }
 }
 
-/// What each of gh's check buckets counts as.
 const BUCKET_STATES: [(&str, CiState); 4] = [
     ("pass", CiState::Passed),
     ("skipping", CiState::Passed),
@@ -76,7 +72,6 @@ const BUCKET_STATES: [(&str, CiState); 4] = [
     ("fail", CiState::Failed),
 ];
 
-/// The conclusions of a finished workflow run that count as passed.
 const PASSING_CONCLUSIONS: [&str; 3] = ["success", "skipped", "neutral"];
 
 fn bucket_state(bucket: &str) -> Option<CiState> {
@@ -95,8 +90,6 @@ pub struct Ci {
 }
 
 impl Ci {
-    /// The PR's required checks (every check when none is required) plus workflow runs started by hand on its head:
-    /// counts, the failed names, the run id. A check that is not required and failed is counted apart.
     pub fn summary(checks: &[Check], runs: &[Run], pr: Option<&GhPr>) -> Option<Ci> {
         let (mut passed, mut running, mut failed) = (0, 0, 0);
         let mut failed_names: Vec<String> = Vec::new();
@@ -111,7 +104,6 @@ impl Ci {
             required
         };
         for c in counted {
-            // 'cancel' is a check a newer push replaced, not a failure: it has no state
             match bucket_state(&c.bucket) {
                 Some(CiState::Passed) => passed += 1,
                 Some(CiState::Running) => running += 1,

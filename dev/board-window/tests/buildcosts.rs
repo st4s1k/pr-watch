@@ -1,6 +1,3 @@
-// The builds that finished, read by the window from made-up answer, session-id, .how and Claude log files: each build's
-// cost (its own session and its plan and failed sessions), size, kind and time, read once and kept, and a log not read
-// whole as no build to go by.
 mod common;
 use common::{at, built, Tools};
 use jiff::Timestamp;
@@ -14,14 +11,11 @@ fn now() -> Timestamp {
     at("2026-10-30 12:00")
 }
 
-/// A reply of the model with these tokens (as the transcripts have it)
 fn reply(id: &str, out: u64) -> Value {
     json!({"type": "assistant", "timestamp": "2026-10-30T10:10:00.000Z", "requestId": format!("req-{id}"),
         "message": {"id": id, "model": "claude-opus-5-5", "usage": {"input_tokens": 0, "output_tokens": out}}})
 }
 
-/// A build answer in sessions/ with its session id and the log of that session in Claude's folder; the answer's last
-/// write is `done`
 struct Answers<'a> {
     t: &'a Tools,
     claude: PathBuf,
@@ -62,7 +56,6 @@ fn a_finished_build_is_read_once_and_kept() {
     };
     fs::create_dir_all(t.path().join("state")).unwrap();
     t.item("done/bugs", "a", json!({"kind": "bug"}));
-    // 5.0 M units of its own session and 1.0 of the plan session its .how names on the 4th line
     w.log("sid-b", 1_000_000);
     w.log("sid-p", 200_000);
     t.file("sessions/20261030-095000-plan.txt.sid", "sid-p\n");
@@ -82,13 +75,11 @@ fn a_finished_build_is_read_once_and_kept() {
     assert_eq!(one, [ready(built(6.0, "S", "bug", Some(26.0)))], "own and plan sessions, the item's size and kind, the minutes to its READY, its lane and result");
     let kept = fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap();
     assert!(kept.contains("20261030-100000-build.txt"), "{kept}");
-    // the logs are gone: it was read once, and is kept
     fs::remove_dir_all(claude.join("projects")).unwrap();
     assert_eq!(
         buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now()),
         one
     );
-    // a few new ones a pass: three more builds, two are read at first
     for (i, name) in ["20261030-110000", "20261030-111000", "20261030-112000"]
         .iter()
         .enumerate()
@@ -111,7 +102,6 @@ fn a_finished_build_is_read_once_and_kept() {
         4,
         "the last one the next pass"
     );
-    // a session that said FAILED has no build to go by; one still running is not read yet
     t.file("sessions/20261030-120000-build.txt", "FAILED nothing\n");
     t.file("sessions/20261030-120000-build.txt.sid", "sid-f\n");
     t.file("sessions/20261030-120100-build.txt", "working\n");
@@ -141,7 +131,7 @@ fn a_log_not_read_whole_is_no_build_to_go_by() {
         dir.join("sid-u.jsonl"),
         reply("sid-u", 1_000_000).to_string(),
     )
-    .unwrap(); // its last line never got its newline
+    .unwrap();
     w.build(
         "20261030-100000-build.txt",
         "sid-u",

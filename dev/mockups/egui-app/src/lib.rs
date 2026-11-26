@@ -1,5 +1,3 @@
-// A runnable mockup of PR Watch's future window in egui and egui_tiles. Fake data, no network, no real logic.
-// Run it: `cargo run --release` in this folder. Never shipped (topic dev/topics/ui-stack.md).
 pub mod app;
 pub mod bars;
 pub mod bottom;
@@ -15,7 +13,6 @@ pub mod widgets;
 
 use eframe::egui::{self, Frame, Ui};
 
-/// Sets the context up: the look and the SVG loader for the icons
 pub fn setup(ctx: &egui::Context) {
     theme::install(ctx);
     egui_extras::install_image_loaders(ctx);
@@ -32,7 +29,6 @@ impl eframe::App for app::App {
 }
 
 impl app::App {
-    /// The whole window: the three bars, then the tiles in what is left
     pub fn show(&mut self, ui: &mut Ui) {
         self.top_bar(ui);
         self.status_bar(ui);

@@ -1,5 +1,3 @@
-// The Sources table's file, state/sources.json (src/reader/sources.rs): today's orders when it is missing or bad, what is
-// written reads back, and the first start writes it and moves the old "antigravity" picks to Order.
 mod common;
 use common::Tools;
 use prw_dev::reader::sources::{first_start, EqualRow, EqualSide, Orders, Step};
@@ -136,7 +134,6 @@ fn written_orders_read_back() {
         })
     );
     assert_eq!(Orders::read(&state), (own, None));
-    // missing excluded and equal fields use the seeds; empty ones stay empty
     t.file(
         "state/sources.json",
         r#"{"plan":["api"],"build":["subscription"]}"#,
@@ -197,10 +194,9 @@ fn the_first_start_writes_the_defaults_and_moves_old_picks_to_order() {
         ),
         (&json!("api"), &json!("antigravity"), &json!("antigravity"))
     );
-    assert_eq!(all["tools"]["plan"]["model"], "opus"); // the rest of the row stays
+    assert_eq!(all["tools"]["plan"]["model"], "opus");
     assert_eq!(Orders::read(&state), (Orders::defaults(), None));
     assert!(state.join("sources.json").exists());
-    // once only: a later pick of Antigravity stays
     t.file(
         "state/sessions.json",
         &json!({"tools": {"source": "antigravity"}}).to_string(),
@@ -214,12 +210,12 @@ fn the_first_start_writes_the_defaults_and_moves_old_picks_to_order() {
 #[test]
 fn a_new_level_takes_a_pair_no_row_names() {
     let mut o = Orders::defaults();
-    assert_eq!(o.free_level(), EqualSide::new("opus", "low")); // sonnet's five are taken
+    assert_eq!(o.free_level(), EqualSide::new("opus", "low"));
     o.equal.push(EqualRow {
         from: EqualSide::new("claude-opus-5-5", "low"),
         to: EqualSide::new("gemini-4-neon", "low"),
     });
-    assert_eq!(o.free_level(), EqualSide::new("fable", "low")); // a full id names its family
+    assert_eq!(o.free_level(), EqualSide::new("fable", "low"));
     o.equal.clear();
     assert_eq!(o.free_level(), EqualSide::new("sonnet", "low"));
 }

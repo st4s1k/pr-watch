@@ -39,3 +39,8 @@ recap" and "you already know how to send commands and messages from the mod".
 Then (2026-11-22): the board's logic goes to its own binary in `dev/ticketboard/`, not to `prw`; its 2026-11-06 12:55 line
 above no longer holds. Only the pane and the hooks stay JavaScript, and they call that binary. Why: the maintainer,
 2026-11-22: "I want this to be a separate tool, isolated, independent".
+Then (2026-11-26, 08:26): the mode band sets the mode with `prw-dev run mode <mode>`, no longer `mode.sh set`. A stopped
+dev chat does not stop it, so the file is set at once. A refused "/mode normal" recap or Remote Control waits for the next
+input. It shows an error only if it is refused again. The mod commit is `56868cc` in `~/Workspace/mods/mode-indicator`.
+Why this change: on 2026-11-24 `/mode normal` was typed after the dev chat had stopped, and the mod refused it. The dev
+chat added this line.

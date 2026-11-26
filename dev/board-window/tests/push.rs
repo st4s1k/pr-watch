@@ -271,9 +271,16 @@ fn main_moved_with_rust_and_clippy_passes_pushed() {
 
 #[test]
 fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
-    let mut w = moved(&["docs/a.md", "dev/board-window/src/x.rs"]);
+    let mut w = moved(&["docs/a.md"]);
     assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn main_moved_with_devboard_rust_runs_its_free_steps() {
+    let mut w = moved(&["dev/board-window/src/x.rs"]);
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(w.steps_of("cargo"), ["cargo free dev/board-window item'"]);
 }
 
 #[test]

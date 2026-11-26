@@ -1,5 +1,6 @@
 {
   "activity": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -10,12 +11,14 @@
     "tuple_args": 0
   },
   "board-window": {
+    "allow_lines": 9,
     "fat_libs": 0,
     "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0
   },
   "cards": {
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 4,
     "fat_libs": 0,
@@ -26,6 +29,7 @@
     "tuple_args": 1
   },
   "chat": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -36,6 +40,7 @@
     "tuple_args": 0
   },
   "core": {
+    "allow_lines": 23,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -46,6 +51,7 @@
     "tuple_args": 0
   },
   "errors": {
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -56,6 +62,7 @@
     "tuple_args": 0
   },
   "firstrun": {
+    "allow_lines": 2,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -66,6 +73,7 @@
     "tuple_args": 0
   },
   "fix": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -76,6 +84,7 @@
     "tuple_args": 0
   },
   "guard": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -86,6 +95,7 @@
     "tuple_args": 0
   },
   "health": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -96,6 +106,7 @@
     "tuple_args": 0
   },
   "install": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -106,6 +117,7 @@
     "tuple_args": 0
   },
   "jira": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -116,6 +128,7 @@
     "tuple_args": 0
   },
   "libfile": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -126,6 +139,7 @@
     "tuple_args": 0
   },
   "loop": {
+    "allow_lines": 2,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -136,6 +150,7 @@
     "tuple_args": 0
   },
   "merge": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -146,6 +161,7 @@
     "tuple_args": 0
   },
   "newticket": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -156,6 +172,7 @@
     "tuple_args": 0
   },
   "pr": {
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 1,
     "fat_libs": 0,
@@ -166,6 +183,7 @@
     "tuple_args": 0
   },
   "prw": {
+    "allow_lines": 3,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -176,6 +194,7 @@
     "tuple_args": 0
   },
   "push": {
+    "allow_lines": 0,
     "collection_aliases": 1,
     "context_first": 0,
     "fat_libs": 0,
@@ -186,6 +205,7 @@
     "tuple_args": 0
   },
   "reads": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -196,6 +216,7 @@
     "tuple_args": 0
   },
   "rebase": {
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -206,6 +227,7 @@
     "tuple_args": 0
   },
   "reviews": {
+    "allow_lines": 2,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -216,6 +238,7 @@
     "tuple_args": 0
   },
   "serve": {
+    "allow_lines": 6,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -226,6 +249,7 @@
     "tuple_args": 0
   },
   "sessions": {
+    "allow_lines": 6,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -236,6 +260,7 @@
     "tuple_args": 0
   },
   "settings": {
+    "allow_lines": 0,
     "collection_aliases": 2,
     "context_first": 0,
     "fat_libs": 0,
@@ -246,6 +271,7 @@
     "tuple_args": 2
   },
   "switch": {
+    "allow_lines": 2,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -256,6 +282,7 @@
     "tuple_args": 0
   },
   "testkit": {
+    "allow_lines": 6,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -266,6 +293,7 @@
     "tuple_args": 0
   },
   "tickets": {
+    "allow_lines": 4,
     "collection_aliases": 0,
     "context_first": 1,
     "fat_libs": 0,
@@ -275,7 +303,19 @@
     "string_errors": 0,
     "tuple_args": 3
   },
+  "ui": {
+    "allow_lines": 1,
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 0,
+    "files_without_type": 0,
+    "impls_outside_type_file": 0,
+    "inline_tests": 0,
+    "string_errors": 0,
+    "tuple_args": 0
+  },
   "updates": {
+    "allow_lines": 5,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -286,6 +326,7 @@
     "tuple_args": 0
   },
   "usage": {
+    "allow_lines": 0,
     "collection_aliases": 1,
     "context_first": 0,
     "fat_libs": 0,
@@ -296,6 +337,7 @@
     "tuple_args": 1
   },
   "writing": {
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

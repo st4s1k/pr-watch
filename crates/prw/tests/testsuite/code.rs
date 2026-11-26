@@ -627,6 +627,7 @@ mod code_shape {
         pub impls_outside_type_file: Vec<String>,
         pub fat_libs: Vec<String>,
         pub inline_tests: Vec<String>,
+        pub allow_lines: Vec<String>,
     }
 
     fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
@@ -780,6 +781,14 @@ mod code_shape {
         Some((name, top_level_split(inner, b','), &code[after..ret_end]))
     }
 
+    fn allow_lines(file: &str, code: &str) -> Vec<String> {
+        code.lines()
+            .enumerate()
+            .filter(|(_, line)| line.contains("#[allow(") || line.contains("#![allow("))
+            .map(|(at, _)| format!("{file}:{} allow", at + 1))
+            .collect()
+    }
+
     /// The counts of one file's blanked code.
     pub(crate) fn shape(file: &str, code: &str) -> Counts {
         let b = code.as_bytes();
@@ -879,10 +888,22 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
     type Numbers = BTreeMap<String, BTreeMap<&'static str, usize>>;
 
     fn totals() -> (Numbers, BTreeMap<String, Counts>) {
+        count(sources().into_iter().chain(board_sources()))
+    }
+
+    fn count(
+        files: impl IntoIterator<Item = (String, String, String)>,
+    ) -> (Numbers, BTreeMap<String, Counts>) {
         let mut found: BTreeMap<String, Counts> = BTreeMap::new();
-        for (key, path, text) in sources() {
-            let one = shape(&path, &code(&text));
+        for (key, path, text) in files {
+            let blanked = code(&text);
+            let counted = key != "board-window";
             let all = found.entry(key).or_default();
+            all.allow_lines.extend(allow_lines(&path, &blanked));
+            if !counted {
+                continue;
+            }
+            let one = shape(&path, &blanked);
             all.context_first.extend(one.context_first);
             all.collection_aliases.extend(one.collection_aliases);
             all.tuple_args.extend(one.tuple_args);
@@ -907,6 +928,7 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
                     ("impls_outside_type_file", c.impls_outside_type_file.len()),
                     ("fat_libs", c.fat_libs.len()),
                     ("inline_tests", c.inline_tests.len()),
+                    ("allow_lines", c.allow_lines.len()),
                 ]);
                 (key.clone(), row)
             })
@@ -943,6 +965,30 @@ fn i(from: &mut (impl AsyncRead + Unpin)) {}
     }
 
     #[test]
+    fn a_planted_allow_is_counted() {
+        let text = r##"
+#[allow(dead_code)]
+#![allow(unused)]
+let s = "#[allow(x)]";
+// #[allow(x)]
+"##;
+        assert_eq!(
+            allow_lines("x.rs", &code(text)),
+            vec!["x.rs:2 allow", "x.rs:3 allow"]
+        );
+    }
+
+    #[test]
+    fn a_planted_devboard_file_has_its_allow_lines_counted() {
+        let planted = (
+            "board-window".to_string(),
+            "dev/board-window/src/x.rs".to_string(),
+            "#[allow(dead_code)]\nfn a() {}\n".to_string(),
+        );
+        assert_eq!(count([planted]).0["board-window"]["allow_lines"], 1);
+    }
+
+    #[test]
     fn each_crate_holds_its_baseline() {
         let (numbers, found) = totals();
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_shape.json");
@@ -961,6 +1007,7 @@ fn i(from: &mut (impl AsyncRead + Unpin)) {}
                     "fat_libs" => &found[key].fat_libs,
                     "inline_tests" => &found[key].inline_tests,
                     "string_errors" => &found[key].string_errors,
+                    "allow_lines" => &found[key].allow_lines,
                     _ => &found[key].tuple_args,
                 };
                 lines.extend(off_line(key, what, *now, was, places));

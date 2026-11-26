@@ -10,7 +10,7 @@
 // with) and the queue goes on. A fix session stopped by the account's usage limit is tried again once the limit resets, never
 // parked. A ticket session that waits for the Mac holds each check (macwait.rs). The docs check and the changed files' tests
 // are not ported: tests/run.sh left with the Python app, so both passed without running a test.
-use super::cargo::Cargo;
+use super::cargo::{Cargo, Checks};
 use super::checked::Checked;
 use super::covered::Covered;
 use super::each::Each;
@@ -94,7 +94,8 @@ impl Shipping {
         }
         let (bad, log) = Cargo::check(w, sha).ok_or(Shipped::Stopping)?;
         if !bad.is_empty() {
-            return Ok(Some(Wrong::cargo_failing(sha, &bad, &log)));
+            let checks = Checks::of(&w.changed(sha));
+            return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
         }
         let missing = Covered::check(w, &lane.env, sha);
         Ok(match missing.is_empty() {
@@ -151,7 +152,7 @@ impl Shipping {
                     Ok(how) => return how,
                     Err(broke) => {
                         sha = broke.sha; // main moved: the replayed commit fails cargo, a fix session on it, then the push again
-                        Wrong::cargo_failing(&sha, &broke.bad, &broke.log)
+                        Wrong::cargo_failing(&sha, &broke.bad, &broke.log, &broke.checks)
                     }
                 },
                 Err(stopped) => return stopped,

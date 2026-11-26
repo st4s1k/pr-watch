@@ -20,3 +20,7 @@ reads "kept the last read". The page grows about 12 KB (the component, its galle
 
 Why: the maintainer, 2026-10-20: "what does checking... do? is it possible to click it and see a popup of checks, to
 see how it progresses"; "lgtm" to the mockup `check-round`; and "ok" to dropping the fresh-or-reused rows.
+
+Then (2026-11-26): the check's steps collapse from four to three, Read GitHub, Act on each PR, Read Jira. The old "Write the cards" step (from the Python watcher's per-PR card files) goes away. PR state updates in SQLite happen inside Read GitHub. User-facing copy in the popup drops "cards" for PRs.
+
+Was: four steps (Read GitHub, Write the cards, Act on each PR, Read Jira). Why then, the maintainer, 2026-11-26, "why are we still calling them cards? also the step update cards in check status popup, that's a rudiment, needs rethinking", then "settle collapse steps (create an item)".

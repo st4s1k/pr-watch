@@ -553,3 +553,68 @@ fn a_move_into_conflicts_or_behind_needs_two_checks() {
         }
     }
 }
+
+#[test]
+fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
+    let approved_green = Picture {
+        approvals: 1,
+        checks: crate::picture::Checks {
+            passed: 2,
+            total: 2,
+            ..Default::default()
+        },
+        ..mine()
+    };
+    let behind = Picture {
+        behind_main: true,
+        ..approved_green.clone()
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &behind),
+        Some(Pr::WaitsForGitHub)
+    );
+    let carried = Picture {
+        staged_fixes: true,
+        private_head: "h".into(),
+        ..approved_green.clone()
+    };
+    assert_eq!(
+        Pr::Pushing.next(Outcome::Pushed, &carried),
+        Some(Pr::WaitsForGitHub)
+    );
+    let pushed = Picture {
+        staged_fixes: true,
+        private_head: String::new(),
+        ..approved_green.clone()
+    };
+    assert_eq!(
+        Pr::Pushing.next(Outcome::Pushed, &pushed),
+        Some(Pr::InReview)
+    );
+    let conflicting = Picture {
+        conflicts: true,
+        ..approved_green.clone()
+    };
+    assert_eq!(
+        Pr::ConflictsWithMain.next(Outcome::Solved, &conflicting),
+        Some(Pr::InReview)
+    );
+    let solved = conflicting.after(Outcome::Solved);
+    assert_eq!(solved.approvals, 0);
+    assert_eq!(solved.checks, crate::picture::Checks::default());
+    assert!(!solved.ready_to_merge());
+    let reread = Picture {
+        head: "new".into(),
+        reviews: vec![crate::picture::Review {
+            mine: true,
+            head: "new".into(),
+            ..Default::default()
+        }],
+        ..approved_green.clone()
+    };
+    assert_eq!(Pr::WaitsForGitHub.moved_by(&reread), Some(Pr::Merging));
+    assert_eq!(
+        Pr::InReview.next(Outcome::ReviewNothing, &approved_green),
+        Some(Pr::Merging)
+    );
+}

@@ -386,6 +386,7 @@ impl Picture {
             Replaced::of(key).keep(ctx, &picture.head)?;
         }
         picture.head = head.into();
+        picture.unread_head();
         if level {
             picture.behind_main = false;
             picture.conflicts = false;
@@ -539,8 +540,18 @@ impl Picture {
         Fact::known(self).state()
     }
 
+    fn unread_head(&mut self) {
+        self.checks = Checks::default();
+        self.approvals = 0;
+        self.stale_main = None;
+        self.missing_checks.clear();
+    }
+
     pub(crate) fn after(&self, done: Outcome) -> Picture {
         let mut p = self.clone();
+        if done.moves_head() {
+            p.unread_head();
+        }
         match done {
             Outcome::ReviewFindings => {
                 p.findings = p.findings.max(1);

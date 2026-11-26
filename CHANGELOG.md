@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new head waits for its own checks and approval
+
+- **Fixed** After PR Watch rebases, pushes, or solves a conflict, the card clears the old head's checks and approval. The app waits for GitHub to report the new head before it merges.
+
 ### The Review queue's presses show at once
 
 - **Fixed** Move up, Move down, Reset to automatic order and the workers' plus and minus show their

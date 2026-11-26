@@ -3,7 +3,7 @@
 // come from the newest session that ran on an alias, else Claude Code's own cache.
 mod common;
 use common::saved;
-use common::{drawn_from, fold, texts_and_dots, Tools, WIDE};
+use common::{drawn_from, fold, keychain, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
 use prw_dev::reader::settings::{self, Settings, Source};
 use prw_dev::reader::{Kept, Moment};
@@ -306,6 +306,16 @@ fn the_switches_until_and_used_up_read() {
     t.file("state/antigravity-until", "1793386606\n");
     assert_eq!(read_in(&t).antigravity_until, Ok(None));
     t.file("state/antigravity-key-until", "1793386606\n");
+    assert_eq!(read_in(&t).antigravity_why, "");
+    t.file("state/antigravity-key-why", "billing\n");
+    assert_eq!(read_in(&t).antigravity_why, "billing");
+    assert!(!read_in(&t).antigravity_no_key, "no list was read yet");
+    let no_key = json!({"at": 1, "err": prw_dev::reader::agy::NO_KEY, "models": []});
+    t.file("state/agy-models.json", &no_key.to_string());
+    assert!(read_in(&t).antigravity_no_key);
+    std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
+    assert!(!read_in(&t).antigravity_no_key, "the switch is off");
+    t.file("state/antigravity.on", "");
     t.file(
         "state/api-credit.json",
         r#"{"spent": 1, "used_up_at": "2026-10-25T09:23:28.286Z"}"#,
@@ -525,6 +535,7 @@ fn set_setting_order_removes_the_key() {
 fn settings_source_of_an_order_row_is_its_first_ready_step() {
     use prw_dev::session::settingsline::SettingsLine;
     let t = Tools::new("set-order-first");
+    keychain(t.path(), true);
     let asked = |lane: &str| vec![lane.to_string(), "--source".to_string()];
     let first = || SettingsLine::at(t.path(), &asked("tools"));
     assert_eq!(first(), "subscription"); // both switches off
@@ -547,6 +558,7 @@ fn settings_source_of_an_order_row_is_its_first_ready_step() {
 fn an_old_quota_read_holds_no_step_back() {
     use prw_dev::session::settingsline::SettingsLine;
     let t = Tools::new("set-order-low");
+    keychain(t.path(), true);
     t.file("state/antigravity.on", "x");
     let asked = ["tools", "--stage", "build", "--source"].map(String::from);
     let out = "Gemini Models\tWeekly Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";

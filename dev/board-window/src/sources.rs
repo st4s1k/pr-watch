@@ -29,9 +29,6 @@ impl Sources {
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
-    /// When Antigravity's refusal wait ends, if it is still ahead (the read's `antigravity_until`, seconds since 1970); worded for
-    /// the card ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
-    /// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
     pub fn back(s: &Settings, at: &str) -> Option<String> {
         When::back(
             s.antigravity_until.clone().ok()??,
@@ -39,6 +36,17 @@ impl Sources {
             &TimeZone::system(),
             at,
         )
+    }
+
+    pub fn key_note(s: &Settings) -> Option<String> {
+        if s.antigravity_no_key {
+            return Some("No key in the keychain".to_string());
+        }
+        let when = Self::back(s, "")?;
+        Some(match s.antigravity_why.as_str() {
+            "" => format!("Key refused, back {when}"),
+            why => format!("Key refused, {why}, back {when}"),
+        })
     }
 
     /// The model and effort a runner or job runs on for `stage` ("plan" or "build"); empty when unreadable
@@ -133,7 +141,7 @@ impl Sources {
             excluded: &s.orders.excluded,
             equal: &s.orders.equal,
             company: false,
-            keyed: true,
+            keyed: !s.antigravity_no_key,
         };
         let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
@@ -288,12 +296,13 @@ impl Sources {
             });
             ui.horizontal(|ui| {
                 fill(ui);
-                match (&s.antigravity_until, Self::back(s, "at ")) {
-                    (Err(why), _) => Self::red_note(ui, why),
-                    (Ok(_), Some(when)) => {
-                        ui.label(RichText::new(format!("Out of quota, back {when}")).color(TEXT3));
+                match &s.antigravity_until {
+                    Err(why) => Self::red_note(ui, why),
+                    Ok(_) => {
+                        if let Some(note) = Self::key_note(s) {
+                            ui.label(RichText::new(note).color(TEXT3));
+                        }
                     }
-                    (Ok(_), None) => {}
                 }
             });
             ui.end_row();

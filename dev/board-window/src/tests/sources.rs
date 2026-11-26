@@ -151,3 +151,42 @@ fn on_agy_respects_excluded_api_and_antigravity_models() {
         "Antigravity excludes Neon: both stages fall to the subscription"
     );
 }
+
+#[test]
+fn the_antigravity_row_says_why_the_key_does_not_run() {
+    let ahead = Timestamp::now().as_second() + 3600;
+    let mut s = read(true, ahead);
+    let when = Sources::back(&s, "").unwrap();
+    s.antigravity_why = "billing".into();
+    assert_eq!(
+        Sources::key_note(&s),
+        Some(format!("Key refused, billing, back {when}"))
+    );
+    s.antigravity_why = String::new();
+    assert_eq!(
+        Sources::key_note(&s),
+        Some(format!("Key refused, back {when}"))
+    );
+    s.antigravity_no_key = true;
+    assert_eq!(
+        Sources::key_note(&s).as_deref(),
+        Some("No key in the keychain")
+    );
+    assert_eq!(
+        Sources::key_note(&read(true, ahead - 7200)),
+        None,
+        "a time gone"
+    );
+}
+
+#[test]
+fn a_missing_key_puts_the_lane_on_the_subscription() {
+    let mut s = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    s.orders.plan = s.orders.build.clone();
+    assert!(Sources::off_subscription(&s, "bugs"));
+    s.antigravity_no_key = true;
+    assert!(!Sources::off_subscription(&s, "bugs"));
+}

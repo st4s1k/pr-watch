@@ -116,7 +116,7 @@ impl SettingsLine {
             excluded: &chains.orders.excluded,
             equal: &chains.orders.equal,
             company: false,
-            keyed: true,
+            keyed: chains.keyed,
         };
         let steps = Chain::of(&src, pick, chains.masters, row, label);
         match Chain::first_ready(&steps, chains.ready) {
@@ -173,6 +173,7 @@ impl SettingsLine {
                 orders: &Orders::defaults(),
                 ready: &ready,
                 cat: &AgyCatalog::fallback("no list was read"),
+                keyed: true,
             },
         )
     }
@@ -263,7 +264,10 @@ impl SettingsLine {
             .and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
-        let ready = |step: &Step| Chain::ready(step, &state, now); // the session's own rule
+        let ready = |step: &Step| {
+            Chain::ready(step, &state, now) // the session's own rule
+                && (!matches!(step, Step::Agy(_)) || agy::key().is_some())
+        };
         Self::line_in(
             args,
             json.as_ref(),
@@ -276,6 +280,7 @@ impl SettingsLine {
                         .ok()
                         .as_deref(),
                 ),
+                keyed: true,
             },
         )
     }
@@ -304,4 +309,5 @@ pub struct Chains<'a> {
     pub orders: &'a Orders,
     pub ready: &'a dyn Fn(&Step) -> bool,
     pub cat: &'a AgyCatalog,
+    pub keyed: bool,
 }

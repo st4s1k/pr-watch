@@ -3,7 +3,11 @@
 // own line, a source only while its master switch is on (Antigravity's with no refusal wait ahead), the chain's first ready step for `--source`, a
 // lane from before the split and a file keyed by ids or old names. Made-up file contents only. Ported from
 // runner/ts/tests/settings.test.mjs and the state files' part of agy.test.mjs.
+mod common;
+
+use common::keychain;
 use jiff::Timestamp;
+use prw_dev::reader::agy::NO_KEY;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::KeyRest;
 use prw_dev::session::settingsline::SettingsLine;
@@ -39,6 +43,7 @@ fn tools(name: &str) -> PathBuf {
         .join(format!("settingsline-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("state")).unwrap();
+    keychain(&dir, true);
     dir
 }
 
@@ -117,8 +122,34 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     .unwrap();
     assert!(SettingsLine::lane_off_subscription(&t, "tools"));
     let now = Timestamp::now();
-    KeyRest::rest(&state, now.as_second() + 3600, now);
+    KeyRest::rest(&state, now.as_second() + 3600, "", now);
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
+}
+
+#[test]
+fn with_no_key_a_lane_is_not_off_the_subscription() {
+    let t = tools("lane-no-key");
+    let state = t.join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    let order = ["antigravity gemini-4-neon", "subscription"];
+    fs::write(
+        state.join("sources.json"),
+        json!({"plan": order, "build": order, "excluded": {}}).to_string(),
+    )
+    .unwrap();
+    let asked = words(&["tools", "--stage", "build", "--source"]);
+    assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
+    keychain(&t, false);
+    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
+    assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
+    fs::write(
+        state.join("agy-models.json"),
+        json!({"at": 1, "err": NO_KEY, "models": []}).to_string(),
+    )
+    .unwrap();
+    keychain(&t, true);
+    assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
+    assert!(SettingsLine::lane_off_subscription(&t, "tools"));
 }
 
 #[test]
@@ -138,7 +169,7 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
     .unwrap();
     fs::write(state.join("antigravity.on"), "x").unwrap();
     let now = Timestamp::now();
-    KeyRest::rest(&state, now.as_second() + 3600, now);
+    KeyRest::rest(&state, now.as_second() + 3600, "", now);
     assert!(
         !SettingsLine::lane_off_subscription(&t, "tools"),
         "Argon rests with Neon: the key has one rest"
@@ -385,8 +416,22 @@ fn a_source_counts_only_while_its_switch_is_on() {
     fs::write(state.join("antigravity.on"), "x").unwrap();
     assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
     let now = Timestamp::now();
-    assert!(KeyRest::rest(&state, now.as_second() + 3600, now));
-    assert!(!KeyRest::rest(&state, now.as_second() + 60, now));
+    assert!(KeyRest::rest(
+        &state,
+        now.as_second() + 3600,
+        "billing",
+        now
+    ));
+    assert!(!KeyRest::rest(
+        &state,
+        now.as_second() + 60,
+        "rate limit",
+        now
+    ));
+    assert_eq!(
+        fs::read_to_string(state.join("antigravity-key-why")).unwrap(),
+        "billing\n"
+    );
     assert_eq!(
         fs::read_to_string(state.join("antigravity-key-until")).unwrap(),
         format!("{}\n", now.as_second() + 3600)
@@ -396,7 +441,7 @@ fn a_source_counts_only_while_its_switch_is_on() {
     assert_eq!([KeyRest::missed(&state), KeyRest::missed(&state)], [1, 2]);
     KeyRest::no_miss(&state);
     assert_eq!(KeyRest::missed(&state), 1);
-    KeyRest::rest(&state, now.as_second() + 60, now);
+    KeyRest::rest(&state, now.as_second() + 60, "", now);
     assert!(!state.join("antigravity-key-misses").exists());
 }
 

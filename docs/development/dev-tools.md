@@ -375,16 +375,31 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   (`Print mode: conversation=<id>`) and says `authMethod=consumer`. A log that only mentions the id does not count.
   When it finds one, the switch goes off and the key does not rest. queue.log and the dev chat get "Antigravity ran on the
   Google sign-in, so it is off now" with the log's name. The session goes on as after any stop partway.
-- A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
-  names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
+- A refusal is an `AGY_ERROR:` line in stderr, or a sign-in line. It rests the key for every runner until the time it
+  names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else an hour. queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
   ("A first session stopped partway: look at the folder's state, then go on."): no cut counted, no wait. A session that
   ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
   same way; two such ends in a row count as a refusal. Pause and a dropped network go on in the same conversation
   (`--conversation`).
+- A refusal gives one of two reasons. "billing" is an `error_code` of 402, `prepay` or `FAILED_PRECONDITION`. "rate
+  limit" is an `error_code` of 429 or `RESOURCE_EXHAUSTED`. Billing is asked first, since the billing refusal says
+  `RESOURCE_EXHAUSTED` too. The reason is kept in `state/antigravity-key-why`. The Antigravity row of the Sources card
+  says "Key refused, billing, back 22:45", or "Key refused, back 22:45" when no reason is known.
+- With the switch on and no key, that row says "No key in the keychain". The Source counts as off, for the board and for
+  the usage gate. The usage gate asks the keychain itself, since only an open devboard reads the model list. The board
+  knows it from `state/agy-models.json`. With no key the model list read fails with the `NO_KEY` error
+  (`reader/agy.rs`) and is tried again after 5 min. A session that finds no key marks the list old, so the
+  open devboard reads it again.
+- A saved order drops the Antigravity steps a key cannot run (Claude, GPT-OSS, Orchestrator) when it is read. A Build
+  order saved on 2026-11-25 held only such steps, so no step took a session.
+- A real refusal on the key (2026-11-26) is billing: "Error 402, Message: Your prepayment credits are depleted", saved
+  in board-window/fixtures/agy-refused-billing-stderr.txt. The rate limit's file, agy-refused-rate-stderr.txt, is a
+  guess from Google's documented shape, until a real 429 replaces it.
 - A real refusal (2026-10-30): "Individual quota reached. Please upgrade your subscription to increase your limits.
   Resets in 2h49m28s." (stderr: `error: ...` and `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429)...`; exit 3;
-  the stream's result has status ERROR and an empty response). Saved in board-window/fixtures/agy-refused*.
+  the stream's result has status ERROR and an empty response). It was on the Google plan. Saved in
+  board-window/fixtures/agy-refused-stderr.txt and agy-refused.jsonl.
 - No screen guard: the `--settings` agy gets holds the Gemini provider only (it has `hooks.json` for hooks), so the screen rule stays in the prompt only
   (runner/prompt-agy.md says it). A hook is a later item.
 - Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the
@@ -401,7 +416,6 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 - `agy -p "/config"` (2026-10-30): `useG1Credits` false, so a refusal stays a refusal and no Google credit is spent.
   `artifactReviewPolicy` is `asks-for-review`: no run has waited on it, but watch the first real build. Nothing in agy's
   settings was changed.
-- The devboard side (the Source list, the Sources card's switch and its note) is the item's second part.
 
 ## The feature runner waits for Bugs (2026-10-26)
 

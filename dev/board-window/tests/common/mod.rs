@@ -17,10 +17,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod keychain;
 mod lanes;
 mod progress;
 mod reads;
 mod repo;
+#[allow(unused_imports)]
+pub use keychain::*;
 #[allow(unused_imports)] // each test file uses some
 pub use lanes::*;
 #[allow(unused_imports)]

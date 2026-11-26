@@ -183,6 +183,10 @@ pub struct Settings {
     pub auto_update: bool,
     /// When Antigravity's refusal wait ends (seconds since 1970); None for none
     pub antigravity_until: Result<Option<i64>, String>,
+    #[serde(default)]
+    pub antigravity_why: String,
+    #[serde(default)]
+    pub antigravity_no_key: bool,
     /// When the API credit ran out (seconds since 1970); None for never
     pub used_up: Result<Option<i64>, String>,
     pub models: Vec<ModelRow>,
@@ -214,6 +218,8 @@ impl Default for Settings {
             antigravity_on: false,
             auto_update: true,
             antigravity_until: Ok(None),
+            antigravity_why: String::new(),
+            antigravity_no_key: false,
             used_up: Ok(None),
             models: vec![],
             agy: AgyCatalog::default(),
@@ -566,20 +572,26 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
     let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) =
         Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
+    let antigravity_on = kept.read(&state.join("antigravity.on")).is_some();
+    let models_read = kept.read(&state.join(agy::FILE));
     Settings {
         lanes,
         jobs,
         by_size,
         api_credit: kept.read(&state.join("api-key.on")).is_some(),
-        antigravity_on: kept.read(&state.join("antigravity.on")).is_some(),
+        antigravity_on,
         auto_update: kept
             .json(&state.join("sessions.json"))
             .and_then(|j| j.get("autoUpdate")?.as_bool())
             .unwrap_or(true),
         antigravity_until: until(kept, state).map_err(|why| why.to_string()),
+        antigravity_why: kept
+            .read(&state.join(KeyRest::WHY))
+            .map_or_else(String::new, |text| text.trim().to_string()),
+        antigravity_no_key: antigravity_on && agy::no_key(models_read.as_deref()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),
-        agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
+        agy: agy::cached(models_read.as_deref()),
         orders,
         orders_unread,
     }

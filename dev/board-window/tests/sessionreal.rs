@@ -55,6 +55,7 @@ echo "$model $last key=${GEMINI_API_KEY-none} api=${ANTHROPIC_API_KEY-none} sett
 printf '%s\n' "$@" >> "$OUT/agy-args"
 printf '%s\n' "$2" > "$OUT/agy-prompt"
 [ -n "$LEAK" ] && echo "agy: the key $GEMINI_API_KEY was refused" >&2
+[ -n "$REFUSAL" ] && { cat "$REFUSAL" >&2; exit 3; }
 echo 'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s."}' >&2
 exit 3
 "#;
@@ -477,9 +478,8 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
     assert_eq!(h.out("token"), "tok-refreshed\n");
 }
 
-#[test]
-fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
-    let h = home("agy");
+fn refused_on_antigravity(name: &str, more: &[(&str, &str)]) -> (Home, PathBuf, Output) {
+    let h = home(name);
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
         h.tools.join("state/sessions.json"),
@@ -490,6 +490,11 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
     fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap(); // room is open: no real repo scan in the test
+    let mut env = vec![
+        ("KEYCHAIN", "sk-made-up"),
+        ("GEMINI_KEYCHAIN", "gem-made-up"),
+    ];
+    env.extend_from_slice(more);
     let ran = h.run_with(
         &[
             "session",
@@ -498,10 +503,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
             &end.display().to_string(),
             "Do the task.",
         ],
-        &[
-            ("KEYCHAIN", "sk-made-up"),
-            ("GEMINI_KEYCHAIN", "gem-made-up"),
-        ],
+        &env,
     );
     assert!(
         ran.status.success(),
@@ -509,6 +511,52 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
+    (h, end, ran)
+}
+
+fn key_rests_for(h: &Home) -> i64 {
+    let until: i64 = text(
+        &h.tools
+            .join("state/antigravity-key-until")
+            .display()
+            .to_string(),
+    )
+    .trim()
+    .parse()
+    .unwrap();
+    until - jiff::Timestamp::now().as_second()
+}
+
+#[test]
+fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
+    for (name, fixture, why) in [
+        ("agy-billing", "agy-refused-billing-stderr.txt", "billing\n"),
+        ("agy-rate", "agy-refused-rate-stderr.txt", "rate limit\n"),
+    ] {
+        let fixture = format!("{}/fixtures/{fixture}", env!("CARGO_MANIFEST_DIR"));
+        let (h, ..) = refused_on_antigravity(name, &[("REFUSAL", &fixture)]);
+        assert!((key_rests_for(&h) - 3600).abs() < 120, "{name}");
+        assert_eq!(
+            text(
+                &h.tools
+                    .join("state/antigravity-key-why")
+                    .display()
+                    .to_string()
+            ),
+            why
+        );
+        assert!(
+            h.log()
+                .contains("it goes on at once as a Claude Code session"),
+            "{}",
+            h.log()
+        );
+    }
+}
+
+#[test]
+fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
+    let (h, end, ran) = refused_on_antigravity("agy", &[]);
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
@@ -523,16 +571,25 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
     assert_eq!(ended["result"], "READY - build");
-    let now = jiff::Timestamp::now().as_second();
-    let until: i64 = fs::read_to_string(h.tools.join("state/antigravity-key-until"))
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
-    assert!(
-        (until - now - (2 * 3600 + 49 * 60 + 28)).abs() < 120,
-        "{until}"
+    assert!((key_rests_for(&h) - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+    assert_eq!(
+        text(
+            &h.tools
+                .join("state/antigravity-key-why")
+                .display()
+                .to_string()
+        ),
+        "rate limit\n"
     );
+    let until: i64 = text(
+        &h.tools
+            .join("state/antigravity-key-until")
+            .display()
+            .to_string(),
+    )
+    .trim()
+    .parse()
+    .unwrap();
     for gone in [
         "antigravity-until",
         "antigravity-gemini-until",
@@ -889,8 +946,12 @@ fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
         format!("{}:/usr/bin:/bin", h.top.join("bin").display()),
     );
     std::env::set_var("OUT", &h.out);
+    let cache = h.tools.join("state/agy-models.json");
+    fs::write(&cache, r#"{"at":5,"err":"","models":[]}"#).unwrap();
     let mut world = SessionWorld::at(&h.tools, &h.repo, ErrorsWorld::flags());
     assert!(!world.agy_key(), "the first read gave none");
+    let marked: Value = serde_json::from_str(&text(&cache.display().to_string())).unwrap();
+    assert_eq!(marked["at"], 0, "the model list is read again");
     assert!(
         world.agy_key(),
         "the next look asks again, and the key is there"

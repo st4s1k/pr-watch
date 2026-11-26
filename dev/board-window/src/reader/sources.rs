@@ -318,13 +318,16 @@ impl Orders {
                 .get(key)
                 .and_then(Value::as_array)
                 .ok_or_else(|| Error::Unread(format!("{key} is not a list")))?;
-            list.iter()
+            let mut steps = list
+                .iter()
                 .map(|v| {
                     v.as_str()
                         .and_then(Step::parse)
                         .ok_or_else(|| Error::Unread(format!("{key} step {v} is not a step")))
                 })
-                .collect()
+                .collect::<Result<Vec<_>, _>>()?;
+            steps.retain(|step| !matches!(step, Step::Agy(model) if !Agy::offered(model)));
+            Ok(steps)
         };
         match (
             order("plan"),

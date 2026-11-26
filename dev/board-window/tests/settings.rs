@@ -304,6 +304,8 @@ fn the_switches_until_and_used_up_read() {
     t.file("state/antigravity.on", "");
     t.file("state/api-key.on", "");
     t.file("state/antigravity-until", "1793386606\n");
+    assert_eq!(read_in(&t).antigravity_until, Ok(None));
+    t.file("state/antigravity-key-until", "1793386606\n");
     t.file(
         "state/api-credit.json",
         r#"{"spent": 1, "used_up_at": "2026-10-25T09:23:28.286Z"}"#,
@@ -314,37 +316,13 @@ fn the_switches_until_and_used_up_read() {
         (true, true, Ok(Some(1793386606)))
     );
     assert_eq!(s.used_up, Ok(Some(1792920208)));
-    t.file("state/antigravity-until", "0\n");
+    t.file("state/antigravity-key-until", "0\n");
     assert_eq!(read_in(&t).antigravity_until, Ok(None));
-    t.file("state/antigravity-until", "x\n");
+    t.file("state/antigravity-key-until", "x\n");
     let s = read_in(&t);
     assert!(s.antigravity_until.unwrap_err().contains("\"x\""));
     t.file("state/api-credit.json", r#"{"used_up_at": "tuesday"}"#);
     assert!(read_in(&t).used_up.unwrap_err().contains("\"tuesday\""));
-}
-
-#[test]
-fn a_pool_is_open_by_the_sessions_own_rule() {
-    use prw_dev::session::pool::Pool;
-    let t = Tools::new("set-low");
-    let now = jiff::Timestamp::now().as_second();
-    assert_eq!(read_in(&t).pools_open, []);
-    t.file("state/antigravity.on", "x");
-    t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // a refusal rests the Claude pool, Neon's pool is not asked
-    assert_eq!(read_in(&t).pools_open, [Pool::Gemini, Pool::Argon]);
-}
-
-#[test]
-fn an_argon_wait_closes_argons_pool_alone() {
-    use prw_dev::session::pool::Pool;
-    let t = Tools::new("set-argon");
-    let now = jiff::Timestamp::now().as_second();
-    t.file("state/antigravity.on", "x");
-    t.file(
-        "state/antigravity-argon-until",
-        &format!("{}\n", now + 3600),
-    ); // an Argon refusal rests Argon alone
-    assert_eq!(read_in(&t).pools_open, [Pool::Claude, Pool::Gemini]);
 }
 
 /// A session's three files: its answer's .how (the stage first), and the .model the init event kept
@@ -577,29 +555,4 @@ fn an_old_quota_read_holds_no_step_back() {
         &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string(),
     );
     assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
-}
-
-#[test]
-fn a_loops_lane_is_on_antigravity_when_its_chain_starts_on_a_ready_pool() {
-    use prw_dev::session::settingsline::SettingsLine;
-    let t = Tools::new("set-lane-neon");
-    t.file("state/antigravity.on", "x");
-    let order = json!([
-        "antigravity gemini-4-argon",
-        "antigravity gemini-4-neon",
-        "subscription"
-    ]);
-    t.file(
-        "state/sources.json",
-        &json!({"plan": order, "build": order}).to_string(),
-    );
-    let now = jiff::Timestamp::now().as_second();
-    t.file(
-        "state/antigravity-argon-until",
-        &format!("{}\n", now + 3600),
-    );
-    assert!(
-        SettingsLine::lane_off_subscription(t.path(), "tools"),
-        "Neon's pool runs the lane: the gate does not hold it"
-    );
 }

@@ -716,21 +716,33 @@ fn an_excluded_claude_alias_also_drops_full_claude_model_ids() {
 }
 
 #[test]
-fn a_poolless_antigravity_step_is_ready_when_switch_is_on() {
+fn the_key_rests_by_its_own_file_and_an_old_pool_file_holds_no_step_back() {
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("chain-poolless-{}", std::process::id()));
+        .join(format!("chain-key-rest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let now = jiff::Timestamp::now();
-    {
-        let step = agy("gemini-pro-orchestrator-g1-pro");
-        assert!(!Chain::ready(&step, &dir, now), "switch off: {step:?}");
-    }
+    let step = agy(NEON);
+    let ready = || Chain::ready(&step, &dir, now);
+    let holds = |name: &str, until: i64| {
+        std::fs::write(dir.join(name), format!("{until}\n")).unwrap();
+    };
+    assert!(!ready(), "switch off");
     std::fs::write(dir.join("antigravity.on"), "x").unwrap();
-    {
-        let step = agy("gemini-pro-orchestrator-g1-pro");
-        assert!(Chain::ready(&step, &dir, now), "switch on: {step:?}");
+    assert!(ready(), "switch on");
+    for old in [
+        "antigravity-until",
+        "antigravity-gemini-until",
+        "antigravity-argon-until",
+        "antigravity-flash-until",
+    ] {
+        holds(old, now.as_second() + 3600);
+        assert!(ready(), "{old} holds no step back");
     }
+    holds("antigravity-key-until", now.as_second() + 3600);
+    assert!(!ready(), "the key rests");
+    holds("antigravity-key-until", now.as_second() - 60);
+    assert!(ready(), "the rest is over");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

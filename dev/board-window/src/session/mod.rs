@@ -51,7 +51,6 @@ use goeson::GoesOn;
 use jiff::Timestamp;
 use limitwait::LimitWait;
 use masters::Masters;
-use pool::Pool;
 use serde_json::Value;
 use sourcefile::SourceFile;
 use std::collections::BTreeMap;
@@ -132,7 +131,6 @@ pub trait World {
     fn pick(&mut self, stage: &str) -> Source;
     /// The master switches: the API credit (no used-up hour ahead) and Antigravity (no refusal wait ahead)
     fn masters(&mut self) -> Masters;
-    /// Whether a step can run now: the credit's hour, the pool's wait, its switch
     fn ready(&mut self, step: &Step) -> bool;
     /// The keychain holds the Gemini API key, read once for this session
     fn agy_key(&mut self) -> bool {
@@ -153,22 +151,19 @@ pub trait World {
     fn agy_catalog(&mut self) -> AgyCatalog {
         AgyCatalog::fallback("no list was read")
     }
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool);
-    /// When the pool's rest ends (seconds since 1970), none when it does not rest
-    fn agy_until(&mut self, pool: Pool) -> Option<i64>;
+    fn agy_refused(&mut self, words: &str, until: i64);
+    fn agy_until(&mut self) -> Option<i64>;
     /// The usage gate has no room in the Claude week now: the subscription is not taken while it is so (the same gate the runners ask)
     fn no_room(&mut self) -> bool;
     /// The Claude week is used up (100 %), as the usage line says
     fn week_full(&mut self) -> bool {
         false
     }
-    /// The session waits for room instead of taking the subscription; `back`: the earliest refill of its Antigravity pools (seconds
-    /// since 1970), none when no pool names one. Said once per wait
     fn waits_for_room(&mut self, back: Option<i64>);
     /// A session on it ended with no result and no refusal: how many in a row
-    fn agy_missed(&mut self, pool: Pool) -> u32;
+    fn agy_missed(&mut self) -> u32;
     /// A session on it answered
-    fn agy_ok(&mut self, pool: Pool);
+    fn agy_ok(&mut self);
     /// The API credit ran out: it rests an hour, said once
     fn credit_used_up(&mut self, next: &str);
     /// The full sha of that commit in the session's folder: itself when it is one, the folder's HEAD when only that starts
@@ -318,7 +313,6 @@ impl Session {
         let mut step;
         let mut step_s;
         let mut agy_model;
-        let mut pool;
         loop {
             if !Waits::ready(w, &opts.ends, &held, &opts.item, true, &mut *over) {
                 let why = if !opts.item.is_empty() && w.item_parked(&opts.item) {
@@ -357,7 +351,6 @@ impl Session {
                     ));
                     return End::waits_for_source();
                 }
-                // no step is ready and the Claude week has no room for the subscription: wait for the credit or a pool, then walk the chain again
                 if !told {
                     let back = Self::refill(w, &steps);
                     w.waits_for_room(back);
@@ -378,7 +371,6 @@ impl Session {
             told = false;
             step = steps[at].clone();
             step_s = Chain::step_level(&step, &base_set, stage, &equal);
-            pool = step.pool();
             on_agy = matches!(step, Step::Agy(_));
             agy_model = if let Step::Agy(model) = &step {
                 model.clone()
@@ -460,8 +452,8 @@ impl Session {
             let (text, err) = (w.read(&answer), w.read(&format!("{answer}.err")));
             result = Self::sure_of(w, &Self::result_of(&text), label);
             if !result.is_empty() {
-                if let Some(p) = pool {
-                    w.agy_ok(p);
+                if on_agy {
+                    w.agy_ok();
                 }
                 break;
             }
@@ -492,7 +484,7 @@ impl Session {
                     break;
                 };
                 at = next_at;
-                let next = Self::where_next(&steps[next_at]); // the step that runs, a resting pool skipped
+                let next = Self::where_next(&steps[next_at]);
                 w.credit_used_up(&next);
                 w.say(&format!(
                     "  {label} session: the API credit ran out: it goes on at once {next}"
@@ -555,18 +547,14 @@ impl Session {
                 break;
             }
             // Antigravity ended with no result: Claude takes the task at once
-            if let Some(p) = pool.filter(|_| !signed_in) {
-                if Agy::refused(&err) || w.agy_missed(p) >= 2 {
-                    let line = Some(Agy::refusal_line(&err))
-                        .filter(|line| !line.is_empty())
-                        .unwrap_or_else(|| {
-                            "two sessions in a row ended with no result".to_string()
-                        });
-                    out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
-                    w.agy_refused(&line, out_till, p);
-                }
+            if !signed_in && (Agy::refused(&err) || w.agy_missed() >= 2) {
+                let line = Some(Agy::refusal_line(&err))
+                    .filter(|line| !line.is_empty())
+                    .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
+                out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
+                w.agy_refused(&line, out_till);
             }
-            tried[at] = true; // the walk from the top: the first source that runs now, else Claude Code; this pool's rest holds only itself
+            tried[at] = true;
             let Some(next_at) = Self::next_ready(w, &steps, &tried) else {
                 if Self::held_for_room(w, &steps) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
@@ -770,8 +758,6 @@ impl Session {
         serde_json::json!({ "mcpServers": kept }).to_string()
     }
 
-    /// Where a session that stopped partway goes on: the walk from the top of the chain, the first step not `tried` yet that runs by
-    /// Self::can_take, so a source that opened meanwhile (the credit, a pool) is found whatever its place
     fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool]) -> Option<usize> {
         (0..steps.len()).find(|at| !tried[*at] && Self::can_take(w, steps, &steps[*at]))
     }
@@ -787,31 +773,23 @@ impl Session {
         }
     }
 
-    /// The chain has a step that waits for a refill (the credit or a pooled Antigravity step) and the usage gate has no room in the
-    /// Claude week: the subscription is not taken (a chain with no such step never waits for a refill that cannot happen)
     fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
-        steps
-            .iter()
-            .any(|step| *step == Step::Api || step.pool().is_some())
-            && w.no_room()
+        steps.iter().any(|step| *step != Step::Subscription) && w.no_room()
     }
 
     fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {
-        steps
-            .iter()
-            .filter_map(Step::pool)
-            .filter_map(|pool| w.agy_until(pool))
-            .min()
+        if steps.iter().any(|step| matches!(step, Step::Agy(_))) {
+            w.agy_until()
+        } else {
+            None
+        }
     }
 
     /// Where a session goes on, in words for the log
     fn goes(step: &Step) -> String {
         match step {
             Step::Api => "on the API credit".to_string(),
-            Step::Agy(model) => step.pool().map_or_else(
-                || format!("on Antigravity {model}"),
-                |pool| format!("on {}", pool.name()),
-            ),
+            Step::Agy(model) => format!("on Antigravity {model}"),
             Step::Subscription => "as a Claude Code session".to_string(),
         }
     }

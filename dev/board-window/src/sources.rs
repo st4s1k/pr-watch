@@ -138,9 +138,7 @@ impl Sources {
         let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
-            Step::Agy(_) => {
-                s.antigravity_on && step.pool().is_none_or(|pool| s.pools_open.contains(&pool))
-            } // each step by its own pool, or ready while on if poolless
+            Step::Agy(_) => s.antigravity_on && Self::back(s, "").is_none(),
             Step::Subscription => true,
         }) {
             Some(Step::Api) => Source::Api,

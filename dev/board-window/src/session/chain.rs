@@ -3,6 +3,7 @@
 // two master switches and the session's model. Pure: the world says which step is ready (session/mod.rs).
 use super::agy::Agy;
 use super::masters::Masters;
+use super::pool::KeyRest;
 use super::Settings;
 use crate::cmds::switches::Switches;
 use crate::reader::agy::AgyCatalog;
@@ -184,15 +185,10 @@ impl Chain {
             .collect()
     }
 
-    /// A step that is ready by the files in `state` at `now`: the credit when its switch is on and its hour has passed, an Antigravity
-    /// step when its switch is on and its pool's wait (if it has one) is over. The one rule the session, `--source` and the usage gate share
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
             Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),
-            Step::Agy(_) => {
-                state.join("antigravity.on").exists()
-                    && step.pool().is_none_or(|pool| pool.ready(state, now))
-            }
+            Step::Agy(_) => KeyRest::ready(state, now),
             Step::Subscription => true,
         }
     }

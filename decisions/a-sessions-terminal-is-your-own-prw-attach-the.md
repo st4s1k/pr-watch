@@ -28,10 +28,18 @@ window for readonly session view would be better than showing it in the sidebar,
 about 80% of the window's width and height, with the page dimmed behind it. ×, Esc and a press on the dim area close
 it. Focus goes back to the link. Under 820 px it stays the bottom sheet. The side column and the ticket chat stay;
 they no longer close each other. Was: the viewer took the side column's place, look A.
-Then (2026-11-23): in the egui window Open terminal shows the session's screen in the Sessions pane, view only, as a click
-on a session's name does. It stands on a started ticket's card, on a ticket's row while your own session runs and on a
-running review. The window has no typing terminal: typing stays in your own terminal (`prw attach`). Why: part 23 of the move
-to egui; the window reads state through `prw serve`, and the rule above keeps typing out of anything PR Watch draws.
-Then (2026-11-25, the dev chat added it): viewing may size the session. While the dialog is open, the session's terminal is
-sized to the dialog's columns and rows (`POST /api/sessions/size`), so Claude Code draws at that width, and gets the size it had
+Then (2026-11-23): in the egui window, Open terminal shows the session's screen in the Sessions pane, view only. A click
+on a session's name does the same. It stands on a started ticket's card, on a ticket's row while your own session runs and
+on a running review. The window has no typing terminal. Typing stays in your own terminal (`prw attach`). Why: part 23 of the
+move to egui. The window reads state through `prw serve`, and the rule above keeps typing out of anything PR Watch draws.
+Then (2026-11-25, the dev chat added it): viewing may size the session. While the dialog is open, the session's terminal
+takes the dialog's columns and rows (`POST /api/sessions/size`). So Claude Code draws at that width. The old size comes back
 when the dialog closes. Still no key is sent. Why: the screen took the session's own 80 columns, about half of the dialog.
+Then (2026-11-26): the dialog may type, behind a toggle. "Allow input" sits in the dialog's footer. It is off each time the
+dialog opens. While it is on, the keys typed in the dialog go to the session, Esc and Tab too. It works only in the window on
+the Mac, never from the phone. Every key request needs the token and the window's own Origin, as every POST does. Turning
+it on opens a pop-up that asks first. It says why this is a bad idea. A key can approve a tool, answer a question or stop
+the review. Esc interrupts the session. A key sent by mistake changes the PR's review. Your own terminal (`prw attach`) is
+the safe way. Its buttons are "Allow input" and "Cancel", and Cancel leaves the toggle off. The footer says "Keys are sent"
+while it is on. Why: the maintainer, 2026-11-26 12:55, "fix it now and add a toggle to allow input", then "with a
+disclaimer why this is a bad idea" and "pop-up confirmation". Was: no key is ever sent.

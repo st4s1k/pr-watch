@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The ticket presses show at once
+
+- **Fixed** A button on a ticket's row or card says its word at once, dim, such as "Giving back…", until the answer
+  comes.
+- **Fixed** A ticket's Stop says "Stopping…" at once on My tickets and on the PR's card.
+- **Fixed** A refused press puts the button back and says why beside it.
+
 ### Approve and a Sessions row's press show at once
 
 - **Fixed** Approve on a PR reviews card says "Approving…" at once, dim, until the answer comes.

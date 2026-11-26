@@ -117,6 +117,43 @@ pub enum TicketPress {
     },
 }
 
+impl TicketPress {
+    pub fn control(&self) -> Control {
+        let word = match self {
+            TicketPress::Auto { .. } => return Control::TicketAuto,
+            TicketPress::Choose {
+                question, choice, ..
+            } => return Control::Ticket(format!("choose:{question}:{choice}")),
+            TicketPress::Stop => "stop",
+            TicketPress::Start { .. } => "start",
+            TicketPress::Unclaim => "unclaim",
+            TicketPress::Mine => "mine",
+            TicketPress::JiraMove { yes: true, .. } => "move",
+            TicketPress::JiraMove { yes: false, .. } => "not-now",
+            TicketPress::Build => "build",
+            TicketPress::Answer { .. } => "answer",
+        };
+        Control::Ticket(word.to_string())
+    }
+
+    pub fn intent(&self) -> Intent {
+        let words = match self {
+            TicketPress::Auto { on } => return Intent::On(*on),
+            TicketPress::Answer { text } => return Intent::Picked(text.clone()),
+            TicketPress::Stop => "Stopping\u{2026}",
+            TicketPress::Start { full: Some(_) } | TicketPress::Mine => "Starting\u{2026}",
+            TicketPress::Start { full: None } => "Resuming\u{2026}",
+            TicketPress::Unclaim => "Giving back\u{2026}",
+            TicketPress::JiraMove { yes: true, .. } => "Moving\u{2026}",
+            TicketPress::Build => "Building\u{2026}",
+            TicketPress::JiraMove { yes: false, .. } | TicketPress::Choose { .. } => {
+                "Sending\u{2026}"
+            }
+        };
+        Intent::Words(words)
+    }
+}
+
 impl CardAction {
     pub fn keys(&self) -> Vec<(Control, String)> {
         let word = |word: &str, target: &String| (Control::Word(word.to_string()), target.clone());
@@ -140,12 +177,13 @@ impl CardAction {
                     .collect()
             }
             CardAction::Mine { key, press, .. } => (press.control(), key.clone()),
-            CardAction::Ticket {
-                key,
-                press: TicketPress::Auto { .. },
-                ..
-            } => (Control::TicketAuto, key.clone()),
-            CardAction::Ticket { key, press, .. } => word(&format!("ticket:{press:?}"), key),
+            CardAction::Ticket { key, press, .. } => {
+                let mut keys = vec![(press.control(), key.clone())];
+                if *press == TicketPress::Stop {
+                    keys.push(word("ticket-stop", key));
+                }
+                return keys;
+            }
         };
         vec![one]
     }
@@ -154,11 +192,8 @@ impl CardAction {
         match self {
             CardAction::AutoFix { on, .. }
             | CardAction::AutoPush { on, .. }
-            | CardAction::RepoAutoReview { on, .. }
-            | CardAction::Ticket {
-                press: TicketPress::Auto { on },
-                ..
-            } => Some(Intent::On(*on)),
+            | CardAction::RepoAutoReview { on, .. } => Some(Intent::On(*on)),
+            CardAction::Ticket { press, .. } => Some(press.intent()),
             CardAction::Mine { press, .. } => press.intent(),
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => {
                 Some(Intent::Words(Self::pressing(word)))
@@ -167,7 +202,7 @@ impl CardAction {
             CardAction::Approve { .. } => Some(Intent::Words("Approving\u{2026}")),
             CardAction::Busy { how, .. } if how == "wait" => Some(Intent::Words("Queuing\u{2026}")),
             CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
-            CardAction::HeldMine { .. } | CardAction::Ticket { .. } => None,
+            CardAction::HeldMine { .. } => None,
         }
     }
 

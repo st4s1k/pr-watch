@@ -339,10 +339,23 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
             "Resume",
             "2.2",
             TicketPress::Start { full: None },
+            "Resuming\u{2026}",
         ),
-        ("API-203", "Give back", "1.1", TicketPress::Unclaim),
-        ("API-204", "Move", "1.2", move_to(true)),
-        ("API-204", "Not now", "1.2", move_to(false)),
+        (
+            "API-203",
+            "Give back",
+            "1.1",
+            TicketPress::Unclaim,
+            "Giving back\u{2026}",
+        ),
+        ("API-204", "Move", "1.2", move_to(true), "Moving\u{2026}"),
+        (
+            "API-204",
+            "Not now",
+            "1.2",
+            move_to(false),
+            "Sending\u{2026}",
+        ),
         (
             "API-205",
             "It needs none",
@@ -351,18 +364,34 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
                 point: "qa".into(),
                 yes: true,
             },
+            "Moving\u{2026}",
         ),
-        ("API-209", "Start in my session", "1.5", TicketPress::Mine),
+        (
+            "API-209",
+            "Start in my session",
+            "1.5",
+            TicketPress::Mine,
+            "Starting\u{2026}",
+        ),
     ];
-    for (key, words, version, press) in cases {
+    for (key, words, version, press, said) in cases {
         let name = format!("action-{key}-{}.json", words.replace(' ', "-"));
         let (mut harness, reads, handles) = window_on(&name, only(&[key]));
         let before = reads_of(&reads).len();
+        *handles.answer.lock().unwrap() = None;
         if words == "Resume" || words == "Move" {
             button(&harness, words).click();
         } else {
             link(&harness, words).click();
         }
+        harness.run_steps(3);
+        harness.get_by_label(said);
+        assert!(
+            harness.query_by_label(words).is_none(),
+            "{words}: gone while its press flies"
+        );
+        assert_eq!(handles.actions.lock().unwrap().len(), 1, "{words}: sent");
+        handles.answer_first_held(Ok("done".into()));
         harness.run_steps(4);
         assert_eq!(
             *handles.actions.lock().unwrap(),
@@ -379,6 +408,39 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
             "{words}: the kept list is read after"
         );
     }
+}
+
+#[test]
+fn start_says_starting_on_its_row_until_the_answer() {
+    let (mut harness, _, handles) = window_on("action-starting.json", only(&["API-201"]));
+    *handles.answer.lock().unwrap() = None;
+    button(&harness, "Start").click();
+    harness.run_steps(3);
+    dialog_start(&harness).click();
+    harness.run_steps(3);
+    harness.get_by_label("Starting\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Button, "Start")
+        .is_none());
+    assert_eq!(handles.actions.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_refused_row_press_puts_its_link_back_with_its_reason() {
+    let (mut harness, _, handles) = window_on("action-refused.json", only(&["API-203"]));
+    *handles.answer.lock().unwrap() = None;
+    link(&harness, "Give back").click();
+    harness.run_steps(3);
+    handles.answer_first_held(Err("This ticket changed: reload".into()));
+    harness.run_steps(6);
+    link(&harness, "Give back");
+    assert_eq!(
+        harness
+            .query_all_by_label("This ticket changed: reload")
+            .count(),
+        2,
+        "beside the link, and in the status bar"
+    );
 }
 
 #[test]

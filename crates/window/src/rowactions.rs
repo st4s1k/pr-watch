@@ -1,3 +1,5 @@
+use crate::inplace::InPlace;
+use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
 use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
@@ -35,7 +37,6 @@ pub enum Does {
 enum Act<'a> {
     View(View),
     Send(TicketPress),
-    Move { point: &'a str, yes: bool },
     AskStart,
     Open(&'a str),
     Watch(&'a Watch),
@@ -59,18 +60,35 @@ pub struct RowAction<'a> {
 }
 
 impl RowAction<'_> {
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    pub fn show(&self, ui: &mut Ui, pending: &Pending) -> bool {
+        let place = self.place(pending);
+        if place.as_ref().is_some_and(|place| place.draw(ui)) {
+            return false;
+        }
         let response = match self.weight {
             Weight::Main => widgets::main_button(ui, self.label),
             Weight::Word => widgets::link(ui, self.label, false),
             Weight::Chip => Self::chip(ui, self.label),
             Weight::Icon(icon) => widgets::icon_button(ui, icon, self.label, false),
         };
-        if self.hover.is_empty() {
+        let response = if self.hover.is_empty() {
             response
         } else {
             response.on_hover_text(self.hover)
+        };
+        if let Some(place) = place {
+            place.reason(ui);
         }
+        response.clicked()
+    }
+
+    fn place<'p>(&self, pending: &'p Pending) -> Option<InPlace<'p>> {
+        let press = match &self.act {
+            Act::Send(press) => press.clone(),
+            Act::AskStart => TicketPress::Start { full: None },
+            Act::View(_) | Act::Open(_) | Act::Watch(_) => return None,
+        };
+        Some(InPlace::at(pending, press.control(), self.key.to_string()))
     }
 
     pub fn does(&self) -> Does {
@@ -80,10 +98,6 @@ impl RowAction<'_> {
             Act::View(View::Chat) => Does::Show(Show::Chat(key())),
             Act::View(View::Expand) => Does::Show(Show::Expand(key())),
             Act::Send(press) => self.sent(press.clone()),
-            Act::Move { point, yes } => self.sent(TicketPress::JiraMove {
-                point: point.to_string(),
-                yes: *yes,
-            }),
             Act::AskStart => Does::AskStart,
             Act::Open(url) => Does::Open(url.to_string()),
             Act::Watch(session) => Does::Watch((*session).clone()),
@@ -146,9 +160,11 @@ impl<'a> Of<'a> {
     }
 
     fn moves(&self, ask: &'a MoveAsk, href: &'a str) -> [RowAction<'a>; 2] {
-        let answer = |yes| Act::Move {
-            point: &ask.point,
-            yes,
+        let answer = |yes| {
+            Act::Send(TicketPress::JiraMove {
+                point: ask.point.clone(),
+                yes,
+            })
         };
         if ask.note {
             [

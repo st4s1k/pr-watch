@@ -1,3 +1,4 @@
+use crate::pending::Pending;
 use crate::rowactions::RowAction;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
@@ -52,6 +53,7 @@ pub struct RowView<'a> {
     pub row: &'a TicketRow,
     pub look: RowLook,
     pub actions: &'a [RowAction<'a>],
+    pub pending: &'a Pending,
 }
 
 pub struct Painted {
@@ -172,7 +174,7 @@ impl RowView<'_> {
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         let mut pressed = None;
         for (n, action) in self.actions.iter().enumerate().rev() {
-            if action.show(&mut child).clicked() {
+            if action.show(&mut child, self.pending) {
                 pressed = Some(n);
             }
         }

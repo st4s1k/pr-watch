@@ -4,7 +4,7 @@ use common::fixed::*;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 use prw_window::folds::Folds;
-use prw_window::myprs::{FoldRow, MyPrs};
+use prw_window::myprs::{FoldRow, MyPrs, TicketStop};
 use prw_window::window::Window;
 use serde_json::json;
 use std::path::PathBuf;
@@ -15,6 +15,10 @@ fn world() -> MyPrs {
     let mut world = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     let card = &mut world.band.cards[0];
     card.send_all = true;
+    card.ticket_stop = Some(TicketStop {
+        key: "API-12".into(),
+        version: "1.4".into(),
+    });
     let fold = card.fold.as_mut().expect("a fold");
     fold.rows[0].opens["mark"] = json!({
         "label": "Open",
@@ -66,6 +70,23 @@ fn send_all_says_sending_in_the_next_frame() {
     assert!(shows(&harness, "Sending\u{2026}"));
     assert_eq!(held.lock().unwrap().len(), 1, "the request is still open");
     assert!(harness.query_by_label(SEND_ALL).is_none());
+}
+
+#[test]
+fn stop_the_tickets_session_says_stopping_after_its_yes() {
+    let (mut harness, held) = window("cardpresses-ticketstop.json");
+    harness.get_by_label("Stop the ticket's session").click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Stop")
+        .click();
+    harness.step();
+    harness.step();
+    assert!(shows(&harness, "Stopping\u{2026}"));
+    assert!(harness
+        .query_by_label("Stop the ticket's session")
+        .is_none());
+    assert_eq!(held.lock().unwrap().len(), 1, "the request is still open");
 }
 
 #[test]

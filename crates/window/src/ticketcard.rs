@@ -2,6 +2,7 @@ use crate::ask::Ask;
 use crate::cardquestion::CardQuestions;
 use crate::detail::criterion;
 use crate::folds::Folds;
+use crate::inplace::InPlace;
 use crate::openterminal::OpenTerminal;
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
@@ -93,6 +94,7 @@ impl TicketCardView<'_> {
                     let questions = CardQuestions {
                         row: self.row,
                         version: self.version,
+                        pending: self.pending,
                     };
                     questions.show(ui, card, folds, asks)
                 });
@@ -186,7 +188,7 @@ impl TicketCardView<'_> {
                 pressed = Some(Pressed::Watch(shown));
             }
             for (n, action) in self.actions.iter().enumerate() {
-                if action.show(ui).clicked() {
+                if action.show(ui, self.pending) {
                     pressed = Some(Pressed::Action(n));
                 }
             }
@@ -199,13 +201,15 @@ impl TicketCardView<'_> {
         let Some(ask) = &self.row.stop_ask else {
             return;
         };
-        if widgets::stop_link(ui, "Stop").clicked() {
-            let action = CardAction::Ticket {
-                key: self.row.key.clone(),
-                version: self.version.to_string(),
-                press: TicketPress::Stop,
-            };
+        let action = CardAction::Ticket {
+            key: self.row.key.clone(),
+            version: self.version.to_string(),
+            press: TicketPress::Stop,
+        };
+        let place = InPlace::of(self.pending, &action);
+        if !place.draw(ui) && widgets::stop_link(ui, "Stop").clicked() {
             *asking = Some(Ask::new(&ask.title, &ask.sub, "Stop", action));
         }
+        place.reason(ui);
     }
 }

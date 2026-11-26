@@ -114,7 +114,6 @@ pub struct TicketAsks {
     drafts: BTreeMap<String, Feed<Draft>>,
     to_read: Vec<(String, String)>,
     typed: BTreeMap<String, String>,
-    sent: BTreeMap<String, String>,
     refused: BTreeMap<String, String>,
     presses: Presses,
     outbox: Vec<AskPress>,
@@ -144,17 +143,7 @@ impl TicketAsks {
         self.typed.remove(id).unwrap_or_default()
     }
 
-    pub fn sent(&mut self, key: &str, text: String) {
-        self.refused.remove(key);
-        self.sent.insert(key.to_string(), text);
-    }
-
-    pub fn sent_for(&self, key: &str) -> Option<&str> {
-        self.sent.get(key).map(String::as_str)
-    }
-
     pub fn unsent(&mut self, key: &str, text: &str, why: String) {
-        self.sent.remove(key);
         self.typed.insert(format!("answer {key}"), text.to_string());
         self.refused.insert(key.to_string(), why);
     }
@@ -169,10 +158,6 @@ impl TicketAsks {
 
     pub fn refused_for(&self, key: &str) -> Option<&str> {
         self.refused.get(key).map(String::as_str)
-    }
-
-    pub fn listed(&mut self) {
-        self.sent.clear();
     }
 
     pub fn press(&mut self, press: AskPress) {

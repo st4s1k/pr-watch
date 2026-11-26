@@ -1,6 +1,7 @@
 use super::items::{dots_off, is_id};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -247,11 +248,22 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     part_title(&head, n, total, &words)
 }
 
-fn titles_of(own: &str) -> Vec<String> {
-    let Some(m) = TOTAL.find(own) else {
+fn list_of(md: &str) -> Option<String> {
+    let mut lines = md[TOTAL.find(md)?.end()..].lines();
+    let mut list = lines.next().unwrap_or("").to_string();
+    if list.trim().trim_matches([':', '.']).is_empty() {
+        let next = lines.map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+        if next.starts_with("(1)") || next.starts_with("1 ") {
+            list = format!("{list} {next}");
+        }
+    }
+    Some(list.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn titles_of(md: &str) -> Vec<String> {
+    let Some(after) = list_of(md) else {
         return vec![];
     };
-    let after = &own[m.end()..];
     let mut spans: Vec<(usize, usize)> = vec![];
     loop {
         let k = spans.len() + 1;
@@ -314,15 +326,13 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
     let Some(parts) = parts_of(md) else {
         return vec![];
     };
-    let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
-    let titles = titles_of(&own);
+    let titles = titles_of(md);
     let lone = part_lines_of(md);
     let mut built_lines = built_lines_of(md);
-    let count = parts
-        .total
-        .unwrap_or(0)
-        .max(parts.built + 1)
-        .max(titles.len() as u32);
+    let count = parts.total.map_or_else(
+        || (parts.built + 1).max(titles.len() as u32),
+        |total| total.max(parts.built),
+    );
     (1..=count)
         .map(|n| {
             let title = titles
@@ -330,32 +340,21 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
                 .cloned()
                 .or_else(|| lone.get(&n).cloned())
                 .unwrap_or_default();
-            if n <= parts.built {
-                let (when, said) = built_lines.remove(&n).unwrap_or_default();
-                let words = if said.is_empty() { title } else { said };
-                PartLine {
-                    n,
-                    mark: PartMark::Done,
-                    when,
-                    commit: String::new(),
-                    words,
-                }
-            } else if n == parts.built + 1 {
-                PartLine {
-                    n,
-                    mark: PartMark::Hand,
-                    when: String::new(),
-                    commit: String::new(),
-                    words: title,
-                }
-            } else {
-                PartLine {
-                    n,
-                    mark: PartMark::ToCome,
-                    when: String::new(),
-                    commit: String::new(),
-                    words: title,
-                }
+            let mark = match n.cmp(&(parts.built + 1)) {
+                Ordering::Less => PartMark::Done,
+                Ordering::Equal => PartMark::Hand,
+                Ordering::Greater => PartMark::ToCome,
+            };
+            let (when, said) = match mark {
+                PartMark::Done => built_lines.remove(&n).unwrap_or_default(),
+                _ => Default::default(),
+            };
+            PartLine {
+                n,
+                mark,
+                when,
+                commit: String::new(),
+                words: if said.is_empty() { title } else { said },
             }
         })
         .collect()

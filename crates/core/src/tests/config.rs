@@ -1,4 +1,5 @@
 use super::Settings;
+use crate::github::MergeMethod;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -39,4 +40,17 @@ fn a_repo_is_found_by_its_name_or_the_last_part_of_its_address() {
 fn automatic_review_is_on_until_the_config_says_off() {
     assert!(Settings::from(json!({})).auto_review());
     assert!(!Settings::from(json!({"auto_review": {"on": false}})).auto_review());
+}
+
+#[test]
+fn the_merge_method_is_the_one_chosen_and_squash_otherwise() {
+    let chosen =
+        |method: &str| Settings::from(json!({"auto_merge": {"method": method}})).merge_method();
+    assert_eq!(chosen("merge"), MergeMethod::Merge);
+    assert_eq!(chosen("rebase"), MergeMethod::Rebase);
+    assert_eq!(chosen("octopus"), MergeMethod::Squash);
+    assert_eq!(
+        Settings::from(json!({})).merge_method(),
+        MergeMethod::Squash
+    );
 }

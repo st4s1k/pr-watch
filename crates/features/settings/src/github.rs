@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use prw_core::account::Account;
 use prw_core::github::{Github, Unread};
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;

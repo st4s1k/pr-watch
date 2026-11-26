@@ -2,23 +2,27 @@ use serde_json::{json, Value};
 
 use super::reviews::{ALREADY, NODES};
 use super::threads::{thread, THREADS};
-use super::{Edit, Facts, Github, Inline, PrState, Standing, Thread, Why, Wrote, REPLY};
+use super::{
+    Edit, Facts, Github, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
+    REPLY,
+};
 use crate::footer::Footer;
+use crate::prwrites::PrWrites;
 use crate::settings::Repo;
 use crate::GithubError as Error;
 
-pub struct GithubPr<'a> {
+pub(super) struct GithubPr<'a> {
     pub(super) github: &'a Github,
     pub(super) repo: &'a Repo,
     pub(super) number: u64,
 }
 
 impl GithubPr<'_> {
-    pub fn note(&self, body: &str) -> Wrote {
+    pub(super) fn note(&self, body: &str) -> Wrote {
         self.comment(&Footer::Short.add(body))
     }
 
-    pub fn comment(&self, body: &str) -> Wrote {
+    pub(super) fn comment(&self, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
         self.github.write(
             self.repo,
@@ -26,7 +30,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub fn reply(&self, thread: &str, body: &str) -> Wrote {
+    pub(super) fn reply(&self, thread: &str, body: &str) -> Wrote {
         let body = Footer::Short.add(body);
         self.github.write(
             self.repo,
@@ -43,7 +47,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub fn commits(&self) -> Result<Vec<(String, String)>, Error> {
+    pub(super) fn commits(&self) -> Result<Vec<(String, String)>, Error> {
         let path = format!(
             "repos/{}/pulls/{}/commits?per_page=100",
             self.repo.repo, self.number
@@ -73,13 +77,13 @@ impl GithubPr<'_> {
             .collect())
     }
 
-    pub fn edit(&self, edit: &Edit) -> Wrote {
+    pub(super) fn edit(&self, edit: &Edit) -> Wrote {
         let number = self.number.to_string();
         let mut args = vec!["pr", "edit", &number, "-R", &self.repo.repo];
         for (flag, value) in [
-            ("--title", edit.title),
-            ("--body-file", edit.body_file),
-            ("--base", edit.base),
+            ("--title", edit.title.as_deref()),
+            ("--body-file", edit.body_file.as_deref()),
+            ("--base", edit.base.as_deref()),
         ] {
             if let Some(value) = value {
                 args.extend([flag, value]);
@@ -88,9 +92,9 @@ impl GithubPr<'_> {
         self.github.write(self.repo, &args)
     }
 
-    pub fn set_base(&self, base: &str) -> Wrote {
+    pub(super) fn set_base(&self, base: &str) -> Wrote {
         self.edit(&Edit {
-            base: Some(base),
+            base: Some(base.into()),
             ..Edit::default()
         })
     }
@@ -103,14 +107,14 @@ impl GithubPr<'_> {
         matches!(self.state(), PrState::Merged { .. } | PrState::Closed)
     }
 
-    pub fn comment_open(&self, body: &str) -> Wrote {
+    pub(super) fn comment_open(&self, body: &str) -> Wrote {
         if self.ended() {
             return Wrote::Already;
         }
         self.comment(body)
     }
 
-    pub fn comment_once(&self, body: &str) -> Wrote {
+    pub(super) fn comment_once(&self, body: &str) -> Wrote {
         if self.ended() || self.said_already(body) {
             return Wrote::Already;
         }
@@ -133,7 +137,7 @@ impl GithubPr<'_> {
             })
     }
 
-    pub fn approve(&self, head: &str) -> Wrote {
+    pub(super) fn approve(&self, head: &str) -> Wrote {
         match self.facts() {
             Ok(facts) if !facts.open => return refused("the PR is merged or closed"),
             Ok(facts) if facts.head != head => {
@@ -145,7 +149,7 @@ impl GithubPr<'_> {
         if self.approved_at(head) {
             return Wrote::Already;
         }
-        self.review("APPROVE", head, "", &[])
+        self.review(ReviewEvent::Approve, head, "", &[])
     }
 
     fn approved_at(&self, head: &str) -> bool {
@@ -161,7 +165,7 @@ impl GithubPr<'_> {
         mine.is_some_and(|one| one["state"] == "APPROVED" && one["commit_id"] == head)
     }
 
-    pub fn fold_notes_after_merge(&self) -> Result<(), Error> {
+    pub(super) fn fold_notes_after_merge(&self) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, COMMENTS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's comments".into(),
@@ -175,7 +179,7 @@ impl GithubPr<'_> {
         ))
     }
 
-    pub fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {
+    pub(super) fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, REVIEWS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
@@ -196,7 +200,7 @@ impl GithubPr<'_> {
         Ok(())
     }
 
-    pub fn ready(&self) -> Wrote {
+    pub(super) fn ready(&self) -> Wrote {
         if let Ok(now) = self.view("state,isDraft,mergeCommit") {
             match PrState::parse(&now) {
                 PrState::Merged { .. } => {
@@ -214,9 +218,9 @@ impl GithubPr<'_> {
             .write(self.repo, &["pr", "ready", &number, "-R", &self.repo.repo])
     }
 
-    pub fn merge(&self, method: &str, head: &str) -> Wrote {
+    pub(super) fn merge(&self, method: MergeMethod, head: &str) -> Wrote {
         let number = self.number.to_string();
-        let how = format!("--{method}");
+        let how = format!("--{}", method.word());
         self.github.write(
             self.repo,
             &[
@@ -232,7 +236,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub fn request_reviewers(&self, logins: &[&str]) -> Wrote {
+    pub(super) fn request_reviewers(&self, logins: &[String]) -> Wrote {
         if self
             .requests_now()
             .is_some_and(|now| needless(&now, logins))
@@ -242,7 +246,7 @@ impl GithubPr<'_> {
         self.post_reviewers(logins)
     }
 
-    fn post_reviewers(&self, logins: &[&str]) -> Wrote {
+    fn post_reviewers(&self, logins: &[String]) -> Wrote {
         let path = format!(
             "repos/{}/pulls/{}/requested_reviewers",
             self.repo.repo, self.number
@@ -262,7 +266,7 @@ impl GithubPr<'_> {
         format!("repos/{}/pulls/{}/reviews", self.repo.repo, self.number)
     }
 
-    pub fn facts(&self) -> Result<Facts, Error> {
+    pub(super) fn facts(&self) -> Result<Facts, Error> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
         let out = self
             .github
@@ -270,8 +274,14 @@ impl GithubPr<'_> {
         Facts::read(&out)
     }
 
-    pub fn review(&self, event: &str, head: &str, body: &str, inline: &[Inline]) -> Wrote {
-        let mut payload = json!({"event": event});
+    pub(super) fn review(
+        &self,
+        event: ReviewEvent,
+        head: &str,
+        body: &str,
+        inline: &[Inline],
+    ) -> Wrote {
+        let mut payload = json!({"event": event.word()});
         if !head.is_empty() {
             payload["commit_id"] = head.into();
         }
@@ -295,14 +305,14 @@ impl GithubPr<'_> {
         )
     }
 
-    pub fn edit_review(&self, id: &str, body: &str) -> Wrote {
+    pub(super) fn edit_review(&self, id: &str, body: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
         let body = format!("body={}", Footer::Short.add(body));
         self.github
             .write(self.repo, &["api", &path, "-X", "PUT", "-f", &body])
     }
 
-    pub fn standing(&self, id: &str) -> Result<Standing, Error> {
+    pub(super) fn standing(&self, id: &str) -> Result<Standing, Error> {
         let path = format!("{}/{id}", self.reviews_path());
         match self
             .github
@@ -323,12 +333,12 @@ impl GithubPr<'_> {
         }
     }
 
-    pub fn review_off(&self, id: &str) -> bool {
+    pub(super) fn review_off(&self, id: &str) -> bool {
         matches!(self.standing(id), Ok(Standing::Dismissed | Standing::Gone))
             || self.facts().is_ok_and(|facts| !facts.open)
     }
 
-    pub fn dismiss(&self, id: &str, message: &str) -> Wrote {
+    pub(super) fn dismiss(&self, id: &str, message: &str) -> Wrote {
         if self.review_off(id) {
             return Wrote::Already;
         }
@@ -352,7 +362,7 @@ impl GithubPr<'_> {
         }
     }
 
-    pub fn reviews(&self) -> Result<Vec<Value>, Error> {
+    pub(super) fn reviews(&self) -> Result<Vec<Value>, Error> {
         let path = format!("{}?per_page=100", self.reviews_path());
         let out = self.github.read(self.repo, &["api", &path])?;
         serde_json::from_str(&out).map_err(|why| Error::Garbled {
@@ -361,7 +371,7 @@ impl GithubPr<'_> {
         })
     }
 
-    pub fn nodes(&self) -> Result<Value, Error> {
+    pub(super) fn nodes(&self) -> Result<Value, Error> {
         let out = self.github.graphql(self.repo, NODES, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
@@ -370,7 +380,7 @@ impl GithubPr<'_> {
         Ok(data["data"]["repository"]["pullRequest"].clone())
     }
 
-    pub fn hide_review(&self, id: &str) -> Wrote {
+    pub(super) fn hide_review(&self, id: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
         match self
             .github
@@ -382,19 +392,19 @@ impl GithubPr<'_> {
         }
     }
 
-    pub fn compare(&self, from: &str, to: &str) -> Result<String, Error> {
+    pub(super) fn compare(&self, from: &str, to: &str) -> Result<String, Error> {
         let path = format!("repos/{}/compare/{from}...{to}?per_page=1", self.repo.repo);
         self.github
             .read(self.repo, &["api", &path, "--jq", ".status"])
             .map(|status| status.trim().to_string())
     }
 
-    pub fn state(&self) -> PrState {
+    pub(super) fn state(&self) -> PrState {
         self.view("state,mergeCommit")
             .map_or(PrState::Unknown, |pr| PrState::parse(&pr))
     }
 
-    pub fn threads(&self) -> Result<Vec<Thread>, Error> {
+    pub(super) fn threads(&self) -> Result<Vec<Thread>, Error> {
         let out = self.github.graphql(self.repo, THREADS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's threads".into(),
@@ -404,7 +414,7 @@ impl GithubPr<'_> {
         Ok(nodes.into_iter().flatten().map(thread).collect())
     }
 
-    pub fn view(&self, fields: &str) -> Result<Value, Error> {
+    pub(super) fn view(&self, fields: &str) -> Result<Value, Error> {
         let number = self.number.to_string();
         let out = self.github.read(
             self.repo,
@@ -421,7 +431,7 @@ impl GithubPr<'_> {
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    pub fn diff(&self) -> Result<String, Error> {
+    pub(super) fn diff(&self) -> Result<String, Error> {
         let number = self.number.to_string();
         self.github.read(
             self.repo,
@@ -429,7 +439,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub fn conversation(&self) -> Result<Vec<Value>, Error> {
+    pub(super) fn conversation(&self) -> Result<Vec<Value>, Error> {
         let path = format!(
             "repos/{}/issues/{}/comments?per_page=100",
             self.repo.repo, self.number
@@ -438,13 +448,13 @@ impl GithubPr<'_> {
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    pub fn line_comments(&self) -> Result<Vec<Value>, Error> {
+    pub(super) fn line_comments(&self) -> Result<Vec<Value>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
         let out = self.github.read(self.repo, &["api", &path])?;
         serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
-    pub fn files(&self) -> Result<Vec<String>, Error> {
+    pub(super) fn files(&self) -> Result<Vec<String>, Error> {
         let path = format!("repos/{}/pulls/{}/files", self.repo.repo, self.number);
         let out = self
             .github
@@ -457,7 +467,7 @@ fn refused(why: &str) -> Wrote {
     Wrote::Refused(Why(why.into()))
 }
 
-fn needless(now: &Value, logins: &[&str]) -> bool {
+fn needless(now: &Value, logins: &[String]) -> bool {
     let asked: Vec<&str> = now["reviewRequests"]
         .as_array()
         .into_iter()

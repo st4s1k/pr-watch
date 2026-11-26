@@ -4,6 +4,7 @@ use prw_core::keep;
 use prw_core::log;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::session;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -232,8 +233,7 @@ impl Kind {
         }
         let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
         let id = github
-            .pr(repo, pr.number())
-            .note(body)
+            .note(repo, pr.number(), body)
             .landed()
             .map_err(|why| refused(format!("not posted: {why}")))?;
         keep::Keep::on(ctx.conn).note_put(

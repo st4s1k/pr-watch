@@ -1,10 +1,12 @@
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use prw_core::github::{Github, Thread, Wrote};
+use prw_core::github::{Github, ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
 use prw_core::settings::Repo;
@@ -150,7 +152,7 @@ impl EndPass {
 
     fn only_existing(pr: &PrKey, repo: &Repo) -> bool {
         Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).threads())
+            .and_then(|github| github.threads(repo, pr.number()))
             .is_ok_and(|threads| Thread::only_existing(&threads, &repo.me))
     }
 
@@ -251,7 +253,7 @@ impl EndPass {
         ending: &mut Ending,
     ) -> Result<(), Error> {
         let key = pr.to_string();
-        let facts = Github::find()?.pr(repo, pr.number()).facts()?;
+        let facts = Github::find()?.facts(repo, pr.number())?;
         let level = Level::of(state_dir, &repo.name, &claim.author);
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
@@ -312,13 +314,13 @@ impl EndPass {
 
     fn off_default_base(repo: &Repo, pr: &PrKey) -> bool {
         Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).facts())
+            .and_then(|github| github.facts(repo, pr.number()))
             .is_ok_and(|facts| !facts.to_default())
     }
 
     fn threads_or_none(repo: &Repo, pr: &PrKey) -> Vec<Thread> {
         Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).threads())
+            .and_then(|github| github.threads(repo, pr.number()))
             .unwrap_or_default()
     }
 
@@ -355,15 +357,15 @@ impl EndPass {
         let head = claim.head.as_str();
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
-                "COMMENT",
+                ReviewEvent::Comment,
                 Self::note_body(
                     head,
-                    &Github::find()?.pr(repo, pr.number()).threads()?,
+                    &Github::find()?.threads(repo, pr.number())?,
                     &repo.me,
                     ask.note.as_deref().unwrap_or(""),
                 ),
             ),
-            "approve" => ("APPROVE", String::new()),
+            "approve" => (ReviewEvent::Approve, String::new()),
             "request" => {
                 Claim::offer(ctx.conn, key, None)?;
                 return Ok(false);
@@ -372,14 +374,15 @@ impl EndPass {
         };
         let old = Triage::get(ctx.conn, key)?;
         let github = Github::find()?;
-        let on_github = github.pr(repo, pr.number());
         let wrote = match event {
-            "APPROVE" => on_github.approve(head),
-            _ => on_github.review(event, head, &body, &[]),
+            ReviewEvent::Approve => github.approve(repo, pr.number(), head),
+            ReviewEvent::RequestChanges | ReviewEvent::Comment => {
+                github.review(repo, pr.number(), event, head, &body, &[])
+            }
         };
         let id = Self::found_if_unsure(wrote, || {
             let first = body.lines().next().unwrap_or_default();
-            let reviews = on_github.reviews().ok()?;
+            let reviews = github.reviews(repo, pr.number()).ok()?;
             Self::newest(&reviews, &repo.me, |one| {
                 one["state"] == "COMMENTED"
                     && one["commit_id"] == head
@@ -399,7 +402,7 @@ impl EndPass {
             && to_default
             && !Self::holds_approval(ask.note.as_deref(), &Self::threads_or_none(repo, pr)))
         .then_some(head);
-        if offer.is_some() || event == "APPROVE" {
+        if offer.is_some() || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
         }
         Claim::offer(ctx.conn, key, offer)?;
@@ -511,12 +514,11 @@ impl EndPass {
     ) -> Result<(), Error> {
         let key = &pr.to_string();
         let github = Github::find()?;
-        let on_github = github.pr(repo, pr.number());
         let old = Triage::get(ctx.conn, key)?;
-        let body = Self::note_body(head, &on_github.threads()?, &repo.me, text);
-        let id = Self::found_if_unsure(on_github.note(&body), || {
+        let body = Self::note_body(head, &github.threads(repo, pr.number())?, &repo.me, text);
+        let id = Self::found_if_unsure(github.note(repo, pr.number(), &body), || {
             let first = body.lines().next().unwrap_or_default();
-            let notes = on_github.conversation().ok()?;
+            let notes = github.conversation(repo, pr.number()).ok()?;
             Self::newest(&notes, &repo.me, |one| {
                 one["body"]
                     .as_str()

@@ -1,0 +1,36 @@
+use std::path::Path;
+
+use serde_json::Value;
+
+use crate::gh::Failed;
+use crate::github::Wrote;
+use crate::settings::Repo;
+use crate::GithubError;
+
+#[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
+pub trait Branches: Send + Sync {
+    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, GithubError>;
+    fn branches(&self, repo: &Repo) -> Result<Vec<String>, GithubError>;
+    fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, GithubError>;
+    fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, GithubError>;
+    fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, GithubError>;
+    fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote;
+    fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote;
+    fn merged_under(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        default: &str,
+    ) -> Result<Option<(u64, String)>, GithubError>;
+    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, GithubError>;
+    fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, GithubError>;
+    fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
+    fn download(
+        &self,
+        host: &str,
+        repo: &str,
+        tag: &str,
+        name: &str,
+        folder: &Path,
+    ) -> Result<(), GithubError>;
+}

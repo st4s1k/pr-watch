@@ -1,6 +1,7 @@
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, Failure};
@@ -162,7 +163,7 @@ impl Triage {
             return Ok(());
         };
         let wrote = if old.review {
-            github.pr(repo, pr.number()).hide_review(&old.id)
+            github.hide_review(repo, pr.number(), &old.id)
         } else {
             github.delete_comment(repo, &old.id)
         };

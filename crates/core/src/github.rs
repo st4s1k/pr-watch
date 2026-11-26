@@ -4,8 +4,12 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::account::Account;
+use crate::branches::Branches;
 use crate::gh::{Failed, Gh};
 use crate::githuberror::says_gone;
+use crate::prreads::PrReads;
+use crate::prwrites::PrWrites;
 use crate::settings::Repo;
 use crate::GithubError as Error;
 use account::{brief, brief_error};
@@ -13,6 +17,7 @@ use threads::{RESOLVE, STARTER};
 
 mod account;
 mod edit;
+mod mergemethod;
 mod pr;
 mod reviews;
 mod state;
@@ -21,13 +26,14 @@ mod wrote;
 
 pub use account::Unread;
 pub use edit::Edit;
+pub use mergemethod::MergeMethod;
 pub use pr::outdated;
-pub use reviews::{Facts, Inline, Standing};
+pub use reviews::{Facts, Inline, ReviewEvent, Standing};
 pub use state::PrState;
 pub use threads::Thread;
 pub use wrote::{Why, Wrote};
 
-pub use pr::GithubPr;
+use pr::GithubPr;
 use wrote::{classify, said};
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -46,7 +52,7 @@ impl Github {
         Ok(Github { gh: Gh::find()? })
     }
 
-    pub fn pr<'a>(&'a self, repo: &'a Repo, number: u64) -> GithubPr<'a> {
+    fn pr<'a>(&'a self, repo: &'a Repo, number: u64) -> GithubPr<'a> {
         GithubPr {
             github: self,
             repo,
@@ -113,7 +119,129 @@ impl Github {
         )
     }
 
-    pub fn minimize(&self, repo: &Repo, node: &str) -> Wrote {
+    fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
+        let mut all = vec!["pr", "list", "-R", &repo.repo];
+        all.extend_from_slice(args);
+        let listed: Value =
+            serde_json::from_str(&self.read(repo, &all)?).map_err(|why| Error::Json {
+                step: "the PR list is not read",
+                why,
+            })?;
+        Ok(listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|one| one["isCrossRepository"] != true)
+            .cloned()
+            .collect())
+    }
+
+    fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
+        self.run(host, args, "").map_err(|failed| Unread {
+            reach: failed.reach(),
+            why: brief(said(&failed)),
+        })
+    }
+
+    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
+        let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
+        let mut fields = vec![
+            format!("query={query}"),
+            format!("owner={owner}"),
+            format!("name={name}"),
+        ];
+        fields.extend(extra.iter().map(|(name, value)| format!("{name}={value}")));
+        let mut args = vec!["api", "graphql"];
+        for field in &fields {
+            args.extend(["-f", field]);
+        }
+        let out = self.read(repo, &args)?;
+        let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: format!("GitHub's answer for {} is no JSON", repo.name),
+            why,
+        })?;
+        Ok(page["data"]["repository"]["refs"].clone())
+    }
+}
+
+impl PrWrites for Github {
+    fn note(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+        self.pr(repo, number).note(body)
+    }
+
+    fn comment(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+        self.pr(repo, number).comment(body)
+    }
+
+    fn comment_open(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+        self.pr(repo, number).comment_open(body)
+    }
+
+    fn comment_once(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+        self.pr(repo, number).comment_once(body)
+    }
+
+    fn reply(&self, repo: &Repo, number: u64, thread: &str, body: &str) -> Wrote {
+        self.pr(repo, number).reply(thread, body)
+    }
+
+    fn edit(&self, repo: &Repo, number: u64, edit: &Edit) -> Wrote {
+        self.pr(repo, number).edit(edit)
+    }
+
+    fn set_base(&self, repo: &Repo, number: u64, base: &str) -> Wrote {
+        self.pr(repo, number).set_base(base)
+    }
+
+    fn approve(&self, repo: &Repo, number: u64, head: &str) -> Wrote {
+        self.pr(repo, number).approve(head)
+    }
+
+    fn review(
+        &self,
+        repo: &Repo,
+        number: u64,
+        event: ReviewEvent,
+        head: &str,
+        body: &str,
+        inline: &[Inline],
+    ) -> Wrote {
+        self.pr(repo, number).review(event, head, body, inline)
+    }
+
+    fn edit_review(&self, repo: &Repo, number: u64, id: &str, body: &str) -> Wrote {
+        self.pr(repo, number).edit_review(id, body)
+    }
+
+    fn dismiss(&self, repo: &Repo, number: u64, id: &str, message: &str) -> Wrote {
+        self.pr(repo, number).dismiss(id, message)
+    }
+
+    fn hide_review(&self, repo: &Repo, number: u64, id: &str) -> Wrote {
+        self.pr(repo, number).hide_review(id)
+    }
+
+    fn fold_notes_after_merge(&self, repo: &Repo, number: u64) -> Result<(), Error> {
+        self.pr(repo, number).fold_notes_after_merge()
+    }
+
+    fn fold_old_reviews(&self, repo: &Repo, number: u64, lock: &str) -> Result<(), Error> {
+        self.pr(repo, number).fold_old_reviews(lock)
+    }
+
+    fn ready(&self, repo: &Repo, number: u64) -> Wrote {
+        self.pr(repo, number).ready()
+    }
+
+    fn merge(&self, repo: &Repo, number: u64, method: MergeMethod, head: &str) -> Wrote {
+        self.pr(repo, number).merge(method, head)
+    }
+
+    fn request_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote {
+        self.pr(repo, number).request_reviewers(logins)
+    }
+
+    fn minimize(&self, repo: &Repo, node: &str) -> Wrote {
         let query = format!("query={MINIMIZE}");
         self.write(
             repo,
@@ -121,7 +249,313 @@ impl Github {
         )
     }
 
-    pub fn merged_under(
+    fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote {
+        self.write(repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"])
+    }
+
+    fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
+        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
+        match self.write(repo, &["api", &path, "-X", "DELETE"]) {
+            Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
+            other => other,
+        }
+    }
+
+    fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
+        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
+        let body = format!("body={}", crate::footer::Footer::Short.add(body));
+        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
+    }
+
+    fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
+        let query = format!("query={RESOLVE}");
+        self.write(
+            repo,
+            &[
+                "api",
+                "graphql",
+                "-f",
+                &query,
+                "-f",
+                &format!("id={thread}"),
+            ],
+        )
+    }
+}
+
+impl PrReads for Github {
+    fn commits(&self, repo: &Repo, number: u64) -> Result<Vec<(String, String)>, Error> {
+        self.pr(repo, number).commits()
+    }
+
+    fn facts(&self, repo: &Repo, number: u64) -> Result<Facts, Error> {
+        self.pr(repo, number).facts()
+    }
+
+    fn standing(&self, repo: &Repo, number: u64, id: &str) -> Result<Standing, Error> {
+        self.pr(repo, number).standing(id)
+    }
+
+    fn review_off(&self, repo: &Repo, number: u64, id: &str) -> bool {
+        self.pr(repo, number).review_off(id)
+    }
+
+    fn reviews(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+        self.pr(repo, number).reviews()
+    }
+
+    fn nodes(&self, repo: &Repo, number: u64) -> Result<Value, Error> {
+        self.pr(repo, number).nodes()
+    }
+
+    fn compare(&self, repo: &Repo, number: u64, from: &str, to: &str) -> Result<String, Error> {
+        self.pr(repo, number).compare(from, to)
+    }
+
+    fn state(&self, repo: &Repo, number: u64) -> PrState {
+        self.pr(repo, number).state()
+    }
+
+    fn threads(&self, repo: &Repo, number: u64) -> Result<Vec<Thread>, Error> {
+        self.pr(repo, number).threads()
+    }
+
+    fn view(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, Error> {
+        self.pr(repo, number).view(fields)
+    }
+
+    fn diff(&self, repo: &Repo, number: u64) -> Result<String, Error> {
+        self.pr(repo, number).diff()
+    }
+
+    fn conversation(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+        self.pr(repo, number).conversation()
+    }
+
+    fn line_comments(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+        self.pr(repo, number).line_comments()
+    }
+
+    fn files(&self, repo: &Repo, number: u64) -> Result<Vec<String>, Error> {
+        self.pr(repo, number).files()
+    }
+
+    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, Error> {
+        let query = format!("query={STARTER}");
+        let out = self.read(
+            repo,
+            &[
+                "api",
+                "graphql",
+                "-f",
+                &query,
+                "-f",
+                &format!("id={thread}"),
+            ],
+        )?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's thread".into(),
+            why,
+        })?;
+        Ok(
+            data["data"]["node"]["comments"]["nodes"][0]["author"]["login"]
+                .as_str()
+                .map(str::to_string),
+        )
+    }
+
+    fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "run",
+                "list",
+                "-R",
+                &repo.repo,
+                "--commit",
+                head,
+                "--status",
+                "failure",
+                "--json",
+                "databaseId",
+                "--jq",
+                ".[].databaseId",
+            ],
+        )?;
+        Ok(out.split_whitespace().map(String::from).collect())
+    }
+}
+
+impl Branches for Github {
+    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, Error> {
+        Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
+    }
+
+    fn branches(&self, repo: &Repo) -> Result<Vec<String>, Error> {
+        let mut found = Vec::new();
+        let mut after = String::new();
+        for _ in 0..PAGES {
+            let extra: Vec<(&str, &str)> = if after.is_empty() {
+                vec![]
+            } else {
+                vec![("after", &after)]
+            };
+            let refs = self.refs(repo, ALL, &extra)?;
+            found.extend(names(&refs));
+            let cursor = &refs["pageInfo"]["endCursor"];
+            if refs["pageInfo"]["hasNextPage"] != true || !cursor.is_string() {
+                break;
+            }
+            after = cursor.as_str().unwrap_or_default().into();
+        }
+        Ok(found)
+    }
+
+    fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, Error> {
+        let owner = repo.repo.split('/').next().unwrap_or_default();
+        let quoted = encode(branch, false);
+        let mut found = Vec::new();
+        for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
+            let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
+            let out = self.read(repo, &["api", &path, "--jq", ".[].number"])?;
+            found.extend(out.split_whitespace().map(String::from));
+        }
+        found.sort();
+        found.dedup();
+        Ok(found)
+    }
+
+    fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote {
+        let path = format!(
+            "repos/{}/git/refs/heads/{}",
+            repo.repo,
+            encode(branch, true)
+        );
+        match self.write(repo, &["api", "-X", "DELETE", &path]) {
+            Wrote::Refused(why) if why.0.to_lowercase().contains(MISSING) => Wrote::Already,
+            other => other,
+        }
+    }
+
+    fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote {
+        let wrote = self.write(
+            repo,
+            &[
+                "pr",
+                "create",
+                "--repo",
+                &repo.repo,
+                "--base",
+                base,
+                "--head",
+                branch,
+                "--title",
+                title,
+                "--body-file",
+                &body.to_string_lossy(),
+            ],
+        );
+        match wrote {
+            Wrote::Done(out) => Wrote::Done(out.lines().last().unwrap_or_default().trim().into()),
+            other => other,
+        }
+    }
+
+    fn download(
+        &self,
+        host: &str,
+        repo: &str,
+        tag: &str,
+        name: &str,
+        folder: &Path,
+    ) -> Result<(), Error> {
+        let args: Vec<String> = [
+            "release",
+            "download",
+            tag,
+            "-R",
+            &format!("{host}/{repo}"),
+            "-p",
+            name,
+            "-D",
+            &folder.to_string_lossy(),
+            "--clobber",
+        ]
+        .map(String::from)
+        .to_vec();
+        self.read_within(host, &args, DOWNLOAD)
+            .map(drop)
+            .map_err(Error::from_gh)
+    }
+
+    fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
+        let args: Vec<String> = [
+            "repo",
+            "clone",
+            &repo.repo,
+            target,
+            "--",
+            "--quiet",
+            "--no-checkout",
+        ]
+        .map(String::from)
+        .into();
+        self.read_within(repo.host_or_default(), &args, CLONE)
+            .map(drop)
+    }
+
+    fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                &repo.repo,
+                "--state",
+                "open",
+                "--limit",
+                "100",
+                "--json",
+                "number,title,author,headRefName",
+            ],
+        )?;
+        Ok(serde_json::from_str(&out).unwrap_or_default())
+    }
+
+    fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                &repo.repo,
+                "--head",
+                branch,
+                "--state",
+                "open",
+                "--json",
+                "url",
+                "--jq",
+                ".[0].url // empty",
+            ],
+        )?;
+        Ok(Some(out.trim().to_string()).filter(|url| !url.is_empty()))
+    }
+
+    fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "search", "code", name, "--repo", &repo.repo, "--json", "path", "--limit", "1",
+            ],
+        )?;
+        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+        Ok(found.as_array().is_some_and(|list| !list.is_empty()))
+    }
+
+    fn merged_under(
         &self,
         repo: &Repo,
         branch: &str,
@@ -155,7 +589,7 @@ impl Github {
         }))
     }
 
-    pub fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, Error> {
+    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, Error> {
         let listed = self.listed(
             repo,
             &[
@@ -181,37 +615,15 @@ impl Github {
             })
             .collect())
     }
+}
 
-    fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
-        let mut all = vec!["pr", "list", "-R", &repo.repo];
-        all.extend_from_slice(args);
-        let listed: Value =
-            serde_json::from_str(&self.read(repo, &all)?).map_err(|why| Error::Json {
-                step: "the PR list is not read",
-                why,
-            })?;
-        Ok(listed
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|one| one["isCrossRepository"] != true)
-            .cloned()
-            .collect())
-    }
-
-    fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
-        self.run(host, args, "").map_err(|failed| Unread {
-            reach: failed.reach(),
-            why: brief(said(&failed)),
-        })
-    }
-
-    pub fn login(&self, host: &str) -> Result<String, Unread> {
+impl Account for Github {
+    fn login(&self, host: &str) -> Result<String, Unread> {
         self.asked(host, &["api", "user", "--jq", ".login"])
             .map(|out| out.trim().to_string())
     }
 
-    pub fn unreadable(&self, host: &str, repo: &str) -> Option<Unread> {
+    fn unreadable(&self, host: &str, repo: &str) -> Option<Unread> {
         self.asked(
             host,
             &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
@@ -219,7 +631,7 @@ impl Github {
         .err()
     }
 
-    pub fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, Error> {
+    fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, Error> {
         self.read_on(
             host,
             &[
@@ -239,7 +651,7 @@ impl Github {
         .map_err(brief_error)
     }
 
-    pub fn visible(&self, host: &str) -> Result<String, Error> {
+    fn visible(&self, host: &str) -> Result<String, Error> {
         self.read_on(
             host,
             &[
@@ -253,286 +665,13 @@ impl Github {
         .map_err(brief_error)
     }
 
-    pub fn signed_in(&self, host: &str) -> bool {
+    fn signed_in(&self, host: &str) -> bool {
         self.read_on(host, &["auth", "status"]).is_ok()
     }
 
-    pub fn unreachable(&self, host: &str) -> bool {
+    fn unreachable(&self, host: &str) -> bool {
         self.look(host, &["api", "rate_limit"])
             .is_err_and(|failed| failed.is_network())
-    }
-
-    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
-        let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
-        let mut fields = vec![
-            format!("query={query}"),
-            format!("owner={owner}"),
-            format!("name={name}"),
-        ];
-        fields.extend(extra.iter().map(|(name, value)| format!("{name}={value}")));
-        let mut args = vec!["api", "graphql"];
-        for field in &fields {
-            args.extend(["-f", field]);
-        }
-        let out = self.read(repo, &args)?;
-        let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-            what: format!("GitHub's answer for {} is no JSON", repo.name),
-            why,
-        })?;
-        Ok(page["data"]["repository"]["refs"].clone())
-    }
-
-    pub fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, Error> {
-        Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
-    }
-
-    pub fn branches(&self, repo: &Repo) -> Result<Vec<String>, Error> {
-        let mut found = Vec::new();
-        let mut after = String::new();
-        for _ in 0..PAGES {
-            let extra: Vec<(&str, &str)> = if after.is_empty() {
-                vec![]
-            } else {
-                vec![("after", &after)]
-            };
-            let refs = self.refs(repo, ALL, &extra)?;
-            found.extend(names(&refs));
-            let cursor = &refs["pageInfo"]["endCursor"];
-            if refs["pageInfo"]["hasNextPage"] != true || !cursor.is_string() {
-                break;
-            }
-            after = cursor.as_str().unwrap_or_default().into();
-        }
-        Ok(found)
-    }
-
-    pub fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, Error> {
-        let owner = repo.repo.split('/').next().unwrap_or_default();
-        let quoted = encode(branch, false);
-        let mut found = Vec::new();
-        for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
-            let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
-            let out = self.read(repo, &["api", &path, "--jq", ".[].number"])?;
-            found.extend(out.split_whitespace().map(String::from));
-        }
-        found.sort();
-        found.dedup();
-        Ok(found)
-    }
-
-    pub fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote {
-        let path = format!(
-            "repos/{}/git/refs/heads/{}",
-            repo.repo,
-            encode(branch, true)
-        );
-        match self.write(repo, &["api", "-X", "DELETE", &path]) {
-            Wrote::Refused(why) if why.0.to_lowercase().contains(MISSING) => Wrote::Already,
-            other => other,
-        }
-    }
-
-    pub fn create_pr(
-        &self,
-        repo: &Repo,
-        branch: &str,
-        base: &str,
-        title: &str,
-        body: &Path,
-    ) -> Wrote {
-        let wrote = self.write(
-            repo,
-            &[
-                "pr",
-                "create",
-                "--repo",
-                &repo.repo,
-                "--base",
-                base,
-                "--head",
-                branch,
-                "--title",
-                title,
-                "--body-file",
-                &body.to_string_lossy(),
-            ],
-        );
-        match wrote {
-            Wrote::Done(out) => Wrote::Done(out.lines().last().unwrap_or_default().trim().into()),
-            other => other,
-        }
-    }
-
-    pub fn download(
-        &self,
-        host: &str,
-        repo: &str,
-        tag: &str,
-        name: &str,
-        folder: &Path,
-    ) -> Result<(), Error> {
-        let args: Vec<String> = [
-            "release",
-            "download",
-            tag,
-            "-R",
-            &format!("{host}/{repo}"),
-            "-p",
-            name,
-            "-D",
-            &folder.to_string_lossy(),
-            "--clobber",
-        ]
-        .map(String::from)
-        .to_vec();
-        self.read_within(host, &args, DOWNLOAD)
-            .map(drop)
-            .map_err(Error::from_gh)
-    }
-
-    pub fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
-        let args: Vec<String> = [
-            "repo",
-            "clone",
-            &repo.repo,
-            target,
-            "--",
-            "--quiet",
-            "--no-checkout",
-        ]
-        .map(String::from)
-        .into();
-        self.read_within(repo.host_or_default(), &args, CLONE)
-            .map(drop)
-    }
-
-    pub fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote {
-        self.write(repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"])
-    }
-
-    pub fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
-        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        match self.write(repo, &["api", &path, "-X", "DELETE"]) {
-            Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
-            other => other,
-        }
-    }
-
-    pub fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
-        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        let body = format!("body={}", crate::footer::Footer::Short.add(body));
-        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
-    }
-
-    pub fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, Error> {
-        let query = format!("query={STARTER}");
-        let out = self.read(
-            repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &query,
-                "-f",
-                &format!("id={thread}"),
-            ],
-        )?;
-        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-            what: "GitHub's thread".into(),
-            why,
-        })?;
-        Ok(
-            data["data"]["node"]["comments"]["nodes"][0]["author"]["login"]
-                .as_str()
-                .map(str::to_string),
-        )
-    }
-
-    pub fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
-        let query = format!("query={RESOLVE}");
-        self.write(
-            repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &query,
-                "-f",
-                &format!("id={thread}"),
-            ],
-        )
-    }
-
-    pub fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                &repo.repo,
-                "--state",
-                "open",
-                "--limit",
-                "100",
-                "--json",
-                "number,title,author,headRefName",
-            ],
-        )?;
-        Ok(serde_json::from_str(&out).unwrap_or_default())
-    }
-
-    pub fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                &repo.repo,
-                "--head",
-                branch,
-                "--state",
-                "open",
-                "--json",
-                "url",
-                "--jq",
-                ".[0].url // empty",
-            ],
-        )?;
-        Ok(Some(out.trim().to_string()).filter(|url| !url.is_empty()))
-    }
-
-    pub fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "search", "code", name, "--repo", &repo.repo, "--json", "path", "--limit", "1",
-            ],
-        )?;
-        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
-        Ok(found.as_array().is_some_and(|list| !list.is_empty()))
-    }
-
-    pub fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "run",
-                "list",
-                "-R",
-                &repo.repo,
-                "--commit",
-                head,
-                "--status",
-                "failure",
-                "--json",
-                "databaseId",
-                "--jq",
-                ".[].databaseId",
-            ],
-        )?;
-        Ok(out.split_whitespace().map(String::from).collect())
     }
 }
 

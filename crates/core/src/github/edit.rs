@@ -1,6 +1,6 @@
 #[derive(Default)]
-pub struct Edit<'a> {
-    pub title: Option<&'a str>,
-    pub body_file: Option<&'a str>,
-    pub base: Option<&'a str>,
+pub struct Edit {
+    pub title: Option<String>,
+    pub body_file: Option<String>,
+    pub base: Option<String>,
 }

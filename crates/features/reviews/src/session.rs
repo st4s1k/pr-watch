@@ -1,8 +1,10 @@
 use prw_core::claude;
 use prw_core::config::Settings;
-use prw_core::github::{Facts, Github, Inline, Thread};
+use prw_core::github::{Facts, Github, Inline, ReviewEvent, Thread};
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
@@ -53,7 +55,7 @@ impl SessionWords {
     ) -> Result<Facts, Failure> {
         let key = pr.to_string();
         let facts = Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).facts())
+            .and_then(|github| github.facts(repo, pr.number()))
             .map_err(|e| refused(e.to_string()))?;
         if !facts.open {
             return Err(refused(format!("{key} is not open")));
@@ -127,8 +129,8 @@ impl SessionWords {
                     return Err(refused(format!("{key}: the lock did not go up: {line}")));
                 }
             };
-        if let Err(why) = Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).fold_old_reviews(&lock.id))
+        if let Err(why) =
+            Github::find().and_then(|github| github.fold_old_reviews(repo, pr.number(), &lock.id))
         {
             prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
         }
@@ -245,7 +247,7 @@ impl SessionWords {
 
     fn gh_threads(repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
         Github::find()
-            .and_then(|github| github.pr(repo, pr.number()).threads())
+            .and_then(|github| github.threads(repo, pr.number()))
             .map_err(|e| refused(e.to_string()))
     }
 
@@ -274,7 +276,7 @@ impl SessionWords {
     pub fn hide(repo: &Repo, pr: &PrKey, review: &str) -> Said {
         Self::gh(
             Github::find()
-                .and_then(|github| github.pr(repo, pr.number()).hide_review(review).landed())
+                .and_then(|github| github.hide_review(repo, pr.number(), review).landed())
                 .map(|_| format!("review {review}: folded away\n")),
         )
     }
@@ -299,9 +301,15 @@ impl SessionWords {
         let body = review["body"].as_str().unwrap_or_default();
         let id = Github::find()
             .and_then(|github| {
-                let on_github = github.pr(repo, pr.number());
-                on_github
-                    .review("COMMENT", &claim.head, body, &inline)
+                github
+                    .review(
+                        repo,
+                        pr.number(),
+                        ReviewEvent::Comment,
+                        &claim.head,
+                        body,
+                        &inline,
+                    )
                     .landed()
             })
             .map_err(|e| refused(e.to_string()))?;

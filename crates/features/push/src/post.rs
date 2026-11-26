@@ -1,9 +1,10 @@
 use prw_core::clock;
 use prw_core::footer::Footer;
-use prw_core::github::{Github, GithubPr, Wrote};
+use prw_core::github::{Github, Wrote};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named::Comment;
@@ -21,11 +22,17 @@ pub enum Sent {
 pub struct Post;
 
 impl Post {
-    pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), Error> {
+    pub fn comment(
+        github: &dyn PrWrites,
+        repo: &Repo,
+        number: u64,
+        body: &str,
+        again: bool,
+    ) -> Result<(), Error> {
         let wrote = if again {
-            pr.comment_once(body)
+            github.comment_once(repo, number, body)
         } else {
-            pr.comment_open(body)
+            github.comment_open(repo, number, body)
         };
         wrote.landed().map(drop).map_err(Error::from)
     }
@@ -48,10 +55,12 @@ impl Post {
             None => {}
         }
         let at = format!("{key}/{}", reply.thread);
-        let pr = github.pr(repo, number);
         let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
-            Some(say) => pr.comment(&Comment::quoting(say, &Footer::Short.add(&reply.body))),
-            None => pr.reply(&reply.thread, &reply.body),
+            Some(say) => {
+                let quoting = Comment::quoting(say, &Footer::Short.add(&reply.body));
+                github.comment(repo, number, &quoting)
+            }
+            None => github.reply(repo, number, &reply.thread, &reply.body),
         };
         match wrote {
             Wrote::Done(_) | Wrote::Already => {}

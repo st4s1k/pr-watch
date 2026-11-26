@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::programs::{Fix, HostPrograms, Programs};

@@ -1061,59 +1061,47 @@ fn fable_high_runs_on_neon_xhigh() {
 }
 
 #[test]
-fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort() {
-    let mut w = Fake {
-        settings: "fable high off",
-        ..world(&[
-            answered("You've reached your Fable limit\n"),
-            answered(READY),
-        ])
-    };
-    let end = Session::run(
-        &mut w,
-        "do it",
-        "plan",
-        Opts {
-            size: "XL".into(),
-            ..Opts::default()
-        },
-    );
-    assert_eq!(
-        (end.result.as_str(), w.calls.len()),
-        ("READY abc1234 build", 2)
-    );
-    assert_eq!(
-        (
-            after(&w.calls[0], "--model"),
-            after(&w.calls[0], "--effort")
-        ),
-        (Some("fable"), Some("high"))
-    );
-    assert_eq!(
-        (
-            after(&w.calls[1], "--model"),
-            after(&w.calls[1], "--effort")
-        ),
-        (Some("opus"), Some("max"))
-    );
-    assert!(w.said.iter().any(|line| line.contains(
-        "Fable's limit (claude-fable-5-2) is reached: it starts again at once on Opus at max"
-    )));
-    assert!(w.slept.is_empty());
-    let mut plain = Fake {
-        settings: "fable high off",
-        ..world(&[answered(READY)])
-    };
-    Session::run(
-        &mut plain,
-        "do it",
-        "plan",
-        Opts {
-            size: "L".into(),
-            ..Opts::default()
-        },
-    );
-    assert_eq!(plain.calls.len(), 1);
+fn fables_own_limit_stops_the_session_with_no_switch_to_another_model() {
+    for (label, answer) in [
+        ("plan", "You've reached your Fable limit\n"),
+        ("review", "You've reached your Fable limit\n"),
+        ("groom", "You've reached your Fable limit\n"),
+    ] {
+        let mut w = Fake {
+            settings: "fable high off",
+            ..world(&[answered(answer), answered(READY)])
+        };
+        let end = Session::run(
+            &mut w,
+            "do it",
+            label,
+            Opts {
+                size: "XL".into(),
+                ..Opts::default()
+            },
+        );
+        assert_eq!(w.calls.len(), 1, "{label}");
+        assert_eq!(
+            (
+                after(&w.calls[0], "--model"),
+                after(&w.calls[0], "--effort")
+            ),
+            (Some("fable"), Some("high"))
+        );
+        assert!(end.limited && end.cut_off(), "{label}: {end:?}");
+        assert!(
+            w.said.contains(&format!(
+                "  {label} session: Fable's limit is reached; it runs again after the reset"
+            )),
+            "{:?}",
+            w.said
+        );
+        assert!(
+            w.said.last().unwrap().contains("fable · high"),
+            "{:?}",
+            w.said
+        );
+    }
 }
 
 #[test]
@@ -1538,76 +1526,6 @@ fn the_prompt_gets_its_tools_state_and_work_folders() {
     std::fs::write(app.join("config.json"), r#"{"state_dir": ""}"#).unwrap();
     assert_eq!(SessionWorld::app_state_dir(&home), app.join("state"));
     let _ = std::fs::remove_dir_all(&home);
-}
-
-#[test]
-fn a_review_on_fables_limit_starts_again_on_opus_high() {
-    let mut w = Fake {
-        settings: "fable high off",
-        ..world(&[
-            answered("You've reached your Fable limit\n"),
-            answered("READY 0 finds\n"),
-        ])
-    };
-    let end = Session::run(
-        &mut w,
-        "review it",
-        "review",
-        Opts {
-            size: "XL".into(),
-            ..Opts::default()
-        },
-    );
-    assert_eq!((end.result.as_str(), w.calls.len()), ("READY 0 finds", 2));
-    assert_eq!(
-        (
-            after(&w.calls[0], "--model"),
-            after(&w.calls[0], "--effort")
-        ),
-        (Some("fable"), Some("high"))
-    );
-    assert_eq!(
-        (
-            after(&w.calls[1], "--model"),
-            after(&w.calls[1], "--effort")
-        ),
-        (Some("opus"), Some("high"))
-    );
-    assert!(w.asked.contains(&("review".to_string(), "XL".to_string())));
-}
-
-#[test]
-fn a_groom_on_fables_limit_starts_again_on_opus_high() {
-    let mut w = Fake {
-        settings: "fable high off",
-        ..world(&[
-            answered("You've reached your Fable limit\n"),
-            answered("READY groom\n"),
-        ])
-    };
-    let end = Session::run(&mut w, "groom it", "groom", Opts::default());
-    assert_eq!((end.result.as_str(), w.calls.len()), ("READY groom", 2));
-    assert_eq!(
-        (
-            after(&w.calls[0], "--model"),
-            after(&w.calls[0], "--effort")
-        ),
-        (Some("fable"), Some("high"))
-    );
-    assert_eq!(
-        (
-            after(&w.calls[1], "--model"),
-            after(&w.calls[1], "--effort")
-        ),
-        (Some("opus"), Some("high"))
-    );
-    assert!(
-        w.said
-            .iter()
-            .any(|s| s.contains("groom session: Fable's limit") && s.ends_with("on Opus at high")),
-        "{:?}",
-        w.said
-    );
 }
 
 #[test]

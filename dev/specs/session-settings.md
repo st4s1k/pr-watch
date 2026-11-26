@@ -57,9 +57,12 @@ running session runs on.
 - Review row (By size): the model and effort of the review the runner starts after an M, L or XL build, a model over an
   effort for M, L and XL (M Opus high, L and XL Fable high; S has none: its tests, written first, are its check). Floor: a
   review never runs on Sonnet or Haiku (`set-setting by-size review` refuses both and saves nothing; a saved one reads as
-  unknown). No floor under the build's model: an M review on Opus under a Fable build stays on Opus. Fable's own limit
-  starts a Fable review again on Opus at high. "Runs on" names the review after its build.
-- The Groom job defaults to Fable at high till set (`reader/settings.rs`), and Fable's own limit starts it again on Opus at high (`session/mod.rs`).
+  unknown). No floor under the build's model. An M review on Opus under a Fable build stays on Opus. A review
+  runs as set, whatever model built (the maintainer, 2026-11-26: "I don't want any under the hood model switching").
+  "Runs on" names the review after its build.
+- The Groom job defaults to Fable at high till set (`reader/settings.rs`).
+- A session that meets Fable's limit stops and says "Fable's limit is reached; it runs again after the reset"; its item
+  waits. No other model takes its place.
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
 
 ## Built (tools-batch1, 2026-10-07)

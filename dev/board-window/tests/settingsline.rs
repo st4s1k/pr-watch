@@ -255,11 +255,11 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
             &by(sizes),
         )
     };
-    assert_eq!(line_of("plan", "XL", Value::Null), "fable high off");
+    assert_eq!(line_of("plan", "XL", Value::Null), "opus high off");
     assert_eq!(line_of("build", "XL", Value::Null), "sonnet xhigh off");
     assert_eq!(
         line_of("plan", "XL", json!({"XL": "high"})),
-        "fable high off"
+        "opus high off"
     );
     assert_eq!(
         line_of("build", "XL", json!({"XL": "high"})),
@@ -275,7 +275,7 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
     );
     assert_eq!(
         line_of("plan", "L", json!({"build": {"L": "max"}})),
-        "fable high off"
+        "opus high off"
     );
     assert_eq!(line_of("plan", "", Value::Null), "opus high off");
     assert_eq!(line_of("build", "", Value::Null), "sonnet medium off");

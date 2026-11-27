@@ -468,6 +468,7 @@ const BUILD: Spec = Spec {
         "run view",
         "run list",
         "issue view",
+        "search code",
         "api",
     ],
     builds: true,

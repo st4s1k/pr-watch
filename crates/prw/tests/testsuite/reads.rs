@@ -464,6 +464,23 @@ mod guard_plain_reads {
     }
 
     #[test]
+    fn a_build_session_may_run_gh_search_code() {
+        let (s, folder) = world();
+        let build = limits("build", &folder, &[]);
+
+        let found = bash(&s, &build, &folder, "gh search code x --repo o/r");
+        assert_eq!(found.code, 0, "{}", found.err);
+        for command in [
+            "gh search code x --web",
+            "gh search code x -w",
+            "gh search repos x",
+        ] {
+            let run = bash(&s, &build, &folder, command);
+            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
+        }
+    }
+
+    #[test]
     fn every_session_may_list_branches_and_not_change_one() {
         let (s, folder) = world();
         for kind in KINDS {

@@ -1547,7 +1547,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     let state_dir = StateDir::new(folder.clone());
-    record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
+    Served::record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
     let conn = prw_core::store::open(&state_dir.db()).unwrap();
     let count: i64 = conn
         .query_row(
@@ -1558,7 +1558,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
         .unwrap();
     assert_eq!(count, 0);
 
-    record_draw_lag(&state_dir, "auth#276", "ended", 3);
+    Served::record_draw_lag(&state_dir, "auth#276", "ended", 3);
     let logged = std::fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap();
     assert!(
         logged.contains("draw lag: auth#276 reviewing 2 s"),

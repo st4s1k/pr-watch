@@ -383,6 +383,26 @@ impl<'a> Keep<'a> {
         Ok(Some(before))
     }
 
+    pub fn note_lease(&self, kind: &str, key: &str, now: i64, lasts: i64) -> Result<bool, Failure> {
+        let name = note_name(kind, key);
+        let tx = self.write()?;
+        let held = self
+            .serve_get(&name)?
+            .and_then(|since| since.parse::<i64>().ok())
+            .is_some_and(|since| (now - since).abs() < lasts);
+        if held {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT INTO serve (name, value) VALUES (?1, ?2)
+             ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+            params![name, now.to_string()],
+        )
+        .map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        Ok(true)
+    }
+
     pub fn note_get(&self, kind: &str, key: &str) -> Result<Option<String>, Failure> {
         self.serve_get(&note_name(kind, key))
     }

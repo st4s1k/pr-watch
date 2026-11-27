@@ -2624,6 +2624,41 @@ mod waiting_word {
     }
 
     #[test]
+    fn two_posting_runs_at_once_post_a_drafted_reply_once() {
+        let s = Sandbox::new(PRW);
+        start(&s, false);
+        reply(&s, "t-1");
+        push(&s, &[]);
+        let mut slow = answer(
+            &["api", "graphql"],
+            &["addPullRequestReviewThreadReply"],
+            "{}".into(),
+        );
+        slow["sleep_ms"] = json!(3000);
+        s.world(&json!({ "answers": [thread_quiet(), slow] }).to_string());
+
+        let post = || s.prw(&["post-replies", "orders", "167"]);
+        std::thread::scope(|runs| {
+            let first = runs.spawn(post);
+            let second = post();
+            assert_eq!(second.code, 0, "{}", second.err);
+            assert_eq!(first.join().unwrap().code, 0);
+        });
+
+        let posts = s
+            .gh_calls()
+            .iter()
+            .filter(|call| {
+                let call = call.join(" ");
+                call.contains("addPullRequestReviewThreadReply") && call.contains("Fixed: renamed")
+            })
+            .count();
+        let log = std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap();
+        assert_eq!(posts, 1, "{log}");
+        assert!(log.contains("posted already"), "{log}");
+    }
+
+    #[test]
     fn the_fix_build_and_review_sessions_may_run_it_and_the_others_may_not() {
         let s = Sandbox::new(PRW);
         for (kind, allowed) in [

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
+use crate::keep::Keep;
 use crate::store::broken;
 use crate::wire::Failure;
 
@@ -15,6 +16,9 @@ pub struct Reply {
 const WRITTEN: i64 = 0;
 const DUE: i64 = 1;
 pub(crate) const POSTED: i64 = 2;
+
+const CLAIM: &str = "reply-claim";
+const CLAIM_LASTS: i64 = 600;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Standing {
@@ -188,6 +192,22 @@ impl<'a> Replies<'a> {
         rows.collect::<Result<_, _>>().map_err(broken)
     }
 
+    pub fn claim(&self, key: &str, thread: &str, id: i64, now: i64) -> Result<bool, Failure> {
+        let at = format!("{key}/{thread}");
+        if !Keep::on(self.conn).note_lease(CLAIM, &at, now, CLAIM_LASTS)? {
+            return Ok(false);
+        }
+        let unposted = self.draft(key, thread)?.is_some_and(|draft| draft.id == id);
+        if !unposted {
+            self.release(key, thread)?;
+        }
+        Ok(unposted)
+    }
+
+    pub fn release(&self, key: &str, thread: &str) -> Result<(), Failure> {
+        Keep::on(self.conn).note_del(CLAIM, &format!("{key}/{thread}"))
+    }
+
     pub fn posted(&self, id: i64) -> Result<(), Failure> {
         self.conn
             .execute(
@@ -207,3 +227,7 @@ impl<'a> Replies<'a> {
         rows.collect::<Result<_, _>>().map_err(broken)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/keepreply.rs"]
+mod tests;

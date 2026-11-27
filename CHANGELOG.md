@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review searches Jira before it says there is no ticket
+
+- **Fixed** A review of a PR with no known Jira key now searches Jira for each ticket-like word first.
+  One match is reviewed as the ticket, and several are listed.
+- **Added** `prw jira search <text>` lists up to 10 tickets whose text holds the words. It only reads.
+
 ### Selectable chat text and styled code blocks with copy buttons
 
 - **Fixed** Dragging over any chat message selects text across lines and blocks so Cmd+C, Copy, and Quote work on the selection.

@@ -13,6 +13,7 @@ pub enum JiraWord<'a> {
         service: Option<&'a str>,
     },
     Text(&'a [&'a str]),
+    Search(&'a str),
     Comment {
         key: &'a str,
         file: &'a str,
@@ -57,7 +58,7 @@ pub enum JiraWord<'a> {
     Render(&'a str),
 }
 
-const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] (replaces the story's whole For QA part) | row <KEY> <PR> <file>|--remove [--dry-run] (changes or removes only that PR's row of the Pull requests table) | line <KEY> <section> <old-line-match> <file>|--remove [--dry-run] (changes or removes only the one line under that heading that holds the words) | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
+const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | search <text> (finds up to 10 tickets whose text holds the words) | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] (replaces the story's whole For QA part) | row <KEY> <PR> <file>|--remove [--dry-run] (changes or removes only that PR's row of the Pull requests table) | line <KEY> <section> <old-line-match> <file>|--remove [--dry-run] (changes or removes only the one line under that heading that holds the words) | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
 
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<JiraWord<'a>> {
     Ok(match rest {
@@ -74,6 +75,7 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<JiraWord<'a>> {
             service: Some(service),
         },
         ["text", keys @ ..] if !keys.is_empty() => JiraWord::Text(keys),
+        ["search", text] => JiraWord::Search(text),
         ["comment", key, file] => JiraWord::Comment { key, file },
         ["qa", key, file] => JiraWord::Qa { key, file },
         ["row", key, pr] => JiraWord::Row {

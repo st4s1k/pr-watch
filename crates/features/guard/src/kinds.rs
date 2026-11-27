@@ -122,6 +122,7 @@ const JIRA_READS: Allowed = word(
     Word::Jira,
     &[
         "fetch",
+        "search",
         "root",
         "text",
         "render",
@@ -140,6 +141,7 @@ const JIRA: Allowed = word(
         "line",
         "transition",
         "fetch",
+        "search",
         "root",
         "text",
         "render",

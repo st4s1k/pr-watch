@@ -132,10 +132,11 @@ and PR Watch refreshes a live lock about every minute by itself:
 prw review heartbeat <repo> <pr> --step 3 --detail 'reading the code, 9 of 19 files'
 ```
 
-The steps are 1 Lock (done by `start-pass`), 2 Ticket (skipped when the PR names none: start at 3), 3 Code, 4 Find,
-5 Comments, 6 Verdict. Name a step you skip from the start in the same call, `--skip '2=no ticket'` (the step, `=`,
-why in a few words; once per step): the lock greys it with the reason, and a status at a skipped step counts as the next
-one. A pass that waits for something of its own adds `--waiting '<what>'`; leave it out when the wait ends. The detail says **progress only**, in plain words — `3 reading the code, 9 of 19 files`, `4
+The steps are 1 Lock (done by `start-pass`), 2 Ticket (skipped when there is no ticket to read: start at 3), 3 Code,
+4 Find, 5 Comments, 6 Verdict. Name a step you skip from the start in the same call, `--skip '2=no ticket'` (the step,
+`=`, why in a few words; once per step): the lock greys it with the reason, and a status at a skipped step counts as
+the next one. Skip the Ticket step only after the search of `references/read.md`, step 3, found no one ticket. A pass
+that waits for something of its own adds `--waiting '<what>'`; leave it out when the wait ends. The detail says **progress only**, in plain words — `3 reading the code, 9 of 19 files`, `4
 checking 6 findings`, `5 posting comments`. Never a finding, a verdict or a recap of the PR: text in a
 `REQUEST_CHANGES` body reads as an objection, and a finding belongs in an inline comment on its line.
 

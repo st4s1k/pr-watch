@@ -14,6 +14,7 @@ mod people;
 mod qa;
 mod render;
 mod row;
+mod search;
 mod states;
 mod status;
 mod transition;

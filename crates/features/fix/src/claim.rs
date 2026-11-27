@@ -74,6 +74,9 @@ impl Claim {
                 }
             };
             if !open.contains(&key) || !alive {
+                if !alive && open.contains(&key) {
+                    prw_core::log::action(&format!("{key}: cleared stale claim by {who}"));
+                }
                 Self::drop(conn, &key)?;
             }
         }

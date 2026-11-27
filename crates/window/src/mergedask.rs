@@ -16,7 +16,7 @@ impl MergedAsk {
             title: &asked.sure.title,
             lines: &asked.sure.lines,
             words: &asked.sure.yes,
-            icon: Icon::Cross.image(theme::ICON),
+            icon: Some(Icon::Cross.image(theme::ICON)),
         };
         let answer = question::show(ctx, question, asked.fresh);
         asked.fresh = false;

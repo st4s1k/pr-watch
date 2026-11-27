@@ -21,6 +21,10 @@ struct Asked {
 }
 
 fn asking(first: bool) -> Harness<'static, Asked> {
+    asking_kind(first, false)
+}
+
+fn asking_kind(first: bool, calm: bool) -> Harness<'static, Asked> {
     let lines = vec![
         "Its session closes.".to_string(),
         "Nothing of it was on GitHub.".to_string(),
@@ -35,7 +39,7 @@ fn asking(first: bool) -> Harness<'static, Asked> {
                     title: "Stop the review of api #230?",
                     lines: &lines,
                     words: "Stop",
-                    icon: Icon::Cross.image(theme::ICON),
+                    icon: (!calm).then(|| Icon::Cross.image(theme::ICON)),
                 };
                 let answer = question::show(&ctx, question, asked.first);
                 if answer != Answer::Waiting {
@@ -99,4 +103,20 @@ fn cancel_holds_the_focus_in_the_first_frame_only() {
 fn nothing_is_answered_until_a_button_is_pressed() {
     let harness = asking(true);
     assert_eq!(harness.state().answer, Answer::Waiting);
+}
+
+#[test]
+fn a_calm_question_uses_the_main_button_and_keeps_cancel_focused() {
+    let mut harness = asking_kind(true, true);
+    assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());
+    let rect = harness.get_by_label("Stop").rect();
+    let green = theme::tokens(&harness.ctx).green.to_array();
+    let ppp = harness.ctx.pixels_per_point();
+    let x = ((rect.left() + 3.0) * ppp) as u32;
+    let y = (rect.center().y * ppp) as u32;
+    let image = harness.render().expect("render calm question");
+    assert_eq!(image.get_pixel(x, y).0, green);
+    harness.get_by_label("Stop").click();
+    harness.run();
+    assert_eq!(harness.state().answer, Answer::Yes);
 }

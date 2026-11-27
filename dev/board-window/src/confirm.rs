@@ -63,7 +63,7 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
         title: &asked.title,
         lines: &asked.lines,
         words: &asked.words,
-        icon,
+        icon: Some(icon),
     };
     let answer = question::show(&ctx, question, asked.fresh);
     if answer == Answer::Yes {

@@ -21,7 +21,8 @@ fn one_pr_asks_to_rebase_it_on_its_base_and_names_what_a_push_may_drop() {
     let (title, sub, words) = facts.question().unwrap();
     assert_eq!(title, "Rebase api #199 on main?");
     assert!(sub.starts_with("api #199 · feature/x · behind 3 · drops lena, james"));
-    assert!(sub.contains("--force-with-lease"));
+    assert!(sub.contains("Your branch moves onto main. Nobody's commits are lost; CI runs again."));
+    assert!(!sub.contains("--force-with-lease"));
     assert_eq!(words, "Rebase");
 }
 

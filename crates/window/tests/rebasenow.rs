@@ -355,3 +355,56 @@ fn rebase_all_says_why_in_the_band_when_the_ask_fails() {
         "in the band, and in the status bar"
     );
 }
+
+fn check_calm_button(harness: &mut Harness<'static, App>, button_label: &str) {
+    assert!(
+        harness
+            .query_all_by_label_contains(
+                "Your branch moves onto main. Nobody's commits are lost; CI runs again."
+            )
+            .next()
+            .is_some(),
+        "calm rebase explanation is shown"
+    );
+    assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());
+    let rect = harness.get_by_label(button_label).rect();
+    let green = prw_ui::theme::tokens(&harness.ctx).green.to_array();
+    let ppp = harness.ctx.pixels_per_point();
+    let x = ((rect.left() + 3.0) * ppp) as u32;
+    let y = (rect.center().y * ppp) as u32;
+    let image = harness.render().expect("render rebase question");
+    assert_eq!(
+        image.get_pixel(x, y).0,
+        green,
+        "{button_label} uses the solid main button fill"
+    );
+}
+
+#[test]
+fn rebase_question_for_one_and_several_prs_uses_calm_copy_main_button_and_keeps_cancel_focus() {
+    let (mut harness, _held) = window("rebasenow-calm-one.json");
+    harness.get_by_label("Rebase now").click();
+    harness.run_steps(4);
+    check_calm_button(&mut harness, "Rebase");
+
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("rebasenow-calm-all.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut data = world();
+    let key0 = data.band.cards[0].key.clone();
+    data.band.rebase_all = vec![key0.clone(), "api#214".into()];
+    let mut all_harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            app.state.selected = Some(key0.clone());
+            app
+        });
+    all_harness.run_steps(8);
+    all_harness.get_by_label("Rebase all behind").click();
+    all_harness.run_steps(4);
+    check_calm_button(&mut all_harness, "Rebase all");
+}

@@ -10,6 +10,7 @@ use prw_fix::report::Report;
 use prw_fix::settled::{Close, Outcome, Place};
 use prw_fix::taken;
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::waiting::Tally;
 use prw_reviews::SessionWords;
@@ -58,7 +59,9 @@ impl FixWords<'_> {
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => SessionWords::threads(&self.app.watched(pr.repo())?, &pr),
             Fix::Resolve { repo, thread } => {
-                SessionWords::resolve(&self.app.watched(repo)?, thread)
+                let said = SessionWords::resolve(&self.app.watched(repo)?, thread)?;
+                Picture::thread_resolved(&mut ctx, thread)?;
+                Ok(said)
             }
             Fix::Now(doing) => self.now(&mut ctx, doing),
             Fix::Gone(word) => Err(refused(Self::gone(word))),

@@ -2148,6 +2148,44 @@ mod fix_threads {
         let unknown = s.prw(&["threads", "nowhere", "167"]);
         assert_eq!(unknown.code, 1, "{}", unknown.out);
     }
+
+    #[test]
+    fn a_resolved_thread_leaves_prw_open_at_once() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        s.world(
+            &json!({"answers": [answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into())]})
+                .to_string(),
+        );
+        let open_thread =
+            |id: &str| json!({"id": id, "by": "ann", "path": "b.txt", "line": 1, "body": "why?"});
+        let picture = json!({"pictures": [{
+            "key": "orders#167", "mine": true, "head": "h1", "base": "main", "main": "main",
+            "teammate_comments": 2, "threads": [open_thread("PRRT_1"), open_thread("PRRT_3")],
+        }]});
+        let seen = s.prw_with(&[], &picture.to_string(), &["state", "pictures", "--json"]);
+        assert_eq!(seen.code, 0, "{}", seen.err);
+
+        let done = s.prw(&["resolve", "orders", "PRRT_1"]);
+        assert_eq!(done.code, 0, "{}", done.err);
+
+        let open = s.prw(&["open", "orders", "167"]);
+        assert_eq!(open.code, 0, "{}", open.err);
+        assert!(!open.out.contains("PRRT_1"), "{}", open.out);
+        assert!(open.out.contains("PRRT_3 comment by ann"), "{}", open.out);
+
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let kept: String = db
+            .query_row(
+                "SELECT facts FROM pictures WHERE key = 'orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+        assert_eq!(kept["teammate_comments"], 1, "{kept}");
+        assert_eq!(kept["resolved_threads"][0]["id"], "PRRT_1", "{kept}");
+    }
 }
 
 mod fixing_yours {

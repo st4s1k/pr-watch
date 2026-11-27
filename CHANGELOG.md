@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A resolved comment leaves `prw open` at once
+
+- **Fixed** `prw open` no longer lists a comment whose thread you resolved with `prw resolve`.
+  Before, it listed the comment until the next check read GitHub again.
+- **Fixed** The card moves that comment to its resolved threads at the same moment.
+
 ### A merged ticket with a part by hand says so and becomes your task
 
 - **Fixed** A merged ticket whose plan has a `By hand:` line now becomes your own task at the check.

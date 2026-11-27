@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A conflict session can take one side of a file
+
+- **Fixed** A conflict session may now run `git checkout --ours -- <path>` and
+  `git checkout --theirs -- <path>` on files in its folder. The guard refused both before.
+  Its refusal line names the two forms. Other sessions are refused as before.
+
 ### A review searches Jira before it says there is no ticket
 
 - **Fixed** A review of a PR with no known Jira key now searches Jira for each ticket-like word first.

@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -6,7 +7,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
-use prw_push::post::{Sent, TAKEN};
+use prw_push::post::{Post, Sent, TAKEN};
 
 const MARK: usize = 40;
 
@@ -110,7 +111,11 @@ impl Comments {
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?
             .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
-        match prw_push::post::Post::one(ctx, &watched, &key, &draft) {
+        let sent = match Github::find() {
+            Ok(github) => Post::of(&github).one(ctx, &watched, &key, &draft),
+            Err(why) => Sent::Failed(why.to_string()),
+        };
+        match sent {
             Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
                 Err(refused(format!("{key}: not posted: {why}")))

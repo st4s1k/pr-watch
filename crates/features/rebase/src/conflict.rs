@@ -90,7 +90,7 @@ impl ConflictJob {
                 .and_then(|from| from.base().map(String::from))
                 .unwrap_or_else(|| picture.base.clone())
         };
-        let files = Stopped(&folder).unmerged(&git)?;
+        let files = Stopped::at(&folder, &git).unmerged()?;
         let number_text = pr.number().to_string();
         let text = Self::brief(&pr, &base, &files);
         let job = Job {

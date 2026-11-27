@@ -102,7 +102,11 @@ impl Place<'_> {
 
     fn in_head(self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
         match self {
-            Place::Folder(_) => PushedHead(key).holds(ctx, Path::new(&self.there()?)),
+            Place::Folder(_) => {
+                let there = self.there()?;
+                let git = GitCli::find().map_err(usage)?;
+                PushedHead { key, git: &git }.holds(ctx, Path::new(&there))
+            }
             Place::Diff(_) => Ok(false),
         }
     }

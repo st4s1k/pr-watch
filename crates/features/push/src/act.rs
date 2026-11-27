@@ -2,10 +2,12 @@ use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
+use std::fmt::Display;
 use std::path::Path;
 
 use prw_core::check::{Place, Round};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::table::Registry;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
@@ -21,27 +23,43 @@ use crate::reply::ReplyDraft;
 pub(crate) struct Act;
 
 impl Act {
+    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
+        tool.map_err(|why| log::action(&format!("push: {why}")))
+            .ok()
+    }
+
     pub(crate) fn run(round: &mut Round) {
+        let Some(git) = Self::found(GitCli::find()) else {
+            return;
+        };
+        let Some(github) = Self::found(Github::find()) else {
+            return;
+        };
+        let (push, post) = (Push::of(&git, &github), Post::of(&github));
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
-            .and_then(|()| Self::pushes(ctx, state_dir))
-            .and_then(|()| Self::notes(ctx, state_dir))
+            .and_then(|()| Self::pushes(ctx, state_dir, &push))
+            .and_then(|()| Self::notes(ctx, state_dir, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
-            .and_then(|()| Self::replies(ctx, state_dir))
+            .and_then(|()| Self::replies(ctx, state_dir, post))
         {
             log::action(&format!("push: {}", why.line));
         }
-        Self::worktrees(ctx, state_dir);
+        Self::worktrees(ctx, state_dir, &git);
     }
 
-    fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
+    fn pushes(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        push: &Push,
+    ) -> Result<(), prw_core::wire::Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let Some(pr) = PullRequest::read(ctx, &key)? else {
                 continue;
             };
             if pr.is_pushing() {
-                match Push::held(ctx, state_dir, &key) {
+                match push.held(ctx, state_dir, &key) {
                     Ok(Some(why)) => {
                         log::action(&format!("{key}: the push waits: {why}"));
                         continue;
@@ -52,7 +70,7 @@ impl Act {
                         continue;
                     }
                 }
-                match Push::run(ctx, state_dir, &key, &pr.kept().job) {
+                match push.run(ctx, state_dir, &key, &pr.kept().job) {
                     Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
                     Err(why) => log::action(&why.line),
                 }
@@ -61,7 +79,11 @@ impl Act {
         Ok(())
     }
 
-    fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
+    fn notes(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        post: Post,
+    ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
             if let Some(repo) = key
@@ -69,13 +91,17 @@ impl Act {
                 .ok()
                 .and_then(|pr| settings.repo(pr.repo()))
             {
-                PushNote::post_kept(ctx, &repo, &key);
+                PushNote { post }.post_kept(ctx, &repo, &key);
             }
         }
         Ok(())
     }
 
-    fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
+    fn replies(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        post: Post,
+    ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Replies::on(ctx.conn).keys_due()? {
             if let Some(repo) = key
@@ -83,14 +109,13 @@ impl Act {
                 .ok()
                 .and_then(|pr| settings.repo(pr.repo()))
             {
-                Post::due(ctx, &repo, &key);
+                post.due(ctx, &repo, &key);
             }
         }
         Ok(())
     }
 
-    fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
-        let Ok(git) = GitCli::find() else { return };
+    fn worktrees(ctx: &Ctx, state_dir: &StateDir, git: &GitCli) {
         let busy: Vec<String> = Record::live(ctx.conn)
             .unwrap_or_default()
             .into_iter()
@@ -111,7 +136,7 @@ impl Act {
                 continue;
             };
             if ended && !used {
-                match Checkouts::new(state_dir).remove(&git, &repo, &pr_key) {
+                match Checkouts::new(state_dir).remove(git, &repo, &pr_key) {
                     Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                     Err(why) => log::action(&format!("{key}: {why}")),
                 }

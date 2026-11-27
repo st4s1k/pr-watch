@@ -1,0 +1,248 @@
+use std::path::PathBuf;
+
+use prw_core::footer::Footer;
+use prw_core::git::{Failed, MockGit};
+use prw_core::github::Wrote;
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
+use prw_pr::engine::{PRIVATE, PUSH_NOTE};
+use prw_pr::item::ItemEvent;
+use prw_pr::pr::Pr;
+
+use crate::note::MARKER;
+use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
+
+use super::*;
+
+const NOTE: &str = "1. Renamed the helper.";
+const OFFLINE: &str = "fatal: unable to access the remote: Could not resolve host: github.com";
+const STAGED: [ItemEvent; 4] = [
+    ItemEvent::Found,
+    ItemEvent::Agree,
+    ItemEvent::Fixed,
+    ItemEvent::Stage,
+];
+
+fn pushing(name: &str) -> World {
+    let mut world = World::new(name);
+    world.pr(KEY, Pr::Pushing, picture("read"));
+    world.staged(KEY, "read", "read");
+    world
+}
+
+fn committed() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| true);
+    git.expect_amend().times(1).returning(|_| Ok(()));
+    git
+}
+
+fn lands(folder: PathBuf) -> MockGit {
+    let mut git = committed();
+    no_local_branch(&mut git);
+    git.expect_push_leased()
+        .withf(move |at, branch, read| at == folder && branch == BRANCH && read == "read")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    git.expect_head().returning(|_| Ok("pushed".into()));
+    git
+}
+
+fn failing(why: &'static str, remote: Result<&'static str, &'static str>) -> MockGit {
+    let mut git = committed();
+    git.expect_push_leased()
+        .times(1)
+        .returning(move |_, _, _| Err(Failed::Said(why.into())));
+    git.expect_remote_head().returning(move |_, _| {
+        remote
+            .map(|head| Some(head.into()))
+            .map_err(|why| Failed::Said(why.into()))
+    });
+    git
+}
+
+fn lost() -> MockGit {
+    failing("! [rejected] stale info", Ok("theirs"))
+}
+
+fn run(
+    world: &mut World,
+    git: &MockGit,
+    writes: &MockPrWrites,
+    reads: &MockPrReads,
+) -> Result<(Outcome, Answer), Failure> {
+    let job = world.job(KEY);
+    let state_dir = world.state_dir.clone();
+    let push = Push {
+        git,
+        post: Post { writes, reads },
+    };
+    push.run(&mut world.ctx(NOW), &state_dir, KEY, &job)
+}
+
+fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failure> {
+    run(world, git, &MockPrWrites::new(), &MockPrReads::new())
+}
+
+fn posting_the_note() -> MockPrWrites {
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_comment_open()
+        .withf(|_, number, body| {
+            let footer = Footer::Short.text();
+            *number == 167
+                && body.starts_with(&format!("{MARKER}\n{NOTE}"))
+                && body.matches(footer).count() == 1
+                && body.trim_end().ends_with(footer)
+        })
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    writes
+}
+
+fn read_by_the_review(world: &mut World) {
+    let mut git = MockGit::new();
+    git.expect_head().returning(|_| Ok("read".into()));
+    git.expect_unsaved().returning(|_| false);
+    git.expect_write_tree().returning(|_| Ok("tree".into()));
+    let ctx = world.ctx(NOW);
+    TreeRead::begin(&ctx, &git, KEY, "read", true).unwrap();
+    TreeRead::end(&ctx, KEY, &["f1".to_string()]).unwrap();
+}
+
+#[test]
+fn a_refused_push_is_your_call_with_the_whole_line_and_keeps_the_staged_row() {
+    const REFUSAL: &str = "To https://github.com/acme/orders.git ! [remote rejected] HEAD -> x \
+        remote: error: refusing to update a workflow without `workflow` scope";
+    let mut world = pushing("refused");
+    world.reply(KEY, "t-1", "Fixed.");
+    let (outcome, _) = quietly(&mut world, &failing(REFUSAL, Ok("read"))).unwrap();
+    assert_eq!(outcome, Outcome::Refused(REFUSAL.into()));
+    assert_eq!(world.state(KEY), Pr::YourCall);
+    let why = world.why(KEY);
+    assert!(why.starts_with(REFUSAL) && !why.contains('\n'), "{why}");
+    assert!(world.staged_heads(KEY).is_some());
+}
+
+#[test]
+fn a_push_git_could_not_reach_stays_pushing_and_the_next_run_pushes() {
+    let mut world = pushing("unreached");
+    assert!(quietly(&mut world, &failing(OFFLINE, Err(OFFLINE))).is_err());
+    assert_eq!(world.state(KEY), Pr::Pushing);
+    let git = lands(world.worktree());
+    quietly(&mut world, &git).unwrap();
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_staged_fix_is_amended_and_pushed_with_a_lease_on_the_head_it_read() {
+    let mut world = pushing("leased");
+    let git = lands(world.worktree());
+    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    assert_eq!(outcome, Outcome::Pushed);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert_eq!(world.note(LOST, KEY), None);
+}
+
+#[test]
+fn a_lost_lease_unstages_the_fixes_and_posts_nothing() {
+    let mut world = pushing("lost");
+    world.item(KEY, "f1", &STAGED);
+    world.reply(KEY, "t-1", "Fixed.");
+    let (outcome, _) = quietly(&mut world, &lost()).unwrap();
+    assert_eq!(outcome, Outcome::LeaseLost);
+    assert_eq!(world.item_state(KEY, "f1"), "open");
+    assert!(world.written(KEY).is_empty());
+    assert_eq!(world.note(LOST, KEY).as_deref(), Some("read"));
+    assert_eq!(world.staged_heads(KEY), None);
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_push_that_lands_posts_the_note_once_with_the_mark_of_pr_watch_first() {
+    let mut world = pushing("noted");
+    PushNote::keep_for(&mut world.ctx(NOW), KEY, NOTE).unwrap();
+    let (writes, reads) = (posting_the_note(), quiet_thread());
+    let git = lands(world.worktree());
+    run(&mut world, &git, &writes, &reads).unwrap();
+    let note = PushNote {
+        post: Post {
+            writes: &writes,
+            reads: &reads,
+        },
+    };
+    let repo = world.repo();
+    note.post_kept(&mut world.ctx(NOW), &repo, KEY);
+    assert_eq!(world.note(PUSH_NOTE, KEY), None);
+}
+
+#[test]
+fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
+    let mut world = pushing("note-kept");
+    PushNote::keep_for(&mut world.ctx(NOW), KEY, NOTE).unwrap();
+    quietly(&mut world, &lost()).unwrap();
+    assert_eq!(world.note(PUSH_NOTE, KEY).as_deref(), Some(NOTE));
+    world.enter(KEY, Pr::Pushing);
+    world.staged(KEY, "read", "read");
+    let git = lands(world.worktree());
+    run(&mut world, &git, &posting_the_note(), &MockPrReads::new()).unwrap();
+    assert_eq!(world.note(PUSH_NOTE, KEY), None);
+}
+
+#[test]
+fn a_lost_lease_marks_nothing_and_drops_the_note() {
+    let mut world = pushing("tree-lost");
+    world.item(KEY, "f1", &STAGED);
+    read_by_the_review(&mut world);
+    assert!(world.note("read-tree", KEY).is_some());
+    quietly(&mut world, &lost()).unwrap();
+    assert_eq!(world.note("read-tree", KEY), None);
+    assert_eq!(world.note(PRIVATE, KEY), None);
+    assert_eq!(world.item_state(KEY, "f1"), "open");
+}
+
+#[test]
+fn a_push_that_failed_keeps_the_note_and_the_next_try_marks_the_head() {
+    let mut world = pushing("tree-kept");
+    world.item(KEY, "f1", &STAGED);
+    read_by_the_review(&mut world);
+    assert!(quietly(&mut world, &failing(OFFLINE, Err(OFFLINE))).is_err());
+    assert!(world.note("read-tree", KEY).is_some());
+    assert_eq!(world.item_state(KEY, "f1"), "staged");
+    let mut git = lands(world.worktree());
+    git.expect_tree_of().returning(|_, _| Ok("tree".into()));
+    quietly(&mut world, &git).unwrap();
+    assert_eq!(world.item_state(KEY, "f1"), "done");
+    assert_eq!(world.note(PRIVATE, KEY).as_deref(), Some("pushed"));
+}
+
+fn checkout(clean: bool) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_resolve().returning(|_, _| None);
+    git.expect_worktrees()
+        .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
+    git.expect_rebasing_branch().returning(|_| None);
+    git.expect_clean().returning(move |_| clean);
+    git
+}
+
+fn held(world: &mut World, git: &MockGit) -> Option<String> {
+    let (writes, reads) = (MockPrWrites::new(), MockPrReads::new());
+    let post = Post {
+        writes: &writes,
+        reads: &reads,
+    };
+    let state_dir = world.state_dir.clone();
+    let push = Push { git, post };
+    push.held(&mut world.ctx(NOW), &state_dir, KEY).unwrap()
+}
+
+#[test]
+fn a_held_push_keeps_why_until_your_checkout_is_clear() {
+    let mut world = pushing("held");
+    let why = format!("your checkout of {BRANCH} has uncommitted changes");
+    assert_eq!(held(&mut world, &checkout(false)), Some(why.clone()));
+    assert_eq!(world.note(HOLD, KEY), Some(why));
+    assert_eq!(held(&mut world, &checkout(true)), None);
+    assert_eq!(world.note(HOLD, KEY), None);
+}

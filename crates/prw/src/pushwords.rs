@@ -1,10 +1,11 @@
 use prw_core::action::Parsed;
-use prw_core::github::Edit;
+use prw_core::gitcli::GitCli;
+use prw_core::github::{Edit, Github};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_push::checkout::{Checkout, Press};
-use prw_push::fixes::Staged;
+use prw_push::fixes::Stage;
 use prw_push::note::PushNote;
 use prw_push::predit::Ask;
 use prw_push::reply::ReplyDraft;
@@ -47,7 +48,9 @@ impl PushWords<'_> {
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
         let pr = pr?;
-        let staged = Staged::run(
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let staged = Stage::of(&git, &github).run(
             &mut ctx,
             state_dir,
             &pr,
@@ -108,11 +111,15 @@ impl PushWords<'_> {
         }
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
+        let github = Github::find().map_err(usage)?;
         Ask {
             ctx: &mut ctx,
             state_dir: self.app.state_dir(),
             pr: &pr,
             session: session.as_deref(),
+            branches: &github,
+            writes: &github,
+            reads: &github,
         }
         .run(&Edit {
             title: args.flag("--title").map(String::from),

@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::branches::Branches;
-use prw_core::github::{Edit, Github};
+use prw_core::github::Edit;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
@@ -34,6 +34,9 @@ pub struct Ask<'a, 'c> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
     pub session: Option<&'a str>,
+    pub branches: &'a dyn Branches,
+    pub writes: &'a dyn PrWrites,
+    pub reads: &'a dyn PrReads,
 }
 
 enum Asker {
@@ -143,9 +146,9 @@ impl Ask<'_, '_> {
             if let Some(why) = asker.no_base() {
                 return Err(refused(why));
             }
-            let github = Github::find().map_err(|e| usage(e.to_string()))?;
             let picture = self.ctx.picture(&key)?;
-            let found = github
+            let found = self
+                .branches
                 .merged_under(&repo, &picture.base, &picture.main)
                 .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
             if let Some((number, _)) = found {
@@ -158,8 +161,7 @@ impl Ask<'_, '_> {
         if body_file.is_some_and(|file| !Path::new(file).is_file()) {
             return Err(refused("--body-file is no file"));
         }
-        let github = Github::find().map_err(|e| usage(e.to_string()))?;
-        github
+        self.writes
             .edit(&repo, pr.number(), edit)
             .landed()
             .map_err(|e| refused(e.to_string()))?;
@@ -173,7 +175,7 @@ impl Ask<'_, '_> {
         ));
         let differs = body_file
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(github.view(&repo, pr.number(), "body").ok())
+            .zip(self.reads.view(&repo, pr.number(), "body").ok())
             .and_then(|(file, shown)| first_difference(&file, shown["body"].as_str()?));
         Ok(match differs {
             Some(line) => format!(
@@ -183,3 +185,7 @@ impl Ask<'_, '_> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/predit.rs"]
+mod tests;

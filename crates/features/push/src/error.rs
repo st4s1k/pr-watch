@@ -10,8 +10,6 @@ pub enum Error {
     Git(String),
     #[error("{0}")]
     Stored(String),
-    #[error("no JSON: {0}")]
-    NoJson(#[source] serde_json::Error),
     #[error("{0}")]
     Refused(String),
     #[error("{0}")]
@@ -23,3 +21,7 @@ impl From<prw_core::wire::Failure> for Error {
         Error::Stored(failure.line)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

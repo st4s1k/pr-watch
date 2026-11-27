@@ -27,6 +27,8 @@ pub trait PrReads: Send + Sync {
     fn line_comments(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, GithubError>;
     fn files(&self, repo: &Repo, number: u64) -> Result<Vec<String>, GithubError>;
     fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, GithubError>;
+    fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, GithubError>;
+    fn pr_fields(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, GithubError>;
     fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, GithubError>;
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, GithubError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, GithubError>;

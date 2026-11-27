@@ -1579,7 +1579,6 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
         "git checkout -b other",
         "git checkout HEAD",
         "git checkout HEAD --",
-        "git checkout origin/main -- a.sh",
         "git checkout HEAD -- ../x.sh",
         "git checkout HEAD -- /etc/hosts",
         "git -C /etc checkout HEAD -- a.sh",
@@ -1597,6 +1596,38 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
         &folder,
         "git checkout HEAD -- a.sh"
     )));
+}
+
+#[test]
+fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let run = |command: &str| bash(&s, &fix, &folder, command);
+    for command in [
+        "git checkout origin/main -- a.sh",
+        "git restore --source origin/main a.sh",
+    ] {
+        let out = run(command);
+        assert_eq!(out.code, 0, "{command}: {}", out.err);
+    }
+    for command in [
+        "git checkout origin/main",
+        "git checkout origin/main --",
+        "git checkout origin/main -- ../x.sh",
+        "git checkout origin/main -- /etc/hosts",
+        "git restore --source origin/main",
+        "git restore --source origin/main ../x.sh",
+        "git restore --source main a.sh",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "git checkout origin/main -- a.sh",
+        "git restore --source origin/main a.sh",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
 }
 
 #[test]

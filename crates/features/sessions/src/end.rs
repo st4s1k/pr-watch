@@ -14,7 +14,7 @@ use crate::images::Images;
 use crate::launch::Launcher;
 use crate::pulse::Pulse;
 use crate::record::Record;
-use crate::trust;
+use crate::trust::Trust;
 use crate::worked::Worked;
 use crate::Session;
 
@@ -109,7 +109,7 @@ impl<'a> End<'a> {
             .flatten()
             .filter_map(|line| line.as_str().map(str::to_string))
             .collect();
-        let Some(keys) = trust::answer_keys(&lines) else {
+        let Some(keys) = Trust::answer_keys(&lines) else {
             return false;
         };
         let asked = keep::Keep::on(conn)

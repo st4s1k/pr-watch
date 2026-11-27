@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -68,7 +69,7 @@ impl Report {
             .repo(repo)
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let before = Tally::of(ctx, state_dir, &key)?;
-        let sent = Post::due(ctx, &watched, &key);
+        let sent = Github::find().map_or(0, |github| Post::of(&github).due(ctx, &watched, &key));
         Ok(format!("{key}: {}\n", Self::says(&before, sent)))
     }
 

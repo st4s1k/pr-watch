@@ -94,3 +94,7 @@ impl<'a> Local<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/local.rs"]
+mod tests;

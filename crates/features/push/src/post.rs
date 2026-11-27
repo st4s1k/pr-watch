@@ -4,6 +4,7 @@ use prw_core::github::{Github, Wrote};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
@@ -22,46 +23,51 @@ pub enum Sent {
 
 pub const TAKEN: &str = "posted already, or another run posts it now";
 
-pub struct Post;
+#[derive(Clone, Copy)]
+pub struct Post<'a> {
+    pub(crate) writes: &'a dyn PrWrites,
+    pub(crate) reads: &'a dyn PrReads,
+}
 
-impl Post {
-    pub fn comment(
-        github: &dyn PrWrites,
-        repo: &Repo,
-        number: u64,
-        body: &str,
-        again: bool,
-    ) -> Result<(), Error> {
+impl<'a> Post<'a> {
+    pub fn of(github: &'a Github) -> Post<'a> {
+        Post {
+            writes: github,
+            reads: github,
+        }
+    }
+
+    pub fn comment(&self, repo: &Repo, number: u64, body: &str, again: bool) -> Result<(), Error> {
         let wrote = if again {
-            github.comment_once(repo, number, body)
+            self.writes.comment_once(repo, number, body)
         } else {
-            github.comment_open(repo, number, body)
+            self.writes.comment_open(repo, number, body)
         };
         wrote.landed().map(drop).map_err(Error::from)
     }
 
-    pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
-        Self::claimed(ctx, repo, key, reply).unwrap_or_else(|why| Sent::Failed(why.to_string()))
+    pub fn one(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
+        self.claimed(ctx, repo, key, reply)
+            .unwrap_or_else(|why| Sent::Failed(why.to_string()))
     }
 
-    fn claimed(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
+    fn claimed(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
         if !keep::Replies::on(ctx.conn).claim(key, &reply.thread, reply.id, ctx.now)? {
             return Ok(Sent::Taken);
         }
-        let sent = Self::send(ctx, repo, key, reply);
+        let sent = self.send(ctx, repo, key, reply);
         keep::Replies::on(ctx.conn).release(key, &reply.thread)?;
         sent
     }
 
-    fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
-        let github = Github::find()?;
+    fn send(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
         let thread = ctx
             .picture(key)?
             .threads
             .into_iter()
             .find(|open| open.id == reply.thread);
         let number = key.parse::<PrKey>().map_or(0, |pr| pr.number());
-        match reread::refusal(&github, repo, number, reply, thread.as_ref())? {
+        match reread::refusal(self.reads, repo, number, reply, thread.as_ref())? {
             Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
             Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),
             None => {}
@@ -70,9 +76,9 @@ impl Post {
         let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
             Some(say) => {
                 let quoting = Comment::quoting(say, &Footer::Short.add(&reply.body));
-                github.comment(repo, number, &quoting)
+                self.writes.comment(repo, number, &quoting)
             }
-            None => github.reply(repo, number, &reply.thread, &reply.body),
+            None => self.writes.reply(repo, number, &reply.thread, &reply.body),
         };
         match wrote {
             Wrote::Done(_) | Wrote::Already => {}
@@ -90,14 +96,14 @@ impl Post {
         Ok(Sent::Posted)
     }
 
-    pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
+    pub fn due(&self, ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
         let Ok(replies) = keep::Replies::on(ctx.conn).due(key) else {
             return 0;
         };
         let mut posted = 0;
         for reply in replies {
             let thread = &reply.thread;
-            match Self::one(ctx, repo, key, &reply) {
+            match self.one(ctx, repo, key, &reply) {
                 Sent::Posted => {
                     posted += 1;
                     log::action(&format!("{key}: replied in {thread}"));

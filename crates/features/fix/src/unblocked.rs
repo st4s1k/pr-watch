@@ -1,4 +1,5 @@
 use prw_core::checkouts::{Checkouts, FIX_STOPPED, UNSAVED};
+use prw_core::gitcli::GitCli;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -17,11 +18,15 @@ pub struct Blocked<'a> {
 
 impl Blocked<'_> {
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let Ok(git) = GitCli::find() else {
+            return Ok(());
+        };
         for key in PullRequest::open_keys(ctx)? {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if Stopped(&Checkouts::new(self.state_dir).pr_worktree(&pr_key)).is() {
+            let folder = Checkouts::new(self.state_dir).pr_worktree(&pr_key);
+            if Stopped::at(&folder, &git).is() {
                 self.send_one(ctx, &key)?;
             }
         }

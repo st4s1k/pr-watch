@@ -47,13 +47,13 @@ impl Attempt {
             if !git.rebasing(folder) {
                 return Ok(Attempt::Clean);
             }
-            let files = Stopped(folder).unmerged(git)?;
+            let files = Stopped::at(folder, git).unmerged()?;
             if !files.is_empty() {
                 return Ok(Attempt::Stopped(files));
             }
             let more = git.run(folder, &["-c", "core.editor=true", "rebase", "--continue"]);
             if let Err(why) = more {
-                if git.rebasing(folder) && Stopped(folder).unmerged(git)?.is_empty() {
+                if git.rebasing(folder) && Stopped::at(folder, git).unmerged()?.is_empty() {
                     return Err(Error::Git(said(why)));
                 }
             }

@@ -158,3 +158,23 @@ fn a_span_with_a_merge_commit_has_a_merge() {
     assert!(!git.has_merge(&work, &base, &side).expect("the side"));
     assert!(git.has_merge(&work, &base, "HEAD").expect("the merged"));
 }
+
+#[test]
+fn a_rebased_patch_pairs_with_its_old_self_in_the_range_diff() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the base");
+    repos.run(&work, &["checkout", "--quiet", "-b", "topic"]);
+    let old = repos.commit(&work, "c.txt", "the patch");
+    repos.run(&work, &["checkout", "--quiet", "-b", "ahead", &base]);
+    let moved = repos.commit(&work, "b.txt", "two");
+    repos.run(&work, &["checkout", "--quiet", "topic"]);
+    repos.run(&work, &["rebase", "--quiet", &moved]);
+    let new = git.head(&work).expect("the rebased head");
+    let said = git
+        .range_diff(&work, &base, &old, &moved, &new)
+        .expect("a range diff");
+    let pairs: Vec<&str> = said.lines().collect();
+    assert_eq!(pairs.len(), 1, "{said}");
+    assert!(pairs[0].contains(" = "), "{said}");
+}

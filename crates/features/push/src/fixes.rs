@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -70,8 +71,23 @@ impl Staged {
             held: None,
         }
     }
+}
+
+pub struct Stage<'a> {
+    git: &'a dyn Git,
+    push: Push<'a>,
+}
+
+impl<'a> Stage<'a> {
+    pub fn of(git: &'a GitCli, github: &'a Github) -> Stage<'a> {
+        Stage {
+            git,
+            push: Push::of(git, github),
+        }
+    }
 
     pub fn run(
+        &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         pr: &PrKey,
@@ -98,22 +114,25 @@ impl Staged {
         };
         let folder: PathBuf =
             folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
-        let git = GitCli::find().map_err(usage)?;
         Self::in_worktree(&folder)?;
-        let local = git.head(&folder).map_err(|why| usage(said(why)))?;
-        let staged = git.staged(&folder);
+        let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
+        let staged = self.git.staged(&folder);
         let origin = ctx.picture(&key)?;
         let moved = !origin.head.is_empty() && origin.head != local;
         let rebased = moved
             && Branch {
-                git: &git,
+                git: self.git,
                 folder: &folder,
                 picture: &origin,
                 local: &local,
             }
             .rebased(ctx);
         if !staged && !rebased {
-            return NoPush::run(ctx, state_dir, &key, &job, &folder);
+            let no_push = NoPush {
+                git: self.git,
+                post: self.push.post,
+            };
+            return no_push.run(ctx, state_dir, &key, &job, &folder);
         }
         if moved && !rebased {
             return Err(refused(format!(
@@ -138,13 +157,13 @@ impl Staged {
         let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
             return Ok(Staged::new(answer, "staged"));
         };
-        if let Some(why) = Push::held(ctx, state_dir, &key)? {
+        if let Some(why) = self.push.held(ctx, state_dir, &key)? {
             return Ok(Staged {
                 held: Some(why),
                 ..Staged::new(answer, "held")
             });
         }
-        let (outcome, answer) = Push::run(ctx, state_dir, &key, &start.job)?;
+        let (outcome, answer) = self.push.run(ctx, state_dir, &key, &start.job)?;
         Ok(Staged::new(answer, outcome.word()))
     }
 
@@ -236,3 +255,7 @@ impl Branch<'_> {
         self.git.commit_lines(self.folder, base, head).ok()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fixes.rs"]
+mod tests;

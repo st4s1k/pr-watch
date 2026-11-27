@@ -5,6 +5,7 @@ use std::path::Path;
 
 use prw_core::git::{said, Git};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -26,7 +27,10 @@ use crate::Error;
 use prw_pr::items::ItemRow;
 use prw_pr::request::PullRequest;
 
-pub struct Push;
+pub struct Push<'a> {
+    pub(crate) git: &'a dyn Git,
+    pub(crate) post: Post<'a>,
+}
 
 pub const REBASED_FROM: &str = "rebased-from";
 
@@ -60,8 +64,20 @@ pub const LOST: &str = "pushlost";
 
 const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
-impl Push {
-    pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Failure> {
+impl<'a> Push<'a> {
+    pub fn of(git: &'a GitCli, github: &'a Github) -> Push<'a> {
+        Push {
+            git,
+            post: Post::of(github),
+        }
+    }
+
+    pub fn held(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        key: &str,
+    ) -> Result<Option<String>, Failure> {
         let pr_key: PrKey = key.parse()?;
         let name = pr_key.repo();
         let Some(staged) = keep::Keep::on(ctx.conn).staged(key)? else {
@@ -71,9 +87,8 @@ impl Push {
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
-        let git = GitCli::find().map_err(usage)?;
         let why = Local::problem(
-            &git,
+            self.git,
             &repo,
             Path::new(&staged.folder),
             &branch,
@@ -87,6 +102,7 @@ impl Push {
     }
 
     pub fn run(
+        &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
@@ -106,9 +122,9 @@ impl Push {
                         "{key} has no branch kept: nothing to push to"
                     )));
                 }
-                let git = GitCli::find().map_err(usage)?;
+                let git = self.git;
                 let ids = Self::staged_ids(ctx, key)?;
-                let outcome = Self::fold_and_push(&git, &staged, &branch).map_err(|why| {
+                let outcome = self.fold_and_push(&staged, &branch).map_err(|why| {
                     log::action(&format!("{key}: push failed: {why}"));
                     usage(format!(
                         "{key}: the push failed, the next check tries again: {why}"
@@ -122,7 +138,7 @@ impl Push {
                     if staged.read != staged.head {
                         Carry::after_push(
                             ctx,
-                            &git,
+                            git,
                             Path::new(&staged.folder),
                             key,
                             &picture.base,
@@ -131,13 +147,13 @@ impl Push {
                     }
                     Self::record(ctx, key, head, &ids)?;
                     keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, &staged.read)?;
-                    if Local::follow(&git, &repo, &branch, &staged.head, head) {
+                    if Local::follow(git, &repo, &branch, &staged.head, head) {
                         log::action(&format!(
                             "{key}: your local branch {branch} moved to the pushed head"
                         ));
                     }
                 }
-                Self::end(ctx, &repo, key, job, &outcome)?;
+                self.end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
                     keep::Keep::on(ctx.conn).note_put(LOST, key, &staged.read)?;
                     TreeRead::forget(ctx, key)?;
@@ -145,7 +161,7 @@ impl Push {
                 if let Some(head) = &pushed {
                     TreeRead::after_push(
                         ctx,
-                        &git,
+                        git,
                         Path::new(&staged.folder),
                         key,
                         &staged.read,
@@ -192,13 +208,13 @@ impl Push {
         keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }
 
-    fn fold_and_push(git: &dyn Git, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
+    fn fold_and_push(&self, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
         let folder = Path::new(&staged.folder);
         let broken = |why| Error::Git(said(why));
-        if git.staged(folder) {
-            git.amend(folder).map_err(broken)?;
+        if self.git.staged(folder) {
+            self.git.amend(folder).map_err(broken)?;
         }
-        Ok(match Sent::send(git, folder, branch, &staged.read)? {
+        Ok(match Sent::send(self.git, folder, branch, &staged.read)? {
             Sent::Pushed => Outcome::Pushed,
             Sent::Lost => Outcome::LeaseLost,
             Sent::Refused(words) => Outcome::Refused(words),
@@ -206,6 +222,7 @@ impl Push {
     }
 
     fn end(
+        &self,
         ctx: &mut Ctx,
         repo: &Repo,
         key: &str,
@@ -230,9 +247,9 @@ impl Push {
         keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
         match outcome {
             Outcome::Pushed => {
-                PushNote::post_kept(ctx, repo, key);
+                PushNote { post: self.post }.post_kept(ctx, repo, key);
                 keep::Replies::on(ctx.conn).all_due(key)?;
-                Post::due(ctx, repo, key);
+                self.post.due(ctx, repo, key);
             }
             Outcome::LeaseLost => keep::Replies::on(ctx.conn).drop_written(key)?,
             Outcome::Refused(_) => {}
@@ -265,3 +282,7 @@ impl Push {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/push.rs"]
+mod tests;

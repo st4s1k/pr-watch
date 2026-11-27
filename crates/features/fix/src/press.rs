@@ -5,6 +5,7 @@ use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
+use prw_core::gitcli::GitCli;
 use prw_core::github::{Github, Wrote};
 use prw_core::keep;
 use prw_core::table::Who;
@@ -361,8 +362,14 @@ impl Press {
             Ok(pulled) => pulled,
             Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
+        let (git, github) = match (GitCli::find(), Github::find()) {
+            (Ok(git), Ok(github)) => (git, github),
+            (Err(why), _) => return (false, format!("{toast}: {why}")),
+            (_, Err(why)) => return (false, format!("{toast}: {why}")),
+        };
+        let push = Push::of(&git, &github);
         if pulled.state() == Pr::Staged || pulled.is_pushing() {
-            match Push::held(ctx, state_dir, &key) {
+            match push.held(ctx, state_dir, &key) {
                 Ok(Some(why)) => return (false, format!("{toast}: push held: {why}")),
                 Ok(None) => {}
                 Err(why) => return (false, format!("{toast}: {}", why.line)),
@@ -375,7 +382,7 @@ impl Press {
         let Some(start) = answer.start else {
             return (false, format!("{toast}: no push job to run"));
         };
-        match Push::run(ctx, state_dir, &key, &start.job) {
+        match push.run(ctx, state_dir, &key, &start.job) {
             Ok((PushOutcome::Pushed, _)) => (true, format!("{toast}: pushed")),
             Ok((PushOutcome::LeaseLost, _)) => (
                 false,

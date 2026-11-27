@@ -1,0 +1,104 @@
+use prw_core::git::{Failed, MockGit};
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
+use prw_pr::pr::Pr;
+
+use crate::post::Post;
+use crate::pushworld::{picture, World, BRANCH, KEY, NOW};
+
+use super::*;
+
+fn fixing(name: &str) -> World {
+    let mut world = World::new(name);
+    world.pr(KEY, Pr::Fixing, picture("origin"));
+    world
+}
+
+fn rebased(range: &'static str) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_head().returning(|_| Ok("local".into()));
+    git.expect_staged().returning(|_| true);
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_merge_base().returning(|_, one, _| {
+        let base = if one == "local" {
+            "new-base"
+        } else {
+            "old-base"
+        };
+        Ok(base.into())
+    });
+    git.expect_range_diff()
+        .returning(move |_, _, _, _, _| Ok(range.into()));
+    git.expect_cherry()
+        .returning(|_, _, _, _| Err(Failed::TimedOut));
+    git.expect_changed().returning(|_, _, _| Ok(Vec::new()));
+    git.expect_has_merge().returning(|_, _, _| Ok(false));
+    git.expect_commit_lines()
+        .returning(|_, _, _| Ok(vec!["me\t1\tone".into(), "me\t2\ttwo".into()]));
+    git
+}
+
+fn stage(world: &mut World, git: &MockGit) -> Result<Staged, Failure> {
+    let (writes, reads) = (MockPrWrites::new(), MockPrReads::new());
+    let post = Post {
+        writes: &writes,
+        reads: &reads,
+    };
+    let stage = Stage {
+        git,
+        push: Push { git, post },
+    };
+    let state_dir = world.state_dir.clone();
+    let folder = world.worktree().to_string_lossy().into_owned();
+    let pr: PrKey = KEY.parse().unwrap();
+    stage.run(
+        &mut world.ctx(NOW),
+        &state_dir,
+        &pr,
+        Some(&folder),
+        None,
+        false,
+    )
+}
+
+fn diverged(world: &mut World, range: &'static str) {
+    let why = stage(world, &rebased(range)).err().unwrap().line;
+    assert!(
+        why.contains("your branch and origin have diverged"),
+        "{why}"
+    );
+    assert!(why.contains(&format!("origin/{BRANCH}")), "{why}");
+    assert_eq!(world.staged_heads(KEY), None);
+}
+
+#[test]
+fn a_branch_rebased_from_origin_is_staged_with_origins_head_as_its_read() {
+    let mut world = fixing("rebased");
+    let git = rebased("1:  aaaaaaa = 1:  ccccccc one\n2:  bbbbbbb = 2:  ddddddd two\n");
+    assert_eq!(stage(&mut world, &git).unwrap().outcome, "staged");
+    let heads = ("local".to_string(), "origin".to_string());
+    assert_eq!(world.staged_heads(KEY), Some(heads));
+}
+
+#[test]
+fn a_branch_whose_patches_differ_on_the_new_base_is_diverged() {
+    let mut world = fixing("swapped");
+    let range = "1:  aaaaaaa < -:  ------- one\n-:  ------- > 1:  ccccccc other\n";
+    diverged(&mut world, range);
+}
+
+#[test]
+fn a_branch_with_a_patch_origin_lacks_is_diverged() {
+    let mut world = fixing("lacks");
+    let range = "1:  aaaaaaa = 1:  aaaaaaa one\n-:  ------- > 2:  ddddddd a patch origin lacks\n";
+    diverged(&mut world, range);
+}
+
+#[test]
+fn a_staged_fix_on_a_branch_diverged_from_origin_pushes_nothing_and_keeps_the_reply() {
+    let mut world = fixing("diverged");
+    world.reply(KEY, "t-1", "Fixed: renamed it.");
+    diverged(&mut world, "1:  aaaaaaa < -:  ------- one\n");
+    assert_eq!(world.written(KEY).len(), 1);
+    assert!(world.due(KEY).is_empty());
+}

@@ -49,3 +49,7 @@ impl Leased {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lease.rs"]
+mod tests;

@@ -22,7 +22,7 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-pub const CHECKS: [&str; 4] = ["pgrep", "ps", "bash -n", "sed -n"];
+pub const CHECKS: [&str; 5] = ["pgrep", "ps", "bash -n", "sed -n", "kubectl kustomize"];
 
 const PS_ONLY: &str = "ps runs only with -o <fields>, -O <fields>, -p <pids>, -a, -x, -w";
 
@@ -127,6 +127,26 @@ impl ReadCall<'_> {
                 Ok(())
             }
             _ => Err("bash runs only as bash -n <script> in your folder".into()),
+        }
+    }
+
+    pub(crate) fn kustomize(&self) -> Result<(), Error> {
+        let dir = match self.args {
+            [sub] if sub == "kustomize" => ".",
+            [sub, dir] if sub == "kustomize" => dir.as_str(),
+            _ => {
+                return Err("kubectl runs only as kubectl kustomize [<dir>] in your folder".into());
+            }
+        };
+        if !dir.starts_with('-')
+            && !dir.contains("://")
+            && !dir.contains("git::")
+            && !dir.split(['/', '\\']).any(|part| part == "..")
+            && self.call.limits.may_write(dir, &self.call.cwd)
+        {
+            Ok(())
+        } else {
+            Err("kubectl runs only as kubectl kustomize [<dir>] in your folder".into())
         }
     }
 

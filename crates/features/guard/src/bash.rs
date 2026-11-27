@@ -30,7 +30,7 @@ impl BashCall<'_> {
         };
         format!(
             "{program} is not one of this session's commands.{instead} Use `prw` with the words of your list, {git}, `gh` reads \
-             ({}), grep, rg, find, ls, cat, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n{}.",
+             ({}), grep, rg, find, ls, cat, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize{}.",
             spec.gh.join(", "),
             if spec.builds {
                 " and the repo's own build and test commands"
@@ -92,6 +92,7 @@ impl BashCall<'_> {
             }
             "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),
             "bash" => reading("bash", args).syntax().map(|()| Pass::Plain),
+            "kubectl" => reading("kubectl", args).kustomize().map(|()| Pass::Plain),
             _ if reads::is_read(name) => reading(name, args).check().map(|()| Pass::Plain),
             _ if limits.spec.builds => build
                 .check()

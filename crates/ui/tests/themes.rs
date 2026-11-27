@@ -140,6 +140,26 @@ fn each_palettes_text_reads_on_its_ground() {
 }
 
 #[test]
+fn each_palette_code_bg_differs_and_reads() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        assert_ne!(p.code_bg, p.raised, "{}: code_bg != raised", scheme.name);
+        assert_ne!(
+            p.code_bg, p.blue_wash,
+            "{}: code_bg != blue_wash",
+            scheme.name
+        );
+        assert_ne!(p.code_bg, p.bg, "{}: code_bg != bg", scheme.name);
+        let got = contrast(p.text, p.code_bg);
+        assert!(
+            got >= 4.5,
+            "{}: text on code_bg is {got:.2}:1 (< 4.5:1)",
+            scheme.name
+        );
+    }
+}
+
+#[test]
 fn the_installed_theme_is_dark_or_light_by_its_palette() {
     for scheme in Scheme::ALL {
         let ctx = egui::Context::default();

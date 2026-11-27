@@ -31,6 +31,7 @@ pub enum Icon {
     Comment,
     Commit,
     Check,
+    Copy,
     Cross,
     Refresh,
     Pause,
@@ -89,6 +90,9 @@ impl Icon {
                 svg!(r#"<circle cx="8" cy="8" r="2.2"/><path d="M1.5 8h4.3M10.2 8h4.3"/>"#)
             }
             Icon::Check => svg!(r#"<path d="M3.5 8.5l3 3 6-7"/>"#),
+            Icon::Copy => svg!(
+                r#"<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>"#
+            ),
             Icon::Cross => svg!(r#"<path d="M4 4l8 8M12 4l-8 8"/>"#),
             Icon::Refresh => svg!(
                 r#"<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7"/><path d="M13.5 2.5v3.2h-3.2"/>"#

@@ -24,6 +24,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(QuietTextPart),
         Box::new(SelectableTextPart),
         Box::new(InlinePiecesPart),
+        Box::new(CodeBlockPart),
         Box::new(StepBarPart),
     ]
 }
@@ -716,6 +717,56 @@ impl Part for StepBarPart {
         ui.scope(|ui| {
             ui.set_max_width(theme::KIT_INLINE_WIDTH);
             step_bar(ui, "Review steps", &segs);
+        });
+    }
+}
+
+pub struct CodeBlockPart;
+
+impl Part for CodeBlockPart {
+    fn id(&self) -> &'static str {
+        "code-block"
+    }
+
+    fn title(&self) -> &'static str {
+        "Code block"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Fenced code box on code_bg with monospace selectable text and a Copy code icon button."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon-button"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "code",
+            "let count = 1;\nprintln!(\"{count}\");",
+            "Code lines inside the block.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Copying runs at once with no wait."),
+            error: StateEntry::Lacks("None. A code block only shows and copies text."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let code = fixture.text("code").to_string();
+        ui.scope(|ui| {
+            ui.set_max_width(theme::KIT_INLINE_WIDTH);
+            let _ = crate::codeblock::code_block(ui, &code);
         });
     }
 }

@@ -60,6 +60,13 @@ impl<'a> Row<'a> {
     }
 
     fn calls(&self) -> usize {
+        let fix_live = text(&self.pr["state"]) == "fixing"
+            && list(&self.pr["live"])
+                .iter()
+                .any(|line| truthy(&line["fix"]));
+        if fix_live {
+            return 0;
+        }
         list(&self.pr["calls"]).len()
     }
 

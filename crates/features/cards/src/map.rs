@@ -107,6 +107,21 @@ pub fn map(
         Which::Ticket => key.to_string(),
         _ => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
     };
+    let active = match (which, owner) {
+        (Which::Pr, Owner::Session(kind)) => prw_sessions::record::Record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .any(|one| {
+                one.kind == kind
+                    && if kind == prw_core::session::Kind::Build {
+                        !ticket.is_empty() && one.key == ticket
+                    } else {
+                        one.pr == key
+                    }
+            }),
+        (_, Owner::Session(_) | Owner::Itself | Owner::App) => true,
+        _ => false,
+    };
     let prs = ticket_prs(&cards, &ticket);
     let started = moves.first().map(|row| row.to.as_str());
     let whole: &[&str] = match which {
@@ -121,9 +136,52 @@ pub fn map(
             "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
             "since": clock::stamp(kept.since),
             "words": me.map_or(String::new(), |card| card.say()),
-            "running": !ended && !kept.parked && !stopped && matches!(owner, Owner::Session(_) | Owner::Itself | Owner::App),
+            "running": !ended && !kept.parked && !stopped && active,
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
         "partial": partial,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stages::Stages;
+
+    #[test]
+    fn stages_only_marks_session_state_running_while_its_session_lives() {
+        let dir = std::env::temp_dir().join(format!("prw-card-map-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        conn.execute(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job, parked)
+             VALUES ('pr', 'orders#167', 'fixing', 9, 1000, 'app', 'findings read in the picture', 'fix-orders#167-9', 0)",
+            [],
+        )
+        .unwrap();
+        let got = map(&conn, &reg, "orders#167", &Which::Pr, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(got["now"]["running"], false, "{got}");
+        let stages = Stages::of(&got, &reg, 1000).unwrap();
+        assert_eq!(stages["tone"], "waits", "{stages}");
+
+        conn.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('ORD-5-orders-167-fix', 'fix', 'ORD-5', 'orders#167', 'fix-orders#167-9', 'h', '', 1, 'working', 1)",
+            [],
+        )
+        .unwrap();
+        let got = map(&conn, &reg, "orders#167", &Which::Pr, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(got["now"]["running"], true, "{got}");
+        let stages = Stages::of(&got, &reg, 1000).unwrap();
+        assert_eq!(stages["tone"], "run", "{stages}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

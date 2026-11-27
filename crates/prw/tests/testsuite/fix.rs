@@ -185,6 +185,173 @@ pub(crate) mod pr_fix {
         assert_eq!(w.sessions().len(), 1, "{:?}", w.sessions());
     }
 
+    fn actions_log(w: &World) -> String {
+        std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_fixing_pr_with_only_your_call_work_and_no_session_moves_to_your_call_once() {
+        let w = World::new(NO_REVIEW);
+        let remote = remote(&w.s);
+        github(
+            &w,
+            &remote,
+            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+        );
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let kept_before = kept(&w.s, "orders#167");
+        assert_eq!(kept_before["state"], "fixing");
+        let job = kept_before["job"].as_str().unwrap().to_string();
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+            ["note:said:orders#167/t-1", "your call: which name?"],
+        )
+        .unwrap();
+        drop(db);
+        assert_eq!(
+            prw(
+                &w,
+                T0,
+                &[
+                    "state",
+                    "item",
+                    "orders#167",
+                    "f1",
+                    "found",
+                    "--by",
+                    "app",
+                    "--job",
+                    &job,
+                    "--kind",
+                    "finding",
+                ],
+            )
+            .code,
+            0
+        );
+        assert_eq!(
+            prw(
+                &w,
+                T0,
+                &[
+                    "state",
+                    "item",
+                    "orders#167",
+                    "f1",
+                    "your_call",
+                    "--by",
+                    "you",
+                    "--job",
+                    &job,
+                ],
+            )
+            .code,
+            0
+        );
+        assert_eq!(
+            prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]).code,
+            0
+        );
+        let log_before = actions_log(&w);
+        assert_eq!(prw(&w, T1, &["check", "--once"]).code, 0);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        let added = actions_log(&w)[log_before.len()..].to_string();
+        let reasons: Vec<_> = added
+            .lines()
+            .filter(|line| line.contains("orders#167: the open work waits for your call"))
+            .collect();
+        assert_eq!(reasons.len(), 1, "{added}");
+
+        assert_eq!(prw(&w, T9, &["check", "--once"]).code, 0);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        assert_eq!(
+            actions_log(&w)
+                .lines()
+                .filter(|line| line.contains("orders#167: the open work waits for your call"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_fixing_pr_with_a_stale_session_record_or_stale_claim_clears_it_and_starts_fixing() {
+        let w = World::new(NO_REVIEW);
+        let remote = remote(&w.s);
+        github(
+            &w,
+            &remote,
+            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+        );
+        assert_eq!(
+            prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]).code,
+            0
+        );
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('dead-claimer', 'plan', 'ORD-5', '', '', '', '', 1, 'ended', 1)",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES ('note:claim:orders#167', 'dead-claimer')",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('stale-fix', 'fix', 'ORD-5', 'orders#167', '', 'dead-host', '', 1, 'working', 1)",
+            [],
+        )
+        .unwrap();
+        drop(db);
+
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let log = actions_log(&w);
+        assert!(log.contains("cleared stale claim"), "{log}");
+        assert!(
+            log.contains("cleared stale session record stale-fix"),
+            "{log}"
+        );
+        assert!(
+            w.sessions()
+                .iter()
+                .any(|one| one["pr"] == "orders#167" && one["kind"] == "fix"),
+            "{:?} {log}",
+            w.sessions()
+        );
+    }
+
+    #[test]
+    fn a_fixing_pr_with_live_claim_logs_why_once() {
+        let w = World::new(NO_REVIEW);
+        let remote = remote(&w.s);
+        github(
+            &w,
+            &remote,
+            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+        );
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        assert_eq!(prw(&w, T0, &["claim", "orders", "167"]).code, 0);
+        assert_eq!(
+            prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]).code,
+            0
+        );
+        assert_eq!(prw(&w, T1, &["check", "--once"]).code, 0);
+        assert!(w.sessions().is_empty());
+        assert_eq!(prw(&w, T9, &["check", "--once"]).code, 0);
+        let log = actions_log(&w);
+        assert_eq!(
+            log.lines()
+                .filter(|line| line.contains("orders#167: claimed by a terminal"))
+                .count(),
+            1,
+            "{log}"
+        );
+    }
+
     #[test]
     fn what_prw_does_to_a_pr_part_two() {
         let w = World::new(NO_REVIEW);

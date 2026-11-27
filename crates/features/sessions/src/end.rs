@@ -53,6 +53,12 @@ impl<'a> End<'a> {
             let starting = session.state == "starting" && session.began + START_GRACE > now;
             let info = Client::new(self.state_dir).info(&session.host);
             if !starting && info.is_err() {
+                if !session.pr.is_empty() {
+                    log::action(&format!(
+                        "{}: cleared stale session record {}",
+                        session.pr, session.id
+                    ));
+                }
                 Worked::of(self.state_dir).log(conn, &session, None);
                 Images::of(self.state_dir).prune();
                 Record::set_state(conn, &session.id, Session::Ended)?;

@@ -1,4 +1,5 @@
 use prw_core::checkouts;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -221,11 +222,9 @@ impl Pressed<'_> {
         let key = self.key;
         let picture = ctx.picture(key)?;
         let (repo, git, _) = Rebase::tools(state_dir, key)?;
-        let clone = checkouts::Checkouts::new(state_dir).clone_fetch(
-            &git,
-            &repo,
-            &[&picture.base, &picture.branch],
-        )?;
+        let github = Github::find()?;
+        let clone = checkouts::Checkouts::new(state_dir, &git, &github)
+            .clone_fetch(&repo, &[&picture.base, &picture.branch])?;
         let base = format!("refs/remotes/origin/{}", picture.base);
         let main = git
             .run(&clone, &["rev-parse", &base])

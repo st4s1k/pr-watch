@@ -15,6 +15,8 @@ pub enum WorkError {
     #[error(transparent)]
     CoreGit(#[from] prw_core::GitError),
     #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
+    #[error(transparent)]
     Checkouts(#[from] prw_core::CheckoutsError),
     #[error("{0}")]
     Stored(String),

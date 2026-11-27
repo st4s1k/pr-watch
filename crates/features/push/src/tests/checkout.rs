@@ -1,0 +1,81 @@
+use std::path::PathBuf;
+
+use prw_core::branches::MockBranches;
+use prw_core::checkouts::UNSAVED;
+use prw_core::git::MockGit;
+use prw_core::prkey::PrKey;
+use prw_core::session::Kind;
+use prw_core::CheckoutsError;
+use prw_sessions::record::Record;
+
+use crate::pushworld::{picture, World, KEY, NOW};
+
+use super::*;
+
+fn checked_out(world: &World) -> PathBuf {
+    let pr: PrKey = KEY.parse().unwrap();
+    let clone = world.state_dir.checkouts().join(".repos").join("orders");
+    let place = world.state_dir.pr_worktree(&pr);
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    place
+}
+
+fn moved_and_dirty() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_rebasing().returning(|_| false);
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_head().returning(|_| Ok("old".into()));
+    git.expect_resolve().returning(|_, _| Some("new".into()));
+    git.expect_files()
+        .returning(|_, _| Ok(vec!["b.txt".into()]));
+    git
+}
+
+fn ensure(world: &mut World) -> Result<PathBuf, Error> {
+    let (git, branches) = (moved_and_dirty(), MockBranches::new());
+    let state_dir = world.state_dir.clone();
+    let repo = world.repo();
+    let checkout = Checkout {
+        state_dir: &state_dir,
+        git: &git,
+        branches: &branches,
+    };
+    let pr: PrKey = KEY.parse().unwrap();
+    checkout.ensure(&world.ctx(NOW), &repo, &pr, &picture("head"))
+}
+
+#[test]
+fn a_dirty_checkout_with_no_session_says_the_changes_are_left_from_an_earlier_session() {
+    let mut world = World::new("dirty-alone");
+    checked_out(&world);
+    let why = ensure(&mut world).unwrap_err();
+    assert!(
+        matches!(&why, Error::Unsaved(said) if said.starts_with(UNSAVED)),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_dirty_checkout_with_a_live_session_keeps_its_owner_is_working_there() {
+    let mut world = World::new("dirty-held");
+    let place = checked_out(&world);
+    let record = Record {
+        id: "fix167".into(),
+        kind: Kind::Fix,
+        pr: KEY.into(),
+        host: "fix167".into(),
+        folder: place.to_string_lossy().into_owned(),
+        ..Record::default()
+    };
+    Record::claim(&mut world.conn, &record, false).unwrap();
+    let why = ensure(&mut world).unwrap_err();
+    assert!(
+        matches!(
+            why,
+            Error::Checkouts(CheckoutsError::OwnerWorking(ref at)) if *at == place
+        ),
+        "{why}"
+    );
+}

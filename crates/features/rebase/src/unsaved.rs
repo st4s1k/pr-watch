@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -26,7 +27,7 @@ pub struct Worktree<'a> {
 
 impl Worktree<'_> {
     pub(crate) fn folder(&self) -> PathBuf {
-        Checkouts::new(self.state_dir).pr_worktree(self.pr)
+        self.state_dir.pr_worktree(self.pr)
     }
 
     fn stopped(&self) -> bool {
@@ -122,16 +123,22 @@ impl Worktree<'_> {
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
         !self.stopped()
             && Checkout::session_in(ctx, &self.folder()).is_none()
-            && GitCli::find().is_ok_and(|git| {
-                !Checkouts::new(self.state_dir)
-                    .leftovers(&git, self.pr, head)
-                    .is_empty()
-            })
+            && self.has_leftovers(head)
+    }
+
+    fn has_leftovers(&self, head: &str) -> bool {
+        let (Ok(git), Ok(github)) = (GitCli::find(), Github::find()) else {
+            return false;
+        };
+        let checkouts = Checkouts::new(self.state_dir, &git, &github);
+        !checkouts.leftovers(self.pr, head).is_empty()
     }
 
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
-        let found =
-            Checkout::ensure(ctx, self.state_dir, repo, self.pr, picture).map_err(Error::Push);
+        let (git, github) = (GitCli::find()?, Github::find()?);
+        let found = Checkout::of(self.state_dir, &git, &github)
+            .ensure(ctx, repo, self.pr, picture)
+            .map_err(Error::Push);
         if !Self::unsaved(&found) {
             return found;
         }

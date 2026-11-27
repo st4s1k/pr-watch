@@ -1,12 +1,15 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::settings::Repo;
-use prw_core::wire::{refused, usage, Failure};
+use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
@@ -14,7 +17,11 @@ use prw_sessions::record::Record;
 use crate::stopped::Stopped;
 use crate::Error;
 
-pub struct Checkout;
+pub struct Checkout<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) git: &'a dyn Git,
+    pub(crate) branches: &'a dyn Branches,
+}
 
 #[derive(Clone, Copy)]
 pub enum Press {
@@ -22,7 +29,19 @@ pub enum Press {
     Throw,
 }
 
-impl Checkout {
+impl<'a> Checkout<'a> {
+    pub fn of(state_dir: &'a StateDir, git: &'a GitCli, github: &'a Github) -> Self {
+        Checkout {
+            state_dir,
+            git,
+            branches: github,
+        }
+    }
+
+    fn checkouts(&self) -> Checkouts<'a> {
+        Checkouts::new(self.state_dir, self.git, self.branches)
+    }
+
     pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
         let place = place.to_string_lossy();
         prw_sessions::record::Record::live(ctx.conn)
@@ -32,18 +51,17 @@ impl Checkout {
     }
 
     pub fn ensure(
+        &self,
         ctx: &Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         picture: &Picture,
     ) -> Result<PathBuf, Error> {
-        let git = GitCli::find()?;
-        let place = Checkouts::new(state_dir).pr_worktree(pr);
-        Stopped::at(&place, &git).give_up(ctx);
+        let place = self.state_dir.pr_worktree(pr);
+        Stopped::at(&place, self.git).give_up(ctx);
         let live = Self::session_in(ctx, &place).is_some();
-        Checkouts::new(state_dir)
-            .ensure(&git, repo, pr, &picture.branch, &picture.head, live)
+        self.checkouts()
+            .ensure(repo, pr, &picture.branch, &picture.head, live)
             .map_err(|why| match why {
                 prw_core::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
                 why @ (prw_core::CheckoutsError::OwnerWorking(_)
@@ -55,14 +73,15 @@ impl Checkout {
             })
     }
 
-    pub fn run(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<PathBuf, Failure> {
-        let (watched, picture) = Self::of(ctx, state_dir, pr)?;
-        Self::ensure(ctx, state_dir, &watched, pr, &picture).map_err(|why| refused(why.to_string()))
+    pub fn run(&self, ctx: &Ctx, pr: &PrKey) -> Result<PathBuf, Failure> {
+        let (watched, picture) = self.watched(ctx, pr)?;
+        self.ensure(ctx, &watched, pr, &picture)
+            .map_err(|why| refused(why.to_string()))
     }
 
-    fn of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
+    fn watched(&self, ctx: &Ctx, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
         let (key, repo) = (pr.to_string(), pr.repo());
-        let watched = Settings::of(state_dir)
+        let watched = Settings::of(self.state_dir)
             .repo(repo)
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let picture = ctx.picture(&key)?;
@@ -74,32 +93,24 @@ impl Checkout {
         Ok((watched, picture))
     }
 
-    pub fn press(
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        pr: &PrKey,
-        how: Press,
-    ) -> Result<PathBuf, Failure> {
-        let (watched, picture) = Self::of(ctx, state_dir, pr)?;
-        if Self::session_in(ctx, &Checkouts::new(state_dir).pr_worktree(pr)).is_some() {
+    pub fn press(&self, ctx: &Ctx, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
+        let (watched, picture) = self.watched(ctx, pr)?;
+        if Self::session_in(ctx, &self.state_dir.pr_worktree(pr)).is_some() {
             return Err(refused(format!(
                 "a session works in {}: its owner is working there",
                 pr.shown()
             )));
         }
-        let git = GitCli::find().map_err(usage)?;
+        let checkouts = self.checkouts();
+        let (branch, head) = (&picture.branch, &picture.head);
         match how {
-            Press::Keep => {
-                Checkouts::new(state_dir).keep(&git, &watched, pr, &picture.branch, &picture.head)
-            }
-            Press::Throw => Checkouts::new(state_dir).throw_away(
-                &git,
-                &watched,
-                pr,
-                &picture.branch,
-                &picture.head,
-            ),
+            Press::Keep => checkouts.keep(&watched, pr, branch, head),
+            Press::Throw => checkouts.throw_away(&watched, pr, branch, head, ctx.now),
         }
         .map_err(refused)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/checkout.rs"]
+mod tests;

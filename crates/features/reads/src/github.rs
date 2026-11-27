@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prw_core::branches::Branches;
 use prw_core::checkouts;
@@ -10,6 +10,7 @@ use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
+use prw_core::CheckoutsError;
 use serde_json::Value;
 
 const DIFF_LINES: usize = 400;
@@ -264,20 +265,14 @@ impl<'a> GitHubRead<'a> {
                 return Err(usage(format!("{sha:?} is not a commit")));
             }
         }
-        let git = GitCli::find().map_err(usage)?;
-        let clone = checkouts::Checkouts::new(self.state_dir)
-            .clone_fetch_pr(&git, &repo, n)
-            .map_err(usage)?;
+        let (git, clone) = self.fetched(|checkouts| checkouts.clone_fetch_pr(&repo, n))?;
         git.run(&clone, &["diff", &format!("{old}..{new}")])
             .map_err(|why| usage(said(why)))
     }
 
     pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
         let (repo, n, path) = (self.repo()?, number(n)?, inside(path)?);
-        let git = GitCli::find().map_err(usage)?;
-        let clone = checkouts::Checkouts::new(self.state_dir)
-            .clone_fetch_pr(&git, &repo, n)
-            .map_err(usage)?;
+        let (git, clone) = self.fetched(|checkouts| checkouts.clone_fetch_pr(&repo, n))?;
         let (_, out) = git
             .read(
                 &clone,
@@ -340,12 +335,20 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    fn clone_of(&self) -> Result<(GitCli, std::path::PathBuf, Repo), Failure> {
-        let repo = self.repo()?;
+    fn fetched(
+        &self,
+        fetch: impl FnOnce(&checkouts::Checkouts) -> Result<PathBuf, CheckoutsError>,
+    ) -> Result<(GitCli, PathBuf), Failure> {
         let git = GitCli::find().map_err(usage)?;
-        let clone = checkouts::Checkouts::new(self.state_dir)
-            .clone_fetch(&git, &repo, &["main"])
-            .map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let clone =
+            fetch(&checkouts::Checkouts::new(self.state_dir, &git, &github)).map_err(usage)?;
+        Ok((git, clone))
+    }
+
+    fn clone_of(&self) -> Result<(GitCli, PathBuf, Repo), Failure> {
+        let repo = self.repo()?;
+        let (git, clone) = self.fetched(|checkouts| checkouts.clone_fetch(&repo, &["main"]))?;
         Ok((git, clone, repo))
     }
 
@@ -376,10 +379,7 @@ impl<'a> GitHubRead<'a> {
 
     pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
         let (repo, n, pattern) = (self.repo()?, number(n)?, pattern_of(pattern)?);
-        let git = GitCli::find().map_err(usage)?;
-        let clone = checkouts::Checkouts::new(self.state_dir)
-            .clone_fetch_pr(&git, &repo, n)
-            .map_err(usage)?;
+        let (git, clone) = self.fetched(|checkouts| checkouts.clone_fetch_pr(&repo, n))?;
         let lines = self.grep(&git, &clone, &format!("refs/remotes/pr/{n}"), pattern)?;
         Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
     }

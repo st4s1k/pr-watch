@@ -37,6 +37,7 @@ impl Act {
         };
         let (push, post) = (Push::of(&git, &github), Post::of(&github));
         let state_dir = round.state_dir;
+        let checkouts = Checkouts::new(state_dir, &git, &github);
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
@@ -46,7 +47,7 @@ impl Act {
         {
             log::action(&format!("push: {}", why.line));
         }
-        Self::worktrees(ctx, state_dir, &git);
+        Self::worktrees(ctx, state_dir, &checkouts);
     }
 
     fn pushes(
@@ -115,14 +116,14 @@ impl Act {
         Ok(())
     }
 
-    fn worktrees(ctx: &Ctx, state_dir: &StateDir, git: &GitCli) {
+    fn worktrees(ctx: &Ctx, state_dir: &StateDir, checkouts: &Checkouts) {
         let busy: Vec<String> = Record::live(ctx.conn)
             .unwrap_or_default()
             .into_iter()
             .map(|session| session.folder)
             .collect();
         let settings = Settings::of(state_dir);
-        for (name, number, folder) in Checkouts::new(state_dir).all() {
+        for (name, number, folder) in checkouts.all() {
             let pr_key = PrKey::new(&name, number);
             let key = pr_key.to_string();
             let ended = PullRequest::read(ctx, &key)
@@ -136,7 +137,7 @@ impl Act {
                 continue;
             };
             if ended && !used {
-                match Checkouts::new(state_dir).remove(git, &repo, &pr_key) {
+                match checkouts.remove(&repo, &pr_key) {
                     Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                     Err(why) => log::action(&format!("{key}: {why}")),
                 }

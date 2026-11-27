@@ -1,3 +1,6 @@
+use prw_core::checkouts::Checkouts;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::table::{TableDef, Who};
@@ -57,7 +60,14 @@ impl YourCall<'_> {
             .table()?
             .state(pr.id())
             .and_then(|def| def.owner.session());
-        let world = WorldOf(&pr_key).read(ctx, owner, pr.kept().since);
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let world = WorldOf {
+            pr: &pr_key,
+            git: &git,
+            checkouts: Checkouts::new(ctx.state_dir, &git, &github),
+        }
+        .read(ctx, owner, pr.kept().since);
         let found = world.before_your_call(&pr, ctx)?;
         let words = &found.words;
         let (answer, then) = match self.target(found.to) {

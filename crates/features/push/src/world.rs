@@ -1,7 +1,6 @@
 use prw_core::checkouts::Checkouts;
 use prw_core::claimed;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
@@ -10,7 +9,11 @@ use prw_sessions::record::Record;
 
 use crate::checkout::Checkout;
 
-pub struct WorldOf<'a>(pub &'a PrKey);
+pub struct WorldOf<'a> {
+    pub pr: &'a PrKey,
+    pub git: &'a dyn Git,
+    pub checkouts: Checkouts<'a>,
+}
 
 impl WorldOf<'_> {
     fn tickets_of(ctx: &Ctx, key: &str) -> Vec<String> {
@@ -39,11 +42,10 @@ impl WorldOf<'_> {
     }
 
     pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> World {
-        let key = self.0.to_string();
+        let key = self.pr.to_string();
         let tickets = Self::tickets_of(ctx, &key);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
-        let folder = Checkouts::new(ctx.state_dir).pr_worktree(self.0);
-        let git = GitCli::find().ok();
+        let folder = ctx.state_dir.pr_worktree(self.pr);
         let head = ctx
             .picture(&key)
             .map(|picture| picture.head)
@@ -60,19 +62,16 @@ impl WorldOf<'_> {
             in_folder: Checkout::session_in(ctx, &folder)
                 .filter(|one| !of_owner(&one))
                 .map(|one| format!("{} session {}", one.kind.word(), one.id)),
-            stopped_from: git
-                .as_ref()
-                .filter(|_| folder.exists())
-                .and_then(|git| git.rebasing_from(&folder)),
-            folder_head: git
-                .as_ref()
-                .filter(|_| folder.join(".git").exists())
-                .and_then(|git| git.head(&folder).ok()),
-            unsaved: git.as_ref().map_or(0, |git| {
-                Checkouts::new(ctx.state_dir)
-                    .leftovers(git, self.0, &head)
-                    .len()
-            }),
+            stopped_from: folder
+                .exists()
+                .then(|| self.git.rebasing_from(&folder))
+                .flatten(),
+            folder_head: folder
+                .join(".git")
+                .exists()
+                .then(|| self.git.head(&folder).ok())
+                .flatten(),
+            unsaved: self.checkouts.leftovers(self.pr, &head).len(),
         }
     }
 }

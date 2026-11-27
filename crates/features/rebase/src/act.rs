@@ -1,5 +1,5 @@
 use prw_core::check::{Place, Round};
-use prw_core::checkouts::{Checkouts, Refused};
+use prw_core::checkouts::Refused;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
@@ -68,7 +68,7 @@ impl Act {
         if !picture.mine
             || held.is_some()
             || !Last::due(ctx, &picture)
-            || git.rebasing(&Checkouts::new(state_dir).pr_worktree(&pr_key))
+            || git.rebasing(&state_dir.pr_worktree(&pr_key))
         {
             return Ok(None);
         }

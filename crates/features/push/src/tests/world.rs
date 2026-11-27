@@ -1,3 +1,9 @@
+use prw_core::branches::MockBranches;
+use prw_core::git::MockGit;
+use prw_pr::pr::Pr;
+
+use crate::pushworld::{picture, World, KEY, NOW};
+
 use super::*;
 
 fn session(kind: Kind, key: &str, pr: &str) -> Record {
@@ -39,4 +45,31 @@ fn the_other_owners_are_found_by_their_pr() {
     assert!(WorldOf::works(&fix, Some(Kind::Fix), "o#1", &[]));
     assert!(!WorldOf::works(&fix, Some(Kind::Fix), "o#2", &[]));
     assert!(!WorldOf::works(&fix, None, "o#1", &[]));
+}
+
+#[test]
+fn the_world_reads_the_folders_head_stop_and_leftovers() {
+    let mut world = World::new("world");
+    world.pr(KEY, Pr::InReview, picture("head"));
+    let pr: PrKey = KEY.parse().unwrap();
+    let place = world.state_dir.pr_worktree(&pr);
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    let mut git = MockGit::new();
+    git.expect_rebasing_from()
+        .withf(move |dir| dir == place)
+        .returning(|_| Some("before".into()));
+    git.expect_head().returning(|_| Ok("at".into()));
+    git.expect_files()
+        .returning(|_, _| Ok(vec!["a.txt".into(), "b.txt".into()]));
+    let branches = MockBranches::new();
+    let state_dir = world.state_dir.clone();
+    let of = WorldOf {
+        pr: &pr,
+        git: &git,
+        checkouts: Checkouts::new(&state_dir, &git, &branches),
+    };
+    let found = of.read(&world.ctx(NOW), None, NOW);
+    assert_eq!(found.stopped_from.as_deref(), Some("before"));
+    assert_eq!(found.folder_head.as_deref(), Some("at"));
+    assert_eq!(found.unsaved, 2);
 }

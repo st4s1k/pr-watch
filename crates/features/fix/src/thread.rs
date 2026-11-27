@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::checkouts::Checkouts;
 use prw_core::clock::stamp;
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -180,15 +181,17 @@ impl Lines {
     }
 
     fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> Vec<String> {
-        let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), GitCli::find()) else {
+        let (Ok(pr_key), Ok(git), Ok(github)) =
+            (key.parse::<PrKey>(), GitCli::find(), Github::find())
+        else {
             return Vec::new();
         };
-        let place = Checkouts::new(state_dir).pr_worktree(&pr_key);
+        let place = state_dir.pr_worktree(&pr_key);
         let head = card["head"].as_str().unwrap_or_default();
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        Checkouts::new(state_dir).leftovers(&git, &pr_key, head)
+        Checkouts::new(state_dir, &git, &github).leftovers(&pr_key, head)
     }
 
     fn check_words(conn: &Connection, key: &str, who: &str) -> Value {

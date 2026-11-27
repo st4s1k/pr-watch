@@ -3304,104 +3304,6 @@ mod checkout_dirty {
         (remote, folder, theirs)
     }
 
-    #[test]
-    fn a_dirty_checkout_with_no_session_says_the_changes_are_left_from_an_earlier_session() {
-        let w = World::new(CONFIG);
-        behind_and_dirty(&w);
-        let run = w.s.prw(&["checkout", "orders", "167"]);
-        assert_ne!(run.code, 0);
-        assert!(
-            run.err
-                .contains("Unsaved changes left from an earlier session"),
-            "{}",
-            run.err
-        );
-        assert!(
-            !run.err.contains("its owner is working there"),
-            "{}",
-            run.err
-        );
-    }
-
-    #[test]
-    fn a_dirty_checkout_with_a_live_session_keeps_its_owner_is_working_there() {
-        let w = World::new(CONFIG);
-        let (_, folder, _) = behind_and_dirty(&w);
-        w.start(
-            "fix167",
-            "fix",
-            &[
-                "--repo",
-                "orders",
-                "--pr",
-                "167",
-                "--ticket",
-                "PRJ-1",
-                "--folder",
-                folder.to_str().unwrap(),
-            ],
-        );
-        let run = w.s.prw(&["checkout", "orders", "167"]);
-        assert_ne!(run.code, 0);
-        assert!(
-            run.err.contains("its owner is working there"),
-            "{}",
-            run.err
-        );
-    }
-
-    #[test]
-    fn keep_moves_a_change_that_does_not_clash_onto_the_head_staged() {
-        let w = World::new(CONFIG);
-        let (_, folder, theirs) = behind_and_dirty(&w);
-        let run = w.s.prw(&["checkout-keep", "orders", "167"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), theirs);
-        assert_eq!(
-            git(&w.s, &folder, &["diff", "--cached", "--name-only"]),
-            "b.txt"
-        );
-        assert_eq!(
-            std::fs::read_to_string(folder.join("b.txt")).unwrap(),
-            "my fix\n"
-        );
-    }
-
-    #[test]
-    fn keep_that_clashes_with_the_head_says_so_and_leaves_the_checkout_as_it_is() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        send(&w.s, vec![picture(&remote.head, json!({}))]);
-        let run = w.s.prw(&["checkout", "orders", "167"]);
-        let folder = PathBuf::from(run.out.trim());
-        let before = remote.head.clone();
-        std::fs::write(folder.join("mate.txt"), "mine\n").unwrap();
-        let theirs = remote.teammate_pushes(&w.s);
-        send(&w.s, vec![picture(&theirs, json!({}))]);
-        let run = w.s.prw(&["checkout-keep", "orders", "167"]);
-        assert_ne!(run.code, 0);
-        assert!(run.err.contains("clash"), "{}", run.err);
-        assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), before);
-        assert_eq!(
-            std::fs::read_to_string(folder.join("mate.txt")).unwrap(),
-            "mine\n"
-        );
-    }
-
-    #[test]
-    fn throw_away_leaves_a_clean_checkout_at_the_head() {
-        let w = World::new(CONFIG);
-        let (_, folder, theirs) = behind_and_dirty(&w);
-        let run = w.s.prw(&["checkout-throw", "orders", "167"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), theirs);
-        assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
-        assert_eq!(
-            std::fs::read_to_string(folder.join("b.txt")).unwrap(),
-            "the thing\n"
-        );
-    }
-
     fn leave_a_new_file(folder: &Path) {
         std::fs::write(folder.join("notes.txt"), "scribbles\n").unwrap();
     }
@@ -3428,16 +3330,6 @@ mod checkout_dirty {
     }
 
     #[test]
-    fn throw_away_on_a_clean_checkout_makes_no_stash() {
-        let w = World::new(CONFIG);
-        let (_, folder, _) = behind_and_dirty(&w);
-        git(&w.s, &folder, &["checkout", "--", "b.txt"]);
-        let run = w.s.prw(&["checkout-throw", "orders", "167"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(git(&w.s, &folder, &["stash", "list"]), "");
-    }
-
-    #[test]
     fn the_card_names_the_leftover_files_for_the_dialog() {
         let w = World::new(CONFIG);
         let (_, folder, _) = behind_and_dirty(&w);
@@ -3455,33 +3347,6 @@ mod checkout_dirty {
             card["thread"]["tell"]["leftovers"],
             json!(["b.txt", "notes.txt"]),
             "{card}"
-        );
-    }
-
-    #[test]
-    fn reading_the_card_leaves_the_checkouts_index_as_it_is() {
-        let w = World::new(CONFIG);
-        let (_, folder, _) = behind_and_dirty(&w);
-        let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
-        std::fs::File::options()
-            .write(true)
-            .open(folder.join("a.txt"))
-            .unwrap()
-            .set_modified(ahead)
-            .unwrap();
-        let index = git(
-            &w.s,
-            &folder,
-            &["rev-parse", "--path-format=absolute", "--git-path", "index"],
-        );
-        let before = std::fs::read(&index).unwrap();
-        let server = Server::start(&w.s, &[]);
-        let said = server.api("GET", "/api/status", &json!({}));
-        server.stop();
-        assert_eq!(said.code, 200, "{}", said.body);
-        assert!(
-            std::fs::read(&index).unwrap() == before,
-            "the index changed"
         );
     }
 

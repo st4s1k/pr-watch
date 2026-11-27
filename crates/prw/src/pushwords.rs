@@ -30,14 +30,21 @@ impl PushWords<'_> {
     pub fn checkout(&self, pr: Parsed<PrKey>) -> Reply {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
-        let folder = Checkout::run(&ctx, self.app.state_dir(), &pr?)?;
+        let pr = pr?;
+        let git = GitCli::find().map_err(refused)?;
+        let github = Github::find().map_err(refused)?;
+        let folder = Checkout::of(self.app.state_dir(), &git, &github).run(&ctx, &pr)?;
         Ok(format!("{}\n", folder.display()))
     }
 
     pub fn checkout_press(&self, pr: Parsed<PrKey>, how: Press) -> Reply {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
-        let folder = Checkout::press(&ctx, self.app.state_dir(), &pr?, how)?;
+        let pr = pr?;
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let checkout = Checkout::of(self.app.state_dir(), &git, &github);
+        let folder = checkout.press(&ctx, &pr, how)?;
         Ok(format!("{}\n", folder.display()))
     }
 

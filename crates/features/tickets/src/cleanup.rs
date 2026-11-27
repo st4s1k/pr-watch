@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, log};
@@ -68,7 +69,8 @@ impl Cleanup<'_> {
         let watched = Settings::of(self.state_dir)
             .repo(&work.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.to_string()))?;
-        checkouts::Checkouts::new(self.state_dir).remove_ticket(&git, &watched, key)?;
+        let github = Github::find()?;
+        checkouts::Checkouts::new(self.state_dir, &git, &github).remove_ticket(&watched, key)?;
         Ok(true)
     }
 }

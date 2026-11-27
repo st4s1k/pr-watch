@@ -4,6 +4,7 @@ use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -62,11 +63,9 @@ impl Trial {
         repo: &Repo,
         picture: &Picture,
     ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
-        let clone = checkouts::Checkouts::new(state_dir).clone_fetch(
-            git,
-            repo,
-            &[&picture.base, &picture.branch],
-        )?;
+        let github = Github::find()?;
+        let clone = checkouts::Checkouts::new(state_dir, git, &github)
+            .clone_fetch(repo, &[&picture.base, &picture.branch])?;
         if picture.base != git.default_branch(&clone) {
             return Ok(None);
         }

@@ -178,3 +178,54 @@ fn a_rebased_patch_pairs_with_its_old_self_in_the_range_diff() {
     assert_eq!(pairs.len(), 1, "{said}");
     assert!(pairs[0].contains(" = "), "{said}");
 }
+
+#[test]
+fn a_stash_of_a_clean_folder_makes_no_stash() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.stash_as(&work, "pr-watch: orders#167 leftovers")
+        .expect("a stash of nothing");
+    assert!(git.stashes(&work).expect("the stashes").is_empty());
+}
+
+#[test]
+fn listing_the_changed_files_leaves_the_index_as_it_is() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("b.txt"), "changed").expect("a file");
+    std::fs::write(work.join("notes.txt"), "new").expect("a file");
+    let tracked = std::fs::File::options()
+        .write(true)
+        .open(work.join("a.txt"))
+        .expect("the file");
+    let written = tracked
+        .metadata()
+        .and_then(|data| data.modified())
+        .expect("its time");
+    tracked
+        .set_modified(written + std::time::Duration::from_secs(10))
+        .expect("a later time");
+    let index = repos.run(
+        &work,
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+    );
+    let before = std::fs::read(&index).expect("the index");
+    assert_eq!(
+        git.files(&work, Files::Changed).expect("the changed"),
+        ["b.txt", "notes.txt"]
+    );
+    assert!(
+        std::fs::read(&index).expect("the index") == before,
+        "the index changed"
+    );
+}
+
+#[test]
+fn only_a_file_in_the_index_is_tracked_and_its_name_is_not_a_pattern() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("notes.txt"), "new").expect("a file");
+    assert!(git.tracks(&work, "a.txt"));
+    assert!(!git.tracks(&work, "notes.txt"));
+    assert!(!git.tracks(&work, "*.txt"));
+}

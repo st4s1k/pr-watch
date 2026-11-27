@@ -4,4 +4,5 @@ pub enum Files {
     Unsaved,
     Staged,
     Replayed,
+    Changed,
 }

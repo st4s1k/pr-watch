@@ -5,6 +5,7 @@ use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -87,7 +88,15 @@ impl Carry<'_> {
             return;
         }
         let Ok(git) = GitCli::find() else { return };
+        let github = match Github::find() {
+            Ok(github) => github,
+            Err(why) => {
+                log::action(&format!("carry: {why}"));
+                return;
+            }
+        };
         let state_dir = round.state_dir;
+        let checkouts = Checkouts::new(state_dir, &git, &github);
         let settings = Settings::of(state_dir);
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
             .iter()
@@ -114,6 +123,7 @@ impl Carry<'_> {
             };
             let looked = Self::look(
                 ctx,
+                &checkouts,
                 &git,
                 &repo,
                 pr.number(),
@@ -177,15 +187,15 @@ impl Carry<'_> {
 
     fn look(
         ctx: &mut Ctx,
-        git: &GitCli,
+        checkouts: &Checkouts,
+        git: &dyn Git,
         repo: &prw_core::settings::Repo,
         number: u64,
         heads: Heads<'_>,
     ) -> Result<(), Error> {
-        let checkouts = Checkouts::new(ctx.state_dir);
         let clone = checkouts
-            .clone_fetch(git, repo, &[heads.base])
-            .and_then(|_| checkouts.clone_fetch_pr(git, repo, number))?;
+            .clone_fetch(repo, &[heads.base])
+            .and_then(|_| checkouts.clone_fetch_pr(repo, number))?;
         Self::check_in(ctx, git, &clone, heads)
     }
 

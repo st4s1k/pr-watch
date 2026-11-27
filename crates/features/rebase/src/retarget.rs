@@ -175,11 +175,12 @@ impl Under {
                 picture.key
             ))
         };
-        let merged = Github::find()
-            .and_then(|github| github.merged_into(repo, &default))
+        let github = Github::find().map_err(|why| no_answer(why.to_string()))?;
+        let merged = github
+            .merged_into(repo, &default)
             .map_err(|why| no_answer(why.to_string()))?;
-        Checkouts::new(state_dir)
-            .clone_fetch(git, repo, &[&default])
+        Checkouts::new(state_dir, git, &github)
+            .clone_fetch(repo, &[&default])
             .map_err(|why| no_answer(why.to_string()))?;
         let main = format!("refs/remotes/origin/{default}");
         let own = picture.key.parse::<PrKey>()?.number();

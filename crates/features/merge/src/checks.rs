@@ -1,5 +1,6 @@
 use prw_core::check::Round;
 use prw_core::config::Settings;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -8,13 +9,14 @@ use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
+use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep, log};
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
 use prw_pr::rerun::Rerun;
+use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner::Owner;
@@ -216,7 +218,9 @@ impl<'a> Checks<'a> {
     fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let folder = prw_push::checkout::Checkout::run(ctx, ctx.state_dir, &pr_key)?;
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find()?;
+        let folder = Checkout::of(ctx.state_dir, &git, &github).run(ctx, &pr_key)?;
         let (number, text) = (number.to_string(), Self::brief(&pr_key));
         let job = Job {
             kind: Kind::Check,

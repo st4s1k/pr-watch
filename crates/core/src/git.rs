@@ -17,6 +17,7 @@ pub trait Git: Send + Sync {
     fn staged(&self, dir: &Path) -> bool;
     fn unsaved(&self, dir: &Path) -> bool;
     fn clean(&self, dir: &Path) -> bool;
+    fn tracks(&self, dir: &Path, name: &str) -> bool;
     fn files(&self, dir: &Path, which: Files) -> Result<Vec<String>, Failed>;
     fn has_merge(&self, dir: &Path, base: &str, head: &str) -> Result<bool, Failed>;
     fn changed(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
@@ -52,6 +53,22 @@ pub trait Git: Send + Sync {
     fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool;
     fn write_tree(&self, dir: &Path) -> Result<String, Failed>;
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed>;
+    fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;
+    fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;
+    fn add_worktree(&self, dir: &Path, at: &Path, target: &str) -> Result<(), Failed>;
+    fn remove_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed>;
+    fn prune_worktrees(&self, dir: &Path);
+    fn stash(&self, dir: &Path) -> Result<(), Failed>;
+    fn stash_as(&self, dir: &Path, name: &str) -> Result<(), Failed>;
+    fn stash_pop(&self, dir: &Path) -> Result<(), Failed>;
+    fn stash_pop_index(&self, dir: &Path) -> Result<(), Failed>;
+    fn stashes(&self, dir: &Path) -> Result<Vec<(String, String)>, Failed>;
+    fn drop_stash(&self, dir: &Path, stash: &str) -> Result<(), Failed>;
+    fn reset_hard(&self, dir: &Path) -> Result<(), Failed>;
+    fn remove_untracked(&self, dir: &Path) -> Result<(), Failed>;
+    fn add_all(&self, dir: &Path) -> Result<(), Failed>;
+    fn remote_url(&self, dir: &Path) -> Option<String>;
+    fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed>;
 }
 
 pub fn said(failed: Failed) -> String {

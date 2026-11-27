@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session may take a file as origin/main has it
+
+- **Fixed** A fix session may now run `git checkout origin/main -- <path>` and
+  `git restore --source origin/main <path>`, each path in its folder. Before, both were refused.
+- **Fixed** Other sessions stay as before. A path outside the folder stays refused.
+
 ### A review session may read a repo's releases
 
 - **Fixed** A review session may now run `gh release list` and `gh release view`. Before, both were refused,

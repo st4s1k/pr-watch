@@ -23,9 +23,12 @@ const fn word(name: Word, forms: &'static [&'static str], says: &'static str) ->
     Allowed { name, forms, says }
 }
 
+pub(crate) const MAIN: &str = "origin/main";
+
 #[derive(Clone, Copy)]
 pub enum PutBack {
     Head,
+    HeadOrMain,
     HeadOrASide,
 }
 
@@ -33,13 +36,14 @@ impl PutBack {
     pub fn takes(self, source: &str) -> bool {
         matches!(
             (self, source),
-            (_, "HEAD") | (Self::HeadOrASide, "--ours" | "--theirs")
+            (_, "HEAD") | (Self::HeadOrMain, MAIN) | (Self::HeadOrASide, "--ours" | "--theirs")
         )
     }
 
     pub fn line(self) -> &'static str {
         match self {
             Self::Head => "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder",
+            Self::HeadOrMain => "git checkout runs only as `git checkout HEAD -- <path>` or `git checkout origin/main -- <path>`, and git restore only as `git restore <path>` or `git restore --source origin/main <path>`, each path in your folder",
             Self::HeadOrASide => "git checkout runs only as `git checkout HEAD -- <path>`, `git checkout --ours -- <path>` or `git checkout --theirs -- <path>`, and git restore only as `git restore <path>`, each path in your folder",
         }
     }
@@ -313,7 +317,7 @@ const FIX: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
-    put_back: PutBack::Head,
+    put_back: PutBack::HeadOrMain,
     gh: &[
         "pr view",
         "pr diff",

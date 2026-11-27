@@ -31,6 +31,7 @@ pub mod story;
 mod stretch;
 pub mod tail;
 pub mod tell;
+mod trust;
 mod unanswered;
 pub mod usage;
 pub mod view;

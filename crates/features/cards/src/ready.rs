@@ -262,9 +262,7 @@ impl<'a> Ready<'a> {
             let mut item = plain(7, "calls", &checkouts::leftovers_block(what), "you");
             item["act"] = json!(checkouts::LEFTOVERS_ACT);
             found.push(item);
-        } else if self.card.state.needs_your_call()
-            || (self.card.items.finding_for_you() && !self.card.fix_live)
-        {
+        } else if self.card.state.needs_your_call() || self.card.items.finding_for_you() {
             found.push(self.call_point());
         }
         found

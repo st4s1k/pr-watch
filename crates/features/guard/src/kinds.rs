@@ -504,6 +504,7 @@ const BUILD: Spec = Spec {
         "pr list",
         "run view",
         "run list",
+        "run watch",
         "issue view",
         "search code",
         "api",

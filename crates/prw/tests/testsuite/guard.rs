@@ -53,6 +53,17 @@ fn a_plan_session_may_list_a_commits_ci_runs_and_not_rerun_one() {
 }
 
 #[test]
+fn a_build_session_may_watch_a_ci_run_and_a_review_session_may_not() {
+    let (s, folder) = world();
+    let call = "gh run watch 1 -R github.example.com/acme/orders --exit-status";
+    let build = limits("build", &folder, &[]);
+    let watched = bash(&s, &build, &folder, call);
+    assert_eq!(watched.code, 0, "{}", watched.err);
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(&s, &review, &folder, call)));
+}
+
+#[test]
 fn a_plan_session_may_read_a_prs_diff_and_not_open_its_page() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &[]);

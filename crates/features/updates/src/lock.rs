@@ -1,44 +1,37 @@
 use prw_core::statedir::StateDir;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::fs::{self, File, OpenOptions, TryLockError};
 
 const FILE: &str = ".update.lock";
-const STALE: Duration = Duration::from_secs(30 * 60);
 
-pub struct Lock(PathBuf);
+pub struct Lock(File);
 
 impl Lock {
-    fn fresh(file: &Path) -> bool {
-        fs::metadata(file)
-            .and_then(|meta| meta.modified())
-            .ok()
-            .and_then(|at| at.elapsed().ok())
-            .is_some_and(|age| age < STALE)
-    }
-
     pub fn take(state_dir: &StateDir) -> Option<Lock> {
-        let file = state_dir.join(FILE);
         let _ = fs::create_dir_all(state_dir);
-        if file.exists() && !Lock::fresh(&file) {
-            let _ = fs::remove_file(&file);
-        }
-        fs::OpenOptions::new()
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
             .write(true)
-            .create_new(true)
-            .open(&file)
+            .open(state_dir.join(FILE))
             .ok()?;
-        Some(Lock(file))
+        file.try_lock().ok().map(|()| Lock(file))
     }
 
     pub fn held(state_dir: &StateDir) -> bool {
-        let file = state_dir.join(FILE);
-        file.exists() && Lock::fresh(&file)
+        let path = state_dir.join(FILE);
+        let Ok(file) = OpenOptions::new().write(true).open(&path) else {
+            return false;
+        };
+        if let Err(err) = file.try_lock() {
+            return matches!(err, TryLockError::WouldBlock);
+        }
+        let _ = file.unlock();
+        false
     }
 }
 
 impl Drop for Lock {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        let _ = self.0.unlock();
     }
 }

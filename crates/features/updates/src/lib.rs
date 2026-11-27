@@ -5,7 +5,7 @@ mod between;
 mod error;
 mod how;
 mod line;
-mod lock;
+pub mod lock;
 mod look;
 mod notes;
 mod quick;

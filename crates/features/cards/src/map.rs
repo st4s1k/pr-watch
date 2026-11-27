@@ -108,17 +108,9 @@ pub fn map(
         _ => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
     };
     let active = match (which, owner) {
-        (Which::Pr, Owner::Session(kind)) => prw_sessions::record::Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
-            .any(|one| {
-                one.kind == kind
-                    && if kind == prw_core::session::Kind::Build {
-                        !ticket.is_empty() && one.key == ticket
-                    } else {
-                        one.pr == key
-                    }
-            }),
+        (Which::Pr, Owner::Session(kind)) => prw_core::keep::Keep::on(conn)
+            .session_lives(kind.word(), &ticket, key)
+            .unwrap_or_default(),
         (_, Owner::Session(_) | Owner::Itself | Owner::App) => true,
         _ => false,
     };

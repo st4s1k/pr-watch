@@ -4,10 +4,9 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::table::Who;
-use prw_core::wire::{refused, usage, Failure};
+use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
@@ -23,22 +22,28 @@ pub const NO_PUSH: &str = "no_push";
 
 pub const NO_STAGE: &str = "a fix with no code: `prw settled <id> no-code`; one already in the pushed head: `prw settled <id> fixed`";
 
-pub struct PushedHead<'a>(pub &'a str);
+pub struct PushedHead<'a> {
+    pub key: &'a str,
+    pub git: &'a dyn Git,
+}
 
 impl PushedHead<'_> {
     pub fn holds(&self, ctx: &Ctx, folder: &Path) -> Result<bool, Failure> {
-        let head = ctx.picture(self.0)?.head;
-        let git = GitCli::find().map_err(usage)?;
-        let clean = git.clean(folder);
-        let at_head = git.head(folder).is_ok_and(|at| at == head);
+        let head = ctx.picture(self.key)?.head;
+        let clean = self.git.clean(folder);
+        let at_head = self.git.head(folder).is_ok_and(|at| at == head);
         Ok(folder.join(".git").exists() && clean && at_head)
     }
 }
 
-pub struct NoPush;
+pub struct NoPush<'a> {
+    pub(crate) git: &'a dyn Git,
+    pub(crate) post: Post<'a>,
+}
 
-impl NoPush {
+impl NoPush<'_> {
     pub fn run(
+        &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
@@ -64,7 +69,8 @@ impl NoPush {
             let place = keep::Keep::on(ctx.conn)
                 .note_get(FIXED_AT, &format!("{key}/{id}"))?
                 .unwrap_or_default();
-            if PushedHead(key).holds(ctx, Path::new(&place))? {
+            let head = PushedHead { key, git: self.git };
+            if head.holds(ctx, Path::new(&place))? {
                 pushed.push(id);
             } else if !Self::outside_repo(&place) {
                 return Err(nothing());
@@ -106,7 +112,7 @@ impl NoPush {
         let repo = Settings::of(state_dir)
             .repo(name)
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
-        Post::due(ctx, &repo, key);
+        self.post.due(ctx, &repo, key);
         let answer = PullRequest::done(ctx, key, "nothing_to_fix", job)?;
         Ok(Staged::new(answer, NO_PUSH))
     }
@@ -141,3 +147,7 @@ impl NoPush {
         folders.len() > 3 && Path::new(&folders[..3].join("/")).is_dir()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/nopush.rs"]
+mod tests;

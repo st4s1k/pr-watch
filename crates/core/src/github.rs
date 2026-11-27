@@ -41,6 +41,8 @@ const LIMIT: Duration = Duration::from_secs(60);
 const LOOK: Duration = Duration::from_secs(15);
 
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
+const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
+    comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 const FAILED: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
@@ -119,6 +121,13 @@ impl Github {
                 &format!("number={number}"),
             ],
         )
+    }
+
+    fn parsed(&self, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
+        serde_json::from_str(&self.read(repo, args)?).map_err(|why| Error::Json {
+            step: "no JSON",
+            why,
+        })
     }
 
     fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
@@ -364,6 +373,24 @@ impl PrReads for Github {
                 .as_str()
                 .map(str::to_string),
         )
+    }
+
+    fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, Error> {
+        let (query, thread) = (format!("query={LINE}"), format!("thread={thread}"));
+        let mut answer = self.parsed(repo, &["api", "graphql", "-f", &query, "-f", &thread])?;
+        Ok(answer["data"]["node"].take())
+    }
+
+    fn pr_fields(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, Error> {
+        let query = format!(
+            "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
+             again: pullRequest(number: {number}) {{ {fields} }} }} }}"
+        );
+        let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
+        let (owner, name) = (format!("owner={owner}"), format!("name={name}"));
+        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
+        let mut answer = self.parsed(repo, &args)?;
+        Ok(answer["data"]["repository"]["again"].take())
     }
 
     fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {

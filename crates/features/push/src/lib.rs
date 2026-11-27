@@ -11,6 +11,9 @@ pub mod note;
 pub mod post;
 pub mod predit;
 pub mod push;
+#[cfg(test)]
+#[path = "tests/pushworld.rs"]
+mod pushworld;
 pub mod rangediff;
 pub mod reply;
 mod reread;

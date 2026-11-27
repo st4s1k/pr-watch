@@ -30,7 +30,7 @@ impl Worktree<'_> {
     }
 
     fn stopped(&self) -> bool {
-        Stopped(&self.folder()).is()
+        GitCli::find().is_ok_and(|git| Stopped::at(&self.folder(), &git).is())
     }
 
     pub fn stopped_at(&self, head: &str) -> bool {
@@ -51,7 +51,9 @@ impl Worktree<'_> {
         }) else {
             return Ok(false);
         };
-        if !Stopped(&self.folder()).holds_no_work_of_its_own() {
+        let free = GitCli::find()
+            .is_ok_and(|git| Stopped::at(&self.folder(), &git).holds_no_work_of_its_own());
+        if !free {
             return Ok(false);
         }
         prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &held)?;
@@ -83,10 +85,11 @@ impl Worktree<'_> {
 
     pub fn give_up_rebase(&self, ctx: &Ctx) -> String {
         let folder = self.folder();
-        let stopped = Stopped(&folder);
-        if !stopped.is() {
+        let git = GitCli::find().ok();
+        let stopped = git.as_ref().map(|git| Stopped::at(&folder, git));
+        let Some(stopped) = stopped.filter(Stopped::is) else {
             return "no rebase is stopped there".into();
-        }
+        };
         stopped.give_up(ctx);
         if !stopped.is() {
             return "given up".into();

@@ -1,6 +1,6 @@
 use prw_core::clock;
-use prw_core::github::Github;
 use prw_core::keep::Reply;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::GithubError as Failed;
 use prw_pr::conversation::Conversation;
@@ -9,16 +9,14 @@ use serde_json::Value;
 
 use crate::Error;
 
-const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
-    comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const GONE: &str = "it is no longer on GitHub";
 const THERE: &str = "a reply of yours is there already";
 
 type Said = Vec<(String, i64, bool)>;
 
-fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
-    match github.read(repo, args) {
-        Ok(out) => serde_json::from_str(&out).map_err(Error::NoJson),
+fn ask(answer: Result<Value, Failed>) -> Result<Value, Error> {
+    match answer {
+        Ok(found) => Ok(found),
         Err(Failed::NoNode(_)) => Ok(Value::Null),
         Err(
             why @ (Failed::NoGh
@@ -33,20 +31,8 @@ fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
     }
 }
 
-fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, Error> {
-    let answer = ask(
-        github,
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={LINE}"),
-            "-f",
-            &format!("thread={id}"),
-        ],
-    )?;
-    let node = &answer["data"]["node"];
+fn line(reads: &dyn PrReads, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, Error> {
+    let node = ask(reads.review_thread(repo, id))?;
     if node.is_null() {
         return Ok(Err(GONE));
     }
@@ -67,32 +53,13 @@ fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static 
 }
 
 fn conversation(
-    github: &Github,
+    reads: &dyn PrReads,
     repo: &Repo,
     number: u64,
     thread: &Thread,
 ) -> Result<Result<Said, &'static str>, Error> {
-    let query = format!(
-        "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
-         again: pullRequest(number: {number}) {{ {} }} }} }}",
-        Conversation::fields()
-    );
-    let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
-    let answer = ask(
-        github,
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={query}"),
-            "-f",
-            &format!("owner={owner}"),
-            "-f",
-            &format!("name={name}"),
-        ],
-    )?;
-    let says = Conversation::of(&answer["data"]["repository"]["again"], &repo.me).threads();
+    let again = ask(reads.pr_fields(repo, number, &Conversation::fields()))?;
+    let says = Conversation::of(&again, &repo.me).threads();
     let Some(this) = says.iter().find(|say| say.id == thread.id) else {
         return Ok(Err(GONE));
     };
@@ -111,15 +78,15 @@ pub enum Refusal {
 }
 
 pub fn refusal(
-    github: &Github,
+    reads: &dyn PrReads,
     repo: &Repo,
     number: u64,
     reply: &Reply,
     thread: Option<&Thread>,
 ) -> Result<Option<Refusal>, Error> {
     let now = match thread.filter(|thread| !thread.kind.is_empty()) {
-        Some(thread) => conversation(github, repo, number, thread)?,
-        None => line(github, repo, &reply.thread)?,
+        Some(thread) => conversation(reads, repo, number, thread)?,
+        None => line(reads, repo, &reply.thread)?,
     };
     let said = match now {
         Ok(said) => said,

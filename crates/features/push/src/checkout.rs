@@ -40,7 +40,7 @@ impl Checkout {
     ) -> Result<PathBuf, Error> {
         let git = GitCli::find()?;
         let place = Checkouts::new(state_dir).pr_worktree(pr);
-        Stopped(&place).give_up(ctx);
+        Stopped::at(&place, &git).give_up(ctx);
         let live = Self::session_in(ctx, &place).is_some();
         Checkouts::new(state_dir)
             .ensure(&git, repo, pr, &picture.branch, &picture.head, live)

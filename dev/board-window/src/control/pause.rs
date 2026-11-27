@@ -10,7 +10,7 @@ use crate::reader::settings::{JOBS, TIMERS};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
-const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
+pub(crate) const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const PAUSE_LANES: [&str; 6] = ["queue", "bugs", "testfix", "tools", "refactor", "tests"];
 pub(crate) const REACHED: &str = "reached your Pause here";
 const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];

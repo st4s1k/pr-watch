@@ -189,7 +189,7 @@ fn kind_of(table: &[(&str, &str)], name: &str) -> String {
         .map_or_else(|| cut(&name.to_lowercase(), 6), |(_, k)| k.to_string())
 }
 
-fn step_line(at: &str, kind: &str, said: &str) -> String {
+pub(crate) fn step_line(at: &str, kind: &str, said: &str) -> String {
     format!("{at} {kind:<6} {}", short(said))
 }
 
@@ -280,7 +280,7 @@ pub struct To<'a> {
     pub spend: &'a mut dyn FnMut(f64),
 }
 
-fn append(file: &Path, line: &str) {
+pub(crate) fn append(file: &Path, line: &str) {
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(file) {
         let _ = writeln!(f, "{line}");
     }

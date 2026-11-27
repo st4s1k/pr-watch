@@ -36,8 +36,9 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 - Or an item the maintainer names to you.
 - Or a lane the maintainer hands to you ("work the bugs lane"). Then you are that lane's runner, by hand:
   - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane>`, so the dev board's runner does
-    not build beside you. At the end, run `... run resume <lane>`. These two commands are the only writes to
-    `~/.pr-watch-dev/state/` you make.
+    not build beside you. At the end, run `... run resume <lane>`. These three commands (`pause`, `resume`, `say`)
+    are the only writes to `~/.pr-watch-dev/state/` you make.
+  - At each step, run `./dev/board-window/target/release/prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).
   - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
     JSON, oldest first. The item's text is its `content` field.
   - Per item: plan, build with tests first, review your own diff, check, push. You may start your own sessions for
@@ -64,7 +65,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## Never
 
-- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `~/.pr-watch-dev/state/`.
+- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `~/.pr-watch-dev/state/` (other than through `pause`, `resume`, `say` and `docsweep` above).
 - Act for PR Watch on GitHub or Jira (reviews, comments, merges, ticket moves).
 - Delete anything without the maintainer's word; then delete outright, git is the backup.
 - Edit `DECISIONS.md` or `decisions/` except to record a decision the maintainer just made, the same day, with a Why

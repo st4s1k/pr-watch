@@ -316,6 +316,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch has a plugin architecture: a small core, its hook points, features as plugins; tests by feature](decisions/pr-watch-has-a-plugin-architecture-a-small-core.md)** — 2026-10-06
 - **[A feature's api is typed, and its own tests check the types.](decisions/a-features-api-is-typed-and-its-own-tests-check.md)** — 2026-10-06
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
+- **[PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).](decisions/pr-watch-measures-itself-with-tracing-spans-kept-a.md)** — 2026-11-27
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; prw owns the data (2026-11-23).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23

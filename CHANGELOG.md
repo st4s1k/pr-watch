@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session may watch a CI run
+
+- **Fixed** A build session may now run `gh run watch`. Before, it was refused, though `gh run view` and
+  `gh run list` were allowed.
+
 ### An open handed change shows on its card, with Mark done
 
 - **Fixed** A card now lists each open handed change as its own row. Before, a card could

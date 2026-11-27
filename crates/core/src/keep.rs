@@ -289,6 +289,31 @@ impl<'a> Keep<'a> {
             .map_err(broken)
     }
 
+    pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(String, i64)>, Failure> {
+        let mut query = self
+            .conn
+            .prepare(
+                "SELECT id, MAX(event_at, began) FROM sessions
+                 WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id",
+            )
+            .map_err(broken)?;
+        let rows = query
+            .query_map([pr], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(broken)?;
+        rows.collect::<Result<_, _>>().map_err(broken)
+    }
+
+    pub fn session_lives(&self, kind: &str, ticket: &str, pr: &str) -> Result<bool, Failure> {
+        self.conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE state != 'ended' AND kind = ?1
+                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END)",
+                params![kind, ticket, pr],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
     pub fn clear_staged(&self, key: &str) -> Result<(), Failure> {
         self.conn
             .execute("DELETE FROM staged WHERE key = ?1", [key])

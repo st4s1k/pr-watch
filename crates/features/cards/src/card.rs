@@ -5,7 +5,7 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::wire::{refused, usage, Failure};
+use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
@@ -237,14 +237,10 @@ impl Card {
     }
 
     fn ended_fixes(conn: &Connection, key: &str) -> Result<Vec<EndedFix>, Failure> {
-        let records = prw_sessions::record::Record::ended_fixes_of_pr(conn, key)
-            .map_err(|err| usage(err.to_string()))?;
-        Ok(records
+        Ok(keep::Keep::on(conn)
+            .ended_fixes(key)?
             .into_iter()
-            .map(|record| EndedFix {
-                id: record.id,
-                ended_at: record.event_at.max(record.began),
-            })
+            .map(|(id, ended_at)| EndedFix { id, ended_at })
             .collect())
     }
 

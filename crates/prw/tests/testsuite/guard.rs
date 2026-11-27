@@ -1031,6 +1031,66 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
 }
 
 #[test]
+fn a_build_or_fix_session_runs_a_script_git_tracks_in_its_folder() {
+    let (s, folder) = world();
+    let script = "register/refresh.sh";
+    fs::create_dir_all(format!("{folder}/register")).expect("the scripts folder");
+    for name in [script, "register/register.py", "register/new.sh"] {
+        fs::write(format!("{folder}/{name}"), "true\n").expect("a script");
+    }
+    for args in [
+        &["init", "-q"][..],
+        &["add", script, "register/register.py"],
+    ] {
+        let done = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&folder)
+            .status()
+            .expect("git runs");
+        assert!(done.success(), "{args:?}");
+    }
+    for kind in ["build", "fix"] {
+        let own = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &own, &folder, command);
+        for command in [
+            "bash register/refresh.sh check".to_string(),
+            format!("bash {folder}/register/refresh.sh"),
+            "python3 -I register/register.py check".to_string(),
+        ] {
+            let said = run(&command);
+            assert_eq!(said.code, 0, "{kind}: {command}: {}", said.err);
+        }
+        for command in [
+            "bash register/new.sh",
+            "bash register/missing.sh",
+            "bash -x register/refresh.sh",
+            "bash register/../register/refresh.sh",
+            "bash /etc/profile",
+            "python3 register/register.py check",
+            "python3 -I register/new.sh",
+        ] {
+            assert!(refused(&run(command)), "{kind}: {command}");
+        }
+        for (by_path, form) in [
+            ("register/refresh.sh check", "bash register/refresh.sh"),
+            (
+                "register/register.py check",
+                "python3 -I register/register.py",
+            ),
+        ] {
+            let said = run(by_path);
+            assert!(refused(&said), "{kind}: {by_path}");
+            assert!(said.err.contains(form), "{kind}: {by_path}: {}", said.err);
+        }
+    }
+    for kind in ["review", "plan", "conflict", "check"] {
+        let own = limits(kind, &folder, &[]);
+        let said = bash(&s, &own, &folder, "bash register/refresh.sh check");
+        assert!(refused(&said), "{kind}");
+    }
+}
+
+#[test]
 fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &[]);

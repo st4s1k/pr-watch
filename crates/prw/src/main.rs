@@ -29,6 +29,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use prw_core::action::Word;
+use prw_core::gitcli::GitCli;
 use prw_core::here::Here;
 use prw_core::log::Logs;
 use prw_core::statedir::StateDir;
@@ -49,7 +50,7 @@ fn main() -> ExitCode {
     }
     match rest.first() {
         Some(limits) if first_is(&raw, Word::Guard) && limits.starts_with('{') => {
-            prw_guard::hook(limits, in_cache_usage, in_ref_repo)
+            prw_guard::hook(limits, in_cache_usage, in_ref_repo, is_tracked)
         }
         _ => finish(run(&raw)),
     }
@@ -70,6 +71,28 @@ fn in_ref_repo(path: &Path) -> Option<String> {
                 .unwrap_or_else(|_| std::path::PathBuf::from(&folder));
             target.starts_with(&base).then_some(name)
         })
+}
+
+fn is_tracked(script: &Path) -> bool {
+    let (Some(folder), Some(name)) = (script.parent(), script.file_name()) else {
+        return false;
+    };
+    let name = name.to_string_lossy();
+    GitCli::find().is_ok_and(|git| {
+        git.run_env(
+            folder,
+            &[
+                "-c",
+                "core.fsmonitor=false",
+                "ls-files",
+                "--error-unmatch",
+                "--",
+                &name,
+            ],
+            &[("GIT_LITERAL_PATHSPECS", "1")],
+        )
+        .is_ok()
+    })
 }
 
 fn first_is(raw: &[String], word: Word) -> bool {

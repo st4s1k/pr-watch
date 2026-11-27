@@ -31,6 +31,7 @@ const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
 
 pub type CacheUsage = fn(&str, &str, &Path) -> Option<&'static str>;
 pub type RefRepo = fn(&Path) -> Option<String>;
+pub type Tracked = fn(&Path) -> bool;
 
 pub struct Limits {
     pub kind: Kind,
@@ -42,10 +43,16 @@ pub struct Limits {
     pub prw: String,
     in_cache: CacheUsage,
     in_ref: RefRepo,
+    tracked: Tracked,
 }
 
 impl Limits {
-    pub fn parse(json: &str, in_cache: CacheUsage, in_ref: RefRepo) -> Result<Limits, Error> {
+    pub fn parse(
+        json: &str,
+        in_cache: CacheUsage,
+        in_ref: RefRepo,
+        tracked: Tracked,
+    ) -> Result<Limits, Error> {
         let raw: Raw = serde_json::from_str(json).map_err(Error::Limits)?;
         let kind = kinds::parse(&raw.kind).ok_or_else(|| Error::NoKind {
             kind: raw.kind.clone(),
@@ -87,11 +94,16 @@ impl Limits {
             prw: raw.prw,
             in_cache,
             in_ref,
+            tracked,
         })
     }
 
     pub fn may_write(&self, path: &str, cwd: &Path) -> bool {
         inside(&resolve(&expand(path), cwd), &self.folders)
+    }
+
+    pub fn is_tracked(&self, path: &str, cwd: &Path) -> bool {
+        (self.tracked)(&resolve(&expand(path), cwd))
     }
 
     pub fn is_own_memory(&self, path: &str, cwd: &Path) -> bool {

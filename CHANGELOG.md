@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A merged ticket with a part by hand says so and becomes your task
+
+- **Fixed** A merged ticket whose plan has a `By hand:` line now becomes your own task at the check.
+  Before, this happened only when its session reported it was done.
+- **Fixed** `actions.log` says once that the ticket is left in its status, and names the part by hand.
+
 ### Fixed a refused word for an item that another PR also has
 
 - **Fixed** A word for a PR's item now goes through when another PR has an item of the same name.

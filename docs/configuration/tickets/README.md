@@ -73,7 +73,8 @@ for a subtask with no time. A fix session splits its time over the tickets of th
 `prw jira worklog <KEY> <time>` logs time by hand, for a correction.
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`, `hand`; how `auto` or `ask`). A ticket whose plan says `By hand:` takes the
-`hand` row (default Pending) at its merge in place of `merge` or `story`, then shows as your own task. A session that
+`hand` row (default Pending) at its merge in place of `merge` or `story`, then shows as your own task. Once the
+ticket is at that status, `actions.log` says `<KEY>: left in Pending, a part by hand is left: <what>`. A session that
 hands a ticket with no code back with `prw yield` makes the same move.
 
 ### Open groups up to

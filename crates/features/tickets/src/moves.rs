@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
+use crate::lefthand::LeftByHand;
 use crate::path::{self, Transitions};
 use crate::plan::Plan;
 use crate::points::{self, Story};
@@ -434,6 +435,7 @@ struct Move<'a> {
 
 enum Turn {
     Passed,
+    At(String),
     Holds(Value),
     Blocked { wait_stands: bool },
 }
@@ -645,6 +647,15 @@ impl Moves<'_> {
             lines.extend(said);
             match turn {
                 Turn::Passed => {}
+                Turn::At(status) if one.point == "hand" => {
+                    let left = LeftByHand {
+                        state_dir: self.state_dir,
+                        key: &one.issue,
+                        prs: check.round.prs.get(&one.issue).map_or(&[], Vec::as_slice),
+                    };
+                    lines.extend(left.keep(reg, conn, &status, check.now));
+                }
+                Turn::At(_) => {}
                 Turn::Holds(flag) => {
                     holds = Some(flag);
                     break;
@@ -785,6 +796,9 @@ impl Moves<'_> {
             }
             Err(line) => return (Turn::Blocked { wait_stands: false }, Some(line)),
         };
+        if path::plain(&at.status) == path::plain(&status) {
+            return (Turn::At(status), None);
+        }
         if passed(&status) {
             return (Turn::Passed, None);
         }
@@ -872,10 +886,10 @@ impl Moves<'_> {
                     Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
                 )
             }
+            Ok(said) if said.starts_with(PAST) => (Turn::Passed, None),
             Ok(said) => (
-                Turn::Passed,
-                (!said.starts_with(PAST))
-                    .then(|| format!("{key}: {}", said.lines().next().unwrap_or(""))),
+                Turn::At(status.to_string()),
+                Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
             ),
             Err(fail) => {
                 let mut error = Report::new(&source(key), "error", &what);

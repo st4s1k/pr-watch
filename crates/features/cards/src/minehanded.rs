@@ -34,8 +34,9 @@ impl HandedBody {
         let done = truthy(&change["done"]).then(|| {
             json!({"did": text(&change["done"]["did"]), "pushed": truthy(&change["done"]["pushed"])})
         });
+        let open = done.is_none() && !truthy(&change["closed"]);
         json!({
-            "kind": "change", "said": said_words, "files": paths, "command": command, "part": part,
+            "kind": "change", "id": id, "markDone": open, "said": said_words, "files": paths, "command": command, "part": part,
             "by": text(&change["by"]), "at": said(&change["at"], now), "why": why, "done": done,
         })
     }

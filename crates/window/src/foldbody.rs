@@ -77,10 +77,7 @@ impl FoldBody {
             "check" => Self::check(ui, card, opens, outs.pending),
             "conflict" | "behind" => Self::behind(ui, card, opens, outs),
             "wait" => Self::wait(ui, card, opens, outs.pending),
-            "change" => {
-                Self::change(ui, opens);
-                None
-            }
+            "change" => Self::change(ui, card, opens, outs.pending),
             "merge" => {
                 if let Some(text) = opens["line"]["text"].as_str().filter(|s| !s.is_empty()) {
                     ui.label(RichText::new(text).color(t.muted));
@@ -532,7 +529,7 @@ impl FoldBody {
         pressed
     }
 
-    fn change(ui: &mut Ui, opens: &Value) {
+    fn change(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if let Some(said) = opens["said"].as_str().filter(|s| !s.is_empty()) {
             ui.label(RichText::new(said).color(t.text));
@@ -573,6 +570,17 @@ impl FoldBody {
             }
             ui.label(RichText::new(meta).color(t.faint));
         }
+        Self::mark_done(ui, card, opens, pending)
+    }
+
+    fn mark_done(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
+        let id = opens["id"].as_str().filter(|_| opens["markDone"] == true)?;
+        let press = Self::press(card, MinePress::ChangeDone { id: id.to_string() });
+        let place = InPlace::of(pending, &press);
+        let tip = "The change is done: the session is asked for it no more";
+        let pressed = !place.draw(ui) && Self::button(ui, "Mark done", "Mark done", tip).clicked();
+        place.reason(ui);
+        pressed.then_some(press)
     }
 
     fn place_line(ui: &mut Ui, place: &Value) {

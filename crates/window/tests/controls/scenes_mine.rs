@@ -5,6 +5,7 @@ use prw_window::pane::Pane;
 const ROW: Target = Target::row("Retry upload on timeout");
 const FINDING: Target = Target::row("Retry cap is never enforced on 504");
 const BEHIND: Target = Target::row("Behind main");
+const CHANGE: Target = Target::row("Use the new name");
 const CHECK: Target = Target::row("test");
 const WAIT: Target = Target::row("Waits for Lena");
 const COMMENT: Target = Target::row("Lena: run it in the transaction");
@@ -115,6 +116,9 @@ impl MineScenes {
             .after(&[ROW, FINDING, MARK_FINDING])
             .pressing(Target::last("Not relevant"))
             .sends("POST /api/action mark-finding"),
+            Scene::of("My PRs › Mark done", Pane::List, Worlds::handed_change)
+                .after(&[ROW, CHANGE])
+                .sends("POST /api/action mark-finding"),
             Scene::of("My PRs › Mark this comment", Pane::List, Worlds::commented)
                 .after(&[ROW, COMMENT, MARK_COMMENT])
                 .pressing(Target::last("Done"))

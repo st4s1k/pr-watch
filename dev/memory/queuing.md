@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 0ff4ffed-00c7-4504-9847-fc323d2f11dc
-  modified: 2026-11-25T15:24:15.570Z
+  modified: 2026-11-27T20:41:45.394Z
 ---
 
 ## Show it, then queue
@@ -48,6 +48,12 @@ A decision that changes a rule or passes the bar at DECISIONS.md's top goes in D
 **Why:** 2026-10-06 the TypeScript plan lived in a memory note, groom checks only DECISIONS, so tools items kept extending Python for two weeks. 2026-11-02 the Linux and Windows release gate lived only in an item.
 
 **How:** after queuing ask "did this yes change a rule or pass the bar?". When a note records a direction, check DECISIONS has it.
+
+## Thin items, the lane plans
+
+The dev chat wraps the maintainer's ask into a thin item: the ask, the yes, broad strokes, the facts already in hand. No investigation here and no long brief to the item agent. The lane's plan stage (Opus, `plan.rs`) expands it before the build. A deep look before queuing is only for a choice the maintainer must make. An item that a build agent or agy builds by hand gets its plan from a plan session first.
+
+**Why:** 2026-11-27, the maintainer: "this way you just wrap neatly my requests into items and the planner will expand on that, no need to waste many tokens here planning, planning can be queued along with the item". That day the dev chat dug code for the tracing and lane-cost items, and sent a build agent on a spec whose premise was wrong (API-5964) without a plan session.
 
 ## Forms
 

@@ -76,7 +76,6 @@ impl LaneStart<'_> {
         let ship = self.0;
         let opts = Opts {
             size: size.to_string(),
-            retry: ask.retry,
             plans: ask.plans.clone(),
             before: ask.before.clone(),
             ends: ship.lane.folder.clone(),

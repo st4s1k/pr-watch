@@ -1,4 +1,3 @@
-use crate::session::End;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -47,17 +46,6 @@ impl EndWords<'_> {
         static NO_FLAKE: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"(?i)no flake:(.*)$").expect("a fixed pattern"));
         self.after(&NO_FLAKE)
-    }
-
-    pub fn failed(end: &End) -> bool {
-        let words = EndWords(&end.result);
-        let cut = end.stopped || end.cut_off();
-        let answered = end.result.starts_with("READY ") || end.result.starts_with("WAITING ");
-        !cut && !answered
-            && words.cannot_check().is_empty()
-            && words.crate_cycle().is_empty()
-            && !words.already_built()
-            && words.no_flake().is_empty()
     }
 
     pub fn finds(&self) -> Option<usize> {

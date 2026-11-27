@@ -894,25 +894,35 @@ fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
     let mut w = kit(
         "",
         &["First.", "Second.", ""],
-        vec![
-            ended("FAILED First. · red", "sonnet"),
-            ready("sha1", "x"),
-            ready("sha2", "x"),
-        ],
+        vec![ready("sha1", "x"), ready("sha2", "x")],
     );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.starting("keep").len(), 3);
+    assert_eq!(w.starting("keep").len(), 2);
     assert_eq!(
-        w.steps[3..9],
-        [
-            "keep",
-            "sweep stamp",
-            "session build",
-            "keep",
-            "session build",
-            "sweep used"
-        ]
+        w.steps[3..7],
+        ["keep", "sweep stamp", "session build", "sweep used"]
     );
+
+    let mut replan = kit(
+        "",
+        &[],
+        vec![
+            plan_ready(),
+            ended("FAILED First. · plan wrong: no file", "opus"),
+            plan_ready(),
+            ready("sha1", "First."),
+            reviewed(),
+        ],
+    );
+    replan.raw_work = Some(vec![Pick {
+        size: "M".into(),
+        ..pick("First.", "Do it.")
+    }]);
+    replan.plan = "Do it.".into();
+    replan.stop_after = 5;
+    replan.on_shipped = Some(|k| k.raw_work = Some(vec![]));
+    assert_eq!(run(&mut replan), LoopEnd::Stopped);
+    assert_eq!(replan.starting("keep").len(), 2);
 }
 
 #[test]
@@ -948,7 +958,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
         ],
     );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
+    assert_eq!(w.asks.len(), 2);
     assert!(w.has("park -: needs WebKit") && w.has("ship sha2"));
     assert_eq!(w.titles[0], "First.");
     let built = || {
@@ -989,7 +999,7 @@ fn a_refactor_build_that_ends_on_a_crate_cycle_parks_with_no_second_session() {
     let end = "FAILED Move it. · crate cycle prw-pr -> prw · who must answer: the maintainer";
     let mut w = kit("refactor", &["Move it.", ""], vec![ended(end, "sonnet")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
+    assert_eq!(w.asks.len(), 1);
     assert!(w.has("park -: who must answer: the maintainer; crate cycle prw-pr -> prw"));
 }
 

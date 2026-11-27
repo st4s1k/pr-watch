@@ -3794,6 +3794,92 @@ mod reviews_private {
         assert_eq!(state(&w), "in_review", "the start moved it");
         server.stop();
     }
+
+    #[test]
+    fn self_start_prints_the_staged_work_after_github_refused_its_push() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let comment = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
+            "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": "why?",
+            "url": "https://github.com/acme/orders/pull/167#t-1", "createdAt": "2026-11-02T09:00:00Z"}]}});
+        let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
+        w.s.world(
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            ]})
+            .to_string(),
+        );
+        check(&w, T0);
+        assert_eq!(state(&w), "fixing");
+
+        let hook = remote.dir.join("hooks").join("pre-receive");
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(
+            &hook,
+            "#!/bin/sh\necho 'remote: error: refused' >&2\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let folder = stage(&w.s, "fix.txt", "the fix\n");
+        let staged = prw(&w, T1, &["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(staged.json()["outcome"], "push_refused");
+        assert_eq!(state(&w), "your_call");
+
+        let asked = prw(&w, T2, &["review-mine", "orders", "167"]);
+        assert_eq!(asked.code, 0, "{} {}", asked.out, asked.err);
+        let start = session(&w, &["review", "self-start", "orders", "167"]);
+        assert_eq!(start.code, 0, "{}", start.err);
+        let expected_place = format!("staged work in {}:", folder.display());
+        assert!(
+            start.out.contains(&expected_place)
+                && start.out.contains("fix.txt")
+                && start.out.contains("+the fix"),
+            "{}",
+            start.out
+        );
+    }
+
+    #[test]
+    fn self_start_prints_the_staged_work_when_nothing_is_amended_yet() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let comment = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
+            "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": "why?",
+            "url": "https://github.com/acme/orders/pull/167#t-1", "createdAt": "2026-11-02T09:00:00Z"}]}});
+        let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
+        w.s.world(
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            ]})
+            .to_string(),
+        );
+        check(&w, T0);
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_push", "off"]));
+
+        let folder = stage(&w.s, "fix.txt", "the fix\n");
+        let staged = prw(&w, T1, &["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(staged.json()["outcome"], "staged");
+
+        let asked = prw(&w, T2, &["review-mine", "orders", "167"]);
+        assert_eq!(asked.code, 0, "{} {}", asked.out, asked.err);
+        let start = session(&w, &["review", "self-start", "orders", "167"]);
+        assert_eq!(start.code, 0, "{}", start.err);
+        let expected_place = format!("staged work in {}:", folder.display());
+        assert!(
+            start.out.contains(&expected_place)
+                && start.out.contains("fix.txt")
+                && start.out.contains("+the fix"),
+            "{}",
+            start.out
+        );
+    }
 }
 
 mod reviews_private_closes {

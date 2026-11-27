@@ -289,14 +289,24 @@ impl Sandbox {
     }
 
     pub fn fake(&self, name: &str) -> PathBuf {
-        let target = self.prw.parent().expect("prw has a folder");
+        let target = self.target();
         BUILT.call_once(|| {
             let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
             let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
             let under_nextest = env::var_os("NEXTEST").is_some();
-            build_fakes(Path::new(&cargo), &manifest, target, under_nextest);
+            build_fakes(Path::new(&cargo), &manifest, &target, under_nextest);
         });
         target.join(exe(name))
+    }
+
+    fn target(&self) -> PathBuf {
+        match self.prw.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
+            _ => env::current_exe()
+                .ok()
+                .and_then(|test| test.parent()?.parent().map(Path::to_path_buf))
+                .expect("the test program sits in the target folder"),
+        }
     }
 }
 

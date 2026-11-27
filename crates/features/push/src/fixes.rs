@@ -4,6 +4,7 @@ use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
+use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -97,12 +98,10 @@ impl Staged {
         };
         let folder: PathBuf =
             folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         Self::in_worktree(&folder)?;
-        let local = git
-            .run(&folder, &["rev-parse", "HEAD"])
-            .map_err(|why| usage(said(why)))?;
-        let staged = git.run(&folder, &["diff", "--cached", "--quiet"]).is_err();
+        let local = git.head(&folder).map_err(|why| usage(said(why)))?;
+        let staged = git.staged(&folder);
         let origin = ctx.picture(&key)?;
         let moved = !origin.head.is_empty() && origin.head != local;
         let rebased = moved
@@ -182,7 +181,7 @@ impl Staged {
 }
 
 struct Branch<'a> {
-    git: &'a Git,
+    git: &'a dyn Git,
     folder: &'a Path,
     picture: &'a Picture,
     local: &'a str,
@@ -197,9 +196,9 @@ impl Branch<'_> {
             local,
         } = self;
         let (base, origin) = (&picture.base, &picture.head);
-        let fetched = git.run(folder, &["fetch", "-q", "origin", base, &picture.branch]);
+        let fetched = git.fetch(folder, &[base.clone(), picture.branch.clone()]);
         let ahead = format!("refs/remotes/origin/{base}");
-        let merge_base = |one: &str, two: &str| git.run(folder, &["merge-base", one, two]).ok();
+        let merge_base = |one: &str, two: &str| git.merge_base(folder, one, two).ok();
         let (Ok(_), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
             return false;
         };
@@ -211,15 +210,12 @@ impl Branch<'_> {
                     .ok()?
             })
             .flatten()
-            .filter(|sha| {
-                git.run(folder, &["merge-base", "--is-ancestor", sha, origin])
-                    .is_ok()
-            });
+            .filter(|sha| git.is_ancestor(folder, sha, origin));
         let Some(old_base) = below.or_else(|| merge_base(origin, &new_base)) else {
             return false;
         };
         let compared = Compared::compare(
-            git,
+            *git,
             folder,
             Span {
                 base: &old_base,
@@ -237,14 +233,6 @@ impl Branch<'_> {
     }
 
     fn identities(&self, base: &str, head: &str) -> Option<Vec<String>> {
-        let range = format!("{base}..{head}");
-        let log = self
-            .git
-            .run(
-                self.folder,
-                &["log", "--reverse", "--format=%ae%x09%at%x09%s", &range],
-            )
-            .ok()?;
-        Some(log.lines().map(String::from).collect())
+        self.git.commit_lines(self.folder, base, head).ok()
     }
 }

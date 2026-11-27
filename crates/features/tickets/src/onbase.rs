@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use prw_core::git::{self, Git};
+use prw_core::git;
+use prw_core::gitcli::GitCli;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -142,7 +143,7 @@ type Tried = Result<OnBase, (String, String)>;
 
 impl Try<'_> {
     fn run(&self) -> Tried {
-        let git = Git::find().map_err(|why| fail(&why.to_string()))?;
+        let git = GitCli::find().map_err(|why| fail(&why.to_string()))?;
         let marked = if self.carry {
             let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
             run(&["diff", "--name-only", "--diff-filter=A"]).unwrap_or_default()
@@ -165,7 +166,7 @@ impl Try<'_> {
         tried
     }
 
-    fn move_onto(&self, git: &Git) -> Tried {
+    fn move_onto(&self, git: &GitCli) -> Tried {
         let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
         let base = self.target.strip_prefix("origin/").unwrap_or(self.target);
         run(&["fetch", "--quiet", "origin"])

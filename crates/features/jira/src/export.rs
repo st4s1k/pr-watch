@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::config::Settings;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::jira::{adf, Jira};
 use prw_core::wire::{usage, Failure, Reply};
 
@@ -92,7 +92,7 @@ impl<'a> Export<'a> {
             return Ok(named.to_string());
         }
         let here = std::env::current_dir().unwrap_or_default();
-        let top = Git::find()
+        let top = GitCli::find()
             .ok()
             .and_then(|git| git.run(&here, &["rev-parse", "--show-toplevel"]).ok())
             .and_then(|top| {

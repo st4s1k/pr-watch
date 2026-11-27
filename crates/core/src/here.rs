@@ -2,7 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::changelog::Changelog;
-use crate::git::{self, Git};
+use crate::git;
+use crate::gitcli::GitCli;
 use crate::{GitError, HereError};
 
 pub struct Here {
@@ -63,7 +64,7 @@ impl Here {
             .unwrap_or_else(|_| "unknown".into())
     }
 
-    pub fn version(&self, git: Option<&Git>) -> String {
+    pub fn version(&self, git: Option<&GitCli>) -> String {
         if self.app.is_some() {
             return Some(self.file("VERSION"))
                 .filter(|v| !v.is_empty())
@@ -80,7 +81,7 @@ impl Here {
         .unwrap_or_else(|| "unknown".into())
     }
 
-    pub fn upstream(&self, git: Option<&Git>) -> Option<(String, String)> {
+    pub fn upstream(&self, git: Option<&GitCli>) -> Option<(String, String)> {
         if self.app.is_some() {
             let (host, repo) = self
                 .file("UPSTREAM")
@@ -92,7 +93,7 @@ impl Here {
         place(&url)
     }
 
-    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), HereError> {
+    pub fn track(&self, git: &GitCli, wanted: &str) -> Result<(String, String, String), HereError> {
         let run = |args: &[&str]| {
             git.run(&self.dir, args)
                 .map_err(|failed| HereError::from(GitError::Git(said(failed))))
@@ -124,8 +125,8 @@ impl Here {
         })
     }
 
-    pub fn git(&self) -> Result<Git, HereError> {
-        Ok(Git::find()?)
+    pub fn git(&self) -> Result<GitCli, HereError> {
+        Ok(GitCli::find()?)
     }
 }
 

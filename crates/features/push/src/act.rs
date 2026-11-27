@@ -5,7 +5,7 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::check::{Place, Round};
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::table::Registry;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
@@ -90,7 +90,7 @@ impl Act {
     }
 
     fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
-        let Ok(git) = Git::find() else { return };
+        let Ok(git) = GitCli::find() else { return };
         let busy: Vec<String> = Record::live(ctx.conn)
             .unwrap_or_default()
             .into_iter()

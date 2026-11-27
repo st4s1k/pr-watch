@@ -19,17 +19,14 @@ pub enum Sent {
 }
 
 impl Sent {
-    pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
-        let target = format!("HEAD:refs/heads/{branch}");
-        let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
-        match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
-            Ok(_) => Ok(Sent::Pushed),
+    pub fn send(git: &dyn Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
+        match git.push_leased(folder, branch, read) {
+            Ok(()) => Ok(Sent::Pushed),
             Err(why) => {
-                let remote = format!("refs/heads/{branch}");
                 let now = git
-                    .run(folder, &["ls-remote", "origin", &remote])
+                    .remote_head(folder, branch)
                     .map_err(|why| Error::Git(said(why)))?;
-                if now.split_whitespace().next() != Some(read) {
+                if now.as_deref() != Some(read) {
                     return Ok(Sent::Lost);
                 }
                 let words = said(why);
@@ -44,7 +41,7 @@ impl Sent {
 }
 
 impl Leased {
-    pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
+    pub fn push(git: &dyn Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
         match Sent::send(git, folder, branch, read)? {
             Sent::Pushed => Ok(Leased::Pushed),
             Sent::Lost => Ok(Leased::Lost),

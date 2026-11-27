@@ -2,7 +2,7 @@ use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, log};
@@ -60,7 +60,7 @@ impl Cleanup<'_> {
         if !folder.exists() {
             return Ok(true);
         }
-        let git = Git::find()?;
+        let git = GitCli::find()?;
         let status = git.run(folder, &["status", "--porcelain"])?;
         if !status.trim().is_empty() {
             return Ok(false);

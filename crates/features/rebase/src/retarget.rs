@@ -1,12 +1,13 @@
 use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::log;
 use prw_core::wire::{refused, Failure};
@@ -198,7 +199,7 @@ impl Under {
             }))
     }
 
-    pub fn shared(git: &Git, folder: &Path, head: &str, merged: &str) -> Option<String> {
+    pub fn shared(git: &GitCli, folder: &Path, head: &str, merged: &str) -> Option<String> {
         git.run(folder, &["merge-base", head, merged]).ok()
     }
 }

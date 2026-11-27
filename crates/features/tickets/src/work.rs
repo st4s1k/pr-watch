@@ -2,7 +2,7 @@ use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -68,7 +68,7 @@ impl Work {
         let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
-        let git = Git::find()?;
+        let git = GitCli::find()?;
         let folder = checkouts::Checkouts::new(state_dir).for_ticket(&git, &watched, key)?;
         Ok(Some(folder.display().to_string()))
     }

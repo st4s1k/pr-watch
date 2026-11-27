@@ -141,6 +141,42 @@ impl Settings {
             .unwrap_or(true)
     }
 
+    pub fn repo_review_on(&self, repo: &str) -> bool {
+        self.auto_review() && self.repo_auto_review(repo) && !self.repo_review_none(repo)
+    }
+
+    fn repo_review_none(&self, repo: &str) -> bool {
+        let matches_repo = |name: &str| name == repo || name.rsplit('/').next() == Some(repo);
+        let repo_level_none = self.0["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|one| {
+                one["name"].as_str().is_some_and(matches_repo)
+                    || one["repo"].as_str().is_some_and(matches_repo)
+            })
+            .and_then(|one| one["review_level"].as_str())
+            == Some("none");
+        let rule_level_none = self.0["rules"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|rule| {
+                rule["repo"].as_str().is_some_and(matches_repo)
+                    && rule["author"].as_str().unwrap_or("").is_empty()
+                    && rule["group"].as_str().unwrap_or("").is_empty()
+                    && rule["review_level"].as_str() == Some("none")
+            });
+        repo_level_none || rule_level_none
+    }
+
+    pub fn review_max_lines(&self) -> Option<u32> {
+        self.0["auto_review"]["max_lines"]
+            .as_u64()
+            .filter(|n| *n > 0)
+            .and_then(|n| u32::try_from(n).ok())
+    }
+
     pub fn auto_reviewed(&self) -> BTreeSet<String> {
         if !self.auto_review() {
             return BTreeSet::new();

@@ -227,6 +227,7 @@ pub(crate) fn mine() -> Picture {
         head: "h".into(),
         base: "main".into(),
         main: "main".into(),
+        pass_coming: true,
         reviews: vec![Review {
             mine: true,
             head: "h".into(),

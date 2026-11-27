@@ -30,7 +30,7 @@ impl Rules {
         Rules {
             on: settings.auto_review(),
             background: review["background"].as_bool().unwrap_or(true),
-            max_lines: Self::number(&review, "max_lines").and_then(|n| u32::try_from(n).ok()),
+            max_lines: settings.review_max_lines(),
             max_per_day: Self::number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
             max_wait: review["max_wait"].as_i64().unwrap_or(MAX_WAIT).max(0),
             quiet: review["quiet_minutes"]
@@ -49,7 +49,7 @@ impl Rules {
     }
 
     pub(crate) fn auto_on(&self, state_dir: &StateDir, repo: &str) -> bool {
-        self.on && Settings::of(state_dir).repo_auto_review(repo)
+        self.on && Settings::of(state_dir).repo_review_on(repo)
     }
 
     pub(crate) fn mine_on(state_dir: &StateDir) -> bool {

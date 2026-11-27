@@ -67,6 +67,7 @@ fn the_row_above_the_box_names_the_draft_and_what_jira_still_needs() {
     harness.get_by_label("Close the payment check when an order is voided");
     harness.get_by_label("Jira still needs: Team. Ask for it in the chat.");
     harness.get_by_label("Create it");
+    assert!(!shown(&harness, "Create in Jira\u{2026}"));
 }
 
 #[test]
@@ -78,6 +79,11 @@ fn a_draft_the_session_has_not_shown_yet_has_no_row() {
         prw.tool_read_answers("/api/newticket/draft", vec![quiet]),
     );
     assert!(!shown(&harness, "Create it"));
+    assert!(!shown(
+        &harness,
+        "Draft 2 \u{b7} Task \u{b7} \"Close the payment check when an order is voided\" \u{b7} 6 criteria"
+    ));
+    assert!(!shown(&harness, "Create in Jira\u{2026}"));
 }
 
 #[test]

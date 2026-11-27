@@ -39,8 +39,12 @@ impl DraftState {
         self.said.as_ref().is_some_and(|said| said.ok)
     }
 
+    pub fn is_ready(&self) -> bool {
+        self.shown.as_ref().is_some_and(|draft| draft.ready)
+    }
+
     pub fn is_shown(&self) -> bool {
-        self.said.is_some() || self.shown.as_ref().is_some_and(|draft| draft.ready)
+        self.said.is_some() || self.is_ready()
     }
 
     pub fn forget(&mut self) {

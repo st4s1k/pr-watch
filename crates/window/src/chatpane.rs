@@ -182,6 +182,9 @@ impl ChatPane<'_> {
         go: &mut Option<ChatGo>,
     ) {
         for message in &thread.messages {
+            if message.kind == "draft" && !self.state.draft.is_ready() {
+                continue;
+            }
             let fresh = divider == Some(message.n);
             if fresh {
                 NewDivider::show(ui);

@@ -1068,6 +1068,58 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     server.stop();
 }
 
+#[test]
+fn draft_is_ready_only_when_titled_and_session_turn_ended() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open_started(&server, "Chat", json!({"about": "retry"}));
+    let session = session_id(Kind::Chat, &id, "", "");
+    assert!(
+        common::wait(|| w.session(session).is_some()),
+        "chat session exists"
+    );
+    let run = |words: &[&str]| say(&w, (session, "nt"), words);
+    let event = |kind: &str| {
+        let out = w.s.prw(&["event", session, kind]);
+        assert_eq!(out.code, 0, "{}", out.err);
+    };
+
+    assert_eq!(run(&["ticket-draft", &id, "set", "type=Task"]).code, 0);
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    event("idle");
+    let path = format!("/api/newticket/draft?chat={id}");
+    assert_eq!(
+        get(&server, &path)["ready"],
+        false,
+        "empty title is not ready"
+    );
+
+    event("prompt");
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "summary=Add the retry flag"]).code,
+        0
+    );
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    assert_eq!(
+        get(&server, &path)["ready"],
+        false,
+        "running turn is not ready"
+    );
+
+    event("idle");
+    assert_eq!(
+        get(&server, &path)["ready"],
+        true,
+        "titled and idle is ready"
+    );
+    assert!(
+        chat(&server, &id)["chat"]["buttons"]["draft"].is_null(),
+        "{}",
+        chat(&server, &id)
+    );
+    server.stop();
+}
+
 mod body_diff {
     use prw_newticket::bodydiff::BodyDiff;
     use serde_json::{json, Value};

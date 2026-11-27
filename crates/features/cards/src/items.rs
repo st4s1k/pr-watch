@@ -131,14 +131,29 @@ impl Items {
             .collect()
     }
 
+    pub fn changes_alone(&self) -> u32 {
+        let rides = |change: &Item| {
+            self.findings().any(|finding| {
+                change.detail["finding"] == finding.id.as_str()
+                    && mark_of(&finding.state).is_empty()
+            })
+        };
+        let alone = self.iter().filter(|item| open_change(item) && !rides(item));
+        u32::try_from(alone.count()).unwrap_or(u32::MAX)
+    }
+
     pub fn handed(&self) -> Vec<Value> {
         self.iter()
             .filter(|item| item.kind == "change")
             .map(|item| {
-                let pushed = ["pushed", "done"].contains(&item.state.as_str());
+                let pushed = ["pushed", "done"].contains(&item.state.as_str()) && !item.said.is_empty();
                 let over = matches!(item.state.as_str(), "left_as_is" | "not_relevant");
-                let done = (item.state != "open" && !over && !item.said.is_empty())
-                    .then(|| json!({"did": item.said, "pushed": pushed}));
+                let did = match item.said.as_str() {
+                    "" if item.state == "done" => "no note",
+                    said => said,
+                };
+                let done = (item.state != "open" && !over && !did.is_empty())
+                    .then(|| json!({"did": did, "pushed": pushed}));
                 let closed = match (item.closed.is_empty(), over) {
                     (false, _) => Some(item.closed.clone()),
                     (true, true) => Some(mark_of(&item.state).to_string()),

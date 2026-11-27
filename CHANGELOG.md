@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An open handed change shows on its card, with Mark done
+
+- **Fixed** A card now lists each open handed change as its own row. Before, a card could
+  say "Waits for your call" and show no change to act on.
+- **Added** An open handed change has a `Mark done` button when you open its row.
+- **Fixed** Marking the last open work done takes the PR out of "Your call". You need no
+  `prw state move` any more.
+
 ### A build or fix session runs its repo's own scripts
 
 - **Fixed** A build or fix session may now run a script that git tracks in its folder, as `bash <script>` or

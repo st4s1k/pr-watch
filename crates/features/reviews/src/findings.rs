@@ -216,6 +216,16 @@ impl Found {
         }))
     }
 
+    fn leave_after_change(ctx: &mut Ctx, key: &str, id: &str) -> Result<(), Failure> {
+        let change = ItemRow::list(ctx, key)?
+            .iter()
+            .any(|row| row.item == id && row.kind == "change" && row.state != "open");
+        if change {
+            PullRequest::load(ctx, key)?.leave_a_settled_call(ctx)?;
+        }
+        Ok(())
+    }
+
     const MARKS: [(&'static str, ItemEvent); 6] = [
         ("done", ItemEvent::MarkDone),
         ("not relevant", ItemEvent::NotRelevant),
@@ -278,6 +288,9 @@ impl Found {
             return Said::no(format!("{toast}: {}", why.line));
         }
         crate::wrongs::Wrongs(ctx).ended(&key, id, mark);
+        if let Err(why) = Self::leave_after_change(ctx, &key, id) {
+            return Said::no(format!("{toast}: {id} marked, but {}", why.line));
+        }
         let _ = Close::check(ctx, state_dir, &key);
         let word = if mark.is_empty() { "open again" } else { mark };
         Said::new(true, format!("{toast}: {id} marked {word}"))

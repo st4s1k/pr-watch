@@ -3,7 +3,10 @@ mod cards_calls {
     use crate::common::fixworld::{at, mine_github_with, my_card, thread, told, told_on, B};
 
     use common::gitworld::kept;
-    use serde_json::Value;
+    use common::server::Server;
+    use prw_cards::minefold::MineFold;
+    use prw_cards::mineopens::opened;
+    use serde_json::{json, Value};
 
     fn finding_to(w: &common::World, id: &str, event: &str) {
         let job = kept(&w.s, "orders#167")["job"]
@@ -184,6 +187,57 @@ mod cards_calls {
             "{handed}"
         );
         assert!(handed["at"].is_string(), "{handed}");
+    }
+
+    #[test]
+    fn a_your_call_card_lists_the_open_handed_change_and_marking_it_done_moves_the_card() {
+        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        finding_to(&w, "f1", "mark_done");
+        assert_eq!(
+            at(&w, B, &["change", "orders", "167", "use the new name"]).code,
+            0
+        );
+        let moved = [
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "your_call",
+            "--by",
+            "app",
+        ];
+        let run = at(&w, B, &moved);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let now = prw_core::clock::parse(B).unwrap();
+        let fold = MineFold::json(&my_card(&w, B), now);
+        let rows = fold["rows"].as_array().cloned().unwrap_or_default();
+        let change = rows
+            .iter()
+            .find(|row| row["id"] == "h1")
+            .unwrap_or_else(|| panic!("no h1 row: {fold}"));
+        assert_eq!(change["owner"]["kind"], "you", "{change}");
+        assert!(
+            !rows.iter().any(|row| row["title"] == "Waits for your call"),
+            "the change is the call: {fold}"
+        );
+        let opened = opened(fold, &my_card(&w, B), &json!({}), now);
+        let rows = opened["rows"].as_array().cloned().unwrap_or_default();
+        assert!(
+            rows.iter().any(|row| row["opens"]["markDone"] == true),
+            "{opened}"
+        );
+
+        let server = Server::start(&w.s, &[("PRW_NOW", B)]);
+        let press = json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": "h1", "mark": "done"});
+        let said = server.api("POST", "/api/action", &press).json();
+        server.stop();
+        assert_eq!(said["ok"], true, "{said}");
+        let card = my_card(&w, B);
+        assert_ne!(card["state"], "your_call", "{card}");
+        assert_eq!(card["handed"][0]["done"]["pushed"], false, "{card}");
+        let fold = MineFold::json(&card, now);
+        let rows = fold["rows"].as_array().cloned().unwrap_or_default();
+        assert!(!rows.iter().any(|row| row["id"] == "h1"), "{fold}");
     }
 
     #[test]

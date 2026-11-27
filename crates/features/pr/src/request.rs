@@ -1,3 +1,4 @@
+use prw_core::checkouts;
 use prw_core::door::{self, Kept, Machine, Moved};
 use prw_core::keep::{self, Done};
 use prw_core::table::Who;
@@ -5,6 +6,8 @@ use prw_core::wire::{refused, usage, Failure};
 
 use crate::engine::{Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE};
 use crate::event::PrEvent;
+use crate::fact::Fact;
+use crate::items::ItemRow;
 use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::Pr;
@@ -117,6 +120,27 @@ impl PullRequest {
 
     pub fn picture(&self, ctx: &Ctx) -> Result<Picture, Failure> {
         ctx.picture(self.key())
+    }
+
+    pub fn leave_a_settled_call(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let why = &self.kept().why;
+        if !self.is_your_call() || Job::of_call(why).is_some() || why.contains(checkouts::UNSAVED) {
+            return Ok(());
+        }
+        let mut picture = self.picture(ctx)?;
+        picture.findings =
+            u32::try_from(ItemRow::open_findings(ctx, self.key())?.len()).unwrap_or(u32::MAX);
+        let fact = Fact::first(&picture);
+        let nothing_open = matches!(fact, Fact::Unreviewed | Fact::ReadyToMerge | Fact::Level);
+        if nothing_open && picture.called_for.is_none() {
+            self.enter(
+                ctx,
+                fact.state(),
+                Who::App,
+                "the handed change was marked done",
+            )?;
+        }
+        Ok(())
     }
 
     pub fn moved_by(&self, picture: &Picture) -> Option<Pr> {

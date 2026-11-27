@@ -21,6 +21,9 @@ pub enum MinePress {
     Rerun {
         check: String,
     },
+    ChangeDone {
+        id: String,
+    },
     TeamMark {
         id: String,
         mark: String,
@@ -59,6 +62,7 @@ impl MinePress {
         };
         match self {
             MinePress::Mark { id, mark } => act("mark-finding", json!({"id": id, "mark": mark})),
+            MinePress::ChangeDone { id } => act("mark-finding", json!({"id": id, "mark": "done"})),
             MinePress::Send { id: Some(id) } => act("thread-send", json!({"id": id})),
             MinePress::Send { id: None } => act("thread-send", json!({})),
             MinePress::Tell { how, session, name } => act(
@@ -92,7 +96,7 @@ impl MinePress {
         let word = Control::Word;
         match self {
             MinePress::Rebase { .. } => Control::Rebase,
-            MinePress::Mark { id, .. } => word(format!("mark:{id}")),
+            MinePress::Mark { id, .. } | MinePress::ChangeDone { id } => word(format!("mark:{id}")),
             MinePress::TeamMark { id, .. } => word(format!("team-mark:{id}")),
             MinePress::Tell { how, .. } => word(format!("tell:{how}")),
             MinePress::Send { id: Some(id) } => word(format!("send:{id}")),
@@ -114,6 +118,7 @@ impl MinePress {
             MinePress::Mark { mark, .. } | MinePress::TeamMark { mark, .. } => {
                 return Some(Intent::Picked(mark.clone()))
             }
+            MinePress::ChangeDone { .. } => "Marking\u{2026}",
             MinePress::Rebase { .. } => "Rebasing\u{2026}",
             MinePress::Send { .. } => "Sending\u{2026}",
             MinePress::Tell { how, .. } => match how.as_str() {

@@ -28,6 +28,7 @@ pub mod queuepropose;
 pub mod refactorfind;
 pub mod replycheck;
 pub mod restart;
+pub mod say;
 pub mod screenguard;
 pub mod setorder;
 pub mod setsetting;
@@ -124,6 +125,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("target-sweep", "stamp <folder> | used <folder> | drop <folder> | drop --hook | net", "cargo's build files deleted once their use is over: stamp before a runner's build and used after it (cargo-sweep deletes what the build did not read, and the incremental files); drop: an ended worktree's target/ folders, unless in use (--hook: the SubagentStop hook's agent worktree); net: the watchdog's, at most hourly, a work folder's or agent worktree's target/ idle 24 h, or any not in use under 30 GB free. Each delete says its GB in queue.log; always exit 0 but a cargo-sweep error."),
     ("test-sweep", "<folder>", "what dead test processes left in the temp folder goes (prw-sandbox-<pid>-<n> and prw-alone-<pid> folders, and the session hosts they started): runs <folder>/target/debug/sweep-leftovers, the testkit's sweep, at the end of a session, a cargo check and a tests job run; says nothing when <folder> never built it."),
     ("pause", "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", "the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.\nWith a job (groom, docsweep, doctor, errors): A job's next start waits, and a running session finishes."),
+    ("say", "<lane> [--by <name>] \"<line>\"", "writes a step line for a lane worked by hand to queue.log and live.log."),
     ("resume", "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
     ("pause-at", "<queue|bugs|testfix|tools|refactor> [<title>]", "that runner pauses before the item <title>; no title takes the mark away (the board's ‖)."),
     ("status", "", "what runs, the tests job's state, who holds the lock on origin, and the log's last lines."),
@@ -305,6 +307,7 @@ pub fn main(args: &[String]) -> i32 {
         "origin-lock" => return control::originlock::main(&tools, &args[1..]),
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
         "live" => return livestream::main(&tools, &args[1..]),
+        "say" => return say::main(&tools, &args[1..]),
         "changelog-merge" | "ratchet-merge" => return MergeDriver::main(name, &args[1..]),
         "egui-version" => return EguiVersion::main(&tools, &args[1..]),
         "queuedir" => return queuedir::main(&tools, &args[1..]),

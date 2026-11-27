@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session stopped at Claude Code's trust question never counts as a review
+
+- **Fixed** A starting session showing Claude Code's folder trust prompt has its folder trust saved again and the prompt answered, or restarts once if it stays.
+- **Fixed** A review pass whose session ended before starting any work now finishes as stopped instead of counting as done.
+
 ### A PR in Fixing whose fix session cannot start says why and moves on, and Detail names one owner
 
 - **Fixed** A PR stuck in Fixing clears stale claims and dead session records, logs any hold once, or moves to Your call when nothing starts.

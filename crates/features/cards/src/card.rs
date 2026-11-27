@@ -54,7 +54,6 @@ pub struct Card {
     pub level_why: String,
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
-    pub fix_live: bool,
     pub claim: Option<String>,
 }
 
@@ -180,10 +179,6 @@ impl Card {
             let fix_starts = (!ended_fixes.is_empty())
                 .then_some(ended_fixes.len() as u32)
                 .or(Self::fix_starts(conn, &kept.key)?);
-            let fix_live = prw_sessions::record::Record::worker_of_pr(conn, &kept.key)
-                .ok()
-                .flatten()
-                .is_some_and(|one| one.kind == prw_core::session::Kind::Fix);
             cards.push(Card {
                 claim: claimed::Claims(conn).holder(&pic.ticket),
                 questions: Self::blocking_questions(conn, &pic.ticket),
@@ -196,7 +191,6 @@ impl Card {
                 level_why: String::new(),
                 fix_starts,
                 ended_fixes,
-                fix_live,
                 repo,
                 number,
                 ended: table

@@ -99,7 +99,8 @@ impl<'a> PrItem<'a> {
             )));
         }
         let owners = keep::Keep::on(ctx.conn).item_owners(item)?;
-        if let Some(other) = owners.iter().find(|owner| owner.as_str() != pr) {
+        let named_here = owners.iter().any(|owner| owner == pr);
+        if let Some(other) = owners.first().filter(|_| !named_here) {
             return Err(refused(format!("{item} belongs to {other}, not {pr}")));
         }
         Ok(())
@@ -187,3 +188,7 @@ impl ItemRow {
         Ok(rows)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/items.rs"]
+mod tests;

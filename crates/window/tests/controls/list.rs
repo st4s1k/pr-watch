@@ -18,6 +18,7 @@ pub struct Control {
     pub label: String,
     pub asks: bool,
     pub locked: bool,
+    pub at_once: Option<String>,
 }
 
 impl Control {
@@ -53,6 +54,7 @@ impl Listed {
             let segment = part.starts_with("window: ")
                 || part == "asks first"
                 || part.starts_with("locked: ")
+                || part.starts_with("at once: ")
                 || part.starts_with("sends ")
                 || part.starts_with("DECISIONS \"");
             if in_label && !segment {
@@ -76,6 +78,7 @@ impl Listed {
                         label: label.into(),
                         asks: false,
                         locked: false,
+                        at_once: None,
                     }));
                 }
             } else if part == "asks first" {
@@ -85,6 +88,13 @@ impl Listed {
             } else if let Some(why) = part.strip_prefix("locked: ") {
                 if let Some(Part::Window(control)) = parts.last_mut() {
                     control.locked = !why.trim().is_empty();
+                }
+            } else if let Some(what) = part.strip_prefix("at once: ") {
+                if let Some(Part::Window(control)) = parts.last_mut() {
+                    let what = what.trim();
+                    if !what.is_empty() {
+                        control.at_once = Some(what.to_string());
+                    }
                 }
             } else if let Some(title) = part
                 .strip_prefix("DECISIONS \"")

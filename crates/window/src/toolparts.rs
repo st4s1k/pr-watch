@@ -1,24 +1,24 @@
 use crate::toolfeed::Said;
 use eframe::egui::{Rect, RichText, Ui};
-use prw_ui::controls::{self, Barred};
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::borrow::Cow;
 
 pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) -> Option<String> {
+    pick_response(ui, name, shown, options).0
+}
+
+pub fn pick_response<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    options: &[S],
+) -> (Option<String>, eframe::egui::Response) {
     let chevron = |ui: &Ui, rect: Rect, open: bool| {
         widgets::caret(ui, rect.center(), open);
     };
-    controls::dropdown_with(
-        ui,
-        name,
-        shown,
-        options,
-        &[],
-        None,
-        &Barred::default(),
-        chevron,
-    )
+    controls::pick_response(ui, name, shown, options, chevron)
 }
 
 pub fn muted(ui: &mut Ui, words: impl Into<String>) {

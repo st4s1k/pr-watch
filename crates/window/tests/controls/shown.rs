@@ -200,6 +200,55 @@ impl Shown {
         }
     }
 
+    pub fn has_busy(&self, words: &str) -> bool {
+        let has = |harness: &Harness<'_, App>| {
+            harness
+                .query_all_by_label_contains(words)
+                .any(|node| node.accesskit_node().is_busy())
+                || harness.root().children_recursive().any(|node| {
+                    let info = node.accesskit_node();
+                    info.is_busy()
+                        && info
+                            .value()
+                            .is_some_and(|value| value == words || value.contains(words))
+                })
+        };
+        let panel_has = |harness: &Harness<'_>| {
+            harness
+                .query_all_by_label_contains(words)
+                .any(|node| node.accesskit_node().is_busy())
+                || harness.root().children_recursive().any(|node| {
+                    let info = node.accesskit_node();
+                    info.is_busy()
+                        && info
+                            .value()
+                            .is_some_and(|value| value == words || value.contains(words))
+                })
+        };
+        match self {
+            Shown::Window(harness) => has(harness),
+            Shown::Panel(harness) => panel_has(harness),
+        }
+    }
+
+    pub fn toggled(&self, target: Target) -> Option<bool> {
+        let node = match self {
+            Shown::Window(harness) => find_in!(harness, target).1,
+            Shown::Panel(harness) => find_in!(harness, target).1,
+        }?;
+        node.accesskit_node()
+            .toggled()
+            .map(|t| t == egui::accesskit::Toggled::True)
+    }
+
+    pub fn is_busy(&self, target: Target) -> bool {
+        let node = match self {
+            Shown::Window(harness) => find_in!(harness, target).1,
+            Shown::Panel(harness) => find_in!(harness, target).1,
+        };
+        node.is_some_and(|node| node.accesskit_node().is_busy())
+    }
+
     pub fn labels(&self) -> String {
         let labels = |root: egui_kittest::Node<'_>| -> Vec<String> {
             root.children_recursive()

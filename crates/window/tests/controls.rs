@@ -290,4 +290,36 @@ mod walk {
         .expect_err("the press sends only a POST");
         assert!(why.contains("did not reach prw"), "{why}");
     }
+
+    #[test]
+    fn a_line_marked_at_once_fails_when_the_next_frame_does_not_show_its_words() {
+        let why = walked(
+            "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · at once: Checking\u{2026}",
+            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+        )
+        .expect_err("Check now shows no pending words");
+        assert!(why.contains("before any answer"), "{why}");
+    }
+
+    #[test]
+    fn a_line_marked_at_once_passes_when_the_next_frame_shows_its_pending_words() {
+        walked(
+            "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending\u{2026}",
+            Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
+                .after(&[Target::label("New ticket")])
+                .sends("POST /api/chat/close"),
+        )
+        .expect("End chat session shows Ending… at once before any answer");
+    }
+
+    #[test]
+    fn a_switch_marked_at_once_flipped_checks_flip_and_pending() {
+        walked(
+            "- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · window: My PRs › Auto-fix · at once: flipped",
+            Scene::of("My PRs › Auto-fix", Pane::List, Worlds::prs)
+                .after(&[Target::row("Retry upload on timeout")])
+                .sends("POST /api/action thread-autofix"),
+        )
+        .expect("Auto-fix flips and goes dim before any answer");
+    }
 }

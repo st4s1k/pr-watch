@@ -166,10 +166,12 @@ impl FoldBody {
         let labels: Vec<&str> = choices.iter().map(|one| one.label.as_str()).collect();
         let mut picked = None;
         widgets::pending(ui, place.waits(), |ui| {
-            let drawn = ui.push_id(("mark", id), |ui| {
-                picked = toolparts::pick(ui, name, shown, &labels);
-            });
-            drawn.response
+            ui.push_id(("mark", id), |ui| {
+                let (choice, response) = toolparts::pick_response(ui, name, shown, &labels);
+                picked = choice;
+                response
+            })
+            .inner
         });
         place.reason(ui);
         let picked = picked?;

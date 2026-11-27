@@ -240,7 +240,7 @@ impl CardAction {
     fn pressing(word: &str) -> &'static str {
         match word {
             "conflict-solve" => "Solving\u{2026}",
-            "review-now" => "Starting the review\u{2026}",
+            "review-now" | "review-mine" => "Starting the review\u{2026}",
             "merge-again" => "Merging\u{2026}",
             "check-again" => "Trying the fix again\u{2026}",
             "pr-push" => "Pushing\u{2026}",

@@ -46,7 +46,7 @@ fn words(list: &[&str]) -> Vec<String> {
 #[test]
 fn say_bugs_with_by_writes_queue_log_and_live_log() {
     let home = Home::new();
-    let code = main(home.tools(), &words(&["bugs", "--by", "agy", "test red"]));
+    let code = Say::main(home.tools(), &words(&["bugs", "--by", "agy", "test red"]));
     assert_eq!(code, 0);
 
     let queue = home.queue_log();
@@ -71,7 +71,7 @@ fn say_bugs_with_by_writes_queue_log_and_live_log() {
 #[test]
 fn say_without_by_defaults_to_agent() {
     let home = Home::new();
-    let code = main(home.tools(), &words(&["bugs", "built"]));
+    let code = Say::main(home.tools(), &words(&["bugs", "built"]));
     assert_eq!(code, 0);
 
     let queue = home.queue_log();
@@ -91,7 +91,7 @@ fn say_without_by_defaults_to_agent() {
 #[test]
 fn say_queue_lane_has_no_tag() {
     let home = Home::new();
-    let code = main(home.tools(), &words(&["queue", "checks green"]));
+    let code = Say::main(home.tools(), &words(&["queue", "checks green"]));
     assert_eq!(code, 0);
 
     let queue = home.queue_log();
@@ -122,7 +122,7 @@ fn say_rejects_bad_lane_blank_line_or_missing_line() {
         &[],
     ] {
         let home = Home::new();
-        let code = main(home.tools(), &words(bad));
+        let code = Say::main(home.tools(), &words(bad));
         assert_eq!(code, 1, "expected 1 for {bad:?}");
         assert!(home.queue_log().is_empty(), "wrote queue.log for {bad:?}");
         assert!(home.live_log().is_empty(), "wrote live.log for {bad:?}");

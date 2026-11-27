@@ -1,5 +1,5 @@
 use super::*;
-use crate::trust;
+use crate::trust::Trust;
 use prw_core::store;
 use serde_json::json;
 use std::cell::RefCell;
@@ -119,14 +119,14 @@ const TRUST_SCREEN: [&str; 4] = [
 #[test]
 fn answer_keys_reads_option_positions_from_screen() {
     let normal: Vec<String> = TRUST_SCREEN.iter().map(|s| (*s).to_string()).collect();
-    assert_eq!(trust::answer_keys(&normal), Some(b"\x1b[B\r".to_vec()));
+    assert_eq!(Trust::answer_keys(&normal), Some(b"\x1b[B\r".to_vec()));
 
     let yes_first = [
         "Is this a project you created or one you trust?".to_string(),
         "❯ Yes, I trust this folder".to_string(),
         "  No, exit".to_string(),
     ];
-    assert_eq!(trust::answer_keys(&yes_first), Some(b"\r".to_vec()));
+    assert_eq!(Trust::answer_keys(&yes_first), Some(b"\r".to_vec()));
 
     let no_second_selected = [
         "Is this a project you created or one you trust?".to_string(),
@@ -134,7 +134,7 @@ fn answer_keys_reads_option_positions_from_screen() {
         "❯ No, exit".to_string(),
     ];
     assert_eq!(
-        trust::answer_keys(&no_second_selected),
+        Trust::answer_keys(&no_second_selected),
         Some(b"\x1b[A\r".to_vec())
     );
 }

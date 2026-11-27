@@ -67,6 +67,7 @@ use mergedrivers::MergeDriver;
 use partbuilt::PartBuilt;
 use replycheck::ReplyCheck;
 use restart::Relaunch;
+use say::Say;
 use screenguard::ScreenGuard;
 use setorder::SetOrder;
 use setsetting::SetSetting;
@@ -307,7 +308,7 @@ pub fn main(args: &[String]) -> i32 {
         "origin-lock" => return control::originlock::main(&tools, &args[1..]),
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
         "live" => return livestream::main(&tools, &args[1..]),
-        "say" => return say::main(&tools, &args[1..]),
+        "say" => return Say::main(&tools, &args[1..]),
         "changelog-merge" | "ratchet-merge" => return MergeDriver::main(name, &args[1..]),
         "egui-version" => return EguiVersion::main(&tools, &args[1..]),
         "queuedir" => return queuedir::main(&tools, &args[1..]),

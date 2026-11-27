@@ -1,7 +1,10 @@
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_window::chat::Thread;
+use prw_ui::theme::{self, Palette, SPRING_NIGHT};
+use prw_ui::themes::SPRING;
+use prw_window::chat::{Message, Thread};
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
+use prw_window::chatmessage::{MessageGo, MessageView};
 use prw_window::chattext::{Block, ChatText, ChatView, Span};
 use prw_window::window::Window;
 use serde_json::json;
@@ -230,7 +233,226 @@ fn a_run_of_text_is_named_by_its_plain_words() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(640.0, 200.0))
         .with_context_setup(Window::setup)
-        .build_ui(move |ui| ChatView { blocks: &blocks }.show(ui));
+        .build_ui(move |ui| {
+            let _ = ChatView { blocks: &blocks }.show(ui);
+        });
     harness.run();
     harness.get_by_label("See the ticket, now\nand later");
+}
+
+fn bubble_harness(
+    who: &str,
+    text: &str,
+    palette: &'static Palette,
+) -> Harness<'static, Option<MessageGo>> {
+    let body = json!({"messages": [
+        {"n": 1, "at": "2026-11-23T14:31:00Z", "who": who, "kind": "say", "text": text}
+    ]});
+    let thread = Thread::parse(&body).expect("a valid thread");
+    let message: Message = thread.messages.into_iter().next().unwrap();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(520.0, 260.0))
+        .with_context_setup(move |ctx| {
+            Window::setup(ctx);
+            theme::install(ctx, palette);
+        })
+        .build_ui_state(
+            move |ui, last: &mut Option<MessageGo>| {
+                let view = MessageView {
+                    message: &message,
+                    last: true,
+                    run: false,
+                };
+                if let Some(go) = view.show(ui) {
+                    *last = Some(go);
+                }
+            },
+            None,
+        );
+    harness.run();
+    harness
+}
+
+fn copied_texts(harness: &Harness<'static, Option<MessageGo>>) -> Vec<String> {
+    harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            egui::OutputCommand::CopyText(words) => Some(words.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn drag_select(
+    harness: &mut Harness<'static, Option<MessageGo>>,
+    from: egui::Pos2,
+    to: egui::Pos2,
+) {
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(from));
+    harness.input_mut().events.push(egui::Event::PointerButton {
+        pos: from,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.step();
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(to));
+    harness.step();
+    harness.input_mut().events.push(egui::Event::PointerButton {
+        pos: to,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(2);
+}
+
+#[test]
+fn a_fenced_code_block_in_claudes_bubble_has_a_copy_button_that_copies_without_fences() {
+    let mut harness = bubble_harness(
+        "session",
+        "Check this:\n```rust\nlet x = 1;\nlet y = 2;\n```",
+        &SPRING_NIGHT,
+    );
+    harness.get_by_label("Copy code").click();
+    harness.step();
+    assert!(
+        copied_texts(&harness).contains(&"let x = 1;\nlet y = 2;".to_string()),
+        "copy outputs block without fences: {:?}",
+        copied_texts(&harness)
+    );
+    harness.step();
+    assert!(harness.query_by_label("Copied").is_some());
+}
+
+#[test]
+fn code_background_differs_from_claudes_and_your_bubbles() {
+    for palette in [&SPRING_NIGHT, &SPRING] {
+        let mut harness = bubble_harness("session", "Look:\n```rust\nlet x = 1;\n```", palette);
+        let rect = harness.get_by_label("let x = 1;").rect();
+        let ppp = harness.ctx.pixels_per_point();
+        let image = harness.render().expect("render code block");
+        let pixel = image
+            .get_pixel(
+                ((rect.left() - 2.0) * ppp) as u32,
+                (rect.center().y * ppp) as u32,
+            )
+            .0;
+        assert_ne!(
+            pixel,
+            palette.raised.to_array(),
+            "differs from Claude bubble"
+        );
+        assert_ne!(
+            pixel,
+            palette.blue_wash.to_array(),
+            "differs from your bubble"
+        );
+        assert_ne!(pixel, palette.bg.to_array(), "differs from canvas");
+    }
+}
+
+#[test]
+fn inline_code_renders_on_a_background_different_from_the_bubble() {
+    let spans = ChatText::spans("Run `cargo test` now.");
+    assert!(spans
+        .iter()
+        .any(|span| span.code && span.text == "cargo test"));
+    let mut harness = bubble_harness("session", "Run `   ` now.", &SPRING_NIGHT);
+    let node = harness
+        .query_all_by_label_contains("Run ")
+        .next()
+        .expect("inline code paragraph");
+    let rect = node.rect();
+    let run_w = harness.ctx.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(
+                "Run ".into(),
+                theme::regular(theme::BODY),
+                SPRING_NIGHT.text,
+            )
+            .size()
+            .x
+    });
+    let ppp = harness.ctx.pixels_per_point();
+    let image = harness.render().expect("render inline code");
+    let pixel = image
+        .get_pixel(
+            ((rect.left() + run_w + 4.0) * ppp) as u32,
+            (rect.center().y * ppp) as u32,
+        )
+        .0;
+    assert_ne!(
+        pixel,
+        SPRING_NIGHT.raised.to_array(),
+        "inline code background differs from Claude bubble fill"
+    );
+}
+
+#[test]
+fn dragging_over_your_bubble_and_claudes_bubble_selects_text_and_copies_on_cmd_c() {
+    for who in ["you", "session"] {
+        let mut harness =
+            bubble_harness(who, "Alpha beta gamma\n\nSecond paragraph", &SPRING_NIGHT);
+        let first = harness.get_by_label("Alpha beta gamma").rect();
+        let second = harness.get_by_label("Second paragraph").rect();
+        let from = egui::pos2(first.left() + 2.0, first.center().y);
+        let to = egui::pos2(second.right() - 2.0, second.center().y);
+        drag_select(&mut harness, from, to);
+        harness.input_mut().events.push(egui::Event::Copy);
+        harness.step();
+        let copied = copied_texts(&harness);
+        assert!(
+            copied
+                .iter()
+                .any(|text| text.contains("Alpha") && text.contains("Second")),
+            "{who}: Cmd+C copies cross-block selection: {copied:?}"
+        );
+        if who == "session" {
+            let click_pos = egui::pos2(first.left() + 10.0, first.center().y);
+            harness.input_mut().events.push(egui::Event::PointerButton {
+                pos: click_pos,
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            });
+            harness.step();
+            harness.input_mut().events.push(egui::Event::PointerButton {
+                pos: click_pos,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+            harness.run_steps(2);
+            assert!(harness.query_by_label("Copy").is_some());
+            harness.get_by_label("Quote").click();
+            harness.step();
+            assert!(
+                matches!(harness.state(), Some(MessageGo::Quote(words)) if words.contains("Alpha")),
+                "Quote uses the selected text: {:?}",
+                harness.state()
+            );
+        }
+    }
+}
+
+#[test]
+fn an_indented_fence_under_a_list_item_becomes_a_code_block() {
+    let blocks = ChatText::blocks("- Run:\n  ```sh\n  echo hi\n  ```");
+    assert_eq!(
+        blocks,
+        vec![
+            Block::Bullets(vec![vec![plain("Run:")]]),
+            Block::Code(vec!["echo hi".into()]),
+        ]
+    );
 }

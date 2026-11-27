@@ -11,6 +11,7 @@ pub struct Palette {
     pub stripe: Color32,
     pub panel: Color32,
     pub raised: Color32,
+    pub code_bg: Color32,
     pub edge: Color32,
     pub hair: Color32,
     pub raised_edge: Color32,
@@ -50,6 +51,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     stripe: Color32::from_rgb(0x1e, 0x23, 0x27),
     panel: Color32::from_rgb(0x23, 0x29, 0x2d),
     raised: Color32::from_rgb(0x2b, 0x32, 0x37),
+    code_bg: Color32::from_rgb(0x13, 0x16, 0x19),
     edge: Color32::from_rgb(0x2c, 0x33, 0x37),
     hair: Color32::from_rgb(0x30, 0x38, 0x3c),
     raised_edge: Color32::from_rgb(0x3a, 0x43, 0x48),
@@ -89,6 +91,7 @@ pub const DEVBOARD: Palette = Palette {
     stripe: Color32::from_rgb(0x21, 0x25, 0x2e),
     panel: Color32::from_rgb(0x2f, 0x35, 0x41),
     raised: Color32::from_rgb(0x2f, 0x35, 0x41),
+    code_bg: Color32::from_rgb(0x13, 0x15, 0x1b),
     edge: Color32::from_rgb(0x40, 0x48, 0x57),
     hair: Color32::from_rgb(0x40, 0x48, 0x57),
     raised_edge: Color32::from_rgb(0x45, 0x4d, 0x5d),
@@ -135,6 +138,7 @@ impl Palette {
             ("stripe", self.stripe),
             ("panel", self.panel),
             ("raised", self.raised),
+            ("code_bg", self.code_bg),
             ("edge", self.edge),
             ("hair", self.hair),
             ("raised_edge", self.raised_edge),
@@ -218,6 +222,12 @@ impl Palette {
     pub const fn from_roles(r: Roles) -> Palette {
         let fill = mix(r.raised, r.text, 10);
         let press = mix(r.raised, r.text, 16);
+        let dark = r.bg.r() as u32 * 299 + r.bg.g() as u32 * 587 + r.bg.b() as u32 * 114 < 128_000;
+        let code_bg = if dark {
+            mix(r.bg, hex(0x00_00_00), 28)
+        } else {
+            mix(r.bg, r.text, 14)
+        };
         Palette {
             chrome: r.chrome,
             side: r.side,
@@ -226,6 +236,7 @@ impl Palette {
             stripe: mix(r.bg, r.text, 3),
             panel: r.panel,
             raised: r.raised,
+            code_bg,
             edge: r.line,
             hair: r.line,
             raised_edge: mix(r.line, r.text, 15),
@@ -553,6 +564,7 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         v.window_fill = p.panel;
         v.extreme_bg_color = p.chrome;
         v.faint_bg_color = p.head;
+        v.code_bg_color = p.code_bg;
         v.window_stroke = Stroke::new(1.0, p.hair);
         v.menu_corner_radius = corner();
         v.window_corner_radius = corner();
@@ -618,7 +630,7 @@ pub fn install_board(ctx: &Context) {
         v.window_fill = p.raised;
         v.extreme_bg_color = p.raised;
         v.faint_bg_color = p.stripe;
-        v.code_bg_color = p.raised;
+        v.code_bg_color = p.code_bg;
         v.window_stroke = Stroke::new(1.0, p.window_edge);
         v.window_corner_radius = CornerRadius::same(CARD_CORNER);
         v.menu_corner_radius = CornerRadius::same(CONTROL_CORNER);

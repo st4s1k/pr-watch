@@ -218,10 +218,12 @@ impl DraftPane<'_> {
                     None if draft.body.body.trim().is_empty() => {
                         ui.label(RichText::new("(no body yet)").color(t.muted));
                     }
-                    None => ChatView {
-                        blocks: &draft.blocks,
+                    None => {
+                        let _ = ChatView {
+                            blocks: &draft.blocks,
+                        }
+                        .show(ui);
                     }
-                    .show(ui),
                 }
             });
     }

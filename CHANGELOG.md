@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Selectable chat text and styled code blocks with copy buttons
+
+- **Fixed** Dragging over any chat message selects text across lines and blocks so Cmd+C, Copy, and Quote work on the selection.
+- **Added** Fenced code blocks in chat and draft views use a distinct code background with a top-right Copy code button, inline code highlights clearly against every bubble, and fenced blocks indented under list items render as code blocks.
+
 ### The rebase question uses the main button and plainer wording
 
 - **Changed** The rebase confirmation dialog replaces `--force-with-lease` with "Your branch moves onto main. Nobody's commits are lost; CI runs again." and draws Rebase / Rebase all with the calm primary button instead of a red × button while keeping focus on Cancel.

@@ -1566,6 +1566,35 @@ fn a_refused_cp_is_info_and_names_the_scratchpad() {
 }
 
 #[test]
+fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let start = bash(&s, &build, &folder, "prw ticket-start API-1");
+    assert!(refused(&start), "{}", start.err);
+    assert!(
+        start.err.contains(
+            "prw ticket-start runs only in API-1's chat, when the user asks. Ask there with prw chat"
+        ),
+        "{}",
+        start.err
+    );
+    let hint = nothing_to_add(&s, "prw ticket-start");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+
+    let nope = bash(&s, &build, &folder, "prw nope");
+    assert!(refused(&nope), "{}", nope.err);
+    assert!(
+        nope.err
+            .contains("prw nope is not a word of a build session. Your words: "),
+        "{}",
+        nope.err
+    );
+    let gap = refusal_record(&s, "prw nope");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
+#[test]
 fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     let (s, folder) = world();
     let pom = s.home().join(".m2/repository/a/b/c.pom");

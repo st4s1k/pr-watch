@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session refused `prw ticket-start` hears where it runs
+
+- **Fixed** A background session refused `prw ticket-start` or `prw ticket-reopen` hears that it runs
+  only in the chat of that ticket. The line sends it there with `prw chat`.
+- **Fixed** Errors keeps that refusal as info with nothing to add, not as a missing step.
+
 ### A conflict session can take one side of a file
 
 - **Fixed** A conflict session may now run `git checkout --ours -- <path>` and

@@ -1,4 +1,4 @@
-use prw_core::action::{Parsed, Ticket};
+use prw_core::action::{Parsed, Ticket, Word};
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::wire::{usage, Args, Failure, Reply};
@@ -172,11 +172,11 @@ impl TicketWords<'_> {
                 )
             }
             Ticket::Reopen(key) => {
-                Self::own_chat(&conn, &me, key)?;
+                Self::own_chat(&conn, &me, Word::TicketReopen, key)?;
                 prw_tickets::Moves { state_dir }.reopen(key)
             }
             Ticket::Start(key) => {
-                Self::own_chat(&conn, &me, key)?;
+                Self::own_chat(&conn, &me, Word::TicketStart, key)?;
                 prw_tickets::Reopen { state_dir, key }.asked(&mut conn, registry, now)
             }
             Ticket::Wrong { how, .. } => return Err(how),
@@ -184,13 +184,13 @@ impl TicketWords<'_> {
         line.map(|line| format!("{line}\n")).map_err(usage)
     }
 
-    fn own_chat(conn: &store::Connection, me: &str, key: &str) -> Result<(), Failure> {
+    fn own_chat(conn: &store::Connection, me: &str, word: Word, key: &str) -> Result<(), Failure> {
         Chat::for_session(conn, me)
             .filter(|chat| chat.args["key"] == key)
             .map(drop)
             .ok_or_else(|| Failure {
                 code: 3,
-                line: format!("ticket-reopen and ticket-start run only in {key}'s chat"),
+                line: Ticket::chat_only(word, key),
             })
     }
 

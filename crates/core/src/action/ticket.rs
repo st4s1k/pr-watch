@@ -1,4 +1,4 @@
-use super::Parsed;
+use super::{Parsed, Word};
 use crate::wire::{usage, Failure};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -44,6 +44,15 @@ pub enum Ticket<'a> {
         key: &'a str,
         how: Failure,
     },
+}
+
+impl Ticket<'_> {
+    pub fn chat_only(word: Word, key: &str) -> String {
+        format!(
+            "prw {} runs only in {key}'s chat, when the user asks",
+            word.as_str()
+        )
+    }
 }
 
 const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";

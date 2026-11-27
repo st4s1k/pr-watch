@@ -28,7 +28,7 @@ pub(crate) struct Refused<'a> {
 impl Refused<'_> {
     fn no_gap(&self) -> Option<&'static str> {
         match self.line {
-            Error::KeptOff(_) => Some(KEPT_OFF_HINT),
+            Error::KeptOff(_) | Error::ChatOnly(_) => Some(KEPT_OFF_HINT),
             Error::NoGap(_) => Some(USE_INSTEAD_HINT),
             Error::Expands => Some(QUOTES_HINT),
             Error::WrongForm(_) => Some(WRONG_FORM_HINT),

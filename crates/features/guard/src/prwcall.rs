@@ -4,6 +4,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
 
+use crate::keptoff::KeptOff;
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -48,6 +49,10 @@ impl PrwCall<'_> {
             .iter()
             .find(|word| Some(word.name) == said)
         else {
+            let key = args.get(1).map(String::as_str);
+            if let Some(chat_only) = said.and_then(|word| KeptOff::chat_word(word, key)) {
+                return Err(chat_only);
+            }
             return Err(Error::Refused(format!(
                 "prw {name} is not a word of a {} session. Your words: {}",
                 limits.kind.word(),

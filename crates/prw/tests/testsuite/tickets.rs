@@ -11589,7 +11589,7 @@ mod tickets_reopen {
 
         let refused = say(&w, (theirs, "chat"), &["ticket-reopen", KEY]);
         assert_ne!(refused.code, 0, "{}", refused.out);
-        assert!(refused.err.contains("run only in"), "{}", refused.err);
+        assert!(refused.err.contains("runs only in"), "{}", refused.err);
         assert!(jira.writes().is_empty());
 
         let said = say(&w, (mine, "chat"), &["ticket-reopen", KEY]);

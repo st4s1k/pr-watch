@@ -1,6 +1,7 @@
 use prw_core::checkouts;
 use prw_core::git::said;
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -85,8 +86,9 @@ impl ConflictPass {
             return Ok(stop);
         }
         let git = GitCli::find().map_err(refused)?;
-        let clone = checkouts::Checkouts::new(state_dir)
-            .clone_fetch(&git, repo, &[&picture.base, &picture.branch])
+        let github = Github::find().map_err(refused)?;
+        let clone = checkouts::Checkouts::new(state_dir, &git, &github)
+            .clone_fetch(repo, &[&picture.base, &picture.branch])
             .map_err(refused)?;
         let main = format!("refs/remotes/origin/{}", picture.base);
         let head = picture.head.as_str();

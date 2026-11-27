@@ -3,9 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::branches::Branches;
 use crate::clock;
-use crate::git::{said, Failed};
-use crate::gitcli::GitCli;
-use crate::github::Github;
+use crate::git::{said, Failed, Files, Git};
 use crate::keep;
 use crate::prkey::PrKey;
 use crate::settings::Repo;
@@ -13,68 +11,45 @@ use crate::statedir::StateDir;
 use crate::store::Connection;
 use crate::{CheckoutsError, GitError};
 
-fn with_gh_helper(args: &[&str]) -> Vec<String> {
-    [
-        "-c",
-        "credential.helper=",
-        "-c",
-        "credential.helper=!gh auth git-credential",
-    ]
-    .into_iter()
-    .chain(args.iter().copied())
-    .map(String::from)
-    .collect()
-}
-
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
+#[derive(Clone, Copy)]
 pub struct Checkouts<'a> {
     state: &'a StateDir,
+    git: &'a dyn Git,
+    branches: &'a dyn Branches,
 }
 
 impl<'a> Checkouts<'a> {
-    pub fn new(state: &'a StateDir) -> Self {
-        Self { state }
+    pub fn new(state: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+        Self {
+            state,
+            git,
+            branches,
+        }
     }
 
     fn clone_dir(&self, repo: &Repo) -> PathBuf {
         self.state.checkouts().join(".repos").join(&repo.name)
     }
 
-    pub fn pr_worktree(&self, pr: &PrKey) -> PathBuf {
-        self.state
-            .checkouts()
-            .join(format!("{}-{}", pr.repo(), pr.number()))
-    }
-
-    pub fn clone_fetch(
-        &self,
-        git: &GitCli,
-        repo: &Repo,
-        branches: &[&str],
-    ) -> Result<PathBuf, CheckoutsError> {
+    pub fn clone_fetch(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
         let tracking: Vec<String> = branches
             .iter()
             .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
             .collect();
-        self.clone_fetch_specs(git, repo, &tracking)
+        self.clone_fetch_specs(repo, &tracking)
     }
 
-    pub fn clone_fetch_pr(
-        &self,
-        git: &GitCli,
-        repo: &Repo,
-        number: u64,
-    ) -> Result<PathBuf, CheckoutsError> {
+    pub fn clone_fetch_pr(&self, repo: &Repo, number: u64) -> Result<PathBuf, CheckoutsError> {
         let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
-        self.clone_fetch_specs(git, repo, &[spec])
+        self.clone_fetch_specs(repo, &[spec])
     }
 
     fn clone_fetch_specs(
         &self,
-        git: &GitCli,
         repo: &Repo,
         tracking: &[String],
     ) -> Result<PathBuf, CheckoutsError> {
@@ -88,31 +63,25 @@ impl<'a> Checkouts<'a> {
             })?;
             let _ = fs::remove_dir_all(&clone);
             let target = clone.to_string_lossy().into_owned();
-            Github::find()
-                .map_err(|why| GitError::Git(format!("{}: {why}", repo.name)))?
-                .clone_repo(repo, &target)
-                .map_err(broken)?;
+            self.branches.clone_repo(repo, &target).map_err(broken)?;
         }
-        let mut fetch = vec!["fetch", "--quiet", "origin"];
-        fetch.extend(tracking.iter().map(String::as_str));
-        if let Err(failure) = git.run(&clone, &fetch) {
-            let https = git
-                .run(&clone, &["config", "remote.origin.url"])
-                .is_ok_and(|url| url.starts_with("https://"));
+        if let Err(failure) = self.git.fetch(&clone, tracking) {
+            let https = self
+                .git
+                .remote_url(&clone)
+                .is_some_and(|url| url.starts_with("https://"));
             if !https {
                 return Err(broken(failure));
             }
-            let retry = with_gh_helper(&fetch);
-            let retry: Vec<&str> = retry.iter().map(String::as_str).collect();
-            git.run_env(&clone, &retry, &[("GH_HOST", repo.host_or_default())])
+            self.git
+                .fetch_with_gh(&clone, tracking, repo.host_or_default())
                 .map_err(broken)?;
         }
         Ok(clone)
     }
 
-    fn target_of(git: &GitCli, clone: &Path, branch: &str, head: &str) -> String {
-        let have = format!("{head}^{{commit}}");
-        if !head.is_empty() && git.run(clone, &["cat-file", "-e", &have]).is_ok() {
+    fn target_of(&self, clone: &Path, branch: &str, head: &str) -> String {
+        if !head.is_empty() && self.git.has_commit(clone, head) {
             head.to_string()
         } else {
             format!("refs/remotes/origin/{branch}")
@@ -121,24 +90,24 @@ impl<'a> Checkouts<'a> {
 
     pub fn ensure(
         &self,
-        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
         head: &str,
         live: bool,
     ) -> Result<PathBuf, CheckoutsError> {
-        let clone = self.clone_fetch(git, repo, &[branch])?;
-        let place = self.pr_worktree(pr);
+        let clone = self.clone_fetch(repo, &[branch])?;
+        let place = self.state.pr_worktree(pr);
         let broken = |why| repo_said(&repo.name, why);
-        let target = Self::target_of(git, &clone, branch, head);
+        let target = self.target_of(&clone, branch, head);
         if place.join(".git").exists() {
-            let at = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
-            let wanted = git.run(&clone, &["rev-parse", &target]).map_err(broken)?;
+            let at = self.git.head(&place).map_err(broken)?;
+            let wanted = self
+                .git
+                .resolve(&clone, &target)
+                .ok_or_else(|| broken(Failed::Said(format!("no {target} in the clone"))))?;
             if at != wanted {
-                let dirty = git
-                    .run(&place, &["--no-optional-locks", "status", "--porcelain"])
-                    .map_err(broken)?;
+                let dirty = self.git.files(&place, Files::Changed).map_err(broken)?;
                 if !dirty.is_empty() {
                     return Err(if live {
                         CheckoutsError::OwnerWorking(place)
@@ -146,120 +115,80 @@ impl<'a> Checkouts<'a> {
                         CheckoutsError::Unsaved(place)
                     });
                 }
-                git.run(&place, &["checkout", "--quiet", "--detach", &target])
-                    .map_err(broken)?;
+                self.git.detach(&place, &target).map_err(broken)?;
             }
             return Ok(place);
         }
-        let _ = git.run(&clone, &["worktree", "prune"]);
-        let at = place.to_string_lossy().into_owned();
-        git.run(
-            &clone,
-            &["worktree", "add", "--quiet", "--detach", &at, &target],
-        )
-        .map_err(broken)?;
+        self.git.prune_worktrees(&clone);
+        self.git
+            .add_worktree(&clone, &place, &target)
+            .map_err(broken)?;
         Ok(place)
     }
 
-    pub fn leftovers(&self, git: &GitCli, pr: &PrKey, head: &str) -> Vec<String> {
-        let place = self.pr_worktree(pr);
-        if !place.join(".git").exists()
-            || git
-                .run(&place, &["rev-parse", "HEAD"])
-                .is_ok_and(|at| at == head)
-        {
+    pub fn leftovers(&self, pr: &PrKey, head: &str) -> Vec<String> {
+        let place = self.state.pr_worktree(pr);
+        if !place.join(".git").exists() || self.git.head(&place).is_ok_and(|at| at == head) {
             return Vec::new();
         }
-        let all = [
-            "--no-optional-locks",
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-        ];
-        let Ok((_, out)) = git.read(&place, &all, &[]) else {
-            return Vec::new();
-        };
-        out.lines()
-            .filter_map(|line| line.get(3..))
-            .map(String::from)
-            .collect()
+        self.git.files(&place, Files::Changed).unwrap_or_default()
     }
 
     fn held(
         &self,
-        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
         head: &str,
     ) -> Result<(PathBuf, String), CheckoutsError> {
-        let clone = self.clone_fetch(git, repo, &[branch])?;
-        let place = self.pr_worktree(pr);
+        let clone = self.clone_fetch(repo, &[branch])?;
+        let place = self.state.pr_worktree(pr);
         if !place.join(".git").exists() {
             return Err(CheckoutsError::NoCheckout(repo.name.clone()));
         }
-        Ok((place, Self::target_of(git, &clone, branch, head)))
+        Ok((place, self.target_of(&clone, branch, head)))
     }
 
     pub fn keep(
         &self,
-        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
         head: &str,
     ) -> Result<PathBuf, CheckoutsError> {
-        let (place, target) = self.held(git, repo, pr, branch, head)?;
+        let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(&repo.name, why);
-        let old = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
-        git.run(&place, &["stash", "push", "--quiet", "--include-untracked"])
-            .map_err(broken)?;
-        let moved = git
-            .run(&place, &["checkout", "--quiet", "--detach", &target])
-            .and_then(|_| git.run(&place, &["stash", "pop", "--quiet"]));
+        let old = self.git.head(&place).map_err(broken)?;
+        self.git.stash(&place).map_err(broken)?;
+        let moved = self
+            .git
+            .detach(&place, &target)
+            .and_then(|()| self.git.stash_pop(&place));
         if moved.is_err() {
-            let _ = git.run(&place, &["reset", "--hard", "--quiet"]);
-            let _ = git.run(&place, &["clean", "--force", "-d", "--quiet"]);
-            git.run(&place, &["checkout", "--quiet", "--detach", &old])
-                .map_err(broken)?;
-            git.run(&place, &["stash", "pop", "--quiet", "--index"])
-                .map_err(broken)?;
+            let _ = self.git.reset_hard(&place);
+            let _ = self.git.remove_untracked(&place);
+            self.git.detach(&place, &old).map_err(broken)?;
+            self.git.stash_pop_index(&place).map_err(broken)?;
             return Err(CheckoutsError::Clash(repo.name.clone()));
         }
-        git.run(&place, &["add", "--all"]).map_err(broken)?;
+        self.git.add_all(&place).map_err(broken)?;
         Ok(place)
     }
 
     pub fn throw_away(
         &self,
-        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
         head: &str,
+        now: i64,
     ) -> Result<PathBuf, CheckoutsError> {
-        let (place, target) = self.held(git, repo, pr, branch, head)?;
+        let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(&repo.name, why);
-        let name = format!("{}{}", leftovers_mark(pr), clock::stamp(clock::now()));
-        git.run(
-            &place,
-            &[
-                "stash",
-                "push",
-                "--quiet",
-                "--include-untracked",
-                "-m",
-                &name,
-            ],
-        )
-        .map_err(broken)?;
-        git.run(
-            &place,
-            &["checkout", "--quiet", "--force", "--detach", &target],
-        )
-        .map_err(broken)?;
-        git.run(&place, &["clean", "--force", "-d", "--quiet"])
-            .map_err(broken)?;
+        let name = format!("{}{}", leftovers_mark(pr), clock::stamp(now));
+        self.git.stash_as(&place, &name).map_err(broken)?;
+        self.git.force_detach(&place, &target).map_err(broken)?;
+        self.git.remove_untracked(&place).map_err(broken)?;
         Ok(place)
     }
 
@@ -277,88 +206,58 @@ impl<'a> Checkouts<'a> {
             .collect()
     }
 
-    pub fn remove(&self, git: &GitCli, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {
-        Self::drop_leftovers(git, &self.clone_dir(repo), pr)?;
-        self.drop_worktree(git, repo, &self.pr_worktree(pr))
+    pub fn remove(&self, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {
+        self.drop_leftovers(&self.clone_dir(repo), pr)?;
+        self.drop_worktree(repo, &self.state.pr_worktree(pr))
     }
 
-    pub fn for_ticket(
-        &self,
-        git: &GitCli,
-        repo: &Repo,
-        key: &str,
-    ) -> Result<PathBuf, CheckoutsError> {
-        let clone = self.clone_fetch(git, repo, &[])?;
-        let place = self.ticket_worktree(&repo.name, key);
+    pub fn for_ticket(&self, repo: &Repo, key: &str) -> Result<PathBuf, CheckoutsError> {
+        let clone = self.clone_fetch(repo, &[])?;
+        let place = self.state.ticket_worktree(&repo.name, key);
         if place.join(".git").exists() {
             return Ok(place);
         }
         let broken = |why| repo_said(&repo.name, why);
-        let target = git
-            .run(
-                &clone,
-                &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-            )
-            .unwrap_or_else(|_| "origin/main".into());
-        let _ = git.run(&clone, &["worktree", "prune"]);
-        let at = place.to_string_lossy().into_owned();
-        git.run(
-            &clone,
-            &["worktree", "add", "--quiet", "--detach", &at, &target],
-        )
-        .map_err(broken)?;
+        let target = format!("origin/{}", self.git.default_branch(&clone));
+        self.git.prune_worktrees(&clone);
+        self.git
+            .add_worktree(&clone, &place, &target)
+            .map_err(broken)?;
         Ok(place)
     }
 
-    pub fn ticket_worktree(&self, repo: &str, key: &str) -> PathBuf {
-        self.state
-            .checkouts()
-            .join("tickets")
-            .join(format!("{repo}-{key}"))
+    pub fn remove_ticket(&self, repo: &Repo, key: &str) -> Result<(), CheckoutsError> {
+        self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
     }
 
-    pub fn remove_ticket(
-        &self,
-        git: &GitCli,
-        repo: &Repo,
-        key: &str,
-    ) -> Result<(), CheckoutsError> {
-        self.drop_worktree(git, repo, &self.ticket_worktree(&repo.name, key))
-    }
-
-    fn drop_leftovers(git: &GitCli, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
+    fn drop_leftovers(&self, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
         if !clone.join(".git").exists() {
             return Ok(());
         }
         let mark = leftovers_mark(pr);
         let broken = |why| repo_said(pr.repo(), why);
-        let list = git
-            .run(clone, &["stash", "list", "--format=%gd\t%gs"])
-            .map_err(broken)?;
-        let mine: Vec<&str> = list
-            .lines()
-            .filter(|line| line.contains(&mark))
-            .filter_map(|line| line.split('\t').next())
+        let mine: Vec<String> = self
+            .git
+            .stashes(clone)
+            .map_err(broken)?
+            .into_iter()
+            .filter(|(_, subject)| subject.contains(&mark))
+            .map(|(stash, _)| stash)
             .collect();
-        for stash in mine.into_iter().rev() {
-            git.run(clone, &["stash", "drop", "--quiet", stash])
-                .map_err(broken)?;
+        for stash in mine.iter().rev() {
+            self.git.drop_stash(clone, stash).map_err(broken)?;
         }
         Ok(())
     }
 
-    fn drop_worktree(&self, git: &GitCli, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
+    fn drop_worktree(&self, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
         let clone = self.clone_dir(repo);
-        let at = place.to_string_lossy().into_owned();
-        if git
-            .run(&clone, &["worktree", "remove", "--force", &at])
-            .is_err()
-        {
+        if self.git.remove_worktree(&clone, place).is_err() {
             fs::remove_dir_all(place).map_err(|why| CheckoutsError::NotRemoved {
-                at: at.clone(),
+                at: place.to_string_lossy().into_owned(),
                 why,
             })?;
-            let _ = git.run(&clone, &["worktree", "prune"]);
+            self.git.prune_worktrees(&clone);
         }
         Ok(())
     }

@@ -1,5 +1,6 @@
-use prw_core::checkouts::{Checkouts, FIX_STOPPED, UNSAVED};
+use prw_core::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -25,7 +26,7 @@ impl Blocked<'_> {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            let folder = Checkouts::new(self.state_dir).pr_worktree(&pr_key);
+            let folder = self.state_dir.pr_worktree(&pr_key);
             if Stopped::at(&folder, &git).is() {
                 self.send_one(ctx, &key)?;
             }
@@ -40,7 +41,11 @@ impl Blocked<'_> {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             return Ok(false);
         };
-        if Checkout::run(ctx, self.state_dir, &pr_key).is_err() {
+        let (Ok(git), Ok(github)) = (GitCli::find(), Github::find()) else {
+            return Ok(false);
+        };
+        let checkout = Checkout::of(self.state_dir, &git, &github);
+        if checkout.run(ctx, &pr_key).is_err() {
             return Ok(false);
         }
         pr.fix_again(ctx, Who::App, WHY)?;

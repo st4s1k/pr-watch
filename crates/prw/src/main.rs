@@ -29,6 +29,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use prw_core::action::Word;
+use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::here::Here;
 use prw_core::log::Logs;
@@ -78,21 +79,7 @@ fn is_tracked(script: &Path) -> bool {
         return false;
     };
     let name = name.to_string_lossy();
-    GitCli::find().is_ok_and(|git| {
-        git.run_env(
-            folder,
-            &[
-                "-c",
-                "core.fsmonitor=false",
-                "ls-files",
-                "--error-unmatch",
-                "--",
-                &name,
-            ],
-            &[("GIT_LITERAL_PATHSPECS", "1")],
-        )
-        .is_ok()
-    })
+    GitCli::find().is_ok_and(|git| git.tracks(folder, &name))
 }
 
 fn first_is(raw: &[String], word: Word) -> bool {

@@ -1,4 +1,3 @@
-use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
@@ -112,7 +111,7 @@ impl Hand {
             }
         }
         Lent::new(state_dir)
-            .set(&key, &Checkouts::new(state_dir).pr_worktree(pr), &commands)
+            .set(&key, &state_dir.pr_worktree(pr), &commands)
             .map_err(|why| {
                 refused(format!(
                     "{key}: the lending of the commands could not be saved ({why})"

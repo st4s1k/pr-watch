@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use crate::paths;
+use crate::prkey::PrKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
@@ -57,6 +58,17 @@ impl StateDir {
 
     pub fn checkouts(&self) -> PathBuf {
         self.join("checkouts")
+    }
+
+    pub fn pr_worktree(&self, pr: &PrKey) -> PathBuf {
+        self.checkouts()
+            .join(format!("{}-{}", pr.repo(), pr.number()))
+    }
+
+    pub fn ticket_worktree(&self, repo: &str, key: &str) -> PathBuf {
+        self.checkouts()
+            .join("tickets")
+            .join(format!("{repo}-{key}"))
     }
 
     pub fn session_screen(&self, id: &str) -> PathBuf {

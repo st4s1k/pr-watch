@@ -1,11 +1,14 @@
 use prw_core::check::Round;
+use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::door;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
+use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::Pictures;
 use prw_pr::pr::Pr;
@@ -59,7 +62,14 @@ impl Reread {
         };
         let pr = PullRequest::load(ctx, key)?;
         let pr_key: PrKey = key.parse()?;
-        let world = WorldOf(&pr_key).read(ctx, def.owner.session(), kept.since);
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let world = WorldOf {
+            pr: &pr_key,
+            git: &git,
+            checkouts: Checkouts::new(state_dir, &git, &github),
+        }
+        .read(ctx, def.owner.session(), kept.since);
         let found = world.reread(&pr, ctx)?;
         let mut line = format!(
             "{}: read again at its limit: {}",

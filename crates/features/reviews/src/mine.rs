@@ -152,12 +152,13 @@ impl PrivateReview {
         Ok(found)
     }
 
-    fn change_in(place: &str) -> (String, bool) {
+    fn change_in(place: &str, base: Option<&str>) -> (String, bool) {
         let at = Path::new(place);
         let text = if at.is_dir() {
+            let against = base.filter(|head| !head.is_empty()).unwrap_or("HEAD");
             Git::find()
                 .and_then(|git| {
-                    git.run(at, &["diff", "HEAD"])
+                    git.run(at, &["diff", against])
                         .map_err(|failed| prw_core::GitError::Git(prw_core::git::said(failed)))
                 })
                 .unwrap_or_else(|why| format!("({why})"))
@@ -278,12 +279,18 @@ impl PrivateReview {
         if places.is_empty() {
             said.push_str("staged work: none\n");
         }
-        let staged_at = keep::Keep::on(ctx.conn)
-            .staged(key)?
-            .map(|staged| staged.folder);
-        let mut whole = !short && places.len() == 1 && staged_at.as_ref() == places.first();
+        let staged = keep::Keep::on(ctx.conn).staged(key)?;
+        let mut whole = !short
+            && places.len() == 1
+            && staged.as_ref().is_some_and(|staged| {
+                places.first().map(String::as_str) == Some(staged.folder.as_str())
+            });
         for place in places {
-            let (change, cut) = Self::change_in(&place);
+            let base = staged
+                .as_ref()
+                .filter(|staged| staged.folder == place)
+                .map(|staged| staged.head.as_str());
+            let (change, cut) = Self::change_in(&place, base);
             whole &= !cut;
             said.push_str(&format!("staged work in {place}:\n{change}\n"));
         }

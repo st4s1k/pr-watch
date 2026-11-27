@@ -69,13 +69,19 @@ impl Suite {
                     return None;
                 }
                 let before = w.queued_now(LANE);
-                w.queue_failures(head, &log, &failed);
+                let mut frozen = w.queue_failures(head, &log, &failed);
                 let now = w.queued_now(LANE).unwrap_or_default();
                 if let Some(before) = before {
                     let new: Vec<String> = now.iter().filter(|id| !before.contains(id)).cloned().collect();
                     w.mark_vip(LANE, &new, "the release");
+                    for id in new {
+                        if !frozen.contains(&id) {
+                            frozen.push(id);
+                        }
+                    }
                 }
-                w.keep_freeze(LANE, &now);
+                frozen.retain(|id| now.contains(id));
+                w.keep_freeze(LANE, &frozen);
                 Some(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
             }
             Self::Stopped(why) => Some(format!("  release waits: the suite on {sha} did not count ({why}); the next cut runs it again")),

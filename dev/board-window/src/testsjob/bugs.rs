@@ -235,10 +235,13 @@ impl Failed {
         SPACES.replace_all(queue, " ").contains(needle)
     }
 
+    pub fn matches_text(test: &str, text: &str) -> bool {
+        Self::in_queue(text, &format!("**{test} fails on"))
+            || (test.contains("::") && Self::in_queue(text, &Self::alone(test)))
+    }
+
     fn queued(w: &mut dyn BugWorld, test: &str) -> bool {
-        let queue = w.queue();
-        Self::in_queue(&queue, &format!("**{test} fails on"))
-            || (test.contains("::") && Self::in_queue(&queue, &Self::alone(test)))
+        Self::matches_text(test, &w.queue())
     }
 
     fn now(w: &mut dyn BugWorld) -> String {

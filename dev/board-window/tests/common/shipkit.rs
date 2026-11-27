@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 pub struct Kit {
     pub steps: Vec<String>,
     pub adds: Vec<String>,
+    pub matched: Vec<String>,
     pub trail: Vec<String>,
     pub said: Vec<String>,
     pub slept: Vec<u64>,
@@ -89,6 +90,7 @@ pub fn kit() -> Kit {
     Kit {
         steps: vec![],
         adds: vec![],
+        matched: vec![],
         trail: vec![],
         said: vec![],
         slept: vec![],
@@ -386,12 +388,19 @@ impl World for Kit {
             self.suites.remove(0)
         }
     }
-    fn queue_failures(&mut self, sha: &str, _log: &str, failed: &[String]) {
+    fn queue_failures(&mut self, sha: &str, _log: &str, failed: &[String]) -> Vec<String> {
         self.step(format!("queue {} failures of {sha} in tests", failed.len()));
         self.bugs_now
             .entry("tests".into())
             .or_default()
             .extend(self.adds.clone());
+        let mut ids = self.adds.clone();
+        for id in &self.matched {
+            if !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+        ids
     }
     fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
         if !ids.is_empty() {

@@ -38,6 +38,15 @@ impl Worlds {
         })
     }
 
+    pub fn handed_change() -> Fixed {
+        Self::with_row(
+            "h1",
+            "change",
+            "Use the new name",
+            json!({"kind": "change", "id": "h1", "markDone": true, "said": "Use the new name", "by": "API-12", "at": "11:05"}),
+        )
+    }
+
     pub fn sending_all() -> Fixed {
         Self::mine(|card| card.send_all = true)
     }

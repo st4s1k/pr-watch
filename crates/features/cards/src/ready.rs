@@ -29,6 +29,7 @@ fn counted(mut item: Value, rows: u32) -> Value {
 const MERGE_AGAIN: &str = "Try the merge again";
 const MARK_READY: &str = "Mark it ready on GitHub";
 const PUSH: &str = "Push";
+const BARE_CALL: &str = "Waits for your call · you";
 
 fn press(word: &str, words: &str, tip: &str) -> Value {
     json!({"do": word, "words": words, "tip": tip})
@@ -202,6 +203,11 @@ impl<'a> Ready<'a> {
                 pic.teammate_comments,
             ));
         }
+        let changes = self.card.items.changes_alone();
+        if changes > 0 {
+            let say = format!("{} handed", plural(changes, "change"));
+            found.push(counted(point(9, "change", &say, &fixer, None), changes));
+        }
         found.extend(self.wait_points());
         found.extend(self.question_points());
         if pic.checks.failing > 0 {
@@ -263,7 +269,10 @@ impl<'a> Ready<'a> {
             item["act"] = json!(checkouts::LEFTOVERS_ACT);
             found.push(item);
         } else if self.card.state.needs_your_call() || self.card.items.finding_for_you() {
-            found.push(self.call_point());
+            let call = self.call_point();
+            if changes == 0 || call["say"] != BARE_CALL {
+                found.push(call);
+            }
         }
         found
     }
@@ -310,7 +319,7 @@ impl<'a> Ready<'a> {
                 .count() as u32
         };
         if self.card.state != Pr::YourCall || comments == 0 {
-            return plain(7, "calls", "Waits for your call · you", "you");
+            return plain(7, "calls", BARE_CALL, "you");
         }
         let count = (!self.card.ended_fixes.is_empty())
             .then_some(self.card.ended_fixes.len() as u32)

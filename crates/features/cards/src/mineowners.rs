@@ -211,7 +211,7 @@ impl<'a> Groups<'a> {
             ..session("", "")
         };
         let nobody = |tone: &str| plain("nobody", &c.nobody, tone);
-        if item.call {
+        if item.call || (item.kind == "change" && self.pr["state"] == "your_call") {
             plain("you", "You", "amber")
         } else if has && SESSION.contains(&kind) && truthy(&owner["who"]) {
             session(&short(text(&owner["who"]), &c.repo), text(&owner["who"]))

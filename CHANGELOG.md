@@ -11,6 +11,27 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session may run gh search code
+
+- **Fixed** A build session may run `gh search code` to find a name in another repo. `--web` and `-w` stay refused.
+
+### A session may run kubectl kustomize in its folder
+
+- **Fixed** A session may run `kubectl kustomize` or `kubectl kustomize <dir>` to render a local overlay in its own folder. A flag, a URL, a path outside the folder and every other `kubectl` call stay refused.
+
+### A chat's draft and its Create in Jira buttons show only once the session has finished the draft
+
+- **Fixed** A New ticket chat shows its draft card and the Create it row only when the session's turn has ended and the draft has a title.
+- **Changed** The draft card in the thread has no Create in Jira… button. The row above the box is the one place to create the ticket.
+
+### A "not changed" reply says it posts at the next check when no push is due
+
+- **Fixed** `prw settled`, `prw waiting` and `prw post-replies` say that a "not changed" reply posts at the next check when no push is due. When a fix is staged, they still say it waits for the push.
+
+### Self-start prints the staged work after GitHub refused its push
+
+- **Fixed** After GitHub refuses a push, `prw review self-start` prints the fix that waits in the folder, not an empty diff.
+
 ### After a rebase, your PR in a repo with no review goes back to Waits for GitHub, not In review
 
 - **Fixed** A rebased PR of yours in a repo without automatic review moves to Waits for GitHub instead of In review.

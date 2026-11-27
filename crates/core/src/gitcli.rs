@@ -19,6 +19,26 @@ const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
 const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
+fn fetch_args(refs: &[String]) -> Vec<&str> {
+    ["fetch", "--quiet", "origin"]
+        .into_iter()
+        .chain(refs.iter().map(String::as_str))
+        .collect()
+}
+
+fn with_gh_helper(args: &[&str]) -> Vec<String> {
+    [
+        "-c",
+        "credential.helper=",
+        "-c",
+        "credential.helper=!gh auth git-credential",
+    ]
+    .into_iter()
+    .chain(args.iter().copied())
+    .map(String::from)
+    .collect()
+}
+
 pub struct GitCli {
     program: PathBuf,
 }
@@ -41,12 +61,7 @@ impl GitCli {
         self.run_env(dir, args, &[])
     }
 
-    pub fn run_env(
-        &self,
-        dir: &Path,
-        args: &[&str],
-        env: &[(&str, &str)],
-    ) -> Result<String, Failed> {
+    fn run_env(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String, Failed> {
         let mut command = Command::new(&self.program);
         command
             .args(args)
@@ -92,6 +107,21 @@ impl GitCli {
     fn holds(&self, dir: &Path, args: &[&str]) -> bool {
         self.run(dir, args).is_ok()
     }
+
+    fn changed_files(&self, dir: &Path) -> Result<Vec<String>, Failed> {
+        let args = [
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+        ];
+        let (_, out) = self.read(dir, &args, &[])?;
+        Ok(out
+            .lines()
+            .filter_map(|line| line.get(3..))
+            .map(String::from)
+            .collect())
+    }
 }
 
 impl Git for GitCli {
@@ -133,6 +163,19 @@ impl Git for GitCli {
             .is_some_and(|changes| changes.is_empty())
     }
 
+    fn tracks(&self, dir: &Path, name: &str) -> bool {
+        let args = [
+            "-c",
+            "core.fsmonitor=false",
+            "ls-files",
+            "--error-unmatch",
+            "--",
+            name,
+        ];
+        self.run_env(dir, &args, &[("GIT_LITERAL_PATHSPECS", "1")])
+            .is_ok()
+    }
+
     fn files(&self, dir: &Path, which: Files) -> Result<Vec<String>, Failed> {
         let args: &[&str] = match which {
             Files::Unmerged => &["diff", "--name-only", "--diff-filter=U"],
@@ -145,6 +188,7 @@ impl Git for GitCli {
                 "--no-commit-id",
                 "REBASE_HEAD",
             ],
+            Files::Changed => return self.changed_files(dir),
         };
         self.lines(dir, args)
     }
@@ -309,11 +353,7 @@ impl Git for GitCli {
     }
 
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
-        let args: Vec<&str> = ["fetch", "--quiet", "origin"]
-            .into_iter()
-            .chain(refs.iter().map(String::as_str))
-            .collect();
-        self.done(dir, &args)
+        self.done(dir, &fetch_args(refs))
     }
 
     fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
@@ -347,4 +387,94 @@ impl Git for GitCli {
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed> {
         self.done(dir, &["rebase", "--abort"])
     }
+
+    fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
+        self.done(dir, &["checkout", "--quiet", "--detach", target])
+    }
+
+    fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
+        self.done(dir, &["checkout", "--quiet", "--force", "--detach", target])
+    }
+
+    fn add_worktree(&self, dir: &Path, at: &Path, target: &str) -> Result<(), Failed> {
+        let at = at.to_string_lossy();
+        self.done(
+            dir,
+            &["worktree", "add", "--quiet", "--detach", &at, target],
+        )
+    }
+
+    fn remove_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed> {
+        let at = at.to_string_lossy();
+        self.done(dir, &["worktree", "remove", "--force", &at])
+    }
+
+    fn prune_worktrees(&self, dir: &Path) {
+        let _ = self.run(dir, &["worktree", "prune"]);
+    }
+
+    fn stash(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["stash", "push", "--quiet", "--include-untracked"])
+    }
+
+    fn stash_as(&self, dir: &Path, name: &str) -> Result<(), Failed> {
+        self.done(
+            dir,
+            &[
+                "stash",
+                "push",
+                "--quiet",
+                "--include-untracked",
+                "-m",
+                name,
+            ],
+        )
+    }
+
+    fn stash_pop(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["stash", "pop", "--quiet"])
+    }
+
+    fn stash_pop_index(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["stash", "pop", "--quiet", "--index"])
+    }
+
+    fn stashes(&self, dir: &Path) -> Result<Vec<(String, String)>, Failed> {
+        Ok(self
+            .lines(dir, &["stash", "list", "--format=%gd\t%gs"])?
+            .iter()
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(stash, subject)| (stash.to_string(), subject.to_string()))
+            .collect())
+    }
+
+    fn drop_stash(&self, dir: &Path, stash: &str) -> Result<(), Failed> {
+        self.done(dir, &["stash", "drop", "--quiet", stash])
+    }
+
+    fn reset_hard(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["reset", "--hard", "--quiet"])
+    }
+
+    fn remove_untracked(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["clean", "--force", "-d", "--quiet"])
+    }
+
+    fn add_all(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["add", "--all"])
+    }
+
+    fn remote_url(&self, dir: &Path) -> Option<String> {
+        self.run(dir, &["config", "remote.origin.url"]).ok()
+    }
+
+    fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed> {
+        let args = with_gh_helper(&fetch_args(refs));
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.run_env(dir, &args, &[("GH_HOST", host)]).map(drop)
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/gitcli.rs"]
+mod tests;

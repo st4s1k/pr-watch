@@ -2,6 +2,7 @@ use prw_core::git::Git;
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -38,7 +39,7 @@ impl ConflictJob {
 
     fn place(state_dir: &StateDir, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
         let pr: PrKey = key.parse()?;
-        Ok(folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(&pr), PathBuf::from))
+        Ok(folder.map_or_else(|| state_dir.pr_worktree(&pr), PathBuf::from))
     }
 
     fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
@@ -60,7 +61,7 @@ impl ConflictJob {
             return Err(Error::Held(claim));
         }
         let (repo, git, pr) = Rebase::tools(state_dir, key)?;
-        let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
+        let mut folder = state_dir.pr_worktree(&pr);
         let base = if !git.rebasing(&folder) {
             folder = Worktree { state_dir, pr: &pr }.ensure(ctx, &repo, &picture)?;
             let rebase = Rebase {
@@ -73,7 +74,8 @@ impl ConflictJob {
             };
             let built_on = Rebase::base_of(ctx, &picture)?;
             let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
-            Checkouts::new(state_dir).clone_fetch(&git, &repo, &[target.base.as_str()])?;
+            let github = Github::find()?;
+            Checkouts::new(state_dir, &git, &github).clone_fetch(&repo, &[target.base.as_str()])?;
             let upstream = format!("refs/remotes/origin/{}", target.base);
             Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
             if Attempt::start(&git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean
@@ -159,8 +161,9 @@ impl ConflictJob {
             ));
         }
         if let Some(base) = Start::read(ctx, &key).and_then(|from| from.base().map(String::from)) {
-            Checkouts::new(state_dir)
-                .clone_fetch(&git, &repo, &[&base])
+            let github = Github::find().map_err(usage)?;
+            Checkouts::new(state_dir, &git, &github)
+                .clone_fetch(&repo, &[&base])
                 .map_err(usage)?;
         }
         let picture = ctx.picture(&key)?;

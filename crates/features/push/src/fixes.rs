@@ -1,4 +1,3 @@
-use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
@@ -112,8 +111,7 @@ impl<'a> Stage<'a> {
                 format!("no fix job runs on {key}: it is {}", ctx.word(&kept.state))
             })));
         };
-        let folder: PathBuf =
-            folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
+        let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;
         let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
         let staged = self.git.staged(&folder);

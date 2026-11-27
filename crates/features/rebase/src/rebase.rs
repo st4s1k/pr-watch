@@ -120,8 +120,9 @@ impl Rebase<'_> {
         }
         let target = rebase.target(ctx, under, built_on.as_ref().map(|(k, _)| k.as_str()))?;
         let base = target.base.as_str();
-        checkouts::Checkouts::new(state_dir)
-            .clone_fetch(&git, &repo, &[base])
+        let github = Github::find().map_err(usage)?;
+        checkouts::Checkouts::new(state_dir, &git, &github)
+            .clone_fetch(&repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
         Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;

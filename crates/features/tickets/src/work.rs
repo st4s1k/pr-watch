@@ -3,6 +3,7 @@ use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -69,7 +70,9 @@ impl Work {
             .repo(repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = GitCli::find()?;
-        let folder = checkouts::Checkouts::new(state_dir).for_ticket(&git, &watched, key)?;
+        let github = Github::find()?;
+        let folder =
+            checkouts::Checkouts::new(state_dir, &git, &github).for_ticket(&watched, key)?;
         Ok(Some(folder.display().to_string()))
     }
 

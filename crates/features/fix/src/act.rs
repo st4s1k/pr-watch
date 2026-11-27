@@ -4,6 +4,8 @@ use prw_core::statedir::StateDir;
 use prw_core::check::{Place, Round};
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::door::{self, Kept};
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::session::Kind;
 use prw_core::state::State;
 use prw_core::table::Registry;
@@ -13,6 +15,7 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::checkout::Checkout;
 use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
@@ -284,7 +287,9 @@ impl Act {
     ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let folder = prw_push::checkout::Checkout::run(ctx, state_dir, &pr_key)?;
+        let git = GitCli::find().map_err(usage)?;
+        let github = Github::find().map_err(usage)?;
+        let folder = Checkout::of(state_dir, &git, &github).run(ctx, &pr_key)?;
         let text = open.first_prompt(ctx, key, picture, Some(&folder.display().to_string()));
         let number = number.to_string();
         let job = Job {

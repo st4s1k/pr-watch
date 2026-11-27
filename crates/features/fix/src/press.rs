@@ -159,6 +159,13 @@ impl Press {
         }
     }
 
+    fn tools(toast: &str) -> Result<(GitCli, Github), Said> {
+        let said = |why: String| (false, format!("{toast}: {why}"));
+        let git = GitCli::find().map_err(|why| said(why.to_string()))?;
+        let github = Github::find().map_err(|why| said(why.to_string()))?;
+        Ok((git, github))
+    }
+
     fn unsaved_press(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -170,7 +177,11 @@ impl Press {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             return (false, format!("{toast}: which PR?"));
         };
-        if let Err(why) = Checkout::press(ctx, state_dir, &pr_key, how) {
+        let (git, github) = match Self::tools(toast) {
+            Ok(found) => found,
+            Err(said) => return said,
+        };
+        if let Err(why) = Checkout::of(state_dir, &git, &github).press(ctx, &pr_key, how) {
             return (false, format!("{toast}: {}", why.line));
         }
         let held = Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir);
@@ -362,10 +373,9 @@ impl Press {
             Ok(pulled) => pulled,
             Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
-        let (git, github) = match (GitCli::find(), Github::find()) {
-            (Ok(git), Ok(github)) => (git, github),
-            (Err(why), _) => return (false, format!("{toast}: {why}")),
-            (_, Err(why)) => return (false, format!("{toast}: {why}")),
+        let (git, github) = match Self::tools(&toast) {
+            Ok(found) => found,
+            Err(said) => return said,
         };
         let push = Push::of(&git, &github);
         if pulled.state() == Pr::Staged || pulled.is_pushing() {

@@ -1,4 +1,5 @@
 use prw_chat::api::Api;
+use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -135,7 +136,16 @@ impl<'a> NewTicketApi<'a> {
                 let mut shown = Self::preview(&found);
                 shown["change"] = Chat::newest(conn, &id, "changed")
                     .map_or(Value::Null, |one| Self::change_of(&one));
-                shown["ready"] = json!(Chat::newest(conn, &id, "draft").is_some());
+                let busy = Chat::get(conn, &id)
+                    .and_then(|chat| ChatSession::live(conn, &chat))
+                    .is_some_and(|record| record.state == "working");
+                let titled = !found["fields"]["summary"]
+                    .as_str()
+                    .unwrap_or("")
+                    .trim()
+                    .is_empty();
+                shown["ready"] =
+                    json!(!busy && titled && Chat::newest(conn, &id, "draft").is_some());
                 (200, shown)
             }
             None => Self::missing(NOT_THERE),

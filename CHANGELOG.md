@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After a rebase, your PR in a repo with no review goes back to Waits for GitHub, not In review
+
+- **Fixed** A rebased PR of yours in a repo without automatic review moves to Waits for GitHub instead of In review.
+
 ### A review session stopped at Claude Code's trust question never counts as a review
 
 - **Fixed** A starting session showing Claude Code's folder trust prompt has its folder trust saved again and the prompt answered, or restarts once if it stays.

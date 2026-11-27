@@ -104,7 +104,7 @@ impl Fact {
             Fact::Answered
         } else if p.findings > 0 || p.teammate_comments > 0 || p.handed > 0 {
             Fact::Findings
-        } else if !p.reviewed() {
+        } else if !p.reviewed() && (p.pass_active || p.pass_coming) {
             Fact::Unreviewed
         } else if p.ready_to_merge() && !p.hold_merge {
             Fact::ReadyToMerge

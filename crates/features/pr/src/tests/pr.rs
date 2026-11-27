@@ -642,3 +642,74 @@ fn your_call_moves_to_behind_main_when_rebase_lifts_after_two_checks() {
     };
     assert_eq!(Pr::YourCall.moved_by(&staged), None);
 }
+
+#[test]
+fn a_rebase_of_your_pr_in_a_repo_with_no_review_goes_to_waits_for_github() {
+    let no_review = Picture {
+        behind_main: true,
+        head: "new".into(),
+        reviews: Vec::new(),
+        pass_active: false,
+        pass_coming: false,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &no_review),
+        Some(Pr::WaitsForGitHub)
+    );
+}
+
+#[test]
+fn a_rebase_of_your_pr_in_a_repo_with_private_review_goes_to_in_review() {
+    let with_review = Picture {
+        behind_main: true,
+        head: "new".into(),
+        reviews: Vec::new(),
+        pass_active: false,
+        pass_coming: true,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &with_review),
+        Some(Pr::InReview)
+    );
+}
+
+#[test]
+fn a_rebase_with_unchanged_patches_keeps_its_review() {
+    let kept = Picture {
+        behind_main: true,
+        head: "h".into(),
+        private_head: "h".into(),
+        pass_coming: true,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &kept),
+        Some(Pr::WaitsForGitHub)
+    );
+}
+
+#[test]
+fn a_rebase_of_others_pr_stays_unchanged() {
+    let no_pass = Picture {
+        mine: false,
+        behind_main: true,
+        reviews: Vec::new(),
+        pass_active: false,
+        pass_coming: false,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &no_pass),
+        Some(Pr::WaitsForGitHub)
+    );
+    let active_pass = Picture {
+        pass_active: true,
+        ..no_pass
+    };
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &active_pass),
+        Some(Pr::InReview)
+    );
+}

@@ -1,12 +1,13 @@
 use crate::controls::{self, Kind};
 use crate::theme::{self, semibold};
+use crate::widgets;
 use egui::{self, Context, Id, Image, Modal, RichText, Stroke, Ui};
 
 pub struct Question<'a> {
     pub title: &'a str,
     pub lines: &'a [String],
     pub words: &'a str,
-    pub icon: Image<'a>,
+    pub icon: Option<Image<'a>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,7 +32,10 @@ pub fn body(ui: &mut Ui, question: Question<'_>, first: bool) -> Answer {
         if first {
             cancel.request_focus();
         }
-        let yes = controls::plain_button(ui, question.icon, question.words, Kind::Danger);
+        let yes = match question.icon {
+            Some(icon) => controls::plain_button(ui, icon, question.words, Kind::Danger),
+            None => widgets::main_button(ui, question.words),
+        };
         match (yes.clicked(), cancel.clicked()) {
             (true, _) => Answer::Yes,
             (_, true) => Answer::No,

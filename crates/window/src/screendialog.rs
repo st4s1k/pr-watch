@@ -69,7 +69,7 @@ impl ScreenDialog {
             title: "Send your keys to this session?",
             lines: &lines,
             words: ALLOW,
-            icon: Icon::Unlock.image(theme::ICON),
+            icon: Some(Icon::Unlock.image(theme::ICON)),
         };
         view.input = match question::show(ctx, asked, fresh) {
             Answer::Yes => Input::On,

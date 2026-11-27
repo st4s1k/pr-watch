@@ -150,6 +150,13 @@ fn rebase_ask_picture() {
 }
 
 #[test]
+fn rebase_all_ask_picture() {
+    picture("my-prs-rebase-all-ask.png", 1500.0, |harness| {
+        harness.get_by_label("Rebase all behind").click();
+    });
+}
+
+#[test]
 fn did_picture() {
     picture("my-prs-did.png", 900.0, |harness| {
         harness.get_by_label("What it did").click();

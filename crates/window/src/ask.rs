@@ -10,16 +10,26 @@ pub struct Ask {
     pub sub: String,
     pub words: String,
     pub action: CardAction,
+    calm: bool,
     fresh: bool,
 }
 
 impl Ask {
     pub fn new(title: &str, sub: &str, words: &str, action: CardAction) -> Self {
+        Self::with_tone(title, sub, words, action, false)
+    }
+
+    pub fn calm(title: &str, sub: &str, words: &str, action: CardAction) -> Self {
+        Self::with_tone(title, sub, words, action, true)
+    }
+
+    fn with_tone(title: &str, sub: &str, words: &str, action: CardAction, calm: bool) -> Self {
         Ask {
             title: title.into(),
             sub: sub.into(),
             words: words.into(),
             action,
+            calm,
             fresh: true,
         }
     }
@@ -30,7 +40,7 @@ impl Ask {
             title: &asked.title,
             lines: std::slice::from_ref(&asked.sub),
             words: &asked.words,
-            icon: Icon::Cross.image(theme::ICON),
+            icon: (!asked.calm).then(|| Icon::Cross.image(theme::ICON)),
         };
         let answer = question::show(ctx, question, asked.fresh);
         asked.fresh = false;

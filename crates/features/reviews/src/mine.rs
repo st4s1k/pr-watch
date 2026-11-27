@@ -5,7 +5,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::session::Kind;
@@ -156,7 +156,7 @@ impl PrivateReview {
         let at = Path::new(place);
         let text = if at.is_dir() {
             let against = base.filter(|head| !head.is_empty()).unwrap_or("HEAD");
-            Git::find()
+            GitCli::find()
                 .and_then(|git| {
                     git.run(at, &["diff", against])
                         .map_err(|failed| prw_core::GitError::Git(prw_core::git::said(failed)))
@@ -294,7 +294,7 @@ impl PrivateReview {
             whole &= !cut;
             said.push_str(&format!("staged work in {place}:\n{change}\n"));
         }
-        match Git::find() {
+        match GitCli::find() {
             Ok(git) => TreeRead::begin(ctx, &git, key, &picture.head, whole)?,
             Err(_) => TreeRead::forget(ctx, key)?,
         }

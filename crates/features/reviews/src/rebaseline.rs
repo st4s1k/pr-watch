@@ -1,5 +1,6 @@
 use prw_core::checkouts;
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Facts;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -15,7 +16,7 @@ impl RebaseLine {
         facts: &Facts,
         old: &str,
     ) -> Option<String> {
-        let git = Git::find().ok()?;
+        let git = GitCli::find().ok()?;
         let clone = match checkouts::Checkouts::new(state_dir)
             .clone_fetch(&git, repo, &[&facts.base])
             .and_then(|_| checkouts::Checkouts::new(state_dir).clone_fetch_pr(&git, repo, number))

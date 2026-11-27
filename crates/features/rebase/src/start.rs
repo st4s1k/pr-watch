@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
@@ -17,7 +18,7 @@ pub struct Start {
 impl Start {
     pub fn keep_now(
         ctx: &mut Ctx,
-        git: &Git,
+        git: &GitCli,
         folder: &Path,
         key: &str,
         head: &str,
@@ -51,7 +52,7 @@ impl Start {
         keep::Keep::on(ctx.conn).note_del(KEPT, key)
     }
 
-    pub fn base_moved(&self, git: &Git, folder: &Path) -> bool {
+    pub fn base_moved(&self, git: &GitCli, folder: &Path) -> bool {
         git.run(folder, &["rev-parse", &self.upstream])
             .map_or(true, |now| now != self.onto)
     }

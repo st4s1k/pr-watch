@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use prw_core::clock;
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use serde_json::{json, Value};
 
 use crate::refdocs::RefDocs;
@@ -19,7 +19,7 @@ impl<'a> RefSync<'a> {
     }
 
     pub(crate) fn git(&self, args: &[&str]) -> Result<String, Error> {
-        Ok(Git::find()?.run(Path::new(self.path), args)?)
+        Ok(GitCli::find()?.run(Path::new(self.path), args)?)
     }
 
     fn origins_default(listed: &str) -> Result<String, Error> {

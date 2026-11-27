@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use prw_core::git::{self, Git};
+use prw_core::git::{self, Files, Git};
+use prw_core::gitcli::GitCli;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 
@@ -10,35 +11,28 @@ use crate::Error;
 pub struct Stopped<'a>(pub &'a Path);
 
 impl Stopped<'_> {
-    pub fn unmerged(&self, git: &Git) -> Result<Vec<String>, Error> {
-        self.files(git, &["diff", "--name-only", "--diff-filter=U"])
+    pub fn unmerged(&self, git: &dyn Git) -> Result<Vec<String>, Error> {
+        self.files(git, Files::Unmerged)
     }
 
-    fn files(&self, git: &Git, args: &[&str]) -> Result<Vec<String>, Error> {
-        let listed = git
-            .run(self.0, args)
-            .map_err(|why| Error::Git(git::said(why)))?;
-        Ok(listed.lines().map(String::from).collect())
+    fn files(&self, git: &dyn Git, which: Files) -> Result<Vec<String>, Error> {
+        git.files(self.0, which)
+            .map_err(|why| Error::Git(git::said(why)))
     }
 
     pub fn is(&self) -> bool {
-        self.0.exists() && Git::find().is_ok_and(|git| git.rebasing(self.0))
+        self.0.exists() && GitCli::find().is_ok_and(|git| git.rebasing(self.0))
     }
 
     pub fn holds_only_the_rebase(&self) -> bool {
-        let Ok(git) = Git::find() else { return false };
-        let replayed = [
-            "diff-tree",
-            "-r",
-            "--name-only",
-            "--no-commit-id",
-            "REBASE_HEAD",
-        ];
+        let Ok(git) = GitCli::find() else {
+            return false;
+        };
         let (Ok(clash), Ok(unsaved), Ok(staged), Ok(replayed)) = (
             self.unmerged(&git),
-            self.files(&git, &["diff", "--name-only"]),
-            self.files(&git, &["diff", "--cached", "--name-only"]),
-            self.files(&git, &replayed),
+            self.files(&git, Files::Unsaved),
+            self.files(&git, Files::Staged),
+            self.files(&git, Files::Replayed),
         ) else {
             return false;
         };
@@ -52,13 +46,16 @@ impl Stopped<'_> {
         if self.is() {
             return self.holds_only_the_rebase();
         }
-        let Ok(git) = Git::find() else { return false };
-        let none = |args: &[&str]| self.files(&git, args).is_ok_and(|files| files.is_empty());
-        none(&["diff", "--name-only"]) && none(&["diff", "--cached", "--name-only"])
+        let Ok(git) = GitCli::find() else {
+            return false;
+        };
+        [Files::Unsaved, Files::Staged]
+            .into_iter()
+            .all(|which| self.files(&git, which).is_ok_and(|files| files.is_empty()))
     }
 
     pub fn give_up(&self, ctx: &Ctx) {
-        let Ok(git) = Git::find() else { return };
+        let Ok(git) = GitCli::find() else { return };
         if !self.is() {
             return;
         }
@@ -68,7 +65,7 @@ impl Stopped<'_> {
             Some(_) => self.holds_only_the_rebase(),
         };
         if ours_to_give_up {
-            let _ = git.run(self.0, &["rebase", "--abort"]);
+            let _ = git.rebase_abort(self.0);
         }
     }
 }

@@ -3,7 +3,7 @@ use std::path::Path;
 use prw_core::git::Git;
 
 pub struct LineMap<'a> {
-    pub git: &'a Git,
+    pub git: &'a dyn Git,
     pub folder: &'a Path,
     pub old: &'a str,
     pub new: &'a str,
@@ -31,17 +31,7 @@ impl LineMap<'_> {
             old,
             new,
         } = *self;
-        let args = [
-            "diff",
-            "-U0",
-            "--no-color",
-            "--no-ext-diff",
-            old,
-            new,
-            "--",
-            path,
-        ];
-        let Ok(out) = git.run(folder, &args) else {
+        let Ok(out) = git.line_diff(folder, old, new, path) else {
             return line;
         };
         let at = i64::from(line);

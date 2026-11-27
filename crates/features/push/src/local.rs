@@ -3,58 +3,28 @@ use std::path::{Path, PathBuf};
 use prw_core::git::Git;
 use prw_core::settings::Repo;
 
-const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
-
 pub struct Local<'a> {
-    git: &'a Git,
+    git: &'a dyn Git,
     folder: PathBuf,
 }
 
 impl<'a> Local<'a> {
-    pub fn of(git: &'a Git, repo: &Repo) -> Option<Local<'a>> {
+    pub fn of(git: &'a dyn Git, repo: &Repo) -> Option<Local<'a>> {
         let folder = (!repo.folder.is_empty())
             .then(|| repo.your_folder())
             .flatten()?;
         Some(Local { git, folder })
     }
 
-    fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {
-        self.git.run_env(dir, args, &[NO_LAZY_FETCH]).ok()
-    }
-
     fn tip(&self, branch: &str) -> Option<String> {
-        self.ask(
-            &self.folder,
-            &[
-                "rev-parse",
-                "--verify",
-                "-q",
-                &format!("refs/heads/{branch}"),
-            ],
-        )
-        .filter(|sha| !sha.is_empty())
-    }
-
-    fn worktrees(&self) -> Vec<(PathBuf, Option<String>)> {
-        let listing = self
-            .ask(&self.folder, &["worktree", "list", "--porcelain"])
-            .unwrap_or_default();
-        let mut found: Vec<(PathBuf, Option<String>)> = Vec::new();
-        for line in listing.lines() {
-            if let Some(place) = line.strip_prefix("worktree ") {
-                found.push((place.into(), None));
-            } else if let (Some(reference), Some(last)) =
-                (line.strip_prefix("branch "), found.last_mut())
-            {
-                last.1 = Some(reference.to_string());
-            }
-        }
-        found
+        self.git
+            .resolve(&self.folder, &format!("refs/heads/{branch}"))
     }
 
     fn checkouts(&self, branch: &str) -> Vec<PathBuf> {
         let reference = format!("refs/heads/{branch}");
-        self.worktrees()
+        self.git
+            .worktrees(&self.folder)
             .into_iter()
             .filter(|(_, held)| held.as_deref() == Some(reference.as_str()))
             .map(|(place, _)| place)
@@ -63,27 +33,18 @@ impl<'a> Local<'a> {
 
     fn rebasing(&self, branch: &str) -> bool {
         let reference = format!("refs/heads/{branch}");
-        self.worktrees().iter().any(|(place, _)| {
-            ["rebase-merge", "rebase-apply"].iter().any(|state| {
-                self.ask(
-                    place,
-                    &["rev-parse", "--git-path", &format!("{state}/head-name")],
-                )
-                .and_then(|path| std::fs::read_to_string(place.join(path)).ok())
-                .is_some_and(|name| name.trim() == reference)
-            })
-        })
+        self.git
+            .worktrees(&self.folder)
+            .iter()
+            .any(|(place, _)| self.git.rebasing_branch(place).as_ref() == Some(&reference))
     }
 
     fn dirty(&self, places: &[PathBuf]) -> bool {
-        places.iter().any(|place| {
-            self.ask(place, &["status", "--porcelain", "--untracked-files=no"])
-                .is_none_or(|changes| !changes.is_empty())
-        })
+        places.iter().any(|place| !self.git.clean(place))
     }
 
     pub fn problem(
-        git: &Git,
+        git: &dyn Git,
         repo: &Repo,
         clone: &Path,
         branch: &str,
@@ -91,12 +52,7 @@ impl<'a> Local<'a> {
     ) -> Option<String> {
         let local = Local::of(git, repo)?;
         if let Some(tip) = local.tip(branch) {
-            let within = |head: &str| {
-                tip == head
-                    || git
-                        .run(clone, &["merge-base", "--is-ancestor", &tip, head])
-                        .is_ok()
-            };
+            let within = |head: &str| tip == head || git.is_ancestor(clone, &tip, head);
             if !heads.iter().any(|head| within(head)) {
                 return Some(format!(
                     "your local branch {branch} has commits not on GitHub"
@@ -117,29 +73,15 @@ impl<'a> Local<'a> {
             .then_some(places)
     }
 
-    pub fn follow(git: &Git, repo: &Repo, branch: &str, old: &str, new: &str) -> bool {
+    pub fn follow(git: &dyn Git, repo: &Repo, branch: &str, old: &str, new: &str) -> bool {
         let Some(local) = Local::of(git, repo) else {
             return false;
         };
         if local.untouched(branch, old).is_none() {
             return false;
         }
-        let fetched = git
-            .run(
-                &local.folder,
-                &[
-                    "fetch",
-                    "--quiet",
-                    "--no-tags",
-                    "origin",
-                    &format!("refs/heads/{branch}"),
-                ],
-            )
-            .is_ok()
-            && local
-                .ask(&local.folder, &["rev-parse", "FETCH_HEAD"])
-                .as_deref()
-                == Some(new);
+        let fetched = git.fetch_branch(&local.folder, branch).is_ok()
+            && git.resolve(&local.folder, "FETCH_HEAD").as_deref() == Some(new);
         if !fetched {
             return false;
         }
@@ -147,20 +89,8 @@ impl<'a> Local<'a> {
             return false;
         };
         match places.first() {
-            Some(place) => git.run(place, &["reset", "--quiet", "--keep", new]).is_ok(),
-            None => git
-                .run(
-                    &local.folder,
-                    &[
-                        "update-ref",
-                        "-m",
-                        "PR Watch: the pushed head",
-                        &format!("refs/heads/{branch}"),
-                        new,
-                        old,
-                    ],
-                )
-                .is_ok(),
+            Some(place) => git.reset_keep(place, new),
+            None => git.move_branch(&local.folder, branch, new, old),
         }
     }
 }

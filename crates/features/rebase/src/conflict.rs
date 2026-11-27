@@ -1,3 +1,4 @@
+use prw_core::git::Git;
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;

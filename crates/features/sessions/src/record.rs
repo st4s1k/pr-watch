@@ -2,7 +2,8 @@ use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::log;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
@@ -89,7 +90,7 @@ impl Record {
 
     pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), Error> {
         if !self.folder.is_empty() {
-            let fetched = Git::find().and_then(|git| {
+            let fetched = GitCli::find().and_then(|git| {
                 git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
                     .map_err(|failed| prw_core::GitError::Git(said(failed)))
             });

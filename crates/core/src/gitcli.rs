@@ -1,0 +1,350 @@
+#![allow(clippy::disallowed_methods)]
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use crate::git::{Failed, Files, Git};
+use crate::GitError;
+
+const PLACES: [&str; 4] = [
+    "/opt/homebrew/bin/git",
+    "/usr/local/bin/git",
+    "/home/linuxbrew/.linuxbrew/bin/git",
+    "C:\\Program Files\\Git\\cmd\\git.exe",
+];
+
+const LIMIT: Duration = Duration::from_secs(300);
+
+const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
+
+const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
+
+pub struct GitCli {
+    program: PathBuf,
+}
+
+impl GitCli {
+    pub fn find() -> Result<GitCli, GitError> {
+        let program = which::which("git")
+            .ok()
+            .or_else(|| {
+                PLACES
+                    .iter()
+                    .map(PathBuf::from)
+                    .find(|place| place.is_file())
+            })
+            .ok_or(GitError::NoGit)?;
+        Ok(GitCli { program })
+    }
+
+    pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        self.run_env(dir, args, &[])
+    }
+
+    pub fn run_env(
+        &self,
+        dir: &Path,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> Result<String, Failed> {
+        let mut command = Command::new(&self.program);
+        command
+            .args(args)
+            .current_dir(dir)
+            .envs(env.iter().copied())
+            .env("GIT_TERMINAL_PROMPT", "0");
+        crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
+    }
+
+    pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
+        let out = Command::new(&self.program)
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
+        let code = out.status.code().unwrap_or(-1);
+        if code == 0 || also.contains(&code) {
+            return Ok((code, String::from_utf8_lossy(&out.stdout).into_owned()));
+        }
+        let err = String::from_utf8_lossy(&out.stderr);
+        Err(Failed::Said(
+            err.lines()
+                .last()
+                .unwrap_or("git failed")
+                .trim()
+                .to_string(),
+        ))
+    }
+
+    fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {
+        self.run_env(dir, args, &[NO_LAZY_FETCH]).ok()
+    }
+
+    fn lines(&self, dir: &Path, args: &[&str]) -> Result<Vec<String>, Failed> {
+        Ok(self.run(dir, args)?.lines().map(String::from).collect())
+    }
+
+    fn done(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
+        self.run(dir, args).map(drop)
+    }
+
+    fn holds(&self, dir: &Path, args: &[&str]) -> bool {
+        self.run(dir, args).is_ok()
+    }
+}
+
+impl Git for GitCli {
+    fn head(&self, dir: &Path) -> Result<String, Failed> {
+        self.run(dir, &["rev-parse", "HEAD"])
+    }
+
+    fn resolve(&self, dir: &Path, name: &str) -> Option<String> {
+        self.ask(dir, &["rev-parse", "--verify", "-q", name])
+            .filter(|sha| !sha.is_empty())
+    }
+
+    fn tree_of(&self, dir: &Path, commit: &str) -> Result<String, Failed> {
+        self.run(dir, &["rev-parse", &format!("{commit}^{{tree}}")])
+    }
+
+    fn has_commit(&self, dir: &Path, sha: &str) -> bool {
+        self.holds(dir, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
+    }
+
+    fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool {
+        self.holds(dir, &["merge-base", "--is-ancestor", old, new])
+    }
+
+    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<String, Failed> {
+        self.run(dir, &["merge-base", one, two])
+    }
+
+    fn staged(&self, dir: &Path) -> bool {
+        !self.holds(dir, &["diff", "--cached", "--quiet"])
+    }
+
+    fn unsaved(&self, dir: &Path) -> bool {
+        !self.holds(dir, &["diff", "--quiet"])
+    }
+
+    fn clean(&self, dir: &Path) -> bool {
+        self.ask(dir, &["status", "--porcelain", "--untracked-files=no"])
+            .is_some_and(|changes| changes.is_empty())
+    }
+
+    fn files(&self, dir: &Path, which: Files) -> Result<Vec<String>, Failed> {
+        let args: &[&str] = match which {
+            Files::Unmerged => &["diff", "--name-only", "--diff-filter=U"],
+            Files::Unsaved => &["diff", "--name-only"],
+            Files::Staged => &["diff", "--cached", "--name-only"],
+            Files::Replayed => &[
+                "diff-tree",
+                "-r",
+                "--name-only",
+                "--no-commit-id",
+                "REBASE_HEAD",
+            ],
+        };
+        self.lines(dir, args)
+    }
+
+    fn has_merge(&self, dir: &Path, base: &str, head: &str) -> Result<bool, Failed> {
+        let range = format!("{base}..{head}");
+        self.run(dir, &["rev-list", "--merges", "--max-count=1", &range])
+            .map(|listed| !listed.is_empty())
+    }
+
+    fn changed(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
+        self.lines(dir, &["diff", "--name-only", "--no-renames", base, head])
+    }
+
+    fn cherry(
+        &self,
+        dir: &Path,
+        upstream: &str,
+        head: &str,
+        limit: &str,
+    ) -> Result<Vec<String>, Failed> {
+        Ok(self
+            .lines(dir, &["cherry", upstream, head, limit])?
+            .iter()
+            .filter_map(|line| line.strip_prefix("+ ").map(String::from))
+            .collect())
+    }
+
+    fn range_diff(
+        &self,
+        dir: &Path,
+        old_base: &str,
+        old_head: &str,
+        new_base: &str,
+        new_head: &str,
+    ) -> Result<String, Failed> {
+        let (old, new) = (
+            format!("{old_base}..{old_head}"),
+            format!("{new_base}..{new_head}"),
+        );
+        self.run(
+            dir,
+            &[
+                "range-diff",
+                "--no-color",
+                "--creation-factor=100",
+                &old,
+                &new,
+            ],
+        )
+    }
+
+    fn line_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed> {
+        let args = [
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            old,
+            new,
+            "--",
+            path,
+        ];
+        self.run(dir, &args)
+    }
+
+    fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
+        let range = format!("{base}..{head}");
+        self.lines(
+            dir,
+            &["log", "--reverse", "--format=%ae%x09%at%x09%s", &range],
+        )
+    }
+
+    fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)> {
+        let listing = self
+            .ask(dir, &["worktree", "list", "--porcelain"])
+            .unwrap_or_default();
+        let mut found: Vec<(PathBuf, Option<String>)> = Vec::new();
+        for line in listing.lines() {
+            if let Some(place) = line.strip_prefix("worktree ") {
+                found.push((place.into(), None));
+            } else if let (Some(reference), Some(last)) =
+                (line.strip_prefix("branch "), found.last_mut())
+            {
+                last.1 = Some(reference.to_string());
+            }
+        }
+        found
+    }
+
+    fn rebasing(&self, dir: &Path) -> bool {
+        REBASE_STATES.iter().any(|name| {
+            self.run(dir, &["rev-parse", "--git-path", name])
+                .is_ok_and(|path| dir.join(path).exists())
+        })
+    }
+
+    fn rebasing_from(&self, dir: &Path) -> Option<String> {
+        REBASE_STATES.iter().find_map(|state| {
+            let name = format!("{state}/orig-head");
+            let path = self.run(dir, &["rev-parse", "--git-path", &name]).ok()?;
+            let head = std::fs::read_to_string(dir.join(path)).ok()?;
+            Some(head.trim().to_string())
+        })
+    }
+
+    fn rebasing_branch(&self, dir: &Path) -> Option<String> {
+        REBASE_STATES.iter().find_map(|state| {
+            let name = format!("{state}/head-name");
+            let path = self.ask(dir, &["rev-parse", "--git-path", &name])?;
+            let branch = std::fs::read_to_string(dir.join(path)).ok()?;
+            Some(branch.trim().to_string())
+        })
+    }
+
+    fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {
+        let out = Command::new(&self.program)
+            .args(["merge-tree", "--write-tree", "--quiet", base, head])
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(GitError::GitNotRun)?;
+        match out.status.code() {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(GitError::Git(
+                String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            )),
+        }
+    }
+
+    fn default_branch(&self, dir: &Path) -> String {
+        self.run(
+            dir,
+            &[
+                "symbolic-ref",
+                "--quiet",
+                "--short",
+                "refs/remotes/origin/HEAD",
+            ],
+        )
+        .ok()
+        .and_then(|name| name.strip_prefix("origin/").map(String::from))
+        .unwrap_or_else(|| "main".into())
+    }
+
+    fn amend(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["commit", "--amend", "--no-edit", "--quiet"])
+    }
+
+    fn push_leased(&self, dir: &Path, branch: &str, read: &str) -> Result<(), Failed> {
+        let target = format!("HEAD:refs/heads/{branch}");
+        let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
+        self.done(dir, &["push", "--quiet", &lease, "origin", &target])
+    }
+
+    fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<String>, Failed> {
+        let remote = format!("refs/heads/{branch}");
+        let listed = self.run(dir, &["ls-remote", "origin", &remote])?;
+        Ok(listed.split_whitespace().next().map(String::from))
+    }
+
+    fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
+        let args: Vec<&str> = ["fetch", "--quiet", "origin"]
+            .into_iter()
+            .chain(refs.iter().map(String::as_str))
+            .collect();
+        self.done(dir, &args)
+    }
+
+    fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
+        let remote = format!("refs/heads/{branch}");
+        self.done(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
+    }
+
+    fn reset_keep(&self, dir: &Path, sha: &str) -> bool {
+        self.holds(dir, &["reset", "--quiet", "--keep", sha])
+    }
+
+    fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool {
+        let reference = format!("refs/heads/{branch}");
+        self.holds(
+            dir,
+            &[
+                "update-ref",
+                "-m",
+                "PR Watch: the pushed head",
+                &reference,
+                new,
+                old,
+            ],
+        )
+    }
+
+    fn write_tree(&self, dir: &Path) -> Result<String, Failed> {
+        self.run(dir, &["write-tree"])
+    }
+
+    fn rebase_abort(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["rebase", "--abort"])
+    }
+}

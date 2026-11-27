@@ -4,7 +4,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
@@ -38,7 +38,7 @@ impl Checkout {
         pr: &PrKey,
         picture: &Picture,
     ) -> Result<PathBuf, Error> {
-        let git = Git::find()?;
+        let git = GitCli::find()?;
         let place = Checkouts::new(state_dir).pr_worktree(pr);
         Stopped(&place).give_up(ctx);
         let live = Self::session_in(ctx, &place).is_some();
@@ -87,7 +87,7 @@ impl Checkout {
                 pr.shown()
             )));
         }
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         match how {
             Press::Keep => {
                 Checkouts::new(state_dir).keep(&git, &watched, pr, &picture.branch, &picture.head)

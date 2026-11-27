@@ -3,7 +3,8 @@ use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -69,7 +70,7 @@ impl FirstPr<'_> {
     }
 
     fn commit(
-        git: &Git,
+        git: &GitCli,
         folder: &Path,
         branch: &str,
         base: &str,
@@ -165,8 +166,8 @@ impl FirstPr<'_> {
         named: Option<String>,
         branch: &str,
         message: &Path,
-    ) -> Result<(Git, String), FirstPrError> {
-        let git = Git::find()?;
+    ) -> Result<(GitCli, String), FirstPrError> {
+        let git = GitCli::find()?;
         let base = named.unwrap_or_else(|| {
             git.run(
                 folder,

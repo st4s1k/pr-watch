@@ -1,0 +1,160 @@
+use std::path::{Path, PathBuf};
+
+use prw_core::git::{Files, Git};
+use prw_core::gitcli::GitCli;
+use serde_json::json;
+use testkit::Sandbox;
+
+use crate::github::github_owner::sandbox;
+
+struct Repos {
+    s: Sandbox,
+    git: GitCli,
+    origin: PathBuf,
+}
+
+impl Repos {
+    fn new() -> Repos {
+        let s = sandbox(json!([]));
+        std::fs::write(
+            s.home().join(".gitconfig"),
+            "[user]\n\tname = me\n\temail = me@example.test\n",
+        )
+        .expect("a git config");
+        let origin = testkit::git_remote(s.root());
+        let git = GitCli::find().expect("git");
+        let repos = Repos { s, git, origin };
+        let work = repos.clone_to("work");
+        repos.commit(&work, "a.txt", "one");
+        repos.commit(&work, "b.txt", "one");
+        repos.run(
+            &work,
+            &["push", "--quiet", "origin", "HEAD:refs/heads/main"],
+        );
+        repos
+    }
+
+    fn work(&self) -> PathBuf {
+        self.s.root().join("work")
+    }
+
+    fn clone_to(&self, name: &str) -> PathBuf {
+        let origin = self.origin.to_str().expect("the origin's path");
+        self.run(self.s.root(), &["clone", "--quiet", origin, name]);
+        self.s.root().join(name)
+    }
+
+    fn run(&self, dir: &Path, args: &[&str]) -> String {
+        self.git
+            .run(dir, args)
+            .unwrap_or_else(|why| panic!("git {args:?}: {why:?}"))
+    }
+
+    fn commit(&self, dir: &Path, file: &str, text: &str) -> String {
+        std::fs::write(dir.join(file), text).expect("a file");
+        self.run(dir, &["add", file]);
+        self.run(dir, &["commit", "--quiet", "-m", text]);
+        self.run(dir, &["rev-parse", "HEAD"])
+    }
+}
+
+#[test]
+fn a_leased_push_lands_on_the_head_it_read_and_is_refused_once_the_branch_moved() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let read = git.head(&work).expect("the head");
+    let fixed = repos.commit(&work, "a.txt", "fixed");
+    git.push_leased(&work, "main", &read)
+        .expect("the push lands");
+    assert_eq!(
+        git.remote_head(&work, "main").expect("a read"),
+        Some(fixed.clone())
+    );
+
+    let other = repos.clone_to("other");
+    let moved = repos.commit(&other, "a.txt", "theirs");
+    repos.run(
+        &other,
+        &["push", "--quiet", "origin", "HEAD:refs/heads/main"],
+    );
+    repos.commit(&work, "a.txt", "again");
+    assert!(git.push_leased(&work, "main", &fixed).is_err());
+    assert_eq!(git.remote_head(&work, "main").expect("a read"), Some(moved));
+}
+
+#[test]
+fn the_worktrees_name_the_branch_each_holds() {
+    let repos = Repos::new();
+    let work = repos.work();
+    let side = repos.s.root().join("side");
+    let loose = repos.s.root().join("loose");
+    repos.run(
+        &work,
+        &["worktree", "add", "--quiet", "-b", "side", "../side"],
+    );
+    repos.run(
+        &work,
+        &["worktree", "add", "--quiet", "--detach", "../loose"],
+    );
+    let real = |place: &Path| std::fs::canonicalize(place).expect("a worktree");
+    let found: Vec<(PathBuf, Option<String>)> = repos
+        .git
+        .worktrees(&work)
+        .into_iter()
+        .map(|(place, held)| (real(&place), held))
+        .collect();
+    assert_eq!(found.len(), 3, "{found:?}");
+    for expected in [
+        (real(&work), Some("refs/heads/main".to_string())),
+        (real(&side), Some("refs/heads/side".to_string())),
+        (real(&loose), None),
+    ] {
+        assert!(found.contains(&expected), "{expected:?} in {found:?}");
+    }
+}
+
+#[test]
+fn the_staged_and_unsaved_files_are_listed_apart() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    assert!(git.clean(&work) && !git.staged(&work) && !git.unsaved(&work));
+    std::fs::write(work.join("a.txt"), "staged").expect("a file");
+    repos.run(&work, &["add", "a.txt"]);
+    std::fs::write(work.join("b.txt"), "unsaved").expect("a file");
+    assert_eq!(
+        git.files(&work, Files::Staged).expect("the staged"),
+        ["a.txt"]
+    );
+    assert_eq!(
+        git.files(&work, Files::Unsaved).expect("the unsaved"),
+        ["b.txt"]
+    );
+    assert!(!git.clean(&work) && git.staged(&work) && git.unsaved(&work));
+}
+
+#[test]
+fn a_branch_moves_only_from_the_old_head_it_names() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("the head");
+    repos.run(&work, &["branch", "side"]);
+    let new = repos.commit(&work, "a.txt", "two");
+    assert!(!git.move_branch(&work, "side", &new, &new));
+    assert_eq!(git.resolve(&work, "refs/heads/side"), Some(old.clone()));
+    assert!(git.move_branch(&work, "side", &new, &old));
+    assert_eq!(git.resolve(&work, "refs/heads/side"), Some(new));
+}
+
+#[test]
+fn a_span_with_a_merge_commit_has_a_merge() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    repos.run(&work, &["checkout", "--quiet", "-b", "side"]);
+    let side = repos.commit(&work, "a.txt", "on side");
+    repos.run(&work, &["checkout", "--quiet", "main"]);
+    repos.commit(&work, "b.txt", "on main");
+    repos.run(&work, &["merge", "--quiet", "--no-ff", "--no-edit", "side"]);
+    assert!(!git.has_merge(&work, &base, &side).expect("the side"));
+    assert!(git.has_merge(&work, &base, "HEAD").expect("the merged"));
+}

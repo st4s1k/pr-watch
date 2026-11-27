@@ -1,7 +1,8 @@
+use prw_core::git::Git;
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -35,7 +36,7 @@ impl Worktree<'_> {
     pub fn stopped_at(&self, head: &str) -> bool {
         let folder = self.folder();
         folder.exists()
-            && Git::find().is_ok_and(|git| git.rebasing_from(&folder).as_deref() == Some(head))
+            && GitCli::find().is_ok_and(|git| git.rebasing_from(&folder).as_deref() == Some(head))
     }
 
     fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {
@@ -118,7 +119,7 @@ impl Worktree<'_> {
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
         !self.stopped()
             && Checkout::session_in(ctx, &self.folder()).is_none()
-            && Git::find().is_ok_and(|git| {
+            && GitCli::find().is_ok_and(|git| {
                 !Checkouts::new(self.state_dir)
                     .leftovers(&git, self.pr, head)
                     .is_empty()

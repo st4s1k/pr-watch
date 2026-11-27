@@ -1,7 +1,7 @@
 use prw_core::changelog::Changelog;
 use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::here::Here;
 use prw_core::statedir::StateDir;
 use prw_core::version::Version;
@@ -75,7 +75,7 @@ impl<'a> Look<'a> {
             .collect()
     }
 
-    pub fn fetch(&self, here: &Here, git: Option<&Git>) -> Result<Value, Error> {
+    pub fn fetch(&self, here: &Here, git: Option<&GitCli>) -> Result<Value, Error> {
         let upstream = here.upstream(git);
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
@@ -156,7 +156,7 @@ impl<'a> Look<'a> {
             "releaseUrl": newer.first().map(|one| &one.url), "error": place.is_none().then_some(NO_UPSTREAM)})
     }
 
-    fn checkout_state(&self, here: &Here, git: &Git, marks: &Value) -> Result<Value, Error> {
+    fn checkout_state(&self, here: &Here, git: &GitCli, marks: &Value) -> Result<Value, Error> {
         let run = |args: &[&str]| git.run(&here.dir, args);
         let running = here.version(Some(git));
         let (betas, full) = (
@@ -227,7 +227,7 @@ impl<'a> Look<'a> {
     pub fn local_state(
         &self,
         here: &Here,
-        git: Option<&Git>,
+        git: Option<&GitCli>,
         found: Option<&Value>,
     ) -> Result<Value, Error> {
         let kept = Saved(self.state_dir).read();
@@ -378,7 +378,7 @@ impl<'a> Look<'a> {
     }
 
     pub fn docs_base() -> String {
-        let git = Git::find().ok();
+        let git = GitCli::find().ok();
         Here::find()
             .ok()
             .and_then(|here| here.upstream(git.as_ref()))

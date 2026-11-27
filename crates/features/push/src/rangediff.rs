@@ -16,7 +16,7 @@ pub struct Span<'a> {
 }
 
 impl Compared {
-    pub fn compare(git: &Git, folder: &Path, old: Span, new: Span) -> Compared {
+    pub fn compare(git: &dyn Git, folder: &Path, old: Span, new: Span) -> Compared {
         let Ok(out) = Self::run(git, folder, old, new) else {
             return Compared {
                 same: None,
@@ -36,14 +36,11 @@ impl Compared {
         compared
     }
 
-    fn merges(git: &Git, folder: &Path, span: Span) -> Option<bool> {
-        let range = format!("{}..{}", span.base, span.head);
-        git.run(folder, &["rev-list", "--merges", "--max-count=1", &range])
-            .ok()
-            .map(|listed| !listed.trim().is_empty())
+    fn merges(git: &dyn Git, folder: &Path, span: Span) -> Option<bool> {
+        git.has_merge(folder, span.base, span.head).ok()
     }
 
-    fn of_output(git: &Git, folder: &Path, out: &str, old: Span, new: Span) -> Compared {
+    fn of_output(git: &dyn Git, folder: &Path, out: &str, old: Span, new: Span) -> Compared {
         let (
             Span {
                 base: old_base,
@@ -54,42 +51,20 @@ impl Compared {
                 head: new_head,
             },
         ) = (old, new);
-        let kept: Option<Vec<String>> = git
-            .run(folder, &["cherry", new_base, old_head, old_base])
-            .ok()
-            .map(|listed| {
-                listed
-                    .lines()
-                    .filter_map(|line| line.strip_prefix("+ ").map(String::from))
-                    .collect()
-            });
+        let kept = git.cherry(folder, new_base, old_head, old_base).ok();
         let mut touched: Vec<String> = Vec::new();
         for (base, head) in [(old_base, old_head), (new_base, new_head)] {
-            let listed = git.run(folder, &["diff", "--name-only", "--no-renames", base, head]);
-            touched.extend(listed.unwrap_or_default().lines().map(String::from));
+            touched.extend(git.changed(folder, base, head).unwrap_or_default());
         }
         Self::read(out, &touched, kept.as_deref())
     }
 
-    fn run(git: &Git, folder: &Path, old: Span, new: Span) -> Result<String, Failed> {
-        let (old, new) = (
-            format!("{}..{}", old.base, old.head),
-            format!("{}..{}", new.base, new.head),
-        );
-        git.run(
-            folder,
-            &[
-                "range-diff",
-                "--no-color",
-                "--creation-factor=100",
-                &old,
-                &new,
-            ],
-        )
+    fn run(git: &dyn Git, folder: &Path, old: Span, new: Span) -> Result<String, Failed> {
+        git.range_diff(folder, old.base, old.head, new.base, new.head)
     }
 
     pub fn pairs(
-        git: &Git,
+        git: &dyn Git,
         folder: &Path,
         old: Span,
         new: Span,

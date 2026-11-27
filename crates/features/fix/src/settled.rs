@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -77,7 +77,7 @@ impl Place<'_> {
     }
 
     fn staged(folder: &str) -> Result<(), Failure> {
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         if git
             .run(Path::new(folder), &["diff", "--cached", "--quiet"])
             .is_ok()

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use prw_core::checkouts::Checkouts;
 use prw_core::clock::stamp;
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -180,7 +180,7 @@ impl Lines {
     }
 
     fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> Vec<String> {
-        let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
+        let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), GitCli::find()) else {
             return Vec::new();
         };
         let place = Checkouts::new(state_dir).pr_worktree(&pr_key);

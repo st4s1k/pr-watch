@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{self, Git};
+use prw_core::git;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 
 use super::tally::Tally;
@@ -56,7 +57,7 @@ impl<'a> Worktrees<'a> {
             .ok_or_else(|| Error::CloneGone(clone.to_path_buf()))
     }
 
-    fn work(git: &Git, worktree: &Path) -> Option<String> {
+    fn work(git: &GitCli, worktree: &Path) -> Option<String> {
         let status = match git.read(worktree, &["status", "--porcelain"], &[]) {
             Ok((_, out)) => out,
             Err(failed) => return Some(format!("git status failed: {}", git::said(failed))),
@@ -98,7 +99,7 @@ impl<'a> Worktrees<'a> {
         if worktrees.is_empty() {
             return (tally, lines);
         }
-        let git = Git::find();
+        let git = GitCli::find();
         for worktree in worktrees {
             let shown = worktree.display();
             let git = match &git {

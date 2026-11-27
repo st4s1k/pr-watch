@@ -25,6 +25,7 @@ pub mod fold;
 pub mod footer;
 pub mod gh;
 pub mod git;
+pub mod gitcli;
 mod giterror;
 pub mod github;
 mod githuberror;

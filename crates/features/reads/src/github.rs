@@ -3,7 +3,8 @@ use std::path::Path;
 use prw_core::branches::Branches;
 use prw_core::checkouts;
 use prw_core::config::Settings;
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
@@ -263,7 +264,7 @@ impl<'a> GitHubRead<'a> {
                 return Err(usage(format!("{sha:?} is not a commit")));
             }
         }
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         let clone = checkouts::Checkouts::new(self.state_dir)
             .clone_fetch_pr(&git, &repo, n)
             .map_err(usage)?;
@@ -273,7 +274,7 @@ impl<'a> GitHubRead<'a> {
 
     pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
         let (repo, n, path) = (self.repo()?, number(n)?, inside(path)?);
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         let clone = checkouts::Checkouts::new(self.state_dir)
             .clone_fetch_pr(&git, &repo, n)
             .map_err(usage)?;
@@ -339,9 +340,9 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    fn clone_of(&self) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
+    fn clone_of(&self) -> Result<(GitCli, std::path::PathBuf, Repo), Failure> {
         let repo = self.repo()?;
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         let clone = checkouts::Checkouts::new(self.state_dir)
             .clone_fetch(&git, &repo, &["main"])
             .map_err(usage)?;
@@ -375,7 +376,7 @@ impl<'a> GitHubRead<'a> {
 
     pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
         let (repo, n, pattern) = (self.repo()?, number(n)?, pattern_of(pattern)?);
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         let clone = checkouts::Checkouts::new(self.state_dir)
             .clone_fetch_pr(&git, &repo, n)
             .map_err(usage)?;
@@ -394,7 +395,7 @@ impl<'a> GitHubRead<'a> {
 
     pub(crate) fn grep(
         &self,
-        git: &Git,
+        git: &GitCli,
         clone: &Path,
         rev: &str,
         pattern: &str,

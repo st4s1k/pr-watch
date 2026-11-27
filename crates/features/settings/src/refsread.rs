@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::action::{GrepWords, Refs};
-use prw_core::git::{said, Git};
+use prw_core::git::said;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, store};
@@ -33,7 +34,7 @@ impl<'a> RefRead<'a> {
     }
 
     fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, String)> {
-        Git::find()
+        GitCli::find()
             .map_err(Self::fail)?
             .read(Path::new(path), args, also)
             .map_err(|failed| Self::fail(said(failed)))

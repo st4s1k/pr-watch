@@ -1,9 +1,10 @@
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
@@ -47,20 +48,20 @@ pub enum By {
 pub struct Rebase<'a> {
     pub state_dir: &'a StateDir,
     pub repo: &'a Repo,
-    pub git: &'a Git,
+    pub git: &'a GitCli,
     pub pr: &'a PrKey,
     pub folder: &'a Path,
     pub picture: &'a Picture,
 }
 
 impl Rebase<'_> {
-    pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
+    pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, GitCli, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();
         let repo = Settings::of(state_dir)
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-        Ok((repo, Git::find().map_err(usage)?, pr))
+        Ok((repo, GitCli::find().map_err(usage)?, pr))
     }
 
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir, key: &str, by: By) -> Result<Ran, Failure> {

@@ -15,7 +15,13 @@ const READ_TREE: &str = "read-tree";
 pub struct TreeRead;
 
 impl TreeRead {
-    pub fn begin(ctx: &Ctx, git: &Git, key: &str, head: &str, whole: bool) -> Result<(), Failure> {
+    pub fn begin(
+        ctx: &Ctx,
+        git: &dyn Git,
+        key: &str,
+        head: &str,
+        whole: bool,
+    ) -> Result<(), Failure> {
         Self::forget(ctx, key)?;
         let Some(staged) = keep::Keep::on(ctx.conn).staged(key)? else {
             return Ok(());
@@ -29,12 +35,10 @@ impl TreeRead {
         if !whole || !has_finding || staged.head != head || staged.read != head {
             return Ok(());
         }
-        if git.run(folder, &["rev-parse", "HEAD"]).ok().as_deref() != Some(head)
-            || git.run(folder, &["diff", "--quiet"]).is_err()
-        {
+        if git.head(folder).ok().as_deref() != Some(head) || git.unsaved(folder) {
             return Ok(());
         }
-        let Ok(tree) = git.run(folder, &["write-tree"]) else {
+        let Ok(tree) = git.write_tree(folder) else {
             return Ok(());
         };
         let note = json!({"head": head, "tree": tree, "ended": false});
@@ -56,7 +60,7 @@ impl TreeRead {
 
     pub(crate) fn after_push(
         ctx: &mut Ctx,
-        git: &Git,
+        git: &dyn Git,
         folder: &Path,
         key: &str,
         replaced: &str,
@@ -76,7 +80,7 @@ impl TreeRead {
 
     fn mark(
         ctx: &mut Ctx,
-        git: &Git,
+        git: &dyn Git,
         folder: &Path,
         key: &str,
         replaced: &str,
@@ -86,7 +90,7 @@ impl TreeRead {
         let Some(note) = Self::note(ctx, key)? else {
             return Ok(());
         };
-        let pushed = git.run(folder, &["rev-parse", &format!("{head}^{{tree}}")]);
+        let pushed = git.tree_of(folder, head);
         if note["ended"] != json!(true)
             || note["head"] != json!(replaced)
             || pushed.ok().map(Value::from) != Some(note["tree"].clone())

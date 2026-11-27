@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 
 use crate::release::Release;
@@ -54,7 +54,7 @@ impl<'a> Merge<'a> {
         })
     }
 
-    fn merge_file(git: Option<&Git>, copy: &Path, base: &Path, new: &Path) -> Result<bool, ()> {
+    fn merge_file(git: Option<&GitCli>, copy: &Path, base: &Path, new: &Path) -> Result<bool, ()> {
         let git = git.ok_or(())?;
         let args = [
             "merge-file",
@@ -84,7 +84,7 @@ impl<'a> Merge<'a> {
     }
 
     pub fn update(&self, release_dir: &Path) -> Result<Merged, SkillsError> {
-        let git = Git::find().ok();
+        let git = GitCli::find().ok();
         let ships = Release::skills_in(release_dir);
         let mut done = Merged::default();
         let names = Skills::names(release_dir);

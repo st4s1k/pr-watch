@@ -1,6 +1,7 @@
 use prw_core::checkouts::Checkouts;
 use prw_core::claimed;
 use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
@@ -42,7 +43,7 @@ impl WorldOf<'_> {
         let tickets = Self::tickets_of(ctx, &key);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
         let folder = Checkouts::new(ctx.state_dir).pr_worktree(self.0);
-        let git = Git::find().ok();
+        let git = GitCli::find().ok();
         let head = ctx
             .picture(&key)
             .map(|picture| picture.head)
@@ -66,7 +67,7 @@ impl WorldOf<'_> {
             folder_head: git
                 .as_ref()
                 .filter(|_| folder.join(".git").exists())
-                .and_then(|git| git.run(&folder, &["rev-parse", "HEAD"]).ok()),
+                .and_then(|git| git.head(&folder).ok()),
             unsaved: git.as_ref().map_or(0, |git| {
                 Checkouts::new(ctx.state_dir)
                     .leftovers(git, self.0, &head)

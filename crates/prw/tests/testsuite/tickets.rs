@@ -5942,11 +5942,21 @@ mod tickets_jira {
         plan_line: Option<&str>,
         qa: &str,
     ) -> (FakeJira, Sandbox) {
+        hand_world_at("In Progress", subtask, hand, plan_line, qa)
+    }
+
+    fn hand_world_at(
+        at: &str,
+        subtask: bool,
+        hand: Option<(&str, &str)>,
+        plan_line: Option<&str>,
+        qa: &str,
+    ) -> (FakeJira, Sandbox) {
         let mut mine = vec![issue(
             "PRJ-2",
             "Add the thing",
             if subtask { "Sub-task" } else { "Task" },
-            ("In Progress", "indeterminate"),
+            (at, "indeterminate"),
             Some("active"),
         )];
         let comments = if subtask {
@@ -5968,7 +5978,7 @@ mod tickets_jira {
         routes.extend([
             (
                 "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
-                ticket_status("In Progress", "indeterminate"),
+                ticket_status(at, "indeterminate"),
             ),
             (comments.into(), status_comment(qa)),
             (
@@ -6039,6 +6049,45 @@ mod tickets_jira {
         let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
         check(&s);
         assert!(sent_to(&jira).is_empty());
+    }
+
+    const LEFT: &str = "PRJ-2: left in Pending, a part by hand is left: walk the flow";
+
+    fn left_lines(s: &Sandbox) -> usize {
+        std::fs::read_to_string(s.state().join("logs/actions.log"))
+            .unwrap_or_default()
+            .matches("left in Pending")
+            .count()
+    }
+
+    #[test]
+    fn a_merged_ticket_already_at_its_hand_status_says_so_once_and_is_your_task() {
+        let line = Some("By hand: walk the flow");
+        let (jira, s) = hand_world_at("Pending", true, None, line, "Yes");
+        check(&s);
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        let log = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
+        assert!(log.contains(LEFT), "{log}");
+        let tab = tab(&s).to_string();
+        assert!(tab.contains("Your own task · walk the flow"), "{tab}");
+        check(&s);
+        assert_eq!(left_lines(&s), 1);
+    }
+
+    #[test]
+    fn a_merged_ticket_moved_to_its_hand_status_says_so_once() {
+        let line = Some("By hand: walk the flow");
+        let (_jira, s) = hand_world(false, None, line, "Yes");
+        check(&s);
+        assert_eq!(left_lines(&s), 1);
+    }
+
+    #[test]
+    fn a_merged_ticket_with_no_part_by_hand_says_nothing_of_it() {
+        let (_jira, s) = hand_world_at("Closed", false, None, None, "Yes");
+        check(&s);
+        assert_eq!(left_lines(&s), 0);
+        assert!(!tab(&s).to_string().contains("Your own task"));
     }
 
     fn asked_on_row(s: &Sandbox) -> bool {

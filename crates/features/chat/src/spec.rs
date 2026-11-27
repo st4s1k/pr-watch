@@ -6,8 +6,7 @@ pub struct Spec;
 
 impl Spec {
     const KINDS: [&'static str; 5] = ["plan", "ticket-needed", "question-for", "pr-ready", "draft"];
-    const BUTTONS: [(&'static str, &'static [&'static str]); 3] = [
-        ("draft", &["Create in Jira…"]),
+    const BUTTONS: [(&'static str, &'static [&'static str]); 2] = [
         ("plan", &["Build it"]),
         (
             "ticket-needed",

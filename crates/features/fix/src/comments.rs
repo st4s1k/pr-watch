@@ -6,7 +6,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
-use prw_push::post::Sent;
+use prw_push::post::{Sent, TAKEN};
 
 const MARK: usize = 40;
 
@@ -115,6 +115,7 @@ impl Comments {
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
                 Err(refused(format!("{key}: not posted: {why}")))
             }
+            Sent::Taken => Err(refused(format!("{key}: not posted: {TAKEN}"))),
         }
     }
 }

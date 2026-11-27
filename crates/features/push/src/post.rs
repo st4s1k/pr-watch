@@ -17,7 +17,10 @@ pub enum Sent {
     Dropped(String),
     Held(String),
     Failed(String),
+    Taken,
 }
+
+pub const TAKEN: &str = "posted already, or another run posts it now";
 
 pub struct Post;
 
@@ -38,7 +41,16 @@ impl Post {
     }
 
     pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
-        Self::send(ctx, repo, key, reply).unwrap_or_else(|why| Sent::Failed(why.to_string()))
+        Self::claimed(ctx, repo, key, reply).unwrap_or_else(|why| Sent::Failed(why.to_string()))
+    }
+
+    fn claimed(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
+        if !keep::Replies::on(ctx.conn).claim(key, &reply.thread, reply.id, ctx.now)? {
+            return Ok(Sent::Taken);
+        }
+        let sent = Self::send(ctx, repo, key, reply);
+        keep::Replies::on(ctx.conn).release(key, &reply.thread)?;
+        sent
     }
 
     fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
@@ -96,6 +108,7 @@ impl Post {
                         keep::Keep::on(ctx.conn).note_del(REPLY_UNSURE, &format!("{key}/{thread}"));
                     log::action(&format!("{key}: reply in {thread} dropped: {why}"));
                 }
+                Sent::Taken => log::action(&format!("{key}: reply in {thread} skipped: {TAKEN}")),
                 Sent::Held(why) => log::action(&format!("{key}: a reply waits: {why}")),
                 Sent::Failed(why) => {
                     log::action(&format!("{key}: a reply waits: {why}"));

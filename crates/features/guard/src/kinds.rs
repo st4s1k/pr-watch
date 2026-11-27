@@ -23,10 +23,33 @@ const fn word(name: Word, forms: &'static [&'static str], says: &'static str) ->
     Allowed { name, forms, says }
 }
 
+#[derive(Clone, Copy)]
+pub enum PutBack {
+    Head,
+    HeadOrASide,
+}
+
+impl PutBack {
+    pub fn takes(self, source: &str) -> bool {
+        matches!(
+            (self, source),
+            (_, "HEAD") | (Self::HeadOrASide, "--ours" | "--theirs")
+        )
+    }
+
+    pub fn line(self) -> &'static str {
+        match self {
+            Self::Head => "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder",
+            Self::HeadOrASide => "git checkout runs only as `git checkout HEAD -- <path>`, `git checkout --ours -- <path>` or `git checkout --theirs -- <path>`, and git restore only as `git restore <path>`, each path in your folder",
+        }
+    }
+}
+
 pub struct Spec {
     pub words: &'static [Allowed],
     pub skills: &'static [&'static str],
     pub git_writes: &'static [&'static str],
+    pub put_back: PutBack,
     pub gh: &'static [&'static str],
     pub builds: bool,
     pub web: &'static [&'static str],
@@ -202,6 +225,7 @@ const REVIEW: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &[],
+    put_back: PutBack::Head,
     gh: &[
         "pr view",
         "pr diff",
@@ -285,6 +309,7 @@ const FIX: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
+    put_back: PutBack::Head,
     gh: &[
         "pr view",
         "pr diff",
@@ -321,6 +346,7 @@ const CONFLICT: Spec = Spec {
     ],
     skills: &["prw-pr-conflict", "prw-writing-std"],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
+    put_back: PutBack::HeadOrASide,
     gh: &["pr view", "pr diff"],
     builds: true,
     web: &[],
@@ -355,6 +381,7 @@ const CHECK: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
+    put_back: PutBack::Head,
     gh: &["pr view", "pr checks", "run view", "run list", "api"],
     builds: true,
     web: &[],
@@ -392,6 +419,7 @@ const PLAN: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &[],
+    put_back: PutBack::Head,
     gh: &[
         "pr view",
         "pr diff",
@@ -462,6 +490,7 @@ const BUILD: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
+    put_back: PutBack::Head,
     gh: &[
         "pr view",
         "pr diff",
@@ -497,6 +526,7 @@ const WATCH: Spec = Spec {
     )],
     skills: &["prw-session-watch"],
     git_writes: &[],
+    put_back: PutBack::Head,
     gh: &[],
     builds: false,
     web: &[],
@@ -508,6 +538,7 @@ const YOURS: Spec = Spec {
     words: &[],
     skills: &[],
     git_writes: &[],
+    put_back: PutBack::Head,
     gh: &[],
     builds: false,
     web: &[],

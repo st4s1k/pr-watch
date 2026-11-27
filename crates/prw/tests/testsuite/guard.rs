@@ -1529,6 +1529,28 @@ fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else(
 }
 
 #[test]
+fn a_conflict_session_takes_one_side_of_a_file_and_a_build_session_does_not() {
+    let (s, folder) = world();
+    let conflict = limits("conflict", &folder, &[]);
+    let run = |command: &str| bash(&s, &conflict, &folder, command);
+    assert_eq!(run("git checkout --ours -- a.java").code, 0);
+    assert_eq!(run("git checkout --theirs -- a.java").code, 0);
+    for command in [
+        "git checkout --ours -- ../x",
+        "git checkout --theirs -- /etc/hosts",
+        "git checkout --ours a.java",
+    ] {
+        let out = run(command);
+        assert!(refused(&out), "{command}");
+        assert!(out.err.contains("--theirs -- <path>"), "{}", out.err);
+    }
+    let build = limits("build", &folder, &[]);
+    let out = bash(&s, &build, &folder, "git checkout --ours -- a.java");
+    assert!(refused(&out), "{}", out.err);
+    assert!(!out.err.contains("--theirs"), "{}", out.err);
+}
+
+#[test]
 fn a_refused_cp_is_info_and_names_the_scratchpad() {
     let (s, folder) = world();
     let cp = bash(

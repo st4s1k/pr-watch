@@ -765,23 +765,25 @@ impl Prw for Served {
 
     fn draw_lag(&self, key: &str, state: &str, gap_secs: i64) {
         let (key, state) = (key.to_string(), state.to_string());
-        self.on_thread(move |state_dir| record_draw_lag(state_dir, &key, &state, gap_secs));
+        self.on_thread(move |state_dir| Self::record_draw_lag(state_dir, &key, &state, gap_secs));
     }
 }
 
-pub(crate) fn record_draw_lag(state_dir: &StateDir, key: &str, state: &str, gap_secs: i64) {
-    prw_core::log::Logs::new(state_dir).line(
-        prw_core::log::ACTIONS,
-        &format!("draw lag: {key} {state} {gap_secs} s"),
-    );
-    if gap_secs > 2 {
-        let mut report = prw_errors::Report::new(
-            "draw lag",
-            "warning",
-            &format!("The window showed {key} {state} {gap_secs} s late"),
+impl Served {
+    pub(crate) fn record_draw_lag(state_dir: &StateDir, key: &str, state: &str, gap_secs: i64) {
+        prw_core::log::Logs::new(state_dir).line(
+            prw_core::log::ACTIONS,
+            &format!("draw lag: {key} {state} {gap_secs} s"),
         );
-        report.reporter = "PR Watch".into();
-        let _ = report.send(state_dir);
+        if gap_secs > 2 {
+            let mut report = prw_errors::Report::new(
+                "draw lag",
+                "warning",
+                &format!("The window showed {key} {state} {gap_secs} s late"),
+            );
+            report.reporter = "PR Watch".into();
+            let _ = report.send(state_dir);
+        }
     }
 }
 

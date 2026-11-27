@@ -1,7 +1,7 @@
 - [Talking to the maintainer](talking-to-the-maintainer.md) — ASD-STE100 test run from 2026-11-24, table or diagram before prose; short and plain; debate then quiz; in remote decide alone and write why; tag every question [topic-N]; answer every question; check claims, open pictures, files as links never plain paths, no assumed balances
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names; ticket tools built apart
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
-- [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
+- [Queuing](queuing.md) — thin items, the lane plans; mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
 - [Machine and tools](machine-and-tools.md) — delegate with the Agent tool, model my pick (Fable too), worker tabs gone; Ghostty; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
 - [Git and GitHub](git-and-github.md) — origin is the private st4s1k copy since 2026-11-17, Claude may push; the company copy was deleted 2026-11-18; delete only on the word; GH_HOST for job repos; company repo settings out of reach
 - [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable

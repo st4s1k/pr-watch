@@ -328,6 +328,8 @@ pub struct Picture {
     #[serde(skip)]
     pub pass_active: bool,
     #[serde(skip)]
+    pub pass_coming: bool,
+    #[serde(skip)]
     pub ended_head: String,
     #[serde(skip)]
     pub marked: Mark,

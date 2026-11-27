@@ -1,4 +1,5 @@
 use super::*;
+use crate::outcome::Outcome;
 
 fn repo(long: &str, name: &str) -> Repo {
     Repo {
@@ -135,4 +136,88 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
             ("your_call", "session:conflict-1"),
         ],
     ));
+}
+
+#[test]
+fn picture_sets_pass_coming_from_repo_auto_review() {
+    let now = 1_000_000;
+    let key = "infra#12";
+    let read_pic = |tag: &str, cfg: serde_json::Value| {
+        let path =
+            std::env::temp_dir().join(format!("prw-engine-review-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(path.clone());
+        std::fs::write(state_dir.config(), cfg.to_string()).unwrap();
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        let stored = Picture {
+            key: key.into(),
+            ticket: "T-1".into(),
+            head: "h1".into(),
+            base: "main".into(),
+            main: "main".into(),
+            mine: true,
+            behind_main: true,
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
+            .unwrap();
+        let ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase: true,
+        };
+        let pic = ctx.picture(key).unwrap();
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        pic
+    };
+
+    let off = read_pic(
+        "off",
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": false}],
+        }),
+    );
+    assert!(!off.pass_coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &off),
+        Some(Pr::WaitsForGitHub)
+    );
+
+    let level_none = read_pic(
+        "level-none",
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
+            "rules": [{"repo": "infra", "review_level": "none"}],
+        }),
+    );
+    assert!(!level_none.pass_coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &level_none),
+        Some(Pr::WaitsForGitHub)
+    );
+
+    let on = read_pic(
+        "on",
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
+        }),
+    );
+    assert!(on.pass_coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &on),
+        Some(Pr::InReview)
+    );
 }

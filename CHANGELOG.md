@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session stays open while a finding it put in Debating waits on it
+
+- **Fixed** A private review session stays open while any finding is in `debating`, and closes once it settles.
+
 ### A PR that pr-staged opens is yours at once for pr-edit
 
 - **Fixed** A PR opened with `prw pr-staged` keeps its owner and ticket right away so `prw pr-edit` works before the next check.

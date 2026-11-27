@@ -4036,6 +4036,78 @@ mod reviews_private_closes {
     }
 
     #[test]
+    fn a_private_review_stays_open_while_a_finding_is_debating_and_closes_when_settled() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        let head = remote.head.clone();
+
+        check(&w, 0);
+        assert_eq!(
+            prw(&w, at(0), &["switch", "orders#167", "auto_fix", "off"]).code,
+            0
+        );
+
+        pass(&w, &head, 0, json!([finding("Rename it", "")]));
+        stop(&w, 0);
+        let answered = prw(
+            &w,
+            at(1),
+            &[
+                "settled",
+                "orders",
+                "167",
+                "orders-167-f1",
+                "no-change",
+                "Already named clearly",
+            ],
+        );
+        assert_eq!(answered.code, 0, "{} {}", answered.out, answered.err);
+        let item = |id: &str| -> String {
+            let list = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
+            list["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["item"] == id)
+                .map_or(String::new(), |row| row["state"].as_str().unwrap().into())
+        };
+        assert_eq!(item("orders-167-f1"), "debating");
+
+        check(&w, 2);
+        assert!(alive(&w), "a debating finding keeps the review session");
+        assert!(
+            !actions(&w).contains("closed: nothing to answer"),
+            "{}",
+            actions(&w)
+        );
+
+        *w.now.borrow_mut() = at(3).into();
+        let settled = w.run(
+            &[("PR_WATCH_BACKGROUND", review_id())],
+            "",
+            &[
+                "review",
+                "settle",
+                "orders",
+                "167",
+                "orders-167-f1",
+                "not a problem",
+                "already named clearly",
+            ],
+        );
+        assert_eq!(settled.code, 0, "{} {}", settled.out, settled.err);
+        assert_eq!(item("orders-167-f1"), "not_relevant");
+        check(&w, 4);
+        assert!(gone(&w), "settled debating finding frees the session");
+        assert!(
+            actions(&w).contains("closed: nothing to answer"),
+            "{}",
+            actions(&w)
+        );
+    }
+
+    #[test]
     fn a_private_review_ends_when_its_pr_moved_to_fixing_meanwhile() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);

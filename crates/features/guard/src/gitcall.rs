@@ -38,8 +38,6 @@ const BRANCH_FLAGS: [&str; 8] = [
 ];
 const BRANCH_AT: [&str; 2] = ["--contains", "--merged"];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
-const RESTORE_ONLY: &str =
-    "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder";
 const DENIED: [&str; 6] = [
     "--output",
     "--upload-pack",
@@ -170,14 +168,16 @@ impl<'a> GitCall<'a> {
     }
 
     fn put_back(&self) -> Result<(), Error> {
+        let put_back = self.call.limits.spec.put_back;
+        let line = put_back.line();
         match self.args {
-            [sub, head, dashes, paths @ ..]
-                if sub == "checkout" && head == "HEAD" && dashes == "--" =>
+            [sub, source, dashes, paths @ ..]
+                if sub == "checkout" && put_back.takes(source) && dashes == "--" =>
             {
-                self.inside(paths, RESTORE_ONLY)
+                self.inside(paths, line)
             }
-            [sub, paths @ ..] if sub == "restore" => self.inside(paths, RESTORE_ONLY),
-            _ => Err(RESTORE_ONLY.into()),
+            [sub, paths @ ..] if sub == "restore" => self.inside(paths, line),
+            _ => Err(line.into()),
         }
     }
 

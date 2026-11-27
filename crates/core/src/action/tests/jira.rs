@@ -5,6 +5,10 @@ use crate::wire::usage;
 fn a_word_of_jira_parses_into_its_ticket_and_its_own_fields() {
     assert_eq!(parse(&["login"]), Ok(JiraWord::Login));
     assert_eq!(
+        parse(&["search", "OPR-068"]),
+        Ok(JiraWord::Search("OPR-068"))
+    );
+    assert_eq!(
         parse(&["fetch", "SHOP-12"]),
         Ok(JiraWord::Fetch {
             key: "SHOP-12",
@@ -52,6 +56,7 @@ fn any_other_shape_parses_into_the_line_that_says_how_jira_is_written() {
     for rest in [
         &[][..],
         &["root"],
+        &["search"],
         &["fetch", "SHOP-12", "a", "b"],
         &["description", "SHOP-12", "drop", "body.md"],
         &["board"],

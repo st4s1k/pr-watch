@@ -490,6 +490,7 @@ mod jira_words {
     use crate::common;
 
     use common::ghworld::answer;
+    use common::jiraworld::SEARCH;
     use common::PRW;
     use serde_json::{json, Value};
     use testkit::{FakeJira, Sandbox};
@@ -674,6 +675,38 @@ mod jira_words {
             .join("tickets/_external/billing/PRJ-100/PRJ-1/PRJ-2.xml")
             .is_file());
         assert!(jira.writes().is_empty());
+    }
+
+    fn searched(answer: Value, text: &str) -> (String, Value, bool) {
+        let jira = FakeJira::start(&[(SEARCH, &answer.to_string())]);
+        let s = sandbox(&jira);
+        let run = s.prw(&["jira", "search", text]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let asked = serde_json::from_str(&jira.seen()[0].body).unwrap();
+        (run.out, asked, jira.writes().is_empty())
+    }
+
+    #[test]
+    fn search_lists_the_tickets_whose_text_holds_the_words() {
+        let found = json!({"issues": [{"key": "OPS-412", "fields": {"summary": "Schema checks for ops",
+            "status": {"name": "In Progress"}}}]});
+        let (out, asked, wrote_nothing) = searched(found, "OPR-068");
+        assert_eq!(out.trim(), "OPS-412 · In Progress · Schema checks for ops");
+        assert_eq!(asked["jql"], r#"text ~ "\"OPR-068\"""#);
+        assert_eq!(asked["maxResults"], 10);
+        assert!(wrote_nothing);
+    }
+
+    #[test]
+    fn search_with_no_match_says_no_ticket_holds_the_words() {
+        let (out, _, _) = searched(json!({"issues": []}), "OPR-068");
+        assert_eq!(out.trim(), r#"no ticket in Jira holds "OPR-068""#);
+    }
+
+    #[test]
+    fn search_keeps_a_quote_in_the_words_inside_the_one_phrase() {
+        let (_, asked, _) = searched(json!({"issues": []}), r#"a" OR key = "X\"#);
+        assert_eq!(asked["jql"], r#"text ~ "\"a\\\" OR key = \\\"X\\\\\"""#);
     }
 
     #[test]

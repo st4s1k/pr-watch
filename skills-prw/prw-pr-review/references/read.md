@@ -5,9 +5,23 @@ Read before step 3 of SKILL.md.
 ## 3. Read the ticket, then the whole files
 
 Use the `jira-ticket` skill for the ticket and its parent. The ticket is the key the PR's branch, title or description names
-(`gh pr view`); none named: there is no ticket to read, step 2 is skipped and the review is against the description. Sub-task descriptions usually export
+(`gh pr view`). Sub-task descriptions usually export
 empty; scope comes from the parent story's ACs. Never infer an AC from a PR title. If Jira is
 unreachable, say so in the record and mark verdicts unknown.
+
+**No key, or one Jira does not know: search before you say there is no ticket.** That is when the PR names no key,
+or `prw jira fetch` says Jira does not know the one it names. Run `prw jira search <word>` for each ticket-like
+word in the branch, the title and the description: a key-shaped word like `OPR-068`, or a word after "ticket",
+"issue" or "task".
+
+- One match: that is the ticket. Read it, and name it in the review with the word that found it ("Reviewed against
+  OPS-412, found by searching Jira for OPR-068").
+- Several matches: list them in the review (key, status, summary) and review against the description.
+- No match, or no such word: there is no ticket to read, step 2 is skipped and the review is against the description.
+
+Why: a review asked an author to name the ticket or close the PR, because the word the PR named was no Jira key,
+though a ticket held it in its text. The maintainer, 2026-11-26: "the session could have search for that word in
+jira and found a ticket".
 
 Read whole files at PR head, never just the diff, and diff three-dot — two-dot lies when the branch
 is behind `main`:

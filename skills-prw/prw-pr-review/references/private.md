@@ -43,8 +43,9 @@ user is leaving themselves comments".
   description. Go through its criteria one by one, before any detail. The criteria are only what the ticket (or, with
   none, its parent) lists as such, under any heading (Acceptance criteria, Definition of done, Requirements,
   Given/When/Then), never made up from the description. A criterion partly met or missed is a finding that names it as
-  `ac`. Self-start's `ticket: none` line: the PR names no ticket, so there is none to read: review it against its
-  description. Then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the gates are
+  `ac`. Self-start's `ticket: none` line, or a key Jira does not know: search first, as `references/read.md` says under
+  step 3. Only when no search finds one ticket, review it against its description. Then the whole files; find,
+  disprove, check it is not a decision already taken. Skip §1 (the gates are
   for others' PRs), §2, §5 to §8: no posting, no verdict, no record in `tickets_dir`.
   Why: the maintainer, 2026-10-10, on criteria a review had numbered or made up itself: "then maybe those aren't
   ACs, to not confuse them with ACs from actual ticket".

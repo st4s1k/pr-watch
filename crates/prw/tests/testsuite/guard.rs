@@ -274,6 +274,20 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
 }
 
 #[test]
+fn a_review_session_may_search_jira_and_not_comment() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &["PRJ-1"]);
+    let search = bash(&s, &review, &folder, "prw jira search OPR-068");
+    assert_eq!(search.code, 0, "{}", search.err);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "prw jira comment PRJ-1 note.md"
+    )));
+}
+
+#[test]
 fn a_session_may_ask_any_of_its_words_for_help() {
     let (s, folder) = world();
     let build = limits("build", &folder, &["PRJ-1", "PRJ-2"]);

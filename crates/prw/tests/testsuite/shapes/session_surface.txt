@@ -15,6 +15,7 @@ build prw jira qa
 build prw jira render
 build prw jira root
 build prw jira row
+build prw jira search
 build prw jira text
 build prw jira transition
 build prw libfile
@@ -64,6 +65,7 @@ fix prw jira description
 fix prw jira fetch
 fix prw jira render
 fix prw jira root
+fix prw jira search
 fix prw jira text
 fix prw libfile
 fix prw net-failed
@@ -105,6 +107,7 @@ plan prw jira qa
 plan prw jira render
 plan prw jira root
 plan prw jira row
+plan prw jira search
 plan prw jira text
 plan prw jira transition
 plan prw libfile
@@ -164,6 +167,7 @@ prompts-and-skills prw jira render --comments
 prompts-and-skills prw jira root
 prompts-and-skills prw jira row
 prompts-and-skills prw jira row --remove
+prompts-and-skills prw jira search
 prompts-and-skills prw jira sync
 prompts-and-skills prw jira text
 prompts-and-skills prw jira transition
@@ -294,6 +298,7 @@ review prw jira description
 review prw jira fetch
 review prw jira render
 review prw jira root
+review prw jira search
 review prw jira text
 review prw libfile
 review prw read code

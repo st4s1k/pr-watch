@@ -1,5 +1,6 @@
 use prw_core::action::{Fix, Parsed, Word};
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::claim::Claim;
 use prw_fix::comments::Comments;
@@ -40,7 +41,7 @@ impl FixWords<'_> {
                 why,
             } => self.settled(&mut ctx, &pr, ids, outcome, why),
             Fix::YourCall { pr, id, why } => {
-                Comments::your_call(&mut ctx, &pr, id, why, args.flag("--reply"))
+                Comments::your_call(&mut ctx, state_dir, &pr, id, why, args.flag("--reply"))
             }
             Fix::Change { pr, what } => Hand::change(
                 &mut ctx,
@@ -54,7 +55,7 @@ impl FixWords<'_> {
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),
             Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
             Fix::PostReplies(pr) => Report::post_replies(&mut ctx, state_dir, &pr),
-            Fix::Waiting(pr) => Self::waiting(&ctx, &pr.to_string()),
+            Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => SessionWords::threads(&self.app.watched(pr.repo())?, &pr),
             Fix::Resolve { repo, thread } => {
                 SessionWords::resolve(&self.app.watched(repo)?, thread)
@@ -92,9 +93,9 @@ impl FixWords<'_> {
         close.settle(ctx, self.app.state_dir(), pr, ids)
     }
 
-    fn waiting(ctx: &Ctx, key: &str) -> Reply {
+    fn waiting(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Reply {
         PullRequest::load(ctx, key)?;
-        let mut lines = Tally::lines(ctx.conn, key)?;
+        let mut lines = Tally::lines(ctx, state_dir, key)?;
         lines.extend(prw_reviews::ReviewPass::of(key).end_waiting(ctx));
         if lines.is_empty() {
             lines.push("nothing waits".into());

@@ -33,6 +33,7 @@ impl Comments {
 
     pub(crate) fn say(
         ctx: &mut Ctx,
+        state_dir: &StateDir,
         key: &str,
         open: &Thread,
         word: &str,
@@ -52,7 +53,12 @@ impl Comments {
         Ok(match reply {
             Some(text) => {
                 keep::Replies::on(ctx.conn).put(key, &open.id, text, ctx.now)?;
-                "its reply is posted after the push"
+                if prw_push::reply::ReplyDraft::posts_at_next_check(ctx, state_dir, key, &open.id)?
+                {
+                    "its reply posts at the next check"
+                } else {
+                    "its reply is posted after the push"
+                }
             }
             None => "no reply drafted",
         })
@@ -60,6 +66,7 @@ impl Comments {
 
     pub fn your_call(
         ctx: &mut Ctx,
+        state_dir: &StateDir,
         pr: &PrKey,
         id: &str,
         why: &str,
@@ -69,7 +76,7 @@ impl Comments {
         PullRequest::load(ctx, &key)?;
         let open = Self::named_thread(ctx, &key, id)?
             .ok_or_else(|| refused(format!("{key} has no open comment {id}")))?;
-        let posted = Self::say(ctx, &key, &open, "your call", why, reply)?;
+        let posted = Self::say(ctx, state_dir, &key, &open, "your call", why, reply)?;
         Ok(format!("{key}: {id} your call, {posted}\n"))
     }
 

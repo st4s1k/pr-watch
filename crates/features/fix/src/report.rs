@@ -67,7 +67,7 @@ impl Report {
         let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
-        let before = Tally::of(ctx.conn, &key)?;
+        let before = Tally::of(ctx, state_dir, &key)?;
         let sent = Post::due(ctx, &watched, &key);
         Ok(format!("{key}: {}\n", Self::says(&before, sent)))
     }
@@ -89,6 +89,12 @@ impl Report {
             due => parts.push(format!(
                 "{sent} of {due} due replies posted, see prw waiting for the rest"
             )),
+        }
+        if before.next_check > 0 {
+            parts.push(match before.next_check {
+                1 => "1 posts at the next check".into(),
+                many => format!("{many} post at the next check"),
+            });
         }
         if before.written > 0 {
             parts.push(format!("{} wait for a push", before.written));

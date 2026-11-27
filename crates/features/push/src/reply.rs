@@ -5,6 +5,7 @@ use prw_core::statedir::StateDir;
 use prw_core::keep;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 
 pub struct ReplyDraft;
@@ -42,6 +43,45 @@ impl ReplyDraft {
         ))
     }
 
+    fn push_due(ctx: &Ctx, key: &str, picture: &Picture) -> Result<bool, Failure> {
+        let mut push_due = picture.staged_fixes;
+        for open in picture.threads.iter().filter(|thread| !thread.answered) {
+            push_due |=
+                Self::said(ctx, key, &open.id)?.is_some_and(|word| word.starts_with("fixed"));
+        }
+        Ok(push_due)
+    }
+
+    fn not_changed_open(
+        ctx: &Ctx,
+        key: &str,
+        picture: &Picture,
+        thread: &str,
+    ) -> Result<bool, Failure> {
+        let open = picture
+            .threads
+            .iter()
+            .any(|open| open.id == thread && !open.answered);
+        Ok(open
+            && Self::said(ctx, key, thread)?.is_some_and(|word| word.starts_with("not changed")))
+    }
+
+    pub fn posts_at_next_check(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        key: &str,
+        thread: &str,
+    ) -> Result<bool, Failure> {
+        if !Settings::of(state_dir).post_every_reply() {
+            return Ok(false);
+        }
+        let picture = ctx.picture(key)?;
+        if Self::push_due(ctx, key, &picture)? {
+            return Ok(false);
+        }
+        Self::not_changed_open(ctx, key, &picture, thread)
+    }
+
     pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         if !Settings::of(state_dir).post_every_reply() {
             return Ok(());
@@ -52,23 +92,11 @@ impl ReplyDraft {
                 continue;
             }
             let picture = ctx.picture(&key)?;
-            let mut push_due = picture.staged_fixes;
-            for open in picture.threads.iter().filter(|thread| !thread.answered) {
-                push_due |=
-                    Self::said(ctx, &key, &open.id)?.is_some_and(|word| word.starts_with("fixed"));
-            }
-            if push_due {
+            if Self::push_due(ctx, &key, &picture)? {
                 continue;
             }
             for reply in written {
-                let open = picture
-                    .threads
-                    .iter()
-                    .any(|thread| thread.id == reply.thread && !thread.answered);
-                if open
-                    && Self::said(ctx, &key, &reply.thread)?
-                        .is_some_and(|word| word.starts_with("not changed"))
-                {
+                if Self::not_changed_open(ctx, &key, &picture, &reply.thread)? {
                     keep::Replies::on(ctx.conn).due_now(reply.id)?;
                 }
             }

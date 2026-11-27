@@ -102,7 +102,7 @@ impl RebaseFacts {
             count => (format!("Rebase {count} PRs on main?"), "Rebase all"),
         };
         let mut lines: Vec<String> = self.prs.iter().map(RebasePr::line).collect();
-        lines.push("CI reruns; pushed with --force-with-lease".into());
+        lines.push("Your branch moves onto main. Nobody's commits are lost; CI runs again.".into());
         if !self.refused.is_empty() {
             lines.push(format!("Left alone: {}", self.refused.join("; ")));
         }
@@ -164,7 +164,7 @@ impl RebaseState {
                         number: number.parse().unwrap_or(0),
                         press: MinePress::Rebase { keys },
                     };
-                    *asking = Some(Ask::new(&title, &sub, words, action));
+                    *asking = Some(Ask::calm(&title, &sub, words, action));
                     None
                 }
             },

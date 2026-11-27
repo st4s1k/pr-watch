@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The rebase question uses the main button and plainer wording
+
+- **Changed** The rebase confirmation dialog replaces `--force-with-lease` with "Your branch moves onto main. Nobody's commits are lost; CI runs again." and draws Rebase / Rebase all with the calm primary button instead of a red × button while keeping focus on Cancel.
+
 ### The chat dock fits its space
 
 - **Fixed** A docked right panel keeps its messages, status line, and input inside its own left edge at any window width, and My PRs rows stay inside their own column.

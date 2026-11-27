@@ -61,7 +61,7 @@ impl Part for QuestionPart {
                 title: &title,
                 lines: &lines,
                 words: &words,
-                icon,
+                icon: Some(icon),
             };
             let _ = question::body(ui, question, false);
         });

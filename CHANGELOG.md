@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR that pr-staged opens is yours at once for pr-edit
+
+- **Fixed** A PR opened with `prw pr-staged` keeps its owner and ticket right away so `prw pr-edit` works before the next check.
+
 ### A conflict session under a merged parent PR rebases onto main
 
 - **Fixed** A conflict session on a PR whose parent merged rebases onto `main` and keeps `main` as its base instead of fetching the deleted branch.

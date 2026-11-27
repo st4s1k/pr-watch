@@ -77,7 +77,7 @@ pub trait World {
     fn keep_freeze(&mut self, folder: &str, ids: &[String]);
     fn suite(&mut self, sha: &str) -> suite::Suite;
     fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str);
-    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]);
+    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) -> Vec<String>;
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)>;
     fn write_topic(&mut self, name: &str, text: &str) -> bool;
     fn gate_wait(&mut self) -> Option<i64>;

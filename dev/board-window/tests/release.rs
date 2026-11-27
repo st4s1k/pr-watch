@@ -661,7 +661,7 @@ fn a_green_suite_cuts_and_the_tag_follows_its_pass_line() {
 fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_they_are_done() {
     let mut w = kit();
     w.suites = vec![red("prw::a::b")];
-    w.bugs_now.insert("tests".into(), vec!["bug-x".into()]);
+    w.adds = vec!["bug-x".into()];
     w.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
@@ -690,6 +690,66 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
     assert_eq!(listed(&w, "tests"), ids(&[]));
+}
+
+#[test]
+fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
+    let mut w = kit();
+    w.suites = vec![red("prw::a::b")];
+    w.bugs_now
+        .insert("tests".into(), vec!["item-unrelated".into()]);
+    w.adds = vec!["bug-x".into()];
+    w.freeze.insert("tests".into(), vec![]);
+    ReleaseCut::cut(&mut w);
+    assert!(w.steps_of("cut ").is_empty());
+    assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
+
+    w.bugs_now
+        .insert("tests".into(), vec!["item-unrelated".into()]);
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite").len(), 2);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+
+    let mut again = kit();
+    again.suites = vec![red("prw::a::b")];
+    again.bugs_now.insert(
+        "tests".into(),
+        vec!["item-unrelated".into(), "bug-x".into()],
+    );
+    again.matched = vec!["bug-x".into()];
+    again.freeze.insert("tests".into(), vec![]);
+    ReleaseCut::cut(&mut again);
+    assert!(again.steps_of("cut ").is_empty());
+    assert_eq!(listed(&again, "tests"), ids(&["bug-x"]));
+}
+
+#[test]
+fn failed_matches_single_and_grouped_items_but_not_unrelated_text() {
+    use prw_dev::testsjob::bugs::Failed;
+    assert!(Failed::matches_text(
+        "prw::a::b",
+        "**prw::a::b fails on main abc1234.** *(S · bug)*"
+    ));
+    let grouped = Failed::file_item(
+        "file.rs",
+        &[
+            Failed {
+                test: "prw::suite::case_one".into(),
+                error: "err".into(),
+            },
+            Failed {
+                test: "prw::suite::case_two".into(),
+                error: "err".into(),
+            },
+        ],
+        "main abc1234",
+        "2026-11-27 18:00",
+    );
+    assert!(Failed::matches_text("prw::suite::case_one", &grouped.text));
+    assert!(!Failed::matches_text(
+        "prw::a::b",
+        "**Add a property test with the proptest crate.** *(S · test)*"
+    ));
 }
 
 #[test]

@@ -754,7 +754,7 @@ impl World for Real {
         testsjob::world::Real::at(&self.q.tools).release_suite(sha)
     }
 
-    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) {
+    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) -> Vec<String> {
         let tag = format!("main {}", short(sha));
         Failed::queue_bugs(
             &mut testsjob::world::Real::at(&self.q.tools),
@@ -762,6 +762,17 @@ impl World for Real {
             log,
             failed,
         );
+        let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
+        self.q
+            .pairs
+            .in_dir("tests")
+            .into_iter()
+            .filter(|item| {
+                let text = text_of(item, &self.q.pairs.md(item));
+                tests.iter().any(|test| Failed::matches_text(test, &text))
+            })
+            .map(|item| item.id)
+            .collect()
     }
 
     fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {

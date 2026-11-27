@@ -1,3 +1,7 @@
+use prw_core::action::{Ticket, Word};
+
+use crate::Error;
+
 pub(crate) struct KeptOff {
     step: &'static str,
     line: &'static str,
@@ -35,5 +39,10 @@ impl KeptOff {
             .iter()
             .find(|kept| kept.step == step)
             .map(|kept| kept.line)
+    }
+
+    pub(crate) fn chat_word(word: Word, key: Option<&str>) -> Option<Error> {
+        matches!(word, Word::TicketReopen | Word::TicketStart)
+            .then(|| Error::ChatOnly(Ticket::chat_only(word, key.unwrap_or("the ticket"))))
     }
 }

@@ -6,6 +6,8 @@ pub enum Error {
     NoGap(String),
     #[error("{0}")]
     KeptOff(&'static str),
+    #[error("{0}. Ask there with prw chat")]
+    ChatOnly(String),
     #[error("{0}")]
     WrongForm(String),
     #[error("a $ or backtick inside double quotes is expanded by the shell: use single quotes")]

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a refused word for an item that another PR also has
+
+- **Fixed** A word for a PR's item now goes through when another PR has an item of the same name.
+  Before, `prw settled` for `h1` was refused with "h1 belongs to" and the other PR.
+
 ### A session refused `prw ticket-start` hears where it runs
 
 - **Fixed** A background session refused `prw ticket-start` or `prw ticket-reopen` hears that it runs

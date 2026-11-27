@@ -801,10 +801,12 @@ pub(crate) mod pr_rebase {
 mod act_base_change {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
-    use common::gitworld::{git, remote, BRANCH, STACK};
+    use super::pr_rebase::{checkout_dir, conflict_session, rebasing, state};
+    use common::ghworld::{answer, mine, open_prs, open_prs_with};
+    use common::gitworld::{git, kept, remote, BRANCH, STACK};
     use common::server::Server;
-    use common::PRW;
+    use common::{tag_env, World, PRW};
+    use serde_json::Value;
     use testkit::Sandbox;
 
     const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -934,6 +936,226 @@ mod act_base_change {
             comments[0].contains("#167 merged; rebased on main"),
             "{comments:?}"
         );
+    }
+
+    fn conflict_session_168() -> &'static str {
+        common::session_id(prw_core::session::Kind::Conflict, "ORD-6", "orders", "168")
+    }
+
+    fn kept_picture(s: &Sandbox, key: &str) -> Value {
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let text: String = db
+            .query_row(
+                "SELECT facts FROM pictures WHERE tbl = 'pr' AND key = ?1",
+                [key],
+                |row| row.get(0),
+            )
+            .unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn check_tagged(w: &World, tag: &str) {
+        let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
+        let run = w.run(&tag_env(&args, &log), "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn actions(s: &Sandbox) -> String {
+        std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap_or_default()
+    }
+
+    fn setup_merged_parent_clash(config: &str, merge: &str) -> (World, common::gitworld::Remote) {
+        let w = World::new(config);
+        let remote = remote(&w.s);
+        let stack = remote.stacked(&w.s);
+        remote.main_moves(&w.s, "d.txt", "from main\n");
+        git(&w.s, &remote.dir, &["branch", "-D", BRANCH]);
+        open_prs_with(
+            &w.s,
+            &[mine(168, (&stack, STACK, BRANCH), merge)],
+            vec![
+                answer(
+                    &["pr", "list"],
+                    &["--head", BRANCH],
+                    under("me", "MERGED", &remote.head),
+                ),
+                answer(&["pr", "edit"], &[], String::new()),
+                answer(
+                    &["api", "-X", "POST"],
+                    &["issues/168/comments"],
+                    "{}".into(),
+                ),
+            ],
+        );
+        (w, remote)
+    }
+
+    #[test]
+    fn a_conflict_under_a_merged_parent_pr_starts_its_session_on_main() {
+        let (w, _) = setup_merged_parent_clash(ON, "behind");
+        check_tagged(&w, "conflict");
+        check_tagged(&w, "conflict");
+        assert_eq!(kept(&w.s, "orders#168")["state"], "conflicts_with_main");
+        let folder = w.s.state().join("checkouts").join("orders-168");
+        let dir = git(&w.s, &folder, &["rev-parse", "--git-path", "rebase-merge"]);
+        assert!(folder.join(dir).exists(), "rebase stopped in worktree");
+        let session = w
+            .session(conflict_session_168())
+            .expect("the conflict session started");
+        assert_eq!(session["pr"], "orders#168");
+        assert_eq!(kept_picture(&w.s, "orders#168")["base"], "main");
+        let launched = w.launched("conflict");
+        let prompt = launched["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            prompt.contains("PR Watch rebased orders#168 on main and it stopped"),
+            "{prompt}"
+        );
+        assert!(!prompt.contains(BRANCH), "{prompt}");
+        let log = actions(&w.s);
+        assert!(!log.contains("no conflict session"), "{log}");
+        let edits: Vec<String> =
+            w.s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.contains("pr edit"))
+                .collect();
+        assert_eq!(edits.len(), 1, "{edits:?}");
+        assert!(edits[0].contains("--base main"), "{edits:?}");
+
+        let off = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+        let (w2, _) = setup_merged_parent_clash(off, "conflict");
+        check_tagged(&w2, "conflict2");
+        check_tagged(&w2, "conflict2");
+        assert_eq!(kept(&w2.s, "orders#168")["state"], "conflicts_with_main");
+        assert!(
+            w2.session(conflict_session_168()).is_some(),
+            "direct conflict path starts the session: {}",
+            actions(&w2.s)
+        );
+        assert_eq!(kept_picture(&w2.s, "orders#168")["base"], "main");
+        let edits2: Vec<String> =
+            w2.s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.contains("pr edit"))
+                .collect();
+        assert_eq!(edits2.len(), 1, "{edits2:?}");
+        assert!(edits2[0].contains("--base main"), "{edits2:?}");
+        assert!(!actions(&w2.s).contains("no conflict session"));
+    }
+
+    #[test]
+    fn a_conflict_session_under_a_merged_parent_pr_finishes_with_one_commit_over_main() {
+        let (w, remote) = setup_merged_parent_clash(ON, "behind");
+        check_tagged(&w, "solved");
+        check_tagged(&w, "solved");
+        assert!(w.session(conflict_session_168()).is_some());
+
+        let folder = w.s.state().join("checkouts").join("orders-168");
+        std::fs::write(folder.join("d.txt"), "both\n").unwrap();
+        git(&w.s, &folder, &["add", "d.txt"]);
+        let run = w.s.prw(&["conflicts-solved", "orders", "168"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(remote.commits_over(&w.s, "main", STACK), 1);
+        assert_eq!(remote.file_of(&w.s, STACK, "d.txt"), "both");
+        assert_eq!(kept_picture(&w.s, "orders#168")["base"], "main");
+        assert_eq!(kept(&w.s, "orders#168")["state"], "in_review");
+        let edits: Vec<String> =
+            w.s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.contains("pr edit"))
+                .collect();
+        assert_eq!(edits.len(), 1, "{edits:?}");
+        assert!(edits[0].contains("--base main"), "{edits:?}");
+    }
+
+    #[test]
+    fn a_conflict_under_an_open_parent_pr_still_fetches_its_live_base() {
+        let w = World::new(ON);
+        let remote = remote(&w.s);
+        let stack = remote.stacked(&w.s);
+        git(&w.s, &remote.teammate, &["checkout", "-q", BRANCH]);
+        std::fs::write(remote.teammate.join("d.txt"), "from branch\n").unwrap();
+        git(&w.s, &remote.teammate, &["add", "d.txt"]);
+        git(
+            &w.s,
+            &remote.teammate,
+            &["commit", "-q", "-m", "branch moves"],
+        );
+        git(&w.s, &remote.teammate, &["push", "-q", "origin", BRANCH]);
+        let parent_head = remote.branch_head(&w.s);
+        open_prs(
+            &w.s,
+            &[
+                mine(167, (&parent_head, BRANCH, "main"), "clean"),
+                mine(168, (&stack, STACK, BRANCH), "conflict"),
+            ],
+        );
+        check_tagged(&w, "open-parent");
+        check_tagged(&w, "open-parent");
+        assert_eq!(kept(&w.s, "orders#168")["state"], "conflicts_with_main");
+        assert!(w.session(conflict_session_168()).is_some());
+        let launched = w.launched("open-parent");
+        let prompt = launched["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            prompt.contains(&format!("on {BRANCH} and it stopped")),
+            "{prompt}"
+        );
+        let edits =
+            w.s.gh_calls()
+                .iter()
+                .filter(|call| call.join(" ").contains("pr edit"))
+                .count();
+        assert_eq!(edits, 0);
+    }
+
+    #[test]
+    fn a_conflict_on_main_with_no_merged_pr_under_it_starts_as_before() {
+        let w = World::new(ON);
+        let remote = remote(&w.s);
+        remote.main_moves(&w.s, "b.txt", "main's version\n");
+        open_prs(
+            &w.s,
+            &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
+        );
+        check_tagged(&w, "on-main");
+        check_tagged(&w, "on-main");
+        assert_eq!(state(&w.s), "conflicts_with_main");
+        assert!(rebasing(&w.s));
+        assert!(w.session(conflict_session()).is_some());
+        let launched = w.launched("on-main");
+        let prompt = launched["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            prompt.contains("PR Watch rebased orders#167 on main and it stopped"),
+            "{prompt}"
+        );
+        let folder = checkout_dir(&w.s);
+        assert!(folder.exists());
+        let edits =
+            w.s.gh_calls()
+                .iter()
+                .filter(|call| call.join(" ").contains("pr edit"))
+                .count();
+        assert_eq!(edits, 0);
     }
 
     #[test]

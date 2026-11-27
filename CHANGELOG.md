@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A conflict session under a merged parent PR rebases onto main
+
+- **Fixed** A conflict session on a PR whose parent merged rebases onto `main` and keeps `main` as its base instead of fetching the deleted branch.
+
 ### Detail Not ready rows stay inside the panel, list what they count, and wrap step cells by word
 
 - **Fixed** Long owner text in Detail Not ready rows truncates inside the panel, and four-step cells wrap by word without stretched spacing.

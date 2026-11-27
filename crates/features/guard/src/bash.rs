@@ -5,6 +5,7 @@ use crate::keptoff::KeptOff;
 use crate::pass::Pass;
 use crate::prwcall::PrwCall;
 use crate::reads::{self, ReadCall};
+use crate::scripts::Scripts;
 use crate::shell::Words;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -54,13 +55,22 @@ impl BashCall<'_> {
             .check()
             .map(|()| Pass::Plain);
         }
+        let scripts = Scripts(call);
         if program.contains('/') && !builds::own_script(program) {
+            if let Some(form) = scripts.form_for(program) {
+                return Err(Error::NoGap(format!(
+                    "name the program, not a path: run it as {form}"
+                )));
+            }
             return Err(Error::Refused(format!(
                 "name the program, not a path ({program})"
             )));
         }
         if let Some(line) = KeptOff::line(name) {
             return Err(Error::KeptOff(line));
+        }
+        if scripts.runs(&self.words) {
+            return Ok(Pass::Plain);
         }
         let reading = |name, args| ReadCall { call, name, args };
         let build = BuildCall {

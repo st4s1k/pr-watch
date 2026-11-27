@@ -126,7 +126,16 @@ impl ReadCall<'_> {
             {
                 Ok(())
             }
-            _ => Err("bash runs only as bash -n <script> in your folder".into()),
+            _ => {
+                let tracked = if self.call.limits.spec.scripts {
+                    ", or bash <script git tracks>"
+                } else {
+                    ""
+                };
+                Err(Error::Refused(format!(
+                    "bash runs only as bash -n <script>{tracked} in your folder"
+                )))
+            }
         }
     }
 

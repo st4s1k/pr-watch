@@ -43,3 +43,7 @@ Why: the Rust launch moved ticket sessions to don't-ask in v1.267.0, and nobody 
 of API-4849's notes folder was refused, and its plan session stopped. Since 2026-11-01, outside reviews, don't-ask
 refused only that folder, one skill and two IDE searches. Auto mode stops a session on a prompt after 3 blocked steps
 in a row. The maintainer picked "Keep don't-ask" in a quiz on 2026-11-06.
+Then (2026-11-28) a build or fix session may run a script git tracks in its folders, as `bash <script>` or
+`python3 -I <script>` only. A tracked script named by its path is told that form, as info. Why: sessions were refused
+three forms of a repo's own script and then edited its output by hand. A build already runs the repo's code in its
+folder.

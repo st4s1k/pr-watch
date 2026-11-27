@@ -4,6 +4,7 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_core::gitcli::GitCli;
 use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -70,7 +71,7 @@ impl Push {
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
-        let git = Git::find().map_err(usage)?;
+        let git = GitCli::find().map_err(usage)?;
         let why = Local::problem(
             &git,
             &repo,
@@ -105,7 +106,7 @@ impl Push {
                         "{key} has no branch kept: nothing to push to"
                     )));
                 }
-                let git = Git::find().map_err(usage)?;
+                let git = GitCli::find().map_err(usage)?;
                 let ids = Self::staged_ids(ctx, key)?;
                 let outcome = Self::fold_and_push(&git, &staged, &branch).map_err(|why| {
                     log::action(&format!("{key}: push failed: {why}"));
@@ -114,7 +115,7 @@ impl Push {
                     ))
                 })?;
                 let pushed = (outcome == Outcome::Pushed)
-                    .then(|| git.run(Path::new(&staged.folder), &["rev-parse", "HEAD"]))
+                    .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
                 if let Some(head) = &pushed {
                     Picture::moved(ctx, key, head, staged.read != staged.head)?;
@@ -191,13 +192,11 @@ impl Push {
         keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }
 
-    fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
+    fn fold_and_push(git: &dyn Git, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
         let folder = Path::new(&staged.folder);
         let broken = |why| Error::Git(said(why));
-        let nothing_staged = git.run(folder, &["diff", "--cached", "--quiet"]).is_ok();
-        if !nothing_staged {
-            git.run(folder, &["commit", "--amend", "--no-edit", "--quiet"])
-                .map_err(broken)?;
+        if git.staged(folder) {
+            git.amend(folder).map_err(broken)?;
         }
         Ok(match Sent::send(git, folder, branch, &staged.read)? {
             Sent::Pushed => Outcome::Pushed,

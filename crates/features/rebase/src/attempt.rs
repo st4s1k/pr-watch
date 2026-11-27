@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_core::gitcli::GitCli;
 use prw_push::stopped::Stopped;
 
 use crate::Error;
@@ -15,7 +16,7 @@ pub enum Attempt {
 
 impl Attempt {
     pub fn start(
-        git: &Git,
+        git: &GitCli,
         folder: &Path,
         upstream: &str,
         since: Option<&str>,
@@ -41,7 +42,7 @@ impl Attempt {
         }
     }
 
-    pub fn carry_on(git: &Git, folder: &Path) -> Result<Attempt, Error> {
+    pub fn carry_on(git: &GitCli, folder: &Path) -> Result<Attempt, Error> {
         for _ in 0..MOST {
             if !git.rebasing(folder) {
                 return Ok(Attempt::Clean);

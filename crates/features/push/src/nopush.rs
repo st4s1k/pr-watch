@@ -4,6 +4,7 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -27,13 +28,9 @@ pub struct PushedHead<'a>(pub &'a str);
 impl PushedHead<'_> {
     pub fn holds(&self, ctx: &Ctx, folder: &Path) -> Result<bool, Failure> {
         let head = ctx.picture(self.0)?.head;
-        let git = Git::find().map_err(usage)?;
-        let clean = git
-            .run(folder, &["status", "--porcelain", "--untracked-files=no"])
-            .is_ok_and(|changes| changes.is_empty());
-        let at_head = git
-            .run(folder, &["rev-parse", "HEAD"])
-            .is_ok_and(|at| at == head);
+        let git = GitCli::find().map_err(usage)?;
+        let clean = git.clean(folder);
+        let at_head = git.head(folder).is_ok_and(|at| at == head);
         Ok(folder.join(".git").exists() && clean && at_head)
     }
 }

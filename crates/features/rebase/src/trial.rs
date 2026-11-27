@@ -1,8 +1,9 @@
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use std::path::Path;
 
 use prw_core::check::Round;
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -21,7 +22,7 @@ pub(crate) struct Trial;
 
 impl Trial {
     pub(crate) fn run(round: &mut Round) {
-        let Ok(git) = Git::find() else { return };
+        let Ok(git) = GitCli::find() else { return };
         let state_dir = round.state_dir;
         let settings = Settings::of(state_dir);
         for picture in Pictures::found(round.found)
@@ -56,7 +57,7 @@ impl Trial {
     }
 
     fn look(
-        git: &Git,
+        git: &GitCli,
         state_dir: &StateDir,
         repo: &Repo,
         picture: &Picture,
@@ -89,7 +90,7 @@ impl Trial {
         Ok(Some((behind, !merges, facts)))
     }
 
-    fn base_facts(git: &Git, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
+    fn base_facts(git: &GitCli, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
         let short = |what: &str| git.run(clone, &["rev-parse", "--short=7", what]).ok();
         let lacks = git
             .run(clone, &["rev-list", "--count", &format!("{head}..{base}")])

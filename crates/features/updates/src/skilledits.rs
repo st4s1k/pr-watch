@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, notify};
 use prw_errors::Report;
@@ -13,7 +13,7 @@ use crate::Error;
 
 pub(crate) struct SkillEdits<'a> {
     pub state_dir: &'a StateDir,
-    pub git: &'a Git,
+    pub git: &'a GitCli,
     pub dir: &'a Path,
 }
 

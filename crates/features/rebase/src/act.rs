@@ -1,6 +1,7 @@
 use prw_core::check::{Place, Round};
 use prw_core::checkouts::{Checkouts, Refused};
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, Who};
 use prw_core::wire::Failure;

@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use crate::branches::Branches;
 use crate::clock;
-use crate::git::{said, Failed, Git};
+use crate::git::{said, Failed};
+use crate::gitcli::GitCli;
 use crate::github::Github;
 use crate::keep;
 use crate::prkey::PrKey;
@@ -50,7 +51,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn clone_fetch(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         branches: &[&str],
     ) -> Result<PathBuf, CheckoutsError> {
@@ -63,7 +64,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn clone_fetch_pr(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         number: u64,
     ) -> Result<PathBuf, CheckoutsError> {
@@ -73,7 +74,7 @@ impl<'a> Checkouts<'a> {
 
     fn clone_fetch_specs(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         tracking: &[String],
     ) -> Result<PathBuf, CheckoutsError> {
@@ -109,7 +110,7 @@ impl<'a> Checkouts<'a> {
         Ok(clone)
     }
 
-    fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
+    fn target_of(git: &GitCli, clone: &Path, branch: &str, head: &str) -> String {
         let have = format!("{head}^{{commit}}");
         if !head.is_empty() && git.run(clone, &["cat-file", "-e", &have]).is_ok() {
             head.to_string()
@@ -120,7 +121,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn ensure(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
@@ -160,7 +161,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn leftovers(&self, git: &Git, pr: &PrKey, head: &str) -> Vec<String> {
+    pub fn leftovers(&self, git: &GitCli, pr: &PrKey, head: &str) -> Vec<String> {
         let place = self.pr_worktree(pr);
         if !place.join(".git").exists()
             || git
@@ -186,7 +187,7 @@ impl<'a> Checkouts<'a> {
 
     fn held(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
@@ -202,7 +203,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn keep(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
@@ -231,7 +232,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn throw_away(
         &self,
-        git: &Git,
+        git: &GitCli,
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
@@ -276,12 +277,17 @@ impl<'a> Checkouts<'a> {
             .collect()
     }
 
-    pub fn remove(&self, git: &Git, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {
+    pub fn remove(&self, git: &GitCli, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {
         Self::drop_leftovers(git, &self.clone_dir(repo), pr)?;
         self.drop_worktree(git, repo, &self.pr_worktree(pr))
     }
 
-    pub fn for_ticket(&self, git: &Git, repo: &Repo, key: &str) -> Result<PathBuf, CheckoutsError> {
+    pub fn for_ticket(
+        &self,
+        git: &GitCli,
+        repo: &Repo,
+        key: &str,
+    ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(git, repo, &[])?;
         let place = self.ticket_worktree(&repo.name, key);
         if place.join(".git").exists() {
@@ -311,11 +317,16 @@ impl<'a> Checkouts<'a> {
             .join(format!("{repo}-{key}"))
     }
 
-    pub fn remove_ticket(&self, git: &Git, repo: &Repo, key: &str) -> Result<(), CheckoutsError> {
+    pub fn remove_ticket(
+        &self,
+        git: &GitCli,
+        repo: &Repo,
+        key: &str,
+    ) -> Result<(), CheckoutsError> {
         self.drop_worktree(git, repo, &self.ticket_worktree(&repo.name, key))
     }
 
-    fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
+    fn drop_leftovers(git: &GitCli, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
         if !clone.join(".git").exists() {
             return Ok(());
         }
@@ -336,7 +347,7 @@ impl<'a> Checkouts<'a> {
         Ok(())
     }
 
-    fn drop_worktree(&self, git: &Git, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
+    fn drop_worktree(&self, git: &GitCli, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
         let clone = self.clone_dir(repo);
         let at = place.to_string_lossy().into_owned();
         if git

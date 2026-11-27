@@ -4,6 +4,7 @@ use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
+use prw_core::gitcli::GitCli;
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -26,7 +27,7 @@ struct Heads<'a> {
 }
 
 pub struct Carry<'a> {
-    pub git: &'a Git,
+    pub git: &'a dyn Git,
     pub folder: &'a Path,
     pub key: &'a str,
     pub base: &'a str,
@@ -85,7 +86,7 @@ impl Carry<'_> {
         if round.offline() {
             return;
         }
-        let Ok(git) = Git::find() else { return };
+        let Ok(git) = GitCli::find() else { return };
         let state_dir = round.state_dir;
         let settings = Settings::of(state_dir);
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
@@ -131,7 +132,7 @@ impl Carry<'_> {
 
     pub(crate) fn after_push(
         ctx: &mut Ctx,
-        git: &Git,
+        git: &dyn Git,
         folder: &Path,
         key: &str,
         base: &str,
@@ -176,7 +177,7 @@ impl Carry<'_> {
 
     fn look(
         ctx: &mut Ctx,
-        git: &Git,
+        git: &GitCli,
         repo: &prw_core::settings::Repo,
         number: u64,
         heads: Heads<'_>,
@@ -188,41 +189,42 @@ impl Carry<'_> {
         Self::check_in(ctx, git, &clone, heads)
     }
 
-    fn check_in(ctx: &mut Ctx, git: &Git, folder: &Path, heads: Heads<'_>) -> Result<(), Error> {
+    fn check_in(
+        ctx: &mut Ctx,
+        git: &dyn Git,
+        folder: &Path,
+        heads: Heads<'_>,
+    ) -> Result<(), Error> {
         let (key, new) = (heads.key, heads.new);
         let carried = Self::compare_in(ctx, git, folder, heads);
         keep::Keep::on(ctx.conn).note_put(CARRY_TRIED, key, new)?;
         carried
     }
 
-    fn compare_in(ctx: &mut Ctx, git: &Git, folder: &Path, heads: Heads<'_>) -> Result<(), Error> {
+    fn compare_in(
+        ctx: &mut Ctx,
+        git: &dyn Git,
+        folder: &Path,
+        heads: Heads<'_>,
+    ) -> Result<(), Error> {
         let Heads {
             key,
             base,
             old,
             new,
         } = heads;
-        if git
-            .run(folder, &["cat-file", "-e", &format!("{old}^{{commit}}")])
-            .is_err()
-        {
-            let _ = git.run(folder, &["fetch", "--quiet", "origin", old]);
+        if !git.has_commit(folder, old) {
+            let _ = git.fetch(folder, &[old.to_string()]);
         }
-        if git
-            .run(folder, &["merge-base", "--is-ancestor", old, new])
-            .is_ok()
-        {
+        if git.is_ancestor(folder, old, new) {
             return Ok(());
         }
         let main = format!("refs/remotes/origin/{base}");
-        if git
-            .run(folder, &["rev-parse", "--verify", "-q", &main])
-            .is_err()
-        {
-            let _ = git.run(folder, &["fetch", "--quiet", "origin", base]);
+        if git.resolve(folder, &main).is_none() {
+            let _ = git.fetch(folder, &[base.to_string()]);
         }
         let bases = |head: &str| {
-            git.run(folder, &["merge-base", head, &main])
+            git.merge_base(folder, head, &main)
                 .map_err(|why| Error::Git(said(why)))
         };
         let (old_base, new_base) = (bases(old)?, bases(new)?);

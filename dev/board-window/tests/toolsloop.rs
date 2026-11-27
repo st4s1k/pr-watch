@@ -864,7 +864,6 @@ fn a_wrong_plan_gets_one_more_plan() {
     assert_eq!(
         w.asks[3].1,
         Ask {
-            retry: false,
             plans: vec!["a.txt".into(), "a.txt".into()],
             before: vec!["a.txt".into()]
         }
@@ -873,46 +872,25 @@ fn a_wrong_plan_gets_one_more_plan() {
 }
 
 #[test]
-fn a_failed_build_gets_one_more_on_opus() {
+fn a_failed_build_does_not_switch_to_opus() {
     let mut w = kit();
-    w.sessions = vec![ended("PARKED the look is open", "sonnet"), ready_end()];
+    w.sessions = vec![ended("PARKED the look is open", "sonnet")];
     assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert_eq!(w.count(&format!("land {ITEM}")), 0);
+    assert_eq!(w.asks.len(), 1);
+    assert!(!w.says("one more, on Opus"));
     assert_eq!(
-        w.asks.iter().map(|(_, ask)| ask.retry).collect::<Vec<_>>(),
-        [false, true]
-    );
-    let kept: Vec<&str> = w
-        .steps
-        .iter()
-        .filter(|s| {
-            ["drop tree", "fresh tree", "session"]
-                .iter()
-                .any(|start| s.starts_with(start))
-        })
-        .map(String::as_str)
-        .collect();
-    assert_eq!(
-        kept,
-        [
-            "fresh tree tools/first-item",
-            "session build",
-            "drop tree tools/first-item",
-            "fresh tree tools/first-item",
-            "session build"
-        ]
-    );
-    assert!(w.says("  the build did not finish: one more, on Opus, high"));
-
-    let mut opus = kit();
-    opus.sessions = vec![ended("PARKED the look is open", "opus")];
-    ToolsLoop::build_item(&mut opus, &small());
-    assert_eq!(opus.asks.len(), 1);
-    assert_eq!(
-        opus.count(&format!(
+        w.count(&format!(
             "park {ITEM} {BRANCH} · the build session says: the look is open"
         )),
         1
     );
+
+    let mut failed = kit();
+    failed.sessions = vec![ended("FAILED First. · tests stayed red", "sonnet")];
+    ToolsLoop::build_item(&mut failed, &small());
+    assert_eq!(failed.asks.len(), 1);
+    assert!(!failed.says("one more, on Opus"));
 }
 
 #[test]

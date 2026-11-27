@@ -8,7 +8,6 @@ use crate::ship::short;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ask {
-    pub retry: bool,
     pub plans: Vec<String>,
     pub before: Vec<String>,
 }
@@ -149,7 +148,7 @@ impl PlanBuild {
         Self::keep(b, &kept);
         let mut end = b.session(&task, "build", ask);
         if end.result.starts_with("READY") && b.reviewed() {
-            end = Self::review_rounds(b, fit, &plan, end, ask, false, kept.round);
+            end = Self::review_rounds(b, fit, &plan, end, ask, kept.round);
         }
         Self::settle(b, end)
     }
@@ -192,28 +191,9 @@ impl PlanBuild {
                 (wrong, first) = (why, false);
                 continue;
             }
-            let mut retried = false;
-            if EndWords::failed(&end) && !end.model.to_lowercase().contains("opus") {
-                retried = true;
-                b.say("  the build did not finish: one more, on Opus, high");
-                ask.before.push(Self::name_of(&end.answer));
-                if !b.fresh(false) {
-                    return None;
-                }
-                b.stage("building again");
-                let task = b.build_task(if why.is_empty() { &plan } else { "" });
-                end = b.session(
-                    &task,
-                    "build",
-                    &Ask {
-                        retry: true,
-                        ..ask.clone()
-                    },
-                );
-            }
             if end.result.starts_with("READY") && b.reviewed() {
                 let plan = if why.is_empty() { plan.as_str() } else { "" };
-                end = Self::review_rounds(b, &fit, plan, end, &mut ask, retried, 0);
+                end = Self::review_rounds(b, &fit, plan, end, &mut ask, 0);
                 end = Self::settle(b, end);
             }
             return Some(end);
@@ -257,7 +237,6 @@ impl PlanBuild {
         plan: &str,
         mut end: End,
         ask: &mut Ask,
-        retry: bool,
         round: usize,
     ) -> End {
         let (size, on) = (b.size(), b.review_on());
@@ -299,12 +278,8 @@ impl PlanBuild {
             b.stage("fixing the review's finds");
             let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
             (kept.round, kept.finds, kept.text) = (k + 1, n, text);
-            let ask = Ask {
-                retry,
-                ..ask.clone()
-            };
             Self::keep(b, &kept);
-            let fix = b.session(&task, "build", &ask);
+            let fix = b.session(&task, "build", ask);
             let fixed = EndWords(&fix.result)
                 .fixed()
                 .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));

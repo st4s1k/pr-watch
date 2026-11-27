@@ -5,6 +5,7 @@ use prw_core::lent::Lent;
 use prw_core::statedir::StateDir;
 
 use crate::keptoff::KeptOff;
+use crate::kinds::MAIN;
 use crate::pass::Pass;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -173,6 +174,14 @@ impl<'a> GitCall<'a> {
         match self.args {
             [sub, source, dashes, paths @ ..]
                 if sub == "checkout" && put_back.takes(source) && dashes == "--" =>
+            {
+                self.inside(paths, line)
+            }
+            [sub, flag, source, paths @ ..]
+                if sub == "restore"
+                    && flag == "--source"
+                    && source == MAIN
+                    && put_back.takes(source) =>
             {
                 self.inside(paths, line)
             }

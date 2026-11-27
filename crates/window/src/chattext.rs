@@ -1,7 +1,7 @@
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{
-    Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Role, Sense, Stroke, Ui, Vec2,
-    WidgetInfo,
+    Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Role, ScrollArea, Sense,
+    Stroke, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::theme::{self, Palette};
 
@@ -463,23 +463,27 @@ impl ChatView<'_> {
 
     fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) {
         let t = theme::tokens(ui.ctx());
-        Grid::new(ui.next_auto_id())
-            .spacing(Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP))
+        ScrollArea::horizontal()
+            .id_salt(ui.next_auto_id())
             .show(ui, |ui| {
-                let heading = Ink {
-                    bold: true,
-                    ..Ink::plain(t)
-                };
-                for cell in head {
-                    Self::lines(ui, std::slice::from_ref(cell), heading);
-                }
-                ui.end_row();
-                for row in rows {
-                    for cell in row {
-                        Self::lines(ui, std::slice::from_ref(cell), Ink::plain(t));
-                    }
-                    ui.end_row();
-                }
+                Grid::new(ui.next_auto_id())
+                    .spacing(Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP))
+                    .show(ui, |ui| {
+                        let heading = Ink {
+                            bold: true,
+                            ..Ink::plain(t)
+                        };
+                        for cell in head {
+                            Self::lines(ui, std::slice::from_ref(cell), heading);
+                        }
+                        ui.end_row();
+                        for row in rows {
+                            for cell in row {
+                                Self::lines(ui, std::slice::from_ref(cell), Ink::plain(t));
+                            }
+                            ui.end_row();
+                        }
+                    });
             });
     }
 }

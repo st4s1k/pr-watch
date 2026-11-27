@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The chat dock fits its space
+
+- **Fixed** A docked right panel keeps its messages, status line, and input inside its own left edge at any window width, and My PRs rows stay inside their own column.
+
 ### My PRs Review now and finding marks show their pending state at once
 
 - **Fixed** Pressing Review now or Go first on a PR in My PRs shows "Starting the review…" right away instead of "Sending…".

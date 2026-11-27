@@ -1266,6 +1266,18 @@ impl App {
         }
     }
 
+    fn clip_slot(ui: &mut Ui, look: &mut Look<'_>, tool: Tool) {
+        let rect = ui.max_rect();
+        ui.allocate_rect(rect, egui::Sense::hover());
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.shrink_clip_rect(rect);
+        look.tool_slot(&mut child, tool);
+    }
+
     pub fn frame_ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
         self.state.settings.begin_frame();
@@ -1347,7 +1359,7 @@ impl App {
                 .default_size(wanted)
                 .size_range(theme::SIDE_MIN..=max_side)
                 .frame(Frame::new().fill(fill))
-                .show(ui, |ui| look.tool_slot(ui, tool));
+                .show(ui, |ui| Self::clip_slot(ui, &mut look, tool));
             seen.left = grip.kept(sizes.left, left.response.rect.width());
         }
         if let Some(tool) = right_open {
@@ -1360,7 +1372,7 @@ impl App {
                 .default_size(wanted)
                 .size_range(theme::SIDE_MIN..=max_side)
                 .frame(Frame::new().fill(fill))
-                .show(ui, |ui| look.tool_slot(ui, tool));
+                .show(ui, |ui| Self::clip_slot(ui, &mut look, tool));
             seen.right = grip.kept(sizes.right, right.response.rect.width());
         }
         egui::CentralPanel::default()

@@ -20,6 +20,7 @@ fn set_up(ctx: &Context) {
 
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
+    ("codeblock.rs::code_block", "code-block"),
     ("controls.rs::button_face", "plain-button"),
     ("controls.rs::plain_button", "plain-button"),
     ("controls.rs::walk", "walk-button"),

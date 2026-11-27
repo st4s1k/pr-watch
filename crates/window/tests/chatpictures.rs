@@ -108,3 +108,70 @@ fn chat_pictures() {
         "chat-states.png",
     );
 }
+
+#[test]
+fn chat_code_pictures() {
+    use egui_kittest::kittest::Queryable;
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+
+    let Some(folder) = folder() else { return };
+    for (name, palette, out) in [
+        (
+            "chat-code-dark.json",
+            &theme::SPRING_NIGHT,
+            "chat-code-dark.png",
+        ),
+        ("chat-code-light.json", &SPRING, "chat-code-light.png"),
+    ] {
+        let (prw, _) = Watching::new();
+        let coded = told(|body| {
+            let messages = body["messages"].as_array_mut().unwrap();
+            messages.push(json!({
+                "n": 5, "at": "2026-11-23T14:45:00Z", "who": "session", "kind": "say",
+                "run": false, "settled": false, "buttons": [], "fields": {},
+                "text": "Run `cargo test` for this helper:\n\n```rust\nfn sum(a: i32, b: i32) -> i32 {\n    a + b\n}\n```"
+            }));
+        });
+        let mut harness = shown(name, prw.tool_read_answers("/api/chat", vec![coded]), false);
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(2);
+        let rect = harness
+            .query_all_by_label_contains("Run cargo test")
+            .next()
+            .expect("inline code text")
+            .rect();
+        let from = eframe::egui::pos2(rect.left() + 2.0, rect.center().y);
+        let to = eframe::egui::pos2(rect.left() + 90.0, rect.center().y);
+        harness
+            .input_mut()
+            .events
+            .push(eframe::egui::Event::PointerMoved(from));
+        harness
+            .input_mut()
+            .events
+            .push(eframe::egui::Event::PointerButton {
+                pos: from,
+                button: eframe::egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: eframe::egui::Modifiers::NONE,
+            });
+        harness.step();
+        harness
+            .input_mut()
+            .events
+            .push(eframe::egui::Event::PointerMoved(to));
+        harness.step();
+        harness
+            .input_mut()
+            .events
+            .push(eframe::egui::Event::PointerButton {
+                pos: to,
+                button: eframe::egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: eframe::egui::Modifiers::NONE,
+            });
+        harness.run_steps(2);
+        save(&mut harness, &folder, out);
+    }
+}

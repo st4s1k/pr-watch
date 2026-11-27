@@ -1,14 +1,61 @@
 use crate::chat::{Attached, Form, Message, Source};
 use crate::chattext::ChatView;
+use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, CornerRadius, Frame, Layout, Margin, OpenUrl, RichText, Sense, Stroke, Ui,
-    UiBuilder, Vec2,
+    Align, Color32, Context, CornerRadius, Frame, Layout, Margin, OpenUrl, OutputCommand, Plugin,
+    Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 
 const BUBBLE_SHARE: f32 = 0.88;
+
+#[derive(Clone, Debug, Default)]
+struct ChatSelection {
+    text: String,
+}
+
+impl Plugin for ChatSelection {
+    fn debug_name(&self) -> &'static str {
+        "ChatSelection"
+    }
+
+    fn on_end_pass(&mut self, ui: &mut Ui) {
+        if !ui
+            .ctx()
+            .plugin::<LabelSelectionState>()
+            .lock()
+            .has_selection()
+        {
+            self.text.clear();
+            return;
+        }
+        ui.ctx().output(|out| {
+            for cmd in &out.commands {
+                if let OutputCommand::TextSelectionSettled(words) = cmd {
+                    self.text = words.clone();
+                }
+            }
+        });
+    }
+}
+
+impl ChatSelection {
+    fn text(ctx: &Context) -> String {
+        let has = ctx
+            .plugin_or_default::<LabelSelectionState>()
+            .lock()
+            .has_selection();
+        let plugin = ctx.plugin_or_default::<Self>();
+        let mut lock = plugin.lock();
+        if !has {
+            lock.text.clear();
+            return String::new();
+        }
+        lock.text.clone()
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MessageGo {
@@ -117,12 +164,29 @@ impl MessageView<'_> {
                     ))
                     .show(ui, |ui| {
                         ui.set_max_width(wide);
-                        ui.with_layout(Layout::top_down(Align::Min), |ui| self.inside(ui, &mut go));
+                        ui.with_layout(Layout::top_down(Align::Min), |ui| self.inside(ui, &mut go))
+                            .inner
                     })
+                    .inner
             });
+            let target = match shown.inner {
+                Some(inner) => shown.response.union(inner),
+                None => shown.response,
+            };
             let says = matches!(message.form(), Form::Says | Form::Asks);
             if says {
-                shown.response.context_menu(|ui| {
+                let picked = ChatSelection::text(ui.ctx());
+                target.context_menu(|ui| {
+                    if !picked.is_empty() {
+                        if ui.button("Copy").clicked() {
+                            ui.ctx().copy_text(picked.clone());
+                            ui.close();
+                        }
+                        if message.is_the_sessions() && ui.button("Quote").clicked() {
+                            go = Some(MessageGo::Quote(picked.clone()));
+                            ui.close();
+                        }
+                    }
                     if ui.button("Copy message").clicked() {
                         ui.ctx().copy_text(message.text.clone());
                         ui.close();
@@ -137,7 +201,7 @@ impl MessageView<'_> {
         go
     }
 
-    fn inside(&self, ui: &mut Ui, go: &mut Option<MessageGo>) {
+    fn inside(&self, ui: &mut Ui, go: &mut Option<MessageGo>) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         let message = self.message;
         let form = message.form();
@@ -159,12 +223,14 @@ impl MessageView<'_> {
                 );
             }
         }
-        if !message.text.is_empty() {
-            ChatView {
-                blocks: &message.blocks,
-            }
-            .show(ui);
-        }
+        let body = (!message.text.is_empty())
+            .then(|| {
+                ChatView {
+                    blocks: &message.blocks,
+                }
+                .show(ui)
+            })
+            .flatten();
         if form == Form::Card && !message.buttons.is_empty() {
             ui.horizontal(|ui| {
                 for (at, label) in message.buttons.iter().enumerate() {
@@ -183,6 +249,7 @@ impl MessageView<'_> {
             Self::sources(ui, &message.fields.sources);
         }
         self.foot(ui, go);
+        body
     }
 
     fn sources(ui: &mut Ui, sources: &[Source]) {

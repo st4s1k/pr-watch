@@ -1,8 +1,10 @@
 use eframe::egui::text::{LayoutJob, TextFormat};
+use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Role, ScrollArea, Sense,
-    Stroke, Ui, Vec2, WidgetInfo,
+    Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Response, Role, ScrollArea,
+    Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
+use prw_ui::codeblock;
 use prw_ui::theme::{self, Palette};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -207,10 +209,14 @@ impl ChatText {
                 open = false;
                 continue;
             }
-            if line.starts_with("```") {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("```") {
+                let indent = line.len() - trimmed.len();
                 let mut code = Vec::new();
-                while at < rows.len() && !rows[at].starts_with("```") {
-                    code.push(rows[at].to_string());
+                while at < rows.len() && !rows[at].trim_start().starts_with("```") {
+                    let row = rows[at];
+                    let strip = row.bytes().take(indent).take_while(|b| *b == b' ').count();
+                    code.push(row[strip..].to_string());
                     at += 1;
                 }
                 at += 1;
@@ -290,39 +296,53 @@ pub struct ChatView<'a> {
     pub blocks: &'a [Block],
 }
 
+fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
+    match (acc, next) {
+        (Some(a), Some(b)) => Some(a.union(b)),
+        (a, b) => a.or(b),
+    }
+}
+
 impl ChatView<'_> {
-    pub fn show(&self, ui: &mut Ui) {
+    pub fn show(&self, ui: &mut Ui) -> Option<Response> {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
-        for block in self.blocks {
-            match block {
-                Block::Heading(level, line) => {
-                    let ink = Ink {
-                        size: if *level <= 2 {
-                            theme::HEADING
-                        } else {
-                            theme::BODY
-                        },
-                        bold: true,
-                        ..Ink::plain(t)
-                    };
-                    Self::lines(ui, std::slice::from_ref(line), ink);
-                }
-                Block::Paragraph(lines) => Self::lines(ui, lines, Ink::plain(t)),
-                Block::Bullets(items) => Self::items(ui, items, |_| "\u{2022}".to_string()),
-                Block::Numbered(start, items) => {
-                    let first = (*start).max(1);
-                    Self::items(ui, items, |at| format!("{}.", first + at));
-                }
-                Block::Quote(lines) => Self::quote(ui, lines),
-                Block::Code(lines) => Self::code(ui, lines),
-                Block::Table(head, rows) => Self::table(ui, head, rows),
+        ui.scope(|ui| {
+            ui.style_mut().interaction.selectable_labels = true;
+            let t = theme::tokens(ui.ctx());
+            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            let mut merged = None;
+            for block in self.blocks {
+                let response = match block {
+                    Block::Heading(level, line) => {
+                        let ink = Ink {
+                            size: if *level <= 2 {
+                                theme::HEADING
+                            } else {
+                                theme::BODY
+                            },
+                            bold: true,
+                            ..Ink::plain(t)
+                        };
+                        Self::lines(ui, std::slice::from_ref(line), ink)
+                    }
+                    Block::Paragraph(lines) => Self::lines(ui, lines, Ink::plain(t)),
+                    Block::Bullets(items) => Self::items(ui, items, |_| "\u{2022}".to_string()),
+                    Block::Numbered(start, items) => {
+                        let first = (*start).max(1);
+                        Self::items(ui, items, |at| format!("{}.", first + at))
+                    }
+                    Block::Quote(lines) => Self::quote(ui, lines),
+                    Block::Code(lines) => Self::code(ui, lines),
+                    Block::Table(head, rows) => Self::table(ui, head, rows),
+                };
+                merged = combine(merged, response);
             }
-        }
+            merged
+        })
+        .inner
     }
 
-    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) {
+    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.wrap.max_width = ui.available_width();
@@ -358,7 +378,7 @@ impl ChatView<'_> {
                 };
                 let mut format = TextFormat::simple(font, ink.text);
                 if span.code {
-                    format.background = t.raised;
+                    format.background = t.code_bg;
                 }
                 if span.link.is_some() {
                     format.color = t.blue;
@@ -373,12 +393,7 @@ impl ChatView<'_> {
             }
         }
         let galley = ui.painter().layout_job(job);
-        let sense = if links.is_empty() {
-            Sense::hover()
-        } else {
-            Sense::click()
-        };
-        let (rect, response) = ui.allocate_exact_size(galley.size(), sense);
+        let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click_and_drag());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, galley.text()));
         let at_link = |pos: Pos2| {
             let index = galley.cursor_from_pos(pos - rect.min).index.0;
@@ -387,41 +402,59 @@ impl ChatView<'_> {
                 .find(|(from, to, _)| (*from..*to).contains(&index))
                 .map(|(_, _, address)| *address)
         };
-        ui.painter().galley(rect.min, galley.clone(), ink.text);
+        LabelSelectionState::label_text_selection(
+            ui,
+            &response,
+            rect.min,
+            galley.clone(),
+            ink.text,
+            Stroke::NONE,
+        );
         if let Some(pos) = response.hover_pos() {
             if at_link(pos).is_some() {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             }
         }
-        if response.clicked() {
+        if response.clicked() && !response.dragged() {
             if let Some(address) = response.interact_pointer_pos().and_then(at_link) {
                 ui.ctx().open_url(OpenUrl::new_tab(address));
             }
         }
+        Some(response)
     }
 
-    fn items(ui: &mut Ui, items: &[Vec<Span>], marker: impl Fn(usize) -> String) {
+    fn items(
+        ui: &mut Ui,
+        items: &[Vec<Span>],
+        marker: impl Fn(usize) -> String,
+    ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
+        let mut merged = None;
         for (at, item) in items.iter().enumerate() {
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
-                let marker = marker(at);
-                let column = theme::PAD + theme::SMALL_GAP;
-                ui.allocate_ui_with_layout(
-                    Vec2::new(column, theme::ROW),
-                    eframe::egui::Layout::top_down(Align::RIGHT),
-                    |ui| {
-                        ui.colored_label(t.muted, marker);
-                    },
-                );
-                ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)));
-            });
+            let response = ui
+                .horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                    let marker = marker(at);
+                    let column = theme::PAD + theme::SMALL_GAP;
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(column, theme::ROW),
+                        eframe::egui::Layout::top_down(Align::RIGHT),
+                        |ui| {
+                            ui.colored_label(t.muted, marker);
+                        },
+                    );
+                    ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)))
+                        .inner
+                })
+                .inner;
+            merged = combine(merged, response);
         }
+        merged
     }
 
-    fn quote(ui: &mut Ui, lines: &[Vec<Span>]) {
+    fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
-        Frame::new()
+        let response = Frame::new()
             .inner_margin(Margin {
                 left: theme::SMALL_GAP as i8,
                 ..Margin::ZERO
@@ -431,37 +464,20 @@ impl ChatView<'_> {
                     text: t.muted,
                     ..Ink::plain(t)
                 };
-                Self::lines(ui, lines, ink);
-            });
+                Self::lines(ui, lines, ink)
+            })
+            .inner;
         let rect = ui.min_rect();
         ui.painter()
             .vline(rect.left() + 1.0, rect.y_range(), Stroke::new(2.0, t.edge));
+        response
     }
 
-    fn code(ui: &mut Ui, lines: &[String]) {
-        let t = theme::tokens(ui.ctx());
-        Frame::new()
-            .fill(t.raised)
-            .corner_radius(theme::CODE_CORNER)
-            .inner_margin(Margin::symmetric(
-                theme::SMALL_GAP as i8,
-                theme::TIGHT_GAP as i8,
-            ))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.add(
-                    eframe::egui::Label::new(
-                        eframe::egui::RichText::new(lines.join("\n"))
-                            .monospace()
-                            .size(theme::CODE_SIZE)
-                            .color(t.text),
-                    )
-                    .wrap(),
-                );
-            });
+    fn code(ui: &mut Ui, lines: &[String]) -> Option<Response> {
+        Some(codeblock::code_block(ui, &lines.join("\n")))
     }
 
-    fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) {
+    fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         ScrollArea::horizontal()
             .id_salt(ui.next_auto_id())
@@ -469,21 +485,31 @@ impl ChatView<'_> {
                 Grid::new(ui.next_auto_id())
                     .spacing(Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP))
                     .show(ui, |ui| {
+                        let mut merged = None;
                         let heading = Ink {
                             bold: true,
                             ..Ink::plain(t)
                         };
                         for cell in head {
-                            Self::lines(ui, std::slice::from_ref(cell), heading);
+                            merged = combine(
+                                merged,
+                                Self::lines(ui, std::slice::from_ref(cell), heading),
+                            );
                         }
                         ui.end_row();
                         for row in rows {
                             for cell in row {
-                                Self::lines(ui, std::slice::from_ref(cell), Ink::plain(t));
+                                merged = combine(
+                                    merged,
+                                    Self::lines(ui, std::slice::from_ref(cell), Ink::plain(t)),
+                                );
                             }
                             ui.end_row();
                         }
-                    });
-            });
+                        merged
+                    })
+                    .inner
+            })
+            .inner
     }
 }

@@ -192,7 +192,7 @@ impl TestsJob {
                     MacWait::who_waits(&ran.yielded)
                 ));
                 w.tests_job(Step::Idle, "", "");
-                Suite::Stopped(MacWait::who_waits(&ran.yielded))
+                Suite::Yielded(MacWait::who_waits(&ran.yielded))
             }
         }
     }

@@ -1,6 +1,6 @@
 mod common;
 
-use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use common::watching::{window, window_sized, Seen, Watching, CHAT_WORLD};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -635,4 +635,76 @@ fn an_ended_chat_keeps_its_input_under_the_ended_line_and_sends_to_resume() {
         posted(&seen, "/api/chat/send"),
         vec![json!({"id": "ab12cd34", "text": "Keep going", "texts": [], "files": []})]
     );
+}
+
+fn check_dock_fits(harness: &Harness<'static, App>) {
+    let list_rect = harness.state().pane_rect(Pane::List).expect("list rect");
+    let chat_rect = harness.state().pane_rect(Pane::Chat).expect("chat rect");
+    assert!(
+        list_rect.right() <= chat_rect.left() + 1.0,
+        "list ({list_rect:?}) runs under chat dock ({chat_rect:?})"
+    );
+    let check_node = |label: &str| {
+        let node = harness
+            .query_all_by_label_contains(label)
+            .next()
+            .unwrap_or_else(|| panic!("missing chat node containing {label}"));
+        let rect = node.rect();
+        assert!(
+            rect.left() >= chat_rect.left() - 0.5,
+            "{label} ({rect:?}) cut on left of chat dock ({chat_rect:?})"
+        );
+        assert!(
+            rect.right() <= chat_rect.right() + 0.5,
+            "{label} ({rect:?}) overflows right of chat dock ({chat_rect:?})"
+        );
+    };
+    check_node("Message");
+    check_node("Read the thread, SHOP-4664");
+    check_node("We agreed the void should close the payment check. Make a ticket for it.");
+    check_node("Changed: type");
+}
+
+#[test]
+fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
+    let (prw, _) = Watching::new();
+    let long = thread(|body| {
+        body["busy"] = json!(true);
+        body["working"] = json!("Reading a long fixture file and running checks across modules");
+        body["nowSince"] = json!("2026-11-23T14:43:01Z");
+    });
+    let mut harness = window_sized(
+        "chat-dock-narrow.json",
+        prw.tool_read_answers("/api/chat", vec![long]),
+        egui::vec2(640.0, 700.0),
+    );
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::new_ticket());
+    harness.run_steps(10);
+    check_dock_fits(&harness);
+    let working = harness
+        .query_all_by_label_contains("Reading a long fixture file")
+        .next()
+        .expect("working status line");
+    let chat_rect = harness.state().pane_rect(Pane::Chat).expect("chat rect");
+    assert!(
+        working.rect().left() >= chat_rect.left() - 0.5,
+        "working status ({:?}) cut on left of chat dock ({chat_rect:?})",
+        working.rect()
+    );
+
+    let y = chat_rect.center().y;
+    let from = chat_rect.left();
+    let to = from + 40.0;
+    harness.hover_at(egui::pos2(from, y));
+    harness.step();
+    harness.drag_at(egui::pos2(from, y));
+    harness.step();
+    harness.hover_at(egui::pos2((from + to) / 2.0, y));
+    harness.step();
+    harness.hover_at(egui::pos2(to, y));
+    harness.step();
+    harness.drop_at(egui::pos2(to, y));
+    harness.run_steps(8);
+    check_dock_fits(&harness);
 }

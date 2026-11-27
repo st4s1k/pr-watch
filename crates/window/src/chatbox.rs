@@ -127,7 +127,7 @@ impl ChatBox<'_> {
         let mut remove = None;
         let mut keep = None;
         for (at, row) in self.input.rows.iter_mut().enumerate() {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                 ui.label(RichText::new(row.title()).color(t.text));
                 ui.label(RichText::new(row.note()).color(t.muted));
@@ -191,8 +191,12 @@ impl ChatBox<'_> {
                 });
                 ui.horizontal(|ui| {
                     let label = ui.label(RichText::new("Name").color(t.muted));
-                    ui.add(TextEdit::singleline(&mut add.name).hint_text("optional"))
-                        .labelled_by(label.id);
+                    ui.add(
+                        TextEdit::singleline(&mut add.name)
+                            .hint_text("optional")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
                 });
                 let said = ui.add(
                     TextEdit::multiline(&mut add.text)

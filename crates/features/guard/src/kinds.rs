@@ -235,6 +235,8 @@ const REVIEW: Spec = Spec {
         "run view",
         "run list",
         "repo view",
+        "release list",
+        "release view",
         "search prs",
         "search code",
         "api",

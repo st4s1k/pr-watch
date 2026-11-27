@@ -3,7 +3,7 @@ use crate::limits::Limits;
 use crate::Error;
 use prw_core::action::Word;
 
-const PAGES: [(&str, &str); 12] = [
+const PAGES: [(&str, &str); 13] = [
     ("pr view", "c"),
     ("pr diff", ""),
     ("pr checks", ""),
@@ -11,6 +11,7 @@ const PAGES: [(&str, &str); 12] = [
     ("pr ls", "d"),
     ("run view", "v"),
     ("repo view", ""),
+    ("release view", ""),
     ("issue view", "c"),
     ("issue list", ""),
     ("issue ls", ""),

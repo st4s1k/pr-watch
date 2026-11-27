@@ -464,6 +464,33 @@ mod guard_plain_reads {
     }
 
     #[test]
+    fn a_review_session_may_read_releases_and_not_change_one() {
+        let (s, folder) = world();
+        let review = limits("review", &folder, &[]);
+
+        for command in [
+            "gh release list -R github.example.com/acme/orders --limit 6",
+            "gh release view v1 -R o/r",
+        ] {
+            let found = bash(&s, &review, &folder, command);
+            assert_eq!(found.code, 0, "{command}: {}", found.err);
+        }
+        for command in [
+            "gh release view v1 --web",
+            "gh release view v1 -w",
+            "gh release create v2",
+            "gh release edit v1",
+            "gh release delete v1",
+            "gh release delete-asset v1 a",
+            "gh release upload v1 a",
+            "gh release download v1",
+        ] {
+            let run = bash(&s, &review, &folder, command);
+            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
+        }
+    }
+
+    #[test]
     fn a_build_session_may_run_gh_search_code() {
         let (s, folder) = world();
         let build = limits("build", &folder, &[]);

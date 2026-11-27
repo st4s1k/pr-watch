@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session may read a repo's releases
+
+- **Fixed** A review session may now run `gh release list` and `gh release view`. Before, both were refused,
+  though they only read.
+- **Fixed** `gh release view --web` stays refused, and so does every command that changes a release.
+
 ### A build session may watch a CI run
 
 - **Fixed** A build session may now run `gh run watch`. Before, it was refused, though `gh run view` and

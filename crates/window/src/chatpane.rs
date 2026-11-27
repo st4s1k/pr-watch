@@ -53,9 +53,9 @@ impl ChatPane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.add_space(theme::WIDE_GAP);
-        ui.horizontal(|ui| {
-            ui.add_space(theme::PAD);
-            ui.vertical(|ui| {
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::PAD as i8, theme::NO_MARGIN))
+            .show(ui, |ui| {
                 if self.state.is_opening() {
                     ui.label(RichText::new("Opening the chat\u{2026}").color(t.muted));
                     return;
@@ -73,7 +73,6 @@ impl ChatPane<'_> {
                     ui.label(RichText::new(&self.state.note).color(t.red));
                 }
             });
-        });
         go
     }
 
@@ -144,10 +143,11 @@ impl ChatPane<'_> {
             );
             let t = theme::tokens(ui.ctx());
             ui.add_space(theme::SMALL_GAP);
-            ui.horizontal(|ui| {
-                ui.add_space(theme::PAD);
-                ui.label(RichText::new(words).color(t.muted));
-            });
+            Frame::new()
+                .inner_margin(Margin::symmetric(theme::PAD as i8, theme::NO_MARGIN))
+                .show(ui, |ui| {
+                    ui.label(RichText::new(words).color(t.muted));
+                });
             return;
         };
         let divider = self.state.divider();
@@ -215,7 +215,7 @@ impl ChatPane<'_> {
         let ended = thread.chat.is_ended();
         if thread.busy && !ended {
             ui.add_space(theme::SMALL_GAP);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                 prw_ui::spin::Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                 let began = clock::parse(&thread.now_since).filter(|_| !thread.working.is_empty());

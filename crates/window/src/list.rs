@@ -388,6 +388,7 @@ impl List<'_> {
                 .id_salt(("sub-line", &sub.key))
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
+        child.shrink_clip_rect(inside);
         child.spacing_mut().item_spacing.x = theme::NO_GAP;
         let link = format!("{} ↗", sub.key);
         if sub.url.is_empty() {
@@ -396,7 +397,10 @@ impl List<'_> {
             controls::web_link(&mut child, &link, &sub.url);
         }
         if !sub.title.is_empty() {
-            child.label(RichText::new(format!(" · {}", sub.title)).color(t.muted));
+            child.add(
+                egui::Label::new(RichText::new(format!(" · {}", sub.title)).color(t.muted))
+                    .truncate(),
+            );
         }
     }
 

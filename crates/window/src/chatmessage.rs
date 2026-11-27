@@ -97,7 +97,8 @@ impl MessageView<'_> {
         let t = theme::tokens(ui.ctx());
         let message = self.message;
         let (fill, stroke) = self.paint(t);
-        let wide = (ui.available_width() * BUBBLE_SHARE).max(theme::DIALOG_LIST);
+        let room = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0);
+        let wide = room * BUBBLE_SHARE;
         let layout = if message.is_yours() {
             Layout::right_to_left(Align::TOP)
         } else {

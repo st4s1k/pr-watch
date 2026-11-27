@@ -26,3 +26,10 @@ and it said nothing. PR Watch's Errors link showed 29 open errors while the row 
 maintainer took the quiz's picks on 2026-11-03 (items errors-loop-reads-prw and rust-error-records-carry-release).
 Then (2026-11-13). The row says "not queued" only, as `inbox-take` is gone and so is its "inbox not applied". Tools
 item inbox-goes.
+
+Then (2026-11-27, 23:40). The dev chat no longer gets one line per new record. A record the watch handled itself goes
+only to `state/queue.log`. Handled means queued as a bug, folded into a queued item, or refused on purpose. The dev
+chat gets a line only for what needs it. That is a record the watch could not queue, an outward action, or a wait for
+the maintainer. What the watch handled comes as one summary line an hour at most. Why: between 22:50 and 23:30 one fix session's refusals sent
+the dev chat about 12 lines, and none needed anyone. The maintainer asked "wtf is going on with flow-watch". Built by
+`item-the-flow-watch-tells-the`.

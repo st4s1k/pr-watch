@@ -31,6 +31,12 @@ pub enum Ran {
     Skipped(String),
 }
 
+pub(crate) struct Target {
+    pub(crate) under: Option<Under>,
+    pub(crate) base: String,
+    pub(crate) since: Option<String>,
+}
+
 #[derive(Clone, Copy)]
 pub enum By {
     Check,
@@ -110,41 +116,18 @@ impl Rebase<'_> {
         if let Some(skip) = Skip::before(&rebase).map_err(|why| refused(why.to_string()))? {
             return rebase.skipped(ctx, &skip);
         }
-        let under = match (under, &built_on) {
-            (Some(one), _) => Some(one),
-            (None, None) if picture.base == git.default_branch(&folder) => {
-                if picture.conflicts {
-                    Under::squashed(&rebase)?
-                } else {
-                    None
-                }
-            }
-            (None, None) => Under::stranded(ctx, &rebase)?,
-            (None, Some(_)) => None,
-        };
-        let base = under.as_ref().map_or(&picture.base, |one| &one.default);
+        let target = rebase.target(ctx, under, built_on.as_ref().map(|(k, _)| k.as_str()))?;
+        let base = target.base.as_str();
         checkouts::Checkouts::new(state_dir)
             .clone_fetch(&git, &repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
-        let since = match (&under, &built_on) {
-            (Some(one), _) => Under::shared(&git, &folder, &picture.head, &one.head),
-            (None, Some((base, _))) => keep::Keep::on(ctx.conn)
-                .note_get(FROM, base)
-                .ok()
-                .flatten()
-                .filter(|old| {
-                    git.run(&folder, &["merge-base", "--is-ancestor", old, "HEAD"])
-                        .is_ok()
-                }),
-            (None, None) => None,
-        };
         Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
-        let tried = Attempt::start(&git, &folder, &upstream, since.as_deref())
+        let tried = Attempt::start(&git, &folder, &upstream, target.since.as_deref())
             .map_err(|why| usage(why.to_string()))?;
         match tried {
             Attempt::Clean => {
-                let why = match (&under, &built_on) {
+                let why = match (&target.under, &built_on) {
                     (Some(one), _) if one.base_set => Why::Merged(one.number),
                     (Some(one), _) => Why::Squashed(one.number),
                     (None, Some((other, _))) => {
@@ -155,7 +138,7 @@ impl Rebase<'_> {
                 let told = Pushed {
                     why,
                     base: (base, &upstream),
-                    since: since.as_deref(),
+                    since: target.since.as_deref(),
                 };
                 rebase.ended(ctx, "rebase", &kept.job, Some(&told))
             }
@@ -168,6 +151,44 @@ impl Rebase<'_> {
                 Ok(Ran::Done(answer, "conflict"))
             }
         }
+    }
+
+    pub(crate) fn target(
+        &self,
+        ctx: &mut Ctx,
+        under: Option<Under>,
+        built_on: Option<&str>,
+    ) -> Result<Target, Failure> {
+        let under = match (under, built_on) {
+            (Some(one), _) => Some(one),
+            (None, None) if self.picture.base == self.git.default_branch(self.folder) => {
+                if self.picture.conflicts {
+                    Under::squashed(self)?
+                } else {
+                    None
+                }
+            }
+            (None, None) => Under::stranded(ctx, self)?,
+            (None, Some(_)) => None,
+        };
+        let base = under
+            .as_ref()
+            .map_or(&self.picture.base, |one| &one.default)
+            .clone();
+        let since = match (&under, built_on) {
+            (Some(one), _) => Under::shared(self.git, self.folder, &self.picture.head, &one.head),
+            (None, Some(base)) => keep::Keep::on(ctx.conn)
+                .note_get(FROM, base)
+                .ok()
+                .flatten()
+                .filter(|old| {
+                    self.git
+                        .run(self.folder, &["merge-base", "--is-ancestor", old, "HEAD"])
+                        .is_ok()
+                }),
+            (None, None) => None,
+        };
+        Ok(Target { under, base, since })
     }
 
     fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
@@ -273,7 +294,10 @@ impl Rebase<'_> {
         Ok(Ran::Done(answer, said))
     }
 
-    fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
+    pub(crate) fn base_of(
+        ctx: &Ctx,
+        picture: &Picture,
+    ) -> Result<Option<(String, Picture)>, Failure> {
         let pr_key: PrKey = picture.key.parse()?;
         let repo = pr_key.repo();
         for key in PullRequest::open_keys(ctx)? {

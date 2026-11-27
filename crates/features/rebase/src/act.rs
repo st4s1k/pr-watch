@@ -10,7 +10,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
 
 use crate::conflict::ConflictJob;
-use crate::rebase::{By, Rebase};
+use crate::rebase::{By, Ran, Rebase};
 use crate::reread::Reread;
 use crate::result::Last;
 use crate::retarget::Under;
@@ -58,7 +58,7 @@ impl Act {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         pr: &PullRequest,
-    ) -> Result<bool, Failure> {
+    ) -> Result<Option<Ran>, Failure> {
         let key = pr.key();
         let picture = ctx.picture(key)?;
         let held =
@@ -69,18 +69,27 @@ impl Act {
             || !Last::due(ctx, &picture)
             || git.rebasing(&Checkouts::new(state_dir).pr_worktree(&pr_key))
         {
-            return Ok(false);
+            return Ok(None);
         }
         let Some(under) = Under::find(ctx, state_dir, key)? else {
-            return Ok(false);
+            return Ok(None);
         };
         let why = format!(
             "#{} merged: its own commits move onto {}",
             under.number, under.default
         );
         pr.fall_behind(ctx, Who::App, &why)?;
-        Rebase::run_under(ctx, state_dir, key, Some(under), By::Check)?;
-        Ok(true)
+        Rebase::run_under(ctx, state_dir, key, Some(under), By::Check).map(Some)
+    }
+
+    fn start_conflict(ctx: &mut Ctx, state_dir: &StateDir, key: &str) {
+        let line = ConflictJob::start(ctx, state_dir, key)
+            .map(|said| Some(format!("{key}: {said}")))
+            .map_err(|why| Error::NoSession {
+                key: key.to_string(),
+                why: Box::new(why),
+            });
+        (Did { key, line }).said(ctx);
     }
 
     fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
@@ -118,28 +127,30 @@ impl Act {
                     continue;
                 }
             }
-            if conflict
-                && working
-                && Self::on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)?
-                && Self::move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
+            if conflict && working && Self::on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
+                let ran = Self::move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
                     log::action(&why.line);
-                    false
-                })
-            {
-                continue;
+                    None
+                });
+                if let Some(ran) = ran {
+                    if matches!(ran, Ran::Done(_, "conflict"))
+                        && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)?
+                    {
+                        Self::start_conflict(ctx, state_dir, &key);
+                    }
+                    continue;
+                }
             }
             if behind && working && Self::on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
                 let ran = Rebase::run(ctx, state_dir, &key, By::Check);
+                let hit = matches!(ran, Ok(Ran::Done(_, "conflict")));
                 let line = ran.map(|_| None).map_err(Error::from);
                 (Did { key: &key, line }).said(ctx);
+                if hit && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
+                    Self::start_conflict(ctx, state_dir, &key);
+                }
             } else if conflict && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
-                let line = ConflictJob::start(ctx, state_dir, &key)
-                    .map(|said| Some(format!("{key}: {said}")))
-                    .map_err(|why| Error::NoSession {
-                        key: key.clone(),
-                        why: Box::new(why),
-                    });
-                (Did { key: &key, line }).said(ctx);
+                Self::start_conflict(ctx, state_dir, &key);
             } else if !behind && !conflict {
                 Refused::clear(ctx.conn, &key);
             }

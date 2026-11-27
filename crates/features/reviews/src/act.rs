@@ -86,20 +86,28 @@ impl Act {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
                 let id = pass.session(ctx)?.unwrap_or_default();
-                let live = Record::get(ctx.conn, &id)
-                    .ok()
-                    .flatten()
+                let session = Record::get(ctx.conn, &id).ok().flatten();
+                let live = session
+                    .as_ref()
                     .is_some_and(|session| session.state != "ended");
                 if !live {
                     for held in Claim::of_session(ctx.conn, &id)? {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
-                    let (event, who) = if state == "running" {
-                        (PassEvent::Done, Who::Session(&id))
+                    let never_began = session
+                        .as_ref()
+                        .is_some_and(|session| session.event_at == 0);
+                    if state == "running" && never_began {
+                        Hung::end_running(ctx, state_dir, &key, PassEvent::Hung, Who::App)?;
+                        Entry::del(ctx.conn, &key)?;
                     } else {
-                        (PassEvent::Drop, Who::App)
-                    };
-                    pass.advance(ctx, event, who)?;
+                        let (event, who) = if state == "running" {
+                            (PassEvent::Done, Who::Session(&id))
+                        } else {
+                            (PassEvent::Drop, Who::App)
+                        };
+                        pass.advance(ctx, event, who)?;
+                    }
                     Hold::clear(ctx.conn, &key)?;
                     let head = match pass.head_read(ctx)? {
                         Some(head) => head,
@@ -258,3 +266,7 @@ impl Act {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/settle.rs"]
+mod tests;

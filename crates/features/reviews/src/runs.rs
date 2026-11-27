@@ -82,8 +82,15 @@ impl Runs {
 
     fn built(ctx: &Ctx, key: &str, ended: &Ended) -> Result<Option<Value>, Failure> {
         let moves = Self::moves(ctx.conn, key)?;
-        let Some(&(_, began)) = moves.first() else {
-            return Ok(None);
+        let began = match moves.first() {
+            Some(&(_, began)) => began,
+            None if matches!(ended.how, How::Stopped) => {
+                prw_sessions::record::Record::get(ctx.conn, ended.session)
+                    .ok()
+                    .flatten()
+                    .map_or(ctx.now, |session| session.began)
+            }
+            None => return Ok(None),
         };
         let rows = Done::of(ctx.conn, ended.session).map_err(usage)?;
         let skips: &[(usize, &str)] = if ended.private { &PRIVATE } else { &[] };

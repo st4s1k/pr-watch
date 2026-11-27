@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### My PRs Review now and finding marks show their pending state at once
+
+- **Fixed** Pressing Review now or Go first on a PR in My PRs shows "Starting the review…" right away instead of "Sending…".
+- **Fixed** Picking a mark on a finding or comment marks the picker busy while the change is in flight.
+
 ## 2026-11
 
 - [v1.391.4](changelog/v1.391.4.md) · 2026-11-27 · A build session may run gh search code; A session may run kubectl kustomize in its folder; A chat's draft and its Create in Jira buttons show only once the session has finished the draft; A "not changed" reply says it posts at the next check when no push is due; Self-start prints the staged work after GitHub refused its push; After a rebase, your PR in a repo with no review goes back to Waits for GitHub, not In review; A review session stopped at Claude Code's trust question never counts as a review; A PR in Fixing whose fix session cannot start says why and moves on, and Detail names one owner; A review session stays open while a finding it put in Debating waits on it; A PR that pr-staged opens is yours at once for pr-edit; A conflict session under a merged parent PR rebases onto main; Detail Not ready rows stay inside the panel, list what they count, and wrap step cells by word; Ticket sessions read Repo / Service lines and prefer sibling PR repos over title words; The window updates PR reviews within a second of a pass state change and logs draw lag; Auto-rebase rebases a PR of yours that is behind main while it waits in Your call; A session may run what its skill or its brief names, and a refused read names the prw word that reads it

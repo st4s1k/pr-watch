@@ -2,19 +2,24 @@ use crate::common::fixed::Calls;
 use crate::list::{Control, Listed};
 use crate::scene::{Expect, Scene, Step, Target};
 use crate::shown::{Missed, Shown};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 pub struct Stage {
     shown: Shown,
     calls: Calls,
+    hold_presses: Arc<AtomicBool>,
 }
 
 impl Stage {
     fn open(scene: &Scene) -> Stage {
         let prw = (scene.world)();
         let calls = prw.calls.clone();
+        let hold_presses = prw.hold_presses.clone();
         Stage {
             shown: Shown::of(scene.surface, scene.key, prw),
             calls,
+            hold_presses,
         }
     }
 
@@ -110,14 +115,14 @@ impl Stage {
                 return Err(format!("the line does not name `{request}`"));
             }
         }
-        Self::play(scene, control.locked)
+        Self::play(scene, control.locked, control.at_once.as_deref())
     }
 
     pub fn run(scene: &Scene) -> Result<(), String> {
-        Self::play(scene, false)
+        Self::play(scene, false, None)
     }
 
-    fn play(scene: &Scene, locked: bool) -> Result<(), String> {
+    fn play(scene: &Scene, locked: bool, at_once: Option<&str>) -> Result<(), String> {
         let mut stage = Stage::open(scene);
         for step in &scene.steps {
             match *step {
@@ -139,9 +144,21 @@ impl Stage {
                 return Err(format!("\"{label}\" does not show before the press"));
             }
         }
+        let before_toggled = (at_once == Some("flipped") && scene.ask.is_none())
+            .then(|| stage.shown.toggled(scene.press))
+            .flatten();
+        if at_once.is_some() && scene.ask.is_none() {
+            stage.hold_presses.store(true, Ordering::SeqCst);
+        }
         stage.control(scene)?;
         match (scene.expect, scene.ask) {
-            (Expect::Sends(request), None) => stage.has(request),
+            (Expect::Sends(request), None) => {
+                stage.has(request)?;
+                if let Some(expected) = at_once {
+                    stage.check_at_once(scene.press, before_toggled, expected)?;
+                }
+                Ok(())
+            }
             (Expect::Sends(request), Some(ask)) => {
                 if let Some(sent) = stage.pressed().first() {
                     return Err(format!("it sent {sent} before its question was answered"));
@@ -151,8 +168,18 @@ impl Stage {
                     return Err(format!("Cancel sent {sent}"));
                 }
                 stage.control(scene)?;
+                let before_toggled = (at_once == Some("flipped"))
+                    .then(|| stage.shown.toggled(scene.press))
+                    .flatten();
+                if at_once.is_some() {
+                    stage.hold_presses.store(true, Ordering::SeqCst);
+                }
                 stage.press(ask.confirm)?;
-                stage.has(request)
+                stage.has(request)?;
+                if let Some(expected) = at_once {
+                    stage.check_at_once(scene.press, before_toggled, expected)?;
+                }
+                Ok(())
             }
             (Expect::Shows(label), Some(ask)) => {
                 if stage.shown.has(label) {
@@ -205,6 +232,37 @@ impl Stage {
             Ok(())
         } else {
             Err(format!("`{request}` did not reach prw; it got {sent:?}"))
+        }
+    }
+
+    fn check_at_once(
+        &self,
+        target: Target,
+        before_toggled: Option<bool>,
+        expected: &str,
+    ) -> Result<(), String> {
+        if expected == "flipped" {
+            let after = self.shown.toggled(target);
+            if before_toggled.is_some()
+                && after.is_some()
+                && before_toggled != after
+                && self.shown.is_busy(target)
+            {
+                Ok(())
+            } else {
+                Err(format!(
+                    "\"{}\" did not flip and go pending before any answer (before: {before_toggled:?}, after: {after:?}, busy: {})",
+                    target.label,
+                    self.shown.is_busy(target)
+                ))
+            }
+        } else if self.shown.has_busy(expected) {
+            Ok(())
+        } else {
+            Err(format!(
+                "nothing labelled \"{expected}\" showed pending before any answer; the pane has: {}",
+                self.shown.labels()
+            ))
         }
     }
 }

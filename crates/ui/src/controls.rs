@@ -103,6 +103,36 @@ fn flat(style: &mut egui::Style, hovered: bool) {
     }
 }
 
+struct Dropdown<'a, S> {
+    name: &'a str,
+    shown: &'a str,
+    options: &'a [S],
+    notes: &'a [String],
+    hover: Option<&'a str>,
+    barred: &'a Barred<'a>,
+}
+
+pub fn pick_response<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    options: &[S],
+    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
+) -> (Option<String>, Response) {
+    dropdown_core(
+        ui,
+        Dropdown {
+            name,
+            shown,
+            options,
+            notes: &[],
+            hover: None,
+            barred: &Barred::default(),
+        },
+        chevron,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn dropdown_with<S: AsRef<str>>(
     ui: &mut Ui,
@@ -114,6 +144,34 @@ pub fn dropdown_with<S: AsRef<str>>(
     barred: &Barred<'_>,
     chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> Option<String> {
+    dropdown_core(
+        ui,
+        Dropdown {
+            name,
+            shown,
+            options,
+            notes,
+            hover,
+            barred,
+        },
+        chevron,
+    )
+    .0
+}
+
+fn dropdown_core<S: AsRef<str>>(
+    ui: &mut Ui,
+    drop: Dropdown<'_, S>,
+    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
+) -> (Option<String>, Response) {
+    let Dropdown {
+        name,
+        shown,
+        options,
+        notes,
+        hover,
+        barred,
+    } = drop;
     let t = theme::tokens(ui.ctx());
     let mut picked = None;
     let min = ui
@@ -156,15 +214,17 @@ pub fn dropdown_with<S: AsRef<str>>(
         info.current_text_value = Some(shown.to_string());
         info
     });
-    if let Some(words) = hover {
+    let response = if let Some(words) = hover {
         ui.ctx()
             .accesskit_node_builder(res.response.id, |node| node.set_description(words));
-        let _ = res.response.on_hover_ui(|ui| {
+        res.response.on_hover_ui(|ui| {
             ui.set_max_width(360.0);
             ui.label(words);
-        });
-    }
-    picked
+        })
+    } else {
+        res.response
+    };
+    (picked, response)
 }
 
 fn row(

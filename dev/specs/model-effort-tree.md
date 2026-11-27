@@ -107,7 +107,7 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Dev runners: plan | Opus, high (small items medium); searches with Haiku | Opus by size (S medium, M high) since v1.276.0; the Plan model of Settings for every size since 2026-11-26; Haiku search since 2026-10-24 |
 | Dev runners: build | Sonnet, high (small items medium); searches with Haiku | Sonnet by size (S medium, M medium, L high, XL xhigh) since v1.276.0; Haiku search since 2026-10-24 |
 | Dev runners: review of medium and larger items | M, L and XL Opus high | the runner starts the review itself on the Review row of By size (Settings); never Sonnet or Haiku |
-| Dev runners: a failed build's one retry | Opus, high | Opus, high: one retry for a failed build, since v1.276.0 |
+| Dev runners: a failed build's one retry | Opus, high | removed 2026-11-27 (no model switch under the hood; the maintainer, 2026-11-26) |
 | Dev runners: doctor for a stuck runner | Opus, high | its own Jobs row (model, effort, source) since v1.313.2 |
 | Full review of others' PRs | Opus, high | as the tree, since 2026-10-15 (Opus, xhigh before) |
 | Recheck of others' PRs | Opus, medium | as the tree, since 2026-10-15 |

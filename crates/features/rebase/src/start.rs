@@ -43,6 +43,10 @@ impl Start {
         })
     }
 
+    pub fn base(&self) -> Option<&str> {
+        self.upstream.strip_prefix("refs/remotes/origin/")
+    }
+
     pub fn clear(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_del(KEPT, key)
     }

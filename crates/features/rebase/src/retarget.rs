@@ -71,6 +71,7 @@ impl Under {
             Last::skipped(ctx, state_dir, picture, &skip)?;
             return Err(refused(format!("{}: {text}", picture.key)));
         }
+        prw_pr::picture::Picture::set_base(ctx, &picture.key, &default)?;
         log::action(&format!(
             "{}: base set to {default} after #{number} merged",
             picture.key

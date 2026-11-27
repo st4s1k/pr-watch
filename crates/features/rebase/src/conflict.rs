@@ -60,30 +60,38 @@ impl ConflictJob {
         }
         let (repo, git, pr) = Rebase::tools(state_dir, key)?;
         let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
-        if !git.rebasing(&folder) {
+        let base = if !git.rebasing(&folder) {
             folder = Worktree { state_dir, pr: &pr }.ensure(ctx, &repo, &picture)?;
-            Checkouts::new(state_dir).clone_fetch(&git, &repo, &[&picture.base])?;
-            let upstream = format!("refs/remotes/origin/{}", picture.base);
+            let rebase = Rebase {
+                state_dir,
+                repo: &repo,
+                git: &git,
+                pr: &pr,
+                folder: &folder,
+                picture: &picture,
+            };
+            let built_on = Rebase::base_of(ctx, &picture)?;
+            let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
+            Checkouts::new(state_dir).clone_fetch(&git, &repo, &[target.base.as_str()])?;
+            let upstream = format!("refs/remotes/origin/{}", target.base);
             Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
-            if Attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
-                let rebase = Rebase {
-                    state_dir,
-                    repo: &repo,
-                    git: &git,
-                    pr: &pr,
-                    folder: &folder,
-                    picture: &picture,
-                };
+            if Attempt::start(&git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean
+            {
                 let ran = rebase.ended(ctx, "conflict", &job, None);
                 return match ran? {
                     Ran::Done(_, said) => Ok(format!("git replayed the resolution: {said}")),
                     Ran::Waits(why) | Ran::Skipped(why) => Ok(why),
                 };
             }
-        }
+            target.base
+        } else {
+            Start::read(ctx, key)
+                .and_then(|from| from.base().map(String::from))
+                .unwrap_or_else(|| picture.base.clone())
+        };
         let files = Stopped(&folder).unmerged(&git)?;
         let number_text = pr.number().to_string();
-        let text = Self::brief(&pr, &picture.base, &files);
+        let text = Self::brief(&pr, &base, &files);
         let job = Job {
             kind: Kind::Conflict,
             repo: &repo.name,
@@ -149,11 +157,7 @@ impl ConflictJob {
                 files.join(", ")
             ));
         }
-        if let Some(base) = Start::read(ctx, &key).and_then(|from| {
-            from.upstream
-                .strip_prefix("refs/remotes/origin/")
-                .map(String::from)
-        }) {
+        if let Some(base) = Start::read(ctx, &key).and_then(|from| from.base().map(String::from)) {
             Checkouts::new(state_dir)
                 .clone_fetch(&git, &repo, &[&base])
                 .map_err(usage)?;

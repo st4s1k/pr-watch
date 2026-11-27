@@ -419,6 +419,24 @@ impl Picture {
         keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
     }
 
+    pub fn set_base(ctx: &mut Ctx, key: &str, base: &str) -> Result<(), Failure> {
+        let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
+            return Ok(());
+        };
+        let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
+            return Ok(());
+        };
+        if picture.base == base {
+            return Ok(());
+        }
+        picture.base = base.into();
+        let at = keep::Keep::on(ctx.conn)
+            .picture_at(PR, key)?
+            .unwrap_or(ctx.now);
+        let kept = serde_json::to_string(&picture).unwrap_or(facts);
+        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+    }
+
     pub fn label(&self, thread_id: &str) -> String {
         let at = self
             .threads

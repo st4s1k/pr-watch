@@ -152,10 +152,10 @@ impl<'a> Ready<'a> {
 
     fn missing_points(&self) -> Vec<Value> {
         let (pic, owner) = (&self.card.pic, self.card.owner_name());
-        let fixer = if self.card.auto_fix {
-            owner.clone()
-        } else {
+        let fixer = if self.card.state == Pr::YourCall || !self.card.auto_fix {
             "you".to_string()
+        } else {
+            owner.clone()
         };
         let mut found = Vec::new();
         if self.card.review.waits() {
@@ -262,7 +262,9 @@ impl<'a> Ready<'a> {
             let mut item = plain(7, "calls", &checkouts::leftovers_block(what), "you");
             item["act"] = json!(checkouts::LEFTOVERS_ACT);
             found.push(item);
-        } else if self.card.state.needs_your_call() || self.card.items.finding_for_you() {
+        } else if self.card.state.needs_your_call()
+            || (self.card.items.finding_for_you() && !self.card.fix_live)
+        {
             found.push(self.call_point());
         }
         found

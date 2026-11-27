@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR in Fixing whose fix session cannot start says why and moves on, and Detail names one owner
+
+- **Fixed** A PR stuck in Fixing clears stale claims and dead session records, logs any hold once, or moves to Your call when nothing starts.
+- **Fixed** Detail and Stages agree on one active owner for a Fixing PR and stop marking Fixing as running when no fix session lives.
+
 ### A review session stays open while a finding it put in Debating waits on it
 
 - **Fixed** A private review session stays open while any finding is in `debating`, and closes once it settles.

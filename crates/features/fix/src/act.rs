@@ -29,6 +29,7 @@ use crate::tell::Tell;
 use crate::{unblocked, Error};
 
 const SKIPPED: &str = "fixoff";
+const BLOCKED_LOG: &str = "fixblocked";
 
 const STARTS: u32 = 2;
 const FAILS: u32 = 3;
@@ -61,12 +62,18 @@ impl Act {
     }
 
     fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let _ = End::of(state_dir).reap(ctx.conn);
         let fixing = Self::in_fixing(ctx)?;
+        let _ = End::of(state_dir).reap(ctx.conn);
+        Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
             if open.is_empty() {
+                let stay = Wait::of(ctx.conn, &kept, &key)?.since;
+                let held = Owner::of(&key, &picture.ticket, &picture.branch)
+                    .held(ctx.conn, state_dir)
+                    .is_some();
+                Held::hold(ctx, &key, held, stay)?;
                 Self::nothing_to_fix(ctx, &key, &kept, &picture)?;
                 continue;
             }
@@ -112,30 +119,49 @@ impl Act {
                     log::action(&format!("{key}: {} was not reminded: {why}", session.id));
                 }
             }
-            let taken = matches!(Record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
-            if !taken && Claim::held(ctx.conn, &key)?.is_none() {
-                let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
-                if takes {
-                    Held::take(ctx, &key, stay)?;
+            match Record::worker_of_pr(ctx.conn, &key).map_err(usage)? {
+                Some(worker) if worker.kind != Kind::Fix => {
+                    let line = format!("{key}: {} holds it: no fix session started", worker.id);
+                    Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
                 }
-                if let Some(claim) = held.filter(|_| !takes) {
-                    log::action(&format!("{key}: left alone: {claim}"));
-                    continue;
+                Some(_) => {}
+                None => {
+                    if let Some(who) = Claim::held(ctx.conn, &key)? {
+                        let line =
+                            format!("{key}: claimed by {who}: the open work waits for {who}");
+                        Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
+                    } else {
+                        let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
+                        if takes {
+                            Held::take(ctx, &key, stay)?;
+                        }
+                        if let Some(claim) = held.filter(|_| !takes) {
+                            log::action(&format!("{key}: left alone: {claim}"));
+                            continue;
+                        }
+                        Self::start_or_ask(ctx, state_dir, &key, &kept, &picture, &open)?;
+                    }
                 }
-                Self::start_or_ask(ctx, state_dir, &key, &kept, &picture, &open)?;
             }
         }
         Ok(())
     }
 
-    fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-        if keep::Keep::on(ctx.conn).note_get(SKIPPED, job)?.is_none() {
-            keep::Keep::on(ctx.conn).note_put(SKIPPED, job, "1")?;
-            log::action(&format!(
-                "{key}: Auto-fix is off for this PR: the open work waits for you"
-            ));
+    fn log_once(ctx: &mut Ctx, kind: &str, job: &str, line: &str) -> Result<(), Failure> {
+        if keep::Keep::on(ctx.conn).note_get(kind, job)?.is_none() {
+            keep::Keep::on(ctx.conn).note_put(kind, job, "1")?;
+            log::action(line);
         }
         Ok(())
+    }
+
+    fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
+        Self::log_once(
+            ctx,
+            SKIPPED,
+            job,
+            &format!("{key}: Auto-fix is off for this PR: the open work waits for you"),
+        )
     }
 
     fn start_or_ask(
@@ -211,15 +237,41 @@ impl Act {
         let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
-        if working
-            || picture.staged_fixes
-            || picture.needs_fix()
-            || Claim::held(ctx.conn, key)?.is_some()
-        {
+        if working || picture.staged_fixes {
             return Ok(());
         }
-        PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
-        log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
+        if let Some(who) = Claim::held(ctx.conn, key)? {
+            let line = format!("{key}: claimed by {who}: the open work waits for {who}");
+            return Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line);
+        }
+        if !picture.needs_fix() {
+            PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
+            log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
+            return Ok(());
+        }
+        let has_call = prw_pr::items::ItemRow::list(ctx, key)?
+            .iter()
+            .any(|row| row.kind == "finding" && row.state == "your_call")
+            || picture.threads.iter().any(|thread| {
+                keep::Keep::on(ctx.conn)
+                    .note_get("said", &format!("{key}/{}", thread.id))
+                    .ok()
+                    .flatten()
+                    .is_some_and(|word| word.starts_with("your call"))
+            });
+        if !has_call {
+            return Ok(());
+        }
+        let because = "the open work waits for your call";
+        log::action(&format!("{key}: {because}"));
+        YourCall {
+            key,
+            job: &kept.job,
+            word: Pr::YourCall.id(),
+            because,
+            moves: true,
+        }
+        .send(ctx)?;
         Ok(())
     }
 

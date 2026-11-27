@@ -274,7 +274,7 @@ impl<'a> MineSteps<'a> {
         {
             return fix(State::Stuck, "stuck".to_string());
         }
-        if text(&pr["state"]) == "your_call" || !list(&pr["calls"]).is_empty() {
+        if text(&pr["state"]) == "your_call" {
             return fix(State::You, "your call".to_string());
         }
         if let Some(owner) = kind(owners, "idle") {
@@ -312,6 +312,13 @@ impl<'a> MineSteps<'a> {
                     }
                 }
             };
+        }
+        if let Some(line) = self.line(&Step::new("Fix", State::Run, "")) {
+            let short = short(text(&line["who"]), text(&pr["repo"]));
+            return fix(State::Run, format!("with {short}"));
+        }
+        if !list(&pr["calls"]).is_empty() {
+            return fix(State::You, "your call".to_string());
         }
         fix(State::You, "yours".to_string())
     }

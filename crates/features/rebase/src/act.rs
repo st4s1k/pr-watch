@@ -1,7 +1,11 @@
+use std::fmt::Display;
+
 use prw_core::check::{Place, Round};
 use prw_core::checkouts::Refused;
 use prw_core::config::Settings;
-use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
+use prw_core::programs::HostPrograms;
 use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, Who};
 use prw_core::wire::Failure;
@@ -12,6 +16,7 @@ use prw_sessions::owner::Owner;
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
+use crate::rebases::Rebases;
 use crate::reread::Reread;
 use crate::result::Last;
 use crate::retarget::Under;
@@ -22,11 +27,23 @@ use crate::Error;
 pub(crate) struct Act;
 
 impl Act {
+    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
+        tool.map_err(|why| log::action(&format!("rebase: {why}")))
+            .ok()
+    }
+
     pub(crate) fn run(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
         let _ = prw_sessions::end::End::of(state_dir).reap(ctx.conn);
-        if let Err(why) = Self::each(ctx, state_dir) {
+        let Some(git) = Self::found(GitCli::find()) else {
+            return;
+        };
+        let Some(github) = Self::found(Github::find()) else {
+            return;
+        };
+        let rebases = Rebases::of(state_dir, &git, &github, &HostPrograms);
+        if let Err(why) = Self::each(ctx, rebases) {
             log::action(&format!("rebase: {}", why.line));
         }
     }
@@ -57,22 +74,24 @@ impl Act {
 
     fn move_off_merged(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        rebases: Rebases,
         pr: &PullRequest,
     ) -> Result<Option<Ran>, Failure> {
         let key = pr.key();
         let picture = ctx.picture(key)?;
         let held =
             prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
-        let (_, git, pr_key) = Rebase::tools(state_dir, key)?;
+        let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key)?;
         if !picture.mine
             || held.is_some()
             || !Last::due(ctx, &picture)
-            || git.rebasing(&state_dir.pr_worktree(&pr_key))
+            || rebases
+                .git
+                .rebasing(&rebases.state_dir.pr_worktree(&pr_key))
         {
             return Ok(None);
         }
-        let Some(under) = Under::find(ctx, state_dir, key)? else {
+        let Some(under) = Under::find(ctx, rebases, key)? else {
             return Ok(None);
         };
         let why = format!(
@@ -80,7 +99,9 @@ impl Act {
             under.number, under.default
         );
         pr.fall_behind(ctx, Who::App, &why)?;
-        Rebase::run_under(ctx, state_dir, key, Some(under), By::Check).map(Some)
+        rebases
+            .run_under(ctx, key, Some(under), By::Check)
+            .map(Some)
     }
 
     fn start_conflict(ctx: &mut Ctx, state_dir: &StateDir, key: &str) {
@@ -93,7 +114,8 @@ impl Act {
         (Did { key, line }).said(ctx);
     }
 
-    fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn each(ctx: &mut Ctx, rebases: Rebases) -> Result<(), Failure> {
+        let state_dir = rebases.state_dir;
         let mut keys = PullRequest::open_keys(ctx)?;
         keys.sort();
         let settings = Settings::of(state_dir);
@@ -129,7 +151,7 @@ impl Act {
                 }
             }
             if conflict && working && Self::on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
-                let ran = Self::move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
+                let ran = Self::move_off_merged(ctx, rebases, &pr).unwrap_or_else(|why| {
                     log::action(&why.line);
                     None
                 });
@@ -143,7 +165,7 @@ impl Act {
                 }
             }
             if behind && working && Self::on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
-                let ran = Rebase::run(ctx, state_dir, &key, By::Check);
+                let ran = rebases.run(ctx, &key, By::Check);
                 let hit = matches!(ran, Ok(Ran::Done(_, "conflict")));
                 let line = ran.map(|_| None).map_err(Error::from);
                 (Did { key: &key, line }).said(ctx);

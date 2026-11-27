@@ -1,4 +1,6 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -161,12 +163,22 @@ impl WatchWords<'_> {
         key.parse().map_err(usage)
     }
 
+    fn tools() -> Result<(GitCli, Github), Failure> {
+        Ok((
+            GitCli::find().map_err(usage)?,
+            Github::find().map_err(usage)?,
+        ))
+    }
+
     fn unblock(&mut self, key: &str) -> Reply {
         let pr = Self::pr_key(key)?;
+        let (git, github) = Self::tools()?;
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
             pr: &pr,
+            git: &git,
+            branches: &github,
         }
         .unblock(&mut ctx)
         .map_err(usage)?;
@@ -175,10 +187,13 @@ impl WatchWords<'_> {
 
     fn give_up_rebase(&mut self, key: &str) -> Reply {
         let pr = Self::pr_key(key)?;
+        let (git, github) = Self::tools()?;
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
             pr: &pr,
+            git: &git,
+            branches: &github,
         }
         .give_up_rebase(&ctx);
         let back = said == "given up"

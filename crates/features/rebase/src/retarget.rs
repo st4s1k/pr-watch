@@ -1,22 +1,17 @@
-use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
-use prw_core::prwrites::PrWrites;
-use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::log;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
 use crate::guards::Skip;
 use crate::rebase::Rebase;
+use crate::rebases::Rebases;
 use crate::result::Last;
-use crate::unsaved::Worktree;
 
 const NONE: &str = "squash-none";
 
@@ -30,27 +25,32 @@ pub struct Under {
 impl Under {
     pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<Option<Under>, Failure> {
         let Rebase {
-            state_dir,
+            rebases,
             repo,
-            git,
             folder,
             picture,
             ..
         } = *rebase;
+        let Rebases {
+            state_dir,
+            git,
+            writes,
+            branches,
+            account,
+            ..
+        } = rebases;
         let default = git.default_branch(folder);
         if picture.base.is_empty() || picture.base == default {
             return Ok(None);
         }
-        let no_answer = |why: prw_core::GithubError| {
-            refused(format!(
-                "{}: no answer about {}: {why}",
-                picture.key, picture.base
-            ))
-        };
-        let github = Github::find().map_err(no_answer)?;
-        let found = github
+        let found = branches
             .merged_under(repo, &picture.base, &default)
-            .map_err(no_answer)?;
+            .map_err(|why| {
+                refused(format!(
+                    "{}: no answer about {}: {why}",
+                    picture.key, picture.base
+                ))
+            })?;
         let Some((number, head)) = found else {
             return Ok(None);
         };
@@ -59,7 +59,7 @@ impl Under {
         let login = prw_errors::Login {
             state_dir,
             repo,
-            account: &github,
+            account,
         };
         if !login.confirmed() {
             return Err(refused(format!(
@@ -67,7 +67,7 @@ impl Under {
                 picture.key, picture.base
             )));
         }
-        if let Err(why) = github.set_base(repo, own, &default).landed() {
+        if let Err(why) = writes.set_base(repo, own, &default).landed() {
             let text = format!(
                 "#{number} merged, but its base stays {}: {why}",
                 picture.base
@@ -90,22 +90,23 @@ impl Under {
         }))
     }
 
-    pub fn find(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Under>, Failure> {
-        Self::on(ctx, state_dir, key, |ctx, rebase, on_main| {
+    pub fn find(ctx: &mut Ctx, rebases: Rebases, key: &str) -> Result<Option<Under>, Failure> {
+        Self::on(ctx, rebases, key, |ctx, rebase, on_main| {
             if !on_main {
                 return Self::stranded(ctx, rebase);
             }
             let Rebase {
-                git,
+                rebases,
                 folder,
                 picture,
                 ..
             } = *rebase;
+            let git = rebases.git;
             let main = format!("refs/remotes/origin/{}", git.default_branch(folder));
             let seen = format!(
                 "{} {}",
                 picture.head,
-                git.run(folder, &["rev-parse", &main]).unwrap_or_default()
+                git.resolve(folder, &main).unwrap_or_default()
             );
             let keep = keep::Keep::on(ctx.conn);
             if keep.note_get(NONE, key).ok().flatten().as_deref() == Some(seen.as_str()) {
@@ -121,10 +122,10 @@ impl Under {
 
     pub fn in_history(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        rebases: Rebases,
         key: &str,
     ) -> Result<Option<Under>, Failure> {
-        Self::on(ctx, state_dir, key, |_, rebase, on_main| {
+        Self::on(ctx, rebases, key, |_, rebase, on_main| {
             if on_main {
                 Self::squashed(rebase)
             } else {
@@ -135,39 +136,41 @@ impl Under {
 
     fn on(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        rebases: Rebases,
         key: &str,
         look: impl FnOnce(&mut Ctx, &Rebase, bool) -> Result<Option<Under>, Failure>,
     ) -> Result<Option<Under>, Failure> {
-        let (repo, git, pr_key) = Rebase::tools(state_dir, key)?;
+        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key)?;
         let picture = ctx.picture(key)?;
-        let folder = Worktree {
-            state_dir,
-            pr: &pr_key,
-        }
-        .ensure(ctx, &repo, &picture)
-        .map_err(|why| refused(why.to_string()))?;
+        let folder = rebases
+            .worktree(&pr_key)
+            .ensure(ctx, &repo, &picture)
+            .map_err(|why| refused(why.to_string()))?;
         let rebase = Rebase {
-            state_dir,
+            rebases,
             repo: &repo,
-            git: &git,
             pr: &pr_key,
             folder: &folder,
             picture: &picture,
         };
-        let on_main = picture.base == git.default_branch(&folder);
+        let on_main = picture.base == rebases.git.default_branch(&folder);
         look(ctx, &rebase, on_main)
     }
 
     pub fn squashed(rebase: &Rebase) -> Result<Option<Under>, Failure> {
         let Rebase {
-            state_dir,
+            rebases,
             repo,
-            git,
             folder,
             picture,
             ..
         } = *rebase;
+        let Rebases {
+            state_dir,
+            git,
+            branches,
+            ..
+        } = rebases;
         let default = git.default_branch(folder);
         let no_answer = |why: String| {
             refused(format!(
@@ -175,22 +178,20 @@ impl Under {
                 picture.key
             ))
         };
-        let github = Github::find().map_err(|why| no_answer(why.to_string()))?;
-        let merged = github
+        let merged = branches
             .merged_into(repo, &default)
             .map_err(|why| no_answer(why.to_string()))?;
-        Checkouts::new(state_dir, git, &github)
+        Checkouts::new(state_dir, git, branches)
             .clone_fetch(repo, &[&default])
             .map_err(|why| no_answer(why.to_string()))?;
         let main = format!("refs/remotes/origin/{default}");
         let own = picture.key.parse::<PrKey>()?.number();
-        let holds = |args: &[&str]| git.run(folder, args).is_ok();
         Ok(merged
             .into_iter()
             .filter(|(number, _)| *number != own)
             .find(|(_, head)| {
-                holds(&["merge-base", "--is-ancestor", head, &picture.head])
-                    && !holds(&["merge-base", "--is-ancestor", head, &main])
+                git.is_ancestor(folder, head, &picture.head)
+                    && !git.is_ancestor(folder, head, &main)
             })
             .map(|(number, head)| Under {
                 number,
@@ -200,7 +201,11 @@ impl Under {
             }))
     }
 
-    pub fn shared(git: &GitCli, folder: &Path, head: &str, merged: &str) -> Option<String> {
-        git.run(folder, &["merge-base", head, merged]).ok()
+    pub fn shared(git: &dyn Git, folder: &Path, head: &str, merged: &str) -> Option<String> {
+        git.merge_base(folder, head, merged).ok()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/retarget.rs"]
+mod tests;

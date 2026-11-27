@@ -216,7 +216,7 @@
     "tuple_args": 0
   },
   "rebase": {
-    "allow_lines": 1,
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

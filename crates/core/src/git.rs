@@ -53,6 +53,8 @@ pub trait Git: Send + Sync {
     fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool;
     fn write_tree(&self, dir: &Path) -> Result<String, Failed>;
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed>;
+    fn rebase_onto(&self, dir: &Path, upstream: &str, since: Option<String>) -> Result<(), Failed>;
+    fn rebase_continue(&self, dir: &Path) -> Result<(), Failed>;
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;
     fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;
     fn add_worktree(&self, dir: &Path, at: &Path, target: &str) -> Result<(), Failed>;

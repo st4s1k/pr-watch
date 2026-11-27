@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::gitcli::GitCli;
 use prw_push::stopped::Stopped;
 
 use crate::Error;
@@ -16,33 +15,19 @@ pub enum Attempt {
 
 impl Attempt {
     pub fn start(
-        git: &GitCli,
+        git: &dyn Git,
         folder: &Path,
         upstream: &str,
         since: Option<&str>,
     ) -> Result<Attempt, Error> {
-        let mut args = vec![
-            "-c",
-            "rerere.enabled=true",
-            "-c",
-            "rerere.autoupdate=true",
-            "-c",
-            "core.editor=true",
-            "rebase",
-            "--quiet",
-        ];
-        match since {
-            Some(since) => args.extend(["--onto", upstream, since]),
-            None => args.push(upstream),
-        }
-        match git.run(folder, &args) {
-            Ok(_) => Ok(Attempt::Clean),
+        match git.rebase_onto(folder, upstream, since.map(String::from)) {
+            Ok(()) => Ok(Attempt::Clean),
             Err(_) if git.rebasing(folder) => Self::carry_on(git, folder),
             Err(why) => Err(Error::Git(said(why))),
         }
     }
 
-    pub fn carry_on(git: &GitCli, folder: &Path) -> Result<Attempt, Error> {
+    pub fn carry_on(git: &dyn Git, folder: &Path) -> Result<Attempt, Error> {
         for _ in 0..MOST {
             if !git.rebasing(folder) {
                 return Ok(Attempt::Clean);
@@ -51,8 +36,7 @@ impl Attempt {
             if !files.is_empty() {
                 return Ok(Attempt::Stopped(files));
             }
-            let more = git.run(folder, &["-c", "core.editor=true", "rebase", "--continue"]);
-            if let Err(why) = more {
+            if let Err(why) = git.rebase_continue(folder) {
                 if git.rebasing(folder) && Stopped::at(folder, git).unmerged()?.is_empty() {
                     return Err(Error::Git(said(why)));
                 }
@@ -61,3 +45,7 @@ impl Attempt {
         Err(Error::NotEnded)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/attempt.rs"]
+mod tests;

@@ -1,6 +1,8 @@
 use prw_core::checkouts;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -12,34 +14,48 @@ use serde_json::{json, Value};
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
+use crate::rebases::Rebases;
 use crate::retarget::Under;
-use crate::unsaved::Worktree;
 use crate::Error;
 
 const MOST: usize = 20;
 
 pub struct Pressed<'a> {
+    rebases: Rebases<'a>,
     pub key: &'a str,
     pub nice: &'a str,
 }
 
 impl Pressed<'_> {
+    fn tools() -> Result<(GitCli, Github), Error> {
+        Ok((GitCli::find()?, Github::find()?))
+    }
+
     pub fn press(ctx: &mut Ctx, state_dir: &StateDir, keys: &[&str], ask: bool) -> (bool, Value) {
         if keys.is_empty() {
             return (false, json!({"ok": false, "message": "which PR?"}));
         }
+        let (git, github) = match Self::tools() {
+            Ok(tools) => tools,
+            Err(why) => return (false, json!({"ok": false, "message": why.to_string()})),
+        };
+        let rebases = Rebases::of(state_dir, &git, &github, &HostPrograms);
         let (mut found, mut refused, mut said) = (Vec::new(), Vec::new(), Vec::new());
         for key in keys.iter().take(MOST) {
             let nice = PrKey::shown_of(key);
-            let pressed = Pressed { key, nice: &nice };
-            let under = pressed.under(ctx, state_dir);
-            match pressed.refusal(ctx, state_dir, &under) {
+            let pressed = Pressed {
+                rebases,
+                key,
+                nice: &nice,
+            };
+            let under = pressed.under(ctx);
+            match pressed.refusal(ctx, &under) {
                 Some(why) => refused.push(format!("{nice}: {why}")),
-                None if ask => match pressed.facts(ctx, state_dir) {
+                None if ask => match pressed.facts(ctx, &git) {
                     Ok(fact) => found.push(fact),
                     Err(why) => refused.push(format!("{nice}: {why}")),
                 },
-                None => match pressed.rebased(ctx, state_dir, under.ok().flatten()) {
+                None => match pressed.rebased(ctx, under.ok().flatten()) {
                     Ok(line) => said.push(line),
                     Err(line) => refused.push(line.to_string()),
                 },
@@ -101,17 +117,13 @@ impl Pressed<'_> {
         line
     }
 
-    fn rebased(
-        &self,
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        under: Option<Under>,
-    ) -> Result<String, Error> {
+    fn rebased(&self, ctx: &mut Ctx, under: Option<Under>) -> Result<String, Error> {
         let (key, nice) = (self.key, self.nice);
+        let state_dir = self.rebases.state_dir;
         Ok(
             match self
                 .lift(ctx, under.is_some())
-                .and_then(|()| Rebase::run_under(ctx, state_dir, key, under, By::Press))
+                .and_then(|()| self.rebases.run_under(ctx, key, under, By::Press))
             {
                 Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
                 Ok(Ran::Done(_, "conflict")) => match ConflictJob::start(ctx, state_dir, key) {
@@ -131,12 +143,7 @@ impl Pressed<'_> {
         )
     }
 
-    fn refusal(
-        &self,
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        under: &Result<Option<Under>, Failure>,
-    ) -> Option<String> {
+    fn refusal(&self, ctx: &Ctx, under: &Result<Option<Under>, Failure>) -> Option<String> {
         let key = self.key;
         let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
             return Some("not one of your open PRs".into());
@@ -153,7 +160,7 @@ impl Pressed<'_> {
         let staged = "fixes are staged: the push comes first";
         let leftovers = || {
             let pr: PrKey = key.parse().ok()?;
-            let tree = Worktree { state_dir, pr: &pr };
+            let tree = self.rebases.worktree(&pr);
             tree.blocks(ctx, &picture.head).then(|| {
                 format!(
                     "{}: {}",
@@ -164,7 +171,7 @@ impl Pressed<'_> {
         };
         let who_is_on = || {
             let pr: PrKey = key.parse().ok()?;
-            Some((Worktree { state_dir, pr: &pr }).who_is_on(ctx))
+            Some(self.rebases.worktree(&pr).who_is_on(ctx))
         };
         match state {
             Pr::BehindMain => leftovers(),
@@ -184,7 +191,7 @@ impl Pressed<'_> {
         }
     }
 
-    fn under(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<Option<Under>, Failure> {
+    fn under(&self, ctx: &mut Ctx) -> Result<Option<Under>, Failure> {
         let Ok(pr) = PullRequest::load(ctx, self.key) else {
             return Ok(None);
         };
@@ -198,7 +205,7 @@ impl Pressed<'_> {
         if held.is_some() {
             return Ok(None);
         }
-        Under::in_history(ctx, state_dir, self.key)
+        Under::in_history(ctx, self.rebases, self.key)
     }
 
     fn what_to_press(state: Pr) -> &'static str {
@@ -218,12 +225,12 @@ impl Pressed<'_> {
         Ok(())
     }
 
-    fn facts(&self, ctx: &Ctx, state_dir: &StateDir) -> Result<Value, Error> {
+    fn facts(&self, ctx: &Ctx, git: &GitCli) -> Result<Value, Error> {
         let key = self.key;
         let picture = ctx.picture(key)?;
-        let (repo, git, _) = Rebase::tools(state_dir, key)?;
-        let github = Github::find()?;
-        let clone = checkouts::Checkouts::new(state_dir, &git, &github)
+        let state_dir = self.rebases.state_dir;
+        let (repo, _) = Rebase::repo_of(state_dir, key)?;
+        let clone = checkouts::Checkouts::new(state_dir, git, self.rebases.branches)
             .clone_fetch(&repo, &[&picture.base, &picture.branch])?;
         let base = format!("refs/remotes/origin/{}", picture.base);
         let main = git

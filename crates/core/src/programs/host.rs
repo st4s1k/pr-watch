@@ -10,6 +10,7 @@ use crate::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_secs(900);
+const EXIT: &str = "prw-exit:";
 
 const PLACES: [&str; 6] = [
     "/opt/homebrew/bin",
@@ -50,6 +51,20 @@ impl Programs for HostPrograms {
 
     fn install(&self, tool: &str) -> Result<String, ProgramsError> {
         install(tool)
+    }
+
+    fn run_check(
+        &self,
+        dir: &Path,
+        command: &str,
+        limit: Duration,
+    ) -> Result<(bool, String), Failed> {
+        let mut run = Command::new("/bin/sh");
+        run.current_dir(dir)
+            .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
+        let reply = process::run(run, "the check", limit)?;
+        let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
+        Ok((code.trim() == "0", said.to_string()))
     }
 }
 

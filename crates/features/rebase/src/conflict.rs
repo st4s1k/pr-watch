@@ -2,9 +2,11 @@ use prw_core::git::Git;
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
@@ -18,8 +20,8 @@ use prw_sessions::{owner::Owner, record::Record};
 
 use crate::attempt::Attempt;
 use crate::rebase::{Ran, Rebase};
+use crate::rebases::Rebases;
 use crate::start::Start;
-use crate::unsaved::Worktree;
 use crate::Error;
 
 pub struct ConflictJob;
@@ -60,21 +62,21 @@ impl ConflictJob {
         {
             return Err(Error::Held(claim));
         }
-        let (repo, git, pr) = Rebase::tools(state_dir, key)?;
+        let (repo, pr) = Rebase::repo_of(state_dir, key)?;
+        let (git, github) = (GitCli::find()?, Github::find()?);
+        let rebases = Rebases::of(state_dir, &git, &github, &HostPrograms);
         let mut folder = state_dir.pr_worktree(&pr);
         let base = if !git.rebasing(&folder) {
-            folder = Worktree { state_dir, pr: &pr }.ensure(ctx, &repo, &picture)?;
+            folder = rebases.worktree(&pr).ensure(ctx, &repo, &picture)?;
             let rebase = Rebase {
-                state_dir,
+                rebases,
                 repo: &repo,
-                git: &git,
                 pr: &pr,
                 folder: &folder,
                 picture: &picture,
             };
             let built_on = Rebase::base_of(ctx, &picture)?;
             let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
-            let github = Github::find()?;
             Checkouts::new(state_dir, &git, &github).clone_fetch(&repo, &[target.base.as_str()])?;
             let upstream = format!("refs/remotes/origin/{}", target.base);
             Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
@@ -104,7 +106,7 @@ impl ConflictJob {
             input: &text,
             short: false,
         };
-        let tree = Worktree { state_dir, pr: &pr };
+        let tree = rebases.worktree(&pr);
         let mut started = Launcher::of(state_dir).start(&job)?;
         let of_conflict = |ctx: &Ctx, id: &str| {
             let found = Record::get(ctx.conn, id).ok().flatten();
@@ -145,7 +147,8 @@ impl ConflictJob {
         let key = pr.to_string();
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
-        let (repo, git, _) = Rebase::tools(state_dir, &key)?;
+        let (repo, _) = Rebase::repo_of(state_dir, &key)?;
+        let git = GitCli::find().map_err(usage)?;
         if !git.rebasing(&folder) {
             return Err(refused(format!(
                 "no rebase is stopped in {}: nothing to continue",
@@ -160,17 +163,16 @@ impl ConflictJob {
                 files.join(", ")
             ));
         }
+        let github = Github::find().map_err(usage)?;
         if let Some(base) = Start::read(ctx, &key).and_then(|from| from.base().map(String::from)) {
-            let github = Github::find().map_err(usage)?;
             Checkouts::new(state_dir, &git, &github)
                 .clone_fetch(&repo, &[&base])
                 .map_err(usage)?;
         }
         let picture = ctx.picture(&key)?;
         let ran = Rebase {
-            state_dir,
+            rebases: Rebases::of(state_dir, &git, &github, &HostPrograms),
             repo: &repo,
-            git: &git,
             pr,
             folder: &folder,
             picture: &picture,
@@ -204,7 +206,8 @@ impl ConflictJob {
         let key = pr.to_string();
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
-        let (_, git, _) = Rebase::tools(state_dir, &key)?;
+        Rebase::repo_of(state_dir, &key)?;
+        let git = GitCli::find().map_err(usage)?;
         if git.rebasing(&folder) {
             let _ = git.run(&folder, &["rebase", "--abort"]);
         }

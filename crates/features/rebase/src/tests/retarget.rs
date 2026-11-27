@@ -1,0 +1,144 @@
+use prw_core::github::Wrote;
+use prw_core::prkey::PrKey;
+use prw_core::GithubError;
+use prw_pr::pr::Pr;
+
+use crate::world::{picture, Mocks, World, KEY, NOW, UPSTREAM};
+
+use super::*;
+
+const PARENT: &str = "ORD-4-the-parent";
+
+fn stacked(name: &str, state: Pr) -> World {
+    let mut world = World::new(name);
+    let mut above = picture("old");
+    above.base = PARENT.into();
+    above.conflicts = state == Pr::ConflictsWithMain;
+    world.pr(KEY, state, above);
+    world
+}
+
+fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.checked_out("old");
+    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks
+        .branches
+        .expect_merged_under()
+        .withf(|_, branch, default| branch == PARENT && default == "main")
+        .returning(move |_, _, _| Ok(found.map(|(number, head)| (number, head.to_string()))));
+    mocks
+}
+
+fn base_set_to_main(mocks: &mut Mocks) {
+    mocks
+        .writes
+        .expect_set_base()
+        .withf(|_, number, base| *number == 167 && base == "main")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+}
+
+fn looked<T>(world: &mut World, mocks: &Mocks, look: impl FnOnce(&mut Ctx, &Rebase) -> T) -> T {
+    let state_dir = world.state_dir.clone();
+    let repo = world.repo();
+    let pr: PrKey = KEY.parse().unwrap();
+    let picture = world.pictured(KEY);
+    let folder = world.worktree();
+    let rebase = Rebase {
+        rebases: mocks.rebases(&state_dir),
+        repo: &repo,
+        pr: &pr,
+        folder: &folder,
+        picture: &picture,
+    };
+    look(&mut world.ctx(NOW), &rebase)
+}
+
+#[test]
+fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
+    let mut world = stacked("retargeted", Pr::BehindMain);
+    let mut mocks = under_a_merged_pr(Some((166, "parent")));
+    base_set_to_main(&mut mocks);
+    let found = looked(&mut world, &mocks, Under::stranded)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (found.number, found.head.as_str(), found.base_set),
+        (166, "parent", true)
+    );
+    assert_eq!(world.pictured(KEY).base, "main");
+}
+
+#[test]
+fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
+    let mut world = stacked("find-conflicts", Pr::ConflictsWithMain);
+    world.worktree();
+    let mut mocks = under_a_merged_pr(Some((166, "parent")));
+    base_set_to_main(&mut mocks);
+    let state_dir = world.state_dir.clone();
+    let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
+    assert_eq!(found.map(|under| under.number), Some(166));
+}
+
+#[test]
+fn a_base_with_no_merged_pr_of_yours_is_never_changed() {
+    let mut world = stacked("untouched", Pr::BehindMain);
+    let mut mocks = under_a_merged_pr(None);
+    mocks.writes.expect_set_base().never();
+    let found = looked(&mut world, &mocks, Under::stranded).unwrap();
+    assert!(found.is_none());
+    assert_eq!(world.pictured(KEY).base, PARENT);
+}
+
+#[test]
+fn a_squash_merged_parent_is_found_in_the_history() {
+    let mut world = World::behind("squashed");
+    let mut mocks = Mocks::default();
+    mocks.checked_out("old");
+    mocks.branches.expect_merged_into().returning(|_, _| {
+        Ok(vec![
+            (167, "own".into()),
+            (165, "in-main".into()),
+            (166, "parent".into()),
+        ])
+    });
+    mocks
+        .git
+        .expect_is_ancestor()
+        .returning(|_, old, new| match (old, new) {
+            ("own", _) => panic!("its own merge is not looked at"),
+            ("in-main", _) => true,
+            (_, new) => new != UPSTREAM,
+        });
+    let found = looked(&mut world, &mocks, |_, rebase| Under::squashed(rebase))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (found.number, found.default.as_str(), found.base_set),
+        (166, "main", false)
+    );
+}
+
+#[test]
+fn a_failed_list_of_merged_prs_is_named() {
+    let mut world = World::behind("no-list");
+    world.worktree();
+    let mut mocks = Mocks::default();
+    mocks.checked_out("old");
+    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks
+        .branches
+        .expect_merged_into()
+        .returning(|_, _| Err(GithubError::NotJson));
+    let state_dir = world.state_dir.clone();
+    let why = Under::in_history(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY)
+        .err()
+        .unwrap();
+    assert!(
+        why.line.contains("no answer about merged PRs"),
+        "{}",
+        why.line
+    );
+}

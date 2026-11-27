@@ -3,7 +3,7 @@ use super::freeze::Freeze;
 use super::held::Held;
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
-use super::suite::Suite;
+use super::suite::{Outcome, Suite};
 use super::world::Real;
 use super::{short, World};
 use crate::progress::lines::Lines;
@@ -111,7 +111,9 @@ impl ReleaseCut {
         MacWait::hold_while(w, &mut Hold::default());
         w.fetch();
         let mut head = w.main_head();
-        for again in 0.. {
+        let mut checked_waits = false;
+        let mut recuts = 0;
+        loop {
             if w.shipped_since(&head).is_empty() {
                 w.keep_kind("");
                 return w.say("  nothing to release: no file the app ships changed");
@@ -120,7 +122,8 @@ impl ReleaseCut {
             if next.is_empty() {
                 return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
             }
-            if again == 0 {
+            if !checked_waits {
+                checked_waits = true;
                 let held = if waits {
                     Self::waits(w, false)
                 } else {
@@ -130,8 +133,15 @@ impl ReleaseCut {
                     return w.say(&why);
                 }
             }
-            if let Some(why) = Suite::run(w, &head) {
-                return w.say(&why);
+            match Suite::run(w, &head) {
+                Outcome::Go => {}
+                Outcome::Wait(why) => return w.say(&why),
+                Outcome::Yielded => {
+                    MacWait::hold_while(w, &mut Hold::default());
+                    w.fetch();
+                    head = w.main_head();
+                    continue;
+                }
             }
             if let Some(why) = Docs::step(w, &head) {
                 return w.say(&why);
@@ -155,9 +165,10 @@ impl ReleaseCut {
                 w.keep_kind("");
                 Freeze::reset(w);
             }
-            if moved == head || out || again == RECUTS {
+            if moved == head || out || recuts == RECUTS {
                 return w.say(&format!("  release {next} failed (see {log})"));
             }
+            recuts += 1;
             w.say(&format!(
                 "  main moved during the cut: cut again at {}",
                 short(&moved)

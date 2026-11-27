@@ -1,0 +1,273 @@
+use std::time::Duration;
+
+use prw_core::git::Failed;
+use prw_core::prkey::PrKey;
+use prw_pr::pr::Pr;
+use serde_json::json;
+
+use crate::result::Last;
+use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
+
+use super::*;
+
+fn solving(name: &str) -> World {
+    let mut world = World::new(name);
+    world.pr(KEY, Pr::ConflictsWithMain, picture("old"));
+    world
+}
+
+fn rebased() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks.git.expect_resolve().returning(|_, name| match name {
+        UPSTREAM => Some("mainsha".into()),
+        _ => None,
+    });
+    mocks
+}
+
+fn lands(mocks: &mut Mocks) {
+    mocks
+        .git
+        .expect_push_leased()
+        .withf(|_, branch, read| branch == BRANCH && read == "old")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+}
+
+fn lost(mocks: &mut Mocks) {
+    mocks
+        .git
+        .expect_push_leased()
+        .withf(|_, _, read| read == "old")
+        .times(1)
+        .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
+    mocks
+        .git
+        .expect_remote_head()
+        .returning(|_, _| Ok(Some("theirs".into())));
+}
+
+fn pushes_nothing(mocks: &mut Mocks) {
+    mocks.git.expect_push_leased().never();
+}
+
+fn ended(world: &mut World, mocks: &Mocks, kind: &str) -> Ran {
+    let job = world.job(KEY);
+    let state_dir = world.state_dir.clone();
+    let repo = world.repo();
+    let pr: PrKey = KEY.parse().unwrap();
+    let picture = world.pictured(KEY);
+    let folder = world.worktree();
+    let rebase = Rebase {
+        rebases: mocks.rebases(&state_dir),
+        repo: &repo,
+        pr: &pr,
+        folder: &folder,
+        picture: &picture,
+    };
+    rebase.ended(&mut world.ctx(NOW), kind, &job, None).unwrap()
+}
+
+#[test]
+fn a_rebase_is_pushed_with_a_lease_on_the_head_it_started_from() {
+    let mut world = World::behind("pushed");
+    world.started();
+    let mut mocks = rebased();
+    lands(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert_eq!(world.note("rebase-start", KEY), None);
+    assert_eq!(world.note(FROM, KEY).as_deref(), Some("old"));
+}
+
+#[test]
+fn the_lease_is_on_the_start_head_not_the_newest_picture() {
+    let mut world = solving("moved-picture");
+    world.started();
+    world.picture(KEY, picture("theirs"));
+    let mut mocks = rebased();
+    lost(&mut mocks);
+    let ran = ended(&mut world, &mocks, "conflict");
+    assert!(matches!(ran, Ran::Done(_, "conflict lease lost")));
+}
+
+#[test]
+fn a_lost_lease_says_pushed_meanwhile_and_ends_the_job() {
+    let mut world = World::behind("lost");
+    world.started();
+    let mut mocks = rebased();
+    lost(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(ran, Ran::Done(_, "rebase lease lost")));
+    let last = Last::read(&world.ctx(NOW), KEY).unwrap();
+    assert_eq!(
+        (last.state.as_str(), last.why.as_str()),
+        ("skipped", "lease")
+    );
+    assert!(last.text.contains("pushed meanwhile"), "{}", last.text);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert_eq!(world.note(FROM, KEY), None);
+}
+
+#[test]
+fn a_solved_conflict_is_pushed_with_a_lease() {
+    let mut world = solving("solved");
+    world.started();
+    let mut mocks = rebased();
+    lands(&mut mocks);
+    let ran = ended(&mut world, &mocks, "conflict");
+    assert!(matches!(ran, Ran::Done(_, "solved")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_base_that_moved_pushes_nothing() {
+    let mut world = solving("base-moved");
+    world.keep_note("rebase-start", KEY, &format!("old before {UPSTREAM}"));
+    let mut mocks = rebased();
+    pushes_nothing(&mut mocks);
+    let ran = ended(&mut world, &mocks, "conflict");
+    assert!(matches!(ran, Ran::Done(_, "base moved")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn no_start_head_pushes_nothing() {
+    let mut world = solving("no-start");
+    let mut mocks = rebased();
+    pushes_nothing(&mut mocks);
+    let ran = ended(&mut world, &mocks, "conflict");
+    assert!(matches!(ran, Ran::Done(_, "no start head")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_rebase_that_replays_nothing_pushes_nothing_and_says_nothing() {
+    let mut world = World::behind("nothing");
+    world.keep_note("rebase-start", KEY, &format!("newhead mainsha {UPSTREAM}"));
+    let mut mocks = rebased();
+    pushes_nothing(&mut mocks);
+    mocks.writes.expect_comment_once().never();
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(ran, Ran::Done(_, "already on its base")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
+    let mut world = World::behind("mallory");
+    world.started();
+    let mut mocks = Mocks::default();
+    mocks.signed_in("mallory");
+    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| Some("mainsha".into()));
+    pushes_nothing(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(&ran, Ran::Waits(why) if why == "gh does not post as you: nothing is pushed"));
+    assert_eq!(world.state(KEY), Pr::BehindMain);
+}
+
+#[test]
+fn a_clean_checkout_of_yours_follows_the_pushed_head() {
+    let mut world = World::behind("follows");
+    world.started();
+    let yours = world.folder.join("mine");
+    std::fs::create_dir_all(yours.join(".git")).unwrap();
+    world.watches(json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks.git.expect_resolve().returning(|_, name| match name {
+        UPSTREAM => Some("mainsha".into()),
+        "FETCH_HEAD" => Some("newhead".into()),
+        _ => Some("old".into()),
+    });
+    let held = yours.clone();
+    mocks
+        .git
+        .expect_worktrees()
+        .returning(move |_| vec![(held.clone(), Some(format!("refs/heads/{BRANCH}")))]);
+    mocks.git.expect_clean().returning(|_| true);
+    mocks.git.expect_rebasing_branch().returning(|_| None);
+    mocks.git.expect_fetch_branch().returning(|_, _| Ok(()));
+    mocks
+        .git
+        .expect_reset_keep()
+        .withf(move |at, new| at == yours && new == "newhead")
+        .times(1)
+        .returning(|_, _| true);
+    lands(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+}
+
+fn checked(world: &World, mocks: &mut Mocks, passed: bool) {
+    world.watches(json!({"repo": "acme/orders", "name": "orders",
+        "auto_rebase": {"check": "test -f c.txt"}}));
+    let place = world.worktree();
+    mocks
+        .programs
+        .expect_run_check()
+        .withf(move |at, command, limit| {
+            at == place && command == "test -f c.txt" && *limit == Duration::from_secs(1800)
+        })
+        .times(1)
+        .returning(move |_, _, _| Ok((passed, "the tests broke".into())));
+}
+
+#[test]
+fn a_passing_check_runs_in_the_worktree_and_lets_the_push_go() {
+    let mut world = World::behind("check-passes");
+    world.started();
+    let mut mocks = rebased();
+    checked(&world, &mut mocks, true);
+    lands(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+}
+
+#[test]
+fn a_failing_check_stops_the_push() {
+    let mut world = World::behind("check-fails");
+    world.started();
+    let mut mocks = rebased();
+    checked(&world, &mut mocks, false);
+    pushes_nothing(&mut mocks);
+    let ran = ended(&mut world, &mocks, "rebase");
+    assert!(matches!(&ran, Ran::Skipped(why) if why == "the check failed (test -f c.txt)"));
+}
+
+#[test]
+fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
+    let mut world = World::behind("replays-own");
+    world.keep_note(FROM, "orders#166", "below-old");
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_is_ancestor()
+        .withf(|_, old, new| old == "below-old" && new == "HEAD")
+        .returning(|_, _, _| true);
+    let state_dir = world.state_dir.clone();
+    let repo = world.repo();
+    let pr: PrKey = KEY.parse().unwrap();
+    let picture = world.pictured(KEY);
+    let folder = world.worktree();
+    let rebase = Rebase {
+        rebases: mocks.rebases(&state_dir),
+        repo: &repo,
+        pr: &pr,
+        folder: &folder,
+        picture: &picture,
+    };
+    let target = rebase
+        .target(&mut world.ctx(NOW), None, Some("orders#166"))
+        .unwrap();
+    assert_eq!(target.since.as_deref(), Some("below-old"));
+    assert_eq!(target.base, "main");
+}

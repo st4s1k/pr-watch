@@ -1,0 +1,89 @@
+use prw_core::github::Wrote;
+use prw_pr::pr::Pr;
+
+use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
+
+use super::*;
+
+#[test]
+fn a_stacked_pr_waits_for_its_base() {
+    let mut world = World::behind("stacked");
+    let mut above = picture("stack");
+    above.base = BRANCH.into();
+    above.branch = "ORD-6-on-top".into();
+    world.pr("orders#168", Pr::BehindMain, above);
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), "orders#168", By::Check)
+        .unwrap();
+    assert!(
+        matches!(&ran, Ran::Waits(why) if why == "orders#168 is built on orders#167, which is behind main first")
+    );
+}
+
+#[test]
+fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
+    let mut world = World::new("squashed-run");
+    let mut conflicted = picture("old");
+    conflicted.conflicts = true;
+    world.pr(KEY, Pr::BehindMain, conflicted);
+    let place = world.worktree();
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks
+        .git
+        .expect_head()
+        .times(1)
+        .returning(|_| Ok("old".into()));
+    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks.checked_out("old");
+    mocks
+        .reads
+        .expect_commits()
+        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+    mocks
+        .branches
+        .expect_merged_into()
+        .returning(|_, _| Ok(vec![(166, "parent".into())]));
+    mocks
+        .git
+        .expect_is_ancestor()
+        .returning(|_, old, new| old == "parent" && new == "old");
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("parent".into()));
+    mocks
+        .git
+        .expect_rebase_onto()
+        .withf(move |at, upstream, since| {
+            at == place && upstream == UPSTREAM && since.as_deref() == Some("parent")
+        })
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .git
+        .expect_range_diff()
+        .returning(|_, _, _, _, _| Err(prw_core::git::Failed::Said("no pairs".into())));
+    mocks
+        .git
+        .expect_push_leased()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .writes
+        .expect_comment_once()
+        .withf(|_, number, body| *number == 167 && body.contains("#166 merged; rebased on main"))
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    mocks.writes.expect_set_base().never();
+    let state_dir = world.state_dir.clone();
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), KEY, By::Check)
+        .unwrap();
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}

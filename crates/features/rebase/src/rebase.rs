@@ -1,29 +1,23 @@
 use prw_core::config::Settings;
-use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, keep, log};
+use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
 
-use crate::attempt::Attempt;
 use crate::guards::Skip;
-use crate::note::Why;
 use crate::pushed::Pushed;
+use crate::rebases::Rebases;
 use crate::result::Last;
 use crate::retarget::Under;
 use crate::start::Start;
-use crate::turn::Turn;
-use crate::unsaved::Worktree;
 
 const FROM: &str = prw_push::push::REBASED_FROM;
 
@@ -46,114 +40,21 @@ pub enum By {
 }
 
 pub struct Rebase<'a> {
-    pub state_dir: &'a StateDir,
+    pub rebases: Rebases<'a>,
     pub repo: &'a Repo,
-    pub git: &'a GitCli,
     pub pr: &'a PrKey,
     pub folder: &'a Path,
     pub picture: &'a Picture,
 }
 
 impl Rebase<'_> {
-    pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, GitCli, PrKey), Failure> {
+    pub fn repo_of(state_dir: &StateDir, key: &str) -> Result<(Repo, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();
         let repo = Settings::of(state_dir)
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-        Ok((repo, GitCli::find().map_err(usage)?, pr))
-    }
-
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir, key: &str, by: By) -> Result<Ran, Failure> {
-        Self::run_under(ctx, state_dir, key, None, by)
-    }
-
-    pub fn run_under(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        key: &str,
-        under: Option<Under>,
-        by: By,
-    ) -> Result<Ran, Failure> {
-        let pr = PullRequest::load(ctx, key)?;
-        if !pr.is_rebasing() {
-            return Err(refused(format!(
-                "no rebase runs on {key}: it is {}",
-                ctx.word(&pr.kept().state)
-            )));
-        }
-        let kept = pr.into_kept();
-        let picture = ctx.picture(key)?;
-        if matches!(by, By::Check) && !Last::due(ctx, &picture) {
-            return Ok(Ran::Waits(
-                "not rebased, tried at this head and base".into(),
-            ));
-        }
-        let built_on = Self::base_of(ctx, &picture)?;
-        if let Some((base, _)) = &built_on {
-            if let Some(under) =
-                PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch())
-            {
-                return Ok(Ran::Waits(format!(
-                    "{key} is built on {base}, which is {} first",
-                    ctx.word(&under.kept().state).to_lowercase()
-                )));
-            }
-        }
-        let Some(_turn) = Turn::take(state_dir, by)? else {
-            return Ok(Ran::Waits("another rebase runs".into()));
-        };
-        let (repo, git, pr) = Self::tools(state_dir, key)?;
-        let folder = Worktree { state_dir, pr: &pr }
-            .ensure(ctx, &repo, &picture)
-            .map_err(|why| refused(why.to_string()))?;
-        let rebase = Rebase {
-            state_dir,
-            repo: &repo,
-            git: &git,
-            pr: &pr,
-            folder: &folder,
-            picture: &picture,
-        };
-        if let Some(skip) = Skip::before(&rebase).map_err(|why| refused(why.to_string()))? {
-            return rebase.skipped(ctx, &skip);
-        }
-        let target = rebase.target(ctx, under, built_on.as_ref().map(|(k, _)| k.as_str()))?;
-        let base = target.base.as_str();
-        let github = Github::find().map_err(usage)?;
-        checkouts::Checkouts::new(state_dir, &git, &github)
-            .clone_fetch(&repo, &[base])
-            .map_err(usage)?;
-        let upstream = format!("refs/remotes/origin/{base}");
-        Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
-        let tried = Attempt::start(&git, &folder, &upstream, target.since.as_deref())
-            .map_err(|why| usage(why.to_string()))?;
-        match tried {
-            Attempt::Clean => {
-                let why = match (&target.under, &built_on) {
-                    (Some(one), _) if one.base_set => Why::Merged(one.number),
-                    (Some(one), _) => Why::Squashed(one.number),
-                    (None, Some((other, _))) => {
-                        Why::Moved(other.parse::<PrKey>().map_or(0, |one| one.number()))
-                    }
-                    (None, None) => Why::Main,
-                };
-                let told = Pushed {
-                    why,
-                    base: (base, &upstream),
-                    since: target.since.as_deref(),
-                };
-                rebase.ended(ctx, "rebase", &kept.job, Some(&told))
-            }
-            Attempt::Stopped(files) => {
-                log::action(&format!(
-                    "{key}: the rebase stopped on {}: Conflicts with main",
-                    files.join(", ")
-                ));
-                let answer = PullRequest::done(ctx, key, "conflict", &kept.job)?;
-                Ok(Ran::Done(answer, "conflict"))
-            }
-        }
+        Ok((repo, pr))
     }
 
     pub(crate) fn target(
@@ -162,9 +63,10 @@ impl Rebase<'_> {
         under: Option<Under>,
         built_on: Option<&str>,
     ) -> Result<Target, Failure> {
+        let git = self.rebases.git;
         let under = match (under, built_on) {
             (Some(one), _) => Some(one),
-            (None, None) if self.picture.base == self.git.default_branch(self.folder) => {
+            (None, None) if self.picture.base == git.default_branch(self.folder) => {
                 if self.picture.conflicts {
                     Under::squashed(self)?
                 } else {
@@ -179,24 +81,20 @@ impl Rebase<'_> {
             .map_or(&self.picture.base, |one| &one.default)
             .clone();
         let since = match (&under, built_on) {
-            (Some(one), _) => Under::shared(self.git, self.folder, &self.picture.head, &one.head),
+            (Some(one), _) => Under::shared(git, self.folder, &self.picture.head, &one.head),
             (None, Some(base)) => keep::Keep::on(ctx.conn)
                 .note_get(FROM, base)
                 .ok()
                 .flatten()
-                .filter(|old| {
-                    self.git
-                        .run(self.folder, &["merge-base", "--is-ancestor", old, "HEAD"])
-                        .is_ok()
-                }),
+                .filter(|old| git.is_ancestor(self.folder, old, "HEAD")),
             (None, None) => None,
         };
         Ok(Target { under, base, since })
     }
 
-    fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
+    pub(crate) fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
         log::action(&format!("{}: not rebased: {}", self.picture.key, skip.text));
-        Last::skipped(ctx, self.state_dir, self.picture, skip)?;
+        Last::skipped(ctx, self.rebases.state_dir, self.picture, skip)?;
         Ok(Ran::Skipped(skip.text.clone()))
     }
 
@@ -208,23 +106,25 @@ impl Rebase<'_> {
         told: Option<&Pushed>,
     ) -> Result<Ran, Failure> {
         let Rebase {
-            state_dir,
+            rebases,
             repo,
-            git,
             folder,
             picture,
             ..
         } = *self;
+        let Rebases {
+            state_dir,
+            git,
+            account,
+            programs,
+            ..
+        } = rebases;
         let key = picture.key.as_str();
         let Some(from) = Start::read(ctx, key) else {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked(ctx, key, job, "no start head", why);
         };
-        if kind == "rebase"
-            && git
-                .run(folder, &["rev-parse", "HEAD"])
-                .is_ok_and(|head| head == from.head)
-        {
+        if kind == "rebase" && git.head(folder).is_ok_and(|head| head == from.head) {
             log::action(&format!("{key}: already on its base"));
             Start::clear(ctx, key)?;
             let answer = PullRequest::done(ctx, key, "rebased", job)?;
@@ -234,20 +134,18 @@ impl Rebase<'_> {
             let why = "the base moved while the conflict was solved; the next check rebases again";
             return Self::parked(ctx, key, job, "base moved", why);
         }
-        if !Github::find().is_ok_and(|github| {
-            let login = prw_errors::Login {
-                state_dir,
-                repo,
-                account: &github,
-            };
-            login.confirmed()
-        }) {
+        let login = prw_errors::Login {
+            state_dir,
+            repo,
+            account,
+        };
+        if !login.confirmed() {
             return Ok(Ran::Waits(
                 "gh does not post as you: nothing is pushed".into(),
             ));
         }
         let command = Settings::of(state_dir).rebase_check(&repo.name);
-        if let Some(skip) = Skip::check(&command, folder) {
+        if let Some(skip) = Skip::check(programs, &command, folder) {
             return self.skipped(ctx, &skip);
         }
         let pushed = Leased::push(git, folder, &picture.branch, &from.head).map_err(|why| {
@@ -263,7 +161,7 @@ impl Rebase<'_> {
             (Leased::Lost, _) => ("lease_lost", "conflict lease lost"),
         };
         if pushed == Leased::Pushed {
-            if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
+            if let Ok(head) = git.head(folder) {
                 Picture::moved(ctx, key, &head, true)?;
                 if Local::follow(git, repo, &picture.branch, &from.head, &head) {
                     log::action(&format!(
@@ -322,3 +220,7 @@ impl Rebase<'_> {
         Ok(None)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/rebase.rs"]
+mod tests;

@@ -6,8 +6,6 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
@@ -30,11 +28,11 @@ pub enum Press {
 }
 
 impl<'a> Checkout<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a GitCli, github: &'a Github) -> Self {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
         Checkout {
             state_dir,
             git,
-            branches: github,
+            branches,
         }
     }
 

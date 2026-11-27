@@ -19,6 +19,8 @@ const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
 const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
+const NO_EDITOR: &str = "core.editor=true";
+
 fn fetch_args(refs: &[String]) -> Vec<&str> {
     ["fetch", "--quiet", "origin"]
         .into_iter()
@@ -386,6 +388,28 @@ impl Git for GitCli {
 
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed> {
         self.done(dir, &["rebase", "--abort"])
+    }
+
+    fn rebase_onto(&self, dir: &Path, upstream: &str, since: Option<String>) -> Result<(), Failed> {
+        let mut args = vec![
+            "-c",
+            "rerere.enabled=true",
+            "-c",
+            "rerere.autoupdate=true",
+            "-c",
+            NO_EDITOR,
+            "rebase",
+            "--quiet",
+        ];
+        match &since {
+            Some(since) => args.extend(["--onto", upstream, since]),
+            None => args.push(upstream),
+        }
+        self.done(dir, &args)
+    }
+
+    fn rebase_continue(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["-c", NO_EDITOR, "rebase", "--continue"])
     }
 
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {

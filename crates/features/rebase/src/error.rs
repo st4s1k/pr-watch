@@ -33,3 +33,7 @@ impl From<prw_core::wire::Failure> for Error {
         Error::Stored(failure.line)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

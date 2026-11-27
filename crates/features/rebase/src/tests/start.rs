@@ -1,0 +1,50 @@
+use std::path::Path;
+
+use prw_core::git::MockGit;
+
+use crate::world::{World, KEY, NOW, UPSTREAM};
+
+use super::*;
+
+fn upstream_at(sha: Option<&'static str>) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_resolve()
+        .returning(move |_, _| sha.map(String::from));
+    git
+}
+
+fn keep(world: &mut World, git: &MockGit) -> Result<(), Failure> {
+    let folder = Path::new("acme-orders");
+    Start::keep_now(&mut world.ctx(NOW), git, folder, KEY, "old", UPSTREAM)
+}
+
+#[test]
+fn the_start_keeps_the_head_with_the_commit_of_its_base() {
+    let mut world = World::new("start-kept");
+    keep(&mut world, &upstream_at(Some("mainsha"))).unwrap();
+    let kept = Start::read(&world.ctx(NOW), KEY).unwrap();
+    assert_eq!((kept.head.as_str(), kept.onto.as_str()), ("old", "mainsha"));
+    assert_eq!(kept.base(), Some("main"));
+}
+
+#[test]
+fn a_base_that_is_not_in_the_checkout_keeps_no_start() {
+    let mut world = World::new("start-missing");
+    let why = keep(&mut world, &upstream_at(None)).unwrap_err();
+    assert_eq!(why.line, format!("no {UPSTREAM} in the checkout"));
+    assert_eq!(Start::read(&world.ctx(NOW), KEY), None);
+}
+
+#[test]
+fn the_base_moved_when_its_upstream_names_another_commit() {
+    let kept = Start {
+        head: "old".into(),
+        onto: "mainsha".into(),
+        upstream: "refs/remotes/origin/ORD-5-the-thing".into(),
+    };
+    let folder = Path::new("acme-orders");
+    assert!(!kept.base_moved(&upstream_at(Some("mainsha")), folder));
+    assert!(kept.base_moved(&upstream_at(Some("later")), folder));
+    assert!(kept.base_moved(&upstream_at(None), folder));
+    assert_eq!(kept.base(), Some("ORD-5-the-thing"));
+}

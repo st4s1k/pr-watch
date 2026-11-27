@@ -17,6 +17,7 @@ use crate::line::Line;
 use crate::qa::Qa;
 use crate::render::Render;
 use crate::row::Row;
+use crate::search::Search;
 use crate::transition::Transition;
 use crate::worklog::Worklog;
 
@@ -63,6 +64,7 @@ impl<'a> Word<'a> {
                 Export::open(self)?.sync(&filing, key, service)
             }
             JiraWord::Text(keys) => Export::open(self)?.text(keys),
+            JiraWord::Search(text) => Search { text }.run(self),
             JiraWord::Comment { key, file } => Comment { key, file }.run(self),
             JiraWord::Qa { key, file } => Qa { key, file }.run(self),
             JiraWord::Row { key, pr, file } => Row { key, pr, file }.run(self),

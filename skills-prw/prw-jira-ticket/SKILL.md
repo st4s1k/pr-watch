@@ -57,6 +57,7 @@ do not claim to know the ticket. Say exactly which file is missing and the URL t
 prw jira fetch ABC-123            # prints XML to stdout
 prw jira fetch ABC-123 out.xml    # writes to a file
 prw jira root ABC-123 ABC-120     # prints "KEY -> ROOT" per issue
+prw jira search OPR-068           # up to 10 tickets whose text holds the words: "KEY · status · summary"
 ```
 
 The commands read the credentials, fetch the issue-XML view, and **fail loudly** if the answer is

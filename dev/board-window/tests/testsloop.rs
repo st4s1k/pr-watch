@@ -321,7 +321,7 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
     w.runs = VecDeque::from([Ran::Yielded(vec![wait()])]);
     assert_eq!(
         TestsJob::release_suite(&mut w, SHA),
-        Suite::Stopped("PRJ-1 waits for the Mac".to_string())
+        Suite::Yielded("PRJ-1 waits for the Mac".to_string())
     );
     assert_eq!(
         w.said.last().unwrap(),

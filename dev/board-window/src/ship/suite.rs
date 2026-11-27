@@ -11,7 +11,15 @@ const LANE: &str = "tests";
 pub enum Suite {
     Green,
     Red { log: String, failed: Vec<String> },
+    Yielded(String),
     Stopped(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    Go,
+    Yielded,
+    Wait(String),
 }
 
 impl Suite {
@@ -50,7 +58,7 @@ impl Suite {
         })
     }
 
-    pub fn run(w: &mut dyn World, head: &str) -> Option<String> {
+    pub fn run(w: &mut dyn World, head: &str) -> Outcome {
         let sha = short(head);
         let again = w.freeze(LANE).is_some_and(|ids| !ids.is_empty());
         w.say(&format!(
@@ -60,13 +68,13 @@ impl Suite {
         match w.suite(head) {
             Self::Green => {
                 w.say(&format!("  suite passed on {sha}: release goes"));
-                None
+                Outcome::Go
             }
             Self::Red { log, failed } => {
                 let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&Failed::of(line).test)).collect();
                 if failed.is_empty() {
                     w.say(&format!("  suite on {sha}: only page tests failed, which are not queued: release goes"));
-                    return None;
+                    return Outcome::Go;
                 }
                 let before = w.queued_now(LANE);
                 let mut frozen = w.queue_failures(head, &log, &failed);
@@ -82,9 +90,15 @@ impl Suite {
                 }
                 frozen.retain(|id| now.contains(id));
                 w.keep_freeze(LANE, &frozen);
-                Some(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
+                Outcome::Wait(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
             }
-            Self::Stopped(why) => Some(format!("  release waits: the suite on {sha} did not count ({why}); the next cut runs it again")),
+            Self::Yielded(why) => {
+                w.say(&format!(
+                    "  release suite on {sha} yielded ({why}): waiting for the Mac, then running again"
+                ));
+                Outcome::Yielded
+            }
+            Self::Stopped(why) => Outcome::Wait(format!("  release waits: the suite on {sha} did not count ({why}); the next cut runs it again")),
         }
     }
 

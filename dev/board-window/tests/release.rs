@@ -800,6 +800,48 @@ fn a_suite_the_mac_slept_through_cuts_nothing_and_says_why() {
 }
 
 #[test]
+fn a_suite_that_yielded_to_a_job_session_waits_for_the_mac_and_runs_again() {
+    let mut w = kit();
+    w.suites = vec![
+        Suite::Yielded("PRJ-1 waits for the Mac".into()),
+        Suite::Green,
+    ];
+    w.macs = vec![
+        Ok(vec![]),
+        Ok(vec![MacWait {
+            pid: 1,
+            since: None,
+            folder: "/w/a".into(),
+            key: Some("PRJ-1".into()),
+        }]),
+        Ok(vec![]),
+    ];
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite"), ["suite at main0", "suite at main0"]);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+    assert_eq!(w.slept, [POLL]);
+    assert!(w.said.iter().any(|s| s
+        .contains("yielded (PRJ-1 waits for the Mac): waiting for the Mac, then running again")));
+    assert!(!w
+        .said
+        .iter()
+        .any(|s| s.contains("the next cut runs it again")));
+
+    let mut moved = kit();
+    moved.heads = vec!["main0".into(), "main1".into()];
+    moved.suites = vec![
+        Suite::Yielded("PRJ-1 waits for the Mac".into()),
+        Suite::Green,
+    ];
+    ReleaseCut::cut(&mut moved);
+    assert_eq!(
+        moved.steps_of("suite"),
+        ["suite at main0", "suite at main1"]
+    );
+    assert_eq!(moved.steps_of("cut "), ["cut v1.3.0 at main1"]);
+}
+
+#[test]
 fn a_red_suite_of_page_tests_only_releases() {
     let mut w = kit();
     w.suites = vec![red("serve::a")];

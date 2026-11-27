@@ -3,6 +3,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
+use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_sessions::{end::End, record::Record};
@@ -137,6 +138,7 @@ impl Close {
         if Self::held(state_dir, &session, ended)
             || !ctx.picture(key)?.mine
             || !ItemRow::open_findings(ctx, key)?.is_empty()
+            || !Debate::of(key).debating(ctx)?.is_empty()
         {
             return Ok(());
         }

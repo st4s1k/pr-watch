@@ -1230,6 +1230,136 @@ mod post_not_changed {
         check(&w, T9);
         assert_eq!(posts(&w), 0, "{:?}", w.s.gh_calls());
     }
+
+    #[test]
+    fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
+        let w = World::new(CONFIG);
+        common::auto_on(&w.s, "orders#167");
+        let remote = remote(&w.s);
+        github(&w, &remote, threads(None));
+        check(&w, T0);
+        let said = prw(
+            &w,
+            T0,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "t-1",
+                "no-change",
+                "outside the ticket",
+                "--reply",
+                "Not in this PR.",
+            ],
+        );
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert_eq!(
+            said.out.trim(),
+            "orders#167: t-1 not changed, its reply posts at the next check"
+        );
+        let waiting = prw(&w, T0, &["waiting", "orders", "167"]);
+        assert_eq!(waiting.code, 0, "{}", waiting.err);
+        assert!(
+            waiting
+                .out
+                .contains("reply in t-1: written, posts at the next check"),
+            "{}",
+            waiting.out
+        );
+        let post = prw(&w, T0, &["post-replies", "orders", "167"]);
+        assert_eq!(post.code, 0, "{}", post.err);
+        assert_eq!(
+            post.out.trim(),
+            "orders#167: none is due, 1 posts at the next check"
+        );
+    }
+
+    #[test]
+    fn a_not_changed_reply_with_a_fix_staged_still_says_it_waits_for_the_push() {
+        let (w, _) = written(CONFIG);
+        let off = prw(&w, T0, &["switch", "orders#167", "auto_push", "off"]);
+        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::stage(&w.s, "fix.txt", "the fix\n");
+        let staged = prw(&w, T0, &["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(staged.json()["outcome"], "staged");
+
+        let waiting = prw(&w, T0, &["waiting", "orders", "167"]);
+        assert_eq!(waiting.code, 0, "{}", waiting.err);
+        assert!(
+            waiting
+                .out
+                .contains("reply in t-1: written, posts with the next push"),
+            "{}",
+            waiting.out
+        );
+        let post = prw(&w, T0, &["post-replies", "orders", "167"]);
+        assert_eq!(post.code, 0, "{}", post.err);
+        assert!(post.out.contains("1 wait for a push"), "{}", post.out);
+
+        let again = prw(
+            &w,
+            T0,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "t-1",
+                "no-change",
+                "outside the ticket",
+                "--reply",
+                "Not in this PR.",
+            ],
+        );
+        assert_eq!(again.code, 0, "{}", again.err);
+        assert_eq!(
+            again.out.trim(),
+            "orders#167: t-1 not changed, its reply is posted after the push"
+        );
+    }
+
+    #[test]
+    fn with_post_every_reply_off_the_not_changed_reply_words_keep_naming_the_push() {
+        let w = World::new(OFF);
+        common::auto_on(&w.s, "orders#167");
+        let remote = remote(&w.s);
+        github(&w, &remote, threads(None));
+        check(&w, T0);
+        let said = prw(
+            &w,
+            T0,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "t-1",
+                "no-change",
+                "outside the ticket",
+                "--reply",
+                "Not in this PR.",
+            ],
+        );
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert_eq!(
+            said.out.trim(),
+            "orders#167: t-1 not changed, its reply is posted after the push"
+        );
+        let waiting = prw(&w, T0, &["waiting", "orders", "167"]);
+        assert_eq!(waiting.code, 0, "{}", waiting.err);
+        assert!(
+            waiting
+                .out
+                .contains("reply in t-1: written, posts with the next push"),
+            "{}",
+            waiting.out
+        );
+        let post = prw(&w, T0, &["post-replies", "orders", "167"]);
+        assert_eq!(post.code, 0, "{}", post.err);
+        assert_eq!(
+            post.out.trim(),
+            "orders#167: none is due, 1 wait for a push"
+        );
+    }
 }
 
 mod reply_answered {

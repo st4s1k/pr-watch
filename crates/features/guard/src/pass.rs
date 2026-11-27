@@ -27,7 +27,12 @@ fn of_an_old_chat(limits: &str) -> bool {
         .is_ok_and(|limits| limits["kind"].as_str() == Some(Kind::Chat.word()))
 }
 
-pub fn hook(limits: &str, in_cache: limits::CacheUsage, in_ref: limits::RefRepo) -> ExitCode {
+pub fn hook(
+    limits: &str,
+    in_cache: limits::CacheUsage,
+    in_ref: limits::RefRepo,
+    tracked: limits::Tracked,
+) -> ExitCode {
     let mut input = String::new();
     let verdict = std::io::stdin()
         .read_to_string(&mut input)
@@ -37,7 +42,7 @@ pub fn hook(limits: &str, in_cache: limits::CacheUsage, in_ref: limits::RefRepo)
             if of_an_old_chat(limits) {
                 return Ok((Pass::Plain, String::new()));
             }
-            let limits = limits::Limits::parse(limits, in_cache, in_ref)?;
+            let limits = limits::Limits::parse(limits, in_cache, in_ref, tracked)?;
             let heavy = ToolCall::of(&call, &limits).check().inspect_err(|line| {
                 Refused {
                     kind: limits.kind.word(),

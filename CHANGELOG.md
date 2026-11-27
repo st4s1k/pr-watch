@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build or fix session runs its repo's own scripts
+
+- **Fixed** A build or fix session may now run a script that git tracks in its folder, as `bash <script>` or
+  `python3 -I <script>`. Before, it was refused and could end up editing the script's output by hand.
+- **Changed** A session that names such a script by its path is told the form to use.
+
 ### A drafted reply posts once after a push
 
 - **Fixed** A drafted reply is no longer posted twice when two runs post a PR's replies at the same time.

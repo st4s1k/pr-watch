@@ -470,7 +470,8 @@ fn the_word_block_lists_exactly_the_kinds_table() {
         assert!(
             rules.contains("Bash(pgrep:*)")
                 && rules.contains("Bash(ps:*)")
-                && rules.contains("Bash(bash -n:*)"),
+                && rules.contains("Bash(bash -n:*)")
+                && rules.contains("Bash(kubectl kustomize:*)"),
             "{kind}"
         );
     }
@@ -1012,6 +1013,43 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
         "bash",
     ] {
         assert!(refused(&run(command)), "{command}");
+    }
+}
+
+#[test]
+fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash(&s, &plan, &folder, command);
+    assert_eq!(run("kubectl kustomize").code, 0);
+    assert_eq!(
+        run("kubectl kustomize accounts-bootstrap/overlays/holodeck").code,
+        0
+    );
+    assert_eq!(run(&format!("kubectl kustomize {folder}/overlays")).code, 0);
+    for command in [
+        "kubectl get pods",
+        "kubectl apply -f a.yaml",
+        "kubectl kustomize -o out.yaml dir",
+        "kubectl kustomize --enable-helm dir",
+        "kubectl kustomize --enable-alpha-plugins dir",
+        "kubectl kustomize ../other",
+        "kubectl kustomize /etc",
+        "kubectl kustomize https://example.com/repo",
+        "kubectl kustomize git::https://example.com/repo",
+        "kubectl kustomize a b",
+        "kubectl",
+    ] {
+        let out = run(command);
+        assert!(
+            refused(&out)
+                && out
+                    .err
+                    .contains("kubectl runs only as kubectl kustomize [<dir>] in your folder"),
+            "{command}: code={} err={}",
+            out.code,
+            out.err
+        );
     }
 }
 

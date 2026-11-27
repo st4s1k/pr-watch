@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A drafted reply posts once after a push
+
+- **Fixed** A drafted reply is no longer posted twice when two runs post a PR's replies at the same time.
+- **Changed** The second run skips that reply and logs it as `posted already, or another run posts it now`.
+
 ### A resolved comment leaves `prw open` at once
 
 - **Fixed** `prw open` no longer lists a comment whose thread you resolved with `prw resolve`.

@@ -379,64 +379,74 @@ impl Picture {
             .and_then(|facts| serde_json::from_str(&facts).ok())
     }
 
-    pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
+    fn rewrite(
+        ctx: &mut Ctx,
+        key: &str,
+        change: impl FnOnce(&mut Ctx, &mut Picture) -> Result<bool, Failure>,
+    ) -> Result<(), Failure> {
         let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
             return Ok(());
         };
         let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
             return Ok(());
         };
-        if picture.head != head {
-            Replaced::of(key).keep(ctx, &picture.head)?;
-        }
-        picture.head = head.into();
-        picture.unread_head();
-        if level {
-            picture.behind_main = false;
-            picture.conflicts = false;
-            picture.merge_state.clear();
+        if !change(ctx, &mut picture)? {
+            return Ok(());
         }
         let at = keep::Keep::on(ctx.conn)
             .picture_at(PR, key)?
             .unwrap_or(ctx.now);
         let kept = serde_json::to_string(&picture).unwrap_or(facts);
         keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+    }
+
+    pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
+        Self::rewrite(ctx, key, |ctx, picture| {
+            if picture.head != head {
+                Replaced::of(key).keep(ctx, &picture.head)?;
+            }
+            picture.head = head.into();
+            picture.unread_head();
+            if level {
+                picture.behind_main = false;
+                picture.conflicts = false;
+                picture.merge_state.clear();
+            }
+            Ok(true)
+        })
     }
 
     pub fn clear_draft(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
-            return Ok(());
-        };
-        let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
-            return Ok(());
-        };
-        if !picture.draft {
-            return Ok(());
-        }
-        picture.draft = false;
-        let at = keep::Keep::on(ctx.conn)
-            .picture_at(PR, key)?
-            .unwrap_or(ctx.now);
-        let kept = serde_json::to_string(&picture).unwrap_or(facts);
-        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+        Self::rewrite(ctx, key, |_, picture| {
+            Ok(std::mem::take(&mut picture.draft))
+        })
     }
 
     pub fn set_base(ctx: &mut Ctx, key: &str, base: &str) -> Result<(), Failure> {
-        let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
-            return Ok(());
-        };
-        let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
-            return Ok(());
-        };
-        if picture.base == base {
-            return Ok(());
+        Self::rewrite(ctx, key, |_, picture| {
+            let changed = picture.base != base;
+            picture.base = base.into();
+            Ok(changed)
+        })
+    }
+
+    pub fn thread_resolved(ctx: &mut Ctx, thread: &str) -> Result<(), Failure> {
+        for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
+            Self::rewrite(ctx, &key, |_, picture| Ok(picture.resolve(thread)))?;
         }
-        picture.base = base.into();
-        let at = keep::Keep::on(ctx.conn)
-            .picture_at(PR, key)?
-            .unwrap_or(ctx.now);
-        let kept = serde_json::to_string(&picture).unwrap_or(facts);
-        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+        Ok(())
+    }
+
+    fn resolve(&mut self, thread: &str) -> bool {
+        let Some(at) = self.threads.iter().position(|one| one.id == thread) else {
+            return false;
+        };
+        let resolved = self.threads.remove(at);
+        if resolved.open() {
+            self.teammate_comments = self.teammate_comments.saturating_sub(1);
+        }
+        self.resolved_threads.push(resolved);
+        true
     }
 
     pub fn opened(conn: &mut Connection, key: &str, ticket: &str, now: i64) -> Result<(), Failure> {

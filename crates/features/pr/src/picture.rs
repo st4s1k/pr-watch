@@ -1,6 +1,6 @@
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_core::wire::{refused, Failure};
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, PR};
@@ -435,6 +435,20 @@ impl Picture {
             .unwrap_or(ctx.now);
         let kept = serde_json::to_string(&picture).unwrap_or(facts);
         keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+    }
+
+    pub fn opened(conn: &mut Connection, key: &str, ticket: &str, now: i64) -> Result<(), Failure> {
+        if keep::Keep::on(conn).picture(PR, key)?.is_some() {
+            return Ok(());
+        }
+        let picture = Picture {
+            key: key.into(),
+            mine: true,
+            ticket: ticket.into(),
+            ..Picture::default()
+        };
+        let kept = serde_json::to_string(&picture).map_err(|why| refused(why.to_string()))?;
+        keep::Keep::on(conn).put_picture(PR, key, now, &kept)
     }
 
     pub fn label(&self, thread_id: &str) -> String {

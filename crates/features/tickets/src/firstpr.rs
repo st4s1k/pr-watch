@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::github::{Github, Wrote};
+use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
+use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
 use crate::ticket::Ticket;
@@ -144,6 +146,20 @@ impl FirstPr<'_> {
         Ok(Github::find()?.open_pr_on(watched, branch)?)
     }
 
+    fn keep_opened(
+        conn: &mut Connection,
+        repo: &str,
+        address: &str,
+        ticket: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        if let Some((_, number)) = settings::Repo::pull_of(address) {
+            let key = PrKey::new(repo, number).to_string();
+            Picture::opened(conn, &key, ticket, now)?;
+        }
+        Ok(())
+    }
+
     fn pushed(
         folder: &Path,
         named: Option<String>,
@@ -227,6 +243,7 @@ impl FirstPr<'_> {
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.to_string()))?;
         if step.as_deref() == Some("pr") {
             if let Some(url) = Self::listed(&watched, here.branch_or(ticket))? {
+                Self::keep_opened(conn, &here.repo, &url, ticket, now)?;
                 return Ok(format!("{key}: {url} is open, no second PR"));
             }
         }
@@ -248,6 +265,7 @@ impl FirstPr<'_> {
             &Self::titled(ticket, self.title),
             &body,
         )?;
+        Self::keep_opened(conn, &here.repo, &address, ticket, now)?;
         let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
         if !part && step.as_deref() != Some("pr") {
             Words { session, key }.reached(reg, conn, "pr", now)?;

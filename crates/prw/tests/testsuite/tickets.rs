@@ -2668,6 +2668,93 @@ mod tickets_first_pr {
     }
 
     #[test]
+    fn a_pr_opened_by_pr_staged_can_be_edited_at_once_by_its_session_and_not_another() {
+        let (w, (message, body)) = at_test("edit-at-once");
+        let me = (the_id(), "edit-at-once");
+        assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
+        w.s.world(
+            &json!({"answers": [
+                answer(&["pr", "create"], &[], format!("{URL}\n")),
+                answer(&["pr", "edit"], &[], String::new()),
+            ]})
+            .to_string(),
+        );
+        let opened = say(
+            &w,
+            me,
+            &[
+                "pr-staged",
+                KEY,
+                "--title",
+                "Add the void flag",
+                "--message-file",
+                message.to_str().unwrap(),
+                "--body-file",
+                body.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(opened.code, 0, "{}", opened.err);
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+             VALUES ('PRJ-99-orders-build', 'build', 'PRJ-99', '', '', '', '', 1, 'running')",
+            [],
+        )
+        .unwrap();
+        let other = w.s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "PRJ-99-orders-build")],
+            "",
+            &["pr-edit", "orders#167", "--title", "nope"],
+        );
+        assert_eq!(other.code, 1, "{} {}", other.out, other.err);
+        assert!(
+            other.err.contains("orders#167 is not your PR"),
+            "{}",
+            other.err
+        );
+        let edits = |s: &testkit::Sandbox| -> Vec<String> {
+            s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.starts_with("pr edit"))
+                .collect()
+        };
+        assert!(edits(&w.s).is_empty(), "{:?}", edits(&w.s));
+
+        let edited = say(
+            &w,
+            me,
+            &["pr-edit", "orders#167", "--title", "[PRJ-10] Better title"],
+        );
+        assert_eq!(edited.code, 0, "{} {}", edited.out, edited.err);
+        assert_eq!(
+            edits(&w.s),
+            ["pr edit 167 -R acme/orders --title [PRJ-10] Better title"]
+        );
+
+        let pr = node(
+            167,
+            "me",
+            "[PRJ-10] Better title",
+            json!({"headRefName": KEY}),
+        );
+        open_prs_with(&w.s, &[(167, pr)], vec![]);
+        check(&w, "2026-11-02T09:05:00Z");
+        let cards = w.run(&[], "", &["cards", "--json"]).json();
+        let card = cards["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["key"] == "orders#167")
+            .cloned()
+            .unwrap_or_else(|| panic!("orders#167 missing: {cards}"));
+        assert_eq!(card["title"], "[PRJ-10] Better title");
+        assert_eq!(card["branch"], KEY);
+        assert_eq!(card["author"], "me");
+    }
+
+    #[test]
     fn a_word_with_nothing_staged_opens_no_pr() {
         let (w, _jira, _remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
         let server = serve(&w, "bare");
@@ -7943,6 +8030,82 @@ mod tickets_parts {
         };
         assert_eq!(held("ops#168"), "held: waits for orders #167 to merge");
         assert_ne!(held("orders#167"), "held: waits for orders #167 to merge");
+    }
+
+    #[test]
+    fn a_part_pr_opened_by_pr_staged_can_be_edited_at_once() {
+        let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+        let config = w.s.home().join(".gitconfig");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text.push_str(&format!(
+            "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n\tinsteadOf = git@github.com:acme/ops.git\n",
+            remote.dir.display()
+        ));
+        std::fs::write(&config, text).unwrap();
+        let server = serve(&w, "story");
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            true
+        );
+        for word in ["plan", "planned"] {
+            assert_eq!(say(&w, (story_id(), "story"), &["step", KEY, word]).code, 0);
+        }
+        let work = w.s.state().join("tickets").join(KEY);
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(
+            work.join("plan.md"),
+            "Repo: orders\nAlso in: ops: the ops side of the void flag\n",
+        )
+        .unwrap();
+        std::fs::write(work.join("notes-ops.md"), "Base: main\n").unwrap();
+        check_with(&w, "2026-11-02T09:05:00Z", "part");
+        server.stop();
+
+        let folder = w.s.state().join("checkouts/tickets/ops-PRJ-10");
+        std::fs::write(folder.join("ops.txt"), "the ops side\n").unwrap();
+        git(&w.s, &folder, &["add", "ops.txt"]);
+        let (message, body) = (work.join("commit-ops.md"), work.join("description-ops.md"));
+        std::fs::write(&message, "Add the ops side\n").unwrap();
+        std::fs::write(&body, "What: the ops side.\n").unwrap();
+        w.s.world(
+            &json!({"answers": [
+                answer(&["pr", "create"], &[], format!("{URL}\n")),
+                answer(&["pr", "edit"], &[], String::new()),
+            ]})
+            .to_string(),
+        );
+        let opened = say(
+            &w,
+            (part_id(), "part"),
+            &[
+                "pr-staged",
+                "PRJ-10@ops",
+                "--title",
+                "Add the ops side",
+                "--message-file",
+                message.to_str().unwrap(),
+                "--body-file",
+                body.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(opened.code, 0, "{}", opened.err);
+
+        let edited = say(
+            &w,
+            (part_id(), "part"),
+            &["pr-edit", "ops#168", "--title", "[PRJ-10] Better ops"],
+        );
+        assert_eq!(edited.code, 0, "{} {}", edited.out, edited.err);
+        let edits: Vec<String> =
+            w.s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.starts_with("pr edit"))
+                .collect();
+        assert_eq!(
+            edits,
+            ["pr edit 168 -R acme/ops --title [PRJ-10] Better ops"]
+        );
     }
 
     #[test]

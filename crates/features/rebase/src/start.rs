@@ -1,7 +1,6 @@
 use std::path::Path;
 
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
@@ -18,15 +17,15 @@ pub struct Start {
 impl Start {
     pub fn keep_now(
         ctx: &mut Ctx,
-        git: &GitCli,
+        git: &dyn Git,
         folder: &Path,
         key: &str,
         head: &str,
         upstream: &str,
     ) -> Result<(), Failure> {
         let onto = git
-            .run(folder, &["rev-parse", upstream])
-            .map_err(|why| usage(said(why)))?;
+            .resolve(folder, upstream)
+            .ok_or_else(|| usage(format!("no {upstream} in the checkout")))?;
         keep::Keep::on(ctx.conn).note_put(KEPT, key, &format!("{head} {onto} {upstream}"))
     }
 
@@ -52,8 +51,11 @@ impl Start {
         keep::Keep::on(ctx.conn).note_del(KEPT, key)
     }
 
-    pub fn base_moved(&self, git: &GitCli, folder: &Path) -> bool {
-        git.run(folder, &["rev-parse", &self.upstream])
-            .map_or(true, |now| now != self.onto)
+    pub fn base_moved(&self, git: &dyn Git, folder: &Path) -> bool {
+        git.resolve(folder, &self.upstream).as_ref() != Some(&self.onto)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/start.rs"]
+mod tests;

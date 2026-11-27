@@ -1,8 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::footer::Footer;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
-use prw_core::prwrites::PrWrites;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, REBASED_SAME};
@@ -11,6 +9,7 @@ use prw_push::rangediff::Span;
 
 use crate::note::Why;
 use crate::rebase::Rebase;
+use crate::rebases::Rebases;
 use crate::result::Rebased;
 
 pub struct Pushed<'a> {
@@ -28,19 +27,24 @@ impl Pushed<'_> {
 
     pub fn after(&self, ctx: &mut Ctx, rebase: &Rebase) -> Result<(), Failure> {
         let Rebase {
-            state_dir,
+            rebases,
             repo,
-            git,
             folder,
             picture,
             ..
         } = *rebase;
+        let Rebases {
+            state_dir,
+            git,
+            writes,
+            ..
+        } = rebases;
         let key = picture.key.as_str();
-        let sha = |name: &str| git.run(folder, &["rev-parse", name]).unwrap_or_default();
+        let sha = |name: &str| git.resolve(folder, name).unwrap_or_default();
         let (onto, now) = (sha(self.base.1), sha("HEAD"));
         let old_base = self.since.map_or_else(
             || {
-                git.run(folder, &["merge-base", &picture.head, &onto])
+                git.merge_base(folder, &picture.head, &onto)
                     .unwrap_or_default()
             },
             String::from,
@@ -82,14 +86,16 @@ impl Pushed<'_> {
         let body = Why::text(&words, &patches, &check);
         let pr_key: PrKey = key.parse()?;
         let number = pr_key.number();
-        let posted = Github::find().and_then(|github| {
-            github
-                .comment_once(repo, number, &Footer::Short.add(&body))
-                .landed()
-        });
+        let posted = writes
+            .comment_once(repo, number, &Footer::Short.add(&body))
+            .landed();
         if let Err(failed) = posted {
             log::action(&format!("{key}: no comment after the push: {failed}"));
         }
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/pushed.rs"]
+mod tests;

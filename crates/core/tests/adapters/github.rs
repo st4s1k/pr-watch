@@ -139,6 +139,20 @@ pub(crate) mod github_owner {
     }
 
     #[test]
+    fn a_branch_with_an_open_pr_or_one_someone_else_merged_has_none_under_it() {
+        let one = |state: &str, author: &str| {
+            json!({"number": 160, "state": state, "baseRefName": "main", "headRefOid": "abc",
+            "author": {"login": author}, "isCrossRepository": false})
+        };
+        for listed in [json!([one("OPEN", "me")]), json!([one("MERGED", "ann")])] {
+            let _s = sandbox(json!([{"args": ["pr", "list"], "stdout": listed.to_string()}]));
+            let github = Github::find().expect("the fake gh");
+            let found = github.merged_under(&repo(), "feature/x", "main");
+            assert_eq!(found.unwrap(), None, "{listed}");
+        }
+    }
+
+    #[test]
     fn githubs_no_is_a_refusal() {
         let _s =
             sandbox(json!([{"args": ["api"], "stderr": "HTTP 422: Validation Failed", "code": 1}]));

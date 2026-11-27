@@ -1,9 +1,8 @@
+use prw_core::branches::Branches;
 use prw_core::git::Git;
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -23,6 +22,8 @@ use crate::Error;
 pub struct Worktree<'a> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
+    pub git: &'a dyn Git,
+    pub branches: &'a dyn Branches,
 }
 
 impl Worktree<'_> {
@@ -31,13 +32,12 @@ impl Worktree<'_> {
     }
 
     fn stopped(&self) -> bool {
-        GitCli::find().is_ok_and(|git| Stopped::at(&self.folder(), &git).is())
+        Stopped::at(&self.folder(), self.git).is()
     }
 
     pub fn stopped_at(&self, head: &str) -> bool {
         let folder = self.folder();
-        folder.exists()
-            && GitCli::find().is_ok_and(|git| git.rebasing_from(&folder).as_deref() == Some(head))
+        folder.exists() && self.git.rebasing_from(&folder).as_deref() == Some(head)
     }
 
     fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {
@@ -52,9 +52,7 @@ impl Worktree<'_> {
         }) else {
             return Ok(false);
         };
-        let free = GitCli::find()
-            .is_ok_and(|git| Stopped::at(&self.folder(), &git).holds_no_work_of_its_own());
-        if !free {
+        if !Stopped::at(&self.folder(), self.git).holds_no_work_of_its_own() {
             return Ok(false);
         }
         prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &held)?;
@@ -86,11 +84,10 @@ impl Worktree<'_> {
 
     pub fn give_up_rebase(&self, ctx: &Ctx) -> String {
         let folder = self.folder();
-        let git = GitCli::find().ok();
-        let stopped = git.as_ref().map(|git| Stopped::at(&folder, git));
-        let Some(stopped) = stopped.filter(Stopped::is) else {
+        let stopped = Stopped::at(&folder, self.git);
+        if !stopped.is() {
             return "no rebase is stopped there".into();
-        };
+        }
         stopped.give_up(ctx);
         if !stopped.is() {
             return "given up".into();
@@ -127,16 +124,12 @@ impl Worktree<'_> {
     }
 
     fn has_leftovers(&self, head: &str) -> bool {
-        let (Ok(git), Ok(github)) = (GitCli::find(), Github::find()) else {
-            return false;
-        };
-        let checkouts = Checkouts::new(self.state_dir, &git, &github);
+        let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
         !checkouts.leftovers(self.pr, head).is_empty()
     }
 
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
-        let (git, github) = (GitCli::find()?, Github::find()?);
-        let found = Checkout::of(self.state_dir, &git, &github)
+        let found = Checkout::of(self.state_dir, self.git, self.branches)
             .ensure(ctx, repo, self.pr, picture)
             .map_err(Error::Push);
         if !Self::unsaved(&found) {
@@ -164,3 +157,7 @@ impl Worktree<'_> {
         matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/unsaved.rs"]
+mod tests;

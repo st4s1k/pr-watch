@@ -1,10 +1,8 @@
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
-use prw_core::github::Github;
-use prw_core::process::{self, Failed};
-use prw_core::prreads::PrReads;
+use prw_core::process::Failed;
+use prw_core::programs::Programs;
 use prw_push::local::Local;
 
 use crate::rebase::Rebase;
@@ -12,7 +10,6 @@ use crate::Error;
 
 const CHECK_LIMIT: Duration = Duration::from_secs(1800);
 const TAIL: usize = 20;
-const EXIT: &str = "prw-exit:";
 
 pub struct Skip {
     pub why: &'static str,
@@ -31,19 +28,18 @@ impl Skip {
 
     pub fn before(rebase: &Rebase) -> Result<Option<Skip>, Error> {
         let Rebase {
-            git,
+            rebases,
             repo,
             pr,
             folder,
             picture,
-            ..
         } = *rebase;
         let head = picture.head.as_str();
-        if let Some(text) = Local::problem(git, repo, folder, &picture.branch, [head, head]) {
+        if let Some(text) = Local::problem(rebases.git, repo, folder, &picture.branch, [head, head])
+        {
             return Ok(Some(Skip::new("local", text)));
         }
-        let github = Github::find()?;
-        let people = github.commits(repo, pr.number())?;
+        let people = rebases.reads.commits(repo, pr.number())?;
         let others = foreign(&people, &repo.me);
         Ok((!others.is_empty()).then(|| {
             let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();
@@ -54,19 +50,12 @@ impl Skip {
         }))
     }
 
-    #[allow(clippy::disallowed_methods)]
-    pub fn check(command: &str, folder: &Path) -> Option<Skip> {
+    pub fn check(programs: &dyn Programs, command: &str, folder: &Path) -> Option<Skip> {
         if command.is_empty() {
             return None;
         }
-        let mut run = Command::new("/bin/sh");
-        run.current_dir(folder)
-            .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
-        let (passed, output) = match process::run(run, "the check", CHECK_LIMIT) {
-            Ok(reply) => {
-                let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
-                (code.trim() == "0", said.to_string())
-            }
+        let (passed, output) = match programs.run_check(folder, command, CHECK_LIMIT) {
+            Ok(ran) => ran,
             Err(Failed::TimedOut) => (
                 false,
                 format!("stopped after {} min", CHECK_LIMIT.as_secs() / 60),
@@ -105,3 +94,7 @@ fn foreign(people: &[(String, String)], me: &str) -> Vec<String> {
     others.dedup();
     others
 }
+
+#[cfg(test)]
+#[path = "tests/guards.rs"]
+mod tests;

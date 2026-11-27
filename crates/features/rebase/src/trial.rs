@@ -24,6 +24,13 @@ pub(crate) struct Trial;
 impl Trial {
     pub(crate) fn run(round: &mut Round) {
         let Ok(git) = GitCli::find() else { return };
+        let github = match Github::find() {
+            Ok(github) => github,
+            Err(why) => {
+                log::action(&format!("no trial merge: {why}"));
+                return;
+            }
+        };
         let state_dir = round.state_dir;
         let settings = Settings::of(state_dir);
         for picture in Pictures::found(round.found)
@@ -36,7 +43,7 @@ impl Trial {
             let Some(repo) = settings.repo(pr.repo()) else {
                 continue;
             };
-            match Self::look(&git, state_dir, &repo, picture) {
+            match Self::look(&git, &github, state_dir, &repo, picture) {
                 Ok(Some((behind, conflicts, base_facts))) => {
                     picture.behind_main = behind;
                     picture.conflicts = conflicts;
@@ -49,7 +56,12 @@ impl Trial {
                 Ok(None) => {}
                 Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
             }
-            let tree = Worktree { state_dir, pr: &pr };
+            let tree = Worktree {
+                state_dir,
+                pr: &pr,
+                git: &git,
+                branches: &github,
+            };
             let turn = Turn::take(state_dir, By::Check).ok().flatten();
             if turn.is_some() && tree.stopped_at(&picture.head) {
                 picture.conflicts = true;
@@ -59,12 +71,12 @@ impl Trial {
 
     fn look(
         git: &GitCli,
+        github: &Github,
         state_dir: &StateDir,
         repo: &Repo,
         picture: &Picture,
     ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
-        let github = Github::find()?;
-        let clone = checkouts::Checkouts::new(state_dir, git, &github)
+        let clone = checkouts::Checkouts::new(state_dir, git, github)
             .clone_fetch(repo, &[&picture.base, &picture.branch])?;
         if picture.base != git.default_branch(&clone) {
             return Ok(None);

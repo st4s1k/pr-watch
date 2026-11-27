@@ -1,7 +1,7 @@
 # Controls list
 Every control of the web page that part 36 of the egui window deleted, card by card: what it sent, the Rust item that built it, the test that covers it. Read from the page's `dashboard/` against prw serve on 2026-10-31 (part 1 of the switch item); the page and its folder are gone, and the lines stay as the window's feature map.
 The page read /api/status, /api/stream and its parts from prw. `crates/prw/tests/testsuite/controls.rs` reads this file: each line names a test file or block, and `prw serve` answers every backticked request under Cards.
-The window's feature map (DECISIONS "The window's controls list is its feature map: one test presses each listed control by label"; the dev chat added it on 2026-11-23, part 35 of the move to egui). `crates/window/tests/controls.rs` reads this file too. Each control line ends with what the egui window does with it: `window: <pane> › <label>` names the pane as the View menu names it (the top bar, the status bar, the sidebar and the menu-bar panel are named so) and the control's accessible label as the window draws it; the test opens the pane over the worlds in `crates/window/tests/worlds/`, presses the control and checks the request. A request the window sends that is not the page's follows as `sends <request>`, with no backticks. `asks first` after a window segment says its press shows a question before it sends anything, and Cancel sends nothing. `window: dropped` is followed by `DECISIONS "<title>"`, the entry that drops the control on purpose. `window: missing <pane> › <label>` says the window has not built it yet: it is listed by the ignored test `no_listed_control_is_missing_from_the_window`. A part that moves or renames a control edits its segment in the same commit. `locked: <why>` after a window segment says the control is drawn disabled there and why; without it a disabled control fails the walk. A press that sends something shows its new state in the next frame, dim, until its answer (`Pending`, `crates/window/src/pending.rs`); part 1 covers Rebase now, Rebase all behind, Auto-fix, Auto-push, a repo's Automatic review and a ticket's Fully automatic (`crates/window/tests/rebasenow.rs`). Approve says "Approving…", the busy answer says "Starting the review…" or "Queuing…", and a Sessions row's Stop, End session, Export and End it say "Stopping…", "Ending…" or "Exporting…" (`crates/window/tests/reviews.rs`, `crates/window/tests/reviewgo.rs`, `crates/window/tests/sessions.rs`). A ticket's presses show a word the same way, on its row, its card and its PR's card. The word is "Starting…", "Resuming…", "Giving back…", "Moving…", "Building…", "Sending…" or "Stopping…" (`crates/window/tests/ticketactions.rs`, `crates/window/tests/ticketasks.rs`, `crates/window/tests/mytickets.rs`, `crates/window/tests/cardpresses.rs`). The controls scene check for these comes in part 5. The chat's Stop and End chat session say "Stopping…" and "Ending…" the same way, from the chat's own calls in flight (`crates/window/tests/chat.rs`).
+The window's feature map (DECISIONS "The window's controls list is its feature map: one test presses each listed control by label"; the dev chat added it on 2026-11-23, part 35 of the move to egui). `crates/window/tests/controls.rs` reads this file too. Each control line ends with what the egui window does with it: `window: <pane> › <label>` names the pane as the View menu names it (the top bar, the status bar, the sidebar and the menu-bar panel are named so) and the control's accessible label as the window draws it; the test opens the pane over the worlds in `crates/window/tests/worlds/`, presses the control and checks the request. A request the window sends that is not the page's follows as `sends <request>`, with no backticks. `asks first` after a window segment says its press shows a question before it sends anything, and Cancel sends nothing. `window: dropped` is followed by `DECISIONS "<title>"`, the entry that drops the control on purpose. `window: missing <pane> › <label>` says the window has not built it yet: it is listed by the ignored test `no_listed_control_is_missing_from_the_window`. A part that moves or renames a control edits its segment in the same commit. `locked: <why>` after a window segment says the control is drawn disabled there and why; without it a disabled control fails the walk. `at once: <words>` after a window segment says the press holds before any answer and checks the next frame for pending `<words>` (or `at once: flipped` for a switch that flips and goes dim). A press that sends something shows its new state in the next frame, dim, until its answer (`Pending`, `crates/window/src/pending.rs`); part 1 covers Rebase now, Rebase all behind, Auto-fix, Auto-push, a repo's Automatic review and a ticket's Fully automatic (`crates/window/tests/rebasenow.rs`). Approve says "Approving…", the busy answer says "Starting the review…" or "Queuing…", and a Sessions row's Stop, End session, Export and End it say "Stopping…", "Ending…" or "Exporting…" (`crates/window/tests/reviews.rs`, `crates/window/tests/reviewgo.rs`, `crates/window/tests/sessions.rs`). A ticket's presses show a word the same way, on its row, its card and its PR's card. The word is "Starting…", "Resuming…", "Giving back…", "Moving…", "Building…", "Sending…" or "Stopping…" (`crates/window/tests/ticketactions.rs`, `crates/window/tests/ticketasks.rs`, `crates/window/tests/mytickets.rs`, `crates/window/tests/cardpresses.rs`). The chat's Stop and End chat session say "Stopping…" and "Ending…" the same way, from the chat's own calls in flight (`crates/window/tests/chat.rs`).
 
 ## Cards
 ### header
@@ -27,41 +27,41 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Open Settings
 
 ### PRs of others (All and the repo tabs)
-- Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post · window: PR reviews › Approve · window: PR reviews › Approve again
-- Review now and Go first (button) · `POST /api/action review-now` · rust-reviews · test: reviews_queue · window: PR reviews › Review now · window: PR reviews › Go first
-- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: PR reviews › Stop · asks first
-- End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: status_runs · window: Sessions › End session
+- Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post · window: PR reviews › Approve · at once: Approving… · window: PR reviews › Approve again · at once: Approving…
+- Review now and Go first (button) · `POST /api/action review-now` · rust-reviews · test: reviews_queue · window: PR reviews › Review now · at once: Queuing… · window: PR reviews › Go first · at once: Queuing…
+- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: PR reviews › Stop · asks first · at once: Stopping…
+- End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: status_runs · window: Sessions › End session · at once: Ending…
 - Open terminal and Reopen terminal (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: PR reviews › Open terminal · sends GET /api/sessions/screen
-- Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export
+- Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export · at once: Exporting…
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: PR reviews › What it did · sends GET /api/did?repo=api&pr=209
 - Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: PR reviews › Stages · sends GET /api/stages
 - page only: Copy as prompt, the folds, the sort.
 
 ### My PRs
-- Review now and Go first (button) · `POST /api/action review-mine` · rust-reviews · test: reviews_private · window: My PRs › Review now · window: My PRs › Go first
-- Stop a private review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: My PRs › Stop · asks first
-- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: My PRs › Resume
-- Mark a finding: fixed, not relevant, left as is, pick (menu) · `POST /api/action mark-finding` · rust-reviews · test: reviews_private · window: My PRs › Mark this finding
-- Send to my session and Send all (button) · `POST /api/action thread-send` · rust-pr-actions · test: pr_fix · window: My PRs › Send to my session · window: My PRs › Send all to my session
+- Review now and Go first (button) · `POST /api/action review-mine` · rust-reviews · test: reviews_private · window: My PRs › Review now · at once: Starting the review… · window: My PRs › Go first · at once: Starting the review…
+- Stop a private review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: My PRs › Stop · asks first · at once: Stopping…
+- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: My PRs › Resume · at once: Resuming…
+- Mark a finding: fixed, not relevant, left as is, pick (menu) · `POST /api/action mark-finding` · rust-reviews · test: reviews_private · window: My PRs › Mark this finding · at once: Not relevant
+- Send to my session and Send all (button) · `POST /api/action thread-send` · rust-pr-actions · test: pr_fix · window: My PRs › Send to my session · at once: Sending… · window: My PRs › Send all to my session · at once: Sending…
 - Switch session (menu) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: dropped · DECISIONS "One dev session per ticket, the one that claims it; PR Watch's own pick only proposes."
-- Stop telling, Tell again, Start a new fix session, Keep in a fix session, Set aside (menu of the card's session) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: My PRs › Start a fix session · window: My PRs › Stop telling · window: My PRs › Tell again · window: My PRs › Start a new fix session · window: My PRs › Keep in a fix session · window: My PRs › Set aside · asks first
-- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · rust-pr-actions · test: pr_fix · window: My PRs › Auto-fix
-- Auto-push of one PR (switch) · `POST /api/action thread-autopush` · rust-switch · test: controls · window: My PRs › Auto-push
-- Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase · window: My PRs › Rebase now · asks first · sends GET /api/action rebase-now · window: My PRs › Rebase all behind · asks first
-- Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls · window: My PRs › Solve
-- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls · window: My PRs › Re-run
-- Try the fix again, on a check session's call (button) · `POST /api/action check-again` · rust-pr-actions · test: merge · window: My PRs › Try the fix again
-- Try the merge again, on a merge refused twice (button) · `POST /api/action merge-again` · rust-pr-actions · test: merge · window: My PRs › Try the merge again
-- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own · window: My PRs › Wait for someone · window: My PRs › Set
-- Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge · window: My PRs › Clear the wait · window: My PRs › Clear the after-wait
-- From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: My PRs › Mark this comment
-- From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: My PRs › Post the answer
+- Stop telling, Tell again, Start a new fix session, Keep in a fix session, Set aside (menu of the card's session) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: My PRs › Start a fix session · at once: Starting… · window: My PRs › Stop telling · at once: Stopping… · window: My PRs › Tell again · at once: Telling… · window: My PRs › Start a new fix session · at once: Starting… · window: My PRs › Keep in a fix session · at once: Keeping… · window: My PRs › Set aside · asks first · at once: Setting aside…
+- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · rust-pr-actions · test: pr_fix · window: My PRs › Auto-fix · at once: flipped
+- Auto-push of one PR (switch) · `POST /api/action thread-autopush` · rust-switch · test: controls · window: My PRs › Auto-push · at once: flipped
+- Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase · window: My PRs › Rebase now · asks first · at once: Rebasing… · sends GET /api/action rebase-now · window: My PRs › Rebase all behind · asks first · at once: Rebasing…
+- Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls · window: My PRs › Solve · at once: Solving…
+- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls · window: My PRs › Re-run · at once: Re-running…
+- Try the fix again, on a check session's call (button) · `POST /api/action check-again` · rust-pr-actions · test: merge · window: My PRs › Try the fix again · at once: Trying the fix again…
+- Try the merge again, on a merge refused twice (button) · `POST /api/action merge-again` · rust-pr-actions · test: merge · window: My PRs › Try the merge again · at once: Merging…
+- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own · window: My PRs › Wait for someone · window: My PRs › Set · at once: Setting the wait…
+- Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge · window: My PRs › Clear the wait · at once: Clearing… · window: My PRs › Clear the after-wait · at once: Clearing…
+- From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: My PRs › Mark this comment · at once: Done
+- From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: My PRs › Post the answer · at once: Posting…
 - Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · sends POST /api/settings/set auto_rebase.on · window: Menu-bar panel › Auto-rebase
 - Flow: Private review (switch) · `POST /api/action mine-review-on` `POST /api/action mine-review-off` · rust-settings · test: reviews_private · window: Settings › Private review · sends POST /api/settings/set auto_review.mine.on
 - Flow: Auto-fix (switch) · `POST /api/action auto-fix-on` `POST /api/action auto-fix-off` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings · window: Settings › Auto-push · sends POST /api/settings/set auto_push.on
 - Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings · window: Settings › Auto-merge · sends POST /api/settings/set auto_merge.on
-- Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My PRs › Stop the ticket's session · asks first
+- Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My PRs › Stop the ticket's session · asks first · at once: Stopping…
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Void a market · sends GET /api/my-prs
 - Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
 - Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
@@ -76,16 +76,16 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### My tickets
 - Open the tab and Read again (link) · `POST /api/tickets/read` `GET /api/tickets` · rust-tickets · test: tickets_last_list · window: My tickets › Refresh My tickets
-- Start (button) · `POST /api/tickets/start` · rust-tickets · test: tickets_work · window: My tickets › Start
-- Resume (button) · `POST /api/tickets/resume` · rust-tickets · test: tickets_work · window: My tickets › Resume · sends POST /api/tickets/start
-- Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work · window: My tickets › Build it
-- Stop (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My tickets › Stop · asks first
-- Fully automatic on one ticket (switch) · `POST /api/tickets/auto` · rust-tickets · test: tickets_auto · window: My tickets › Fully automatic
-- Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work · window: My tickets › Send your answer
-- Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose · window: My tickets › Pick a choice
+- Start (button) · `POST /api/tickets/start` · rust-tickets · test: tickets_work · window: My tickets › Start · at once: Starting…
+- Resume (button) · `POST /api/tickets/resume` · rust-tickets · test: tickets_work · window: My tickets › Resume · at once: Resuming… · sends POST /api/tickets/start
+- Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work · window: My tickets › Build it · at once: Building…
+- Stop (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My tickets › Stop · asks first · at once: Stopping…
+- Fully automatic on one ticket (switch) · `POST /api/tickets/auto` · rust-tickets · test: tickets_auto · window: My tickets › Fully automatic · at once: flipped
+- Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work · window: My tickets › Send your answer · at once: sending…
+- Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose · window: My tickets › Pick a choice · at once: Sending…
 - Questions for others, Send (button) · `POST /api/tickets/question` · rust-tickets · test: tickets_others · window: My tickets › Send to the session
 - Decide in the side column (button) · `POST /api/tickets/decision` · rust-tickets · test: tickets_others · window: My tickets › Decide
-- Move and Not now, a Jira move asked of you (button) · `POST /api/tickets/jiramove` · rust-tickets · test: tickets_jira · window: My tickets › Move · window: My tickets › Not now
+- Move and Not now, a Jira move asked of you (button) · `POST /api/tickets/jiramove` · rust-tickets · test: tickets_jira · window: My tickets › Move · at once: Moving… · window: My tickets › Not now · at once: Sending…
 - A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket · window: My tickets › Open a ticket · window: My tickets › Chat about it
 - A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket · window: My tickets › Not needed
 - The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket · window: My tickets › A ticket is needed · sends GET /api/newticket/needed
@@ -105,8 +105,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: Chat › Undo
 - Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: Chat › the end of the thread
-- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop
-- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own · window: Chat › End chat session
+- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop · at once: Stopping…
+- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own · window: Chat › End chat session · at once: Ending…
 - Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat, new messages · sends POST /api/chat/open
 - New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: Chat › the draft · sends GET /api/newticket/draft?chat=ab12cd34
 - New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: Chat › Create it
@@ -114,19 +114,19 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls_own · window: Chat › Remove a link
 
 ### Review queue
-- Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue · window: Review queue › Pause
-- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: Review queue › Resume
-- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: Review queue › Stop · asks first
-- Move up, Move down, drag (button; the window has no drag handle, its two buttons make the same move) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Move up · window: Review queue › Move down
-- Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Reset to automatic order
-- Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue · window: Review queue › PR reviews: one worker less · window: Review queue › PR reviews: one more worker · window: Review queue › Add a worker
-- Every worker is busy: how? (button) · `POST /api/action review-busy` · rust-reviews · test: reviews_queue · window: PR reviews › Wait at the front
-- Held pass, Open in my session (button) · `POST /api/usage/mine` · rust-switch · test: usage · window: Review queue › Open in my session
+- Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue · window: Review queue › Pause · at once: Pausing…
+- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: Review queue › Resume · at once: Resuming…
+- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: Review queue › Stop · asks first · at once: Stopping…
+- Move up, Move down, drag (button; the window has no drag handle, its two buttons make the same move) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Move up · at once: Moving… · window: Review queue › Move down · at once: Moving…
+- Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Reset to automatic order · at once: Resetting…
+- Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue · window: Review queue › PR reviews: one worker less · at once: 1 · window: Review queue › PR reviews: one more worker · at once: 3 · window: Review queue › Add a worker · at once: 3
+- Every worker is busy: how? (button) · `POST /api/action review-busy` · rust-reviews · test: reviews_queue · window: PR reviews › Wait at the front · at once: Queuing…
+- Held pass, Open in my session (button) · `POST /api/usage/mine` · rust-switch · test: usage · window: Review queue › Open in my session · at once: Opening…
 - page only: Copy as prompt of a held pass, the fold of Next.
 
 ### Repos
 - Automatic review, all repos (switch) · `POST /api/action auto-review-on` `POST /api/action auto-review-off` · rust-settings · test: settings · window: Settings › Automatic review · sends POST /api/settings/set auto_review.on
-- Automatic review of one repo (switch) · `POST /api/action repo-auto-review-on` `POST /api/action repo-auto-review-off` · rust-settings · test: settings · window: Settings › Auto review acme/api · sends POST /api/settings/repos repo.set · window: Sidebar › Auto review, api
+- Automatic review of one repo (switch) · `POST /api/action repo-auto-review-on` `POST /api/action repo-auto-review-off` · rust-settings · test: settings · window: Settings › Auto review acme/api · sends POST /api/settings/repos repo.set · window: Sidebar › Auto review, api · at once: flipped
 - page only: the repo rows.
 
 ### Recent
@@ -151,8 +151,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Sessions
 - Sessions button, the sheet and its pager (link) · `GET /api/sessions` · rust-sessions · test: session_page · window: Icon bar › Sessions: 3 live sessions, 1 rogue · window: Sessions › Refresh Sessions
-- End it on a red row (button) · `POST /api/action end-rogue` · rust-sessions · test: session_page · window: Sessions › End it · asks first
-- Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › api #212 · review, running · started 14:41, Reading the diff · Bash · sends GET /api/sessions/screen · window: Sessions › Stop · asks first · sends POST /api/action review-stop · window: Sessions › End session · sends POST /api/action review-close · window: Sessions › Export
+- End it on a red row (button) · `POST /api/action end-rogue` · rust-sessions · test: session_page · window: Sessions › End it · asks first · at once: Ending…
+- Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › api #212 · review, running · started 14:41, Reading the diff · Bash · sends GET /api/sessions/screen · window: Sessions › Stop · asks first · at once: Stopping… · sends POST /api/action review-stop · window: Sessions › End session · at once: Ending… · sends POST /api/action review-close · window: Sessions › Export · at once: Exporting…
 
 ### Usage
 - Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart · window: Usage › Refresh Usage
@@ -161,8 +161,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Typing in the terminal (input), now Allow input in the session's screen, which asks first; then the keys typed in the dialog go to the session · `POST /api/sessions/keys` · rust-sessions · test: sessions · window: Sessions › Allow input · asks first · DECISIONS "A session's terminal is your own"
 - Resizing the terminal (read) · `POST /api/terminal/resize` · rust-sessions · test: session_page · window: dropped · DECISIONS "A session's terminal is your own"
 - Close (button) · `POST /api/terminal/close` · rust-sessions · test: session_page · window: Sessions › Close the screen
-- Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export
-- End session (button) · `POST /api/action review-close` · rust-reviews · test: status_runs · window: Sessions › End session
+- Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export · at once: Exporting…
+- End session (button) · `POST /api/action review-close` · rust-reviews · test: status_runs · window: Sessions › End session · at once: Ending…
 
 ### Menu-bar panel
 - Quit, Open the dashboard, Settings, Sessions, Logs, Errors (button) · the app and links, no request except the words of the cards above · rust-serve · test: serve · window: Menu-bar panel › Quit PR Watch · sends PR Watch quits · window: Menu-bar panel › Open PR Watch · sends the window shows My PRs · window: Menu-bar panel › Settings… · sends the window shows Settings · window: Menu-bar panel › Sessions · sends the window shows Sessions · window: Menu-bar panel › Logs · sends the window shows Logs · window: Menu-bar panel › Errors · sends the window shows Errors

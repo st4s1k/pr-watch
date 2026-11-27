@@ -24,7 +24,9 @@ use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
@@ -118,6 +120,8 @@ pub struct Fixed {
     pub held: Option<Held>,
     pub rebase_held: Option<HeldRebase>,
     pub prs_held: Option<HeldMyPrs>,
+    pub hold_presses: Arc<AtomicBool>,
+    parked: Arc<Mutex<Vec<Box<dyn Any + Send>>>>,
 }
 
 impl Fixed {
@@ -138,7 +142,13 @@ impl Fixed {
             held: None,
             rebase_held: None,
             prs_held: None,
+            hold_presses: Arc::new(AtomicBool::new(false)),
+            parked: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    fn park<T: Send + 'static>(&self, send: mpsc::Sender<T>) {
+        self.parked.lock().unwrap().push(Box::new(send));
     }
 
     pub fn holding(mut self) -> (Self, Held) {
@@ -289,7 +299,11 @@ impl Prw for Fixed {
             None => self.log(format!("POST {path}")),
         }
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Self::answer_of(&body).unwrap_or_else(|| Watching::tool_done(&path)));
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Self::answer_of(&body).unwrap_or_else(|| Watching::tool_done(&path)));
+        }
         receive
     }
 
@@ -371,7 +385,11 @@ impl Prw for Fixed {
     fn review_now(&self, _repo: String, _number: u32) -> Receiver<Result<Pressed, String>> {
         self.log("POST /api/action review-now");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(self.pressed.clone()));
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok(self.pressed.clone()));
+        }
         receive
     }
 
@@ -581,6 +599,7 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         match &self.held {
             Some(held) => held.lock().unwrap().push(send),
+            None if self.hold_presses.load(Ordering::SeqCst) => self.park(send),
             None => {
                 let _ = send.send(Ok(String::new()));
             }

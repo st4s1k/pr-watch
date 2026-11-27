@@ -292,6 +292,16 @@ mod walk {
     }
 
     #[test]
+    fn a_line_marked_at_once_reads_its_words() {
+        let line = Listed::of(
+            "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending…",
+        );
+        let control = line.controls().remove(0);
+        assert_eq!(control.label, "End chat session");
+        assert_eq!(control.at_once.as_deref(), Some("Ending…"));
+    }
+
+    #[test]
     fn a_line_marked_at_once_fails_when_the_next_frame_does_not_show_its_words() {
         let why = walked(
             "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · at once: Checking\u{2026}",

@@ -184,6 +184,7 @@ impl App {
             Action::PrEdit(pr) => PushWords { app, args }.pr_edit(pr),
             Action::Switch { key, name, value } => PushWords { app, args }.switch(key, name, value),
             Action::Button(said) => ButtonWords { app, args }.run(said),
+            Action::TicketButton(said) => TicketWords { app, args }.press(said),
             Action::Conflict(said) => RebaseWords { app, args }.run(said),
             Action::Fix(said) => FixWords { app, args }.run(said),
             Action::ReviewQueue(said) => ReviewWords { app }.run(said),

@@ -131,6 +131,7 @@ fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
         Action::ReadRefs(said) => said.as_ref().err(),
         Action::AutoReviewHours(said) => said.as_ref().err(),
         Action::Button(said) => said.as_ref().err(),
+        Action::TicketButton(said) => said.as_ref().err(),
         Action::Chat(Ok(ChatPost { kind, .. })) => kind.as_ref().err(),
         Action::Chat(said) => said.as_ref().err(),
         Action::ChatSessions(CardTalk { asks, .. }) => asks.as_ref().err(),
@@ -282,4 +283,12 @@ fn press_is_a_word_of_prw() {
         )))))
     );
     assert!(matches!(parsed(&["press"]), Some(Action::Button(Err(_)))));
+}
+
+#[test]
+fn press_takes_a_ticket_word() {
+    assert_eq!(
+        parsed(&["press", "build", "PRJ-1"]),
+        Some(Action::TicketButton(Ok(TicketButton::Build("PRJ-1"))))
+    );
 }

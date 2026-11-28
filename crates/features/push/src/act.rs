@@ -35,7 +35,8 @@ impl Act {
         let Some(github) = Self::found(Github::find()) else {
             return;
         };
-        let (push, post) = (Push::of(&git, &github), Post::of(&github));
+        let post = Post::of(&github, &github);
+        let push = Push::of(&git, &github, &github);
         let state_dir = round.state_dir;
         let checkouts = Checkouts::new(state_dir, &git, &github);
         let ctx = &mut Ctx::of(round);

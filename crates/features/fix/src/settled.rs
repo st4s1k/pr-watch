@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
+use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -76,12 +76,8 @@ impl Place<'_> {
         }
     }
 
-    fn staged(folder: &str) -> Result<(), Failure> {
-        let git = GitCli::find().map_err(usage)?;
-        if git
-            .run(Path::new(folder), &["diff", "--cached", "--quiet"])
-            .is_ok()
-        {
+    fn staged(folder: &str, git: &dyn Git) -> Result<(), Failure> {
+        if !git.staged(Path::new(folder)) {
             return Err(refused(format!(
                 "nothing is staged in {folder}: `git add` the fix first ({})",
                 prw_push::nopush::NO_STAGE
@@ -100,21 +96,20 @@ impl Place<'_> {
         }
     }
 
-    fn in_head(self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+    fn in_head(self, ctx: &Ctx, key: &str, git: &dyn Git) -> Result<bool, Failure> {
         match self {
             Place::Folder(_) => {
                 let there = self.there()?;
-                let git = GitCli::find().map_err(usage)?;
-                PushedHead { key, git: &git }.holds(ctx, Path::new(&there))
+                PushedHead { key, git }.holds(ctx, Path::new(&there))
             }
             Place::Diff(_) => Ok(false),
         }
     }
 
-    fn at(self) -> Result<String, Failure> {
+    fn at(self, git: &dyn Git) -> Result<String, Failure> {
         let at = self.there()?;
         if matches!(self, Place::Folder(_)) {
-            Self::staged(&at)?;
+            Self::staged(&at, git)?;
         }
         Ok(at)
     }
@@ -125,6 +120,7 @@ pub struct Close<'a> {
     pub why: &'a str,
     pub reply: Option<&'a str>,
     pub place: Place<'a>,
+    pub git: &'a dyn Git,
 }
 
 type Done<'a> = (&'a mut bool, &'a mut Vec<String>);
@@ -242,6 +238,7 @@ impl Of<'_, '_> {
             why,
             reply,
             place,
+            ..
         } = *self.close;
         let word = match outcome {
             Outcome::Fixed => {
@@ -331,11 +328,11 @@ impl Of<'_, '_> {
         riders: &mut Vec<String>,
     ) -> Result<String, Failure> {
         let job = self.fix_job(ctx)?;
-        let place = self.close.place;
-        let at = if row.state == "agreed" && place.in_head(ctx, self.key)? {
+        let Close { place, git, .. } = *self.close;
+        let at = if row.state == "agreed" && place.in_head(ctx, self.key, git)? {
             place.there()?
         } else {
-            place.at()?
+            place.at(git)?
         };
         self.with_rider(
             ctx,
@@ -452,3 +449,7 @@ impl Of<'_, '_> {
         Ok(format!("{} not mine", row.item))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/settled.rs"]
+mod tests;

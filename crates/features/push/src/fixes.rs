@@ -81,7 +81,7 @@ impl<'a> Stage<'a> {
     pub fn of(git: &'a GitCli, github: &'a Github) -> Stage<'a> {
         Stage {
             git,
-            push: Push::of(git, github),
+            push: Push::of(git, github, github),
         }
     }
 

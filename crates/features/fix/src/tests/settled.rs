@@ -1,0 +1,182 @@
+use prw_core::log;
+use prw_pr::pr::Pr;
+
+use crate::hand::Hand;
+use crate::world::{commented, Mocks, World, KEY, NOW};
+
+use super::*;
+
+fn told(name: &str) -> World {
+    let mut world = World::holding(name, Pr::Fixing, commented());
+    world.found("f1");
+    world
+}
+
+fn with_f2(name: &str) -> World {
+    let mut world = told(name);
+    world.found("f2");
+    world
+}
+
+fn hand(world: &mut World, what: &str) {
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    Hand::change(&mut world.ctx(NOW), &state_dir, &pr, what, None, None).unwrap();
+}
+
+fn settled(
+    world: &mut World,
+    mocks: &Mocks,
+    ids: &str,
+    outcome: Outcome,
+    why: &str,
+    reply: Option<&str>,
+    place: Place,
+) -> Result<String, Failure> {
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let close = Close {
+        outcome,
+        why,
+        reply,
+        place,
+        git: &mocks.git,
+    };
+    close.settle(&mut world.ctx(NOW), &state_dir, &pr, ids)
+}
+
+fn plainly(world: &mut World, ids: &str, outcome: Outcome, why: &str) -> Result<String, Failure> {
+    let (mocks, place) = (Mocks::default(), Place::Folder(None));
+    settled(world, &mocks, ids, outcome, why, None, place)
+}
+
+#[test]
+fn settled_fixed_on_a_finding_with_staged_code_is_fixed_locally() {
+    let mut world = told("fixed");
+    let diff = world.folder.join("f1.diff");
+    std::fs::write(&diff, "the fix\n").unwrap();
+    let diff = diff.to_str().unwrap();
+    let mocks = Mocks::default();
+    let place = Place::Diff(diff);
+    settled(
+        &mut world,
+        &mocks,
+        "f1",
+        Outcome::Fixed,
+        "renamed",
+        None,
+        place,
+    )
+    .unwrap();
+    assert_eq!(world.item_state("f1"), "fixed_locally");
+}
+
+#[test]
+fn a_folder_with_nothing_staged_is_refused_with_its_words() {
+    let mut world = told("nothing-staged");
+    let folder = world.folder.join("fix");
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    let there = folder.to_str().unwrap();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_staged().returning(|_| false);
+    let place = Place::Folder(Some(there));
+    let refused = settled(
+        &mut world,
+        &mocks,
+        "f1",
+        Outcome::Fixed,
+        "renamed",
+        None,
+        place,
+    )
+    .unwrap_err();
+    let words = format!("nothing is staged in {there}: `git add` the fix first (");
+    assert!(refused.line.starts_with(&words), "{}", refused.line);
+    assert_eq!(world.item_state("f1"), "open");
+}
+
+#[test]
+fn settled_no_code_on_a_change_is_done_by_edited_and_never_fixed() {
+    let mut world = told("no-code");
+    hand(&mut world, "redraft the reply");
+    plainly(&mut world, "h1", Outcome::NoCode, "redrafted").unwrap();
+    assert_eq!(world.item_state("h1"), "done");
+    let events = world.item_events("h1");
+    let at = |event: &str| events.iter().position(|e| e == event);
+    assert!(at("agree") < at("edited"), "{events:?}");
+    assert!(at("agree").is_some(), "{events:?}");
+    assert!(!events.iter().any(|e| e == "fixed"), "{events:?}");
+}
+
+#[test]
+fn settled_no_change_leaves_a_change_as_is_and_sends_a_finding_to_the_debate() {
+    let mut world = told("no-change");
+    hand(&mut world, "rename it");
+    plainly(&mut world, "h1", Outcome::NoChange, "the name stays").unwrap();
+    assert_eq!(world.item_state("h1"), "left_as_is");
+    assert!(world.item_events("h1").iter().any(|e| e == "leave"));
+    plainly(&mut world, "f1", Outcome::NoChange, "not needed").unwrap();
+    assert_eq!(world.item_state("f1"), "debating");
+}
+
+#[test]
+fn settled_no_change_on_a_comment_keeps_the_note_and_writes_the_actions_log_line() {
+    let mut world = told("comment");
+    let (done, lines) =
+        log::captured(|| plainly(&mut world, "t-1", Outcome::NoChange, "out of scope"));
+    done.unwrap();
+    assert_eq!(
+        world.said("t-1").as_deref(),
+        Some("not changed: out of scope")
+    );
+    let line = format!("{KEY}: t-1 settled no-change by session:");
+    assert!(lines.iter().any(|one| one.starts_with(&line)), "{lines:?}");
+}
+
+#[test]
+fn settled_not_mine_sets_not_relevant() {
+    let mut world = with_f2("not-mine");
+    plainly(&mut world, "f2", Outcome::NotMine, "another ticket's").unwrap();
+    assert_eq!(world.item_state("f2"), "not_relevant");
+    assert_eq!(world.item_state("f1"), "open", "only the one named");
+}
+
+#[test]
+fn settled_refuses_no_change_and_not_mine_without_a_why() {
+    let mut world = told("no-why");
+    for outcome in [Outcome::NoChange, Outcome::NotMine] {
+        let refused = plainly(&mut world, "f1", outcome, "").unwrap_err();
+        assert!(refused.line.contains("say why"), "{}", refused.line);
+    }
+    assert_eq!(world.item_state("f1"), "open");
+}
+
+#[test]
+fn settled_all_takes_every_open_item_and_a_list_with_an_unknown_id_closes_nothing() {
+    let mut world = with_f2("all");
+    assert!(plainly(&mut world, "f1,f9", Outcome::NotMine, "no").is_err());
+    assert_eq!(world.item_state("f1"), "open", "f1 waits: f9 is unknown");
+    plainly(&mut world, "all", Outcome::NotMine, "another ticket's").unwrap();
+    for id in ["f1", "f2"] {
+        assert_eq!(world.item_state(id), "not_relevant");
+    }
+}
+
+#[test]
+fn settled_reply_is_for_a_comment_only() {
+    let mut world = told("reply");
+    let mocks = Mocks::default();
+    let place = Place::Folder(None);
+    let reply = Some("x");
+    assert!(settled(
+        &mut world,
+        &mocks,
+        "f1",
+        Outcome::NoChange,
+        "why",
+        reply,
+        place
+    )
+    .is_err());
+    assert_eq!(world.item_state("f1"), "open");
+}

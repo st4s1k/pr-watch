@@ -13,6 +13,7 @@ mod nudge;
 pub mod press;
 pub mod report;
 pub mod settled;
+mod stalled;
 pub use prw_sessions::tell;
 pub mod taken;
 pub mod thread;

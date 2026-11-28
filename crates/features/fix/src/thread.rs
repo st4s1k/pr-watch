@@ -180,10 +180,14 @@ impl Lines {
         }
     }
 
-    fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> Vec<String> {
-        let (Ok(pr_key), Ok(git), Ok(github)) =
-            (key.parse::<PrKey>(), GitCli::find(), Github::find())
-        else {
+    fn leftovers(
+        state_dir: &StateDir,
+        checkouts: Option<&Checkouts>,
+        live: &[Record],
+        key: &str,
+        card: &Value,
+    ) -> Vec<String> {
+        let (Ok(pr_key), Some(checkouts)) = (key.parse::<PrKey>(), checkouts) else {
             return Vec::new();
         };
         let place = state_dir.pr_worktree(&pr_key);
@@ -191,7 +195,7 @@ impl Lines {
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        Checkouts::new(state_dir, &git, &github).leftovers(&pr_key, head)
+        checkouts.leftovers(&pr_key, head)
     }
 
     fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
@@ -217,6 +221,7 @@ impl Lines {
     fn thread(
         conn: &Connection,
         state_dir: &StateDir,
+        checkouts: Option<&Checkouts>,
         now: i64,
         live: &[Record],
         card: &Value,
@@ -234,7 +239,7 @@ impl Lines {
             (Some(_), true) => "telling",
         };
         let work = Self::open_work(card);
-        let leftovers = Self::leftovers(state_dir, live, &key, card);
+        let leftovers = Self::leftovers(state_dir, checkouts, live, &key, card);
         let ticket = card["ticket"].as_str().unwrap_or_default();
         let silent = Held {
             conn,
@@ -302,8 +307,13 @@ impl Lines {
         status: &mut Value,
     ) -> Result<(), Error> {
         let live = Record::live(conn)?;
+        let (git, github) = (GitCli::find(), Github::find());
+        let checkouts = match (&git, &github) {
+            (Ok(git), Ok(github)) => Some(Checkouts::new(state_dir, git, github)),
+            _ => None,
+        };
         for card in status["myPrs"].as_array_mut().into_iter().flatten() {
-            card["thread"] = Self::thread(conn, state_dir, now, &live, card)?;
+            card["thread"] = Self::thread(conn, state_dir, checkouts.as_ref(), now, &live, card)?;
         }
         Ok(())
     }

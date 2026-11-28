@@ -4,8 +4,8 @@ use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -65,10 +65,10 @@ pub const LOST: &str = "pushlost";
 const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
 impl<'a> Push<'a> {
-    pub fn of(git: &'a GitCli, github: &'a Github) -> Push<'a> {
+    pub fn of(git: &'a dyn Git, writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Push<'a> {
         Push {
             git,
-            post: Post::of(github),
+            post: Post::of(writes, reads),
         }
     }
 

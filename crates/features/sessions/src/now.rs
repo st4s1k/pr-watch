@@ -45,6 +45,24 @@ impl<'a> Transcript<'a> {
         Some((began, background))
     }
 
+    pub fn last_answer(&self) -> Option<String> {
+        let written = fs::read_to_string(self.0).ok()?;
+        let entry = written
+            .lines()
+            .rev()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|entry| entry["type"] == "assistant")?;
+        let content = &entry["message"]["content"];
+        Some(match content.as_array() {
+            Some(blocks) => blocks
+                .iter()
+                .filter_map(|block| block["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            None => content.as_str()?.into(),
+        })
+    }
+
     pub fn runs_in_background(&self, since: i64) -> bool {
         self.latest_turn()
             .is_some_and(|(began, background)| background && began.is_none_or(|at| at >= since))

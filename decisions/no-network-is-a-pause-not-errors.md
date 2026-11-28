@@ -34,3 +34,7 @@ Then (2026-11-14 20:05): with no network the grey cover sits on the PR cards onl
 its Pause and the running card's Stop can be pressed. The running card gets Pause beside Stop. While the cover
 stands, Pause is on the queue row. Why: those buttons are PR Watch's own and need no GitHub. The maintainer picked
 this as drawn in [app-ux-7] (`dev/topics/images/app-ux-fixes-mockup.png`).
+Then (2026-11-28): a session that stops on Claude's own error, "Can't reach the API server", gets one "go on". It is
+sent once Claude's servers answer. A second stop in a row sends none, and its PR leaves Fixing for Your call: "waits for
+the network". The PR goes back to Fixing when the session works again. A turn that ends on anything else resets the
+count. Why: on 2026-11-24 the API-5852 fix session sat idle about 80 minutes after two such stops (ENOTFOUND).

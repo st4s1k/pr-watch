@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that stops on Claude's network error goes on by itself once
+
+- **Fixed** A fix session that stopped on Claude's network error sat idle in Fixing. Once Claude's
+  servers answer, PR Watch now tells it "go on", once.
+- **Fixed** After a second network stop in a row, the card moves to Your call: "waits for the
+  network". It goes back to Fixing when the session works again.
+
 ### A chat presses a ticket row's buttons
 
 - **Added** A chat presses a My tickets row's buttons as words: `start`, `build`, `mine`, `auto`, `jiramove`,

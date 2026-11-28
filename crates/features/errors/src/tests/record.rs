@@ -25,6 +25,7 @@ fn record() -> Record {
         notice_at: None,
         failing_since: None,
         version: None,
+        came_back_at: None,
     }
 }
 

@@ -12,7 +12,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     usage(format!("pr-watch.db: {why}"))
 }
 
-const STEPS: [&str; 15] = ["
+const STEPS: [&str; 16] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -90,6 +90,8 @@ ALTER TABLE staged ADD COLUMN read TEXT NOT NULL DEFAULT '';
 DELETE FROM serve WHERE name LIKE 'note:reviewgoon:%' OR name LIKE 'note:ticketgoon:%';
 ", "
 ALTER TABLE sessions ADD COLUMN first_prompt TEXT NOT NULL DEFAULT '';
+", "
+ALTER TABLE errors ADD COLUMN came_back_at INTEGER;
 "];
 
 pub const SCHEMA: u32 = STEPS.len() as u32;

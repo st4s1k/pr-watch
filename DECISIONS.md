@@ -290,6 +290,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every release carries the app's DMG: `bin/release.sh` builds it on the maintainer's Mac and attaches it (with its `.sha256`) before it publishes the release. An app install sees a release only once both files are there.](decisions/every-release-carries-the-apps-dmg-bin-release-sh.md)** — 2026-09-26
 - **[Changes wait under "## Unreleased" in CHANGELOG.md, one "### <title>" each; `bin/release.sh vX.Y.Z` cuts the release from them.](decisions/changes-wait-under-unreleased-in-changelog-md-one.md)** — 2026-09-26
 - **[Releases follow the lanes: a bug fix bumps the patch number, a feature the minor; test fixes and dev tools get no release of their own.](decisions/releases-follow-the-lanes-a-bug-fix-bumps-the.md)** — 2026-10-26
+- **[The app's lanes are App features and App bugs; a dev tools bug goes to the tools lane (2026-11-28).](decisions/the-apps-lanes-are-app-features-and-app-bugs.md)** — 2026-11-28
 - **[One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.](decisions/one-folder-per-doc-docs-doc-readme-md-with-its.md)** — 2026-10-01
 - **[The README fits on one screen, under 400 words; a task goes on How do I… (`docs/using/how-do-i/`).](decisions/the-readme-fits-on-one-screen-under-400-words-a.md)** — 2026-10-12
 - **[README pictures are retaken at every release, by `bin/release.sh`](decisions/readme-pictures-are-retaken-at-every-release-by.md)** — 2026-09-28

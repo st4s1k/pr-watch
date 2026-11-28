@@ -11,7 +11,7 @@ use crate::Error;
 
 pub(crate) const COLUMNS: &str =
     "id, key, source, severity, message, detail, fix_hint, link, repo, pr, reporter, count, \
-    first_seen, last_seen, recovered_at, acknowledged_at, back, notice, notice_at, failing_since, version";
+    first_seen, last_seen, recovered_at, acknowledged_at, back, notice, notice_at, failing_since, version, came_back_at";
 
 #[derive(Clone, Debug)]
 pub struct Record {
@@ -36,6 +36,7 @@ pub struct Record {
     pub notice_at: Option<i64>,
     pub failing_since: Option<i64>,
     pub version: Option<String>,
+    pub came_back_at: Option<i64>,
 }
 
 impl Record {
@@ -62,7 +63,12 @@ impl Record {
             notice_at: row.get(18)?,
             failing_since: row.get(19)?,
             version: row.get(20)?,
+            came_back_at: row.get(21)?,
         })
+    }
+
+    pub fn began(&self) -> i64 {
+        self.came_back_at.unwrap_or(self.first_seen)
     }
 
     pub fn acknowledged(&self) -> bool {
@@ -189,13 +195,13 @@ impl Record {
         let record = self;
         tx.execute(
             &format!(
-                "INSERT OR REPLACE INTO errors ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)"
+                "INSERT OR REPLACE INTO errors ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)"
             ),
             params![
                 record.id, record.key, record.source, record.severity, record.message, record.detail, record.fix_hint,
                 record.link, record.repo, record.pr, record.reporter, record.count, record.first_seen, record.last_seen,
                 record.recovered_at, record.acknowledged_at, record.back, record.notice, record.notice_at,
-                record.failing_since, record.version,
+                record.failing_since, record.version, record.came_back_at,
             ],
         )
         .map(|_| ())

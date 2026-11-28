@@ -152,7 +152,7 @@ impl Local<'_> {
             })
             .map(|record| {
                 Problem::new(&format!("error:{}", record.id), record.source.clone())
-                    .since(record.first_seen, &record.message)
+                    .since(record.began(), &record.message)
             })
             .collect()
     }
@@ -168,3 +168,7 @@ impl Local<'_> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/local.rs"]
+mod tests;

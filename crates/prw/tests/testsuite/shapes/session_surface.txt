@@ -145,6 +145,7 @@ prompts-and-skills prw conflicts-solved
 prompts-and-skills prw db
 prompts-and-skills prw decided
 prompts-and-skills prw decision
+prompts-and-skills prw decision --link
 prompts-and-skills prw events --follow
 prompts-and-skills prw fixes-staged
 prompts-and-skills prw fixes-staged --folder
@@ -184,11 +185,18 @@ prompts-and-skills prw pr-edit --body-file
 prompts-and-skills prw pr-edit --title
 prompts-and-skills prw pr-staged
 prompts-and-skills prw pr-staged --body-file --message-file --title
+prompts-and-skills prw press answer
+prompts-and-skills prw press auto
+prompts-and-skills prw press build
 prompts-and-skills prw press check-again
 prompts-and-skills prw press check-rerun
+prompts-and-skills prw press choose
 prompts-and-skills prw press conflict-solve
+prompts-and-skills prw press jiramove
+prompts-and-skills prw press mark
 prompts-and-skills prw press mark-finding
 prompts-and-skills prw press merge-again
+prompts-and-skills prw press mine
 prompts-and-skills prw press pr-push
 prompts-and-skills prw press pr-ready
 prompts-and-skills prw press quiet-back
@@ -198,6 +206,7 @@ prompts-and-skills prw press review-busy --always
 prompts-and-skills prw press review-close
 prompts-and-skills prw press review-pause
 prompts-and-skills prw press review-resume
+prompts-and-skills prw press start
 prompts-and-skills prw press thread-autofix
 prompts-and-skills prw press thread-autopush
 prompts-and-skills prw press thread-send

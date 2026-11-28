@@ -223,5 +223,8 @@ fn the_first_prompt_lists_a_cards_buttons_as_words() {
         assert!(first.contains(line), "{line}");
     }
     assert!(first.contains("prw state move"), "{first}");
+    assert!(first.contains("prw press build <KEY>"), "{first}");
+    assert!(first.contains("prw read /api/tickets"), "{first}");
+    assert!(!first.contains("prw press stop"), "{first}");
     assert!(!first.contains("reveal-log"), "{first}");
 }

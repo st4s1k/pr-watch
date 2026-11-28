@@ -3095,6 +3095,27 @@ mod json_answers {
         ("/api/tickets/jiramove", "writes to Jira"),
     ];
 
+    const NOT_A_PRESS: &[(&str, &str)] = &[
+        ("/api/tickets/read", "a read of Jira, not a move"),
+        ("/api/tickets/jiramoves/read", "a read of Jira, not a move"),
+        (
+            "/api/tickets/instructions/add",
+            "a setting of Settings › Tickets",
+        ),
+        (
+            "/api/tickets/instructions/edit",
+            "a setting of Settings › Tickets",
+        ),
+        (
+            "/api/tickets/instructions/mine",
+            "a setting of Settings › Tickets",
+        ),
+        (
+            "/api/tickets/instructions/remove",
+            "a setting of Settings › Tickets",
+        ),
+    ];
+
     fn has_get(route: &str) -> bool {
         route.match_indices("get(").any(|(at, _)| {
             !route[..at].ends_with(|c: char| c == '.' || c.is_alphanumeric() || c == '_')
@@ -3157,6 +3178,25 @@ mod json_answers {
             listed,
             registered().1,
             "POSTS and SKIPPED must name exactly the POST routes the server registers"
+        );
+    }
+
+    #[test]
+    fn every_ticket_post_is_a_press_or_says_why_not() {
+        let mut listed: Vec<String> = prw_core::action::TicketWord::ALL
+            .iter()
+            .map(|word| format!("/api/tickets/{}", word.as_str()))
+            .collect();
+        listed.extend(NOT_A_PRESS.iter().map(|(path, _)| path.to_string()));
+        listed.sort();
+        let posts: Vec<String> = registered()
+            .1
+            .into_iter()
+            .filter(|path| path.starts_with("/api/tickets/"))
+            .collect();
+        assert_eq!(
+            listed, posts,
+            "each ticket POST is a press word or stands in NOT_A_PRESS"
         );
     }
 

@@ -1,0 +1,71 @@
+use super::*;
+use prw_core::store;
+
+#[test]
+fn each_press_calls_its_own_owner() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-press-{}", std::process::id())));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let reg = Registry::default();
+    let press = Press {
+        state_dir: &dir,
+        reg: &reg,
+        now: 1,
+    };
+    let mut said = |button| {
+        press
+            .run(&mut conn, button, &Value::Null)
+            .map_err(|why| why.to_string())
+    };
+    let key = "PRJ-1";
+
+    assert_eq!(
+        said(TicketButton::Start { key, full: None }),
+        Err("PRJ-1 is not among your tickets: the check reads Jira".into())
+    );
+    assert_eq!(
+        said(TicketButton::Build(key)),
+        Err("PRJ-1 is not started: Build it takes a plan that is ready".into())
+    );
+    assert_eq!(
+        said(TicketButton::Mine(key)),
+        Err("Pick your skill first: Settings › Tickets › Start in my session".into())
+    );
+    assert_eq!(
+        said(TicketButton::Auto { key, on: true }),
+        Err("no session of PR Watch's is on PRJ-1".into())
+    );
+    assert_eq!(
+        said(TicketButton::Mark {
+            key,
+            marks: Vec::new()
+        }),
+        Err("It asks you nothing now".into())
+    );
+    assert_eq!(
+        said(TicketButton::Choose {
+            key,
+            asked: Value::Null
+        }),
+        Err("PR Watch's session is not asking in PRJ-1's window".into())
+    );
+    assert_eq!(
+        said(TicketButton::JiraMove {
+            key,
+            point: "merged",
+            yes: true
+        }),
+        Err("There is nothing to move.".into())
+    );
+    assert_eq!(
+        said(TicketButton::Answer { key, text: "" }),
+        Err("Write your answer".into())
+    );
+    assert_eq!(
+        said(TicketButton::Decision {
+            key,
+            text: "",
+            link: ""
+        }),
+        Err("An answer is 1 to 20000 characters".into())
+    );
+}

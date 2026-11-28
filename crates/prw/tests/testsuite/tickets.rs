@@ -1146,6 +1146,42 @@ mod tickets_auto {
     }
 
     #[test]
+    fn the_ticket_word_refuses_as_the_switch_does() {
+        let (w, _jira) = setup_with(
+            &[ticket("PRJ-10", "Add the void flag to orders")],
+            json!({}),
+            None,
+        );
+        let server = serve(&w, "refused");
+        let pressed = post(
+            &server,
+            "/api/tickets/auto",
+            &json!({"key": "PRJ-10", "on": false}),
+        );
+        assert_eq!(pressed["ok"], false, "{pressed}");
+
+        let word = w.run(&[], "", &["press", "auto", "PRJ-10", "off"]);
+        assert_eq!(word.code, 1, "{}", word.out);
+        assert_eq!(
+            word.err.trim(),
+            format!("prw: {}", pressed["message"].as_str().unwrap())
+        );
+
+        let all = w.run(&[], "", &["press"]);
+        assert_eq!(all.code, 2, "{}", all.out);
+        assert!(all.err.contains("prw press start"), "{}", all.err);
+        for (named, line) in [
+            ("stop", "session-no-end"),
+            ("unclaim", "prw unclaim-ticket <KEY>"),
+        ] {
+            let none = w.run(&[], "", &["press", named, "PRJ-10"]);
+            assert_eq!(none.code, 2, "{}", none.out);
+            assert!(none.err.contains(line), "{}", none.err);
+        }
+        server.stop();
+    }
+
+    #[test]
     fn the_cards_fully_automatic_switch_sets_auto_fix_and_auto_push_of_its_prs() {
         let (w, _jira) = setup_with(
             &[
@@ -9174,6 +9210,59 @@ mod tickets_work {
 
     fn build_id() -> &'static str {
         session_id(Kind::Build, "PRJ-2121", "orders", "")
+    }
+
+    #[test]
+    fn the_words_start_and_build_as_the_buttons_do_and_the_door_keeps_one_move_by_you() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let (args, log) = (w.log("word-args"), w.log("word"));
+        let word = |words: &[&str]| w.run(&tag_env(&args, &log), "", words);
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "word");
+
+        let started = word(&["press", "start", "PRJ-2121"]);
+        assert_eq!(started.code, 0, "{}", started.err);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
+        assert!(w.session(id.0).is_some(), "its plan session");
+        w.launches("word", 1);
+        for step in ["plan", "planned"] {
+            assert_eq!(say(&w, id, &["step", "PRJ-2121", step]).code, 0, "{step}");
+        }
+
+        let auto = word(&["press", "auto", "PRJ-2121", "on", "--json"]);
+        assert_eq!(auto.code, 0, "{}", auto.err);
+        assert_eq!(auto.json()["ok"], true);
+        assert_eq!(
+            auto.json()["message"],
+            "PRJ-2121: Fully automatic on; 0 open PR(s) follow"
+        );
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let built_by_you = || -> i64 {
+            db.query_row(
+                "SELECT count(*) FROM moves WHERE tbl = 'step' AND event = 'build_it' \
+                 AND \"by\" = 'you' AND refused = 0",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+        };
+        let built = word(&["press", "build", "PRJ-2121"]);
+        assert_eq!(built.code, 0, "{}", built.err);
+        assert!(built.out.contains("PRJ-2121: building"), "{}", built.out);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
+        assert_eq!(built_by_you(), 1);
+        w.launches("word", 2);
+
+        let again = word(&["press", "build", "PRJ-2121"]);
+        assert_eq!(again.code, 1, "{}", again.out);
+        assert_eq!(
+            again.err.trim(),
+            "prw: PRJ-2121 is Building: Build it takes a plan that is ready"
+        );
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
+        assert_eq!(kept(&w, "PRJ-2121")["parked"], false);
+        assert_eq!(built_by_you(), 1);
+        assert_eq!(std::fs::read_to_string(&args).unwrap().lines().count(), 2);
     }
 
     #[test]

@@ -67,6 +67,10 @@ new id, and the role follows it.
 11. A card's buttons are words of `prw press <button> ...`, each run as you. `Steer` (`crates/core/src/action/steer.rs`)
    gives each one's call and what it does, once, and lists the buttons a card has no word for with the reason. The chat's
    first message and `prw press` alone print the same lines. The press is the page's own (`CardButtons` in prw-serve).
+12. A My tickets row's presses are words of `prw press <word> <KEY> ...`, each run as you. `TicketButton`
+    (`crates/core/src/action/ticketbutton.rs`) holds each press once. `Steer::ticket` gives its call, or the reason
+    it has no word. The press is the page's own (`Press` in prw-tickets). The test
+    `every_ticket_post_is_a_press_or_says_why_not` holds each POST under `/api/tickets/`.
 
 ## 5. The check that stops "missing permission" bugs
 

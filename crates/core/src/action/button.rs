@@ -367,7 +367,7 @@ impl<'a> Button<'a> {
         Button::Review(ReviewButton::MarkFinding { pr, id, mark, why })
     }
 
-    fn on_off(word: &str) -> Option<bool> {
+    pub(super) fn on_off(word: &str) -> Option<bool> {
         match word {
             "on" => Some(true),
             "off" => Some(false),
@@ -404,7 +404,7 @@ impl<'a> Tell<'a> {
     }
 }
 
-fn text<'a>(request: &'a Value, field: &str) -> &'a str {
+pub(super) fn text<'a>(request: &'a Value, field: &str) -> &'a str {
     request[field].as_str().unwrap_or_default()
 }
 
@@ -416,7 +416,7 @@ fn texts<'a>(request: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
         .filter_map(Value::as_str)
 }
 
-fn yes(request: &Value, field: &str) -> bool {
+pub(super) fn yes(request: &Value, field: &str) -> bool {
     request[field].as_bool() == Some(true)
 }
 

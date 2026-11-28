@@ -229,3 +229,14 @@ fn only_a_file_in_the_index_is_tracked_and_its_name_is_not_a_pattern() {
     assert!(!git.tracks(&work, "notes.txt"));
     assert!(!git.tracks(&work, "*.txt"));
 }
+
+#[test]
+fn the_commits_between_two_heads_are_counted() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    repos.commit(&work, "a.txt", "two");
+    let head = repos.commit(&work, "a.txt", "three");
+    assert_eq!(git.count(&work, &base, &head).expect("a count"), 2);
+    assert_eq!(git.count(&work, &head, &base).expect("a count"), 0);
+}

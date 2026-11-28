@@ -265,6 +265,13 @@ impl Git for GitCli {
         )
     }
 
+    fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed> {
+        let range = format!("{from}..{to}");
+        let said = self.run(dir, &["rev-list", "--count", &range])?;
+        said.parse()
+            .map_err(|_| Failed::Said(format!("git counted {said:?}")))
+    }
+
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)> {
         let listing = self
             .ask(dir, &["worktree", "list", "--porcelain"])

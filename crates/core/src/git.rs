@@ -38,6 +38,7 @@ pub trait Git: Send + Sync {
     ) -> Result<String, Failed>;
     fn line_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed>;
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
+    fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;
     fn rebasing(&self, dir: &Path) -> bool;
     fn rebasing_from(&self, dir: &Path) -> Option<String>;

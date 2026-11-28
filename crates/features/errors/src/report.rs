@@ -156,6 +156,7 @@ impl Report {
             notice_at: None,
             failing_since: Some(now),
             version: None,
+            came_back_at: None,
         });
         let new = found.as_ref().is_none_or(|old| {
             old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
@@ -167,6 +168,9 @@ impl Report {
             record.notice_at = None;
             record.failing_since = Some(now);
             record.back = true;
+            if record.recovered_at.is_some() {
+                record.came_back_at = Some(now);
+            }
         }
         record.severity = severity.into();
         record.message = message;
@@ -192,3 +196,7 @@ impl Report {
         Some((record, new, notice.is_some()))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/report.rs"]
+mod tests;

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A health line says when this failure began
+
+- **Fixed** An error that recovered and came back says in `prw health` since when it came back.
+  Before, the line gave the first time the error was ever seen.
+- **Changed** An error that already came back before this release keeps its old time until it
+  recovers and returns again.
+
 ### The usage error names its cause
 
 - **Fixed** The health line for a failed read of your Claude plan's usage names the cause. Examples are

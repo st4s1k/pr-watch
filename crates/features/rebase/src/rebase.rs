@@ -48,6 +48,10 @@ pub struct Rebase<'a> {
 }
 
 impl Rebase<'_> {
+    pub(crate) fn short(sha: &str) -> &str {
+        sha.get(..7).unwrap_or(sha)
+    }
+
     pub fn repo_of(state_dir: &StateDir, key: &str) -> Result<(Repo, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();

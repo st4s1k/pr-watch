@@ -1,5 +1,7 @@
 use prw_push::rangediff::Compared;
 
+use crate::rebase::Rebase;
+
 const FILES: usize = 5;
 
 pub const MARKER: &str = "<!-- pr-watch:rebase -->";
@@ -12,12 +14,8 @@ pub enum Why {
 }
 
 impl Why {
-    fn short(sha: &str) -> &str {
-        sha.get(..7).unwrap_or(sha)
-    }
-
     pub fn words(&self, base: &str, onto: &str, was: &str, now: &str) -> String {
-        let (onto, was, now) = (Self::short(onto), Self::short(was), Self::short(now));
+        let (onto, was, now) = (Rebase::short(onto), Rebase::short(was), Rebase::short(now));
         match self {
             Why::Merged(number) | Why::Squashed(number) => {
                 format!("#{number} merged; rebased on {base} `{onto}`: new head {now} (was {was}).")
@@ -81,7 +79,7 @@ impl Why {
         now: &str,
         compared: &Compared,
     ) -> String {
-        let (onto, now) = (Self::short(onto), Self::short(now));
+        let (onto, now) = (Rebase::short(onto), Rebase::short(now));
         let moved = match self {
             Why::Merged(number) => {
                 format!("#{number} merged: base set to {base}, rebased onto {onto}")

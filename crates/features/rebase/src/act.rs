@@ -6,7 +6,6 @@ use prw_core::config::Settings;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::programs::HostPrograms;
-use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, Who};
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -104,8 +103,9 @@ impl Act {
             .map(Some)
     }
 
-    fn start_conflict(ctx: &mut Ctx, state_dir: &StateDir, key: &str) {
-        let line = ConflictJob::start(ctx, state_dir, key)
+    fn start_conflict(ctx: &mut Ctx, rebases: Rebases, key: &str) {
+        let line = ConflictJob { rebases }
+            .start(ctx, key)
             .map(|said| Some(format!("{key}: {said}")))
             .map_err(|why| Error::NoSession {
                 key: key.to_string(),
@@ -159,7 +159,7 @@ impl Act {
                     if matches!(ran, Ran::Done(_, "conflict"))
                         && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)?
                     {
-                        Self::start_conflict(ctx, state_dir, &key);
+                        Self::start_conflict(ctx, rebases, &key);
                     }
                     continue;
                 }
@@ -170,10 +170,10 @@ impl Act {
                 let line = ran.map(|_| None).map_err(Error::from);
                 (Did { key: &key, line }).said(ctx);
                 if hit && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
-                    Self::start_conflict(ctx, state_dir, &key);
+                    Self::start_conflict(ctx, rebases, &key);
                 }
             } else if conflict && Self::on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
-                Self::start_conflict(ctx, state_dir, &key);
+                Self::start_conflict(ctx, rebases, &key);
             } else if !behind && !conflict {
                 Refused::clear(ctx.conn, &key);
             }
@@ -213,3 +213,7 @@ pub fn register(registry: &mut Registry) {
     registry.add_step(Place::After, Reread::run);
     registry.add_step(Place::Rebase, Act::run);
 }
+
+#[cfg(test)]
+#[path = "tests/act.rs"]
+mod tests;

@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::did::Done;
 use crate::images::Images;
 use crate::launch::Launcher;
+use crate::netstop::NetStop;
 use crate::now::Transcript;
 use crate::record::{Change, Record};
 use crate::story::StoryLine;
@@ -47,6 +48,13 @@ impl<'a> Event<'a> {
         } else {
             Self::one_line(described)
         }
+    }
+
+    fn answer(hook: &Value) -> Option<String> {
+        hook["last_assistant_message"]
+            .as_str()
+            .map(String::from)
+            .or_else(|| Transcript::at(hook["transcript_path"].as_str()?).last_answer())
     }
 
     pub fn apply(&self, word: &str, input: &str) -> Result<String, Error> {
@@ -124,6 +132,10 @@ impl<'a> Event<'a> {
             }
         };
         Record::change(&mut conn, id, &change, at)?;
+        if word == "idle" || word == "stop" {
+            let answer = Self::answer(&hook);
+            NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
+        }
         if word == "prompt" {
             return Ok(StoryLine::of(state_dir).block(&session));
         }

@@ -15,6 +15,7 @@ pub mod listed;
 pub mod messenger;
 mod messengererror;
 pub mod mine;
+pub mod netstop;
 pub mod now;
 pub mod once;
 pub mod options;

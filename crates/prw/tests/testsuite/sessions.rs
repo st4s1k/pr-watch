@@ -875,6 +875,232 @@ mod session_events {
     }
 }
 
+mod session_netstop {
+    use crate::common::fixworld::{at, fix_id, told};
+    use crate::common::gitworld::kept;
+    use crate::common::{wait, World};
+    use serde_json::{json, Value};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    const ERROR: &str =
+        "API Error: Can't reach the API server, check your internet or DNS (ENOTFOUND)";
+    const C: &str = "2026-11-02T10:02:00Z";
+    const D: &str = "2026-11-02T10:03:00Z";
+    const E: &str = "2026-11-02T10:04:00Z";
+    const PAST_FIXING: &str = "2026-11-02T11:20:00Z";
+
+    fn url_of(listener: &TcpListener) -> String {
+        format!(
+            "http://127.0.0.1:{}/",
+            listener.local_addr().unwrap().port()
+        )
+    }
+
+    fn silent() -> String {
+        url_of(&TcpListener::bind("127.0.0.1:0").unwrap())
+    }
+
+    fn answering() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = url_of(&listener);
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let _ = stream.read(&mut [0; 1024]);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        url
+    }
+
+    fn event(w: &World, now: &str, word: &str, input: &Value) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.event("fix", fix_id(), word, &input.to_string());
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn idle_after(w: &World, now: &str, answer: &str) {
+        let transcript = w.s.home().join("answers.jsonl");
+        let entry = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": answer}]}});
+        std::fs::write(&transcript, format!("{entry}\n")).unwrap();
+        event(w, now, "idle", &json!({"transcript_path": transcript}));
+    }
+
+    fn check(w: &World, now: &str, url: &str) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[("PRW_CLAUDE_URL", url)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn go_ons(w: &World) -> usize {
+        std::fs::read_to_string(w.log("fix"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains("go on"))
+            .count()
+    }
+
+    fn heard(w: &World, count: usize) -> bool {
+        wait(|| go_ons(w) >= count)
+    }
+
+    fn notes(w: &World) -> i64 {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT count(*) FROM serve WHERE name LIKE '%netstop%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    fn note(w: &World) -> Option<String> {
+        let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_core::keep::Keep::on(&conn)
+            .note_get(prw_sessions::netstop::NetStop::NOTE, fix_id())
+            .unwrap()
+    }
+
+    fn stopped_once() -> World {
+        let w = told();
+        idle_after(&w, C, ERROR);
+        check(&w, C, &answering());
+        assert!(heard(&w, 1), "no go on");
+        w
+    }
+
+    fn stopped_twice() -> World {
+        let w = stopped_once();
+        idle_after(&w, D, ERROR);
+        check(&w, D, &answering());
+        w
+    }
+
+    #[test]
+    fn a_network_stop_gets_one_go_on_once_claude_answers() {
+        let w = told();
+        idle_after(&w, C, ERROR);
+        check(&w, C, &silent());
+        assert_eq!(go_ons(&w), 0, "nothing while Claude is away");
+        check(&w, D, &answering());
+        assert!(heard(&w, 1), "no go on");
+        check(&w, E, &answering());
+        assert_eq!(go_ons(&w), 1);
+    }
+
+    #[test]
+    fn a_session_already_working_again_gets_no_go_on() {
+        let w = told();
+        idle_after(&w, C, ERROR);
+        event(&w, D, "prompt", &json!({}));
+        check(&w, D, &answering());
+        assert_eq!(go_ons(&w), 0);
+    }
+
+    #[test]
+    fn a_session_the_maintainer_stopped_telling_gets_no_go_on() {
+        let w = told();
+        let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_sessions::tell::Tell::of(fix_id(), "orders#167")
+            .stop(&mut conn)
+            .unwrap();
+        idle_after(&w, C, ERROR);
+        check(&w, C, &answering());
+        assert_eq!(note(&w).as_deref(), Some("due"), "told after Stop telling");
+        assert_eq!(go_ons(&w), 0);
+    }
+
+    #[test]
+    fn a_session_that_does_not_hear_gets_no_go_on() {
+        let w = told();
+        idle_after(&w, C, ERROR);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let changed = db
+            .execute(
+                "UPDATE sessions SET kind = 'check' WHERE id = ?1",
+                [fix_id()],
+            )
+            .unwrap();
+        assert_eq!(changed, 1);
+        check(&w, C, &answering());
+        assert_eq!(note(&w).as_deref(), Some("due"), "a check session was told");
+        assert_eq!(go_ons(&w), 0);
+    }
+
+    #[test]
+    fn a_second_network_stop_turns_the_pr_to_your_call_waits_for_the_network() {
+        let w = stopped_twice();
+        assert_eq!(go_ons(&w), 1, "once");
+        let card = kept(&w.s, "orders#167");
+        assert_eq!(card["state"], "your_call", "{card}");
+        assert!(card["why"]
+            .as_str()
+            .unwrap()
+            .contains("waits for the network"));
+    }
+
+    #[test]
+    fn an_idle_on_another_answer_records_nothing_and_sends_nothing() {
+        let w = told();
+        for answer in ["Claude usage limit reached", "Staged the fix."] {
+            idle_after(&w, C, answer);
+            assert_eq!(notes(&w), 0, "{answer}");
+            check(&w, C, &answering());
+            assert_eq!(go_ons(&w), 0, "{answer}");
+        }
+        idle_after(&w, C, ERROR);
+        assert_eq!(notes(&w), 1, "the error is noted");
+    }
+
+    #[test]
+    fn a_turn_that_ends_on_another_answer_resets_the_count() {
+        let w = stopped_once();
+        let said = json!({"last_assistant_message": "Staged the fix."});
+        event(&w, D, "stop", &said);
+        idle_after(&w, D, ERROR);
+        check(&w, D, &answering());
+        assert!(heard(&w, 2), "a later stop is a first one");
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    }
+
+    #[test]
+    fn a_pr_waiting_for_the_network_is_no_late_move() {
+        let w = stopped_twice();
+        let found = at(&w, PAST_FIXING, &["health", "--json"]).json();
+        let late: Vec<&Value> = found["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|one| {
+                one["rule"] == "late" && one["line"].as_str().unwrap().contains("orders#167")
+            })
+            .collect();
+        assert!(late.is_empty(), "{late:?}");
+    }
+
+    #[test]
+    fn an_answered_turn_that_ends_before_the_check_still_lifts_the_amber() {
+        let w = stopped_twice();
+        let said = json!({"last_assistant_message": "Staged the fix."});
+        event(&w, E, "prompt", &json!({}));
+        event(&w, E, "stop", &said);
+        check(&w, E, &answering());
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        assert_eq!(notes(&w), 0);
+    }
+
+    #[test]
+    fn the_pr_goes_back_to_fixing_when_the_session_works_again() {
+        let w = stopped_twice();
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        event(&w, E, "prompt", &json!({}));
+        check(&w, E, &answering());
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    }
+}
+
 mod session_now {
     use crate::common;
     use crate::common::session_id;

@@ -30,6 +30,7 @@ use crate::fixes::Fixes;
 use crate::holder::Held;
 use crate::message::Open;
 use crate::nudge::Nudge;
+use crate::stalled::Stalled;
 use crate::tell::Tell;
 use crate::{unblocked, Error};
 
@@ -72,6 +73,7 @@ impl Act {
             .and_then(|()| Self::fixing(ctx, fixes))
             .and_then(|()| Self::merged(ctx, fixes.state_dir))
             .and_then(|()| Self::network(ctx, fixes.state_dir))
+            .and_then(|()| Stalled::run(ctx, fixes.state_dir))
     }
 
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
@@ -361,7 +363,8 @@ impl Act {
     fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         for (name, error) in keep::Keep::on(ctx.conn).notes("net")? {
             let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
-            if keep::Keep::on(ctx.conn).picture_at(PR, key)? != Some(ctx.now) {
+            let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
+            if seen != Some(ctx.now) {
                 continue;
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {

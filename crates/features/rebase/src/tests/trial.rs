@@ -1,0 +1,140 @@
+use prw_core::branches::MockBranches;
+use prw_core::config::Settings;
+use prw_core::git::MockGit;
+use prw_core::log;
+use prw_pr::picture::Picture;
+
+use crate::world::{picture, World, KEY, UPSTREAM};
+
+use super::*;
+
+fn card() -> Picture {
+    Picture {
+        key: KEY.into(),
+        mine: true,
+        ..picture("old")
+    }
+}
+
+fn clone_of_main() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git
+}
+
+fn merging(clean: bool) -> MockGit {
+    let mut git = clone_of_main();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_is_ancestor().returning(|_, _, _| true);
+    git.expect_merges().returning(move |_, _, _| Ok(clean));
+    git
+}
+
+fn stopped(from: &'static str) -> MockGit {
+    let mut git = merging(true);
+    git.expect_rebasing_from()
+        .returning(move |_| Some(from.into()));
+    git
+}
+
+fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
+    let branches = MockBranches::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git,
+        branches: &branches,
+    };
+    trial.fill(&Settings::of(&world.state_dir), picture);
+}
+
+fn world(name: &str) -> World {
+    let world = World::new(name);
+    world.worktree();
+    world
+}
+
+#[test]
+fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
+    let world = world("unseen");
+    let mut git = merging(false);
+    git.expect_rebasing_from().returning(|_| None);
+    let mut seen = card();
+    filled(&world, &git, &mut seen);
+    assert!(seen.conflicts);
+    assert!(!seen.behind_main);
+}
+
+#[test]
+fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
+    let world = world("behind-facts");
+    let mut git = clone_of_main();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_merges().returning(|_, _, _| Ok(true));
+    git.expect_resolve()
+        .withf(|_, name| name == UPSTREAM)
+        .returning(|_, _| Some("1234567890ab".into()));
+    git.expect_count()
+        .withf(|_, from, to| from == "old" && to == UPSTREAM)
+        .returning(|_, _, _| Ok(3));
+    git.expect_merge_base()
+        .withf(|_, one, two| one == UPSTREAM && two == "old")
+        .returning(|_, _, _| Ok("abcdef012345".into()));
+    git.expect_rebasing_from().returning(|_| None);
+    let mut seen = card();
+    filled(&world, &git, &mut seen);
+    assert!(seen.behind_main);
+    assert_eq!(
+        (seen.tip.as_str(), seen.behind_by, seen.forked.as_str()),
+        ("1234567", 3, "abcdef0")
+    );
+}
+
+#[test]
+fn a_head_not_fetched_is_named() {
+    let world = World::new("not-fetched");
+    std::fs::create_dir_all(world.state_dir.checkouts().join(".repos/orders/.git")).unwrap();
+    let mut git = clone_of_main();
+    git.expect_has_commit().returning(|_, _| false);
+    let mut seen = card();
+    let ((), lines) = log::captured(|| filled(&world, &git, &mut seen));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("its head is not fetched")),
+        "{lines:?}"
+    );
+    assert!(!seen.conflicts);
+}
+
+#[test]
+fn a_stopped_rebase_keeps_the_pr_in_conflicts_with_main_when_main_moves() {
+    let world = world("stopped");
+    let mut seen = card();
+    filled(&world, &stopped("old"), &mut seen);
+    assert!(seen.conflicts);
+}
+
+#[test]
+fn a_stopped_rebase_of_an_older_head_does_not_keep_the_pr_in_conflicts_with_main() {
+    let world = world("stopped-older");
+    let mut seen = card();
+    filled(&world, &stopped("older"), &mut seen);
+    assert!(!seen.conflicts);
+}
+
+#[test]
+fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
+    let world = world("still-runs");
+    let git = stopped("old");
+    let turn = std::fs::File::create(world.state_dir.rebase_lock()).unwrap();
+    turn.lock().unwrap();
+    let mut seen = card();
+    filled(&world, &git, &mut seen);
+    assert!(!seen.conflicts);
+
+    drop(turn);
+    filled(&world, &git, &mut seen);
+    assert!(seen.conflicts);
+}

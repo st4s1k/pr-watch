@@ -1,14 +1,18 @@
+use std::fmt::Display;
+
+use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::door;
+use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::{usage, Failure};
+use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::Pictures;
 use prw_pr::pr::Pr;
@@ -20,18 +24,38 @@ use prw_sessions::judge::{Judge, KeyLook};
 
 const OLD_PARK: &str = " minutes: parked";
 
-pub(crate) struct Reread;
+pub(crate) struct Reread<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) git: &'a dyn Git,
+    pub(crate) branches: &'a dyn Branches,
+}
 
-impl Reread {
+impl Reread<'_> {
+    fn no_tool(why: impl Display) {
+        log::action(&format!("read again at its limit: {why}"));
+    }
+
     pub(crate) fn run(round: &mut Round) {
+        let git = match GitCli::find() {
+            Ok(git) => git,
+            Err(why) => return Self::no_tool(why),
+        };
+        let github = match Github::find() {
+            Ok(github) => github,
+            Err(why) => return Self::no_tool(why),
+        };
+        let reread = Reread {
+            state_dir: round.state_dir,
+            git: &git,
+            branches: &github,
+        };
         let keys: Vec<String> = Pictures::found(round.found)
             .iter()
             .map(|picture| picture.key.clone())
             .collect();
-        let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
         for key in keys {
-            if let Err(why) = Self::each(ctx, state_dir, &key) {
+            if let Err(why) = reread.each(ctx, &key) {
                 log::action(&format!(
                     "{}: read again at its limit: {}",
                     PrKey::shown_of(&key),
@@ -41,7 +65,8 @@ impl Reread {
         }
     }
 
-    fn each(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
+    fn each(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let state_dir = self.state_dir;
         if let Some(kept) = door::Kept::read(ctx.conn, PR, key)? {
             if kept.parked && kept.why.ends_with(OLD_PARK) {
                 door::ParkedLine {
@@ -62,12 +87,10 @@ impl Reread {
         };
         let pr = PullRequest::load(ctx, key)?;
         let pr_key: PrKey = key.parse()?;
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find().map_err(usage)?;
         let world = WorldOf {
             pr: &pr_key,
-            git: &git,
-            checkouts: Checkouts::new(state_dir, &git, &github),
+            git: self.git,
+            checkouts: Checkouts::new(state_dir, self.git, self.branches),
         }
         .read(ctx, def.owner.session(), kept.since);
         let found = world.reread(&pr, ctx)?;
@@ -86,7 +109,7 @@ impl Reread {
             }
             line.push_str(&format!(", moved to {}", ctx.word(to.id())));
         } else if !world.owner_alive {
-            let (said, again) = Self::look(ctx, state_dir, key, &kept.state, &found.words);
+            let (said, again) = self.look(ctx, key, &kept.state, &found.words);
             line.push_str(&said);
             looking = again;
         }
@@ -99,13 +122,7 @@ impl Reread {
         Ok(())
     }
 
-    fn look(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        key: &str,
-        state: &str,
-        found: &str,
-    ) -> (String, bool) {
+    fn look(&self, ctx: &mut Ctx, key: &str, state: &str, found: &str) -> (String, bool) {
         let state = ctx.word(state);
         let look = KeyLook {
             tbl: PR,
@@ -114,7 +131,7 @@ impl Reread {
             found,
         };
         let started = Judge {
-            state_dir,
+            state_dir: self.state_dir,
             conn: &mut *ctx.conn,
         }
         .wake_key(&look, ctx.now);
@@ -140,3 +157,7 @@ impl Reread {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reread.rs"]
+mod tests;

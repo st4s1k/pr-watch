@@ -52,103 +52,6 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
-    fn behind_main_waits_for_its_switch_and_rebase_now_asks_first() {
-        let s = Sandbox::new(PRW);
-        s.config(OFF);
-        let remote = remote(&s);
-        let main = remote.main_moves(&s, "c.txt", "from main\n");
-        open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
-
-        check(&s);
-        check(&s);
-        assert_eq!(state(&s), "behind_main");
-        assert_eq!(remote.branch_head(&s), remote.head);
-
-        let server = Server::start(&s, &[]);
-        let ask = |prs: Value| {
-            server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "rebase-now", "prs": prs, "ask": true}),
-            )
-        };
-        let asked = ask(json!(["orders#167"]));
-        assert_eq!(asked.code, 200, "{}", asked.body);
-        let body = asked.json();
-        let one = &body["prs"][0];
-        assert_eq!(one["key"], "orders#167");
-        assert_eq!(one["branch"], BRANCH);
-        assert_eq!(one["head"], remote.head[..7]);
-        assert_eq!(one["base"], "main");
-        assert_eq!(one["main"], main[..7]);
-        assert_eq!(one["behind"], 1);
-        assert_eq!(one["follow"], json!([]));
-        assert_eq!(remote.branch_head(&s), remote.head, "asking pushes nothing");
-        assert_eq!(state(&s), "behind_main");
-        let none = ask(json!(["orders#999"]));
-        assert_eq!(none.code, 400, "{}", none.body);
-        assert!(none.json()["refused"][0]
-            .as_str()
-            .unwrap()
-            .contains("orders #999"));
-
-        let go = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "rebase-now", "prs": ["orders#167"]}),
-        );
-        assert_eq!(go.code, 200, "{}", go.body);
-        assert!(go.json()["message"]
-            .as_str()
-            .unwrap()
-            .contains("orders #167"));
-        assert_ne!(remote.branch_head(&s), remote.head);
-        assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
-        assert_eq!(remote.file(&s, "c.txt"), "from main");
-        assert_eq!(remote.file(&s, "b.txt"), "the thing");
-        assert_eq!(remote.head_of(&s, "main"), main, "main is as it was");
-        assert_eq!(state(&s), "in_review");
-        server.stop();
-    }
-
-    #[test]
-    fn the_word_with_ask_says_what_a_rebase_would_do() {
-        let s = Sandbox::new(PRW);
-        s.config(OFF);
-        let remote = remote(&s);
-        let stack = remote.stacked(&s);
-        remote.main_moves(&s, "c.txt", "from main\n");
-        let mut under = mine(167, (&remote.head, BRANCH, "main"), "behind");
-        under.1["reviews"] = json!({"nodes": [{"author": {"login": "lena"}, "state": "APPROVED",
-            "commit": {"oid": remote.head}, "url": "https://github.com/acme/orders/pull/167"}]});
-        open_prs(&s, &[under, mine(168, (&stack, STACK, BRANCH), "clean")]);
-        check(&s);
-        check(&s);
-
-        let mixed = ["press", "rebase-now", "orders#167", "orders#999", "--ask"];
-        let said = s.prw(&mixed);
-        assert_eq!(said.code, 0, "{}", said.err);
-        assert_eq!(
-            said.out,
-            format!(
-                "would rebase orders #167 · {BRANCH} on main · behind 1 · \
-                 may drop the approvals of lena · followed by orders #168\n\
-                 orders #999: not one of your open PRs\n"
-            )
-        );
-        let whole = s.prw(&[&mixed[..], &["--json"]].concat());
-        assert_eq!(whole.code, 0, "{}", whole.err);
-        let body: Value = serde_json::from_str(&whole.out).unwrap();
-        assert_eq!(body["prs"][0]["key"], "orders#167", "{body}");
-        assert_eq!(
-            body["refused"],
-            json!(["orders #999: not one of your open PRs"])
-        );
-        assert_eq!(remote.branch_head(&s), remote.head, "asking pushes nothing");
-        assert_eq!(state(&s), "behind_main");
-    }
-
-    #[test]
     fn a_rebase_waits_for_staged_fixes_and_follows_their_push() {
         let s = Sandbox::new(PRW);
         s.config(ON);
@@ -228,53 +131,6 @@ pub(crate) mod pr_rebase {
             .map(|call| call.join(" "))
             .filter(|call| call.contains(word))
             .collect()
-    }
-
-    fn assert_only_its_own_moved(w: &World, remote: &Remote) {
-        assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
-        assert_eq!(remote.file(&w.s, "b.txt"), "the thing");
-        let comments = gh_calls_with(&w.s, "issues/167/comments");
-        assert_eq!(comments.len(), 1, "{comments:?}");
-        assert!(
-            comments[0].contains("#166 merged; rebased on main"),
-            "{comments:?}"
-        );
-        assert!(gh_calls_with(&w.s, "pr edit").is_empty());
-    }
-
-    #[test]
-    fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
-        let (w, remote, _) = squashed_world(SOLVE_OFF, merged_parent);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        let (code, asked) = rebase_now(&w.s, true);
-        assert_eq!((code, &asked["ok"]), (200, &json!(true)), "{asked}");
-        assert_eq!(asked["prs"][0]["key"], "orders#167");
-        let (code, done) = rebase_now(&w.s, false);
-        assert_eq!(code, 200, "{done}");
-        assert_eq!(done["message"], "Rebased orders #167", "{done}");
-        assert_only_its_own_moved(&w, &remote);
-    }
-
-    #[test]
-    fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
-        let (w, remote, _) = squashed_world(ON, merged_parent);
-        check(&w.s);
-        check(&w.s);
-        assert_only_its_own_moved(&w, &remote);
-        assert!(w.session(conflict_session()).is_none());
-    }
-
-    #[test]
-    fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
-        let (w, _, _) = squashed_world(SOLVE_OFF, |_| "not json".into());
-        check(&w.s);
-        check(&w.s);
-        let (_, asked) = rebase_now(&w.s, true);
-        let message = asked["message"].as_str().unwrap_or_default();
-        assert!(message.contains("no answer about merged PRs"), "{asked}");
-        assert!(!message.contains("not behind main"), "{asked}");
     }
 
     #[test]
@@ -378,22 +234,6 @@ pub(crate) mod pr_rebase {
             assert_eq!(run.code, 0, "{}", run.err);
         }
         assert_eq!(state(&w.s), "conflicts_with_main");
-    }
-
-    #[test]
-    fn a_conflict_can_be_your_call() {
-        let w = World::new(ON);
-        let remote = conflicting(&w);
-        check(&w.s);
-        check(&w.s);
-        assert!(rebasing(&w.s));
-        let run =
-            w.s.prw(&["conflicts-call", "orders", "167", "Which side wins?"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(run.out.lines().count(), 1, "{}", run.out);
-        assert_eq!(state(&w.s), "your_call");
-        assert!(!rebasing(&w.s), "the stopped rebase is given up");
-        assert_eq!(remote.branch_head(&w.s), remote.head);
     }
 
     fn on_release(merge: &str, remote: &Remote, w: &World) {
@@ -521,44 +361,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(point["words"], "Which side wins?");
     }
 
-    #[test]
-    fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
-        let w = World::new(ON);
-        let remote = remote(&w.s);
-        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
-        check(&w.s);
-        assert_eq!(state(&w.s), "waits_for_github");
-        let run = w.s.prw(&["checkout", "orders", "167"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        remote.main_moves(&w.s, "b.txt", "main's version\n");
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        assert!(w.session(conflict_session()).is_some());
-    }
-
-    fn behind_in_your_call(config: &str) -> (World, Remote) {
-        let w = World::new(config);
-        let remote = remote(&w.s);
-        remote.main_moves(&w.s, "c.txt", "from main\n");
-        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "behind_main");
-        let call = w.s.prw(&[
-            "state",
-            "move",
-            "pr",
-            "orders#167",
-            "your_call",
-            "--by",
-            "app",
-        ]);
-        assert_eq!(call.code, 0, "{}", call.err);
-        assert_eq!(state(&w.s), "your_call");
-        (w, remote)
-    }
-
     pub(crate) fn rebase_now(s: &Sandbox, ask: bool) -> (u16, Value) {
         let server = Server::start(s, &[]);
         let got = server.api(
@@ -568,81 +370,6 @@ pub(crate) mod pr_rebase {
         );
         server.stop();
         (got.code, got.json())
-    }
-
-    #[test]
-    fn rebase_now_in_your_call_behind_main_asks_then_moves_it_and_rebases() {
-        let (w, remote) = behind_in_your_call(OFF);
-        let (code, asked) = rebase_now(&w.s, true);
-        assert_eq!((code, &asked["ok"]), (200, &json!(true)), "{asked}");
-        assert_eq!(asked["prs"][0]["key"], "orders#167");
-        assert_eq!(state(&w.s), "your_call", "asking changes nothing");
-        let (code, done) = rebase_now(&w.s, false);
-        assert_eq!(code, 200, "{done}");
-        assert_eq!(done["message"], "Rebased orders #167", "{done}");
-        assert_eq!(remote.file(&w.s, "c.txt"), "from main");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let by: String = db
-            .query_row(
-                "SELECT \"by\" FROM moves WHERE key = 'orders#167' AND event = 'rebase_again'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(by, "you");
-        assert_eq!(
-            state(&w.s),
-            "in_review",
-            "the table picks: the new head is read first"
-        );
-    }
-
-    #[test]
-    fn rebase_now_in_your_call_level_with_main_names_the_state() {
-        let (w, remote) = behind_in_your_call(OFF);
-        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
-        send(
-            &w.s,
-            vec![picture(&remote.head, json!({"behind_main": false}))],
-        );
-        let (code, got) = rebase_now(&w.s, true);
-        assert_eq!(code, 400, "{got}");
-        assert!(
-            got["message"].as_str().unwrap().contains("Your call"),
-            "{got}"
-        );
-        assert_eq!(state(&w.s), "your_call");
-    }
-
-    #[test]
-    fn rebase_now_in_fixing_behind_main_says_the_card_is_fixing_never_not_behind() {
-        let s = Sandbox::new(PRW);
-        s.config(OFF);
-        let remote = remote(&s);
-        open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
-        send(&s, vec![picture(&remote.head, json!({}))]);
-        assert_eq!(state(&s), "fixing");
-        remote.main_moves(&s, "c.txt", "from main\n");
-        open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
-        send(
-            &s,
-            vec![picture(&remote.head, json!({"behind_main": true}))],
-        );
-        assert_eq!(state(&s), "fixing");
-        let (code, got) = rebase_now(&s, true);
-        assert_eq!(code, 400, "{got}");
-        let message = got["message"].as_str().unwrap();
-        assert!(message.contains("so no rebase can start now"), "{message}");
-        assert!(!message.contains("not behind main"), "{message}");
-    }
-
-    #[test]
-    fn auto_rebase_leaves_a_pr_in_your_call_alone() {
-        let (w, remote) = behind_in_your_call(OFF);
-        w.s.config(ON);
-        check(&w.s);
-        assert_eq!(state(&w.s), "your_call");
-        assert_eq!(remote.branch_head(&w.s), remote.head);
     }
 
     pub(crate) const SOLVE_OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -766,8 +493,7 @@ mod act_base_change {
     use super::pr_rebase::{checkout_dir, conflict_session, rebasing, state};
     use common::ghworld::{answer, mine, open_prs, open_prs_with};
     use common::gitworld::{git, kept, remote, BRANCH, STACK};
-    use common::server::Server;
-    use common::{tag_env, World, PRW};
+    use common::{tag_env, World};
     use serde_json::Value;
     use testkit::Sandbox;
 
@@ -779,42 +505,6 @@ mod act_base_change {
             r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "{head}",
         "baseRefName": "main", "isCrossRepository": false}}]"#
         )
-    }
-
-    #[test]
-    fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        let remote = remote(&s);
-        let stack = remote.stacked(&s);
-        remote.main_moves(&s, "c.txt", "from main\n");
-        git(&s, &remote.dir, &["branch", "-D", BRANCH]);
-        open_prs_with(
-            &s,
-            &[mine(168, (&stack, STACK, BRANCH), "conflict")],
-            vec![
-                answer(
-                    &["pr", "list"],
-                    &["--head", BRANCH],
-                    under("me", "MERGED", &remote.head),
-                ),
-                answer(&["pr", "edit"], &[], String::new()),
-            ],
-        );
-        assert_eq!(s.prw(&["check", "--once"]).code, 0);
-        let server = Server::start(&s, &[]);
-        server.api(
-            "POST",
-            "/api/action",
-            &serde_json::json!({"action": "rebase-now", "prs": ["orders#168"], "ask": true}),
-        );
-        server.stop();
-        let edits = s
-            .gh_calls()
-            .iter()
-            .filter(|call| call.join(" ").contains("pr edit"))
-            .count();
-        assert_eq!(edits, 0);
     }
 
     fn conflict_session_168() -> &'static str {
@@ -1246,20 +936,12 @@ mod act_rebase_first_check {
     use crate::common;
 
     use common::ghworld::{mine, open_prs};
-    use common::gitworld::{git, remote, BRANCH};
+    use common::gitworld::{remote, BRANCH};
     use common::PRW;
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
-
-    fn refs(s: &Sandbox, dir: &std::path::Path) -> String {
-        git(
-            s,
-            dir,
-            &["for-each-ref", "--format=%(refname) %(objectname)"],
-        )
-    }
 
     fn actions(s: &Sandbox) -> String {
         std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap_or_default()
@@ -1282,32 +964,6 @@ mod act_rebase_first_check {
         assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
         assert_eq!(remote.head_of(&s, "main"), main, "main is never moved");
         assert!(actions(&s).contains("orders#167: rebased"));
-    }
-
-    #[test]
-    fn a_teammates_push_after_prw_read_the_head_refuses_the_first_checks_rebase() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let remote = remote(&s);
-        remote.main_moves(&s, "c.txt", "from main\n");
-        open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
-        let theirs = remote.teammate_pushes(&s);
-        let before = refs(&s, &remote.dir);
-
-        for _ in 0..2 {
-            let run = s.prw(&["check", "--once"]);
-            assert_eq!(run.code, 0, "{}", run.err);
-        }
-
-        assert_eq!(
-            remote.branch_head(&s),
-            theirs,
-            "their commit is still the head"
-        );
-        assert_eq!(refs(&s, &remote.dir), before, "nothing was pushed");
-        let log = actions(&s);
-        assert!(log.contains("orders#167: rebase lease lost"), "{log}");
-        assert!(!log.contains("orders#167: rebased"), "{log}");
     }
 }
 
@@ -1356,17 +1012,6 @@ mod act_rebase_guards {
         remote.branch_head(s) != before
     }
 
-    #[test]
-    fn nothing_is_rebased_outside_the_working_hours() {
-        let s = Sandbox::new(PRW);
-        s.config(
-        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_rebase": {"on": true},
-        "working_hours": {"on": true, "from": "08:00", "to": "19:00"}}"#,
-    );
-        let (remote, before) = behind(&s, vec![]);
-        assert!(!pushed(&s, &remote, &before));
-    }
-
     fn result(s: &Sandbox) -> serde_json::Value {
         s.prw(&["cards", "--json"]).json()["cards"][0]["rebase"].clone()
     }
@@ -1394,17 +1039,6 @@ mod act_rebase_guards {
             .filter(|call| call.join(" ").contains("pulls/167/commits"))
             .count();
         assert_eq!(reads, 1, "the commits were read once");
-    }
-
-    #[test]
-    fn inside_the_working_hours_it_is_rebased() {
-        let s = Sandbox::new(PRW);
-        s.config(
-        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_rebase": {"on": true},
-        "working_hours": {"on": true, "from": "08:00", "to": "23:00"}}"#,
-    );
-        let (remote, before) = behind(&s, vec![]);
-        assert!(pushed(&s, &remote, &before));
     }
 
     fn with_your_checkout(
@@ -1488,79 +1122,6 @@ mod act_rebase_guards {
                 .is_some_and(|lines| lines.contains("the tests broke")),
             "{card}"
         );
-    }
-}
-
-mod act_rebase_lease {
-    use crate::common;
-
-    use common::ghworld::{mine, open_prs};
-    use common::gitworld::{git, kept, remote, BRANCH};
-    use common::World;
-    use testkit::Sandbox;
-
-    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
-    "auto_rebase": {"on": true}}"#;
-
-    fn refs(s: &Sandbox, dir: &std::path::Path) -> String {
-        git(
-            s,
-            dir,
-            &["for-each-ref", "--format=%(refname) %(objectname)"],
-        )
-    }
-
-    fn check(s: &Sandbox) {
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-    }
-
-    fn actions(s: &Sandbox) -> String {
-        std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap_or_default()
-    }
-
-    fn solved(w: &World) -> (common::gitworld::Remote, std::path::PathBuf) {
-        let remote = remote(&w.s);
-        remote.main_moves(&w.s, "b.txt", "main's version\n");
-        open_prs(
-            &w.s,
-            &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
-        );
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
-        let folder = w.s.state().join("checkouts").join("orders-167");
-        std::fs::write(folder.join("b.txt"), "both\n").unwrap();
-        git(&w.s, &folder, &["add", "b.txt"]);
-        (remote, folder)
-    }
-
-    fn refreshed(w: &World, (head, base): (&str, &str)) {
-        open_prs(&w.s, &[mine(167, (head, BRANCH, base), "conflict")]);
-        check(&w.s);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
-    }
-
-    #[test]
-    fn a_conflict_solved_after_main_moved_pushes_nothing() {
-        let w = World::new(CONFIG);
-        let (remote, _) = solved(&w);
-        remote.main_moves(&w.s, "c.txt", "from main again\n");
-        refreshed(&w, (&remote.head, "main"));
-        let before = refs(&w.s, &remote.dir);
-
-        let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-
-        assert_eq!(refs(&w.s, &remote.dir), before, "nothing was pushed");
-        assert!(run.out.contains("the base moved"), "{}", run.out);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
-        let log = actions(&w.s);
-        assert!(
-            log.contains("the base moved while the conflict was solved"),
-            "{log}"
-        );
-        assert!(!log.contains("orders#167: solved"), "{log}");
     }
 }
 
@@ -2088,8 +1649,8 @@ mod act_rebase_patches {
 pub(crate) mod rebase_own_session {
     use crate::common;
     use crate::rebase::pr_rebase::{
-        check, checkout_dir, clashing_and_behind, conflict_session, conflicting, rebase_now,
-        rebasing, state, stop_a_rebase, OFF, ON, SOLVE_OFF,
+        check, checkout_dir, clashing_and_behind, conflict_session, rebase_now, rebasing, state,
+        stop_a_rebase, OFF, ON, SOLVE_OFF,
     };
 
     use common::ghworld::{mine, open_prs};
@@ -2231,36 +1792,6 @@ pub(crate) mod rebase_own_session {
     }
 
     #[test]
-    fn a_stopped_rebase_keeps_the_pr_in_conflicts_with_main_when_main_moves() {
-        let w = World::new(ON);
-        let remote = conflicting(&w);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        assert!(rebasing(&w.s));
-
-        remote.main_moves(&w.s, "b.txt", "the thing\n");
-        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main", "{}", actions(&w));
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let moved: i64 = db
-            .query_row(
-                "SELECT count(*) FROM moves WHERE key = 'orders#167' AND event = 'main_moved'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(moved, 0, "no move to Behind main");
-
-        let rows = missing(&w.s);
-        let row =
-            of_kind(&rows, "conflict").unwrap_or_else(|| panic!("no conflict row in {rows:?}"));
-        assert!(of_kind(&rows, "behind").is_none(), "{rows:?}");
-        assert!(row["act"].is_null(), "no Rebase now on it: {row}");
-    }
-
-    #[test]
     fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
         let (w, _) = clashing_and_behind(SOLVE_OFF);
         let moved = w.s.prw(&[
@@ -2327,23 +1858,6 @@ pub(crate) mod rebase_own_session {
     }
 
     #[test]
-    fn a_stopped_rebase_of_an_older_head_does_not_keep_the_pr_in_conflicts_with_main() {
-        let w = World::new(ON);
-        let remote = conflicting(&w);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        assert!(rebasing(&w.s));
-
-        remote.main_moves(&w.s, "b.txt", "the thing\n");
-        let theirs = remote.teammate_pushes(&w.s);
-        open_prs(&w.s, &[mine(167, (&theirs, BRANCH, "main"), "behind")]);
-        check(&w.s);
-        check(&w.s);
-        assert_ne!(state(&w.s), "conflicts_with_main", "{}", actions(&w));
-    }
-
-    #[test]
     fn a_hold_of_yours_takes_a_refused_rebase_off_health() {
         let (w, _) = yours_in_the_folder();
         check(&w.s);
@@ -2361,34 +1875,6 @@ pub(crate) mod rebase_own_session {
         check(&w.s);
         assert!(actions(&w).contains("left alone"), "{}", actions(&w));
         assert!(!listed(&w), "your hold is not PR Watch's refusal");
-    }
-
-    fn clash_in_the_picture(w: &World) -> bool {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let facts: String = db
-            .query_row(
-                "SELECT facts FROM pictures WHERE tbl = 'pr' AND key = 'orders#167'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        serde_json::from_str::<Value>(&facts).unwrap()["conflicts"] == true
-    }
-
-    #[test]
-    fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
-        let (w, remote) = clashing_and_behind(OFF);
-        stop_a_rebase(&w);
-        remote.main_moves(&w.s, "b.txt", "the thing\n");
-
-        let turn = std::fs::File::create(w.s.state().join("rebase.lock")).unwrap();
-        turn.lock().unwrap();
-        check(&w.s);
-        assert!(!clash_in_the_picture(&w), "{}", actions(&w));
-
-        drop(turn);
-        check(&w.s);
-        assert!(clash_in_the_picture(&w), "{}", actions(&w));
     }
 
     fn watch(w: &World, word: &str) -> testkit::Run {
@@ -2810,40 +2296,6 @@ pub(crate) mod rebase_unsaved {
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert_eq!(kept(&s, "orders#167")["state"], before);
-    }
-
-    #[test]
-    fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_moves_nothing() {
-        let (s, folder) = dirty_and_behind();
-        assert_eq!(s.prw(&["check", "--once"]).code, 0);
-        assert_eq!(s.prw(&["check", "--once"]).code, 0);
-        assert_eq!(kept(&s, "orders#167")["state"], "your_call");
-        let server = Server::start(&s, &[]);
-        for ask in [true, false] {
-            let body = json!({"action": "rebase-now", "prs": ["orders#167"], "ask": ask});
-            let got = server.api("POST", "/api/action", &body);
-            let said = got.json();
-            assert_eq!((got.code, &said["ok"]), (400, &json!(false)), "{said}");
-            assert_eq!(
-                said["message"],
-                "orders #167: Leftover files block the rebase: Set aside or Keep, in the ⋯ menu"
-            );
-        }
-        server.stop();
-        assert_eq!(kept(&s, "orders#167")["state"], "your_call");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        let lifted: i64 = db
-            .query_row(
-                "SELECT count(*) FROM moves WHERE key = 'orders#167' AND event = 'rebase_again'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(lifted, 0, "the PR never went to Behind main and back");
-        assert_eq!(
-            std::fs::read_to_string(folder.join("b.txt")).unwrap(),
-            "my fix\n"
-        );
     }
 }
 

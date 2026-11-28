@@ -1,9 +1,12 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use prw_core::account::MockAccount;
 use prw_core::branches::MockBranches;
 use prw_core::config::Settings;
-use prw_core::git::MockGit;
+use prw_core::git::{Failed, MockGit};
+use prw_core::github::Wrote;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::programs::MockPrograms;
@@ -27,6 +30,7 @@ use crate::rebases::Rebases;
 pub(crate) const KEY: &str = "orders#167";
 pub(crate) const BRANCH: &str = "ORD-5-the-thing";
 pub(crate) const UPSTREAM: &str = "refs/remotes/origin/main";
+pub(crate) const PARENT_BRANCH: &str = "ORD-4-the-parent";
 pub(crate) const NOW: i64 = 1_000_000;
 
 pub(crate) fn picture(head: &str) -> Picture {
@@ -68,6 +72,54 @@ impl Mocks {
             .returning(move |_| Ok(login.to_string()));
     }
 
+    pub fn rebases_and_lands(&mut self, since: Option<&'static str>, said: &'static str) {
+        let rebased = Arc::new(AtomicBool::new(false));
+        let seen = rebased.clone();
+        self.git.expect_head().returning(move |_| {
+            let moved = seen.load(Ordering::SeqCst);
+            Ok(if moved { "newhead" } else { "old" }.into())
+        });
+        self.git
+            .expect_rebase_onto()
+            .withf(move |_, upstream, onto| upstream == UPSTREAM && onto.as_deref() == since)
+            .times(1)
+            .returning(move |_, _, _| {
+                rebased.store(true, Ordering::SeqCst);
+                Ok(())
+            });
+        self.signed_in("me");
+        self.checked_out("old");
+        self.reads
+            .expect_commits()
+            .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+        self.git
+            .expect_is_ancestor()
+            .returning(|_, old, new| old == "parent" && new == "old");
+        self.git
+            .expect_merge_base()
+            .returning(|_, _, _| Ok("parent".into()));
+        self.git
+            .expect_range_diff()
+            .returning(|_, _, _, _, _| Err(Failed::Said("no pairs".into())));
+        self.git
+            .expect_push_leased()
+            .withf(|_, branch, read| branch == BRANCH && read == "old")
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        self.writes
+            .expect_comment_once()
+            .withf(move |_, number, body| *number == 167 && body.contains(said))
+            .times(1)
+            .returning(|_, _, _| Wrote::Done(String::new()));
+        self.writes.expect_set_base().never();
+    }
+
+    pub fn squash_merged(&mut self) {
+        self.branches
+            .expect_merged_into()
+            .returning(|_, _| Ok(vec![(166, "parent".into())]));
+    }
+
     pub fn checked_out(&mut self, head: &'static str) {
         self.git
             .expect_default_branch()
@@ -96,6 +148,7 @@ impl World {
     pub fn new(name: &str) -> World {
         let folder = std::env::temp_dir().join(format!("prw-rebase-{}-{name}", std::process::id()));
         let state_dir = StateDir::new(&folder);
+        std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
@@ -113,6 +166,20 @@ impl World {
         let mut world = World::new(name);
         world.pr(KEY, Pr::BehindMain, picture("old"));
         world
+    }
+
+    pub fn moved_by_you(&self, event: &str) -> i64 {
+        self.conn
+            .query_row(
+                "SELECT count(*) FROM moves WHERE key = ?1 AND event = ?2 AND \"by\" = 'you'",
+                [KEY, event],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    pub fn sessions(&self) -> usize {
+        Record::all(&self.conn).unwrap().len()
     }
 
     pub fn watches(&self, repo: Value) {

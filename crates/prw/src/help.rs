@@ -8,7 +8,7 @@ pub const KIND_VAR: &str = "PRW_SESSION_KIND";
 const UNLISTED: [(Word, &str); 5] = [
     (
         Word::Press,
-        "press a button of a card as your user; `prw press` alone lists the buttons",
+        "press a button of a card or of a ticket's row as your user; `prw press` alone lists the buttons",
     ),
     (
         Word::Sessions,

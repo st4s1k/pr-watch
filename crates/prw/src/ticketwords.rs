@@ -1,12 +1,13 @@
-use prw_core::action::{Parsed, Ticket, Word};
+use prw_core::action::{Parsed, Ticket, TicketButton, Word};
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
-use prw_core::wire::{usage, Args, Failure, Reply};
+use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use prw_tickets::{Asked, Restart};
+use prw_tickets::{Asked, Press, Restart};
+use serde_json::{json, Value};
 
 use crate::app::App;
 use crate::processes::Processes;
@@ -182,6 +183,30 @@ impl TicketWords<'_> {
             Ticket::Wrong { how, .. } => return Err(how),
         };
         line.map(|line| format!("{line}\n")).map_err(usage)
+    }
+
+    pub fn press(&self, said: Parsed<TicketButton>) -> Reply {
+        let button = said?;
+        let key = button.key();
+        let mut conn = self.app.open()?;
+        let press = Press {
+            state_dir: self.app.state_dir(),
+            reg: self.app.registry(),
+            now: clock::now(),
+        };
+        let line = press
+            .run(&mut conn, button, &Value::Null)
+            .map_err(refused)?;
+        let line = if line.is_empty() {
+            format!("{key}: done")
+        } else {
+            line
+        };
+        Ok(if self.args.json() {
+            wire::json(json!({"ok": true, "message": line}))
+        } else {
+            format!("{line}\n")
+        })
     }
 
     fn own_chat(conn: &store::Connection, me: &str, word: Word, key: &str) -> Result<(), Failure> {

@@ -2,6 +2,7 @@ use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
 
+use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -125,7 +126,14 @@ impl StoryStart<'_> {
             reg,
             now,
         } = *self;
-        Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now)?;
+        let ticket = Ticket::of(conn, key);
+        if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
+            let at = ticket.step().map_or("not started", |step| step.def().word);
+            return Err(Error::Refused(format!(
+                "{key} is {at}: Build it takes a plan that is ready"
+            )));
+        }
+        ticket.press((conn, reg), event::StepEvent::BuildIt, version, now)?;
         Ticket::of(conn, key).build_session(state_dir, conn)
     }
 

@@ -20,3 +20,67 @@ fn a_subtask_says_its_place_before_and_after_the_press() {
     );
     assert_eq!(turn(1, Some("plan"), false, None)["text"], "");
 }
+
+#[test]
+fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
+    use crate::flow::TABLE;
+    use crate::step::Step;
+    use prw_core::chat::Chat;
+    use prw_core::door::{self, Call};
+    use prw_core::state::table_of;
+    use prw_core::store;
+
+    let dir =
+        StateDir::new(std::env::temp_dir().join(format!("prw-build-it-{}", std::process::id())));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for event in ["plan", "written"] {
+        let call = Call {
+            tbl: TABLE,
+            key: "PRJ-1",
+            event,
+            by: "session:PRJ-1-plan",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        };
+        call.send(&mut conn, &reg, 1).unwrap();
+    }
+    let kept = |conn: &Connection, key: &str| door::Kept::read(conn, TABLE, key).unwrap();
+    assert_eq!(kept(&conn, "PRJ-1").unwrap().state, "plan_ready");
+    let press = StoryStart {
+        state_dir: &dir,
+        reg: &reg,
+        now: 2,
+    };
+    let said = |conn: &mut Connection, key: &str| {
+        press
+            .build_it(conn, key, &Value::Null)
+            .map_err(|why| why.to_string())
+    };
+
+    assert_eq!(
+        said(&mut conn, "PRJ-1"),
+        Ok("PRJ-1: building; no session of PR Watch's is on it to go on".into())
+    );
+    let built = kept(&conn, "PRJ-1").unwrap();
+    assert_eq!(
+        said(&mut conn, "PRJ-1"),
+        Err("PRJ-1 is Building: Build it takes a plan that is ready".into())
+    );
+    let after = kept(&conn, "PRJ-1").unwrap();
+    assert_eq!(after.state, "build");
+    assert_eq!(after.version, built.version);
+    assert!(!after.parked);
+    let chat = Chat::find_open(&conn, &json!({"key": "PRJ-1"})).unwrap();
+    let lines = Chat::messages(&conn, &chat.id, 0);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["text"], "Building it.");
+
+    assert_eq!(
+        said(&mut conn, "PRJ-2"),
+        Err("PRJ-2 is not started: Build it takes a plan that is ready".into())
+    );
+    assert!(kept(&conn, "PRJ-2").is_none());
+}

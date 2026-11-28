@@ -9,6 +9,7 @@ mod read;
 mod state;
 mod steer;
 mod ticket;
+mod ticketbutton;
 mod update;
 mod watch;
 mod word;
@@ -26,6 +27,7 @@ pub use read::{GrepWords, Read, Refs, REFS_USAGE};
 pub use state::State;
 pub use steer::Steer;
 pub use ticket::Ticket;
+pub use ticketbutton::{TicketButton, TicketWord};
 pub use update::Update;
 pub use watch::{Watch, WatchMove};
 pub use word::Word;
@@ -104,6 +106,7 @@ pub enum Action<'a> {
     },
     PrEdit(Parsed<PrKey>),
     Button(Parsed<Button<'a>>),
+    TicketButton(Parsed<TicketButton<'a>>),
     Switch {
         key: &'a str,
         name: &'a str,
@@ -238,7 +241,7 @@ impl<'a> Action<'a> {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,
             },
-            Word::Press => Some(Action::Button(Button::said(rest, args))),
+            Word::Press => Some(press(rest, args)),
             other => Self::fix_words(other, rest, args),
         }
     }
@@ -376,6 +379,16 @@ impl<'a> Action<'a> {
             }
             _ => None,
         }
+    }
+}
+
+fn press<'a>(rest: &'a [&'a str], args: &Args) -> Action<'a> {
+    let on_ticket = rest.split_first().and_then(|(first, rest)| {
+        TicketWord::parse(first).map(|word| TicketButton::said(word, rest))
+    });
+    match on_ticket {
+        Some(said) => Action::TicketButton(said),
+        None => Action::Button(Button::said(rest, args)),
     }
 }
 

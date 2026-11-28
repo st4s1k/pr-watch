@@ -46,7 +46,8 @@ the plan with **Build it** and the steps are there, and so are the **Fully autom
 **Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. A ticket Jira reopens after its PR merged goes back to Plan and shows **Start**; its Ticket chat reopens a
-ticket in Jira, starts its fix, moves its status or edits its story's status comment when you ask. A new Jira comment by someone else on any ticket of yours, done ones too, turns its second line amber: *"Ana commented"*, or *"Ana asks you"* when it mentions you, with a link to the comment. Answering on Jira, pressing the link or opening the ticket's **Chat** clears it, and a newer comment brings it back. It reminds once after **Remind after**. The Chat names the comment and says whether it needs an action. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
+ticket in Jira, starts its fix, moves its status or edits its story's status comment when you ask. You can also ask the chat for what a row's button does,
+such as *"start it"* or *"build it"*. It presses with `prw press <word> <KEY>`. A new Jira comment by someone else on any ticket of yours, done ones too, turns its second line amber: *"Ana commented"*, or *"Ana asks you"* when it mentions you, with a link to the comment. Answering on Jira, pressing the link or opening the ticket's **Chat** clears it, and a newer comment brings it back. It reminds once after **Remind after**. The Chat names the comment and says whether it needs an action. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.
@@ -172,7 +173,7 @@ it and starts a new one in that repo, with its notes; the card's repo says *"you
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
 opened, its PR merged, a story's last subtask merged), by itself or asked first; after the last merge the ticket stands at
 *"Moving in Jira"* until Jira is at its status, then it is Done. A move asked is the row's owner line, *"You: its last subtask
-merged. Move it to Ready to Test?"*, with **Move** and **Not now** at its right. Build it tells the session to build. It picks its
+merged. Move it to Ready to Test?"*, with **Move** and **Not now** at its right. Build it tells the session to build. On a ticket with no ready plan, Build it is refused and says the ticket's step. The session picks its
 base itself, never asking you: an open PR's branch whose code the work needs, else main. PR Watch puts the ticket's folder on that base when the build starts, and again when the base moves. A folder with a change that is not committed stays, and its session hears why. The session then opens its
 PR, *"Nothing for you now: PR #201 is open, on My PRs."*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per

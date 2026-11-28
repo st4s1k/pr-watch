@@ -1,4 +1,4 @@
-use super::ButtonWord;
+use super::{ButtonWord, TicketWord};
 use crate::wire::{usage, Failure};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,18 +122,82 @@ impl Steer {
         }
     }
 
+    pub fn ticket(word: TicketWord) -> Result<Steer, &'static str> {
+        match word {
+            TicketWord::Start => Steer::new(
+                "`prw press start <KEY> [on|off]`",
+                "Start on a ticket's row: PR Watch's session plans it. `on` or `off` is Start's own Fully automatic choice; with neither the ticket follows the top switch.",
+            ),
+            TicketWord::Build => Steer::new(
+                "`prw press build <KEY>`",
+                "Build it on a plan that is ready: the plan's session goes on as the build.",
+            ),
+            TicketWord::Mine => Steer::new(
+                "`prw press mine <KEY>`",
+                "Start in my session: your user's own session opens on the ticket.",
+            ),
+            TicketWord::Auto => Steer::new(
+                "`prw press auto <KEY> on|off`",
+                "The row's Fully automatic switch, for the ticket's open PRs and the ones that come.",
+            ),
+            TicketWord::JiraMove => Steer::new(
+                "`prw press jiramove <KEY> <point> yes|no`",
+                "Move or Not now on the row's Jira move question. `<point>` is the row's `jira.ask.point`.",
+            ),
+            TicketWord::Answer => Steer::new(
+                "`prw press answer <KEY> \"<text>\"`",
+                "Send under the question the ticket's session asks.",
+            ),
+            TicketWord::Mark => Steer::new(
+                "`prw press mark <KEY> <n> accept | clear | answer \"<text>\"`",
+                "A mark on question `<n>` of a round, counted from 0: accept its recommended answer, clear the mark, or give your user's own answer. The round goes to the session once every question has a mark.",
+            ),
+            TicketWord::Choose => Steer::new(
+                "`prw press choose <KEY> <id> <question> <choice>`",
+                "A choice of the dialog open in the session's window: the dialog's `id`, the question's `n` and the choice's place, counted from 0.",
+            ),
+            TicketWord::Unclaim => Steer::new(
+                "`prw unclaim-ticket <KEY>`",
+                "Give back: your user's claim on the ticket goes.",
+            ),
+            TicketWord::Decision => Steer::new(
+                "`prw decision <KEY> \"<decision>\" [--link <url>]`",
+                "Add a decision to the ticket's story.",
+            ),
+            TicketWord::Stop | TicketWord::Resume => {
+                Err("Stop and Resume wait for the topic session-no-end")
+            }
+            TicketWord::CommentSeen => Err(
+                "it marks a new comment as seen by your user, and opening the ticket's chat does the same",
+            ),
+            TicketWord::Question => Err(
+                "your user answers a question for others on its row, with the link to where it was decided",
+            ),
+        }
+    }
+
     pub fn lines() -> String {
         ButtonWord::ALL
             .iter()
-            .filter_map(|button| Steer::of(*button).ok())
+            .map(|button| Steer::of(*button))
+            .chain(TicketWord::ALL.iter().map(|word| Steer::ticket(*word)))
+            .filter_map(Result::ok)
             .map(|steer| format!("- {}: {}\n", steer.call, steer.does))
             .collect()
     }
 
     pub fn how(button: ButtonWord) -> Failure {
-        match Steer::of(button) {
+        Self::wrong_shape(Self::of(button), button.as_str(), "card's button")
+    }
+
+    pub fn how_ticket(word: TicketWord) -> Failure {
+        Self::wrong_shape(Self::ticket(word), word.as_str(), "press of a ticket's row")
+    }
+
+    fn wrong_shape(row: Result<Steer, &str>, word: &str, kind: &str) -> Failure {
+        match row {
             Ok(steer) => usage(format!("usage: {}", steer.call.replace('`', ""))),
-            Err(why) => usage(format!("{} is no card's button: {why}", button.as_str())),
+            Err(why) => usage(format!("{word} is no {kind}: {why}")),
         }
     }
 }

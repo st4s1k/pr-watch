@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat presses a ticket row's buttons
+
+- **Added** A chat presses a My tickets row's buttons as words: `start`, `build`, `mine`, `auto`, `jiramove`,
+  `answer`, `mark` and `choose`. For example `prw press start PRJ-1` and `prw press build PRJ-1`.
+- **Changed** A chat's first message lists these words. It names `prw read /api/tickets` for a row's values.
+- **Fixed** Build it on a ticket with no ready plan is refused: `PRJ-1 is Building: Build it takes a plan that is ready`.
+  Before, a second press from the chat's plan card ended the build session and started it again.
+
 ### A health line says when this failure began
 
 - **Fixed** An error that recovered and came back says in `prw health` since when it came back.

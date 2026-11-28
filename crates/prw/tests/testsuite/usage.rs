@@ -293,7 +293,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         assert_eq!(errors["errors"].as_array().unwrap().len(), 1, "{errors}");
         assert_eq!(
             errors["errors"][0]["message"],
-            "Can't read your Claude plan's usage"
+            "Can't read your Claude plan's usage: HTTP 404"
         );
         server.stop();
     }
@@ -343,6 +343,31 @@ fn a_plan_read_that_never_answers_ends_at_its_limit_and_the_checks_go_on() {
         "the usage says it could not read: {tab}"
     );
     server.stop();
+}
+
+#[test]
+fn an_answer_that_cannot_be_parsed_is_named_a_changed_answer() {
+    let bad_date = r#"{"seven_day": {"utilization": 37, "resets_at": "soon"}}"#;
+    for answer in ["<html>moved</html>", bad_date] {
+        let w = World::new(CONFIG);
+        world(&w);
+        let config = json!({"me": "me", "repos": [], "usage": {"read": true}});
+        fs::write(w.s.state().join("config.json"), config.to_string()).unwrap();
+        let fake = FakeJira::start(&[(&format!("GET {PATH}"), answer)]);
+        let server = usage_server(&w, T0, &format!("{}{PATH}", fake.url));
+        let tab = api(&server, "/api/usage");
+        assert_eq!(
+            tab["failed"], "Can't read your plan since 12:00: the answer changed",
+            "{answer}: {tab}"
+        );
+        let errors = api(&server, "/api/errors");
+        assert_eq!(
+            errors["errors"][0]["message"],
+            "Can't read your Claude plan's usage: the answer changed",
+            "{answer}: {errors}"
+        );
+        server.stop();
+    }
 }
 
 mod usage_plans {

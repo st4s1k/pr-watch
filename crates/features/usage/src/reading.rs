@@ -4,6 +4,7 @@ use prw_core::plan::{self, Plan};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
+use prw_core::PlanError;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -163,7 +164,9 @@ impl Current {
         if failure["at"].as_i64().is_some_and(|at| now - at < KEPT) {
             return Current::unread(conn, now, last, &failure, passes);
         }
-        match plan::read() {
+        let read = plan::read()
+            .and_then(|got| Reading::of_plan(&got, now).ok_or(PlanError::AnswerChanged));
+        match read {
             Err(why) => {
                 let why = why.to_string();
                 let since = failure["since"].as_i64().unwrap_or(now);
@@ -171,19 +174,11 @@ impl Current {
                 FAILED.put(conn, &failure)?;
                 let found = Current::unread(conn, now, last, &failure, passes)?;
                 if matches!(found, Current::Failed { .. }) {
-                    let mut report = Report::new("usage", "warning", MESSAGE);
-                    report.detail = Some(why);
-                    report.send(state_dir);
+                    Report::new("usage", "warning", &format!("{MESSAGE}: {why}")).send(state_dir);
                 }
                 Ok(found)
             }
-            Ok(got) => {
-                let Some(reading) = Reading::of_plan(&got, now) else {
-                    return Ok(Current::Failed {
-                        since: now,
-                        why: "the answer changed".into(),
-                    });
-                };
+            Ok(reading) => {
                 reading.keep(conn)?;
                 FAILED.del(conn)?;
                 Span::learn(conn, &reading)?;

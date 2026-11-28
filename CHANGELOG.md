@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The usage error names its cause
+
+- **Fixed** The health line for a failed read of your Claude plan's usage names the cause. Examples are
+  `HTTP 429`, `not logged in to Claude Code` and `the answer changed`.
+- **Fixed** An answer that cannot be parsed says `the answer changed`, no longer `no network`.
+
 ## 2026-11
 
 - [v1.391.5](changelog/v1.391.5.md) · 2026-11-28 · A fix session may take a file as origin/main has it; A review session may read a repo's releases; A build session may watch a CI run; An open handed change shows on its card, with Mark done; A build or fix session runs its repo's own scripts; A drafted reply posts once after a push; A resolved comment leaves `prw open` at once; A merged ticket with a part by hand says so and becomes your task; Fixed a refused word for an item that another PR also has; A session refused `prw ticket-start` hears where it runs; A conflict session can take one side of a file; A review searches Jira before it says there is no ticket; Selectable chat text and styled code blocks with copy buttons; The rebase question uses the main button and plainer wording; The chat dock fits its space; My PRs Review now and finding marks show their pending state at once

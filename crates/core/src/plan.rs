@@ -57,7 +57,8 @@ pub fn read() -> Result<Plan, PlanError> {
     if !answer.status().is_success() {
         return Err(PlanError::Http(answer.status().as_u16()));
     }
-    let body: Value = answer.json().map_err(|_| PlanError::NoNetwork)?;
+    let text = answer.text().map_err(|_| PlanError::NoNetwork)?;
+    let body: Value = serde_json::from_str(&text).map_err(|_| PlanError::AnswerChanged)?;
     parse(&body, kind).ok_or(PlanError::AnswerChanged)
 }
 

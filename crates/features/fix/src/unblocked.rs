@@ -1,6 +1,6 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::{FIX_STOPPED, UNSAVED};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -15,19 +15,18 @@ const WHY: &str = "the rebase stopped in its folder is given up";
 
 pub struct Blocked<'a> {
     pub state_dir: &'a StateDir,
+    pub git: &'a dyn Git,
+    pub branches: &'a dyn Branches,
 }
 
 impl Blocked<'_> {
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        let Ok(git) = GitCli::find() else {
-            return Ok(());
-        };
         for key in PullRequest::open_keys(ctx)? {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
             let folder = self.state_dir.pr_worktree(&pr_key);
-            if Stopped::at(&folder, &git).is() {
+            if Stopped::at(&folder, self.git).is() {
                 self.send_one(ctx, &key)?;
             }
         }
@@ -41,10 +40,7 @@ impl Blocked<'_> {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             return Ok(false);
         };
-        let (Ok(git), Ok(github)) = (GitCli::find(), Github::find()) else {
-            return Ok(false);
-        };
-        let checkout = Checkout::of(self.state_dir, &git, &github);
+        let checkout = Checkout::of(self.state_dir, self.git, self.branches);
         if checkout.run(ctx, &pr_key).is_err() {
             return Ok(false);
         }
@@ -58,3 +54,7 @@ fn blocked_at_its_start(pr: &PullRequest) -> bool {
     let why = &pr.kept().why;
     pr.is_your_call() && why.starts_with(FIX_STOPPED) && why.contains(UNSAVED)
 }
+
+#[cfg(test)]
+#[path = "tests/unblocked.rs"]
+mod tests;

@@ -1,5 +1,4 @@
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -61,6 +60,7 @@ impl Report {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         pr: &PrKey,
+        post: Post,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
@@ -69,7 +69,7 @@ impl Report {
             .repo(repo)
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let before = Tally::of(ctx, state_dir, &key)?;
-        let sent = Github::find().map_or(0, |github| Post::of(&github).due(ctx, &watched, &key));
+        let sent = post.due(ctx, &watched, &key);
         Ok(format!("{key}: {}\n", Self::says(&before, sent)))
     }
 
@@ -103,3 +103,7 @@ impl Report {
         parts.join(", ")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/report.rs"]
+mod tests;

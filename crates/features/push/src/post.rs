@@ -1,6 +1,6 @@
 use prw_core::clock;
 use prw_core::footer::Footer;
-use prw_core::github::{Github, Wrote};
+use prw_core::github::Wrote;
 use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -30,11 +30,8 @@ pub struct Post<'a> {
 }
 
 impl<'a> Post<'a> {
-    pub fn of(github: &'a Github) -> Post<'a> {
-        Post {
-            writes: github,
-            reads: github,
-        }
+    pub fn of(writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Post<'a> {
+        Post { writes, reads }
     }
 
     pub fn comment(&self, repo: &Repo, number: u64, body: &str, again: bool) -> Result<(), Error> {

@@ -199,6 +199,8 @@ impl WatchWords<'_> {
         let back = said == "given up"
             && (Blocked {
                 state_dir: self.state_dir,
+                git: &git,
+                branches: &github,
             })
             .send_one(&mut ctx, key)?;
         let more = if back { ", back in Fixing" } else { "" };

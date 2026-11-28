@@ -4,6 +4,7 @@ pub mod claim;
 pub mod comments;
 mod error;
 mod finding;
+mod fixes;
 pub mod hand;
 pub mod holder;
 pub mod items;
@@ -19,3 +20,7 @@ pub mod unblocked;
 
 pub use act::register;
 pub use error::Error;
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod world;

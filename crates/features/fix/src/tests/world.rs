@@ -1,0 +1,213 @@
+use std::path::PathBuf;
+
+use prw_core::branches::MockBranches;
+use prw_core::config::Settings;
+use prw_core::git::MockGit;
+use prw_core::keep;
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
+use prw_core::store::{self, Connection};
+use prw_core::table::{Registry, Who};
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::event::PrEvent;
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{ItemRow, PrItem, ITEM};
+use prw_pr::picture::{Picture, Thread};
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
+use prw_sessions::record::Record;
+use serde_json::json;
+
+use crate::fixes::Fixes;
+
+pub(crate) const KEY: &str = "orders#167";
+pub(crate) const BRANCH: &str = "ORD-5-the-thing";
+pub(crate) const NOW: i64 = 1_000_000;
+
+pub(crate) fn picture() -> Picture {
+    Picture {
+        head: "head".into(),
+        branch: BRANCH.into(),
+        base: "main".into(),
+        main: "main".into(),
+        ..Picture::default()
+    }
+}
+
+pub(crate) fn commented() -> Picture {
+    Picture {
+        threads: vec![Thread {
+            id: "t-1".into(),
+            by: "ann".into(),
+            body: "why?".into(),
+            ..Thread::default()
+        }],
+        ..picture()
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Mocks {
+    pub git: MockGit,
+    pub reads: MockPrReads,
+    pub writes: MockPrWrites,
+    pub branches: MockBranches,
+}
+
+impl Mocks {
+    pub fn fixes<'a>(&'a self, state_dir: &'a StateDir) -> Fixes<'a> {
+        Fixes {
+            state_dir,
+            git: &self.git,
+            reads: &self.reads,
+            writes: &self.writes,
+            branches: &self.branches,
+        }
+    }
+}
+
+pub(crate) struct World {
+    pub folder: PathBuf,
+    pub state_dir: StateDir,
+    pub conn: Connection,
+    reg: Registry,
+}
+
+impl World {
+    pub fn new(name: &str) -> World {
+        let folder = std::env::temp_dir().join(format!("prw-fix-{}-{name}", std::process::id()));
+        let state_dir = StateDir::new(&folder);
+        std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
+        let conn = store::open(&state_dir.db()).unwrap();
+        let config = json!({"me": "me", "notifications": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]});
+        std::fs::write(state_dir.config(), config.to_string()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        World {
+            folder,
+            state_dir,
+            conn,
+            reg,
+        }
+    }
+
+    pub fn holding(name: &str, state: Pr, picture: Picture) -> World {
+        let mut world = World::new(name);
+        world.pr(state, picture);
+        world
+    }
+
+    pub fn repo(&self) -> Repo {
+        Settings::of(&self.state_dir).repo("orders").unwrap()
+    }
+
+    pub fn pr(&mut self, state: Pr, picture: Picture) {
+        let picture = Picture {
+            key: KEY.into(),
+            mine: true,
+            ..picture
+        };
+        let facts = serde_json::to_string(&picture).unwrap();
+        keep::Keep::on(&self.conn)
+            .put_picture(PR, KEY, NOW, &facts)
+            .unwrap();
+        let seen = PrEvent::SeenDraft;
+        PullRequest::first_seen(&mut self.ctx(NOW), KEY, seen, Pr::Draft).unwrap();
+        if state != Pr::Draft {
+            self.enter(Pr::InReview, "set up");
+            if state != Pr::InReview {
+                self.enter(state, "set up");
+            }
+        }
+    }
+
+    pub fn enter(&mut self, to: Pr, why: &str) {
+        let mut ctx = self.ctx(NOW);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.enter(&mut ctx, to, Who::App, why).unwrap();
+    }
+
+    pub fn auto_fix(&self) {
+        keep::Keep::on(&self.conn)
+            .put_switch(KEY, prw_pr::autofix::SWITCH, true)
+            .unwrap();
+    }
+
+    pub fn found(&mut self, id: &str) {
+        let job = self.job();
+        PrItem::of(KEY, id)
+            .of_kind(Some("finding"))
+            .advance(&mut self.ctx(NOW), ItemEvent::Found, Who::App, &job)
+            .unwrap();
+    }
+
+    pub fn item_state(&mut self, id: &str) -> String {
+        let rows = ItemRow::list(&self.ctx(NOW), KEY).unwrap();
+        rows.into_iter().find(|row| row.item == id).unwrap().state
+    }
+
+    pub fn events_of(&self, tbl: &str, key: &str) -> Vec<String> {
+        let mut query = self
+            .conn
+            .prepare("SELECT event FROM moves WHERE tbl = ?1 AND key = ?2 ORDER BY id")
+            .unwrap();
+        let rows = query.query_map([tbl, key], |row| row.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    }
+
+    pub fn item_events(&self, id: &str) -> Vec<String> {
+        self.events_of(ITEM, &format!("{KEY}/{id}"))
+    }
+
+    pub fn note(&self, name: &str, key: &str) -> Option<String> {
+        keep::Keep::on(&self.conn).note_get(name, key).unwrap()
+    }
+
+    pub fn said(&self, id: &str) -> Option<String> {
+        self.note("said", &format!("{KEY}/{id}"))
+    }
+
+    pub fn sessions(&self) -> Vec<Record> {
+        Record::all(&self.conn).unwrap()
+    }
+
+    pub fn picture(&mut self) -> Picture {
+        self.ctx(NOW).picture(KEY).unwrap()
+    }
+
+    pub fn ctx(&mut self, now: i64) -> Ctx<'_> {
+        Ctx {
+            conn: &mut self.conn,
+            state_dir: &self.state_dir,
+            reg: &self.reg,
+            now,
+            auto_fix: true,
+            auto_push: true,
+            auto_rebase: false,
+            auto_merge: false,
+        }
+    }
+
+    pub fn state(&mut self) -> Pr {
+        PullRequest::load(&self.ctx(NOW), KEY).unwrap().state()
+    }
+
+    pub fn job(&mut self) -> String {
+        let pr = PullRequest::load(&self.ctx(NOW), KEY).unwrap();
+        pr.kept().job.clone()
+    }
+
+    pub fn why(&mut self) -> String {
+        let pr = PullRequest::load(&self.ctx(NOW), KEY).unwrap();
+        pr.kept().why.clone()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}

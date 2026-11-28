@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
@@ -15,7 +17,6 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
-use prw_push::checkout::Checkout;
 use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
@@ -25,6 +26,7 @@ use prw_sessions::record::Record;
 
 use crate::autofix::Wait;
 use crate::claim::Claim;
+use crate::fixes::Fixes;
 use crate::holder::Held;
 use crate::message::Open;
 use crate::nudge::Nudge;
@@ -41,17 +43,35 @@ const FAILED: &str = "fixfails";
 pub struct Act;
 
 impl Act {
+    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
+        tool.map_err(|why| log::action(&format!("fix: {why}"))).ok()
+    }
+
     pub(crate) fn run(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        let done = (unblocked::Blocked { state_dir })
-            .send_on(ctx)
-            .and_then(|()| Self::fixing(ctx, state_dir))
-            .and_then(|()| Self::merged(ctx, state_dir))
-            .and_then(|()| Self::network(ctx, state_dir));
-        if let Err(why) = done {
+        let Some(git) = Self::found(GitCli::find()) else {
+            return;
+        };
+        let Some(github) = Self::found(Github::find()) else {
+            return;
+        };
+        if let Err(why) = Self::each(ctx, Fixes::of(state_dir, &git, &github)) {
             log::action(&format!("fix: {}", why.line));
         }
+    }
+
+    fn each(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+        let blocked = unblocked::Blocked {
+            state_dir: fixes.state_dir,
+            git: fixes.git,
+            branches: fixes.branches,
+        };
+        blocked
+            .send_on(ctx)
+            .and_then(|()| Self::fixing(ctx, fixes))
+            .and_then(|()| Self::merged(ctx, fixes.state_dir))
+            .and_then(|()| Self::network(ctx, fixes.state_dir))
     }
 
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
@@ -64,7 +84,8 @@ impl Act {
         Ok(found)
     }
 
-    fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+        let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
         let _ = End::of(state_dir).reap(ctx.conn);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
@@ -142,7 +163,7 @@ impl Act {
                             log::action(&format!("{key}: left alone: {claim}"));
                             continue;
                         }
-                        Self::start_or_ask(ctx, state_dir, &key, &kept, &picture, &open)?;
+                        Self::start_or_ask(ctx, fixes, &key, &kept, &picture, &open)?;
                     }
                 }
             }
@@ -169,7 +190,7 @@ impl Act {
 
     fn start_or_ask(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        fixes: Fixes,
         key: &str,
         kept: &Kept,
         picture: &Picture,
@@ -192,7 +213,7 @@ impl Act {
             .send(ctx)?;
             return Ok(());
         }
-        match Self::start(ctx, state_dir, key, picture, open) {
+        match Self::start(ctx, fixes, key, picture, open) {
             Ok(said) => {
                 keep::Keep::on(ctx.conn).note_put(
                     STARTED,
@@ -280,16 +301,14 @@ impl Act {
 
     pub fn start(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        fixes: Fixes,
         key: &str,
         picture: &Picture,
         open: &Open,
     ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find().map_err(usage)?;
-        let folder = Checkout::of(state_dir, &git, &github).run(ctx, &pr_key)?;
+        let folder = fixes.checkout().run(ctx, &pr_key)?;
         let text = open.first_prompt(ctx, key, picture, Some(&folder.display().to_string()));
         let number = number.to_string();
         let job = Job {
@@ -301,7 +320,7 @@ impl Act {
             input: &text,
             short: false,
         };
-        match Launcher::of(state_dir).start(&job)? {
+        match Launcher::of(fixes.state_dir).start(&job)? {
             Started::Started(id) => {
                 Tell::of(&id, key).heard(ctx.conn, &open.heard(), ctx.now)?;
                 Ok(format!("the fix session {id} started"))
@@ -359,3 +378,7 @@ pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Cards, Held::mark);
     registry.add_step(Place::Fix, Act::run);
 }
+
+#[cfg(test)]
+#[path = "tests/act.rs"]
+mod tests;

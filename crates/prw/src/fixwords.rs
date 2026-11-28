@@ -1,4 +1,6 @@
 use prw_core::action::{Fix, Parsed, Word};
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
@@ -12,6 +14,7 @@ use prw_fix::taken;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_push::post::Post;
 use prw_push::waiting::Tally;
 use prw_reviews::SessionWords;
 
@@ -55,7 +58,11 @@ impl FixWords<'_> {
             Fix::Claim(pr) => Claim::take(&mut ctx, &pr),
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),
             Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
-            Fix::PostReplies(pr) => Report::post_replies(&mut ctx, state_dir, &pr),
+            Fix::PostReplies(pr) => {
+                let github = Github::find().map_err(usage)?;
+                let post = Post::of(&github, &github);
+                Report::post_replies(&mut ctx, state_dir, &pr, post)
+            }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => SessionWords::threads(&self.app.watched(pr.repo())?, &pr),
             Fix::Resolve { repo, thread } => {
@@ -87,11 +94,14 @@ impl FixWords<'_> {
             (_, Some(file)) => Place::Diff(file),
             (folder, None) => Place::Folder(folder),
         };
+        let outcome = Outcome::parse(outcome)?;
+        let git = GitCli::find().map_err(usage)?;
         let close = Close {
-            outcome: Outcome::parse(outcome)?,
+            outcome,
             why,
             reply: args.flag("--reply"),
             place,
+            git: &git,
         };
         close.settle(ctx, self.app.state_dir(), pr, ids)
     }

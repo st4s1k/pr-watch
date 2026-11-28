@@ -1,5 +1,4 @@
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -99,6 +98,7 @@ impl Comments {
     pub fn post(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        post: Post,
         pr: &PrKey,
         thread: &str,
     ) -> Result<String, Failure> {
@@ -111,11 +111,7 @@ impl Comments {
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?
             .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
-        let sent = match Github::find() {
-            Ok(github) => Post::of(&github).one(ctx, &watched, &key, &draft),
-            Err(why) => Sent::Failed(why.to_string()),
-        };
-        match sent {
+        match post.one(ctx, &watched, &key, &draft) {
             Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
                 Err(refused(format!("{key}: not posted: {why}")))
@@ -124,3 +120,7 @@ impl Comments {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/comments.rs"]
+mod tests;

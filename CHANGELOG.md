@@ -9,38 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A session that stops on Claude's network error goes on by itself once
-
-- **Fixed** A fix session that stopped on Claude's network error sat idle in Fixing. Once Claude's
-  servers answer, PR Watch now tells it "go on", once.
-- **Fixed** After a second network stop in a row, the card moves to Your call: "waits for the
-  network". It goes back to Fixing when the session works again.
-
-### A chat presses a ticket row's buttons
-
-- **Added** A chat presses a My tickets row's buttons as words: `start`, `build`, `mine`, `auto`, `jiramove`,
-  `answer`, `mark` and `choose`. For example `prw press start PRJ-1` and `prw press build PRJ-1`.
-- **Changed** A chat's first message lists these words. It names `prw read /api/tickets` for a row's values.
-- **Fixed** Build it on a ticket with no ready plan is refused: `PRJ-1 is Building: Build it takes a plan that is ready`.
-  Before, a second press from the chat's plan card ended the build session and started it again.
-
-### A health line says when this failure began
-
-- **Fixed** An error that recovered and came back says in `prw health` since when it came back.
-  Before, the line gave the first time the error was ever seen.
-- **Changed** An error that already came back before this release keeps its old time until it
-  recovers and returns again.
-
-### The usage error names its cause
-
-- **Fixed** The health line for a failed read of your Claude plan's usage names the cause. Examples are
-  `HTTP 429`, `not logged in to Claude Code` and `the answer changed`.
-- **Fixed** An answer that cannot be parsed says `the answer changed`, no longer `no network`.
-
 ## 2026-11
 
+- [v1.391.6](changelog/v1.391.6.md) · 2026-11-29 · A session that stops on Claude's network error goes on by itself once; A chat presses a ticket row's buttons; A health line says when this failure began; The usage error names its cause
 - [v1.391.5](changelog/v1.391.5.md) · 2026-11-28 · A fix session may take a file as origin/main has it; A review session may read a repo's releases; A build session may watch a CI run; An open handed change shows on its card, with Mark done; A build or fix session runs its repo's own scripts; A drafted reply posts once after a push; A resolved comment leaves `prw open` at once; A merged ticket with a part by hand says so and becomes your task; Fixed a refused word for an item that another PR also has; A session refused `prw ticket-start` hears where it runs; A conflict session can take one side of a file; A review searches Jira before it says there is no ticket; Selectable chat text and styled code blocks with copy buttons; The rebase question uses the main button and plainer wording; The chat dock fits its space; My PRs Review now and finding marks show their pending state at once
 - [v1.391.4](changelog/v1.391.4.md) · 2026-11-27 · A build session may run gh search code; A session may run kubectl kustomize in its folder; A chat's draft and its Create in Jira buttons show only once the session has finished the draft; A "not changed" reply says it posts at the next check when no push is due; Self-start prints the staged work after GitHub refused its push; After a rebase, your PR in a repo with no review goes back to Waits for GitHub, not In review; A review session stopped at Claude Code's trust question never counts as a review; A PR in Fixing whose fix session cannot start says why and moves on, and Detail names one owner; A review session stays open while a finding it put in Debating waits on it; A PR that pr-staged opens is yours at once for pr-edit; A conflict session under a merged parent PR rebases onto main; Detail Not ready rows stay inside the panel, list what they count, and wrap step cells by word; Ticket sessions read Repo / Service lines and prefer sibling PR repos over title words; The window updates PR reviews within a second of a pass state change and logs draw lag; Auto-rebase rebases a PR of yours that is behind main while it waits in Your call; A session may run what its skill or its brief names, and a refused read names the prw word that reads it
 - [v1.391.3](changelog/v1.391.3.md) · 2026-11-26 · A new head waits for its own checks and approval; The Review queue's presses show at once; Review now shows at once; A session's screen can type into the session, behind Allow input; A session's screen says when it keeps the session's own size; The list row and the card's head say Rebasing…; A chat can give a ticket's body as a file; The Review queue's presses and a running review's presses show at once

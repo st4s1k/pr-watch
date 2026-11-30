@@ -720,6 +720,7 @@ mod github_owner_repo {
 }
 
 mod github_owner_reviews {
+    use prw_core::account::Account;
     use prw_core::branches::Branches;
     use prw_core::github::{Github, Inline, PrState, ReviewEvent, Standing, Wrote};
     use prw_core::prreads::PrReads;
@@ -1002,6 +1003,38 @@ mod github_owner_reviews {
         assert_eq!(
             calls[2],
             "search code Name --repo acme/orders --json path --limit 1"
+        );
+    }
+
+    #[test]
+    fn a_jobs_log_is_read_with_its_colour_codes_allowed_and_kept() {
+        let log = "one\n\x1b[31mtwo\x1b[0m\n";
+        let s = sandbox(json!([{"args": ["api"], "stdout": log}]));
+        let github = Github::find().expect("the fake gh");
+        assert_eq!(github.job_log(&repo(), "671598").expect("the log"), log);
+        assert_eq!(
+            seen(&s),
+            ["api repos/acme/orders/actions/jobs/671598/logs --allow-escape-sequences"]
+        );
+    }
+
+    #[test]
+    fn the_quick_login_and_repo_reads_ask_the_user_and_the_repo() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "me\n"}]));
+        let github = Github::find().expect("the fake gh");
+        assert_eq!(
+            github.quick_login("github.com").expect("the login").trim(),
+            "me"
+        );
+        github
+            .quick_repo("github.com", "acme/orders")
+            .expect("the repo");
+        assert_eq!(
+            seen(&s),
+            [
+                "api user --jq .login",
+                "api repos/acme/orders --jq .full_name"
+            ]
         );
     }
 }

@@ -2,12 +2,9 @@ mod read_pr_head {
     use crate::common;
 
     use common::chatworld::{jira_with_create, story};
-    use common::ghworld::answer;
     use common::gitworld::git;
     use common::ticketworld::world_of;
     use serde_json::json;
-
-    const PAGE: usize = 400;
 
     #[test]
     fn a_name_only_the_pr_head_has_is_found_there_and_not_at_main() {
@@ -33,191 +30,12 @@ mod read_pr_head {
             2
         );
     }
-
-    #[test]
-    fn a_file_only_on_the_pr_head_is_read_there_and_a_long_diff_is_paged_with_its_next_word() {
-        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
-        let w = world_of(&jira, &[("acme/orders", "orders")]);
-        let remote = common::gitworld::remote(&w.s);
-        git(
-            &w.s,
-            &remote.teammate,
-            &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
-        );
-        let diff: String = (1..=728).map(|n| format!("+line {n}\n")).collect();
-        w.s.world(
-        &json!({"answers": [
-            answer(&["pr", "diff", "190"], &[], diff),
-            answer(&["pr", "view", "190"], &[], json!({"title": "t", "state": "OPEN", "author": {"login": "ann"},
-                "headRefName": "feature/x", "baseRefName": "main", "body": "", "files": [],
-                "comments": [], "reviews": [], "statusCheckRollup": []}).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/190/comments"], &[], "[]".into()),
-        ]})
-        .to_string(),
-    );
-
-        let on_main = w.s.prw(&["read", "code", "orders", "show", "b.txt"]);
-        assert_ne!(on_main.code, 0, "{}", on_main.out);
-        let file = w.s.prw(&["read", "pr", "orders", "190", "file", "b.txt"]);
-        assert_eq!(file.code, 0, "{}", file.err);
-        assert_eq!(file.out, "the thing\n");
-        assert_eq!(
-            w.s.prw(&["read", "pr", "orders", "190", "file", "../x"])
-                .code,
-            2
-        );
-        assert_eq!(
-            w.s.prw(&["read", "pr", "orders", "190", "file", "nothing.txt"])
-                .code,
-            2
-        );
-
-        let pr = w.s.prw(&["read", "pr", "orders", "190"]);
-        assert_eq!(pr.code, 0, "{}", pr.err);
-        assert!(
-            pr.out.contains(&format!(
-                "cut at {PAGE} of 728 lines; read the rest with `prw read pr orders 190 diff {}`",
-                PAGE + 1
-            )),
-            "{}",
-            pr.out
-        );
-        let second = w.s.prw(&["read", "pr", "orders", "190", "diff", "401"]);
-        assert_eq!(second.code, 0, "{}", second.err);
-        assert!(second.out.starts_with("+line 401\n"), "{}", second.out);
-        assert!(second.out.contains("+line 728\n"), "{}", second.out);
-        assert!(
-            second.out.contains("end of the diff (728 lines)"),
-            "{}",
-            second.out
-        );
-        assert_eq!(
-            w.s.prw(&["read", "pr", "orders", "190", "diff", "801"])
-                .code,
-            2
-        );
-        assert_eq!(
-            w.s.prw(&["read", "pr", "orders", "190", "diff", "x"]).code,
-            2
-        );
-    }
-
-    #[test]
-    fn a_recheck_reads_only_what_changed_between_the_last_reviewed_head_and_the_new_one() {
-        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
-        let w = world_of(&jira, &[("acme/orders", "orders")]);
-        let remote = common::gitworld::remote(&w.s);
-        let old = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
-        std::fs::write(
-            remote.teammate.join("later.txt"),
-            "pushed after the review\n",
-        )
-        .unwrap();
-        git(&w.s, &remote.teammate, &["add", "later.txt"]);
-        git(&w.s, &remote.teammate, &["commit", "-q", "-m", "later"]);
-        let new = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
-        git(
-            &w.s,
-            &remote.teammate,
-            &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
-        );
-
-        let range =
-            w.s.prw(&["read", "pr", "orders", "190", "range", &old, &new]);
-        assert_eq!(range.code, 0, "{}", range.err);
-        assert!(
-            range.out.contains("+pushed after the review"),
-            "{}",
-            range.out
-        );
-        assert!(
-            !range.out.contains("the thing"),
-            "only the new commit: {}",
-            range.out
-        );
-        let bad =
-            w.s.prw(&["read", "pr", "orders", "190", "range", "--output=x", &new]);
-        assert_eq!(bad.code, 2, "{}", bad.out);
-    }
 }
 
 mod read_repo_name {
     use crate::common;
 
-    use common::gitworld::remote;
     use common::guardworld::{bash, limits, refused, world};
-    use common::PRW;
-    use serde_json::json;
-    use testkit::Sandbox;
-
-    fn watching(host: &str) -> Sandbox {
-        let s = Sandbox::new(PRW);
-        let repos = json!([{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/ledger", "name": "ledger"}]);
-        s.config(&json!({"me": "me", "github_host": host, "repos": repos}).to_string());
-        let remote = remote(&s);
-        let gitconfig = s.home().join(".gitconfig");
-        let mut text = std::fs::read_to_string(&gitconfig).unwrap();
-        text.push_str(&format!(
-            "[url \"{}\"]\n\tinsteadOf = https://{host}/acme/ledger.git\n",
-            remote.dir.display()
-        ));
-        std::fs::write(&gitconfig, text).unwrap();
-        s.world(&json!({"answers": []}).to_string());
-        s
-    }
-
-    fn first_line(s: &Sandbox, words: &[&str]) -> String {
-        let run = s.prw(words);
-        assert_eq!(run.code, 0, "{}", run.err);
-        run.out.lines().next().unwrap_or_default().to_string()
-    }
-
-    #[test]
-    fn the_log_and_the_search_of_another_watched_repo_start_with_its_full_name() {
-        let s = watching("github.com");
-        assert_eq!(
-            first_line(&s, &["read", "log", "ledger"]),
-            "gh -R acme/ledger"
-        );
-        assert_eq!(
-            first_line(&s, &["read", "code", "ledger", "one"]),
-            "gh -R acme/ledger"
-        );
-        assert_eq!(
-            first_line(&s, &["read", "code", "ledger", "no-such-text"]),
-            "gh -R acme/ledger"
-        );
-    }
-
-    #[test]
-    fn a_search_pattern_with_a_bar_finds_lines_with_either_word() {
-        let s = watching("github.com");
-        let run = s.prw(&["read", "code", "ledger", "no-such-text|one"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert!(run.out.contains("a.txt:1:one"), "{}", run.out);
-    }
-
-    #[test]
-    fn on_an_enterprise_host_the_full_name_starts_with_the_host() {
-        let s = watching("ghe.test");
-        assert_eq!(
-            first_line(&s, &["read", "log", "ledger"]),
-            "gh -R ghe.test/acme/ledger"
-        );
-    }
-
-    #[test]
-    fn a_repo_settings_do_not_list_is_a_usage_error_naming_the_watched_repos() {
-        let s = watching("github.com");
-        let run = s.prw(&["read", "log", "billing"]);
-        assert_eq!(run.code, 2, "{}", run.out);
-        assert!(
-            run.err
-                .contains("billing is not one of your repos: orders, ledger"),
-            "{}",
-            run.err
-        );
-    }
 
     #[test]
     fn a_refused_gh_read_names_the_word_that_prints_a_repos_full_name_to_the_kinds_that_hold_it() {
@@ -321,44 +139,6 @@ mod read_usage {
             !line.contains("| ls ") && !line.contains("| show "),
             "{line}"
         );
-    }
-}
-
-mod read_job {
-    use crate::common;
-
-    use common::chatworld::{jira_with_create, story};
-    use common::ghworld::answer;
-    use common::ticketworld::world_of;
-    use serde_json::json;
-
-    #[test]
-    fn a_jobs_log_with_colour_codes_is_saved_whole_with_its_line_count() {
-        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
-        let w = world_of(&jira, &[("acme/orders", "orders")]);
-        w.s.world(
-            &json!({"answers": [
-                answer(
-                    &["api", "repos/acme/orders/actions/jobs/671598/logs", "--allow-escape-sequences"],
-                    &[],
-                    "one\n\x1b[31mtwo\x1b[0m\nthree\n".into(),
-                ),
-            ]})
-            .to_string(),
-        );
-        let file = w.s.home().join("x.log");
-        let file = file.to_str().unwrap();
-
-        let saved = w.s.prw(&["read", "job", "orders", "671598", file]);
-        assert_eq!(saved.code, 0, "{}", saved.err);
-        assert!(saved.out.contains("x.log: 3 lines"), "{}", saved.out);
-        assert_eq!(
-            std::fs::read_to_string(file).unwrap(),
-            "one\n\x1b[31mtwo\x1b[0m\nthree\n"
-        );
-
-        let bad = w.s.prw(&["read", "job", "orders", "67a", file]);
-        assert_eq!(bad.code, 2, "{}", bad.err);
     }
 }
 

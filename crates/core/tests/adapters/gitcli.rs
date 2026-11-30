@@ -240,3 +240,53 @@ fn the_commits_between_two_heads_are_counted() {
     assert_eq!(git.count(&work, &base, &head).expect("a count"), 2);
     assert_eq!(git.count(&work, &head, &base).expect("a count"), 0);
 }
+
+#[test]
+fn the_diff_between_two_heads_holds_only_the_new_commit() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("the head");
+    let new = repos.commit(&work, "a.txt", "later");
+    let diff = git.diff_range(&work, &old, &new).expect("a diff");
+    assert!(diff.contains("+later"), "{diff}");
+    assert!(!diff.contains("b.txt"), "{diff}");
+}
+
+#[test]
+fn a_file_is_shown_at_a_commit_and_a_missing_one_is_an_error() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("the head");
+    repos.commit(&work, "a.txt", "one\nmore\n");
+    assert_eq!(git.show(&work, &old, "a.txt").expect("the file"), "one");
+    assert_eq!(
+        git.show(&work, "HEAD", "a.txt").expect("the file"),
+        "one\nmore\n"
+    );
+    assert!(git.show(&work, &old, "nothing.txt").is_err());
+}
+
+#[test]
+fn a_grep_with_a_bar_finds_either_word_and_no_match_is_empty() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let found = git.grep(&work, "HEAD", "no-such-text|one").expect("a grep");
+    assert_eq!(found, "HEAD:a.txt:1:one\nHEAD:b.txt:1:one\n");
+    assert_eq!(git.grep(&work, "HEAD", "no-such-text").expect("a grep"), "");
+}
+
+#[test]
+fn the_log_of_a_path_names_only_its_commits() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    repos.commit(&work, "a.txt", "touched");
+    let whole = git.log(&work, "HEAD", 30, None).expect("a log");
+    assert_eq!(whole.lines().count(), 3, "{whole}");
+    let of_b = git
+        .log(&work, "HEAD", 30, Some("b.txt".into()))
+        .expect("a log");
+    assert_eq!(of_b.lines().count(), 1, "{of_b}");
+    assert!(of_b.ends_with(" me one"), "{of_b}");
+    let newest = git.log(&work, "HEAD", 1, None).expect("a log");
+    assert!(newest.ends_with(" me touched"), "{newest}");
+}

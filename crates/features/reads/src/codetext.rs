@@ -1,0 +1,107 @@
+use std::path::{Path, PathBuf};
+
+use prw_core::checkouts::Checkouts;
+use prw_core::git::{said, Git};
+use prw_core::settings::Repo;
+use prw_core::wire::{usage, Failure};
+
+use crate::arg::Arg;
+
+const COMMITS: usize = 30;
+const FOUND: usize = 200;
+
+pub(crate) struct CodeText<'a> {
+    pub(crate) repo: &'a Repo,
+    pub(crate) git: &'a dyn Git,
+    pub(crate) checkouts: Checkouts<'a>,
+}
+
+impl CodeText<'_> {
+    pub(crate) fn range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {
+        let n = Arg(n).number()?;
+        for sha in [old, new] {
+            if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(usage(format!("{sha:?} is not a commit")));
+            }
+        }
+        let clone = self.pr_clone(n)?;
+        self.git
+            .diff_range(&clone, old, new)
+            .map_err(|why| usage(said(why)))
+    }
+
+    pub(crate) fn file(&self, n: &str, path: &str) -> Result<String, Failure> {
+        let (n, path) = (Arg(n).number()?, Arg(path).path()?);
+        let clone = self.pr_clone(n)?;
+        self.git
+            .show(&clone, &format!("refs/remotes/pr/{n}"), path)
+            .map_err(|why| usage(said(why)))
+    }
+
+    pub(crate) fn log(&self, path: Option<&str>) -> Result<String, Failure> {
+        let path = path
+            .map(|path| Arg(path).path())
+            .transpose()?
+            .map(String::from);
+        let clone = self.main_clone()?;
+        self.git
+            .log(&clone, "origin/main", COMMITS, path)
+            .map(|out| format!("gh -R {}\n{out}\n", self.repo.gh_arg()))
+            .map_err(|why| usage(said(why)))
+    }
+
+    pub(crate) fn code(&self, pattern: &str) -> Result<String, Failure> {
+        let pattern = Arg(pattern).pattern()?;
+        let clone = self.main_clone()?;
+        self.grep(&clone, "origin/main", pattern)
+    }
+
+    pub(crate) fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
+        let (n, pattern) = (Arg(n).number()?, Arg(pattern).pattern()?);
+        let clone = self.pr_clone(n)?;
+        self.grep(&clone, &format!("refs/remotes/pr/{n}"), pattern)
+    }
+
+    pub(crate) fn show(&self, path: &str) -> Result<String, Failure> {
+        let path = Arg(path).path()?;
+        let clone = self.main_clone()?;
+        self.git
+            .show(&clone, "origin/main", path)
+            .map_err(|why| usage(said(why)))
+    }
+
+    fn pr_clone(&self, n: u64) -> Result<PathBuf, Failure> {
+        self.checkouts.clone_fetch_pr(self.repo, n).map_err(usage)
+    }
+
+    fn main_clone(&self) -> Result<PathBuf, Failure> {
+        self.checkouts
+            .clone_fetch(self.repo, &["main"])
+            .map_err(usage)
+    }
+
+    fn grep(&self, clone: &Path, rev: &str, pattern: &str) -> Result<String, Failure> {
+        let out = self
+            .git
+            .grep(clone, rev, pattern)
+            .map_err(|why| usage(said(why)))?;
+        let prefix = format!("{rev}:");
+        let lines: Vec<&str> = out.lines().collect();
+        let mut shown: String = lines
+            .iter()
+            .take(FOUND)
+            .map(|line| format!("{}\n", line.strip_prefix(prefix.as_str()).unwrap_or(line)))
+            .collect();
+        if lines.len() > FOUND {
+            shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
+        }
+        if shown.is_empty() {
+            shown.push_str("no match\n");
+        }
+        Ok(format!("gh -R {}\n{shown}", self.repo.gh_arg()))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/codetext.rs"]
+mod tests;

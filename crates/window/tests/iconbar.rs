@@ -1,7 +1,7 @@
 mod common;
 
 use common::watching::{window, Watching};
-use eframe::egui::{pos2, Pos2};
+use eframe::egui::{epaint::Shape, pos2, Pos2};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -300,4 +300,25 @@ fn a_tool_button_dragged_with_another_mouse_button_does_not_move() {
         harness.state().frame.slot_of(Tool::Sessions),
         Some(Slot::LeftBottom)
     );
+}
+
+fn painted_on(harness: &Harness<'static, App>, name: &str) -> Vec<String> {
+    let button = button_rect(harness, name).expand(8.0);
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if button.contains_rect(text.visual_bounding_rect()) => {
+                Some(text.galley.text().to_owned())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_repos_button_has_no_badge() {
+    let harness = open();
+    assert_eq!(painted_on(&harness, "Repos"), Vec::<String>::new());
 }

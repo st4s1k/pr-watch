@@ -1697,6 +1697,22 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
 }
 
 #[test]
+fn a_bare_form_of_a_review_word_names_the_full_word_and_is_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let bare = bash(&s, &review, &folder, "prw heartbeat orders 301 --step 3");
+    assert!(refused(&bare), "{}", bare.err);
+    assert!(
+        bare.err.contains("prw review heartbeat <repo> <pr>"),
+        "{}",
+        bare.err
+    );
+    let record = refusal_record(&s, "prw heartbeat");
+    assert_eq!(record["severity"], "info", "{record}");
+}
+
+#[test]
 fn a_search_pattern_is_not_a_path_and_a_file_outside_stays_refused() {
     let (s, folder) = world();
     let run = |command: &str| {

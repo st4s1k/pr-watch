@@ -78,15 +78,30 @@ fn the_log_and_a_search_start_with_the_repos_full_name() {
     world
         .git
         .expect_grep()
-        .returning(|_, _, _| Ok("origin/main:a.txt:1:one\n".into()));
+        .returning(|_, _, _, _| Ok("origin/main:a.txt:1:one\n".into()));
 
     assert_eq!(
         world.read(|code| code.log(None)),
         Ok("gh -R acme/ledger\nabc 2026-01-01 me one\n".into())
     );
     assert_eq!(
-        world.read(|code| code.code("no-such-text|one")),
+        world.read(|code| code.code("no-such-text|one", None)),
         Ok("gh -R acme/ledger\na.txt:1:one\n".into())
+    );
+}
+
+#[test]
+fn a_code_search_under_a_path_passes_the_path_to_git() {
+    let mut world = World::new("under").fetches();
+    world
+        .git
+        .expect_grep()
+        .withf(|_, rev, _, path| rev == "origin/main" && path.as_deref() == Some("src"))
+        .returning(|_, _, _, _| Ok("origin/main:src/a.rs:1:one\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.code("one", Some("src"))),
+        Ok("gh -R acme/ledger\nsrc/a.rs:1:one\n".into())
     );
 }
 
@@ -109,7 +124,7 @@ fn a_search_that_finds_nothing_says_no_match() {
     world
         .git
         .expect_grep()
-        .returning(|_, _, _| Ok(String::new()));
+        .returning(|_, _, _, _| Ok(String::new()));
 
     assert_eq!(
         world.read(|code| code.pr_grep("190", "nothing")),
@@ -155,7 +170,8 @@ fn a_bad_path_pattern_or_commit_is_refused_before_any_fetch() {
     assert_eq!(world.read(|code| code.show("-x")), Err(2));
     assert_eq!(world.read(|code| code.log(Some("../x"))), Err(2));
     assert_eq!(world.read(|code| code.pr_grep("190", "-x")), Err(2));
-    assert_eq!(world.read(|code| code.code("-x")), Err(2));
+    assert_eq!(world.read(|code| code.code("-x", None)), Err(2));
+    assert_eq!(world.read(|code| code.code("one", Some("../x"))), Err(2));
     assert_eq!(
         world.read(|code| code.range("190", "--output=x", "def2")),
         Err(2)

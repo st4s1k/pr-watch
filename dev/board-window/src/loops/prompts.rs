@@ -87,7 +87,7 @@ impl On<'_> {
         if total < 2 {
             return String::new();
         }
-        format!("\n\nYour item is built in {total} parts: plan all of them in this one file. Start with the notes every part shares. Then write one section per part, headed `## Part <N>: <title>`, in the item's part order. Name each file by its path from the repo root. Each part's build gets the shared notes and its own section. About 40 lines a part.")
+        format!("\n\nYour item is built in {total} parts: plan all of them in this one file. Start with the notes every part shares. Then write one section per part, headed `## Part <N> (<size>): <title>`, in the item's part order. <size> is S, M, L or XL, the size of that part alone: it picks the model that builds and reviews the part. Name each file by its path from the repo root. Each part's build gets the shared notes and its own section. About 40 lines a part.")
     }
 
     pub fn replan_note(file: &str, n: u32, why: &str) -> String {

@@ -557,6 +557,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The dev tools' local files live in ~/.pr-watch-dev](decisions/the-dev-tools-local-files-live-in-pr-watch-dev.md)** — 2026-11-24
 - **[A queue item is a prompt for an agent: shape counts, word count does not](decisions/a-queue-item-is-a-prompt-for-an-agent.md)** — 2026-11-24
 - **[A handoff is a state file, a task or a message](decisions/a-handoff-is-a-state-file-a-task-or-a-message.md)** — 2026-11-24
+- **[A part of an item built in parts is built and reviewed at its own size](decisions/a-part-of-an-item-builds-and-reviews-at-its-own.md)** — 2026-12-01
 
 ## Retired
 

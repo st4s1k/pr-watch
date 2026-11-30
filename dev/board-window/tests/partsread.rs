@@ -75,21 +75,24 @@ fn a_done_part_finds_its_commit_by_number() {
                 mark: PartMark::Done,
                 when: stamp(&t1),
                 commit: first[..7].into(),
-                words: "the legs".into()
+                words: "the legs".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 2,
                 mark: PartMark::Done,
                 when: stamp(&t2),
                 commit: second[..7].into(),
-                words: "the top".into()
+                words: "the top".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 3,
                 mark: PartMark::Hand,
                 when: String::new(),
                 commit: String::new(),
-                words: "the drawer".into()
+                words: "the drawer".into(),
+                size: String::new(),
             },
         ]
     );
@@ -316,4 +319,24 @@ fn another_item_s_push_between_two_parts_is_not_counted() {
         Some((stamp(&t2)[6..].to_string(), second[..7].to_string())),
         "the last push is part 2's commit time"
     );
+}
+
+#[test]
+fn the_plan_gives_each_part_its_size() {
+    let t = Tools::new("plan-sizes");
+    commit_at(
+        &t,
+        &ago(10),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
+    on_main(&t);
+    t.file(
+        "state/plans/tools-the-oak-table-legs-and-top.md",
+        "shared\n## Part 1 (S): legs\nx\n## Part 2 (L): top\ny\n",
+    );
+    let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
+    let p = read(&t, md, "The oak table: legs and top");
+    let sizes: Vec<&str> = p.list.iter().map(|l| l.size.as_str()).collect();
+    assert_eq!(sizes, ["S", "L"]);
 }

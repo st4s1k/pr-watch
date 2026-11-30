@@ -70,6 +70,7 @@ struct Kit {
     plan: String,
     touches: Vec<String>,
     lost_commit: bool,
+    item_size: String,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -2322,34 +2323,40 @@ const SECTIONS: &str =
     "shared `dev/x/all.rs`\n## Part 1: a\nA1\n## Part 2: b\nB2 `dev/x/two.rs`\n## Part 3: c\nC3";
 const PLAN_FILE: &str = "/t/state/plans/x-parts.md";
 
-fn m_parts(built: u32) -> Pick {
+fn sized_parts(size: &str, built: u32) -> Pick {
     let mut body = "Built in 3 parts: 1 a; 2 b; 3 c.".to_string();
     (1..=built).for_each(|n| body += &format!("\nPart {n} built."));
     Pick {
-        text: format!("**Parts.** *(M · bug)* {body}"),
-        size: "M".into(),
+        text: format!("**Parts.** *({size} · bug)* {body}"),
+        size: size.into(),
         ..pick("Parts.", "")
     }
 }
 
 fn planned_parts(sessions: Vec<End>) -> Kit {
+    sized_plan("M", SECTIONS, sessions)
+}
+
+fn sized_plan(size: &str, plan: &str, sessions: Vec<End>) -> Kit {
     let stop = sessions.len();
     let mut w = kit("", &[], sessions);
-    w.raw_work = Some(vec![m_parts(0)]);
-    w.plan = SECTIONS.into();
+    w.item_size = size.into();
+    w.raw_work = Some(vec![sized_parts(size, 0)]);
+    w.plan = plan.into();
     w.hide_shipping = true;
     w.stop_after = stop;
     w.on_session = Some(|k| {
         let n = k.count("session build") as u32;
         if k.steps.last().is_some_and(|s| s == "session build") && n < 3 {
-            k.part_files.push(("Parts.".into(), n, m_parts(n).text));
+            k.part_files
+                .push(("Parts.".into(), n, sized_parts(&k.item_size, n).text));
         }
     });
     w.on_shipped = Some(|k| {
         let built = k.shipped_count as u32;
         k.part_files.retain(|(_, n, _)| *n > built);
         k.raw_work = Some(if built < 3 {
-            vec![m_parts(built)]
+            vec![sized_parts(&k.item_size, built)]
         } else {
             vec![]
         });
@@ -2401,6 +2408,107 @@ fn three_parts_with_a_plan_that_fits_start_one_plan_session() {
     assert_eq!(builds[0].1.plans, ["a.txt"]);
     assert!(builds[1].1.plans.is_empty() && builds[2].1.plans.is_empty());
     assert!(w.says("  part 2 reuses the plan a.txt") && w.says("  part 3 reuses the plan a.txt"));
+}
+
+fn sizes_of(w: &Kit) -> Vec<(String, String)> {
+    w.starting("session ")
+        .iter()
+        .zip(&w.asks)
+        .map(|(label, (size, _))| (label.replace("session ", ""), size.clone()))
+        .collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+#[test]
+fn each_part_of_an_xl_item_is_built_and_reviewed_at_its_own_size() {
+    let plan = "shared\n## Part 1 (S): a\nA1\n## Part 2 (M): b\nB2\n## Part 3 (L): c\nC3";
+    let mut w = sized_plan(
+        "XL",
+        plan,
+        vec![
+            plan_ready(),
+            ready("p1", "Parts."),
+            ready("p2", "Parts."),
+            reviewed(),
+            ready("p3", "Parts."),
+            reviewed(),
+        ],
+    );
+    run(&mut w);
+    assert_eq!(
+        sizes_of(&w),
+        pairs(&[
+            ("plan", "XL"),
+            ("build", "S"),
+            ("build", "M"),
+            ("review", "M"),
+            ("build", "L"),
+            ("review", "L"),
+        ]),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(
+        w.said_like(&["review:"]),
+        [
+            "review: M, opus high, no answer (cut off)",
+            "review: L, fable high, no answer (cut off)"
+        ]
+    );
+}
+
+#[test]
+fn a_part_with_no_size_in_the_plan_uses_the_items() {
+    let plan = "shared\n## Part 1: a\nA1\n## Part 2 (S): b\nB2\n## Part 3: c\nC3";
+    let mut w = sized_plan(
+        "XL",
+        plan,
+        vec![
+            plan_ready(),
+            ready("p1", "Parts."),
+            reviewed(),
+            ready("p2", "Parts."),
+            ready("p3", "Parts."),
+            reviewed(),
+        ],
+    );
+    run(&mut w);
+    assert_eq!(
+        sizes_of(&w),
+        pairs(&[
+            ("plan", "XL"),
+            ("build", "XL"),
+            ("review", "XL"),
+            ("build", "S"),
+            ("build", "XL"),
+            ("review", "XL"),
+        ]),
+        "{:?}",
+        w.steps
+    );
+}
+
+#[test]
+fn a_one_part_xl_item_keeps_its_size_whatever_the_plan_says() {
+    let mut w = kit("", &[], vec![plan_ready(), ready("p1", "One."), reviewed()]);
+    w.raw_work = Some(vec![Pick {
+        size: "XL".into(),
+        ..pick("One.", "x")
+    }]);
+    w.plan = "shared\n## Part 1 (S): a\nA1".into();
+    w.stop_after = 3;
+    run(&mut w);
+    assert_eq!(
+        sizes_of(&w),
+        pairs(&[("plan", "XL"), ("build", "XL"), ("review", "XL")]),
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]

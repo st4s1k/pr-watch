@@ -78,9 +78,9 @@ impl Plans for HandItem<'_> {
         LaneStart(self.ship).plan_path(&slug_of(&self.pick.title))
     }
 
-    fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
+    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
         let opts = Opts {
-            size: self.pick.size.clone(),
+            size: size.to_string(),
             plans: ask.plans.clone(),
             before: ask.before.clone(),
             ends: self.ship.lane.folder.clone(),

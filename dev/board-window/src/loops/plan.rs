@@ -17,7 +17,7 @@ pub trait Plans {
     fn read(&mut self, path: &str) -> String;
     fn write(&mut self, path: &str, text: &str);
     fn plan_file(&mut self) -> String;
-    fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End;
+    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End;
     fn size(&self) -> String;
     fn plan_task(&mut self, file: &str, wrong: &str) -> String;
     fn stage(&mut self, note: &str);
@@ -31,9 +31,9 @@ pub trait Build: Plans {
     fn fresh(&mut self, first: bool) -> bool;
     fn review_file(&mut self) -> String;
     fn review_task(&mut self, file: &str, sha: &str) -> String;
-    fn review_on(&mut self) -> String;
-    fn reviewed(&self) -> bool {
-        Session::reviewed(&self.size())
+    fn review_on(&mut self, size: &str) -> String;
+    fn reviewed(&self, size: &str) -> bool {
+        Session::reviewed(size)
     }
 }
 
@@ -93,7 +93,8 @@ impl PlanBuild {
             On::replan_note(&file, fit.n, &why)
         };
         let task = b.plan_task(&file, if fit.n > 1 { "" } else { wrong }) + &note;
-        let made = b.session(&task, "plan", &Ask::default());
+        let size = b.size();
+        let made = b.session(&task, "plan", &size, &Ask::default());
         let name = Self::name_of(&made.answer);
         ask.plans.push(name.clone());
         if made.stopped || made.cut_off() {
@@ -151,12 +152,13 @@ impl PlanBuild {
         ));
         let file = b.plan_file();
         let plan = fit.section(b.read(&file).trim());
+        let size = fit.size_of(&plan, &b.size());
         b.stage(stage);
         let task = b.build_task(&plan) + &Self::resume_note(&kept);
         Self::keep(b, &kept);
-        let mut end = b.session(&task, "build", ask);
-        if end.result.starts_with("READY") && b.reviewed() {
-            end = Self::review_rounds(b, fit, &plan, end, ask, kept.round);
+        let mut end = b.session(&task, "build", &size, ask);
+        if end.result.starts_with("READY") && b.reviewed(&size) {
+            end = Self::review_rounds(b, fit, (&plan, &size), end, ask, kept.round);
         }
         Self::settle(b, end)
     }
@@ -187,9 +189,10 @@ impl PlanBuild {
                     b.say("  no plan came: the build goes on without one");
                 }
             }
+            let part = fit.size_of(&plan, &size);
             b.stage("building");
             let task = b.build_task(&plan);
-            let mut end = b.session(&task, "build", &ask);
+            let mut end = b.session(&task, "build", &part, &ask);
             let why = EndWords(&end.result).wrong_plan();
             if !why.is_empty() && !plan.is_empty() && first {
                 b.say(&format!(
@@ -199,9 +202,9 @@ impl PlanBuild {
                 (wrong, first) = (why, false);
                 continue;
             }
-            if end.result.starts_with("READY") && b.reviewed() {
+            if end.result.starts_with("READY") && b.reviewed(&part) {
                 let plan = if why.is_empty() { plan.as_str() } else { "" };
-                end = Self::review_rounds(b, &fit, plan, end, &mut ask, 0);
+                end = Self::review_rounds(b, &fit, (plan, &part), end, &mut ask, 0);
                 end = Self::settle(b, end);
             }
             return Some(end);
@@ -242,12 +245,12 @@ impl PlanBuild {
     fn review_rounds(
         b: &mut dyn Build,
         fit: &PlanFit,
-        plan: &str,
+        (plan, size): (&str, &str),
         mut end: End,
         ask: &mut Ask,
         round: usize,
     ) -> End {
-        let (size, on) = (b.size(), b.review_on());
+        let on = b.review_on(size);
         let words = on.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
         for k in round..2 {
             let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
@@ -262,7 +265,7 @@ impl PlanBuild {
             let file = b.review_file();
             b.stage("reviewing");
             let task = b.review_task(&file, &sha);
-            let made = b.session(&task, "review", &Ask::default());
+            let made = b.session(&task, "review", size, &Ask::default());
             ask.before.push(Self::name_of(&made.answer));
             let finds = EndWords(&made.result).finds();
             let text = if finds.is_some_and(|n| n > 0) {
@@ -287,7 +290,7 @@ impl PlanBuild {
             let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
             (kept.round, kept.finds, kept.text) = (k + 1, n, text);
             Self::keep(b, &kept);
-            let fix = b.session(&task, "build", ask);
+            let fix = b.session(&task, "build", size, ask);
             let fixed = EndWords(&fix.result)
                 .fixed()
                 .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));

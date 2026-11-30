@@ -16,6 +16,7 @@ fn line(n: u32, mark: PartMark, when: &str, commit: &str, words: &str) -> PartLi
         when: when.into(),
         commit: commit.into(),
         words: words.into(),
+        size: String::new(),
     }
 }
 
@@ -396,5 +397,18 @@ fn when_stands_as_far_from_hash_in_flight_as_in_a_queue_row() {
     assert!(
         (a - b).abs() < 0.5,
         "When stands {a} pt from # in flight and {b} pt in a queue row"
+    );
+}
+
+#[test]
+fn each_part_shows_the_size_its_plan_gave_it() {
+    let mut p = parts(4);
+    p.list[0].size = "XL".into();
+    p.list[2].size = "M".into();
+    let mut h = building(Some(p));
+    fold(&mut h, "Part 3 of 4");
+    assert!(
+        says(&h, "XL") && says(&h, "M"),
+        "the list does not say the sizes"
     );
 }

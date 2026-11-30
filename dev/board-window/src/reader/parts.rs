@@ -19,6 +19,8 @@ pub struct PartLine {
     pub when: String,
     pub commit: String,
     pub words: String,
+    #[serde(default)]
+    pub size: String,
 }
 
 const NUMBERS: [&str; 12] = [
@@ -37,6 +39,9 @@ static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
 });
 static PART_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
+static PLAN_SIZE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^#{2,3} Part (\d+) \((S|M|L|XL)\):").expect("a fixed pattern")
+});
 static NEXT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
 static SAID: LazyLock<Regex> =
@@ -325,6 +330,13 @@ fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     lines
 }
 
+pub fn plan_sizes(plan: &str) -> HashMap<u32, String> {
+    PLAN_SIZE
+        .captures_iter(plan)
+        .filter_map(|c| Some((c[1].parse().ok()?, c[2].to_string())))
+        .collect()
+}
+
 pub fn built_words(md: &str, n: u32) -> Option<String> {
     built_lines_of(md)
         .remove(&n)
@@ -365,6 +377,7 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
                 when,
                 commit: String::new(),
                 words: if said.is_empty() { title } else { said },
+                size: String::new(),
             }
         })
         .collect()

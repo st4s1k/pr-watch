@@ -156,6 +156,12 @@ fn is_head(said: &str, head: &str) -> bool {
         .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
 }
 
+fn sizes(kept: &mut Kept, plans: &Path, lane: &str, title: &str) -> HashMap<u32, String> {
+    let file = plans.join(format!("{lane}-{}.md", slug_of(title)));
+    kept.read(&file)
+        .map_or_else(HashMap::new, |text| parts::plan_sizes(&text))
+}
+
 fn goal(
     kept: &mut Kept,
     plans: &Path,
@@ -234,6 +240,10 @@ pub fn read(
         Err(err) => (Some(err.to_string()), None),
     };
     let last_push = last_push.map(|(time, sha)| (hm(time), sha));
+    let sizes = sizes(kept, at.plans, at.lane, title);
+    for line in list.iter_mut() {
+        line.size = sizes.get(&line.n).cloned().unwrap_or_default();
+    }
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
     let goal = if since.is_empty() {
         None

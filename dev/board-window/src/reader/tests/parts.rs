@@ -106,21 +106,24 @@ fn the_lines_read_done_hand_and_to_come() {
                 mark: PartMark::Done,
                 when: "10-27".into(),
                 commit: String::new(),
-                words: "the oak legs".into()
+                words: "the oak legs".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 2,
                 mark: PartMark::Hand,
                 when: String::new(),
                 commit: String::new(),
-                words: "the elm".into()
+                words: "the elm".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 3,
                 mark: PartMark::ToCome,
                 when: String::new(),
                 commit: String::new(),
-                words: "the ash".into()
+                words: "the ash".into(),
+                size: String::new(),
             },
         ]
     );
@@ -139,28 +142,32 @@ fn a_part_with_no_title_has_empty_words() {
                 mark: PartMark::Hand,
                 when: String::new(),
                 commit: String::new(),
-                words: "the oak".into()
+                words: "the oak".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 2,
                 mark: PartMark::ToCome,
                 when: String::new(),
                 commit: String::new(),
-                words: "the elm".into()
+                words: "the elm".into(),
+                size: String::new(),
             },
             PartLine {
                 n: 3,
                 mark: PartMark::ToCome,
                 when: String::new(),
                 commit: String::new(),
-                words: String::new()
+                words: String::new(),
+                size: String::new(),
             },
             PartLine {
                 n: 4,
                 mark: PartMark::ToCome,
                 when: String::new(),
                 commit: String::new(),
-                words: String::new()
+                words: String::new(),
+                size: String::new(),
             },
         ]
     );
@@ -223,5 +230,14 @@ fn the_list_holds_no_more_names_than_the_total() {
     assert_eq!(
         lines_of("Built in 2 parts: (1) a; (2) b; (3) c.\n").len(),
         2
+    );
+}
+
+#[test]
+fn a_plan_names_the_size_of_each_part_in_its_heading() {
+    let plan = "shared\n## Part 1 (S): a\nA\n### Part 2 (XL): b\n## Part 3: c\n## Part 4 (huge): d";
+    assert_eq!(
+        plan_sizes(plan),
+        HashMap::from([(1, "S".to_string()), (2, "XL".to_string())])
     );
 }

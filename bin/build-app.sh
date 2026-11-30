@@ -15,7 +15,8 @@
 #       the app of this git checkout: it runs the checkout's own files with its config
 #       (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG. The checkout's prw and session host
 #       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs `prw install --switch`
-#       once, as every prw serve does. The old app is swapped out only once the new one is built.
+#       once, as every prw serve does. The old app is swapped out only once the new one is built. The programs carry
+#       the release they were built from; the app's prw serve runs this again when the checkout has another one.
 #   bin/build-app.sh --list
 #       the files a release app carries from this copy, one a line, and nothing is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
@@ -65,7 +66,7 @@ build_prw() {
     local built=()
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-      CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
+      PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
         --manifest-path "$REPO_DIR/Cargo.toml" \
         || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
       built+=("$REPO_DIR/target/$triple/release/$name")
@@ -86,8 +87,10 @@ SHORT=$(sed -E 's/^v//; s/\+.*$//' <<<"$VERSION")
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-app.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
+BUILT_FOR=""
 if [ -n "$LINK" ]; then
   ARCHS=$(uname -m); DMG=0
+  BUILT_FOR=$(git -C "$REPO_DIR" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null) || BUILT_FOR=""
   TITLE=$(basename "$LINK" .app); BUNDLE_ID=dev.prwatch.checkout
 else
   TITLE=$NAME; BUNDLE_ID=dev.prwatch.app

@@ -36,7 +36,9 @@ Its link counts the ones that run now (red with the rogue ones); so does the men
 More than a page: ‹ 1 2 › under the rows, at the right.
 
 PR Watch watches every long session once a minute, for free. Under a live row, in grey, runs its watch log: a line every
-10 minutes, such as `00:40 · Working · silent 3 min · build · ok ×4 since 00:00`, 20 lines at most. A PR's card shows
+10 minutes, such as `00:40 · Working · silent 3 min · build · ok ×4 since 00:00`, 20 lines at most. Each start of the
+session writes its own line, such as `12:08 started`. A line of another day starts with its day, such as
+`11-11 21:26`. No `ok ×` count crosses a start or a day. A PR's card shows
 the newest line under the session's row. On a sign of trouble (no beat for 15 minutes, a refusal loop, the same call
 again and again, a turn that ended with work open and no result) the session gets one message; 10 minutes later with no progress a fresh Sonnet session looks, at most 3
 times in 12 hours, and asks the app to leave it, tell it, start it again or send it to Your call.

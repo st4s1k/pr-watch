@@ -3,6 +3,7 @@ use common::saved;
 use common::*;
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use prw_dev::reader::flight::InFlight;
 use prw_dev::Board;
 use serde_json::{json, Value};
 
@@ -24,7 +25,10 @@ fn world() -> Value {
     r["done"]["queue"]["Ok"][0]["title"] = json!(long("done"));
     r["parked"]["queue"]["rows"][0]["title"] = json!(long("parked"));
     r["later"] = json!({"queue": {"rows": [{"title": long("later"), "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]}});
-    common::item(&mut r, "testfix", |f| f.item = long("flight"));
+    common::flight(&mut r, "testfix", |f| match f {
+        InFlight::Shipped { item, .. } => *item = long("flight"),
+        other => panic!("testfix has shipped nothing: {other:?}"),
+    });
     r
 }
 

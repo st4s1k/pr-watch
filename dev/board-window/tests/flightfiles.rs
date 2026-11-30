@@ -1,5 +1,5 @@
 mod common;
-use common::{commit_files, item_of, tag_head, Lanes, LOOPS};
+use common::{commit_files, item_of, tag_head, Lanes, Suite, LOOPS};
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::sessions::{self, Dirs};
@@ -38,35 +38,6 @@ fn words(
 
 fn stage(f: &prw_dev::reader::flight::Flight, name: StageName) -> prw_dev::reader::stages::Stage {
     f.stages.iter().find(|s| s.name == name).unwrap().clone()
-}
-
-struct Suite(std::process::Child, Proc);
-
-impl Suite {
-    fn start(dir: &std::path::Path, command: &str, secs: u64) -> Suite {
-        std::fs::create_dir_all(dir.join("tests")).unwrap();
-        std::fs::write(dir.join("tests/run.sh"), "exec sleep 60\n").unwrap();
-        let child = std::process::Command::new("bash")
-            .arg("tests/run.sh")
-            .current_dir(dir)
-            .spawn()
-            .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        let proc = Proc {
-            pid: child.id().to_string(),
-            ppid: "1".into(),
-            secs,
-            command: command.into(),
-        };
-        Suite(child, proc)
-    }
-}
-
-impl Drop for Suite {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
 }
 
 #[test]

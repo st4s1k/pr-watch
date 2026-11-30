@@ -267,7 +267,8 @@ pub(super) fn shipped(
     let at_push = pushed_line
         .filter(|_| own.push == StageState::Done)
         .map_or(String::new(), |l| line_said(l));
-    let next = if own.release == StageState::Waits && !own.later && !own.nothing {
+    let unpushed = own.push != StageState::Done;
+    let next = if unpushed && own.release == StageState::Waits && !own.later && !own.nothing {
         next_version(&repo, &commit)?
     } else {
         None

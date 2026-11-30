@@ -99,7 +99,6 @@ pub fn quiet() -> Value {
     tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
     errors(&mut r, |e| e.counts.came_back = 0);
     released(&mut r, |x| x.rows.clear());
-    item(&mut r, "testfix", |f| f.usual = None);
     r
 }
 

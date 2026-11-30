@@ -276,6 +276,14 @@ pub fn push(s: &Ship, at: &str, bugs: u32, weight: f64) -> Result<Stage, Error> 
     Ok(Stage::new(p, s.push, value, "", detail, weight))
 }
 
+pub(super) fn released_by(later: bool) -> &'static str {
+    if later {
+        "with the next release"
+    } else {
+        "the tests job releases it"
+    }
+}
+
 pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Error> {
     let r = StageName::Release;
     if let (StageState::Running, Some(cut)) = (s.release, &s.cut) {
@@ -293,6 +301,7 @@ pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Err
         .step(&cut.version));
     }
     let words = match s.release {
+        StageState::Waits if s.push == StageState::Done => released_by(false).into(),
         StageState::Waits => next.map_or("after the push".to_string(), |n| format!("next {n}")),
         StageState::Running => "being cut".into(),
         StageState::Done => "released".into(),
@@ -309,7 +318,7 @@ pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Err
     });
     let detail = nothing.unwrap_or_else(|| {
         if s.later {
-            "with the next release".into()
+            released_by(true).into()
         } else {
             words
         }

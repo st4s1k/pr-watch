@@ -67,9 +67,9 @@ The menu-bar panel shows the open errors too, inside it: see [The menu-bar panel
 
 ## In the new window
 
-**Errors** in the status bar of `prw window` opens an Errors tab beside **My PRs**. It reads `prw serve` (`/api/errors` and `/api/health`) as the tab opens, and again every 10 seconds.
+**Errors**, a button at the bottom of the left bar of `prw window`, opens the **Errors** panel. It reads `prw serve` (`/api/errors` and `/api/health`) as the panel opens, and again every 10 seconds.
 
-- The status bar shows how many errors are open, in the colour of the worst one: red for an error or critical, amber for a warning. A click on its Errors item shows the tab.
+- The button's badge shows how many errors are open. Its colour is that of the worst one. It is red for an error or critical, and amber for a warning.
 - **Health** stands on top, one line for each part. **Check again** runs it now and asks `gh` again. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. `prw` says which parts changed. A failed check says why and keeps the lines.
 - **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
 - Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.

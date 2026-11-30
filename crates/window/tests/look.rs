@@ -37,15 +37,15 @@ fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, fil
     let first = select_first
         .then(|| data.band.cards.first().map(|c| c.key.clone()))
         .flatten();
+    let mut feed = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD);
+    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json"));
+    feed.panel = Some(panel.expect("valid panel world fixture"));
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
-            );
+            let mut app = App::new(layout, Box::new(feed));
             app.state.selected = first;
             app
         });

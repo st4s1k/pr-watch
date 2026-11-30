@@ -1,6 +1,6 @@
 use super::passworld::{PassWorld, IDLE_WAIT, NEW_CODE, STOP_WAIT};
+use super::pick::Pick;
 use crate::control::pause::REACHED;
-use crate::room::plain;
 use crate::session::waits::LOOK;
 
 pub struct Nap;
@@ -47,10 +47,12 @@ impl Nap {
         true
     }
 
-    pub fn pause_here(w: &mut dyn PassWorld, item: &str) -> bool {
-        let at = plain(&w.pause_mark());
-        let why = format!("{REACHED} before \"{item}\"");
-        if !at.is_empty() && at == plain(item) {
+    pub fn pause_here(w: &mut dyn PassWorld, pick: &Pick) -> bool {
+        let at = w.pause_mark();
+        let at = at.trim();
+        let id = pick.name.strip_suffix(".json").unwrap_or(&pick.name);
+        let why = format!("{REACHED} before \"{}\"", pick.title);
+        if !at.is_empty() && at == id {
             if w.wait_now() != why {
                 w.waiting(&why);
                 w.say(&format!("waits: {why}"));

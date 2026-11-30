@@ -1153,11 +1153,11 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     wait_for(&mut h, &rec, 1);
     assert_eq!(
         rec.calls(),
-        [format!("pause-at tools {}", title(&queued["title"]))]
+        [format!("pause-at tools {}", title(&queued["id"]))]
     );
 
     let mut r = read();
-    set_here(&mut r, "tools", &title(&queued["title"]));
+    set_here(&mut r, "tools", &title(&queued["id"]));
     let rec = Recorder::new();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Tools");

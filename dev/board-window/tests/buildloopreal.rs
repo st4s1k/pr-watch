@@ -793,7 +793,7 @@ fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
 
     fs::write(
         state.join("lane-bugs.json"),
-        "{\"pause-here\": \"B bug.\\n\"}",
+        "{\"pause-here\": \"b-bug\\n\"}",
     )
     .unwrap();
     assert_eq!(held(&mut ship), ["b-bug", "c-bug"], "from the mark down");

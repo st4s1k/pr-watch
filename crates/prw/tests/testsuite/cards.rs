@@ -3027,7 +3027,7 @@ mod cards_pills {
                     303,
                     "me",
                     "None",
-                    json!({"commits": {"totalCount": 1, "nodes": []}}),
+                    json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": null}}]}}),
                 ),
             ),
         ]);

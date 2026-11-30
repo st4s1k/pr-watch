@@ -1,7 +1,7 @@
+use crate::answer::{Author, Context, Pull, Reviewer, Say as Line, ThreadNode};
 use crate::conversation::Conversation;
 use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
 use prw_core::prkey::PrKey;
-use serde_json::Value;
 
 const SHORT_MARKERS: [&str; 3] = [
     "<!-- pr-watch:failing-checks-comment -->",
@@ -15,103 +15,118 @@ const NOT_TICKETS: [&str; 26] = [
     "JAVA", "NODE",
 ];
 
-fn text<'a>(node: &'a Value, path: &[&str]) -> &'a str {
-    path.iter()
-        .try_fold(node, |at, key| at.get(key))
-        .and_then(Value::as_str)
-        .unwrap_or("")
+fn login(author: Option<&Author>) -> &str {
+    author.map_or("", |one| &one.login)
 }
 
-fn list<'a>(node: &'a Value, path: &[&str]) -> &'a [Value] {
-    path.iter()
-        .try_fold(node, |at, key| at.get(key))
-        .and_then(Value::as_array)
-        .map_or(&[], Vec::as_slice)
+fn name(author: Option<&Author>) -> &str {
+    author
+        .and_then(|one| one.name.as_deref())
+        .unwrap_or_default()
+}
+
+fn first_found(words: [&str; 2]) -> &str {
+    words
+        .into_iter()
+        .find(|word| !word.is_empty())
+        .unwrap_or_default()
 }
 
 pub(super) struct Node<'a> {
-    node: &'a Value,
+    pull: &'a Pull,
     name: &'a str,
     me: &'a str,
 }
 
 impl<'a> Node<'a> {
-    pub fn of(name: &'a str, me: &'a str, node: &'a Value) -> Node<'a> {
-        Node { node, name, me }
+    pub fn of(name: &'a str, me: &'a str, pull: &'a Pull) -> Node<'a> {
+        Node { pull, name, me }
     }
 
     fn is_me(&self, login: &str) -> bool {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
-    pub fn picture(&self) -> Option<(Picture, Option<(String, String)>)> {
-        let (node, name, me) = (self.node, self.name, self.me);
-        if text(node, &["headRefOid"]).is_empty() {
-            return None;
-        }
-        let author = text(node, &["author", "login"]);
+    pub fn picture(&self) -> (Picture, Option<(String, String)>) {
+        let (pull, me) = (self.pull, self.me);
+        let author = login(pull.author.as_ref());
         let is_me = |login: &str| self.is_me(login);
-        let reviews: Vec<Review> = list(node, &["reviews", "nodes"])
+        let reviews: Vec<Review> = pull
+            .talk
+            .reviews
+            .nodes
             .iter()
             .map(|review| Review {
-                by: text(review, &["author", "login"]).into(),
-                state: text(review, &["state"]).into(),
-                head: text(review, &["commit", "oid"]).into(),
-                mine: is_me(text(review, &["author", "login"])),
-                url: text(review, &["url"]).into(),
-                at: text(review, &["submittedAt"]).into(),
-                lock: crate::lockline::of(text(review, &["body"])),
+                by: login(review.author.as_ref()).into(),
+                state: review.state.clone(),
+                head: review
+                    .commit
+                    .as_ref()
+                    .map(|commit| commit.oid.clone())
+                    .unwrap_or_default(),
+                mine: is_me(login(review.author.as_ref())),
+                url: review.url.clone(),
+                at: review.submitted_at.clone().unwrap_or_default(),
+                lock: crate::lockline::of(&review.body),
             })
             .collect();
+        let conversation = Conversation::of(&pull.talk, &pull.review_threads.nodes, me);
         let (mut findings, mut unanswered) = (0, 0);
         let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
-        for thread in list(node, &["reviewThreads", "nodes"]) {
-            let first = &thread["comments"]["nodes"][0];
-            if is_me(text(first, &["author", "login"])) {
-                let open = !thread["isResolved"].as_bool().unwrap_or(false);
+        for thread in &pull.review_threads.nodes {
+            let first = thread.comments.nodes.first();
+            if is_me(login(first.and_then(|one| one.author.as_ref()))) {
+                let open = !thread.is_resolved;
                 findings += u32::from(open);
-                unanswered += u32::from(
-                    open && is_me(text(
-                        thread["last"]["nodes"]
-                            .as_array()
-                            .and_then(|nodes| nodes.last())
-                            .unwrap_or(&Value::Null),
-                        &["author", "login"],
-                    )),
-                );
-            } else if thread["isResolved"].as_bool().unwrap_or(false) {
+                unanswered += u32::from(open && self.answered(thread));
+            } else if thread.is_resolved {
                 resolved_threads.push(self.open_thread(thread, first));
             } else {
                 threads.push(self.open_thread(thread, first));
             }
         }
-        threads.extend(Conversation::of(node, me).threads());
+        threads.extend(conversation.threads());
+        let (approvals, changes_url) = verdicts(&reviews);
+        let waits = if changes_url.is_some() {
+            vec!["changes requested".into()]
+        } else {
+            Vec::new()
+        };
+        let changes_url = changes_url.unwrap_or_default().to_string();
         let picture = Picture {
-            key: PrKey::new(name, node["number"].as_u64().unwrap_or(0)).to_string(),
+            key: PrKey::new(self.name, pull.number).to_string(),
             author: author.into(),
             mine: is_me(author),
             size: self.size(),
-            review_requested: list(node, &["reviewRequests", "nodes"])
-                .iter()
-                .any(|request| is_me(text(request, &["requestedReviewer", "login"]))),
-            merged: node["merged"].as_bool().unwrap_or(false),
-            closed: node["closed"].as_bool().unwrap_or(false),
-            draft: node["isDraft"].as_bool().unwrap_or(false),
-            head: text(node, &["headRefOid"]).into(),
-            base: text(node, &["baseRefName"]).into(),
-            title: text(node, &["title"]).into(),
-            created_at: text(node, &["createdAt"]).into(),
-            updated_at: text(node, &["updatedAt"]).into(),
-            description: text(node, &["body"]).into(),
-            branch: text(node, &["headRefName"]).into(),
-            merged_by: text(node, &["mergedBy", "login"]).into(),
-            merge_commit: text(node, &["mergeCommit", "oid"]).into(),
-            merged_at: text(node, &["mergedAt"]).into(),
-            fork: node["isCrossRepository"].as_bool().unwrap_or(false),
-            branch_there: node["headRef"].is_object(),
-            behind_main: text(node, &["mergeStateStatus"]) == "BEHIND",
-            conflicts: text(node, &["mergeable"]) == "CONFLICTING",
-            unsure: !matches!(text(node, &["mergeable"]), "MERGEABLE" | "CONFLICTING"),
+            review_requested: pull.review_requests.nodes.iter().any(|request| {
+                matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if is_me(login))
+            }),
+            merged: pull.merged,
+            closed: pull.closed,
+            draft: pull.is_draft,
+            head: pull.head_ref_oid.clone(),
+            base: pull.base_ref_name.clone(),
+            title: pull.title.clone(),
+            created_at: pull.created_at.clone(),
+            updated_at: pull.updated_at.clone(),
+            description: pull.body.clone(),
+            branch: pull.head_ref_name.clone(),
+            merged_by: pull
+                .merged_by
+                .as_ref()
+                .map(|by| by.login.clone())
+                .unwrap_or_default(),
+            merge_commit: pull
+                .merge_commit
+                .as_ref()
+                .map(|commit| commit.oid.clone())
+                .unwrap_or_default(),
+            merged_at: pull.merged_at.clone().unwrap_or_default(),
+            fork: pull.is_cross_repository,
+            branch_there: pull.head_ref.is_some(),
+            behind_main: pull.merge_state_status == "BEHIND",
+            conflicts: pull.mergeable == "CONFLICTING",
+            unsure: !matches!(pull.mergeable.as_str(), "MERGEABLE" | "CONFLICTING"),
             checks: self.checks(),
             findings,
             unanswered,
@@ -119,110 +134,99 @@ impl<'a> Node<'a> {
                 .unwrap_or(u32::MAX),
             threads,
             resolved_threads,
-            approvals: verdicts(&reviews).0,
-            requested: list(node, &["reviewRequests", "nodes"])
+            approvals,
+            requested: pull
+                .review_requests
+                .nodes
                 .iter()
-                .map(|request| &request["requestedReviewer"])
-                .filter_map(|who| {
-                    Some(text(who, &["login"]).to_string())
-                        .filter(|login| !login.is_empty() && !login.ends_with("[bot]"))
-                        .or_else(|| {
-                            Some(text(who, &["slug"]).to_string()).filter(|slug| !slug.is_empty())
-                        })
+                .filter_map(|request| match request.requested_reviewer.as_ref()? {
+                    Reviewer::User { login } => {
+                        (!login.is_empty() && !login.ends_with("[bot]")).then(|| login.clone())
+                    }
+                    Reviewer::Team { slug } => (!slug.is_empty()).then(|| slug.clone()),
+                    Reviewer::Other => None,
                 })
                 .collect(),
-            waits: if verdicts(&reviews).1.is_some() {
-                vec!["changes requested".into()]
-            } else {
-                Vec::new()
-            },
-            commits: u32::try_from(node["commits"]["totalCount"].as_u64().unwrap_or(0))
-                .unwrap_or(u32::MAX),
-            changes_url: verdicts(&reviews).1.unwrap_or_default().into(),
+            waits,
+            commits: u32::try_from(pull.commits.total_count).unwrap_or(u32::MAX),
+            changes_url,
             stale_main: self.stale_main(),
-            said: Conversation::of(node, me).said(),
-            resolved: Conversation::of(node, me).resolved(),
-            others_resolved: Conversation::of(node, me).others_resolved(),
-            kept_comments: Conversation::of(node, me).marked(&SHORT_MARKERS),
+            said: conversation.said(),
+            resolved: conversation.resolved(),
+            others_resolved: conversation.others_resolved(),
+            kept_comments: conversation.marked(&SHORT_MARKERS),
             reviews,
             ticket: self.ticket(),
-            merge_state: text(node, &["mergeStateStatus"]).into(),
+            merge_state: pull.merge_state_status.clone(),
             ..Picture::default()
         };
-        let name = text(node, &["author", "name"]);
+        let name = name(pull.author.as_ref());
         let who = (!author.is_empty() && !name.is_empty())
             .then(|| (author.to_string(), name.to_string()));
-        Some((picture, who))
+        (picture, who)
     }
 
-    fn last_comments(&self, thread: &Value) -> Vec<Say> {
-        let given = |name: &str| list(&thread[name], &["nodes"]).to_vec();
-        let mut said = given("last");
+    fn answered(&self, thread: &ThreadNode) -> bool {
+        let last = thread.last.nodes.last();
+        self.is_me(login(last.and_then(|one| one.author.as_ref())))
+    }
+
+    fn last_comments(&self, thread: &ThreadNode) -> Vec<Say> {
+        let mut said = &thread.last.nodes;
         if said.is_empty() {
-            said = given("comments");
+            said = &thread.comments.nodes;
         }
         let from = said.len().saturating_sub(3);
         said[from..]
             .iter()
             .map(|one| Say {
-                by: text(one, &["author", "login"]).into(),
-                name: text(one, &["author", "name"]).into(),
-                mine: self.is_me(text(one, &["author", "login"])),
-                text: text(one, &["body"]).into(),
-                at: text(one, &["createdAt"]).into(),
-                url: text(one, &["url"]).into(),
-                id: one["databaseId"].as_u64().unwrap_or(0),
+                by: login(one.author.as_ref()).into(),
+                name: name(one.author.as_ref()).into(),
+                mine: self.is_me(login(one.author.as_ref())),
+                text: one.body.clone(),
+                at: one.created_at.clone(),
+                url: one.url.clone(),
+                id: one.database_id.unwrap_or(0),
             })
             .collect()
     }
 
-    fn open_thread(&self, thread: &Value, first: &Value) -> Thread {
+    fn open_thread(&self, thread: &ThreadNode, first: Option<&Line>) -> Thread {
+        let of_first = |read: fn(&Line) -> &String| first.map(read).cloned().unwrap_or_default();
+        let author = first.and_then(|one| one.author.as_ref());
         Thread {
-            id: text(thread, &["id"]).into(),
-            by: text(first, &["author", "login"]).into(),
-            name: text(first, &["author", "name"]).into(),
-            path: text(thread, &["path"]).into(),
-            line: u32::try_from(thread["line"].as_u64().unwrap_or(0)).unwrap_or(0),
-            outdated: thread["isOutdated"].as_bool().unwrap_or(false),
-            body: text(first, &["body"]).into(),
-            url: text(first, &["url"]).into(),
-            at: text(first, &["createdAt"]).into(),
-            answered: self.is_me(text(
-                thread["last"]["nodes"]
-                    .as_array()
-                    .and_then(|nodes| nodes.last())
-                    .unwrap_or(&Value::Null),
-                &["author", "login"],
-            )),
+            id: thread.id.clone(),
+            by: login(author).into(),
+            name: name(author).into(),
+            path: thread.path.clone(),
+            line: u32::try_from(thread.line.unwrap_or(0)).unwrap_or(0),
+            outdated: thread.is_outdated,
+            body: of_first(|one| &one.body),
+            url: of_first(|one| &one.url),
+            at: of_first(|one| &one.created_at),
+            answered: self.answered(thread),
             comments: self.last_comments(thread),
             ..Thread::default()
         }
     }
 
     fn size(&self) -> u32 {
-        let lines = |key: &str| self.node[key].as_u64().unwrap_or(0);
-        u32::try_from(lines("additions") + lines("deletions")).unwrap_or(u32::MAX)
+        u32::try_from(self.pull.additions.saturating_add(self.pull.deletions)).unwrap_or(u32::MAX)
     }
 
     fn checks(&self) -> Checks {
         let mut checks = Checks::default();
-        for context in list(
-            &self.node["commits"]["nodes"][0],
-            &["commit", "statusCheckRollup", "contexts", "nodes"],
-        ) {
-            let name = check_name(context);
+        for context in self.pull.contexts() {
+            let name = context.name().trim();
             if name.eq_ignore_ascii_case("stale main") {
                 continue;
             }
             if !name.is_empty() {
                 checks.total += 1;
             }
-            let required = context["isRequired"].as_bool().unwrap_or(false);
-            let (status, conclusion, state) = (
-                text(context, &["status"]),
-                text(context, &["conclusion"]),
-                text(context, &["state"]),
-            );
+            let required = context.required();
+            let (status, conclusion, state) =
+                (context.status(), context.conclusion(), context.state());
             if [
                 "FAILURE",
                 "TIMED_OUT",
@@ -234,18 +238,10 @@ impl<'a> Node<'a> {
             .contains(&conclusion)
                 || ["FAILURE", "ERROR"].contains(&state)
             {
-                let either = |run: &str, status: &str| {
-                    [run, status]
-                        .iter()
-                        .map(|key| text(context, &[key]))
-                        .find(|found| !found.is_empty())
-                        .unwrap_or_default()
-                        .to_string()
-                };
                 let failed = FailedCheck {
-                    name: either("name", "context"),
-                    url: either("detailsUrl", "targetUrl"),
-                    at: either("completedAt", "createdAt"),
+                    name: context.name().into(),
+                    url: context.url().into(),
+                    at: context.at().into(),
                 };
                 if required {
                     checks.failing += 1;
@@ -265,61 +261,39 @@ impl<'a> Node<'a> {
     }
 
     fn stale_main(&self) -> Option<StaleMain> {
-        let contexts = list(
-            &self.node["commits"]["nodes"][0],
-            &["commit", "statusCheckRollup", "contexts", "nodes"],
-        );
-        let context = contexts
+        let context = self
+            .pull
+            .contexts()
             .iter()
-            .find(|context| check_name(context).eq_ignore_ascii_case("stale main"))?;
-        let (status, conclusion, state) = (
-            text(context, &["status"]),
-            text(context, &["conclusion"]),
-            text(context, &["state"]),
-        );
-        let word = if context.get("context").is_some() {
-            match state {
+            .find(|context| context.name().trim().eq_ignore_ascii_case("stale main"))?;
+        let word = if matches!(context, Context::StatusContext { .. }) {
+            match context.state() {
                 "SUCCESS" => "green",
                 "PENDING" | "EXPECTED" => "pending",
                 _ => "red",
             }
-        } else if status != "COMPLETED" {
+        } else if context.status() != "COMPLETED" {
             "pending"
-        } else if ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(&conclusion) {
+        } else if ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(&context.conclusion()) {
             "green"
         } else {
             "red"
         };
-        let at = ["startedAt", "completedAt", "createdAt"]
-            .iter()
-            .map(|key| text(context, &[key]))
-            .find(|found| !found.is_empty())
-            .unwrap_or_default();
         Some(StaleMain {
             state: word.into(),
-            text: text(context, &["description"]).chars().take(200).collect(),
-            at: at.into(),
+            text: context.description().chars().take(200).collect(),
+            at: first_found([context.started(), context.at()]).into(),
         })
     }
 
     pub fn ticket(&self) -> String {
-        let node = self.node;
-        keys(text(node, &["headRefName"]), true)
+        keys(&self.pull.head_ref_name, true)
             .into_iter()
             .next()
-            .or_else(|| keys(text(node, &["title"]), false).into_iter().next())
-            .or_else(|| keys(text(node, &["body"]), false).into_iter().next())
+            .or_else(|| keys(&self.pull.title, false).into_iter().next())
+            .or_else(|| keys(&self.pull.body, false).into_iter().next())
             .unwrap_or_default()
     }
-}
-
-fn check_name(context: &Value) -> &str {
-    ["context", "name"]
-        .iter()
-        .map(|key| text(context, &[key]))
-        .find(|found| !found.is_empty())
-        .unwrap_or_default()
-        .trim()
 }
 
 fn verdicts(reviews: &[Review]) -> (u32, Option<&str>) {
@@ -403,3 +377,7 @@ fn key_end(bytes: &[u8], from: usize, upper: bool) -> Option<usize> {
     }
     (end > digits).then_some(end)
 }
+
+#[cfg(test)]
+#[path = "tests/node.rs"]
+mod tests;

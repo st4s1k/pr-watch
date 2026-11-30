@@ -1,0 +1,97 @@
+use proptest::prelude::*;
+use serde_json::{json, Value};
+use testkit::Whole;
+
+use super::Node;
+use crate::answer::Pull;
+use crate::picture::Picture;
+
+type Read = (Picture, Option<(String, String)>);
+
+fn node() -> Value {
+    serde_json::from_str(include_str!("node.json")).expect("the node")
+}
+
+fn whole() -> Whole {
+    Whole::of(node())
+}
+
+fn read(text: &str) -> Option<Read> {
+    let node = serde_json::from_str::<Value>(text).ok()?;
+    let pull = Pull::read(&node).ok()?;
+    Some(Node::of("acme/orders", "me", &pull).picture())
+}
+
+fn read_without(pointer: &str, key: &str) -> Option<Read> {
+    let mut node = node();
+    node.pointer_mut(pointer)
+        .and_then(Value::as_object_mut)
+        .expect("a place")
+        .remove(key)
+        .expect("the key");
+    read(&node.to_string())
+}
+
+proptest! {
+    #[test]
+    fn broken_nodes_are_an_error_or_the_whole_picture(text in whole().broken()) {
+        let truth = read(whole().text());
+        let given = read(&text);
+        prop_assert!(given.is_none() || given == truth, "{given:?} from {text}");
+    }
+}
+
+#[test]
+fn the_whole_node_gives_its_picture() {
+    let (picture, who) = read(whole().text()).expect("the picture");
+    assert_eq!(picture.requested, ["cy", "orders-team"]);
+    assert_eq!(picture.reviews.len(), 3);
+    assert_eq!((picture.findings, picture.unanswered), (1, 1));
+    assert_eq!(picture.resolved_threads.len(), 1);
+    assert_eq!(picture.checks.failing, 1);
+    assert_eq!(picture.stale_main.expect("stale").state, "pending");
+    assert_eq!(who, Some(("me".into(), "Mel Example".into())));
+}
+
+#[test]
+fn an_emptied_review_list_is_an_error_not_no_reviews() {
+    let mut node = node();
+    node["reviews"]["nodes"] = json!([]);
+    assert!(read(&node.to_string()).is_none());
+}
+
+#[test]
+fn a_node_with_no_merged_key_is_an_error_not_open() {
+    assert!(read_without("", "merged").is_none());
+}
+
+#[test]
+fn a_user_with_no_name_key_is_an_error() {
+    assert!(read_without("/author", "name").is_none());
+}
+
+#[test]
+fn a_comment_with_no_minimized_key_is_an_error_not_shown() {
+    assert!(read_without("/comments/nodes/1", "isMinimized").is_none());
+}
+
+#[test]
+fn a_thread_with_no_comments_key_is_an_error_not_a_thread_by_nobody() {
+    assert!(read_without("/reviewThreads/nodes/1", "comments").is_none());
+}
+
+#[test]
+fn an_emptied_comment_list_is_an_error_not_no_comments() {
+    let mut node = node();
+    node["comments"]["nodes"] = json!([]);
+    assert!(read(&node.to_string()).is_none());
+}
+
+#[test]
+fn a_null_review_time_given_the_wrong_type_is_an_error() {
+    let mut node = node();
+    let time = &mut node["reviews"]["nodes"][2]["submittedAt"];
+    assert!(time.is_null());
+    *time = json!({});
+    assert!(read(&node.to_string()).is_none());
+}

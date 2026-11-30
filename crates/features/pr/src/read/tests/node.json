@@ -1,0 +1,78 @@
+{
+  "number": 301,
+  "title": "ORD-5 Add the thing",
+  "body": "Adds the thing.",
+  "createdAt": "2026-11-01T09:00:00Z",
+  "updatedAt": "2026-11-02T09:00:00Z",
+  "headRefName": "feature/ORD-5-thing",
+  "baseRefName": "main",
+  "headRefOid": "h301",
+  "isDraft": false,
+  "merged": false,
+  "mergedAt": null,
+  "mergeCommit": null,
+  "mergedBy": null,
+  "isCrossRepository": false,
+  "headRef": {"name": "feature/ORD-5-thing"},
+  "closed": false,
+  "mergeable": "MERGEABLE",
+  "mergeStateStatus": "BLOCKED",
+  "additions": 10,
+  "deletions": 2,
+  "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
+  "reviewRequests": {"totalCount": 2, "nodes": [
+    {"requestedReviewer": {"__typename": "User", "login": "cy"}},
+    {"requestedReviewer": {"__typename": "Team", "slug": "orders-team"}}
+  ]},
+  "comments": {"totalCount": 2, "nodes": [
+    {"id": "C1", "url": "https://x/pull/301#issuecomment-1", "createdAt": "2026-11-01T10:00:00Z",
+     "body": "<!-- pr-watch:out-of-date -->\nOut of date.", "isMinimized": false,
+     "author": {"login": "me", "__typename": "User", "name": "Mel Example"}},
+    {"id": "C2", "url": "https://x/pull/301#issuecomment-2", "createdAt": "2026-11-01T11:00:00Z",
+     "body": "Why this way?", "isMinimized": false,
+     "author": {"login": "ann", "__typename": "User", "name": "Ann Example"}}
+  ]},
+  "reviews": {"totalCount": 3, "nodes": [
+    {"id": "R1", "url": "https://x/pull/301#pullrequestreview-1", "state": "APPROVED",
+     "body": "Looks good to me, with one small thing to see later.", "submittedAt": "2026-11-01T12:00:00Z",
+     "createdAt": "2026-11-01T11:59:00Z", "author": {"login": "ann", "__typename": "User", "name": "Ann Example"},
+     "commit": {"oid": "h301"}},
+    {"id": "R2", "url": "https://x/pull/301#pullrequestreview-2", "state": "CHANGES_REQUESTED",
+     "body": "Please rename it first.", "submittedAt": "2026-11-01T13:00:00Z",
+     "createdAt": "2026-11-01T12:59:00Z", "author": {"login": "bo", "__typename": "User", "name": null},
+     "commit": {"oid": "h300"}},
+    {"id": "R3", "url": "https://x/pull/301#pullrequestreview-3", "state": "PENDING", "body": "draft",
+     "submittedAt": null, "createdAt": "2026-11-01T14:00:00Z",
+     "author": {"login": "me", "__typename": "User", "name": "Mel Example"}, "commit": {"oid": "h301"}}
+  ]},
+  "reviewThreads": {"totalCount": 2, "nodes": [
+    {"id": "T1", "isResolved": false, "isOutdated": true, "path": "a.rs", "line": 3, "resolvedBy": null,
+     "comments": {"totalCount": 2, "nodes": [
+       {"databaseId": 1, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
+        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z"}
+     ]},
+     "last": {"totalCount": 2, "nodes": [
+       {"databaseId": 1, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
+        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z"},
+       {"databaseId": 2, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
+        "body": "still there", "url": "https://x/pull/301#discussion_r2", "createdAt": "2026-11-01T16:00:00Z"}
+     ]}},
+    {"id": "T2", "isResolved": true, "isOutdated": false, "path": "b.rs", "line": null,
+     "resolvedBy": {"login": "bo"},
+     "comments": {"totalCount": 1, "nodes": [
+       {"databaseId": 3, "author": {"login": "ann", "__typename": "User", "name": "Ann Example"},
+        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z"}
+     ]},
+     "last": {"totalCount": 1, "nodes": [
+       {"databaseId": 3, "author": {"login": "ann", "__typename": "User", "name": "Ann Example"},
+        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z"}
+     ]}}
+  ]},
+  "commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
+    {"__typename": "CheckRun", "name": "build", "detailsUrl": "https://x/actions/runs/7/job/1",
+     "startedAt": "2026-11-02T08:00:00Z", "completedAt": "2026-11-02T08:10:00Z", "status": "COMPLETED",
+     "conclusion": "FAILURE", "isRequired": true},
+    {"__typename": "StatusContext", "context": "stale main", "targetUrl": null, "description": "3 behind",
+     "createdAt": "2026-11-02T08:30:00Z", "state": "PENDING", "isRequired": true}
+  ]}}}}]}
+}

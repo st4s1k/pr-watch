@@ -134,10 +134,12 @@ impl Whole {
 
     fn retype(answer: &mut Value, place: &Place) {
         if let Some(value) = answer.pointer_mut(&place.pointer) {
-            *value = if value.is_string() {
-                json!(1)
-            } else {
-                json!("x")
+            *value = match value {
+                Value::String(_) => json!(1),
+                Value::Null => json!({}),
+                Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+                    json!("x")
+                }
             };
         }
     }

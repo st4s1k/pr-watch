@@ -9,7 +9,7 @@ pub fn world_for(prs: &[(u32, Value)]) -> Value {
     nodes.insert("defaultBranchRef".into(), json!({"name": "main"}));
     nodes.insert("pullRequest".into(), json!({"reviewThreads": no_nodes()}));
     for (number, node) in prs {
-        nodes.insert(format!("pr{number}"), node.clone());
+        nodes.insert(format!("pr{number}"), whole_node(node.clone()));
     }
     json!({"data": {"repository": nodes}})
 }
@@ -17,16 +17,135 @@ pub fn world_for(prs: &[(u32, Value)]) -> Value {
 pub fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
     let mut node = json!({
         "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
-        "headRefOid": format!("h{number}"), "isDraft": false, "merged": false, "closed": false,
-        "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "additions": 10, "deletions": 2,
+        "headRefOid": format!("h{number}"), "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
+        "additions": 10, "deletions": 2,
         "author": {"login": author, "name": format!("Name of {author}")},
-        "reviewRequests": {"nodes": []}, "reviews": {"nodes": []}, "reviewThreads": {"nodes": []},
-        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": []}}}}]},
     });
     for (name, value) in extra.as_object().expect("extra") {
         node[name] = value.clone();
     }
+    whole_node(node)
+}
+
+pub fn whole_node(mut node: Value) -> Value {
+    fill(
+        &mut node,
+        json!({"number": 0, "title": "", "body": "", "createdAt": "", "updatedAt": "", "headRefName": "",
+            "baseRefName": "", "headRefOid": "", "isDraft": false, "merged": false, "mergedAt": null,
+            "mergeCommit": null, "mergedBy": null, "isCrossRepository": false, "headRef": null, "closed": false,
+            "mergeable": "", "mergeStateStatus": "", "additions": 0, "deletions": 0, "author": null}),
+    );
+    whole_author(&mut node);
+    each(&mut node, "comments", |comment| {
+        fill(
+            comment,
+            json!({"id": "", "url": "", "createdAt": "", "body": "", "isMinimized": false, "author": null}),
+        );
+        whole_author(comment);
+    });
+    each(&mut node, "reviews", |review| {
+        fill(
+            review,
+            json!({"id": "", "url": "", "state": "", "body": "", "submittedAt": null, "createdAt": "",
+                "author": null, "commit": null}),
+        );
+        whole_author(review);
+    });
+    each(&mut node, "reviewRequests", |request| {
+        fill(request, json!({"requestedReviewer": null}));
+        let who = &mut request["requestedReviewer"];
+        if who.is_object() {
+            let kind = if who.get("slug").is_some() {
+                "Team"
+            } else {
+                "User"
+            };
+            fill(who, json!({"__typename": kind}));
+        }
+    });
+    each(&mut node, "reviewThreads", whole_thread);
+    whole_commits(&mut node);
     node
+}
+
+fn whole_thread(thread: &mut Value) {
+    fill(
+        thread,
+        json!({"id": "", "isResolved": false, "isOutdated": false, "path": "", "line": null, "resolvedBy": null}),
+    );
+    let all = thread["comments"]["nodes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let total = thread["comments"]["totalCount"]
+        .as_u64()
+        .unwrap_or(all.len() as u64);
+    thread["comments"] = json!({"nodes": all[..all.len().min(1)]});
+    for page in ["comments", "last"] {
+        each(thread, page, |say| {
+            fill(
+                say,
+                json!({"databaseId": null, "author": null, "body": "", "url": "", "createdAt": ""}),
+            );
+            whole_author(say);
+        });
+    }
+    thread["comments"]["totalCount"] = total.into();
+}
+
+fn whole_commits(node: &mut Value) {
+    fill(
+        node,
+        json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]}}),
+    );
+    let nodes = &mut node["commits"]["nodes"];
+    let count = nodes.as_array().map_or(0, Vec::len);
+    if let Some(rollup) = nodes
+        .pointer_mut("/0/commit/statusCheckRollup")
+        .filter(|rollup| rollup.is_object())
+    {
+        each(rollup, "contexts", whole_context);
+    }
+    fill(&mut node["commits"], json!({"totalCount": count}));
+}
+
+fn whole_context(context: &mut Value) {
+    let whole = if context.get("context").is_some() {
+        json!({"__typename": "StatusContext", "targetUrl": null, "description": null, "createdAt": null,
+            "state": "", "isRequired": false})
+    } else {
+        json!({"__typename": "CheckRun", "name": "", "detailsUrl": null, "startedAt": null, "completedAt": null,
+            "status": "", "conclusion": null, "isRequired": false})
+    };
+    fill(context, whole);
+}
+
+fn whole_author(node: &mut Value) {
+    if node["author"].is_object() {
+        fill(
+            &mut node["author"],
+            json!({"__typename": "User", "name": null}),
+        );
+    }
+}
+
+fn each(node: &mut Value, list: &str, mut change: impl FnMut(&mut Value)) {
+    if node[list]["nodes"].is_null() {
+        node[list] = json!({"nodes": []});
+    }
+    let nodes = node[list]["nodes"].as_array_mut().expect("a list");
+    nodes.iter_mut().for_each(&mut change);
+    let count = nodes.len();
+    node[list]["totalCount"] = count.into();
+}
+
+fn fill(node: &mut Value, whole: Value) {
+    let (Some(node), Value::Object(whole)) = (node.as_object_mut(), whole) else {
+        panic!("a node");
+    };
+    for (name, value) in whole {
+        node.entry(name).or_insert(value);
+    }
 }
 
 pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {

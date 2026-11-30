@@ -1,10 +1,8 @@
 use prw_core::footer::Footer;
-use serde_json::Value;
 
+use crate::answer::{Author, ReviewNode, Talk, ThreadNode, AUTHOR};
 use crate::named::Comment;
 use crate::picture::{Resolved, Said, Thread};
-
-const AUTHOR: &str = "author { login __typename ... on User { name } }";
 
 fn few(state: &str) -> Option<usize> {
     match state {
@@ -14,12 +12,8 @@ fn few(state: &str) -> Option<usize> {
     }
 }
 
-fn text<'a>(node: &'a Value, key: &str) -> &'a str {
-    node[key].as_str().unwrap_or("")
-}
-
-fn login(node: &Value) -> &str {
-    node["author"]["login"].as_str().unwrap_or("")
+fn login(author: Option<&Author>) -> &str {
+    author.map_or("", |one| &one.login)
 }
 
 fn marked(body: &str) -> bool {
@@ -34,25 +28,28 @@ fn own(body: &str) -> bool {
             .any(|footer| body.ends_with(footer.text()))
 }
 
-fn bot(node: &Value) -> bool {
-    node["author"]["__typename"] == "Bot" || login(node).ends_with("[bot]")
+fn bot(author: Option<&Author>) -> bool {
+    author.is_some_and(|one| one.kind == "Bot") || login(author).ends_with("[bot]")
 }
 
-fn mine(node: &Value, me: &str) -> bool {
-    login(node).eq_ignore_ascii_case(me)
+fn mine(author: Option<&Author>, me: &str) -> bool {
+    login(author).eq_ignore_ascii_case(me)
 }
 
-fn teammate(node: &Value, me: &str) -> bool {
-    !mine(node, me) && !bot(node) && !own(text(node, "body"))
+fn teammate(author: Option<&Author>, body: &str, me: &str) -> bool {
+    !mine(author, me) && !bot(author) && !own(body)
 }
 
-fn nodes<'a>(pull: &'a Value, field: &str) -> &'a [Value] {
-    pull[field]["nodes"].as_array().map_or(&[], Vec::as_slice)
+fn wordless(review: &ReviewNode) -> bool {
+    matches!(review.state.as_str(), "APPROVED" | "DISMISSED") && review.body.trim().is_empty()
 }
 
-fn wordless(review: &Value) -> bool {
-    matches!(text(review, "state"), "APPROVED" | "DISMISSED")
-        && text(review, "body").trim().is_empty()
+fn given(review: &ReviewNode) -> &str {
+    review
+        .submitted_at
+        .as_deref()
+        .filter(|at| !at.is_empty())
+        .unwrap_or(&review.created_at)
 }
 
 struct Place<'a> {
@@ -60,13 +57,23 @@ struct Place<'a> {
     at: &'a str,
 }
 
-fn say(node: &Value, place: Place, approved: bool) -> Thread {
+struct Words<'a> {
+    id: &'a str,
+    author: Option<&'a Author>,
+    body: &'a str,
+    url: &'a str,
+}
+
+fn say(words: Words, place: Place, approved: bool) -> Thread {
     Thread {
-        id: text(node, "id").into(),
-        by: login(node).into(),
-        name: node["author"]["name"].as_str().unwrap_or("").into(),
-        body: text(node, "body").into(),
-        url: text(node, "url").into(),
+        id: words.id.into(),
+        by: login(words.author).into(),
+        name: words
+            .author
+            .and_then(|one| one.name.clone())
+            .unwrap_or_default(),
+        body: words.body.into(),
+        url: words.url.into(),
         at: place.at.into(),
         kind: place.kind.into(),
         approved,
@@ -75,74 +82,95 @@ fn say(node: &Value, place: Place, approved: bool) -> Thread {
 }
 
 pub struct Conversation<'a> {
-    pull: &'a Value,
+    talk: &'a Talk,
+    resolvable: &'a [ThreadNode],
     me: &'a str,
 }
 
 impl<'a> Conversation<'a> {
-    pub fn of(pull: &'a Value, me: &'a str) -> Conversation<'a> {
-        Conversation { pull, me }
+    pub fn of(talk: &'a Talk, resolvable: &'a [ThreadNode], me: &'a str) -> Conversation<'a> {
+        Conversation {
+            talk,
+            resolvable,
+            me,
+        }
     }
 
     pub fn fields() -> String {
         format!(
-            "comments(last: 100) {{ nodes {{ id url createdAt body isMinimized {AUTHOR} }} }} \
-             reviews(last: 100) {{ nodes {{ id url state body submittedAt createdAt {AUTHOR} commit {{ oid }} }} }} "
+            "comments(last: 100) {{ totalCount nodes {{ id url createdAt body isMinimized {AUTHOR} }} }} \
+             reviews(last: 100) {{ totalCount nodes {{ id url state body submittedAt createdAt {AUTHOR} commit {{ oid }} }} }} "
         )
     }
 
     pub fn marked(&self, markers: &[&str]) -> Vec<(String, String)> {
-        nodes(self.pull, "comments")
+        self.talk
+            .comments
+            .nodes
             .iter()
-            .filter(|c| mine(c, self.me))
+            .filter(|c| mine(c.author.as_ref(), self.me))
             .filter_map(|c| {
-                let id = text(c, "url").rsplit_once("issuecomment-")?.1;
-                let body = text(c, "body");
+                let id = c.url.rsplit_once("issuecomment-")?.1;
                 let marker = markers
                     .iter()
-                    .find(|marker| body.lines().any(|line| line.trim() == **marker))?;
+                    .find(|marker| c.body.lines().any(|line| line.trim() == **marker))?;
                 Some((id.to_string(), (*marker).to_string()))
             })
             .collect()
     }
 
     pub fn threads(&self) -> Vec<Thread> {
-        let (pull, me) = (self.pull, self.me);
-        let comments = nodes(pull, "comments")
+        let me = self.me;
+        let mut found: Vec<Thread> = self
+            .talk
+            .comments
+            .nodes
             .iter()
-            .filter(|c| c["isMinimized"] != true);
-        let mut found: Vec<Thread> = comments
-            .filter(|c| teammate(c, me))
+            .filter(|c| !c.is_minimized && teammate(c.author.as_ref(), &c.body, me))
             .map(|c| {
+                let words = Words {
+                    id: &c.id,
+                    author: c.author.as_ref(),
+                    body: &c.body,
+                    url: &c.url,
+                };
                 let place = Place {
                     kind: "conversation",
-                    at: text(c, "createdAt"),
+                    at: &c.created_at,
                 };
-                say(c, place, false)
+                say(words, place, false)
             })
             .collect();
-        for review in nodes(pull, "reviews") {
-            let state = text(review, "state");
-            let Some(few) = few(state) else { continue };
-            if !teammate(review, me) || text(review, "body").split_whitespace().count() <= few {
+        for review in &self.talk.reviews.nodes {
+            let Some(few) = few(&review.state) else {
+                continue;
+            };
+            let author = review.author.as_ref();
+            if !teammate(author, &review.body, me) || review.body.split_whitespace().count() <= few
+            {
                 continue;
             }
-            let at = [text(review, "submittedAt"), text(review, "createdAt")]
-                .into_iter()
-                .find(|at| !at.is_empty())
-                .unwrap_or("");
-            found.push(say(
-                review,
-                Place { kind: "review", at },
-                state == "APPROVED",
-            ));
+            let words = Words {
+                id: &review.id,
+                author,
+                body: &review.body,
+                url: &review.url,
+            };
+            let place = Place {
+                kind: "review",
+                at: given(review),
+            };
+            found.push(say(words, place, review.state == "APPROVED"));
         }
         found.sort_by(|a, b| a.at.cmp(&b.at));
-        for reply in nodes(pull, "comments")
+        for reply in self
+            .talk
+            .comments
+            .nodes
             .iter()
-            .filter(|c| mine(c, me) && !marked(text(c, "body")))
+            .filter(|c| mine(c.author.as_ref(), me) && !marked(&c.body))
         {
-            let comment = Comment::of(text(reply, "createdAt"), text(reply, "body"));
+            let comment = Comment::of(&reply.created_at, &reply.body);
             for id in comment.answers(&found) {
                 if let Some(one) = found.iter_mut().find(|one| one.id == id) {
                     one.answered = true;
@@ -153,39 +181,37 @@ impl<'a> Conversation<'a> {
     }
 
     pub fn said(&self) -> Vec<Said> {
-        let (pull, me) = (self.pull, self.me);
+        let me = self.me;
         let mut found = Vec::new();
-        let mut note = |node: &Value, kind: &str, at: &str| {
+        let mut note = |by: Option<&Author>, url: &str, kind: &str, at: &str| {
             found.push(Said {
-                by: login(node).to_string(),
+                by: login(by).to_string(),
                 at: at.to_string(),
                 kind: kind.to_string(),
-                url: text(node, "url").to_string(),
+                url: url.to_string(),
             });
         };
-        for comment in nodes(pull, "comments") {
-            if comment["isMinimized"] != true && teammate(comment, me) {
-                note(comment, "comment", text(comment, "createdAt"));
+        for comment in &self.talk.comments.nodes {
+            let author = comment.author.as_ref();
+            if !comment.is_minimized && teammate(author, &comment.body, me) {
+                note(author, &comment.url, "comment", &comment.created_at);
             }
         }
-        for review in nodes(pull, "reviews") {
-            if text(review, "state") != "PENDING" && teammate(review, me) && !wordless(review) {
-                let at = [text(review, "submittedAt"), text(review, "createdAt")]
-                    .into_iter()
-                    .find(|at| !at.is_empty());
-                note(review, "review", at.unwrap_or(""));
+        for review in &self.talk.reviews.nodes {
+            let author = review.author.as_ref();
+            if review.state != "PENDING" && teammate(author, &review.body, me) && !wordless(review)
+            {
+                note(author, &review.url, "review", given(review));
             }
         }
-        for thread in nodes(pull, "reviewThreads") {
-            let first = &thread["comments"]["nodes"][0]["databaseId"];
-            for node in thread["last"]["nodes"].as_array().into_iter().flatten() {
-                if !login(node).is_empty() && teammate(node, me) {
-                    let own_first = !first.is_null() && node["databaseId"] == *first;
-                    note(
-                        node,
-                        if own_first { "comment" } else { "reply" },
-                        text(node, "createdAt"),
-                    );
+        for thread in self.resolvable {
+            let first = thread.comments.nodes.first().and_then(|c| c.database_id);
+            for one in &thread.last.nodes {
+                let author = one.author.as_ref();
+                if !login(author).is_empty() && teammate(author, &one.body, me) {
+                    let own_first = first.is_some() && one.database_id == first;
+                    let kind = if own_first { "comment" } else { "reply" };
+                    note(author, &one.url, kind, &one.created_at);
                 }
             }
         }
@@ -203,19 +229,22 @@ impl<'a> Conversation<'a> {
 
     fn resolved_where(&self, yours: bool) -> Vec<Resolved> {
         let me = self.me;
-        nodes(self.pull, "reviewThreads")
+        self.resolvable
             .iter()
-            .filter(|thread| thread["isResolved"] == true)
-            .filter(|thread| mine(&thread["comments"]["nodes"][0], me) == yours)
-            .map(|thread| Resolved {
-                id: text(thread, "id").into(),
-                by: thread["resolvedBy"]["login"]
-                    .as_str()
+            .filter(|thread| thread.is_resolved)
+            .map(|thread| (thread, thread.comments.nodes.first()))
+            .filter(|(_, first)| mine(first.and_then(|one| one.author.as_ref()), me) == yours)
+            .map(|(thread, first)| Resolved {
+                id: thread.id.clone(),
+                by: thread
+                    .resolved_by
+                    .as_ref()
+                    .map(|by| by.login.as_str())
                     .filter(|by| !by.is_empty())
                     .unwrap_or("someone")
                     .into(),
-                text: text(&thread["comments"]["nodes"][0], "body").into(),
-                url: text(&thread["comments"]["nodes"][0], "url").into(),
+                text: first.map(|one| one.body.clone()).unwrap_or_default(),
+                url: first.map(|one| one.url.clone()).unwrap_or_default(),
             })
             .filter(|one| !one.by.eq_ignore_ascii_case(me))
             .collect()

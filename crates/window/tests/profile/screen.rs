@@ -28,15 +28,13 @@ use std::time::Duration;
 const ROWS: usize = 60;
 const OPEN_ERRORS: usize = 2;
 pub const FRAMES: usize = 30;
-pub const FRAME_LIMIT_MS: f64 = 8.0;
-const SERIES: usize = 3;
 const WELCOME_WORLD: &str = include_str!("../worlds/welcome-all-missing.json");
 const PANEL_WORLD: &str = include_str!("../worlds/panel.json");
 
 pub struct Screen {
     pub name: &'static str,
     pub drawn: &'static [(&'static str, usize)],
-    pub limit_ms: f64,
+    pub limit: u64,
     prw: fn() -> Fixed,
     kind: Kind,
 }
@@ -60,10 +58,6 @@ impl Shown {
             Shown::Panel(harness) => harness.step(),
         };
         clock.elapsed()
-    }
-
-    pub fn median(&mut self) -> Duration {
-        median((0..FRAMES).map(|_| self.step()).collect())
     }
 
     pub fn is_panel(&self) -> bool {
@@ -116,8 +110,7 @@ impl Screen {
             Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
                 only(app, Pane::Errors)
-            })
-            .allowed(20.5),
+            }),
             Screen::pane("Health", &[("ErrorsPane::check", ROWS)], health, |app| {
                 only(app, Pane::Errors)
             }),
@@ -138,8 +131,7 @@ impl Screen {
                     only(app, Pane::Settings);
                     app.state.settings.section = Section::ReposRules;
                 },
-            )
-            .allowed(45.0),
+            ),
             Screen::pane("Welcome", &[("WelcomePane::row", ROWS)], plain, |app| {
                 only(app, Pane::Welcome);
                 let rows = Long::world(WELCOME_WORLD, &[("/rows", ROWS)]);
@@ -153,12 +145,11 @@ impl Screen {
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
                 app.open_chat(ChatUse::new_ticket());
-            })
-            .allowed(15.0),
+            }),
             Screen {
                 name: "Menu-bar panel",
                 drawn: &[("PanelView::pr_row", ROWS)],
-                limit_ms: FRAME_LIMIT_MS,
+                limit: Self::limit_of("Menu-bar panel"),
                 prw: panel,
                 kind: Kind::Panel,
             },
@@ -174,36 +165,44 @@ impl Screen {
         Screen {
             name,
             drawn,
-            limit_ms: FRAME_LIMIT_MS,
+            limit: Self::limit_of(name),
             prw,
             kind: Kind::Pane(set_up),
         }
     }
 
-    pub fn allowed(self, ms: f64) -> Screen {
-        Screen {
-            limit_ms: ms,
-            ..self
+    fn limit_of(name: &str) -> u64 {
+        match name {
+            "My PRs" => 3200,
+            "PR reviews" => 4200,
+            "My tickets" => 4200,
+            "Stages" => 2000,
+            "New ticket" => 2900,
+            "Sessions" => 3000,
+            "Review queue" => 6600,
+            "Usage" => 3500,
+            "Errors" => 5900,
+            "Health" => 2800,
+            "Activity" => 2700,
+            "Logs" => 3000,
+            "Settings" => 15000,
+            "Welcome" => 2100,
+            "Search popup" => 3300,
+            "Chat" => 4300,
+            "Menu-bar panel" => 1400,
+            _ => 0,
         }
     }
 
-    pub fn drew(&self) -> f64 {
-        let mut shown = self.warmed();
-        let mut least = f64::MAX;
-        for _ in 0..SERIES {
-            least = least.min(shown.median().as_secs_f64() * 1000.0);
-            if least <= self.limit_ms {
-                break;
-            }
-        }
-        least
+    pub fn allowed(self, limit: u64) -> Screen {
+        Screen { limit, ..self }
     }
 
-    pub fn over(&self, ms: f64) -> Option<String> {
-        (ms > self.limit_ms).then(|| {
+    pub fn over(&self, allocations: u64) -> Option<String> {
+        (allocations > self.limit).then(|| {
             format!(
-                "{} draws a frame in {ms:.2} ms, its limit is {:.2} ms",
-                self.name, self.limit_ms
+                "{} allocates {allocations} times in a frame, its limit is {}",
+                self.name, self.limit
             )
         })
     }

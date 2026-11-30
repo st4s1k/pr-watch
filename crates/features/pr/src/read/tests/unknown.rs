@@ -1,43 +1,48 @@
 use serde_json::{json, Value};
 
 use super::node::Node;
+use super::repo::Got;
 use super::Repos;
+use crate::answer::Pull;
+use crate::check::JiraStep;
+use crate::picture::Picture;
 
-fn node_with(answer: Option<&str>) -> Value {
-    let mut node = json!({"number": 301, "headRefOid": "h301"});
-    if let Some(answer) = answer {
-        node["mergeable"] = json!(answer);
-    }
+fn node_with(mergeable: &str) -> Value {
+    let mut node: Value = serde_json::from_str(include_str!("node.json")).expect("the node");
+    node["mergeable"] = json!(mergeable);
     node
 }
 
-#[test]
-fn unknown_or_missing_mergeable_is_unsure() {
-    let read = |answer| {
-        let (picture, _) = Node::of("acme-orders", "me", &node_with(answer))
-            .picture()
-            .unwrap();
-        (picture.unsure, picture.conflicts)
-    };
-    assert_eq!(read(Some("UNKNOWN")), (true, false));
-    assert_eq!(read(None), (true, false));
-    assert_eq!(read(Some("MERGEABLE")), (false, false));
-    assert_eq!(read(Some("CONFLICTING")), (false, true));
+fn picture(mergeable: &str) -> Picture {
+    let pull = Pull::read(&node_with(mergeable)).expect("a whole node");
+    Node::of("acme-orders", "me", &pull).picture().0
 }
 
 #[test]
-fn a_node_with_no_head_gives_no_picture() {
-    let headless = json!({"number": 301, "mergeable": "MERGEABLE"});
-    assert!(Node::of("acme-orders", "me", &headless).picture().is_none());
-    assert!(Node::of("acme-orders", "me", &node_with(Some("MERGEABLE")))
-        .picture()
-        .is_some());
+fn unknown_mergeable_is_unsure() {
+    let read = |answer| {
+        let picture = picture(answer);
+        (picture.unsure, picture.conflicts)
+    };
+    assert_eq!(read("UNKNOWN"), (true, false));
+    assert_eq!(read("MERGEABLE"), (false, false));
+    assert_eq!(read("CONFLICTING"), (false, true));
+}
+
+#[test]
+fn a_node_with_no_mergeable_or_no_head_is_an_error() {
+    for key in ["mergeable", "headRefOid"] {
+        let mut node = node_with("MERGEABLE");
+        node.as_object_mut().expect("a node").remove(key);
+        assert!(Pull::read(&node).is_err(), "{key}");
+    }
+    let mut headless = node_with("MERGEABLE");
+    headless["headRefOid"] = json!("");
+    assert!(Pull::read(&headless).is_err());
 }
 
 fn conflicts_after(answer: &str) -> bool {
-    let (picture, _) = Node::of("acme-orders", "me", &node_with(Some(answer)))
-        .picture()
-        .unwrap();
+    let picture = picture(answer);
     let mut earlier = picture.clone();
     earlier.conflicts = true;
     let mut repos = Repos::default();
@@ -55,4 +60,21 @@ fn unknown_after_conflicting_keeps_the_conflict_for_the_readers_of_it() {
 #[test]
 fn mergeable_after_conflicting_ends_the_conflict() {
     assert!(!conflicts_after("MERGEABLE"));
+}
+
+#[test]
+fn a_cut_node_is_reported_as_not_read() {
+    let mut cut = node_with("MERGEABLE");
+    cut.as_object_mut().expect("a node").remove("merged");
+    let mut got = Got::default();
+    assert!(got.pull(7, &cut).is_none());
+    let mut repos = Repos::default();
+    repos.take("acme-orders", got);
+    let report = repos.report(1, 0, Vec::new(), JiraStep::skipped(""));
+    let unread = [(
+        "acme-orders".to_string(),
+        7,
+        "GitHub's read is cut (missing field `merged`)".to_string(),
+    )];
+    assert_eq!(report.unread, unread);
 }

@@ -1,6 +1,6 @@
-use serde::de::Error as _;
 use serde::Deserialize;
 
+use super::page::Page;
 use super::reviews::Login;
 use crate::GithubError as Error;
 
@@ -96,13 +96,6 @@ struct PullRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Page<T> {
-    total_count: u64,
-    nodes: Vec<T>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Node {
     id: String,
     is_resolved: bool,
@@ -133,19 +126,6 @@ impl Answer {
             .into_iter()
             .map(Node::thread)
             .collect()
-    }
-}
-
-impl<T> Page<T> {
-    fn whole(self, first: u64) -> Result<Vec<T>, serde_json::Error> {
-        if self.nodes.len() as u64 != self.total_count.min(first) {
-            return Err(serde_json::Error::custom(format!(
-                "{} of {} nodes",
-                self.nodes.len(),
-                self.total_count
-            )));
-        }
-        Ok(self.nodes)
     }
 }
 

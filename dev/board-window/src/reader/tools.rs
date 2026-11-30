@@ -403,5 +403,6 @@ pub fn read(
             .collect(),
         parts,
         step: last_step(r, sessions, stop),
+        earlier: String::new(),
     })))
 }

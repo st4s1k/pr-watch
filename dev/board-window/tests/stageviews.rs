@@ -126,6 +126,7 @@ fn flight(push: StageState, release: StageState) -> Flight {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     }
 }
 

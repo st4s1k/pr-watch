@@ -21,6 +21,7 @@ use crate::options::{Job, Options};
 use crate::record::{Claim, Record};
 use crate::skillcheck;
 use crate::usage::SessionUsage;
+use crate::watchlog::WatchLog;
 use crate::Session;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -177,14 +178,15 @@ impl<'a> Launcher<'a> {
         let first = Self::first_words(resume, job, &options);
         Record::set_first(conn, &session.id, first)?;
         Keys { state_dir, conn }.at_launch(session);
-        match self.run(job, session, &options, claude, resume, first) {
-            Ok(()) if first.is_empty() => Record::set_state(conn, &session.id, Session::Working),
-            Ok(()) => Ok(()),
-            Err(why) => {
-                Record::set_state(conn, &session.id, Session::Ended)?;
-                Err(why)
-            }
+        if let Err(why) = self.run(job, session, &options, claude, resume, first) {
+            Record::set_state(conn, &session.id, Session::Ended)?;
+            return Err(why);
         }
+        WatchLog::started(conn, &session.id, clock::now());
+        if first.is_empty() {
+            Record::set_state(conn, &session.id, Session::Working)?;
+        }
+        Ok(())
     }
 
     fn run(

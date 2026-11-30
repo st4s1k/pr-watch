@@ -51,7 +51,7 @@ impl Lanes {
             b,
             false,
             Head::new("QUEUES", "Lanes")
-                .facts(LaneHead::totals(&lanes(&r)))
+                .facts(LaneHead::totals(&lanes(&r), &r))
                 .column(Column::Half),
             |_, _| {},
             |ui, b| {

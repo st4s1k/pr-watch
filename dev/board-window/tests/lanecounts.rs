@@ -55,7 +55,7 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
             .sum::<usize>()
             .to_string()
     };
-    let total = LaneHead::totals(&all);
+    let total = LaneHead::totals(&all, &json!({}));
     let said: Vec<(String, String)> = total
         .iter()
         .map(|f| (f.value.clone(), f.what.clone()))
@@ -87,7 +87,7 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
 fn a_lane_whose_done_could_not_be_read_makes_the_title_s_done_a_red_question_mark() {
     let mut read = saved();
     read["done"]["bugs"] = json!({"Err": "not read"});
-    let total = LaneHead::totals(&lanes(&read));
+    let total = LaneHead::totals(&lanes(&read), &json!({}));
     assert_eq!(
         (total[1].value.as_str(), format!("{:?}", total[1].tone)),
         ("?", "Bad".to_string())
@@ -103,4 +103,52 @@ fn the_title_shows_its_counts_on_the_board() {
     let title = common::card(&h, "QUEUES");
     assert!(title.frame.height() > 0.0);
     picture(&mut h, "lanes-title-counts", Some(title.frame));
+}
+
+fn costed(read: &serde_json::Value, costs: &[f64]) -> Vec<prw_dev::read::Lane> {
+    let mut all = lanes(read);
+    for (l, cost) in all.iter_mut().zip(costs) {
+        l.queue.rows = vec![prw_dev::reader::queue::QueueRow {
+            cost: Some(*cost),
+            ..Default::default()
+        }];
+    }
+    for l in all.iter_mut().skip(costs.len()) {
+        l.queue.rows.clear();
+    }
+    all
+}
+
+fn words(total: &[prw_dev::parts::Fact]) -> Vec<&str> {
+    total.iter().map(|f| f.what.as_str()).collect()
+}
+
+#[test]
+fn the_lanes_title_adds_the_lanes_sums_before_it_rounds() {
+    let read = json!({"usage": {"week_unit": 10.0}});
+    let all = costed(&read, &[3.4, 3.4]);
+    let one = |l: &prw_dev::read::Lane| by(&LaneHead::of(l, &read), "of the week").value.clone();
+    assert_eq!(one(&all[0]), "≈ 0.3\u{a0}%");
+    assert_eq!(one(&all[1]), "≈ 0.3\u{a0}%");
+    let total = LaneHead::totals(&all, &read);
+    assert_eq!(
+        words(&total),
+        ["waiting", "of the week", "done", "parked", "later"]
+    );
+    assert_eq!(total[1].value, "≈ 0.7\u{a0}%");
+}
+
+#[test]
+fn the_lanes_title_has_no_sum_without_a_week_unit() {
+    for read in [json!({}), json!({"usage": {"week_unit": 0}})] {
+        let total = LaneHead::totals(&costed(&read, &[3.4]), &read);
+        assert_eq!(words(&total), ["waiting", "done", "parked", "later"]);
+    }
+}
+
+#[test]
+fn the_lanes_title_says_under_a_tenth_for_a_small_sum() {
+    let read = json!({"usage": {"week_unit": 10.0}});
+    let total = LaneHead::totals(&costed(&read, &[0.2, 0.3]), &read);
+    assert_eq!(total[1].value, "under 0.1\u{a0}%");
 }

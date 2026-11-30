@@ -65,6 +65,18 @@ impl QueueRow {
         }
     }
 
+    pub fn left_cost(&self) -> Option<f64> {
+        let builds = self
+            .parts
+            .as_ref()
+            .and_then(|p| {
+                p.total
+                    .map(|total| (total + 1).saturating_sub(p.part.max(1)))
+            })
+            .map_or(1.0, f64::from);
+        self.cost.map(|cost| cost * builds)
+    }
+
     pub fn takes(&self) -> String {
         let min = self
             .minutes

@@ -186,7 +186,7 @@ impl Apply<'_> {
                     .unwrap_or_default()
             ),
         ];
-        steps.push(Self::merge_skills(state_dir, &new_dir, release));
+        steps.push(Self::merge_skills(state_dir, self.git, &new_dir, release));
         let _ = std::fs::remove_dir_all(old);
         self.finished("app", from, release, steps)
     }
@@ -229,26 +229,31 @@ impl Apply<'_> {
             ));
         }
         steps.push(format!("fast-forwarded to {release}"));
-        steps.push(Self::merge_skills(state_dir, &here.dir, release));
+        steps.push(Self::merge_skills(state_dir, self.git, &here.dir, release));
         self.finished("checkout", from, release, steps)
     }
 
-    pub fn merge_installed(state_dir: &StateDir) -> Value {
+    pub fn merge_installed(state_dir: &StateDir, git: Option<&dyn Git>) -> Value {
         let release = match prw_install::release::Release::folder() {
             Ok(dir) => dir,
             Err(why) => return Self::failed(format!("skills: not merged ({why})")),
         };
-        let step = Self::merge_skills(state_dir, &release, &Here::running_version());
+        let step = Self::merge_skills(state_dir, git, &release, &Here::running_version());
         log::action(&format!("update skills: {step}"));
         json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
     }
 
-    fn merge_skills(state_dir: &StateDir, release_dir: &Path, release: &str) -> String {
+    fn merge_skills(
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        release_dir: &Path,
+        release: &str,
+    ) -> String {
         let removed = match prw_install::skills::Skills::new(state_dir).retire_installed() {
             Ok(count) => count,
             Err(why) => return format!("skills: not merged ({why})"),
         };
-        match prw_install::merge::Merge::new(state_dir).update(release_dir) {
+        match prw_install::merge::Merge::new(state_dir, git).update(release_dir) {
             Err(why) => format!("skills: not merged ({why})"),
             Ok(done) => {
                 let installed =

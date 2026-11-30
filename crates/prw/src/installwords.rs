@@ -1,7 +1,13 @@
+use prw_core::account::Account;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
+use prw_core::programs::HostPrograms;
 use prw_core::wire::{self, refused, Args, Reply};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
 use prw_install::Install;
+use prw_switch::{OldFiles, Switch};
 use serde_json::json;
 
 use crate::app::App;
@@ -45,7 +51,9 @@ impl InstallWords<'_> {
                 .map_err(|why| refused(why.to_string()));
         }
         if args.has("--check") {
-            let (lines, missing) = Check::new(state_dir).report();
+            let github = Github::find().ok();
+            let account = github.as_ref().map(|github| github as &dyn Account);
+            let (lines, missing) = Check::new(state_dir, &HostPrograms, account).report();
             if missing {
                 print!("{lines}");
                 return Err(refused(
@@ -68,19 +76,34 @@ impl InstallWords<'_> {
         Ok(Self::finished(lines, ask.dry))
     }
 
+    pub(crate) fn git() -> Option<GitCli> {
+        GitCli::find().ok()
+    }
+
     pub fn switch(&self) -> Reply {
         let dry = self.args.has("--dry-run");
-        let lines = prw_switch::Switch::new(self.app.state_dir(), self.app.registry())
-            .run(dry)
-            .map_err(|why| refused(why.to_string()))?;
+        let git = Self::git();
+        let lines = Switch::new(
+            self.app.state_dir(),
+            self.app.registry(),
+            &HostPrograms,
+            git.as_ref().map(|git| git as &dyn Git),
+        )
+        .run(dry)
+        .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, dry))
     }
 
     pub fn old_files(&self) -> Reply {
         let dry = self.args.has("--dry-run");
-        let lines = prw_switch::OldFiles::new(self.app.state_dir())
-            .run(dry)
-            .map_err(|why| refused(why.to_string()))?;
+        let git = Self::git();
+        let lines = OldFiles::new(
+            self.app.state_dir(),
+            &HostPrograms,
+            git.as_ref().map(|git| git as &dyn Git),
+        )
+        .run(dry)
+        .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, dry))
     }
 

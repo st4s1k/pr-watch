@@ -1,5 +1,11 @@
+use std::fs;
+use std::path::PathBuf;
+
 use super::Missing;
-use prw_core::programs::Fix;
+use mockall::predicate::eq;
+use prw_core::account::MockAccount;
+use prw_core::programs::{Fix, MockPrograms};
+use prw_core::statedir::StateDir;
 use prw_install::check::{Item, State};
 use serde_json::{json, Value};
 
@@ -140,4 +146,83 @@ fn an_optional_tool_is_never_a_row() {
     items.push(item("claude", State::Optional, "https://claude.com"));
     items.push(item("docker", State::Optional, "https://docker.com"));
     assert_eq!(keys(&missing(items, 1, false)), Vec::<String>::new());
+}
+
+fn saved(name: &str, config: &str, jira_login: bool) -> StateDir {
+    let folder = std::env::temp_dir().join(format!("prw-welcome-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let home = folder.join("home/.config/jira");
+    fs::create_dir_all(&home).expect("a home");
+    fs::create_dir_all(folder.join("state")).expect("a state folder");
+    if jira_login {
+        let login = "JIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret\n";
+        fs::write(home.join("credentials"), login).expect("a login");
+    }
+    std::env::set_var("HOME", folder.join("home"));
+    let state_dir = StateDir::new(folder.join("state"));
+    fs::write(state_dir.config(), config).expect("a config");
+    state_dir
+}
+
+fn needed_tools_found() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .withf(|name| name == "git" || name == "gh")
+        .returning(|name| Some(PathBuf::from(name)));
+    programs.expect_version().returning(|_| "1.0".to_string());
+    programs
+}
+
+fn signed_out(unreachable: bool) -> MockAccount {
+    let mut account = MockAccount::new();
+    account.expect_signed_in().returning(|_| false);
+    account
+        .expect_unreachable()
+        .with(eq("github.com"))
+        .returning(move |_| unreachable);
+    account
+}
+
+#[test]
+fn a_read_checks_only_the_three_things_it_uses() {
+    let state_dir = saved("three", "{}", false);
+    let mut account = MockAccount::new();
+    account.expect_signed_in().times(1).returning(|_| true);
+    account.expect_unreachable().times(0);
+
+    let found = Missing::of(&state_dir, &needed_tools_found(), Some(&account));
+
+    assert_eq!(keys(&found), ["repo"]);
+}
+
+#[test]
+fn a_signed_out_account_asks_whether_github_answers() {
+    let state_dir = saved("signed-out", r#"{"repos": [{"repo": "acme/api"}]}"#, false);
+    let programs = needed_tools_found();
+
+    let answered = signed_out(false);
+    let found = Missing::of(&state_dir, &programs, Some(&answered));
+    assert_eq!(keys(&found), ["login"]);
+
+    let silent = signed_out(true);
+    let found = Missing::of(&state_dir, &programs, Some(&silent));
+    assert_eq!(keys(&found), Vec::<String>::new());
+}
+
+#[test]
+fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
+    let config = r#"{"repos": [{"repo": "acme/api"}], "jira_site": "https://acme.example"}"#;
+    let mut account = MockAccount::new();
+    account.expect_signed_in().returning(|_| true);
+    let programs = needed_tools_found();
+
+    for (name, login, rows) in [
+        ("jira-none", false, &["jira"][..]),
+        ("jira-saved", true, &[]),
+    ] {
+        let state_dir = saved(name, config, login);
+        let found = Missing::of(&state_dir, &programs, Some(&account));
+        assert_eq!(keys(&found), rows);
+    }
 }

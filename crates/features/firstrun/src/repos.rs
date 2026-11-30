@@ -43,11 +43,10 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 }
 
 impl Worked {
-    pub fn of_host(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
+    pub fn of_host(account: &dyn Account, host: &str, now: i64) -> Result<Vec<Worked>, Error> {
         let since = clock::day(now - DAYS * 86_400);
-        let github = Github::find()?;
         let search = |query: String, date: &str| {
-            github
+            account
                 .searched(host, &query, date)
                 .map(|out| lines(&out, &since))
         };
@@ -85,8 +84,8 @@ type Remembered = (Instant, Arc<Vec<Seen>>);
 static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
 
 impl Seen {
-    pub fn of_host(host: &str) -> Result<Vec<Seen>, Error> {
-        let out = Github::find().and_then(|github| github.visible(host))?;
+    pub fn of_host(account: &dyn Account, host: &str) -> Result<Vec<Seen>, Error> {
+        let out = account.visible(host)?;
         Ok(out
             .lines()
             .filter_map(|line| {
@@ -111,7 +110,8 @@ impl Seen {
                 return Ok(list.clone());
             }
         }
-        let list = Arc::new(Seen::of_host(host)?);
+        let github = Github::find()?;
+        let list = Arc::new(Seen::of_host(&github, host)?);
         held()
             .get_or_insert_with(HashMap::new)
             .insert(host.to_string(), (Instant::now(), list.clone()));

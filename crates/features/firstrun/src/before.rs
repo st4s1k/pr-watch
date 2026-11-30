@@ -1,5 +1,3 @@
-use prw_core::statedir::StateDir;
-
 use prw_install::check::{Check, Item, State};
 use serde_json::{json, Value};
 
@@ -52,8 +50,8 @@ impl Before {
         })
     }
 
-    pub fn read(state_dir: &StateDir, host: &str) -> Value {
-        let items = Check::new(state_dir).items_for(host);
+    pub fn read(check: &Check, host: &str) -> Value {
+        let items = check.items_for(host);
         let blockers: Vec<&Item> = items
             .iter()
             .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)

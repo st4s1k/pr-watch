@@ -62,7 +62,7 @@
     "tuple_args": 0
   },
   "firstrun": {
-    "allow_lines": 2,
+    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
@@ -271,7 +271,7 @@
     "tuple_args": 2
   },
   "switch": {
-    "allow_lines": 2,
+    "allow_lines": 0,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

@@ -130,6 +130,8 @@ count and its limit. When a screen is over, the test names the screen and its co
   thread (`Counting` in `crates/window/tests/profile/allocs.rs`).
 - The limits stand in `Screen::limit_of` (`crates/window/tests/profile/screen.rs`). A limit is the count of 2026-11-30
   times 1.1, rounded up to 100.
+- Chat's limit is 5400, from a count of 4828. Selectable chat text and code blocks (commit `828a914f2`, 2026-11-27) took it
+  from 3883 to 4828. The first limit, 4300, was set from the older count.
 - The test holds no time. A count does not move with the load of the Mac. A frame's CPU time does: on 2026-11-30, at a
   load average of about 120, unchanged screens read 1.5 to 2 times over the old time limits.
 - So a frame that gets slower with no more allocations is not caught here. The profile above shows its time.

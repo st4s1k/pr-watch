@@ -11,6 +11,7 @@ mod prwcall;
 mod reads;
 mod refused;
 mod scripts;
+mod search;
 mod shell;
 mod tools;
 mod words;

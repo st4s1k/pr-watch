@@ -1,4 +1,5 @@
 use crate::limits::expand;
+use crate::search::Search;
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -84,6 +85,7 @@ pub(crate) struct ReadCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) name: &'a str,
     pub(crate) args: &'a [String],
+    pub(crate) expandable: &'a [String],
 }
 
 impl ReadCall<'_> {
@@ -194,7 +196,11 @@ impl ReadCall<'_> {
                 "{program} runs only in your own folders"
             )));
         }
-        let outside = args.iter().find(|arg| {
+        let paths = match Search::of(program) {
+            Some(search) => search.paths(args, self.expandable),
+            None => args.iter().map(String::as_str).collect(),
+        };
+        let outside = paths.into_iter().find(|arg| {
             let far =
                 arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
             let look = limits.spec.builds

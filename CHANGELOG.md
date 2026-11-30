@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The guard no longer refuses a search because its pattern starts with `/`
+- **Fixed** A session's `grep` or `rg` now runs when its pattern starts with `/` or `~`, such as `//`.
+- **Fixed** A pattern file outside the session's folders is refused also when joined to its option, as in `-f/etc/hosts`.
+
 ### A checkout's app rebuilds its program after the checkout moves
 
 - **Fixed** A checkout's app now runs the fixes of the release its checkout holds. Before, `bin/prw` stayed as first

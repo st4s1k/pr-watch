@@ -80,6 +80,8 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
+pub(crate) const ITEM_CHANGED: &str = "its item changed since the build began";
+
 pub(crate) static CHECKED: LazyLock<Regex> = LazyLock::new(|| {
     re(
         r"  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})",
@@ -235,17 +237,19 @@ pub fn read(
     } else if has(&PUSH_FAILED) {
         ship.push = StageState::Failed;
     }
-    match rest.iter().find_map(|l| RELEASED.captures(l)) {
-        Some(c) => {
-            (ship.release, ship.version) = match c.get(1) {
-                Some(v) => (StageState::Done, v.as_str().to_string()),
-                None => (StageState::Failed, c[2].to_string()),
+    if pushed.is_some() {
+        match rest.iter().find_map(|l| RELEASED.captures(l)) {
+            Some(c) => {
+                if let Some(failed) = c.get(2) {
+                    (ship.release, ship.version) =
+                        (StageState::Failed, failed.as_str().to_string());
+                }
             }
-        }
-        None => {
-            if let (StageState::Done, Some(cut)) = (ship.push, release_now) {
-                (ship.release, ship.version, ship.cut) =
-                    (StageState::Running, cut.version.clone(), Some(cut.clone()));
+            None => {
+                if let Some(cut) = release_now {
+                    (ship.release, ship.version, ship.cut) =
+                        (StageState::Running, cut.version.clone(), Some(cut.clone()));
+                }
             }
         }
     }

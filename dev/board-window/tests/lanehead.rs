@@ -28,6 +28,7 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     }
 }
 
@@ -232,6 +233,26 @@ mod saved_lanes {
             next_look: String::new(),
         });
         assert_eq!(words(&l), "Waits for room · 07:26");
+    }
+
+    #[test]
+    fn an_item_with_no_stage_running_is_not_building() {
+        let mut l = lane(State::Waiting);
+        let stages = [
+            (StageName::Build, Done),
+            (StageName::Check, Done),
+            (StageName::Push, Waits),
+        ];
+        l.flight = Ok(prw_dev::reader::flight::InFlight::Item(Box::new(flight(
+            &stages, "",
+        ))));
+        l.runner.as_mut().unwrap().paused = Some(GatePause {
+            until: "02:12".into(),
+            next_look: String::new(),
+        });
+        assert_eq!(words(&l), "Waits for room · 02:12");
+        l.runner.as_mut().unwrap().paused = None;
+        assert_eq!(words(&l), "Idle");
     }
 
     #[test]

@@ -72,7 +72,7 @@ impl Lanes {
         let lines: Vec<String> = said
             .iter()
             .map(|l| {
-                if l.starts_with(|c: char| c.is_ascii_digit()) {
+                if l.starts_with(|c: char| c.is_ascii_digit()) && !l.starts_with("2026-") {
                     format!("2026-10-30 {l}")
                 } else {
                     l.to_string()

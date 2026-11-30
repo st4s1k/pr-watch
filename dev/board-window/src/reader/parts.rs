@@ -1,4 +1,4 @@
-use super::items::{dots_off, is_id};
+use super::items::{dots_off, is_id, same_title};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -234,6 +234,10 @@ pub fn part_said(subject: &str) -> Option<(String, u32, String)> {
     let text = dots_off(subject);
     let c = SAID.captures(&text)?;
     Some((c[1].to_string(), c[2].parse().ok()?, c[3].to_string()))
+}
+
+pub(crate) fn same_item(subject: &str, item: &str) -> bool {
+    same_title(subject, item) || part_said(subject).is_some_and(|(head, ..)| head == head_of(item))
 }
 
 pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {

@@ -774,3 +774,142 @@ fn a_build_since_is_when_its_part_started_not_when_its_session_did() {
     let log = ["05:00 start: The item.", "10:08   build session: Antigravity stopped partway: it goes on at once as a Claude Code session"];
     assert_eq!(item_of(&w.flights(&log), "queue").since, "05:00");
 }
+
+fn shipped_lines(sha: &str, tail: &[&str]) -> Vec<String> {
+    let mut lines = vec![format!("10:11   {} parses", &sha[..7])];
+    lines.extend(tail.iter().map(|l| l.replace("{s7}", &sha[..7])));
+    lines
+}
+
+fn flights_of(w: &Lanes, lines: &[String]) -> common::Flights {
+    w.flights(&lines.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+#[test]
+fn an_unpushed_commit_shows_no_release() {
+    let w = Lanes::new("unpushed", LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    let lines = shipped_lines(&sha, &["10:20   released v1.2.3 (the release)"]);
+    let f = item_of(&flights_of(&w, &lines), "queue");
+    let release = stage(&f, StageName::Release);
+    assert_eq!(
+        (release.state, release.value.as_str()),
+        (Waits, "–"),
+        "{release:?}"
+    );
+}
+
+#[test]
+fn a_push_held_for_bugs_names_the_bugs() {
+    let w = Lanes::new("held-bugs", LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    let lines = shipped_lines(&sha, &["10:12   {s7} not pushed: 2 bugs queued"]);
+    let f = item_of(&flights_of(&w, &lines), "queue");
+    assert_eq!(stage(&f, StageName::Push).detail, "waits for 2 bugs");
+}
+
+#[test]
+fn times_not_of_today_name_their_day() {
+    let mut w = Lanes::new("days", LOOPS);
+    w.now = at("2026-11-15 12:53");
+    let sha = the_item(&w, CHANGELOG);
+    let line = format!("2026-11-14 21:43   {} parses", &sha[..7]);
+    let f = item_of(&w.flights(&[line.as_str()]), "queue");
+    assert_eq!(stage(&f, StageName::Check).value, "yesterday 21:43");
+}
+
+const SEVEN: [&str; 2] = [
+    "03:07   {s7} not pushed: its item changed since the build began",
+    "03:52 start: Part seven.",
+];
+
+fn seven(w: &Lanes, subject: &str) -> (String, Vec<String>) {
+    let sha = commit_files(
+        &w.t,
+        subject,
+        &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)],
+    );
+    w.t.item("app", "seven", json!({"title": "Part seven."}));
+    let s7 = sha[..7].to_string();
+    let mut lines = vec![
+        "02:19 start: Part seven.".to_string(),
+        format!("03:01   {s7} parses"),
+    ];
+    lines.extend(SEVEN.iter().map(|l| l.replace("{s7}", &s7)));
+    (s7, lines)
+}
+
+fn planning(name: &str) -> Lanes {
+    let mut w = Lanes::new(name, &format!("{LOOPS}  201   200     9:00 claude -p go\n"));
+    w.sessions.runner = vec![session("", "plan", "201", 9, "")];
+    w.now = at("2026-10-30 04:02");
+    w
+}
+
+#[test]
+fn a_pushed_part_is_no_earlier_try() {
+    let w = planning("pushed-part");
+    let (s7, mut lines) = seven(&w, "Part seven, part 6: the lists. More");
+    lines[2] = format!("03:07   pushed {s7} to main");
+    let f = item_of(&flights_of(&w, &lines), "queue");
+    assert_eq!(f.earlier, "");
+}
+
+#[test]
+fn parts_already_pushed_are_not_tries() {
+    let w = planning("part-tries");
+    let (s7, tries) = seven(&w, "Part seven, part 7: the scripts. More");
+    let mut lines = vec![
+        "00:10 start: Part seven.".to_string(),
+        "00:40   pushed abc1234 to main".to_string(),
+        "01:00 start: Part seven.".to_string(),
+        "01:30   pushed def5678 to main".to_string(),
+    ];
+    lines.extend(tries);
+    let said = |n: u32| format!("try {n}: {s7} not pushed: its item changed since the build began");
+    assert_eq!(item_of(&flights_of(&w, &lines), "queue").earlier, said(1));
+    lines.insert(4, "01:40 start: Part seven.".to_string());
+    assert_eq!(item_of(&flights_of(&w, &lines), "queue").earlier, said(2));
+}
+
+#[test]
+fn an_item_held_for_bugs_stays_in_flight_when_the_lane_starts_another() {
+    let w = Lanes::new("held-went-on", LOOPS);
+    let (s7, mut lines) = seven(&w, "Part seven. More words");
+    lines[2] = format!("03:07   {s7} not pushed: 2 bugs queued");
+    *lines.last_mut().unwrap() = "03:52 start: Another item.".to_string();
+    let f = item_of(&flights_of(&w, &lines), "queue");
+    assert_eq!(f.commit, s7);
+    assert_eq!(stage(&f, StageName::Push).detail, "waits for 2 bugs");
+}
+
+#[test]
+fn a_new_try_resets_the_card() {
+    for subject in [
+        "Part seven. More words",
+        "Part seven, part 2: the scripts. More",
+    ] {
+        let w = planning("new-try");
+        let (s7, lines) = seven(&w, subject);
+        let f = item_of(&flights_of(&w, &lines), "queue");
+        assert_eq!(f.commit, "", "{subject}");
+        assert_eq!(stage(&f, StageName::Build).detail, "planning · since 03:52");
+        assert_eq!(
+            f.earlier,
+            format!("try 1: {s7} not pushed: its item changed since the build began"),
+            "{subject}"
+        );
+    }
+}
+
+#[test]
+fn a_finished_item_whose_lane_went_on_leaves_in_flight() {
+    let w = Lanes::new("went-on", LOOPS);
+    let (s7, mut lines) = seven(&w, "Part seven. More words");
+    *lines.last_mut().unwrap() = "03:52 start: Another item.".to_string();
+    let flights = flights_of(&w, &lines);
+    let old = flights
+        .iter()
+        .any(|(_, f)| matches!(f, Ok(InFlight::Item(f)) if f.commit == s7));
+    assert!(!old, "{flights:?}");
+}

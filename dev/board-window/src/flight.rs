@@ -258,6 +258,9 @@ impl FlightPart {
                 .desired_height(4.0)
                 .fill(if vip { VIOLET } else { GREEN }),
         );
+        if !f.earlier.is_empty() {
+            quiet(ui, &f.earlier, TEXT3);
+        }
         let mut pressed = None;
         if f.stages.is_empty() {
             return pressed;

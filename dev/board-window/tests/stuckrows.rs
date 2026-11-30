@@ -329,6 +329,7 @@ fn a_stuck_stage_in_the_lanes_flight_makes_it_down() {
         check_logs: vec![],
         parts: None,
         step: None,
+        earlier: String::new(),
     };
     let rows = down(
         &mut g,

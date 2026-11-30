@@ -196,9 +196,8 @@ fn checked_words(line: &str) -> &'static str {
     }
 }
 
-pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
+pub fn check(s: &Ship, since: &str, at: &str, fixing: bool) -> Result<Stage, Error> {
     let c = StageName::Check;
-    let at = s.checked.get(11..16).unwrap_or("");
     match s.check {
         StageState::Running => {
             let secs = s.secs.unwrap_or(0);
@@ -263,9 +262,11 @@ pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
     }
 }
 
-pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, Error> {
+pub fn push(s: &Ship, at: &str, bugs: u32, weight: f64) -> Result<Stage, Error> {
     let p = StageName::Push;
+    let held = format!("waits for {bugs} bugs");
     let (value, detail) = match s.push {
+        StageState::Waits if bugs > 0 => ("–", held.as_str()),
         StageState::Waits => ("–", "after the check"),
         StageState::Running => ("–", "GitHub not reachable · retrying"),
         StageState::Done => (if at.is_empty() { "–" } else { at }, "to main"),

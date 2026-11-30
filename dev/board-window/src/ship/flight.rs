@@ -1,5 +1,6 @@
 use super::shipped::Shipped;
 use super::{short, ShipWorld, World};
+use crate::reader::shipping::ITEM_CHANGED;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -227,10 +228,7 @@ impl Flight {
         if seen.is_none() || w.item_text(title).as_deref() == seen {
             return false;
         }
-        w.say(&format!(
-            "  {} not pushed: its item changed since the build began",
-            short(sha)
-        ));
+        w.say(&format!("  {} not pushed: {ITEM_CHANGED}", short(sha)));
         true
     }
 

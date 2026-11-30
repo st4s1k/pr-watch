@@ -179,11 +179,13 @@ impl LaneHead {
         let Ok(runner) = &l.runner else {
             return ("Not read".into(), Tone::Bad, false);
         };
-        if Self::item(l).is_some() || runner.state == State::Building {
+        if let Some(words) = gate_wait(l) {
+            return (words, Tone::Plain, false);
+        }
+        if runner.state == State::Building {
             return ("Building".into(), Tone::Good, true);
         }
         match runner.bugs_wait {
-            0 if gate_wait(l).is_some() => (gate_wait(l).unwrap_or_default(), Tone::Plain, false),
             0 => (
                 Self::idle_tag(l).unwrap_or_else(|| "Idle".into()),
                 Tone::Plain,

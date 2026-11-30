@@ -389,7 +389,7 @@ fn lane(
         if building
             .iter()
             .chain(out)
-            .any(|t| same_title(&item.title, t))
+            .any(|t| parts::same_item(t, &item.title))
         {
             continue;
         }
@@ -496,10 +496,15 @@ pub fn read(
                 .find(|(key, _)| key == name)
                 .and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
+            let in_check = runner
+                .and_then(|r| r.ship.as_ref())
+                .filter(|s| !s.parked && s.push != StageState::Done);
+            let held = in_check.filter(|s| building.is_none() && s.check == StageState::Done);
             let others: Vec<&str> = runners
                 .iter()
                 .filter(|(key, _)| LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == *name))
                 .filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str()))
+                .chain(held.map(|s| s.title.as_str()))
                 .collect();
             let mut listed = lane(
                 kept,
@@ -510,9 +515,6 @@ pub fn read(
                 &vip,
                 now,
             );
-            let in_check = runner
-                .and_then(|r| r.ship.as_ref())
-                .filter(|s| !s.parked && s.push != StageState::Done);
             for r in listed
                 .rows
                 .iter_mut()
@@ -520,16 +522,10 @@ pub fn read(
             {
                 r.parts = None;
             }
-            let head = in_check
-                .and_then(|s| parts::part_said(&s.title))
-                .map(|(head, ..)| head);
             for r in listed.rows.iter_mut().filter(|r| {
                 r.building
-                    && in_check.is_some_and(|s| {
-                        s.secs.is_some()
-                            && (same_title(&r.title, &s.title)
-                                || head.as_deref() == Some(parts::head_of(&r.title).as_str()))
-                    })
+                    && in_check
+                        .is_some_and(|s| s.secs.is_some() && parts::same_item(&s.title, &r.title))
             }) {
                 r.part = next_part(&r.title, &r.md);
             }

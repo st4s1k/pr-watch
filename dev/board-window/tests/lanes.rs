@@ -389,6 +389,7 @@ fn the_lane_line_is_below_the_top_bar() {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
         *f = InFlight::Item(Box::new(flight))
@@ -533,6 +534,7 @@ fn running(vip: bool) -> H {
         parts: None,
         step: None,
         vip,
+        earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
         *f = InFlight::Item(Box::new(flight))

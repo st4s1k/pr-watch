@@ -54,6 +54,7 @@ fn in_check() -> Flight {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     }
 }
 

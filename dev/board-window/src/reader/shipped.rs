@@ -6,6 +6,7 @@ use super::fold::Fold;
 use super::hang;
 use super::items::same_title;
 use super::items::{dots_off, Kind, Size};
+use super::lanes::stamp_at;
 use super::parts;
 use super::partsrow::{self, Where};
 use super::procs;
@@ -14,9 +15,11 @@ use super::ship::ShipTimes;
 use super::shipping::{Ship, StageState, CHECKED, RELEASE};
 use super::stagelog::Opens;
 use super::stages::{self, Stage, StageName};
+use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::Error;
+use jiff::tz::TimeZone;
 use jiff::SignedDuration;
 use regex::Regex;
 use std::path::Path;
@@ -172,6 +175,21 @@ fn release_eta(
     }
 }
 
+fn bugs_held(c: &Ctx, commit: &str, from: usize) -> u32 {
+    let held = format!("  {commit} not pushed: ");
+    c.lines
+        .iter()
+        .skip(from)
+        .find_map(|l| {
+            let (_, why) = l.split_once(&held)?;
+            why.trim_end().strip_suffix(" bugs queued")?.parse().ok()
+        })
+        .map_or(0, |said| match c.runner.bugs_wait {
+            0 => said,
+            now => now,
+        })
+}
+
 pub(super) fn shipped(
     kept: &mut Kept,
     c: &Ctx,
@@ -205,7 +223,13 @@ pub(super) fn shipped(
             0,
         )
     });
-    let times = span.from.zip(span.to).map(|(from, to)| (hm(from), hm(to)));
+    let now = c.now.to_zoned(TimeZone::system());
+    let said = |at| When::said(at, &now);
+    let line_said = |line: &str| stamp_at(line).map_or(String::new(), said);
+    let times = span
+        .from
+        .zip(span.to)
+        .map(|(from, to)| (said(from), said(to)));
     let session = super::flight::finished(c, &commit, &item).map_or("", |b| b.sid.as_str());
     let build =
         stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).session(session);
@@ -218,9 +242,12 @@ pub(super) fn shipped(
     let check = match (t, rerun) {
         (Some(t), _) => testing_stage(t),
         (None, Some(r)) => rerun_stage(r),
-        (None, None) => {
-            stages::check(&own, &hm(hang::since(c.now, own.secs.unwrap_or(0))), fixing)?
-        }
+        (None, None) => stages::check(
+            &own,
+            &hm(hang::since(c.now, own.secs.unwrap_or(0))),
+            &line_said(&own.checked),
+            fixing,
+        )?,
     };
     let pushed_line = own
         .pushed
@@ -239,13 +266,13 @@ pub(super) fn shipped(
         });
     let at_push = pushed_line
         .filter(|_| own.push == StageState::Done)
-        .map_or("", |l| l.get(11..16).unwrap_or(""));
+        .map_or(String::new(), |l| line_said(l));
     let next = if own.release == StageState::Waits && !own.later && !own.nothing {
         next_version(&repo, &commit)?
     } else {
         None
     };
-    let push = stages::push(&own, at_push, u.push)?;
+    let push = stages::push(&own, &at_push, bugs_held(c, &commit, at), u.push)?;
     let push = if own.push == StageState::Waits {
         push
     } else {
@@ -316,5 +343,6 @@ pub(super) fn shipped(
         check_logs: super::flight::ship_logs(&commit),
         parts: row,
         step: None,
+        earlier: String::new(),
     })
 }

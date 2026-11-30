@@ -5,7 +5,7 @@ section: how-we-build
 state: retired
 ---
 
-# Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).
+# (Retired 2026-11-30) Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).
 
 Settings ›
 Usage gives Rate mode two numbers, "Start at" (b) and the rate (a, % a day). The builds' line is b + a × days since

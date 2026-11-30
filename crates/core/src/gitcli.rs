@@ -257,6 +257,43 @@ impl Git for GitCli {
         self.run(dir, &args)
     }
 
+    fn diff_range(&self, dir: &Path, old: &str, new: &str) -> Result<String, Failed> {
+        self.run(dir, &["diff", &format!("{old}..{new}")])
+    }
+
+    fn show(&self, dir: &Path, rev: &str, path: &str) -> Result<String, Failed> {
+        let (_, out) = self.read(dir, &["show", &format!("{rev}:{path}")], &[])?;
+        Ok(out)
+    }
+
+    fn log(
+        &self,
+        dir: &Path,
+        rev: &str,
+        count: usize,
+        path: Option<String>,
+    ) -> Result<String, Failed> {
+        let count = count.to_string();
+        let mut args = vec![
+            "log",
+            rev,
+            "-n",
+            &count,
+            "--date=short",
+            "--format=%h %ad %an %s",
+        ];
+        if let Some(path) = &path {
+            args.extend(["--", path]);
+        }
+        self.run(dir, &args)
+    }
+
+    fn grep(&self, dir: &Path, rev: &str, pattern: &str) -> Result<String, Failed> {
+        let args = ["grep", "-n", "-I", "-E", "-e", pattern, rev];
+        let (_, out) = self.read(dir, &args, &[1])?;
+        Ok(out)
+    }
+
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
         let range = format!("{base}..{head}");
         self.lines(

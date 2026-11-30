@@ -15,5 +15,8 @@ prw-sessions.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+prw-core = { workspace = true, features = ["mocks"] }
+
 [lib]
 doctest = false

@@ -9,7 +9,18 @@ You build one small change to pr-watch, as the brief says.
 
 - Read BUILDING.md "Rules for building" first. Work in a git worktree of your own, never in the main checkout.
 - A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
+- The brief names a queued item. With no item, queue one first (`prw-dev run queue-add`).
+- Run `prw-dev run plan <id> <your worktree>` in the background and wait for it. Build exactly the plan it prints. An
+  S item has none.
+- `plan` holds the item for your worktree, so no runner builds it. The hold ends at `done` or `park`, at a failed plan, or
+  when the worktree is removed. It also ends by itself after 12 hours. It refuses an item a runner is building now.
+- If a plan step cannot work, run it once more with `--wrong "<why>"`. After a second wrong plan, stop and report FAILED.
 - Write the test first and see it fail for the right reason. Then make the smallest change.
+- After the tests pass, run the Sonar check as `dev/runner/prompt.md` says: `prw-dev run sonar-check <worktree>`, with a
+  timeout of 240000 ms. Fix what it lists, two rounds at most. The commit message's last line is `Sonar: clean`,
+  `Sonar: N fixed` or `Sonar: skipped, <why>`.
+- Done, after the push and before you remove the worktree: `prw-dev run queuedir done <lane> <id> <sha>`, with the
+  first lane word the plan printed. That gives an app item the minor bump.
 - Edit files with the Edit or Write tool, never a python or shell script, since scripts here are Rust.
 - A visible change makes its picture and stops for the maintainer's yes, unless the brief says the yes is given.
 - A port or a replacement of a screen starts with the old screen's list of controls, each with what it does when you

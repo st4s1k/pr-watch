@@ -269,7 +269,7 @@ impl UsageCard {
                     let key = MODES
                         .iter()
                         .find(|m| GateWords::label(**m) == picked)
-                        .map_or(Mode::Auto, |m| *m)
+                        .map_or(Mode::default(), |m| *m)
                         .key();
                     cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
                 },

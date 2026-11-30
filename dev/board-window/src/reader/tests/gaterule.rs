@@ -15,13 +15,23 @@ fn every_key_gate_set_writes_has_a_field_and_comes_back() {
 }
 
 #[test]
-fn rate_now_is_read_set_and_only_a_rate_mode_starts_from_now() {
-    let mut g = Gate::read(Some(&json!({"mode": "rate", "rate_now": 1})));
-    assert!(g.from_now());
-    assert_eq!(g.get("rate_now"), Some(json!(1.0)));
-    g.set("rate_now", &json!(0));
-    assert!(!g.from_now(), "from Monday again");
-    g.set("rate_now", &json!(1));
-    g.mode = Mode::Budget;
-    assert!(!g.from_now(), "the other modes never");
+fn each_old_mode_word_reads_as_its_new_mode_with_its_number() {
+    let share = Gate::read(Some(&json!({"mode": "share", "keep_day": 12})));
+    assert_eq!((share.mode, share.keep_day), (Mode::Workdays, 12.0));
+    assert!(share.bad.is_empty(), "{:?}", share.bad);
+    for word in ["line", "budget", "rate", "auto", "auto-daily"] {
+        let gate = Gate::read(Some(&json!({"mode": word, "points": 7})));
+        assert_eq!((gate.mode, gate.points), (Mode::Calendar, 7.0), "{word}");
+        assert!(gate.bad.is_empty(), "{word}: {:?}", gate.bad);
+    }
+}
+
+#[test]
+fn a_file_with_no_points_reads_0() {
+    assert_eq!(Gate::read(Some(&json!({"mode": "calendar"}))).points, 0.0);
+}
+
+#[test]
+fn the_picker_offers_three_modes() {
+    assert_eq!(MODES.map(Mode::key), ["whole", "workdays", "calendar"]);
 }

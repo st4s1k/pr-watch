@@ -120,16 +120,7 @@ const GLYPHS: [&str; 19] = [
     "▾", "▸", "●", "○", "◐", "◌", "✓", "┃", "│", "─", "◆", "›", "→", "↗", "[", "]", "▲", "▼", "×",
 ];
 
-const MODES: [&str; 8] = [
-    "auto",
-    "auto-daily",
-    "whole",
-    "workdays",
-    "share",
-    "calendar",
-    "budget",
-    "rate",
-];
+const MODES: [&str; 3] = ["whole", "workdays", "calendar"];
 
 fn all_open(mode: &str) -> Harness<'static, Board> {
     let mut read = saved();

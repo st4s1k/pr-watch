@@ -4,7 +4,6 @@ use common::{card, choose, picture, running, settle, H, WIDE};
 
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
-use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::Recorder;
 use serde_json::Value;
@@ -36,42 +35,14 @@ fn boxes(h: &H) -> Vec<f64> {
 
 #[test]
 fn each_choice_shows_its_controls_with_the_reads_numbers() {
-    let want: [(&str, &[f64]); 8] = [
-        ("auto", &[5.0, 20.0, 1.0]),
-        ("auto-daily", &[25.0]),
+    let want: [(&str, &[f64]); 3] = [
         ("whole", &[]),
         ("workdays", &[8.0]),
-        ("share", &[1.5]),
         ("calendar", &[5.0, 3.0, 2.0, 1.0]),
-        ("budget", &[40.0]),
-        ("rate", &[0.0, 10.0]),
     ];
     for (mode, numbers) in want {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
         assert_eq!(boxes(&h), numbers, "the controls of {mode}");
-        if mode == "auto" {
-            let on: Vec<_> = h
-                .query_all(By::new().role(Role::Button))
-                .filter(|n| {
-                    n.accesskit_node()
-                        .label()
-                        .is_some_and(|l| l.starts_with("Free from "))
-                })
-                .filter(|n| {
-                    n.accesskit_node()
-                        .toggled()
-                        .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
-                })
-                .map(|n| n.accesskit_node().label().unwrap_or_default())
-                .collect();
-            assert_eq!(on, ["Free from Fri"], "the lit day");
-            let hour = h.get_by_label("no limit at");
-            assert_eq!(
-                hour.accesskit_node().value().as_deref(),
-                Some("17:00"),
-                "the hour"
-            );
-        }
         if mode == "calendar" {
             let usage = card(&h, "USAGE").frame;
             picture(&mut h, "usage-calendar", Some(usage));
@@ -81,22 +52,13 @@ fn each_choice_shows_its_controls_with_the_reads_numbers() {
 
 #[test]
 fn each_row_has_its_hover_text() {
-    let rows: [(&str, &[(&str, &str)]); 2] = [
-        (
-            "auto",
-            &[
-                ("At first, a day", "How much of the week the builds may use each day at first, before the calendar sets the pace."),
-                ("Under the calendar", "How far under the calendar's line the builds are kept."),
-                ("Corner", "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest."),
-                ("Free from", "Builds are free from this day of the week on."),
-                ("No limit at", "From this hour on that day the builds have no limit."),
-            ],
-        ),
-        (
-            "workdays",
-            &[("Kept for each work day left", "For each work day left, this share of the week stays yours.")],
-        ),
-    ];
+    let rows: [(&str, &[(&str, &str)]); 1] = [(
+        "workdays",
+        &[(
+            "Kept for each work day left",
+            "For each work day left, this share of the week stays yours.",
+        )],
+    )];
     for (mode, rows) in rows {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
         for (label, hover) in rows {
@@ -146,26 +108,16 @@ fn says(h: &H, words: &str) -> bool {
     said(h).iter().any(|w| w == words)
 }
 
-const NAMES: [(&str, &str); 8] = [
-    ("auto", "auto"),
-    ("auto-daily", "auto (daily)"),
+const NAMES: [(&str, &str); 3] = [
     ("whole", "the whole week"),
     ("workdays", "all but my work days"),
-    ("share", "all but a fixed share"),
     ("calendar", "up to the calendar"),
-    ("budget", "their own budget"),
-    ("rate", "their own rate"),
 ];
 
-const NOTES: [&str; 8] = [
-    "5 % a day at first, then 20 % under the calendar; no limit from Fri 17:00",
-    "keeps your 8 % a work day and 8 % a weekend day, the rest evenly",
+const NOTES: [&str; 3] = [
     "they never wait",
     "8 % a work day: stop at 100 % now",
-    "1.5 % kept: stop at 98.5 % now",
     "5 % ahead at most: pause at 81.9 %",
-    "40 % of the week, spread evenly",
-    "starts at 0 %, then 10 % a day",
 ];
 
 fn rows(h: &H) -> Vec<(String, String)> {
@@ -230,26 +182,14 @@ fn a_press_on_a_rows_note_picks_it() {
 
 #[test]
 fn the_line_under_the_dropdown_follows_each_pick() {
-    let lines: [(&str, &[&str]); 8] = [
-        ("auto", &["No limit until Mon 07:00."]),
-        ("auto-daily", &["You use about 8.0 % a work day and 8.0 % a weekend day, and 16 % stays yours. Builds get 20 % until Mon 07:00, evenly."]),
+    let lines: [(&str, &[&str]); 3] = [
         ("whole", &["Builds never wait."]),
         ("workdays", &["No work day left: builds may use it all."]),
-        ("share", &["Builds stop at 98.5 % of the week."]),
         ("calendar", &["Pause at 81.9 %."]),
-        ("budget", &["Builds used 36 %; their share by now is 31 %,", "5 % over it."]),
-        ("rate", &["Builds used 36 %; their line now is 54 %,", "18 % under it."]),
     ];
     for (mode, want) in lines {
         let mut r = read_in(mode);
-        common::usage(&mut r, |u| {
-            (u.gate.budget, u.held) = (40.0, None);
-            u.pieces = vec![prw_dev::reader::usage::Piece {
-                at: "2026-10-29T07:00:00".into(),
-                y0: 6.6,
-                per_day: 5.04,
-            }];
-        });
+        common::usage(&mut r, |u| u.held = None);
         let h = running(r, &Recorder::new(), WIDE);
         for words in want {
             let near: Vec<_> = said(&h)
@@ -269,22 +209,14 @@ fn the_line_under_the_dropdown_follows_each_pick() {
 
 #[test]
 fn they_wait_now_only_past_the_line() {
-    for (mode, over) in [("workdays", 101.0), ("share", 99.0)] {
-        let mut r = read_in(mode);
-        let h = running(r.clone(), &Recorder::new(), WIDE);
-        assert!(!says(&h, "They wait now."), "{mode} waits at 80 %");
-        common::line(&mut r, |l| l.week_used = Some(over));
-        let h = running(r, &Recorder::new(), WIDE);
-        assert!(
-            says(&h, "They wait now."),
-            "{mode} does not wait at {over} %"
-        );
-    }
-    let mut r = read_in("auto");
-    common::usage(&mut r, |u| u.held = Some(GatePause::default()));
+    let mut r = read_in("workdays");
+    let h = running(r.clone(), &Recorder::new(), WIDE);
+    assert!(!says(&h, "They wait now."), "workdays waits at 80 %");
+    common::line(&mut r, |l| l.week_used = Some(101.0));
+    let h = running(r, &Recorder::new(), WIDE);
     assert!(
-        says(&running(r, &Recorder::new(), WIDE), "They wait now."),
-        "auto does not wait while held"
+        says(&h, "They wait now."),
+        "workdays does not wait at 101 %"
     );
 }
 
@@ -324,22 +256,4 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
         words.iter().any(|x| x.words.starts_with("Ahead at most")),
         "the row still has its label"
     );
-}
-
-#[test]
-fn the_daily_sentence_says_the_room_of_the_lines_last_piece() {
-    let mut r = read_in("auto-daily");
-    common::usage(&mut r, |u| {
-        u.pieces = vec![prw_dev::reader::usage::Piece {
-            at: "2026-10-29T07:00:00".into(),
-            y0: 6.6,
-            per_day: 5.04,
-        }];
-    });
-    let h = running(r, &Recorder::new(), WIDE);
-    let near: Vec<_> = said(&h)
-        .into_iter()
-        .filter(|w| w.starts_with("You use"))
-        .collect();
-    assert!(says(&h, "You use about 8.0 % a work day and 8.0 % a weekend day, and 16 % stays yours. Builds get 20 % until Mon 07:00, evenly."), "said {near:?}");
 }

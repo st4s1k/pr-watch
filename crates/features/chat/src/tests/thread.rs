@@ -36,7 +36,7 @@ fn a_message_of_the_same_sender_within_five_minutes_follows_the_one_before_close
 
 #[test]
 fn a_line_of_the_app_or_a_change_never_joins_a_bubble() {
-    for kind in ["changed", "switched"] {
+    for kind in ["changed", "switched", "edited"] {
         let thread = worded(
             &chat(),
             vec![

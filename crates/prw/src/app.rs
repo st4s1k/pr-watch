@@ -185,6 +185,7 @@ impl App {
             }
             Action::ReplyDrop { pr, id, text } => PushWords { app, args }.reply_drop(pr, id, text),
             Action::PrEdit(pr) => PushWords { app, args }.pr_edit(pr),
+            Action::PrComment { pr, id } => PushWords { app, args }.pr_comment(pr, id),
             Action::Switch { key, name, value } => PushWords { app, args }.switch(key, name, value),
             Action::Button(said) => ButtonWords { app, args }.run(said),
             Action::TicketButton(said) => TicketWords { app, args }.press(said),

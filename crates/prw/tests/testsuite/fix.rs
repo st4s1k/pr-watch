@@ -1,6 +1,7 @@
 pub(crate) mod pr_fix {
     use crate::common;
     use crate::common::session_id;
+    use prw_core::footer::Footer;
     use prw_core::session::Kind;
 
     use common::ghworld::{answer, before_a_push, node, thread_quiet, world_for};
@@ -30,6 +31,11 @@ pub(crate) mod pr_fix {
     }
 
     pub(crate) fn github(w: &World, remote: &Remote, extra: Value) {
+        let answers = github_answers(remote, extra);
+        w.s.world(&json!({ "answers": answers }).to_string());
+    }
+
+    fn github_answers(remote: &Remote, extra: Value) -> Vec<Value> {
         let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [
         thread("PRRT_me", "me", 1, "rename it"), thread("t-1", "ann", 1, "why?"), thread("t-2", "bob", 2, "and this?")]}});
         for (name, value) in extra.as_object().expect("extra") {
@@ -59,7 +65,7 @@ pub(crate) mod pr_fix {
                 world_for(&[(167, node(167, "me", TITLE, fields))]).to_string(),
             ),
         ]);
-        w.s.world(&json!({ "answers": answers }).to_string());
+        answers
     }
 
     pub(crate) fn prw(w: &World, now: &str, words: &[&str]) -> Run {
@@ -828,6 +834,137 @@ pub(crate) mod pr_fix {
         check(T20);
         assert_eq!(session_log(&w, "fix").matches("too late?").count(), 1);
         assert!(!session_log(&w, "plan5").contains("too late?"));
+    }
+
+    #[test]
+    fn a_chat_edits_a_pr_with_undo_and_activity_names_it() {
+        let w = World::new(NO_REVIEW);
+        let remote = remote(&w.s);
+        let view = |fields: &str, found: Value| {
+            let args = [
+                "pr",
+                "view",
+                "167",
+                "--repo",
+                "acme/orders",
+                "--json",
+                fields,
+            ];
+            answer(&args, &[], found.to_string())
+        };
+        let comments = "repos/acme/orders/issues/167/comments?per_page=100";
+        let mut answers = vec![
+            view(
+                "state,mergeCommit,reviewRequests",
+                json!({"state": "OPEN", "mergeCommit": null, "reviewRequests": []}),
+            ),
+            answer(&["pr", "edit"], &[], String::new()),
+            answer(
+                &["api", "-X", "POST"],
+                &["requested_reviewers"],
+                "{}".into(),
+            ),
+            answer(
+                &["api", "-X", "DELETE"],
+                &["requested_reviewers"],
+                "{}".into(),
+            ),
+            answer(
+                &["api", "repos/acme/orders/issues/comments/7002"],
+                &[],
+                "{}".into(),
+            ),
+        ];
+        answers.extend(github_answers(&remote, json!({})));
+        let ours = |words: &str| Footer::Short.add(words);
+        let now = |base: &str, requested: Value, words: &str| {
+            let mut all = vec![
+                view("baseRefName", json!({"baseRefName": base})),
+                view("reviewRequests", json!({"reviewRequests": requested})),
+                answer(
+                    &["api", comments],
+                    &[],
+                    json!([
+                        {"id": 7001, "body": "written by hand", "user": {"login": "me"}},
+                        {"id": 7002, "body": ours(words), "user": {"login": "me"}},
+                    ])
+                    .to_string(),
+                ),
+            ];
+            all.extend(answers.clone());
+            w.s.world(&json!({ "answers": all }).to_string());
+        };
+        now("main", json!([]), "old words");
+        let run = prw(&w, T0, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+
+        let server = common::chatworld::serve_at(&w, "chat", T0);
+        let chat = common::chatworld::open_started(&server, "Chat", json!({"pr": "orders#167"}));
+        let session = session_id(Kind::Chat, "", "orders", "167");
+        assert!(wait(|| w.session(session).is_some()), "its own session");
+        let say = |words: &[&str]| common::ticketworld::say(&w, (session, "chat"), words);
+        let edits = || common::chatworld::of_kind(&server, &chat, "edited");
+        let activity = || server.api("GET", "/api/activity", &json!({})).body;
+        let sent = |needle: &str| {
+            w.s.gh_calls()
+                .iter()
+                .filter(|call| call.join(" ").contains(needle))
+                .count()
+        };
+
+        let edited = say(&[
+            "pr-edit",
+            "orders#167",
+            "--base",
+            "release",
+            "--add-reviewer",
+            "alice",
+        ]);
+        assert_eq!(edited.code, 0, "{}", edited.err);
+        let lines = edits();
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            lines.iter().all(|line| line["fields"]["undo"].is_string()),
+            "{lines:?}"
+        );
+        let said = "Base of orders#167: main → release (you via chat)";
+        assert!(activity().contains(said), "{}", activity());
+        assert_eq!(sent("reviewers[]=alice"), 1);
+
+        let undo = |line: &Value| {
+            let pressed = server.api(
+                "POST",
+                "/api/chat/undo",
+                &json!({"id": chat, "n": line["n"]}),
+            );
+            assert_eq!(pressed.json()["ok"], true, "{}", pressed.body);
+        };
+        now("release", json!([{"login": "alice"}]), "old words");
+        undo(&lines[0]);
+        assert_eq!(sent("--base main"), 1);
+        undo(&lines[1]);
+        assert_eq!(sent("-X DELETE"), 1);
+        let unasked = "Reviewers of orders#167: − alice (you)";
+        assert!(activity().contains(unasked), "{}", activity());
+        let back = "Base of orders#167: release → main (you)";
+        assert!(activity().contains(back), "{}", activity());
+
+        let body = w.s.root().join("comment.md");
+        std::fs::write(&body, "new words\n").unwrap();
+        let file = body.to_string_lossy();
+        let theirs = say(&["pr-comment", "orders#167", "7001", "--body-file", &file]);
+        assert_ne!(theirs.code, 0, "{}", theirs.out);
+        assert!(theirs.err.contains("not PR Watch's"), "{}", theirs.err);
+        assert_eq!(sent("-X PATCH"), 0);
+
+        let ours_edited = say(&["pr-comment", "orders#167", "7002", "--body-file", &file]);
+        assert_eq!(ours_edited.code, 0, "{}", ours_edited.err);
+        let line = edits().pop().expect("the comment's line");
+        now("main", json!([]), "new words\n");
+        undo(&line);
+        let back = format!("body={}", ours("old words"));
+        assert_eq!(sent(&back), 1);
+        assert_eq!(sent("-X PATCH"), 2);
     }
 
     #[test]

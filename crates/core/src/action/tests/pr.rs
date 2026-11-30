@@ -65,6 +65,17 @@ fn a_pr_word_parses_into_its_pr_and_its_own_fields() {
 }
 
 #[test]
+fn pr_comment_takes_a_pr_and_an_id() {
+    assert_eq!(
+        parsed(&["pr-comment", "orders#7", "123"], &[]),
+        Action::PrComment {
+            pr: Ok(orders(7)),
+            id: "123"
+        }
+    );
+}
+
+#[test]
 fn the_queue_order_and_the_live_line_read_their_flag() {
     assert_eq!(
         parsed(&["queue-order"], &["--auto"]),

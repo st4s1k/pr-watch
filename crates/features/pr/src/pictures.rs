@@ -59,6 +59,7 @@ impl<'a> Pictures<'a> {
                 keep::Keep::on(ctx.conn).note_put(MERGED_NOTE, &picture.ticket, &picture.key)?;
             }
             crate::waits::Mark::clear_closed(ctx.conn, picture)?;
+            crate::commentbefore::CommentBefore::forget_closed(ctx.conn, picture)?;
             answers.push(Self::settle(ctx, picture)?);
         }
         for key in PullRequest::open_keys(ctx)? {

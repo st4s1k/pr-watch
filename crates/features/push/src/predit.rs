@@ -2,15 +2,19 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::branches::Branches;
+use prw_core::caller::Caller;
+use prw_core::changed::Changed;
 use prw_core::github::Edit;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
+use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, usage, Failure};
+use prw_core::wire::{refused, usage, Args, Failure};
 use prw_core::{clock, keep, log, paths};
 use prw_pr::engine::Ctx;
+use prw_pr::prchange::{PrChange, Reviewers};
 use prw_sessions::{owner::Owner, record::Record};
 
 const EDITED: &str = "description_edited";
@@ -33,22 +37,51 @@ pub struct Ask<'a, 'c> {
     pub ctx: &'a mut Ctx<'c>,
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
-    pub session: Option<&'a str>,
+    pub caller: &'a Caller,
     pub branches: &'a dyn Branches,
     pub writes: &'a dyn PrWrites,
     pub reads: &'a dyn PrReads,
 }
 
+pub struct Done {
+    pub said: Result<String, Failure>,
+    pub changes: Vec<Changed>,
+}
+
+pub fn asked(args: &Args) -> Result<(Edit, Reviewers), Failure> {
+    for flag in [
+        "--title",
+        "--body-file",
+        "--base",
+        "--add-reviewer",
+        "--remove-reviewer",
+    ] {
+        if args.has(flag) && args.flag(flag).is_none() {
+            return Err(usage(format!("{flag} needs a value")));
+        }
+    }
+    let value = |flag: &str| args.flag(flag).map(String::from);
+    Ok((
+        Edit {
+            title: value("--title"),
+            body_file: value("--body-file"),
+            base: value("--base"),
+        },
+        Reviewers::of(args),
+    ))
+}
+
 enum Asker {
     Ours(Box<Record>),
     Yours(String),
+    Chat(String),
 }
 
 impl Asker {
     fn name(&self) -> &str {
         match self {
             Self::Ours(session) => &session.id,
-            Self::Yours(name) => name,
+            Self::Yours(name) | Self::Chat(name) => name,
         }
     }
 
@@ -57,7 +90,7 @@ impl Asker {
             Self::Ours(session) if session.kind == Kind::Fix => {
                 Some("a fix session never sets the base")
             }
-            Self::Ours(_) => None,
+            Self::Ours(_) | Self::Chat(_) => None,
             Self::Yours(_) => Some("only PR Watch's build session sets the base"),
         }
     }
@@ -80,11 +113,12 @@ fn first_difference(file: &str, shown: &str) -> Option<usize> {
         .map(|at| at + 1)
 }
 
-fn named(edit: &Edit) -> String {
+fn named(edit: &Edit, reviewers: &Reviewers) -> String {
     [
         ("title", edit.title.is_some()),
         ("description", edit.body_file.is_some()),
         ("base", edit.base.is_some()),
+        ("reviewers", !reviewers.is_empty()),
     ]
     .iter()
     .filter(|(_, asked)| *asked)
@@ -111,9 +145,10 @@ impl Ask<'_, '_> {
     }
 
     fn asker(&self, key: &str) -> Result<Asker, Failure> {
-        let ours = match self.session {
-            Some(id) => Record::get(self.ctx.conn, id).map_err(usage)?,
-            None => None,
+        let ours = match self.caller {
+            Caller::Chat(_) => return Ok(Asker::Chat(self.caller.by())),
+            Caller::Session(id) => Record::get(self.ctx.conn, id).map_err(usage)?,
+            Caller::You => None,
         };
         if let Some(session) = ours {
             return if self.owns(&session, key)? {
@@ -130,59 +165,151 @@ impl Ask<'_, '_> {
             .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))
     }
 
-    pub fn run(self, edit: &Edit) -> Result<String, Failure> {
-        let (pr, state_dir) = (self.pr, self.state_dir);
-        if edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none() {
-            return Err(usage(
-            "usage: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]",
-        ));
+    fn refuse_merged_under(&self, repo: &Repo, base: &str) -> Result<(), Failure> {
+        let key = self.pr.to_string();
+        let picture = self.ctx.picture(&key)?;
+        let found = self
+            .branches
+            .merged_under(repo, &picture.base, &picture.main)
+            .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
+        match found {
+            Some((number, _)) => Err(refused(format!(
+                "#{number} merged: Auto-rebase sets the base of {key}, you do not ({base} was asked)"
+            ))),
+            None => Ok(()),
         }
-        let key = pr.to_string();
+    }
+
+    pub fn run(mut self, edit: &Edit, reviewers: &Reviewers) -> Result<Done, Failure> {
+        let nothing = edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none();
+        if nothing && reviewers.is_empty() {
+            return Err(usage(
+                "usage: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>] \
+                 [--add-reviewer <login>] [--remove-reviewer <login>]",
+            ));
+        }
+        let key = self.pr.to_string();
         let asker = self.asker(&key)?;
-        let repo = Settings::of(state_dir)
-            .repo(pr.repo())
+        if matches!(asker, Asker::Ours(_)) && !reviewers.is_empty() {
+            return Err(refused("a work session never changes reviewers"));
+        }
+        let repo = Settings::of(self.state_dir)
+            .repo(self.pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base.as_deref() {
             if let Some(why) = asker.no_base() {
                 return Err(refused(why));
             }
-            let picture = self.ctx.picture(&key)?;
-            let found = self
-                .branches
-                .merged_under(&repo, &picture.base, &picture.main)
-                .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
-            if let Some((number, _)) = found {
-                return Err(refused(format!(
-                "#{number} merged: Auto-rebase sets the base of {key}, you do not ({base} was asked)"
-            )));
+            if matches!(asker, Asker::Ours(_)) {
+                self.refuse_merged_under(&repo, base)?;
             }
         }
-        let body_file = edit.body_file.as_deref();
-        if body_file.is_some_and(|file| !Path::new(file).is_file()) {
+        if edit
+            .body_file
+            .as_deref()
+            .is_some_and(|file| !Path::new(file).is_file())
+        {
             return Err(refused("--body-file is no file"));
         }
+        let chat = matches!(asker, Asker::Chat(_));
+        let words = Edit {
+            base: edit.base.clone().filter(|_| !chat),
+            ..edit.clone()
+        };
+        let mut changes = Vec::new();
+        let said = self
+            .write(&repo, &asker, &words, &mut changes)
+            .and_then(|written| {
+                let base = edit.base.as_deref().filter(|_| chat);
+                self.change(&repo, &asker, base, reviewers, &mut changes)?;
+                Ok(match written {
+                    Some(said) => said,
+                    None if changes.is_empty() => format!("{key}: nothing to change\n"),
+                    None => format!("{key} edited\n"),
+                })
+            });
+        Ok(Done { said, changes })
+    }
+
+    fn logged(&self, asker: &Asker, edit: &Edit, reviewers: &Reviewers) {
+        if matches!(self.caller, Caller::Session(_)) {
+            log::action(&format!(
+                "{}: {} edited, asked by {}",
+                self.pr,
+                named(edit, reviewers),
+                asker.name()
+            ));
+        }
+    }
+
+    fn write(
+        &mut self,
+        repo: &Repo,
+        asker: &Asker,
+        edit: &Edit,
+        changes: &mut Vec<Changed>,
+    ) -> Result<Option<String>, Failure> {
+        if edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none() {
+            return Ok(None);
+        }
+        let key = self.pr.to_string();
         self.writes
-            .edit(&repo, pr.number(), edit)
+            .edit(repo, self.pr.number(), edit)
             .landed()
             .map_err(|e| refused(e.to_string()))?;
+        for (what, asked) in [
+            ("Title", edit.title.is_some()),
+            ("Description", edit.body_file.is_some()),
+        ] {
+            if asked {
+                changes.push(Changed {
+                    text: format!("{what} of {key} edited"),
+                    undo: None,
+                });
+            }
+        }
         if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
             keep::Keep::on(self.ctx.conn).note_put(EDITED, &key, &clock::stamp(self.ctx.now))?;
         }
-        log::action(&format!(
-            "{key}: {} edited, asked by {}",
-            named(edit),
-            asker.name()
-        ));
-        let differs = body_file
+        self.logged(asker, edit, &Reviewers::default());
+        let differs = edit
+            .body_file
+            .as_deref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(self.reads.view(&repo, pr.number(), "body").ok())
+            .zip(self.reads.view(repo, self.pr.number(), "body").ok())
             .and_then(|(file, shown)| first_difference(&file, shown["body"].as_str()?));
-        Ok(match differs {
+        Ok(Some(match differs {
             Some(line) => format!(
                 "{key} edited, the description on GitHub differs from your file at line {line}\n"
             ),
             None => format!("{key} edited\n"),
-        })
+        }))
+    }
+
+    fn change(
+        &self,
+        repo: &Repo,
+        asker: &Asker,
+        base: Option<&str>,
+        reviewers: &Reviewers,
+        changes: &mut Vec<Changed>,
+    ) -> Result<(), Failure> {
+        let (made, outcome) = PrChange {
+            repo,
+            pr: self.pr,
+            reads: self.reads,
+            writes: self.writes,
+        }
+        .apply(base, reviewers);
+        if !made.is_empty() {
+            let asked = Edit {
+                base: base.map(String::from),
+                ..Edit::default()
+            };
+            self.logged(asker, &asked, reviewers);
+        }
+        changes.extend(made);
+        outcome
     }
 }
 

@@ -92,7 +92,7 @@ impl FlightPart {
                     (_, Ok(InFlight::Released { version, at })) => {
                         grid(ui, &format!("{} last release", l.key), 2, |ui| {
                             row(ui, "Last release", |ui| {
-                                ui.add(Icon::Release.image(16.0, TEXT3));
+                                Self::lead_icon(ui, Icon::Release);
                                 ui.label(RichText::new(version).font(semibold(BODY)).color(TEXT));
                                 if let Some(when) = at {
                                     ui.label(RichText::new(format!("at {when}")).color(TEXT3));
@@ -114,7 +114,7 @@ impl FlightPart {
                         grid(ui, &format!("{} last shipped", l.key), 2, |ui| {
                             row(ui, "Last shipped", |ui| {
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.add(Icon::Release.image(16.0, TEXT3));
+                                    Self::lead_icon(ui, Icon::Release);
                                     let title =
                                         RichText::new(item).font(semibold(BODY)).color(TEXT);
                                     ui.add(Label::new(title).wrap());
@@ -204,6 +204,10 @@ impl FlightPart {
         });
     }
 
+    fn lead_icon(ui: &mut Ui, icon: Icon) {
+        ui.add(icon.image(16.0, TEXT3));
+    }
+
     fn commit_link(ui: &mut Ui, web: &str, commit: &str, sha: &str) {
         match Links::commit(web, sha) {
             Some(url) => web_link(ui, commit, &url),
@@ -237,7 +241,7 @@ impl FlightPart {
         session: Option<RunnerSession>,
     ) {
         row(ui, "Commit", |ui| {
-            ui.add(Icon::Commit.image(16.0, TEXT3));
+            Self::lead_icon(ui, Icon::Commit);
             Self::commit_link(ui, web, &f.commit, f.pushed.as_deref().unwrap_or(""));
         });
         if let Some(s) = session {

@@ -1117,7 +1117,7 @@ mod pushes {
                 vec![answer(
                     &["api", "repos/acme/orders/branches/main"],
                     &[],
-                    "mainsha1234\n".into(),
+                    json!({"sha": "mainsha1234"}).to_string(),
                 )],
             );
             (remote, other)

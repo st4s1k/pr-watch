@@ -986,7 +986,7 @@ mod act_rebase_guards {
         answers.push(answer(
             &["api", "repos/acme/orders/branches/main"],
             &[],
-            "mainsha1234\n".into(),
+            json!({"sha": "mainsha1234"}).to_string(),
         ));
         open_prs_with(
             s,

@@ -250,6 +250,41 @@ impl Talk {
     }
 }
 
+#[derive(Deserialize)]
+struct Answer {
+    data: Data,
+}
+
+#[derive(Deserialize)]
+struct Data {
+    repository: Batch,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Batch {
+    #[serde(deserialize_with = "Option::deserialize")]
+    default_branch_ref: Option<Branch>,
+    #[serde(flatten)]
+    pulls: serde_json::Map<String, Value>,
+}
+
+impl Batch {
+    pub fn read(answer: &str) -> Result<Batch, serde_json::Error> {
+        serde_json::from_str::<Answer>(answer).map(|answer| answer.data.repository)
+    }
+
+    pub fn main(&self) -> &str {
+        self.default_branch_ref
+            .as_ref()
+            .map_or("", |branch| &branch.name)
+    }
+
+    pub fn node(&self, number: u64) -> Option<&Value> {
+        self.pulls.get(&format!("pr{number}"))
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Rollup {
     pub contexts: Page<Context>,

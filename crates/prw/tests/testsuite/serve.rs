@@ -3,6 +3,7 @@ use crate::common;
 use std::path::Path;
 use std::time::Duration;
 
+use common::ghworld::world_for;
 use common::server::{request, stops_listening, Server};
 use common::shape::reads;
 use common::PRW;
@@ -189,12 +190,31 @@ fn world(s: &Sandbox) {
         "comments": {"nodes": [{"author": {"login": by, "name": format!("Name of {by}")}, "body": "Why?", "url": format!("https://x/{id}"), "createdAt": "2026-10-30T09:00:00Z"}]}})
     };
     let review = json!({"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}}]});
-    let orders = json!({"data": {"repository": {
-        "pr167": node(167, "me", "ORD-5 Add the thing", json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true),
-            said("T1", "lena"), said("T2", "omar"), said("T3", "lena")]}})),
-        "pr170": node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
-    }}});
-    let auth = json!({"data": {"repository": {"pr9": node(9, "dana", "Fix the auth thing", json!({"headRefName": "bugfix/auth-12-x"}))}}});
+    let orders = world_for(&[
+        (
+            167,
+            node(
+                167,
+                "me",
+                "ORD-5 Add the thing",
+                json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true),
+            said("T1", "lena"), said("T2", "omar"), said("T3", "lena")]}}),
+            ),
+        ),
+        (
+            170,
+            node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
+        ),
+    ]);
+    let auth = world_for(&[(
+        9,
+        node(
+            9,
+            "dana",
+            "Fix the auth thing",
+            json!({"headRefName": "bugfix/auth-12-x"}),
+        ),
+    )]);
     s.world(&json!({"answers": [
         answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n170\n".into()),
         answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n".into()),
@@ -204,15 +224,23 @@ fn world(s: &Sandbox) {
 }
 
 fn merged(s: &Sandbox) {
-    let orders = json!({"data": {"repository": {
-        "pr167": node(167, "me", "ORD-5 Add the thing", json!({})),
-        "pr170": node(170, "me", "Move it", json!({"merged": true, "closed": true})),
-    }}});
+    let orders = world_for(&[
+        (167, node(167, "me", "ORD-5 Add the thing", json!({}))),
+        (
+            170,
+            node(
+                170,
+                "me",
+                "Move it",
+                json!({"merged": true, "closed": true}),
+            ),
+        ),
+    ]);
     s.world(&json!({"answers": [
         answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
         answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n".into()),
         answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
-        answer(&["api", "graphql"], &["name=auth"], json!({"data": {"repository": {"pr9": node(9, "dana", "Fix the auth thing", json!({}))}}}).to_string()),
+        answer(&["api", "graphql"], &["name=auth"], world_for(&[(9, node(9, "dana", "Fix the auth thing", json!({})))]).to_string()),
     ]}).to_string());
     let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
@@ -377,10 +405,13 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
         "auto_review": {"on": false}}"#,
     );
     let behind = json!({"mergeStateStatus": "BEHIND"});
-    let orders = json!({"data": {"repository": {
-        "pr194": node(194, "me", "ABC-123 Remove the seed", behind.clone()),
-        "pr170": node(170, "me", "Move it", behind),
-    }}});
+    let orders = world_for(&[
+        (
+            194,
+            node(194, "me", "ABC-123 Remove the seed", behind.clone()),
+        ),
+        (170, node(170, "me", "Move it", behind)),
+    ]);
     s.world(&json!({"answers": [
         answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n".into()),
         answer(&["api", "graphql"], &["name=orders"], orders.to_string()),

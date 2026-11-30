@@ -50,6 +50,8 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    posts, so write none yourself.
    A reply on GitHub is public: it never names a session, a folder or a tool. It says what changes ("Fixed in the next push")
    or why not. Why: the dev chat, 2026-11-06: a fix session posted "<session name> takes this one" on a PR.
+   A reply that names what someone else said or checked links that comment or review. Why: the maintainer, 2026-11-30,
+   on accounts#188's "Roman checked dev's issuer" with no link: "I see no reference link to roman's words".
 6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
    agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
    For a PR's checks the agent runs `gh pr checks $PR --watch` (Bash timeout 600000, again until it ends): Monitor and

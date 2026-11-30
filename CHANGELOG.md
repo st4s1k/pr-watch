@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A checkout's app rebuilds its program after the checkout moves
+
+- **Fixed** A checkout's app now runs the fixes of the release its checkout holds. Before, `bin/prw` stayed as first
+  built.
+- **Changed** When the releases differ, the app runs `bin/build-app.sh --link` itself and restarts its server. It needs
+  cargo.
+- **Changed** The window runs the new program from its next start.
+
 ### The Repos button starts first on the right bar
 
 - **Changed** On a new layout, **Repos** is the first button of the right icon bar. The repos side bar starts closed.

@@ -1,5 +1,7 @@
 #![allow(clippy::disallowed_methods)]
+use std::ffi::OsStr;
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -58,10 +60,34 @@ pub fn run(command: Command, name: &str, limit: Duration) -> Result<Reply, Faile
 }
 
 pub fn run_with_input(
+    command: Command,
+    name: &str,
+    limit: Duration,
+    input: &str,
+) -> Result<Reply, Failed> {
+    finished(command, name, limit, input, |err, out| {
+        reason(err, out, name)
+    })
+}
+
+pub fn run_script(
+    script: &Path,
+    args: &[&OsStr],
+    limit: Duration,
+    lines: usize,
+) -> Result<Reply, Failed> {
+    let mut command = Command::new("bash");
+    command.arg(script).args(args);
+    let name = script.display().to_string();
+    finished(command, &name, limit, "", |err, _| tail(err, lines))
+}
+
+fn finished(
     mut command: Command,
     name: &str,
     limit: Duration,
     input: &str,
+    said: impl FnOnce(&str, &str) -> String,
 ) -> Result<Reply, Failed> {
     if is_halted() {
         return Err(halted(name));
@@ -108,7 +134,12 @@ pub fn run_with_input(
         });
     }
     let err = err.join().unwrap_or_default();
-    Err(Failed::Said(reason(&err, &out, name)))
+    Err(Failed::Said(said(&err, &out)))
+}
+
+fn tail(err: &str, lines: usize) -> String {
+    let all: Vec<&str> = err.lines().collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
 }
 
 fn reason(err: &str, out: &str, name: &str) -> String {

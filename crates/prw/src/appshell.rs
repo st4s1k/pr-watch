@@ -24,6 +24,7 @@ struct Shared {
     state_dir: StateDir,
     program: PathBuf,
     home: PathBuf,
+    checkout_app: Option<PathBuf>,
     serve: Mutex<Option<Child>>,
     stopping: AtomicBool,
 }
@@ -39,6 +40,12 @@ impl AppAround {
             state_dir,
             program: here.dir.join("bin/prw"),
             home: here.dir.clone(),
+            checkout_app: here
+                .app
+                .is_none()
+                .then(|| std::env::current_exe().ok())
+                .flatten()
+                .and_then(|program| Self::bundle_of(&program)),
             serve: Mutex::new(None),
             stopping: AtomicBool::new(false),
         });
@@ -46,6 +53,13 @@ impl AppAround {
             shared,
             bundle: here.app.clone(),
         }
+    }
+
+    fn bundle_of(program: &Path) -> Option<PathBuf> {
+        program
+            .ancestors()
+            .find(|up| up.extension().is_some_and(|ext| ext == "app"))
+            .map(Path::to_path_buf)
     }
 
     pub fn begin(&self, relaunched: bool) {
@@ -116,6 +130,11 @@ impl Shared {
         };
         let started = Command::new(&self.program)
             .args(["serve", "--app"])
+            .envs(
+                self.checkout_app
+                    .iter()
+                    .map(|app| (prw_updates::CHECKOUT_APP, app)),
+            )
             .env(
                 "PATH",
                 AppAround::path(&user, std::env::var("PATH").ok().as_deref()),

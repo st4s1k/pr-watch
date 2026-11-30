@@ -85,9 +85,10 @@ impl UpdatePress {
     pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
             let dir = shared.state_dir.clone();
-            if let Ok(true) =
-                tokio::task::spawn_blocking(move || prw_updates::Auto::new(&dir).tick()).await
-            {
+            let turn = move || {
+                prw_updates::Auto::new(&dir).tick() || prw_updates::Rebuild::new(&dir).run()
+            };
+            if let Ok(true) = tokio::task::spawn_blocking(turn).await {
                 Self::restart(shared.clone());
             }
             tokio::select! {

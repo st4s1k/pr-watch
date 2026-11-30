@@ -15,13 +15,14 @@ use crate::saved::Saved;
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
-const KEEP: [&str; 6] = [
+const KEEP: [&str; 7] = [
     "autoTried",
     "autoRetry",
     "autoResult",
     "autoWait",
     "notified",
     "installing",
+    "rebuildTried",
 ];
 
 pub struct Cfg {

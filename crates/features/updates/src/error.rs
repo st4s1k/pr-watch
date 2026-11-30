@@ -17,6 +17,10 @@ pub enum Error {
     #[error("git is not installed: a checkout updates through it")]
     NoGitCheckout,
     #[error("{0}")]
+    Build(String),
+    #[error("bin/build-app.sh ran past its limit")]
+    BuildTimedOut,
+    #[error("{0}")]
     Copy(#[from] io::Error),
 }
 

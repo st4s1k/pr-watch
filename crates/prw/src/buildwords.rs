@@ -9,7 +9,7 @@ use crate::processes::{Processes, Running};
 const LAUNCHER: &str = "org.codehaus.plexus.classworlds.launcher.Launcher";
 const LOOKERS: [&str; 4] = ["ps", "pgrep", "grep", "prw"];
 const INTERPRETERS: [&str; 3] = ["sh", "bash", "zsh"];
-const SESSION: &str = "claude";
+const SESSION: &str = "pr-watch-session";
 const NEXTEST: &str = "cargo-nextest";
 
 pub struct BuildWait {
@@ -70,7 +70,7 @@ impl BuildWait {
         let own = std::process::id();
         let processes = Processes(all);
         let ancestors = processes.ancestors(own);
-        let all = processes.0;
+        let all = &processes.0;
         let is_session = |pid: &&u32| {
             all.iter()
                 .any(|one| one.pid == **pid && Processes::program(&one.command) == SESSION)
@@ -91,8 +91,15 @@ impl BuildWait {
             }
         }
         tree.extend(below);
-        all.into_iter()
+        all.iter()
             .filter(|one| !tree.contains(&one.pid) && Self::is_build(&one.command))
+            .filter(|one| {
+                processes
+                    .ancestors(one.pid)
+                    .iter()
+                    .any(|pid| is_session(&pid))
+            })
+            .cloned()
             .collect()
     }
 

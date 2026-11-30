@@ -27,8 +27,33 @@ impl Foreign {
     }
 }
 
+const ANOTHER_HOST: u32 = u32::MAX;
+
+fn another_host() -> Running {
+    Running {
+        pid: ANOTHER_HOST,
+        ppid: 1,
+        command: HOST.into(),
+    }
+}
+
+fn under_another_host(all: Vec<Running>, pid: u32) -> Vec<Running> {
+    let found: Vec<Running> = all
+        .into_iter()
+        .filter(|one| one.pid == pid)
+        .map(|one| Running {
+            ppid: ANOTHER_HOST,
+            ..one
+        })
+        .collect();
+    match found.is_empty() {
+        true => found,
+        false => found.into_iter().chain([another_host()]).collect(),
+    }
+}
+
 fn only(pid: u32) -> Result<Vec<Running>, Failure> {
-    BuildWait::running().map(|all| all.into_iter().filter(|one| one.pid == pid).collect())
+    BuildWait::running().map(|all| under_another_host(all, pid))
 }
 
 impl Drop for Foreign {
@@ -96,8 +121,20 @@ fn build_wait_skips_its_own_tree() {
         .spawn()
         .unwrap();
     let own = Own(own);
+    let mut seen: Vec<Running> = BuildWait::running()
+        .unwrap()
+        .into_iter()
+        .map(|one| match one.pid == child.0 {
+            true => Running {
+                ppid: ANOTHER_HOST,
+                ..one
+            },
+            false => one,
+        })
+        .collect();
+    seen.push(another_host());
     let pids: Vec<u32> = small(50, 300)
-        .others(BuildWait::running().unwrap())
+        .others(seen)
         .iter()
         .map(|one| one.pid)
         .collect();
@@ -148,4 +185,68 @@ fn build_wait_sees_a_running_nextest() {
     assert!(!BuildWait::is_build(
         "/Users/x/.cargo/bin/cargo-nextest nextest list"
     ));
+}
+
+const HOST: &str = "/Users/x/bin/pr-watch-session --state-dir /s/a/state -- claude";
+
+fn at(pid: u32, ppid: u32, command: &str) -> Running {
+    Running {
+        pid,
+        ppid,
+        command: command.into(),
+    }
+}
+
+fn waited_on(all: Vec<Running>) -> Vec<u32> {
+    small(50, 300)
+        .others(all)
+        .iter()
+        .map(|one| one.pid)
+        .collect()
+}
+
+#[test]
+fn build_wait_ignores_a_build_outside_any_job_session() {
+    let own = std::process::id();
+    let all = vec![
+        at(100, 1, HOST),
+        at(101, 100, "claude"),
+        at(own, 101, "prw wait-build"),
+        at(200, 1, "claude"),
+        at(
+            201,
+            200,
+            "/Users/x/.cargo/bin/cargo-nextest nextest run -p prw",
+        ),
+        at(300, 1, "/bin/zsh"),
+        at(301, 300, &format!("java {LAUNCHER}")),
+    ];
+    assert!(waited_on(all).is_empty());
+}
+
+#[test]
+fn build_wait_sees_a_build_of_another_job_session() {
+    let own = std::process::id();
+    let all = vec![
+        at(100, 1, HOST),
+        at(101, 100, "claude"),
+        at(own, 101, "prw wait-build"),
+        at(400, 1, HOST),
+        at(401, 400, "claude"),
+        at(402, 401, "/bin/zsh"),
+        at(403, 402, &format!("java {LAUNCHER}")),
+    ];
+    assert_eq!(waited_on(all), vec![403]);
+}
+
+#[test]
+fn build_wait_ignores_the_build_of_its_own_job_session() {
+    let own = std::process::id();
+    let all = vec![
+        at(100, 1, HOST),
+        at(101, 100, "claude"),
+        at(own, 101, "prw wait-build"),
+        at(102, 101, &format!("java {LAUNCHER}")),
+    ];
+    assert!(waited_on(all).is_empty());
 }

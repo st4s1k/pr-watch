@@ -1428,7 +1428,9 @@ mod tickets_branch_errors {
     use crate::common;
 
     use common::ghworld::{answer, open_prs_with};
-    use common::ticketworld::{check, row, setup, ticket};
+    use common::ticketworld::{check, jira_of, row, setup, ticket, world_of};
+    use prw_core::statedir::StateDir;
+    use prw_errors::Report;
     use serde_json::{json, Value};
 
     fn refs(names: &[&str]) -> String {
@@ -1437,64 +1439,103 @@ mod tickets_branch_errors {
     .to_string()
     }
 
-    fn world(w: &common::World, ops: Value) {
-        open_prs_with(
-            &w.s,
-            &[] as &[(u32, Value)],
-            vec![
-                answer(
-                    &["api", "graphql"],
-                    &["name=orders", "refPrefix"],
-                    refs(&["feature/prj-2-void"]),
-                ),
-                ops,
-            ],
-        );
+    fn world(w: &common::World, failing: &[&str]) {
+        let mut more = vec![answer(
+            &["api", "graphql"],
+            &["name=orders", "refPrefix"],
+            refs(&["feature/prj-2-void"]),
+        )];
+        for repo in ["ops", "billing"] {
+            let name = format!("name={repo}");
+            more.push(if failing.contains(&repo) {
+                json!({"args": ["api", "graphql"], "has": [name, "refPrefix"], "stdout": "",
+                "stderr": "HTTP 502", "code": 1})
+            } else {
+                answer(&["api", "graphql"], &[&name, "refPrefix"], refs(&[]))
+            });
+        }
+        open_prs_with(&w.s, &[] as &[(u32, Value)], more);
     }
 
-    fn listed(w: &common::World) -> Vec<Value> {
+    fn about_origin(w: &common::World) -> Vec<Value> {
         w.s.prw(&["errors", "--json"]).json()["errors"]
             .as_array()
+            .expect("errors")
+            .iter()
+            .filter(|one| {
+                let source = one["source"].as_str().unwrap_or_default();
+                source.starts_with("tickets:branches")
+            })
             .cloned()
-            .unwrap_or_default()
+            .collect()
     }
 
     #[test]
     fn a_repo_whose_branches_cannot_be_read_is_in_errors_until_a_check_reads_it() {
         let (w, _jira) = setup(&[ticket("PRJ-2", "Working on orders")]);
-        let broken = json!({"args": ["api", "graphql"], "has": ["name=ops", "refPrefix"], "stdout": "",
-        "stderr": "HTTP 502", "code": 1});
-        world(&w, broken);
+        world(&w, &["ops"]);
         check(&w, "2026-11-02T09:10:00Z");
-        let errors = listed(&w);
-        let ours: Vec<&Value> = errors
-            .iter()
-            .filter(|one| {
-                one["message"]
-                    .as_str()
-                    .is_some_and(|text| text.contains("ops: its branches on origin cannot be read"))
-            })
-            .collect();
-        assert_eq!(ours.len(), 1, "{errors:?}");
-        assert!(ours[0]["recovered_at"].is_null(), "{ours:?}");
+        let errors = about_origin(&w);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0]["message"], "origin cannot be read for 1 repo");
         assert_eq!(
             row(&w, "PRJ-2")["now"]["text"],
             "Branch feature/prj-2-void on origin",
             "orders was read"
         );
 
-        world(
-            &w,
-            answer(&["api", "graphql"], &["name=ops", "refPrefix"], refs(&[])),
-        );
+        world(&w, &[]);
         check(&w, "2026-11-02T09:11:00Z");
-        let errors = listed(&w);
-        assert!(
-            !errors
-                .iter()
-                .any(|one| one.to_string().contains("ops: its branches")),
-            "fixed: gone from the panel: {errors:?}"
+        let errors = about_origin(&w);
+        assert!(errors.is_empty(), "fixed: gone from the panel: {errors:?}");
+    }
+
+    #[test]
+    fn repos_whose_branches_cannot_be_read_are_one_error_that_follows_their_count() {
+        let jira = jira_of(&[ticket("PRJ-2", "Working on orders")]);
+        let w = world_of(
+            &jira,
+            &[
+                ("acme/ops", "ops"),
+                ("acme/billing", "billing"),
+                ("acme/orders", "orders"),
+            ],
         );
+        world(&w, &["ops"]);
+        check(&w, "2026-11-02T09:10:00Z");
+        world(&w, &["ops", "billing"]);
+        check(&w, "2026-11-02T09:11:00Z");
+        let errors = about_origin(&w);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0]["message"], "origin cannot be read for 2 repos");
+        let detail = errors[0]["detail"].as_str().expect("detail");
+        assert!(detail.contains("ops: "), "{detail}");
+        assert!(detail.contains("billing: "), "{detail}");
+        assert!(!detail.contains("orders"), "{detail}");
+
+        world(&w, &["ops"]);
+        check(&w, "2026-11-02T09:12:00Z");
+        let errors = about_origin(&w);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0]["message"], "origin cannot be read for 1 repo");
+    }
+
+    #[test]
+    fn the_per_repo_branch_errors_of_an_older_release_close_at_the_first_look() {
+        let (w, _jira) = setup(&[ticket("PRJ-2", "Working on orders")]);
+        let state_dir = StateDir::new(w.s.state());
+        for repo in ["ops", "gone"] {
+            let source = format!("tickets:branches:{repo}");
+            let what = format!("{repo}: its branches on origin cannot be read");
+            Report::new(&source, "warning", &what)
+                .send(&state_dir)
+                .expect("kept");
+        }
+        world(&w, &["ops"]);
+        check(&w, "2026-11-02T09:10:00Z");
+        let errors = about_origin(&w);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0]["source"], "tickets:branches");
     }
 }
 

@@ -7,6 +7,7 @@ use rusqlite::{params, Row};
 use serde_json::{json, Value};
 
 use crate::rules::{self, Facts, SEVERITIES};
+use crate::text::Message;
 use crate::Error;
 
 pub(crate) const COLUMNS: &str =
@@ -109,6 +110,24 @@ impl Record {
         let marked = tx.execute(
             "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL",
             params![clock::now(), source],
+        );
+        if marked.is_ok() {
+            let _ = tx.commit();
+        }
+    }
+
+    pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
+        let Ok(mut conn) = store::open(&state_dir.db()) else {
+            return;
+        };
+        let Ok(tx) = store::Store::write(&mut conn) else {
+            return;
+        };
+        let kept = message.map(|message| Message(message).key(source, None));
+        let marked = tx.execute(
+            "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
+             AND key IS NOT ?3 AND recovered_at IS NULL",
+            params![clock::now(), source, kept],
         );
         if marked.is_ok() {
             let _ = tx.commit();

@@ -5,12 +5,13 @@ use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_errors::Report;
+use prw_errors::{Message, Report};
 use serde_json::{json, Value};
 
 use crate::read;
 
 const NOTE: &str = "ticket-branches";
+const SOURCE: &str = "tickets:branches";
 
 pub struct Branches<'a> {
     pub state_dir: &'a StateDir,
@@ -71,24 +72,13 @@ impl Branches<'_> {
         let before = Self::kept(conn);
         let mut lines = Vec::new();
         let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
+        let mut failed = Vec::new();
         for repo in Settings::of(state_dir).watched() {
             let listed = Github::find().and_then(|github| github.branches(&repo));
-            let source = format!("tickets:branches:{}", repo.name);
             let named = match listed {
-                Ok(listed) => {
-                    prw_errors::Record::recovered(state_dir, &source);
-                    naming_any(&repo.name, &listed, &keys)
-                }
+                Ok(listed) => naming_any(&repo.name, &listed, &keys),
                 Err(why) => {
-                    let what = format!("{}: its branches on origin cannot be read", repo.name);
-                    let mut error = Report::new(&source, "warning", &what);
-                    error.detail = Some(why.to_string());
-                    error.fix_hint = Some(
-                        "The last branches it read are kept; it is tried again at the next check."
-                            .into(),
-                    );
-                    error.send(state_dir);
-                    lines.push(format!("{what}: {why}"));
+                    failed.push(format!("{}: {why}", repo.name));
                     had(&before, &repo.name, &keys)
                 }
             };
@@ -98,6 +88,7 @@ impl Branches<'_> {
                 }
             }
         }
+        lines.extend(self.tell(&failed));
         if let Err(failure) =
             keep::Keep::on(conn).note_put(NOTE, "all", &Value::Object(found).to_string())
         {
@@ -107,6 +98,21 @@ impl Branches<'_> {
             ));
         }
         lines
+    }
+
+    fn tell(&self, failed: &[String]) -> Option<String> {
+        let count = failed.len();
+        let repos = if count == 1 { "repo" } else { "repos" };
+        let what = (count > 0).then(|| format!("origin cannot be read for {count} {repos}"));
+        prw_errors::Record::superseded(self.state_dir, SOURCE, what.as_deref());
+        let what = what?;
+        let mut error = Report::new(SOURCE, "warning", &what);
+        error.detail = Some(failed.join("\n"));
+        error.fix_hint =
+            Some("The last branches it read are kept; it is tried again at the next check.".into());
+        error.send(self.state_dir);
+        let why: Vec<String> = failed.iter().map(|one| Message(one).one_line()).collect();
+        Some(format!("{what}: {}", why.join("; ")))
     }
 }
 

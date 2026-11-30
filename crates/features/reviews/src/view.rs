@@ -130,7 +130,7 @@ impl View {
         let rules = Rules::read(state_dir);
         let order = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
         let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
-        let working = Start::workers(ctx)?;
+        let working = Start::workers(ctx, state_dir)?;
         let mut places = std::collections::HashMap::<&str, usize>::new();
         let mut cards: Vec<(String, Value)> = Vec::new();
         for (index, key) in order.iter().enumerate() {
@@ -151,7 +151,7 @@ impl View {
                 *count
             });
             let blocker = if held.is_empty() && !waits {
-                Close::blocker(ctx, state_dir, key)?
+                Close::holder(ctx, state_dir, key)?.map(|holder| holder.card())
             } else {
                 None
             };

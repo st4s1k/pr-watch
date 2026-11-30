@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review held by a fix session says so
+- **Fixed** The queue row of a held review names the session it waits for, for example
+  `Review waits for <session> to close`. It no longer says `Review now`.
+- **Fixed** The workers count includes that session as busy.
+
 ### One error when origin cannot be read for many repos
 - **Fixed** Errors shows one warning when branches on origin cannot be read, for example
   `origin cannot be read for 10 repos`. Its detail lists each repo and the reason.

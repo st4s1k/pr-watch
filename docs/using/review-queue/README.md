@@ -7,7 +7,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 The **Review queue** panel, above Repos. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
 reviews of yours). Each has its own workers: one worker is one PR's whole review flow (its review, fix, conflict and check
-sessions). A finished review left open for questions holds none.
+sessions). A finished review left open for questions holds none. A fix, conflict or check session that holds the PR
+counts as its busy worker, and the queued row says which session it waits for.
 
 - **Workers**: on each queue's head, **−** the number **+**, then "workers" and how many are busy. **+** adds one,
   **−** takes one away, 1 to 8, default 1; at an end it is greyed and its hover says why. More workers: more

@@ -712,3 +712,20 @@ fn a_queues_workers_say_their_number_and_how_far_it_goes_each_way() {
     assert_eq!(full["workers"]["more"]["on"], false);
     assert_eq!(full["workers"]["more"]["tip"], "8 at most");
 }
+
+#[test]
+fn a_queued_row_held_by_a_session_names_it_instead_of_review_now() {
+    let mut status = answer();
+    let held =
+        json!({"session": "orders-201-fix", "state": "waits_for_answer", "at": stamp(now() - 60)});
+    with_theirs(
+        &mut status,
+        vec![waiting(
+            78,
+            json!({"place": 1, "asked": true, "blockedBy": held}),
+        )],
+    );
+    let row = row_of(&status, "prs", 0);
+    assert!(why(&row).contains("orders-201-fix"), "{row}");
+    assert!(!why(&row).contains("Review now"), "{row}");
+}

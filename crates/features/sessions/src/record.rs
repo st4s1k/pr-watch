@@ -149,24 +149,30 @@ impl Record {
         Self::place(conn, wanted, (!own.is_empty()).then_some(Ended::Own(own)))
     }
 
+    pub fn holding(
+        conn: &Connection,
+        pr: &str,
+        key: &str,
+        kind: Kind,
+    ) -> Result<Vec<Record>, Error> {
+        let mut query = conn.prepare(&format!(
+            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND {HOLDS}
+             AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat'))
+             ORDER BY since, id"
+        ))?;
+        let rows = query.query_map(params![pr, key, kind], Self::read)?;
+        rows.collect::<Result<_, _>>().map_err(Error::Db)
+    }
+
     fn place(
         conn: &mut Connection,
         wanted: &Record,
         resume: Option<Ended>,
     ) -> Result<Claim, Error> {
         let tx = store::Store::write(conn)?;
-        let held = tx
-            .query_row(
-                &format!(
-                    "SELECT id FROM sessions WHERE state != 'ended' AND {HOLDS}
-                     AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat'))"
-                ),
-                params![wanted.pr, wanted.key, wanted.kind],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()?;
-        if let Some(id) = held {
-            return Ok(Claim::Has(id));
+        let holding = Self::holding(&tx, &wanted.pr, &wanted.key, wanted.kind)?;
+        if let Some(held) = holding.into_iter().next() {
+            return Ok(Claim::Has(held.id));
         }
         let before = match resume {
             None => None,

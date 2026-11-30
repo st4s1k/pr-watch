@@ -449,8 +449,11 @@ impl ReviewQueue<'_> {
         {
             parts.push(format!("starts at {}", hours_start(self.answer)));
         }
+        let held = Queue::of(pr, self.answer, self.now).filter(|_| truthy(&queued["blockedBy"]));
+        let holds = held.is_some();
+        parts.extend(held.map(|held| held.blocked()));
         let front = truthy(&queued["front"]);
-        if !truthy(&queued["placed"]) && (front || truthy(&queued["asked"])) {
+        if !truthy(&queued["placed"]) && (front || truthy(&queued["asked"]) && !holds) {
             parts.push(
                 if front {
                     "you sent it to the front"

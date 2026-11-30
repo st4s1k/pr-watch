@@ -239,3 +239,30 @@ fn a_chat_takes_up_its_own_session_whatever_its_name_and_names_a_new_one_by_the_
         "a session that is not there is no session to take up"
     );
 }
+
+#[test]
+fn every_live_state_that_refuses_a_start_is_named_as_holding_the_pr() {
+    for state in ["starting", "working", "waits_for_approval", "idle"] {
+        let mut conn = memory();
+        claimed_by(&mut conn, "orders-201-fix", Kind::Fix, "", "orders#201");
+        conn.execute("UPDATE sessions SET state = ?1", [state])
+            .unwrap();
+        let holding = Record::holding(&conn, "orders#201", "", Kind::Review).unwrap();
+        let named: Vec<_> = holding
+            .iter()
+            .map(|held| (held.id.as_str(), held.state.as_str()))
+            .collect();
+        assert_eq!(named, [("orders-201-fix", state)]);
+        assert_eq!(
+            claimed_by(
+                &mut conn,
+                "orders-201-review",
+                Kind::Review,
+                "",
+                "orders#201"
+            ),
+            Claim::Has("orders-201-fix".into()),
+            "{state}"
+        );
+    }
+}

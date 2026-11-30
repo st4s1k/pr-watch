@@ -1,7 +1,7 @@
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off};
 use super::parts::{need_of, parts_of};
-use super::queue::vip_titles;
+use super::queue::vip_ids;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use std::collections::{HashMap, HashSet};
@@ -32,10 +32,8 @@ pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
     let mut marked: Vec<(String, Lifter)> = vec![];
     for ids in &PAUSE_ROWS[..RUNNERS] {
         let found = items::folder(kept, &queue, ids.0).rows;
-        for title in vip_titles(kept, &state, moved, *ids) {
-            let at = found
-                .iter()
-                .find(|(i, _, _)| dots_off(&i.title) == dots_off(&title));
+        for id in vip_ids(kept, &state, moved, *ids) {
+            let at = found.iter().find(|(i, _, _)| i.id == id);
             marked.extend(at.map(|(i, _, _)| {
                 (
                     i.id.clone(),

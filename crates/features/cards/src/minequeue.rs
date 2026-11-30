@@ -102,7 +102,7 @@ impl<'a> Queue<'a> {
         }
     }
 
-    fn blocked(&self) -> String {
+    pub(crate) fn blocked(&self) -> String {
         let by = &self.queued["blockedBy"];
         let state = text(&by["state"]);
         let doing = BLOCKED

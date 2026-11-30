@@ -8,9 +8,36 @@ use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_sessions::{end::End, record::Record};
 
+use crate::pass::ReviewPass;
+
 const ENDED: &str = "private-ended";
 
 pub struct Close;
+
+pub struct Holder {
+    pub id: String,
+    kind: Kind,
+    state: &'static str,
+    at: i64,
+}
+
+impl Holder {
+    pub fn card(&self) -> serde_json::Value {
+        serde_json::json!({
+            "session": self.id, "state": self.state,
+            "at": prw_core::clock::stamp(self.at),
+        })
+    }
+
+    fn at_work(&self) -> bool {
+        matches!(self.state, "working" | "waits_for_approval")
+    }
+
+    pub fn takes_worker(&self, paused: &[String], pr: &str) -> bool {
+        self.kind != Kind::Review
+            || (self.state != "open_in_terminal" && !paused.iter().any(|key| key == pr))
+    }
+}
 
 impl Close {
     pub fn pass_ended(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
@@ -19,6 +46,12 @@ impl Close {
 
     pub fn pass_began(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_del(ENDED, key)
+    }
+
+    fn ended(ctx: &Ctx, key: &str) -> Result<Option<i64>, Failure> {
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(ENDED, key)?
+            .and_then(|at| at.parse::<i64>().ok()))
     }
 
     fn busy(session: &Record, ended: i64) -> bool {
@@ -70,10 +103,7 @@ impl Close {
         else {
             return Ok(false);
         };
-        let ended = keep::Keep::on(ctx.conn)
-            .note_get(ENDED, key)?
-            .and_then(|at| at.parse::<i64>().ok())
-            .unwrap_or_default();
+        let ended = Self::ended(ctx, key)?.unwrap_or_default();
         if Self::blocked(state_dir, &session, ended).is_some() {
             return Ok(false);
         }
@@ -96,34 +126,39 @@ impl Close {
         }
     }
 
-    pub fn blocker(
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        key: &str,
-    ) -> Result<Option<serde_json::Value>, Failure> {
-        let ended = keep::Keep::on(ctx.conn)
-            .note_get(ENDED, key)?
-            .and_then(|at| at.parse::<i64>().ok())
-            .unwrap_or_default();
-        Ok(Record::live(ctx.conn)
-        .map_err(refused)?
-        .into_iter()
-        .filter(|session| session.pr == key && session.kind != Kind::Chat)
-        .find_map(|session| {
-            Self::blocked(state_dir, &session, ended).map(|state| {
-                serde_json::json!({
-                    "session": session.id, "state": state,
-                    "at": prw_core::clock::stamp(if session.event_at > 0 { session.event_at } else { session.began }),
+    pub fn holders(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Vec<Holder>, Failure> {
+        let ended = Self::ended(ctx, key)?.unwrap_or_default();
+        Ok(Record::holding(ctx.conn, key, "", Kind::Review)
+            .map_err(refused)?
+            .into_iter()
+            .filter_map(|session| {
+                Self::blocked(state_dir, &session, ended).map(|state| Holder {
+                    kind: session.kind,
+                    state,
+                    at: if session.event_at > 0 {
+                        session.event_at
+                    } else {
+                        session.began
+                    },
+                    id: session.id,
                 })
             })
-        }))
+            .collect())
+    }
+
+    pub fn at_work(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<bool, Failure> {
+        let paused = ReviewPass::keys_in(ctx, "paused")?;
+        Ok(Self::holders(ctx, state_dir, key)?
+            .iter()
+            .any(|holder| holder.at_work() && holder.takes_worker(&paused, key)))
+    }
+
+    pub fn holder(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Holder>, Failure> {
+        Ok(Self::holders(ctx, state_dir, key)?.into_iter().next())
     }
 
     pub fn check(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-        let Some(ended) = keep::Keep::on(ctx.conn)
-            .note_get(ENDED, key)?
-            .and_then(|at| at.parse::<i64>().ok())
-        else {
+        let Some(ended) = Self::ended(ctx, key)? else {
             return Ok(());
         };
         let Some(session) = Record::of_pr(ctx.conn, key)

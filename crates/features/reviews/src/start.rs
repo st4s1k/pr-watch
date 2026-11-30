@@ -31,8 +31,6 @@ pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `gi
 Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`; a search there: `prw read pr {repo} {number} grep <pattern>`. \
 Another watched repo's full name is the first line of `prw read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
 
-const WORKING: [Kind; 4] = [Kind::Review, Kind::Fix, Kind::Conflict, Kind::Check];
-
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
@@ -131,10 +129,17 @@ impl Start {
             .collect())
     }
 
-    pub fn workers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    pub fn workers(ctx: &Ctx, state_dir: &StateDir) -> Result<Vec<String>, Failure> {
         let mut prs = Self::running(ctx)?;
-        for (pr, _) in Self::working_sessions(ctx)? {
-            if !prs.contains(&pr) {
+        let paused = ReviewPass::keys_in(ctx, "paused")?;
+        for session in Record::live(ctx.conn).map_err(wire::refused)? {
+            let pr = session.pr;
+            if !pr.is_empty()
+                && !prs.contains(&pr)
+                && Close::holders(ctx, state_dir, &pr)?
+                    .iter()
+                    .any(|holder| holder.takes_worker(&paused, &pr))
+            {
                 prs.push(pr);
             }
         }
@@ -142,40 +147,20 @@ impl Start {
         Ok(prs)
     }
 
-    fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
-        let paused = ReviewPass::keys_in(ctx, "paused")?;
-        let sessions = Record::live(ctx.conn).map_err(wire::refused)?;
-        Ok(sessions
-            .into_iter()
-            .filter(|session| {
-                WORKING.contains(&session.kind)
-                    && matches!(
-                        session.state.as_str(),
-                        "starting" | "working" | "waits_for_approval"
-                    )
-                    && !session.pr.is_empty()
-                    && !(session.kind == Kind::Review && paused.contains(&session.pr))
-            })
-            .map(|session| (session.pr, session.id))
-            .collect())
-    }
-
-    pub fn holder(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
-        Ok(Self::working_sessions(ctx)?
-            .into_iter()
-            .find(|(pr, _)| pr == key)
-            .map(|(_, id)| id))
-    }
-
-    pub fn workers_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
-        Ok(Self::workers(ctx)?
+    pub fn workers_in(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        queue: &str,
+    ) -> Result<Vec<String>, Failure> {
+        Ok(Self::workers(ctx, state_dir)?
             .into_iter()
             .filter(|key| Self::queue_of(ctx, key) == queue)
             .collect())
     }
 
     pub fn free(ctx: &Ctx, state_dir: &StateDir, queue: &str) -> Result<usize, Failure> {
-        Ok(Rules::at_once(state_dir, queue).saturating_sub(Self::workers_in(ctx, queue)?.len()))
+        Ok(Rules::at_once(state_dir, queue)
+            .saturating_sub(Self::workers_in(ctx, state_dir, queue)?.len()))
     }
 
     pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Error> {
@@ -287,7 +272,7 @@ impl Start {
 
     pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
-        let working = Self::workers(ctx)?;
+        let working = Self::workers(ctx, state_dir)?;
         let mut free = std::collections::HashMap::new();
         for queue in [PRS, MINE] {
             free.insert(queue, Self::free(ctx, state_dir, queue)?);

@@ -12,6 +12,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, record::Record};
 use serde_json::{json, Value};
 
+use crate::closes::Close;
 use crate::holds::Hold;
 use crate::hung::Hung;
 use crate::mine::PrivateReview;
@@ -192,11 +193,11 @@ impl Press {
             done(ctx);
             return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));
         }
-        if let Ok(Some(session)) = Start::holder(ctx, key) {
+        if let Ok(Some(session)) = Close::holder(ctx, state_dir, key) {
             done(ctx);
             return Said::new(
                 true,
-                format!("{toast}: queued, waits for {session} to close"),
+                format!("{toast}: queued, waits for {} to close", session.id),
             );
         }
         let queue = Start::queue_of(ctx, key);

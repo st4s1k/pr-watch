@@ -1566,11 +1566,15 @@ mod reviews_idle_holds {
     }
 
     fn github(w: &World) {
+        github_by(w, "ann");
+    }
+
+    fn github_by(w: &World, author: &str) {
         let prs = [(
             201,
             node(
                 201,
-                "ann",
+                author,
                 "Fix a thing",
                 json!({"additions": 12, "deletions": 0, "headRefOid": "h201"}),
             ),
@@ -1606,14 +1610,43 @@ mod reviews_idle_holds {
         std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
     }
 
-    fn queued(w: &World, now: &str) -> Value {
+    fn status(w: &World, now: &str) -> Value {
         let (args, log) = (w.log("rev-args"), w.log("rev"));
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
         let state = server.api("GET", "/api/status", &json!({})).json();
         server.stop();
-        state["repos"][0]["prs"][0]["queued"].clone()
+        state
+    }
+
+    fn queued(w: &World, now: &str) -> Value {
+        status(w, now)["repos"][0]["prs"][0]["queued"].clone()
+    }
+
+    fn runs(w: &World, now: &str) -> Value {
+        status(w, now)["background"]["runs"]["prs"].clone()
+    }
+
+    fn asks_a_question(w: &World, fix: &str) {
+        let said = w.run(
+            &[
+                ("PR_WATCH_BACKGROUND", fix),
+                ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ],
+            "",
+            &[
+                "now",
+                "orders",
+                "201",
+                "Asked a question",
+                "--waits",
+                "an answer",
+                "--on",
+                "you",
+            ],
+        );
+        assert_eq!(said.code, 0, "{}{}", said.out, said.err);
     }
 
     fn review_live(w: &World) -> bool {
@@ -1632,6 +1665,7 @@ mod reviews_idle_holds {
         let fix = fix_session(&w);
         assert_eq!(fix, fix_id());
         assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
+        assert_eq!(queued(&w, T1)["blockedBy"], Value::Null);
         check(&w, T1);
         assert!(review_live(&w), "the review started: {}", log(&w));
         assert_eq!(w.state_of(&fix), "ended", "the fix session closed for it");
@@ -1667,6 +1701,7 @@ mod reviews_idle_holds {
         assert_eq!(held["session"], fix_id(), "{held}");
         assert_eq!(held["state"], "working");
         assert_eq!(held["at"], T1, "when it was last heard");
+        assert_eq!(runs(&w, T1_5), json!(["orders#201"]));
 
         check(&w, "2026-11-02T10:16:00Z");
         let errors = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
@@ -1688,31 +1723,95 @@ mod reviews_idle_holds {
         check(&w, T1_5);
         assert!(!review_live(&w));
         assert_eq!(queued(&w, T1_5)["blockedBy"]["state"], "waits_for_approval");
+        assert_eq!(runs(&w, T1_5), json!(["orders#201"]));
 
         assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
         *w.now.borrow_mut() = T1_5.into();
-        let said = w.run(
-            &[
-                ("PR_WATCH_BACKGROUND", &fix),
-                ("PRW_ZONE_OFFSET_MINUTES", "0"),
-            ],
-            "",
-            &[
-                "now",
-                "orders",
-                "201",
-                "Asked a question",
-                "--waits",
-                "an answer",
-                "--on",
-                "you",
-            ],
-        );
-        assert_eq!(said.code, 0, "{}{}", said.out, said.err);
+        asks_a_question(&w, &fix);
         check(&w, T1_10);
         assert!(!review_live(&w), "{}", log(&w));
         assert_eq!(w.state_of(&fix), "idle");
         assert_eq!(queued(&w, T1_10)["blockedBy"]["state"], "waits_for_answer");
+        assert_eq!(runs(&w, T1_10), json!(["orders#201"]));
+    }
+
+    #[test]
+    fn a_starting_fix_session_holds_the_review_and_a_worker() {
+        let w = World::new(&config());
+        github(&w);
+        *w.now.borrow_mut() = T1.into();
+        let fix = fix_session(&w);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "UPDATE sessions SET state = 'starting', event = '', event_at = 0 WHERE id = ?1",
+            [&fix],
+        )
+        .unwrap();
+        check(&w, T1_5);
+        assert!(!review_live(&w), "{}", log(&w));
+        assert_eq!(w.state_of(&fix), "starting");
+        assert!(
+            log(&w).contains(&format!(
+                "orders#201: the review did not start: {fix} holds orders#201"
+            )),
+            "{}",
+            log(&w)
+        );
+        let held = queued(&w, T1_5)["blockedBy"].clone();
+        assert_eq!(held["session"], fix_id(), "{held}");
+        assert_eq!(held["state"], "working");
+        assert_eq!(runs(&w, T1_5), json!(["orders#201"]));
+    }
+
+    #[test]
+    fn an_idle_fix_session_that_waits_for_an_answer_holds_the_review_and_a_worker() {
+        let w = World::new(&config());
+        github(&w);
+        let fix = fix_session(&w);
+        *w.now.borrow_mut() = T1.into();
+        assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
+        asks_a_question(&w, &fix);
+        check(&w, T1_5);
+        assert!(!review_live(&w), "{}", log(&w));
+        assert_eq!(w.state_of(&fix), "idle");
+        assert!(
+            log(&w).contains(&format!(
+                "orders#201: the review did not start: {fix} holds orders#201"
+            )),
+            "{}",
+            log(&w)
+        );
+        let held = queued(&w, T1_5)["blockedBy"].clone();
+        assert_eq!(held["session"], fix_id(), "{held}");
+        assert_eq!(held["state"], "waits_for_answer");
+        assert_eq!(runs(&w, T1_5), json!(["orders#201"]));
+    }
+
+    #[test]
+    fn your_own_pr_is_queued_behind_an_idle_fix_session_and_starts_when_it_ends() {
+        let w = World::new(&config().replace(
+            "\"on\": true, \"max_lines\"",
+            "\"on\": true, \"mine\": {\"on\": true}, \"quiet_minutes\": 0, \"max_lines\"",
+        ));
+        github_by(&w, "me");
+        let fix = fix_session(&w);
+        *w.now.borrow_mut() = T1.into();
+        assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
+        asks_a_question(&w, &fix);
+        check(&w, T1_5);
+        assert!(!review_live(&w), "{}", log(&w));
+        let held = status(&w, T1_5)["myPrs"][0]["queued"]["blockedBy"].clone();
+        assert_eq!(held["session"], fix_id(), "{}", log(&w));
+        assert_eq!(
+            status(&w, T1_5)["background"]["runs"]["mine"],
+            json!(["orders#201"])
+        );
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&fix])
+            .unwrap();
+        check(&w, T1_10);
+        assert!(review_live(&w), "the review started: {}", log(&w));
     }
 }
 

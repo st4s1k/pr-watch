@@ -8,10 +8,11 @@ use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 
-const COLUMNS: [tables::Col; 4] = [
+const COLUMNS: [tables::Col; 5] = [
     col("#", Cell::Mark),
     col("When", Cell::Time),
     col("Commit", Cell::Commit),
+    col("Size", Cell::Size),
     col("Part", Cell::Title),
 ];
 const PAGE: usize = 8;
@@ -41,6 +42,7 @@ impl PartsList<'_> {
                     l.n.to_string(),
                     when(l, &self.row.since),
                     l.commit.clone(),
+                    l.size.clone(),
                     l.words.clone(),
                 ],
                 title: format!("part {}", l.n),

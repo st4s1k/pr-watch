@@ -8,7 +8,6 @@ use super::ship::ShipTimes;
 use super::transcripts::{logs_of, read_on, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::session::settingsline::SettingsLine;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use regex::Regex;
@@ -438,7 +437,7 @@ pub fn price(
             row.size.map_or("", Size::word),
             row.kind.as_ref().map_or("", Kind::word),
         );
-        let by = SettingsLine::stage_of(set.0, set.1, "build", size);
+        let by = set.0.resolved(set.1, "build", size);
         row.cost = expected(built, size, kind, (&by.0, &by.1));
         row.window_pct = row
             .cost

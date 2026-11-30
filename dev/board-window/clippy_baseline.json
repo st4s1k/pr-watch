@@ -945,7 +945,7 @@
     "clippy::unwrap_used": 1
   },
   "src/settings.rs": {
-    "clippy::semicolon_if_nothing_returned": 7
+    "clippy::semicolon_if_nothing_returned": 5
   },
   "src/settle.rs": {
     "clippy::format_collect": 1,

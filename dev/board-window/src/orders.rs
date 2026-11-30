@@ -1,7 +1,7 @@
 use crate::controls::{sized, Controls};
 use crate::equals::EqualTable;
 use crate::icons::Icon;
-use crate::reader::settings::{Settings, Source, JOBS};
+use crate::reader::settings::{by_size_defaults, Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::run::cmd;
 use crate::runners::RUNNERS;
@@ -244,14 +244,19 @@ impl OrdersTable {
             };
             let Ok(source) = &lane.source else { continue };
             for (stage_name, stage) in [("plan", &lane.plan), ("build", &lane.build)] {
-                let Ok(m) = &stage.model else { continue };
-                let row = crate::session::Settings {
-                    model: m.clone(),
-                    effort: stage.effort.as_deref().unwrap_or("").to_string(),
-                    flows: String::new(),
-                };
+                if stage.model.is_err() {
+                    continue;
+                }
                 let owner = format!("{lane_name} {stage_name}");
-                Self::skip_row(s, &owner, stage_name, *source, &row, stage_name, out);
+                for (size, ..) in by_size_defaults(stage_name) {
+                    let (model, effort) = lane.resolved(&s.by_size, stage_name, size);
+                    let row = crate::session::Settings {
+                        model,
+                        effort,
+                        flows: String::new(),
+                    };
+                    Self::skip_row(s, &owner, stage_name, *source, &row, stage_name, out);
+                }
             }
         }
     }

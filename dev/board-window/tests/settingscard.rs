@@ -8,7 +8,11 @@ use prw_dev::Board;
 const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
 
 fn open(width: f32) -> Harness<'static, Board> {
-    let mut h = drawn_from(Board::new(saved()), width);
+    opened(saved(), width)
+}
+
+fn opened(read: serde_json::Value, width: f32) -> Harness<'static, Board> {
+    let mut h = drawn_from(Board::new(read), width);
     fold(&mut h, "Settings");
     for _ in 0..3 {
         settle(&mut h);
@@ -93,7 +97,7 @@ fn by_size_stands_under_the_runners_columns() {
     for (size, column) in under {
         let above = face(&h, &format!("runner {column}"));
         for stage in ["plan", "build"] {
-            let got = face(&h, &format!("by size {stage} {size}"));
+            let got = face(&h, &format!("by size {stage} {size} effort"));
             assert!(
                 (got.min.x - above.min.x).abs() <= 0.5,
                 "{stage} {size} starts at {}, {column} at {}",
@@ -120,7 +124,7 @@ fn by_size_stands_under_the_runners_columns_in_two_lines_too() {
     ] {
         let above = face(&h, above);
         for stage in ["plan", "build"] {
-            let got = face(&h, &format!("by size {stage} {size}"));
+            let got = face(&h, &format!("by size {stage} {size} effort"));
             assert!(
                 (got.min.x - above.min.x).abs() <= 0.5,
                 "{stage} {size} starts at {}, its column at {}",
@@ -139,7 +143,12 @@ fn by_size_stands_under_the_runners_columns_in_two_lines_too() {
 
 #[test]
 fn a_pick_that_makes_the_widest_face_new_lines_its_column_up_again() {
-    let mut h = open(WIDE);
+    let mut r = saved();
+    for stage in ["plan", "build"] {
+        r["settings"]["by_size"][stage]["S"]["model"]["Ok"] = "opus".into();
+    }
+    r["settings"]["lanes"]["testfix"]["plan"]["model"]["Ok"] = "opus".into();
+    let mut h = opened(r, WIDE);
     let before = face(&h, "runner plan model").width();
     common::choose(&mut h, "bugs plan model", "Sonnet 5.5");
     for _ in 0..3 {

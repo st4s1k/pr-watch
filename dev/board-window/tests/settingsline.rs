@@ -45,20 +45,20 @@ fn tools(name: &str) -> PathBuf {
 fn no_file_gives_the_defaults() {
     let none = |args: &[&str]| SettingsLine::line(&words(args), None, OFF);
     assert_eq!(none(&["", "--says-default"]), "sonnet medium off");
-    assert_eq!(none(&["", "--stage", "plan"]), "opus high off");
+    assert_eq!(none(&["", "--stage", "plan"]), "opus medium off");
     assert_eq!(
         none(&["bugs", "--stage", "build", "--size", "S"]),
-        "sonnet medium off"
+        "sonnet low off"
     );
     assert_eq!(
         none(&["bugs", "--stage", "plan", "--size", "S"]),
-        "opus medium off"
+        "sonnet medium off"
     );
     assert_eq!(
         none(&["", "--stage", "build", "--size", "XL"]),
-        "sonnet xhigh off"
+        "opus high off"
     );
-    assert_eq!(none(&["--job", "doctor"]), "opus high off");
+    assert_eq!(none(&["--job", "doctor"]), "opus medium off");
     assert_eq!(none(&["--job", "docsweep"]), "sonnet medium off");
     assert_eq!(
         SettingsLine::line(&words(&["--job", "doctor", "--source"]), None, ON),
@@ -67,7 +67,7 @@ fn no_file_gives_the_defaults() {
     let t = tools("defaults");
     assert_eq!(
         SettingsLine::at(&t, &words(&["tools", "--stage", "plan"])),
-        "opus high off"
+        "opus medium off"
     );
     fs::write(t.join("state/sessions.json"), "not json").unwrap();
     assert_eq!(
@@ -87,7 +87,7 @@ fn no_file_gives_the_defaults() {
             said(&["tools"], &odd),
             source("tools", &odd, ON)
         ],
-        ["opus high off", "sonnet medium off", "api"]
+        ["opus medium off", "sonnet medium off", "api"]
     );
 }
 
@@ -256,18 +256,18 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
         )
     };
     assert_eq!(line_of("plan", "XL", Value::Null), "opus high off");
-    assert_eq!(line_of("build", "XL", Value::Null), "sonnet xhigh off");
+    assert_eq!(line_of("build", "XL", Value::Null), "sonnet high off");
     assert_eq!(
         line_of("plan", "XL", json!({"XL": "high"})),
         "opus high off"
     );
     assert_eq!(
         line_of("build", "XL", json!({"XL": "high"})),
-        "sonnet xhigh off"
+        "sonnet high off"
     );
     assert_eq!(
         line_of("build", "S", json!({"build": {"S": "x"}})),
-        "sonnet medium off"
+        "sonnet low off"
     );
     assert_eq!(
         line_of("build", "L", json!({"build": {"L": "max"}})),
@@ -277,7 +277,7 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
         line_of("plan", "L", json!({"build": {"L": "max"}})),
         "opus high off"
     );
-    assert_eq!(line_of("plan", "", Value::Null), "opus high off");
+    assert_eq!(line_of("plan", "", Value::Null), "opus medium off");
     assert_eq!(line_of("build", "", Value::Null), "sonnet medium off");
     let set = json!({"tools": {"plan": {"model": "opus", "effort": "xhigh"}, "build": {"model": "default", "effort": "by-size"}, "workflows": true}});
     assert_eq!(
@@ -438,9 +438,9 @@ fn an_old_file_and_the_ids_read_the_same() {
     let old = json!({"tools": {"model": "opus", "effort": "low", "workflows": true}, "bugs": {"model": "default", "effort": "max"}});
     assert_eq!(
         said(&["tools", "--stage", "build", "--size", "S"], &old),
-        "opus medium on"
+        "opus low on"
     );
-    assert_eq!(said(&["tools", "--stage", "plan"], &old), "opus high on");
+    assert_eq!(said(&["tools", "--stage", "plan"], &old), "opus medium on");
     assert_eq!(
         said(&["bugs", "--stage", "build"], &old),
         "sonnet medium off"
@@ -473,12 +473,12 @@ fn the_review_row_gives_its_model_and_effort() {
     let none = Value::Null;
     assert_eq!(
         [review("M", &none), review("L", &none), review("XL", &none)],
-        ["opus high off", "opus high off", "opus high off"]
+        ["opus medium off", "opus high off", "fable high off"]
     );
-    assert_eq!(review("S", &none), "opus high off");
+    assert_eq!(review("S", &none), "opus medium off");
     assert_eq!(
         said(&["tools", "--stage", "review"], &none),
-        "opus high off"
+        "opus medium off"
     );
     let saved = json!({"bySize": {"review": {"L": {"model": "opus", "effort": "xhigh"}, "XL": {"effort": "max"}}}});
     assert_eq!(
@@ -487,7 +487,7 @@ fn the_review_row_gives_its_model_and_effort() {
             review("XL", &saved),
             review("M", &saved)
         ],
-        ["opus xhigh off", "opus max off", "opus high off"]
+        ["opus xhigh off", "fable max off", "opus medium off"]
     );
     assert_eq!(
         said(&["tools", "--stage", "build", "--size", "L"], &saved),
@@ -496,6 +496,43 @@ fn the_review_row_gives_its_model_and_effort() {
     let cheap = json!({"bySize": {"review": {"M": {"model": "sonnet"}, "L": {"model": "haiku"}}}});
     assert_eq!(
         [review("M", &cheap), review("L", &cheap)],
-        ["opus high off", "opus high off"]
+        ["opus medium off", "opus high off"]
     );
+}
+
+#[test]
+fn by_size_model_follows_the_size_or_the_pinned_model() {
+    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
+    let mut all = json!({
+        "tools": {"plan": {"model": "by-size", "effort": "by-size"}, "build": {"model": "sonnet", "effort": "by-size"}},
+        "bySize": {
+            "plan": {"S": cell("p-s", "low"), "M": cell("p-m", "medium"), "L": cell("p-l", "high"), "XL": cell("p-xl", "max")},
+            "build": {"S": cell("b-s", "max"), "M": cell("b-m", "high"), "L": cell("b-l", "medium"), "XL": cell("b-xl", "low")}
+        }
+    });
+    let line = |stage: &str, size: &str, all: &Value| {
+        said(&["tools", "--stage", stage, "--size", size], all)
+    };
+    let cells = [
+        ("S", "p-s low off", "max", "b-s"),
+        ("M", "p-m medium off", "high", "b-m"),
+        ("L", "p-l high off", "medium", "b-l"),
+        ("XL", "p-xl max off", "low", "b-xl"),
+    ];
+    for (size, plan, effort, _) in cells {
+        assert_eq!(line("plan", size, &all), plan, "{size}");
+        assert_eq!(
+            line("build", size, &all),
+            format!("sonnet {effort} off"),
+            "{size}"
+        );
+    }
+    all["tools"]["build"]["model"] = json!("by-size");
+    for (size, _, effort, model) in cells {
+        assert_eq!(
+            line("build", size, &all),
+            format!("{model} {effort} off"),
+            "{size}"
+        );
+    }
 }

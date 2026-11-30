@@ -4,15 +4,16 @@ use super::fold::Fold;
 use super::hang::{self, Note, Step};
 use super::holds::Holds;
 use super::items::{self, dots_off, Kind, Size};
-use super::lanes::stamp_at;
+use super::lanes::{stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
 use super::procs::{self, Proc};
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
+use super::ship::ShipTimes;
 use super::shipped::{own_suites, shipped};
-use super::shipping::{Ship, StageState};
+use super::shipping::{Ship, StageState, CHECKED, ITEM_CHANGED};
 use super::stages::{self, Stage, StageName};
 use super::vipneeds;
 use super::when::When;
@@ -55,6 +56,8 @@ pub struct Flight {
     pub parts: Option<PartsRow>,
     #[serde(default)]
     pub step: Option<LastStep>,
+    #[serde(default)]
+    pub earlier: String,
 }
 
 pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
@@ -338,6 +341,44 @@ pub fn unread(flights: &[(&'static str, Result<InFlight, Error>)]) -> Vec<String
         .collect()
 }
 
+fn went_on(c: &Ctx, s: &Ship) -> bool {
+    let Some(checked) = c.lines.iter().rposition(|l| CHECKED.is_match(l)) else {
+        return false;
+    };
+    let after = &c.lines[checked..];
+    let changed = format!("  {} not pushed: {ITEM_CHANGED}", s.commit);
+    s.secs.is_none()
+        && s.cut.is_none()
+        && after.iter().any(|l| l.contains(" start: "))
+        && (s.push == StageState::Done || after.iter().any(|l| l.contains(&changed)))
+}
+
+fn tries_since_push(lines: &[String], item: &str) -> usize {
+    let (mut tries, mut mine) = (0, false);
+    for line in lines {
+        if line.contains(" start: ") {
+            mine = items::same_title(&start_item(line), item);
+            tries += usize::from(mine);
+        } else if mine && ShipTimes::pushed_sha(line).is_some() {
+            tries = 0;
+        }
+    }
+    tries
+}
+
+fn earlier_try(c: &Ctx, item: &str) -> String {
+    let Some(s) = c.runner.ship.as_ref().filter(|s| {
+        s.push != StageState::Done && went_on(c, s) && parts::same_item(&s.title, item)
+    }) else {
+        return String::new();
+    };
+    format!(
+        "try {}: {} not pushed: {ITEM_CHANGED}",
+        tries_since_push(c.lines, item).saturating_sub(1).max(1),
+        s.commit
+    )
+}
+
 fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     let u = hang::usuals(c.lines, c.with.log);
     let ship = c.runner.ship.as_ref();
@@ -350,7 +391,10 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
         s.push == StageState::Done && s.secs.is_none() && s.cut.is_none()
     };
     let finishing = ship.is_some_and(|s| {
-        !s.parked && (s.shipping() || s.nothing) && !(c.runner.building.is_some() && waits_only(s))
+        !s.parked
+            && !went_on(c, s)
+            && (s.shipping() || s.nothing)
+            && !(c.runner.building.is_some() && waits_only(s))
     });
     if testing.is_some() || (ship.is_some() && (rerun.is_some() || finishing)) {
         return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref())
@@ -518,5 +562,6 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         check_logs: vec![],
         parts: row,
         step: None,
+        earlier: earlier_try(c, &item),
     })
 }

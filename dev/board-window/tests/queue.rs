@@ -1065,6 +1065,25 @@ fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
 }
 
 #[test]
+fn an_item_held_after_its_check_is_not_a_queue_row() {
+    let t = Tools::new("held-after-check");
+    let title = "The oak table: legs and top";
+    t.item(
+        "app",
+        "oak",
+        json!({"title": title, "queued": hours_ago(1)}),
+    );
+    t.item("app", "plain", json!({"queued": hours_ago(2)}));
+    for subject in [title, "The oak table, part 2: the top"] {
+        let mut r = builds("x", 0, 0.0);
+        r.building = None;
+        r.ship = serde_json::from_value(json!({"commit": "abc1234", "title": subject, "check": "Done", "push": "Waits", "release": "Waits", "version": ""})).unwrap();
+        let rows = lane(&t, "queue", &[("queue", Ok(r))], &no_prices());
+        assert_eq!(ids(&rows), ["plain"], "{subject}");
+    }
+}
+
+#[test]
 fn a_park_ends_the_running_session_for_that_item_only() {
     let t = Tools::new("park-ends-session");
     t.file("sessions/20261124-010000-build.txt.pid", "101\n");

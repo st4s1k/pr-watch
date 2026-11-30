@@ -78,6 +78,7 @@ fn rust_in_check() -> Flight {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     }
 }
 
@@ -100,6 +101,7 @@ fn rust_in_build() -> Flight {
         parts: None,
         step: None,
         vip: false,
+        earlier: String::new(),
     }
 }
 

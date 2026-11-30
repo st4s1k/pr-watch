@@ -56,7 +56,12 @@ impl Shown {
             .chars()
             .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
             .collect();
-        let layout = dir.join(format!("{name}.json"));
+        let walker = std::thread::current()
+            .name()
+            .filter(|thread| thread.starts_with("walk"))
+            .map(|thread| format!("-{thread}"))
+            .unwrap_or_default();
+        let layout = dir.join(format!("{name}{walker}.json"));
         let _ = std::fs::remove_file(&layout);
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1400.0, 900.0))

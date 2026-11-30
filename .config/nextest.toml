@@ -10,9 +10,10 @@ retries = 0
 slow-timeout = { period = "60s", terminate-after = 3 }
 leak-timeout = "200ms"
 
-# One test walks every listed control of the window, one after another: it takes over two minutes
+# One test walks every listed control of the window on four threads of its own, so it takes four test slots
 [[profile.default.overrides]]
 filter = "test(a_control_the_window_has_presses_and_sends_what_its_line_names)"
+threads-required = 4
 slow-timeout = { period = "60s", terminate-after = 10 }
 
 # The fakes (fake-gh, fake-claude...) build once and start once before any test starts (testkit's warm-fakes: the first

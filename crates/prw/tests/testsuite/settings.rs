@@ -343,6 +343,17 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         "{everywhere}"
     );
     assert!(everywhere.contains("src/other.md"), "{everywhere}");
+    let either = s
+        .prw(&["read", "refs", "grep", "queue|nothing-such", "arch"])
+        .out;
+    assert!(
+        either.contains("arch:docs/adr.md:1:use the queue"),
+        "{either}"
+    );
+    let fixed = s
+        .prw(&["read", "refs", "grep", "-F", "queue|nothing-such", "arch"])
+        .out;
+    assert!(!fixed.contains("adr.md"), "{fixed}");
     let docs = s
         .prw(&["read", "refs", "grep", "queue", "arch", "--", "docs"])
         .out;

@@ -256,7 +256,7 @@ impl<'a> RefRead<'a> {
                 Err(why) => return Err(why),
             };
             let kind = Kind::of(&record);
-            let mut git: Vec<&str> = vec!["grep", "-n", "-I"];
+            let mut git: Vec<&str> = vec!["grep", "-n", "-I", "-E"];
             git.extend(options.iter().chain(patterns.iter()).copied());
             match kind {
                 Kind::Git => git.extend([commit.as_str(), "--"]),

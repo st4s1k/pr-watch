@@ -20,7 +20,7 @@ Write what you report by the `writing-std` skill.
 prw read refs sync                                   # 1. first: git fetch each repo, one line each
 prw read refs status                                 # the repos, the commit read, the last fetch, the last failure
 prw read refs ls <repo> [<dir>]                      # 2. a folder's names ("/" after a folder)
-prw read refs grep [-i] [-l] <pattern> [<repo>] [-- <path>...]   # search: <repo>:<path>:<line>:<text>
+prw read refs grep [-i] [-l] <pattern> [<repo>] [-- <path>...]   # search: <repo>:<path>:<line>:<text>; 'a|b' finds either
 prw read refs show <repo> <path>                     # 3. one file
 prw read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link to cite, at the commit read
 ```

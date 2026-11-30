@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused bare `prw heartbeat` names `prw review heartbeat`
+- **Fixed** A review session that leaves out `review` hears the full word, such as `prw review heartbeat`.
+  Errors no longer asks you to send that warning to whoever keeps PR Watch.
+
 ### `prw read refs grep` reads `a|b` as either word
 - **Fixed** `prw read refs grep` finds the lines with either word of `a|b`, not `no match`. Your own `-F`,
   `-P` or `-G` still works.

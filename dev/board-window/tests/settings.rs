@@ -88,10 +88,10 @@ fn a_bad_model_and_effort_are_red() {
     assert!(model.contains("tools build model \"bad model\""), "{model}");
     let effort = tools.build.effort.clone().unwrap_err();
     assert!(effort.contains("tools build effort \"x\""), "{effort}");
-    let size = s.by_size.plan["M"].clone().unwrap_err();
+    let size = s.by_size.plan["M"].effort.clone().unwrap_err();
     assert!(size.contains("\"x\""), "{size}");
-    assert_eq!(s.by_size.plan["S"], Ok("medium".to_string()));
-    assert_eq!(s.by_size.build["M"], Ok("medium".to_string()));
+    assert_eq!(s.by_size.plan["S"].effort, Ok("medium".to_string()));
+    assert_eq!(s.by_size.build["M"].effort, Ok("medium".to_string()));
 }
 
 #[test]
@@ -99,23 +99,24 @@ fn a_missing_value_is_the_runners_default() {
     let t = Tools::new("set-missing");
     let s = read_in(&t);
     assert_eq!(s.lanes.len(), 5);
+    for key in ["", "bugs", "refactor"] {
+        let lane = &s.lanes[key];
+        for stage in [&lane.plan, &lane.build] {
+            assert_eq!(
+                (stage.model.as_deref(), stage.effort.as_deref()),
+                (Ok("by-size"), Ok("by-size"))
+            );
+        }
+    }
     for lane in s.lanes.values() {
-        assert_eq!(
-            (lane.plan.model.as_deref(), lane.plan.effort.as_deref()),
-            (Ok("opus"), Ok("by-size"))
-        );
-        assert_eq!(
-            (lane.build.model.as_deref(), lane.build.effort.as_deref()),
-            (Ok("sonnet"), Ok("by-size"))
-        );
         assert_eq!(
             (lane.workflows, lane.source.clone()),
             (false, Ok(Source::Order))
         );
     }
     assert_eq!((s.by_size.plan.len(), s.by_size.build.len()), (4, 4));
-    assert_eq!(s.by_size.plan["XL"], Ok("high".to_string()));
-    assert_eq!(s.by_size.build["XL"], Ok("xhigh".to_string()));
+    assert_eq!(s.by_size.plan["XL"].model, Ok("fable".to_string()));
+    assert_eq!(s.by_size.build["XL"].effort, Ok("high".to_string()));
     assert_eq!(
         (
             s.api_credit,
@@ -158,7 +159,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
             doctor.effort.as_deref(),
             &doctor.source
         ),
-        (Ok("opus"), Ok("high"), &Ok(Source::Order))
+        (Ok("opus"), Ok("medium"), &Ok(Source::Order))
     );
     let docsweep = &s.jobs["docsweep"];
     assert_eq!(
@@ -252,8 +253,8 @@ fn an_old_flat_by_size_is_the_plan_row() {
     let t = Tools::new("set-flat");
     put(&t, json!({"bySize": {"XL": "low"}}));
     let s = read_in(&t);
-    assert_eq!(s.by_size.plan["XL"], Ok("low".to_string()));
-    assert_eq!(s.by_size.build["XL"], Ok("xhigh".to_string()));
+    assert_eq!(s.by_size.plan["XL"].effort, Ok("low".to_string()));
+    assert_eq!(s.by_size.build["XL"].effort, Ok("high".to_string()));
 }
 
 #[test]
@@ -559,4 +560,34 @@ fn an_old_quota_read_holds_no_step_back() {
         &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string(),
     );
     assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
+}
+
+#[test]
+fn an_old_by_size_without_models_takes_the_default_models() {
+    let t = Tools::new("set-old-by-size");
+    put(
+        &t,
+        json!({"bySize": {"plan": {"S": "low"}, "build": {"XL": "max"}}}),
+    );
+    let s = read_in(&t);
+    let cell = |stage: &str, size: &str| {
+        let got = &s.by_size.row(stage)[size];
+        (got.model.clone().unwrap(), got.effort.clone().unwrap())
+    };
+    assert_eq!(cell("plan", "S"), ("sonnet".into(), "low".into()));
+    assert_eq!(cell("build", "XL"), ("opus".into(), "max".into()));
+    assert!(s.unread().is_empty(), "{:?}", s.unread());
+}
+
+#[test]
+fn runners_without_a_file_take_their_defaults() {
+    let t = Tools::new("set-lane-defaults");
+    let s = read_in(&t);
+    let tests = &s.lanes["testfix"].plan;
+    assert_eq!(
+        (tests.model.as_deref(), tests.effort.as_deref()),
+        (Ok("sonnet"), Ok("medium"))
+    );
+    assert_eq!(s.lanes["tools"].build.model.as_deref(), Ok("sonnet"));
+    assert_eq!(s.lanes[""].plan.model.as_deref(), Ok("by-size"));
 }

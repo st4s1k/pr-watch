@@ -4,10 +4,7 @@ use super::Settings as SessionSettings;
 use crate::cmds::devhome::DevHome;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::reader::record;
-use crate::reader::settings::{
-    by_size, job, lane, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS,
-    LANES,
-};
+use crate::reader::settings::{by_size, job, lane, Source, JOBS, LANES};
 use crate::reader::sources::{Orders, Step};
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -26,46 +23,6 @@ impl SettingsLine {
         got.map(String::as_str)
             .filter(|value| allowed.contains(value))
             .unwrap_or(fallback)
-    }
-
-    fn by_size_effort(sizes: &BySize, stage: &str, size: &str) -> String {
-        let size = if SIZES.contains(&size) { size } else { "M" };
-        let defaults = if stage == "plan" {
-            BY_SIZE_PLAN
-        } else {
-            BY_SIZE_BUILD
-        };
-        let default = defaults
-            .iter()
-            .find(|(s, _)| *s == size)
-            .map_or("medium", |(_, effort)| effort);
-        sizes
-            .row(stage)
-            .get(size)
-            .and_then(|cell| cell.clone().ok())
-            .unwrap_or_else(|| default.to_string())
-    }
-
-    fn review_cell(sizes: &BySize, size: &str) -> (String, String) {
-        let size = if BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) {
-            size
-        } else {
-            "M"
-        };
-        let (_, model, effort) = BY_SIZE_REVIEW
-            .iter()
-            .find(|(s, ..)| *s == size)
-            .copied()
-            .unwrap_or(BY_SIZE_REVIEW[0]);
-        let saved = sizes.review.get(size);
-        let own = |cell: Option<&Result<String, String>>, default: &str| {
-            cell.and_then(|k| k.clone().ok())
-                .unwrap_or_else(|| default.to_string())
-        };
-        (
-            own(saved.map(|s| &s.model), model),
-            own(saved.map(|s| &s.effort), effort),
-        )
     }
 
     fn said(model: &str, effort: String, flows: &str, args: &[String]) -> String {
@@ -166,26 +123,15 @@ impl SettingsLine {
         let s = lane(&got, id);
         let stage = Self::option(args, "--stage", &STAGES, "build");
         let size = Self::option(args, "--size", &SIZES, "");
+        let (model, effort) = match stage {
+            "review" => by_size(&all).cell(stage, size),
+            _ => s.resolved(&by_size(&all), stage, size),
+        };
         if args.iter().any(|a| a == "--source") {
-            let row = match stage {
-                "plan" => SessionSettings {
-                    model: s.plan.model.as_deref().unwrap_or_default().to_string(),
-                    effort: s.plan.effort.as_deref().unwrap_or_default().to_string(),
-                    flows: String::new(),
-                },
-                "review" => {
-                    let (model, effort) = Self::review_cell(&by_size(&all), size);
-                    SessionSettings {
-                        model,
-                        effort,
-                        flows: String::new(),
-                    }
-                }
-                _ => SessionSettings {
-                    model: s.build.model.as_deref().unwrap_or_default().to_string(),
-                    effort: s.build.effort.as_deref().unwrap_or_default().to_string(),
-                    flows: String::new(),
-                },
+            let row = SessionSettings {
+                model,
+                effort,
+                flows: String::new(),
             };
             return Self::first_ready(
                 chains,
@@ -196,29 +142,9 @@ impl SettingsLine {
             );
         }
         if stage == "review" {
-            let (model, effort) = Self::review_cell(&by_size(&all), size);
             return format!("{model} {effort} off");
         }
-        let (model, effort) = Self::stage_of(&s, &by_size(&all), stage, size);
         Self::said(&model, effort, if s.workflows { "on" } else { "off" }, args)
-    }
-
-    pub(crate) fn stage_of(
-        s: &LaneSet,
-        sizes: &BySize,
-        stage: &str,
-        size: &str,
-    ) -> (String, String) {
-        let (part, model) = if stage == "plan" {
-            (&s.plan, "opus")
-        } else {
-            (&s.build, "sonnet")
-        };
-        let effort = match part.effort.as_deref() {
-            Ok(effort) if effort != "by-size" => effort.to_string(),
-            _ => Self::by_size_effort(sizes, stage, size),
-        };
-        (part.model.as_deref().unwrap_or(model).to_string(), effort)
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {

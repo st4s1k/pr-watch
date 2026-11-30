@@ -2,11 +2,10 @@ use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::settings::{
-    by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD,
-    BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
+    by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, BySize, LaneSet,
+    Source, Stage, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
 };
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
@@ -20,7 +19,6 @@ const PARTS: [&str; 7] = [
     "builders",
 ];
 pub const SOURCES: [&str; 4] = ["subscription", "api", "antigravity", "order"];
-const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
@@ -28,7 +26,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
-by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value> | auto-update <on|off>";
+by-size <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
 pub struct SetSetting;
 
@@ -50,10 +48,17 @@ impl SetSetting {
         }
     }
 
-    fn lane_json(set: &LaneSet) -> Value {
+    fn lane_json(set: &LaneSet, id: &str) -> Value {
+        let defaults = lane(&Map::new(), id);
+        let stage = |got: &Stage, default: &Stage| {
+            json!({
+                "model": Self::known(&got.model, default.model.as_deref().unwrap_or_default()),
+                "effort": Self::known(&got.effort, default.effort.as_deref().unwrap_or_default()),
+            })
+        };
         let mut lane = json!({
-            "plan": {"model": Self::known(&set.plan.model, "opus"), "effort": Self::known(&set.plan.effort, "by-size")},
-            "build": {"model": Self::known(&set.build.model, "sonnet"), "effort": Self::known(&set.build.effort, "by-size")},
+            "plan": stage(&set.plan, &defaults.plan),
+            "build": stage(&set.build, &defaults.build),
             "workflows": set.workflows,
         });
         if let Some(source) = Self::source_text(&set.source) {
@@ -156,84 +161,54 @@ impl SetSetting {
         })
     }
 
-    fn by_size_cell(
-        tools: &Path,
-        stage: &str,
-        size: &str,
-        effort: &str,
-    ) -> Result<Option<(String, String, String)>, Error> {
-        if !["plan", "build"].contains(&stage)
-            || !SIZES.contains(&size)
-            || !SIZE_EFFORTS.contains(&effort)
-        {
-            return Err(Self::wrong());
-        }
-        Self::edit(tools, |all| {
-            let mut now = Self::by_size_json(&by_size(all));
-            let was = now[stage][size].as_str().unwrap_or_default().to_string();
-            now[stage][size] = json!(effort);
-            all.insert("bySize".into(), now);
-            Some((format!("by size {stage} {size}"), was, effort.into()))
-        })
-    }
-
     fn by_size_json(rows: &BySize) -> Value {
-        let row = |r: &BTreeMap<String, Result<String, String>>,
-                   defaults: &[(&str, &str)]|
-         -> Map<String, Value> {
-            defaults
+        let row = |stage: &str| -> Map<String, Value> {
+            by_size_defaults(stage)
                 .iter()
-                .map(|(s, d)| {
+                .map(|(size, ..)| {
+                    let (model, effort) = rows.cell(stage, size);
                     (
-                        (*s).to_string(),
-                        json!(r.get(*s).and_then(|e| e.as_deref().ok()).unwrap_or(d)),
+                        (*size).to_string(),
+                        json!({"model": model, "effort": effort}),
                     )
                 })
                 .collect()
         };
-        let cell = |(size, model, effort): &(&str, &str, &str)| {
-            let got = rows.review.get(*size);
-            let part = |pick: Option<&Result<String, String>>, default: &str| {
-                json!(pick.and_then(|k| k.as_deref().ok()).unwrap_or(default))
-            };
-            (
-                (*size).to_string(),
-                json!({"model": part(got.map(|s| &s.model), model), "effort": part(got.map(|s| &s.effort), effort)}),
-            )
-        };
-        let review: Map<String, Value> = BY_SIZE_REVIEW.iter().map(cell).collect();
-        json!({"plan": row(&rows.plan, &BY_SIZE_PLAN), "build": row(&rows.build, &BY_SIZE_BUILD), "review": review})
+        json!({"plan": row("plan"), "build": row("build"), "review": row("review")})
     }
 
-    fn by_size_review(
+    fn by_size_part(
         tools: &Path,
+        stage: &str,
         size: &str,
         part: &str,
         value: &str,
     ) -> Result<Option<(String, String, String)>, Error> {
-        if !BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) || !["model", "effort"].contains(&part)
+        if !["plan", "build", "review"].contains(&stage)
+            || !by_size_defaults(stage).iter().any(|(s, ..)| *s == size)
+            || !["model", "effort"].contains(&part)
         {
             return Err(Self::wrong());
         }
-        if part == "model" && !review_model(value) {
+        if stage == "review" && part == "model" && !review_model(value) {
             return Err(Error::Refused(format!(
                 "by size review {size} model \"{value}\": a review never runs on Sonnet or Haiku"
             )));
         }
-        if (part == "model" && !model_ok(value))
+        if (part == "model" && !cell_model(stage, value))
             || (part == "effort" && !SIZE_EFFORTS.contains(&value))
         {
             return Err(Self::wrong());
         }
         Self::edit(tools, |all| {
             let mut now = Self::by_size_json(&by_size(all));
-            let was = now["review"][size][part]
+            let was = now[stage][size][part]
                 .as_str()
                 .unwrap_or_default()
                 .to_string();
-            now["review"][size][part] = json!(value);
+            now[stage][size][part] = json!(value);
             all.insert("bySize".into(), now);
-            Some((format!("by size review {size} {part}"), was, value.into()))
+            Some((format!("by size {stage} {size} {part}"), was, value.into()))
         })
     }
 
@@ -270,7 +245,7 @@ impl SetSetting {
                 .cloned()
                 .unwrap_or_default();
             let mut now = Value::Object(got.clone());
-            let checked = Self::lane_json(&lane(&got, id));
+            let checked = Self::lane_json(&lane(&got, id), id);
             for (part, value) in checked.as_object().into_iter().flatten() {
                 now[part] = value.clone();
             }
@@ -343,17 +318,12 @@ impl SetSetting {
         let said = match at(0).unwrap_or("") {
             "keep-logs-days" => Self::keep_days(tools, at(1).unwrap_or(""))?,
             "auto-update" => Self::auto_update(tools, at(1).unwrap_or(""))?,
-            "by-size" if at(1) == Some("review") => Self::by_size_review(
-                tools,
-                at(2).unwrap_or(""),
-                at(3).unwrap_or(""),
-                at(4).unwrap_or(""),
-            )?,
-            "by-size" => Self::by_size_cell(
+            "by-size" => Self::by_size_part(
                 tools,
                 at(1).unwrap_or(""),
                 at(2).unwrap_or(""),
                 at(3).unwrap_or(""),
+                at(4).unwrap_or(""),
             )?,
             job if JOBS.iter().any(|(k, ..)| *k == job) => {
                 Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?

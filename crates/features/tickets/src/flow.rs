@@ -42,7 +42,10 @@ impl Facts<'_> {
         if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done"));
         }
-        if Step::AFTER_PR.contains(&step) && step != Step::MovingJira && ended {
+        if Step::AFTER_PR.contains(&step)
+            && !matches!(step, Step::MovingJira | Step::YourCall)
+            && ended
+        {
             if self.done {
                 return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
             }

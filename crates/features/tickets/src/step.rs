@@ -20,6 +20,7 @@ states!(Step {
     Pr,
     Finishing,
     MovingJira,
+    YourCall,
     Done,
     Over,
     NotYours,
@@ -82,6 +83,7 @@ fn def(state: Step) -> StateDef {
             Owner::App,
             Limit::Wait("a sibling, main's run, your answer or a failed call"),
         ),
+        Step::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
         Step::Done => StateDef {
             id: "done",
             word: "Done",
@@ -120,7 +122,13 @@ impl Step {
         Step::Pr,
     ];
 
-    pub const AFTER_PR: [Step; 4] = [Step::Pr, Step::Finishing, Step::MovingJira, Step::Over];
+    pub const AFTER_PR: [Step; 5] = [
+        Step::Pr,
+        Step::Finishing,
+        Step::MovingJira,
+        Step::YourCall,
+        Step::Over,
+    ];
 
     pub(crate) fn jira(self) -> Option<Column> {
         match self {
@@ -132,7 +140,7 @@ impl Step {
             | Step::Stopped
             | Step::Finishing => Some(Column::Start),
             Step::Pr => Some(Column::PrOpened),
-            Step::MovingJira | Step::Over => Some(Column::Merged),
+            Step::MovingJira | Step::YourCall | Step::Over => Some(Column::Merged),
             Step::Waits | Step::Done | Step::NotYours => None,
         }
     }
@@ -215,6 +223,16 @@ impl State for Step {
                     &[
                         link(StepEvent::InJira, Step::Done, CHECK_OR_YOU),
                         link(StepEvent::NotNow, Step::Done, YOU),
+                        link(StepEvent::NoWay, Step::YourCall, CHECK),
+                    ]
+                }
+            }
+            Step::YourCall => {
+                const {
+                    &[
+                        link(StepEvent::InJira, Step::Done, CHECK_OR_YOU),
+                        link(StepEvent::NotNow, Step::Done, YOU),
+                        link(StepEvent::Way, Step::MovingJira, CHECK),
                     ]
                 }
             }
@@ -246,7 +264,7 @@ impl State for Step {
     fn shared() -> Vec<(Step, Link<Step>)> {
         let done = Step::ALL
             .iter()
-            .filter(|from| !matches!(**from, Step::Done | Step::MovingJira))
+            .filter(|from| !matches!(**from, Step::Done | Step::MovingJira | Step::YourCall))
             .map(|&from| {
                 let done = link(StepEvent::AllMerged, Step::Done, CHECK);
                 (

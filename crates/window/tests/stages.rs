@@ -509,7 +509,7 @@ fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() 
         );
         seen += 1;
     }
-    assert_eq!(seen, 13, "every state has its box");
+    assert_eq!(seen, 14, "every state has its box");
     let zoomed =
         |harness: &mut Harness<'static, App>| harness.get_by_label("Stage Building").rect().width();
     let fitted = zoomed(&mut harness);

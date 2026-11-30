@@ -14,7 +14,7 @@ pub struct Stay<'a> {
 }
 
 fn settled(step: &str, finish_on: bool) -> bool {
-    matches!(step, "done" | "moving_jira") || (step == "finishing" && !finish_on)
+    matches!(step, "done" | "moving_jira" | "your_call") || (step == "finishing" && !finish_on)
 }
 
 fn stayed(merged: i64, stay_minutes: i64, now: i64) -> bool {

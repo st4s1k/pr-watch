@@ -1,5 +1,6 @@
 use prw_core::action::{Tell, Told};
 use prw_core::config::Settings;
+use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -364,6 +365,10 @@ impl Press {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
+        };
+        let _turn = match FileLock::wait(&state_dir.push_lock()) {
+            Ok(turn) => turn,
+            Err(why) => return (false, format!("{toast}: {why}")),
         };
         if keep::Keep::on(ctx.conn)
             .staged(&key)

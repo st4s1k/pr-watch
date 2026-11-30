@@ -48,6 +48,10 @@ impl StateDir {
         self.join("rebase.lock")
     }
 
+    pub fn push_lock(&self) -> PathBuf {
+        self.join("push.lock")
+    }
+
     pub fn db(&self) -> PathBuf {
         self.join("pr-watch.db")
     }

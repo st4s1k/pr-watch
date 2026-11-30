@@ -9,6 +9,7 @@ pub mod appmenu;
 pub mod appstart;
 pub mod around;
 pub mod ask;
+pub mod asked;
 pub mod banner;
 pub mod bars;
 pub mod busyask;
@@ -144,6 +145,7 @@ pub mod shell;
 pub mod shutdownask;
 pub mod sidebar;
 pub mod slot;
+pub mod slotpanels;
 pub mod slotstate;
 #[cfg(target_os = "macos")]
 pub mod smlogin;

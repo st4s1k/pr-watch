@@ -4,6 +4,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::config::Settings;
 use prw_core::jira::Jira;
+use prw_core::programs::HostPrograms;
 use prw_firstrun::login::DeviceLogin;
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
@@ -103,7 +104,7 @@ impl AccountRoutes {
                         return (200, json!({"ok": true, "signIn": state}));
                     }
                 }
-                match DeviceLogin::start(&host) {
+                match DeviceLogin::start(&HostPrograms, &host) {
                     Ok(login) => {
                         let state = login.state();
                         *slot = Some(login);

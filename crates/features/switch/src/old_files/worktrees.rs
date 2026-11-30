@@ -1,9 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::git;
-use prw_core::gitcli::GitCli;
+use prw_core::git::{self, Files, Git};
 use prw_core::statedir::StateDir;
+use prw_core::GitError;
 
 use super::tally::Tally;
 use crate::Error;
@@ -12,11 +12,12 @@ const FOLDERS: [&str; 3] = [".dev", ".passes", ".private"];
 
 pub struct Worktrees<'a> {
     state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> Worktrees<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn new(state_dir: &'a StateDir, git: Option<&'a dyn Git>) -> Self {
+        Self { state_dir, git }
     }
 
     pub fn found(&self) -> Vec<PathBuf> {
@@ -57,21 +58,15 @@ impl<'a> Worktrees<'a> {
             .ok_or_else(|| Error::CloneGone(clone.to_path_buf()))
     }
 
-    fn work(git: &GitCli, worktree: &Path) -> Option<String> {
-        let status = match git.read(worktree, &["status", "--porcelain"], &[]) {
-            Ok((_, out)) => out,
+    fn work(git: &dyn Git, worktree: &Path) -> Option<String> {
+        match git.files(worktree, Files::Changed) {
+            Ok(changed) if changed.is_empty() => {}
+            Ok(_) => return Some("it has a change".into()),
             Err(failed) => return Some(format!("git status failed: {}", git::said(failed))),
-        };
-        if !status.trim().is_empty() {
-            return Some("it has a change".into());
         }
-        match git.read(
-            worktree,
-            &["rev-list", "-1", "HEAD", "--not", "--remotes"],
-            &[],
-        ) {
-            Ok((_, out)) if out.trim().is_empty() => None,
-            Ok(_) => Some("it has a commit on no remote branch".into()),
+        match git.unpushed(worktree) {
+            Ok(false) => None,
+            Ok(true) => Some("it has a commit on no remote branch".into()),
             Err(failed) => Some(format!("git rev-list failed: {}", git::said(failed))),
         }
     }
@@ -95,19 +90,11 @@ impl<'a> Worktrees<'a> {
     pub fn remove(&self, dry: bool) -> (Tally, Vec<String>) {
         let mut tally = Tally::default();
         let mut lines = Vec::new();
-        let worktrees = self.found();
-        if worktrees.is_empty() {
-            return (tally, lines);
-        }
-        let git = GitCli::find();
-        for worktree in worktrees {
+        for worktree in self.found() {
             let shown = worktree.display();
-            let git = match &git {
-                Ok(git) => git,
-                Err(why) => {
-                    lines.push(format!("worktree kept, {why}: {shown}"));
-                    continue;
-                }
+            let Some(git) = self.git else {
+                lines.push(format!("worktree kept, {}: {shown}", GitError::NoGit));
+                continue;
             };
             let clone = match Self::clone_of(&worktree) {
                 Ok(clone) => clone,
@@ -128,8 +115,8 @@ impl<'a> Worktrees<'a> {
                 continue;
             }
             let bytes = Self::folder_bytes(&worktree);
-            match git.run(&clone, &["worktree", "remove", &worktree.to_string_lossy()]) {
-                Ok(_) => {
+            match git.drop_clean_worktree(&clone, &worktree) {
+                Ok(()) => {
                     tally.deleted += 1;
                     tally.bytes += bytes;
                 }
@@ -147,3 +134,7 @@ impl<'a> Worktrees<'a> {
         (tally, lines)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/worktrees.rs"]
+mod tests;

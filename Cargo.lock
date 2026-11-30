@@ -4431,6 +4431,7 @@ dependencies = [
 name = "prw-firstrun"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "prw-install",
  "prw-settings",
@@ -4486,6 +4487,7 @@ dependencies = [
 name = "prw-install"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "prw-settings",
  "serde_json",
@@ -4681,6 +4683,7 @@ dependencies = [
 name = "prw-switch"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "prw-install",
  "prw-pr",

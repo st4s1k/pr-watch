@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::gitcli::GitCli;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 
 use crate::release::Release;
@@ -21,12 +21,13 @@ pub struct Merged {
 }
 
 pub struct Merge<'a> {
-    pub state_dir: &'a StateDir,
+    state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> Merge<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Merge<'a> {
-        Merge { state_dir }
+    pub fn new(state_dir: &'a StateDir, git: Option<&'a dyn Git>) -> Merge<'a> {
+        Merge { state_dir, git }
     }
 
     fn files(dir: &Path, under: &Path, into: &mut Vec<PathBuf>) {
@@ -54,20 +55,10 @@ impl<'a> Merge<'a> {
         })
     }
 
-    fn merge_file(git: Option<&GitCli>, copy: &Path, base: &Path, new: &Path) -> Result<bool, ()> {
-        let git = git.ok_or(())?;
-        let args = [
-            "merge-file",
-            "-p",
-            &copy.to_string_lossy(),
-            &base.to_string_lossy(),
-            &new.to_string_lossy(),
-        ];
-        let also: Vec<i32> = (1..=127).collect();
-        match git.read(copy.parent().unwrap_or(Path::new(".")), &args, &also) {
-            Ok((0, merged)) => fs::write(copy, merged).map(|()| true).map_err(|_| ()),
-            _ => Err(()),
-        }
+    fn merge_file(&self, copy: &Path, base: &Path, new: &Path) -> Result<(), ()> {
+        let git = self.git.ok_or(())?;
+        let merged = git.merge_file(copy, base, new).map_err(drop)?;
+        fs::write(copy, merged).map_err(drop)
     }
 
     fn carry_renamed_bases(&self, shipped: &[String]) {
@@ -84,7 +75,6 @@ impl<'a> Merge<'a> {
     }
 
     pub fn update(&self, release_dir: &Path) -> Result<Merged, SkillsError> {
-        let git = GitCli::find().ok();
         let ships = Release::skills_in(release_dir);
         let mut done = Merged::default();
         let names = Skills::names(release_dir);
@@ -129,15 +119,13 @@ impl<'a> Merge<'a> {
                         false
                     }
                     (Some(_), None) => true,
-                    (Some(_), Some(_)) => {
-                        match Merge::merge_file(git.as_ref(), &mine, &was, &now) {
-                            Ok(_) => {
-                                done.merged += 1;
-                                false
-                            }
-                            Err(()) => true,
+                    (Some(_), Some(_)) => match self.merge_file(&mine, &was, &now) {
+                        Ok(()) => {
+                            done.merged += 1;
+                            false
                         }
-                    }
+                        Err(()) => true,
+                    },
                 };
                 if clash {
                     let mut waiting = mine.clone().into_os_string();

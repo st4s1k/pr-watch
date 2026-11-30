@@ -1,5 +1,7 @@
+use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::memory::Memory;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, log, store};
@@ -10,7 +12,8 @@ use prw_install::SkillsError;
 use crate::agent::Agent;
 use crate::carry::Plan;
 use crate::claude::Claude;
-use crate::{tmux, Error};
+use crate::tmux::Tmux;
+use crate::Error;
 
 pub(crate) const VERSION: &str = "switch-version";
 pub(crate) const TIME: &str = "switch-time";
@@ -20,21 +23,30 @@ pub(crate) const TMUX: &str = "switch-tmux";
 pub struct Switch<'a> {
     state_dir: &'a StateDir,
     registry: &'a Registry,
+    agent: Agent<'a>,
+    tmux: Tmux<'a>,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> Switch<'a> {
-    pub fn new(state_dir: &'a StateDir, registry: &'a Registry) -> Self {
+    pub fn new(
+        state_dir: &'a StateDir,
+        registry: &'a Registry,
+        programs: &'a dyn Programs,
+        git: Option<&'a dyn Git>,
+    ) -> Self {
         Self {
             state_dir,
             registry,
+            agent: Agent::new(state_dir, programs),
+            tmux: Tmux::new(programs),
+            git,
         }
     }
 
     fn old_app(&self) -> bool {
         self.state_dir.join("actions.log").is_file()
-            || Agent::new(self.state_dir)
-                .plist()
-                .is_some_and(|plist| plist.is_file())
+            || self.agent.plist().is_some_and(|plist| plist.is_file())
     }
 
     fn skills(&self, dry: bool) -> Vec<String> {
@@ -43,7 +55,7 @@ impl<'a> Switch<'a> {
         }
         let merged = Release::folder()
             .map_err(SkillsError::from)
-            .and_then(|folder| Merge::new(self.state_dir).update(&folder));
+            .and_then(|folder| Merge::new(self.state_dir, self.git).update(&folder));
         match merged {
             Ok(done) if done.clashes.is_empty() => vec![format!("skills: {} files taken from the release", done.merged)],
             Ok(done) => done
@@ -64,8 +76,8 @@ impl<'a> Switch<'a> {
         }
         let now = clock::now();
         if old {
-            lines.push(Agent::new(self.state_dir).retire(dry));
-            let step = tmux::end(dry);
+            lines.push(self.agent.retire(dry));
+            let step = self.tmux.end(dry);
             lines.push(step.line);
             if let (Some(conn), Some(state)) = (conn.as_ref(), step.state) {
                 Memory::on(conn).set(TMUX, state, now)?;
@@ -115,17 +127,11 @@ impl<'a> Switch<'a> {
         if !self.old_app() {
             return;
         }
-        if Agent::new(self.state_dir)
-            .plist()
-            .is_some_and(|plist| plist.is_file())
-        {
-            log::action(&format!(
-                "switch: {}",
-                Agent::new(self.state_dir).retire(false)
-            ));
+        if self.agent.plist().is_some_and(|plist| plist.is_file()) {
+            log::action(&format!("switch: {}", self.agent.retire(false)));
         }
         if Memory::on(&conn).get(TMUX).ok().flatten().as_deref() == Some("waiting") {
-            let step = tmux::end(false);
+            let step = self.tmux.end(false);
             log::action(&format!("switch: {}", step.line));
             if let Some(state) = step.state {
                 let _ = Memory::on(&conn).set(TMUX, state, clock::now());
@@ -133,3 +139,7 @@ impl<'a> Switch<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/switch.rs"]
+mod tests;

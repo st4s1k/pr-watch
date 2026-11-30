@@ -1,4 +1,6 @@
+use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Child;
 use std::time::Duration;
 
 use crate::process::Failed;
@@ -19,4 +21,7 @@ pub trait Programs: Send + Sync {
         command: &str,
         limit: Duration,
     ) -> Result<(bool, String), Failed>;
+    fn tmux(&self, args: &[String]) -> Result<String, Failed>;
+    fn launchctl_bootout(&self, target: &str) -> Result<(), Failed>;
+    fn gh_login(&self, host: &str) -> io::Result<Child>;
 }

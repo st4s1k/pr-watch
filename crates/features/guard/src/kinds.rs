@@ -207,6 +207,7 @@ const REVIEW: Spec = Spec {
                 "resolve",
                 "hide",
                 "post",
+                "edit",
                 "tidy",
                 "end-pass",
                 "release",

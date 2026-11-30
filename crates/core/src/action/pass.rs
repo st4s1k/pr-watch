@@ -28,6 +28,10 @@ pub enum PassMove<'a> {
     Threads,
     Hide(&'a str),
     Post(&'a str),
+    Edit {
+        comment: &'a str,
+        file: &'a str,
+    },
     Release,
     EndPass,
     Settle {
@@ -69,7 +73,7 @@ impl PlanWord<'_> {
     pub const USAGE: &'static str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 }
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review resolve <repo> <thread-id> (the id from prw review threads), prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|edit|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review resolve <repo> <thread-id> (the id from prw review threads), prw review tidy";
 
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     match rest {
@@ -98,6 +102,7 @@ fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
         ("threads", []) => PassMove::Threads,
         ("hide", [review]) => PassMove::Hide(review),
         ("post", [file]) => PassMove::Post(file),
+        ("edit", [comment, file]) => PassMove::Edit { comment, file },
         ("release", []) => PassMove::Release,
         ("end-pass", []) => PassMove::EndPass,
         ("settle", [finding, verdict, texts @ ..]) => PassMove::Settle {

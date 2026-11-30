@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
+use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::version::Version;
 
@@ -62,26 +63,21 @@ impl WhatsNew {
             .collect()
     }
 
-    pub fn answer(query: &HashMap<String, String>) -> Value {
+    pub fn refused(message: impl Into<String>) -> Value {
+        json!({"ok": false, "entries": [], "more": false, "message": message.into()})
+    }
+
+    pub fn answer(query: &HashMap<String, String>, here: &Here, git: Option<&dyn Git>) -> Value {
         let Some(asked) = ["since", "at", "before"]
             .into_iter()
             .find(|key| query.contains_key(*key))
         else {
-            return json!({"ok": false, "entries": [], "more": false, "message": "ask since, at or before"});
-        };
-        let here = match Here::find() {
-            Ok(here) => here,
-            Err(why) => {
-                return json!({"ok": false, "entries": [], "more": false, "message": why.to_string()})
-            }
+            return Self::refused("ask since, at or before");
         };
         let all = WhatsNew {
             entries: Notes(&here.changelog()).sections(),
         };
-        let (running, wanted) = (
-            here.version(here.git().ok().as_ref()),
-            query[asked].as_str(),
-        );
+        let (running, wanted) = (here.version(git), query[asked].as_str());
         let (found, most) = match asked {
             "since" => (all.since(wanted, &running, here.app.is_some()), SINCE_MOST),
             "at" => (

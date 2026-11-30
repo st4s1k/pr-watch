@@ -10,17 +10,13 @@ pub struct UpdateWords<'a> {
 
 impl UpdateWords<'_> {
     pub fn run(&self, said: Parsed<Update>) -> Reply {
-        let state_dir = self.state_dir;
+        let updates = prw_updates::Updates::of(self.state_dir);
         let answer = match said? {
-            Update::Check => prw_updates::Look::of(state_dir).look_now(),
-            Update::Apply => prw_updates::Apply::new(state_dir, prw_updates::How::Update).run(),
-            Update::Auto => prw_updates::Auto::new(state_dir).run(),
-            Update::Skills => {
-                prw_updates::Apply::new(state_dir, prw_updates::How::Update).merge_installed()
-            }
-            Update::Status => {
-                json!({"ok": true, "update": prw_updates::Look::of(state_dir).status()})
-            }
+            Update::Check => updates.look_now(),
+            Update::Apply => updates.apply(prw_updates::How::Update),
+            Update::Auto => updates.auto(),
+            Update::Skills => updates.merge_installed(),
+            Update::Status => json!({"ok": true, "update": updates.status()}),
         };
         if self.args.json() {
             return Ok(wire::json(answer));

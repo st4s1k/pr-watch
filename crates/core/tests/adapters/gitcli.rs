@@ -306,3 +306,142 @@ fn the_log_of_a_path_names_only_its_commits() {
     let newest = git.log(&work, "HEAD", 1, None).expect("a log");
     assert!(newest.ends_with(" me touched"), "{newest}");
 }
+
+#[test]
+fn the_newest_version_tag_behind_the_head_is_named_and_no_other() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    assert_eq!(git.newest_tag(&work), None);
+    repos.run(&work, &["tag", "v1.0.0"]);
+    repos.commit(&work, "a.txt", "two");
+    repos.run(&work, &["tag", "nightly"]);
+    assert_eq!(git.newest_tag(&work), Some("v1.0.0".into()));
+}
+
+#[test]
+fn only_the_version_tags_merged_into_a_branch_are_listed() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    repos.run(&work, &["tag", "v1.0.0"]);
+    repos.run(&work, &["checkout", "--quiet", "-b", "side"]);
+    repos.commit(&work, "a.txt", "two");
+    repos.run(&work, &["tag", "v2.0.0"]);
+    assert_eq!(
+        git.tags_merged(&work, "main").expect("the tags"),
+        ["v1.0.0"]
+    );
+}
+
+#[test]
+fn the_remotes_the_upstream_and_the_remote_of_the_head_are_named() {
+    let repos = Repos::new();
+    let git = &repos.git;
+    let other = repos.clone_to("other");
+    assert_eq!(git.remotes(&other).expect("the remotes"), ["origin"]);
+    assert_eq!(
+        git.upstream_branch(&other).expect("the upstream"),
+        "origin/main"
+    );
+    assert_eq!(git.head_remote(&other), Some("origin".into()));
+    repos.run(&other, &["checkout", "--quiet", "-b", "loose"]);
+    assert!(git.upstream_branch(&other).is_err());
+    assert_eq!(git.head_remote(&other), None);
+}
+
+#[test]
+fn a_fetch_from_a_remote_brings_the_branch_and_the_tags_it_names() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    let theirs = repos.commit(&other, "a.txt", "theirs");
+    repos.run(&other, &["tag", "v1.1.0"]);
+    repos.run(
+        &other,
+        &[
+            "push",
+            "--quiet",
+            "origin",
+            "HEAD:refs/heads/main",
+            "v1.1.0",
+        ],
+    );
+    let refs = [
+        "+refs/heads/main:refs/remotes/origin/main".to_string(),
+        "+refs/tags/v*:refs/tags/v*".to_string(),
+    ];
+    git.fetch_from(&work, "origin", &refs).expect("the fetch");
+    assert_eq!(git.resolve(&work, "origin/main"), Some(theirs.clone()));
+    assert_eq!(git.resolve(&work, "v1.1.0^{commit}"), Some(theirs));
+}
+
+#[test]
+fn the_titles_of_a_range_are_listed_newest_first_up_to_the_most() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the base");
+    repos.commit(&work, "a.txt", "two");
+    let head = repos.commit(&work, "a.txt", "three");
+    let listed = git.titles(&work, &base, &head, 1).expect("the titles");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].1, "three");
+    assert!(head.starts_with(&listed[0].0), "{listed:?}");
+}
+
+#[test]
+fn a_fast_forward_moves_the_head_and_a_diverged_one_is_refused() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the base");
+    repos.run(&work, &["checkout", "--quiet", "-b", "ahead"]);
+    let ahead = repos.commit(&work, "a.txt", "two");
+    repos.run(&work, &["checkout", "--quiet", "main"]);
+    git.merge_ff(&work, &ahead).expect("a fast-forward");
+    assert_eq!(git.head(&work).expect("the head"), ahead);
+    repos.run(&work, &["reset", "--quiet", "--hard", &base]);
+    repos.commit(&work, "b.txt", "mine");
+    assert!(git.merge_ff(&work, &ahead).is_err());
+}
+
+#[test]
+fn a_restore_puts_the_named_files_back_as_the_head_has_them() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("a.txt"), "mine").expect("a file");
+    std::fs::write(work.join("b.txt"), "mine too").expect("a file");
+    repos.run(&work, &["add", "a.txt"]);
+    git.restore(&work, &["a.txt".into()]).expect("restored");
+    let read = |name: &str| std::fs::read_to_string(work.join(name)).expect("read");
+    assert_eq!(
+        (read("a.txt").as_str(), read("b.txt").as_str()),
+        ("one", "mine too")
+    );
+    assert!(!git.staged(&work));
+}
+
+#[test]
+fn the_tracked_changes_name_both_sides_of_a_rename_and_no_untracked_file() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("a.txt"), "changed").expect("a file");
+    repos.run(&work, &["mv", "b.txt", "d.txt"]);
+    std::fs::write(work.join("new.txt"), "untracked").expect("a file");
+    let mut changed = git.files(&work, Files::Tracked).expect("the changes");
+    changed.sort();
+    assert_eq!(changed, ["a.txt", "b.txt", "d.txt"]);
+}
+
+#[test]
+fn the_expanded_url_of_origin_follows_an_instead_of_rule() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    repos.run(&work, &["remote", "set-url", "origin", "hub:acme/pr-watch"]);
+    repos.run(
+        &work,
+        &["config", "url.https://github.com/.insteadOf", "hub:"],
+    );
+    assert_eq!(
+        git.expanded_url(&work),
+        Some("https://github.com/acme/pr-watch".into())
+    );
+    assert_eq!(git.remote_url(&work), Some("hub:acme/pr-watch".into()));
+}

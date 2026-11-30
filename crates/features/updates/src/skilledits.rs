@@ -3,9 +3,11 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
+use prw_core::clock;
+use prw_core::git::{Files, Git};
+use prw_core::notifier::Notifier;
+use prw_core::notify::Notice;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, notify};
 use prw_errors::Report;
 
 use crate::time;
@@ -13,7 +15,8 @@ use crate::Error;
 
 pub(crate) struct SkillEdits<'a> {
     pub state_dir: &'a StateDir,
-    pub git: &'a GitCli,
+    pub git: &'a dyn Git,
+    pub notifier: &'a dyn Notifier,
     pub dir: &'a Path,
 }
 
@@ -25,35 +28,21 @@ impl SkillEdits<'_> {
     }
 
     fn changed(&self) -> Result<BTreeSet<String>, Error> {
-        let listing = self
+        Ok(self
             .git
-            .read(
-                self.dir,
-                &[
-                    "status",
-                    "--porcelain",
-                    "--untracked-files=no",
-                    "--",
-                    "skills",
-                ],
-                &[],
-            )?
-            .1;
-        Ok(listing
-            .lines()
-            .filter_map(|line| line.get(3..))
-            .flat_map(|paths| paths.split(" -> ").map(String::from))
+            .files(self.dir, Files::Tracked)?
+            .into_iter()
+            .filter(|path| path.starts_with("skills/"))
             .collect())
     }
 
     pub fn keep(&self, old: &str, new: &str) -> Result<Vec<String>, Error> {
         let (git, dir) = (self.git, self.dir);
-        let replaced = git.run(dir, &["diff", "--name-only", old, new, "--", "skills"])?;
-        let replaced: BTreeSet<&str> = replaced.lines().collect();
+        let replaced: BTreeSet<String> = git.changed(dir, old, new)?.into_iter().collect();
         let edited: Vec<String> = self
             .changed()?
             .into_iter()
-            .filter(|path| replaced.contains(path.as_str()))
+            .filter(|path| replaced.contains(path))
             .collect();
         if edited.is_empty() {
             return Ok(Vec::new());
@@ -79,9 +68,7 @@ impl SkillEdits<'_> {
             }
             copied += 1;
         }
-        let mut args = vec!["checkout", "HEAD", "--"];
-        args.extend(edited.iter().map(String::as_str));
-        git.run(dir, &args)?;
+        git.restore(dir, &edited)?;
         Ok(vec![self.told(&edited, copied, &kept)])
     }
 
@@ -118,8 +105,16 @@ impl SkillEdits<'_> {
                 .as_str()
                 .filter(|t| !t.is_empty())
                 .unwrap_or("PR Watch");
-            notify::send(title, &format!("{said}."), "");
+            let notice = Notice {
+                message: format!("{said}."),
+                ..Default::default()
+            };
+            self.notifier.send(title, &notice);
         }
         format!("your edits to the {which} {place}")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/skilledits.rs"]
+mod tests;

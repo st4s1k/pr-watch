@@ -231,7 +231,7 @@ impl CardRoutes {
     async fn add_update(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
         let update =
-            tokio::task::spawn_blocking(move || prw_updates::Look::of(&dir).status()).await;
+            tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).status()).await;
         read.map(|mut answer| {
             answer["update"] = update.unwrap_or(Value::Null);
             answer
@@ -241,7 +241,7 @@ impl CardRoutes {
     async fn add_offer(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
         let update =
-            tokio::task::spawn_blocking(move || prw_updates::Look::of(&dir).status()).await;
+            tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).status()).await;
         read.map(|mut answer| {
             let offered = update
                 .ok()

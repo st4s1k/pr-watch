@@ -33,7 +33,7 @@ impl UpdatePress {
 
     async fn check(State(app): State<App>) -> Response {
         let dir = app.shared.state_dir.clone();
-        let answer = Self::work(move || prw_updates::Look::of(&dir).look_now()).await;
+        let answer = Self::work(move || prw_updates::Updates::of(&dir).look_now()).await;
         let code = if answer["ok"] == true {
             StatusCode::OK
         } else {
@@ -45,16 +45,19 @@ impl UpdatePress {
     async fn line(State(app): State<App>) -> Json<Value> {
         let dir = app.shared.state_dir.clone();
         Json(
-            Self::work(move || prw_updates::Line(&prw_updates::Look::of(&dir).status()).answer())
-                .await,
+            Self::work(move || {
+                prw_updates::Line(&prw_updates::Updates::of(&dir).status()).answer()
+            })
+            .await,
         )
     }
 
     async fn apply(State(app): State<App>) -> Response {
         let dir = app.shared.state_dir.clone();
         let mut answer =
-            Self::work(move || prw_updates::Apply::new(&dir, prw_updates::How::Update).run()).await;
-        let restarting = answer["updated"] == true && prw_updates::AppSwap::swapped_app();
+            Self::work(move || prw_updates::Updates::of(&dir).apply(prw_updates::How::Update))
+                .await;
+        let restarting = answer["updated"] == true && prw_updates::Updates::swapped_app();
         answer["restarting"] = json!(restarting);
         let code = if answer["ok"] == true {
             StatusCode::OK
@@ -79,16 +82,15 @@ impl UpdatePress {
     }
 
     async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
-        Json(Self::work(move || prw_updates::WhatsNew::answer(&ask)).await)
+        Json(Self::work(move || prw_updates::Updates::whats_new(&ask)).await)
     }
 
     pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
             let dir = shared.state_dir.clone();
-            let turn = move || {
-                prw_updates::Auto::new(&dir).tick() || prw_updates::Rebuild::new(&dir).run()
-            };
-            if let Ok(true) = tokio::task::spawn_blocking(turn).await {
+            if let Ok(true) =
+                tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).tick()).await
+            {
                 Self::restart(shared.clone());
             }
             tokio::select! {

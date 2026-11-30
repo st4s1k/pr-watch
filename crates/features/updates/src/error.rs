@@ -8,6 +8,8 @@ pub enum Error {
     Github(#[from] prw_core::GithubError),
     #[error(transparent)]
     Here(#[from] prw_core::HereError),
+    #[error("the release {0} names no commit")]
+    NoCommit(String),
     #[error("the release list is not JSON: {0}")]
     NotJson(#[source] serde_json::Error),
     #[error("{}", crate::look::NO_UPSTREAM)]

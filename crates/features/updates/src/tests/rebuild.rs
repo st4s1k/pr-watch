@@ -1,4 +1,6 @@
 use super::*;
+use crate::world::World;
+use prw_core::git::MockGit;
 use std::cell::RefCell;
 use std::fs;
 
@@ -30,7 +32,16 @@ fn state(name: &str) -> StateDir {
 }
 
 fn matched(state: &StateDir, built_for: Option<&str>, builder: &Built) -> bool {
-    Rebuild::new(state).matched(
+    let here = Here {
+        dir: "/checkout".into(),
+        app: None,
+    };
+    let rebuild = Rebuild {
+        state_dir: state,
+        here: &here,
+        git: &MockGit::new(),
+    };
+    rebuild.matched(
         Path::new("/checkout"),
         Path::new("/PR Watch.app"),
         built_for,
@@ -63,4 +74,23 @@ fn a_failed_rebuild_restarts_nothing_and_is_not_tried_again_at_once() {
     let _ = fs::remove_dir_all(&state);
     assert!(!first && !second);
     assert_eq!(builder.apps.borrow().len(), 1);
+}
+
+#[test]
+fn a_checkout_with_no_release_tag_rebuilds_nothing() {
+    let mut world = World::new("no-release-tag");
+    world
+        .git
+        .expect_newest_tag()
+        .times(1)
+        .returning(|_| Some("v1".into()));
+    let here = world.checkout();
+    std::env::set_var(CHECKOUT_APP, "/PR Watch.app");
+    let rebuild = Rebuild {
+        state_dir: &world.state_dir,
+        here: &here,
+        git: &world.git,
+    };
+    assert!(!rebuild.run());
+    assert!(Saved(&world.state_dir).read()["rebuildTried"].is_null());
 }

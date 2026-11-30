@@ -5,7 +5,7 @@ mod between;
 mod error;
 mod how;
 mod line;
-pub mod lock;
+mod lock;
 mod look;
 mod notes;
 mod quick;
@@ -14,14 +14,15 @@ mod releases;
 mod saved;
 mod skilledits;
 mod time;
+mod updates;
 mod whatsnew;
 
-pub use apply::Apply;
-pub use appswap::AppSwap;
-pub use auto::Auto;
 pub use error::Error;
 pub use how::How;
 pub use line::Line;
-pub use look::Look;
-pub use rebuild::{Rebuild, CHECKOUT_APP};
-pub use whatsnew::WhatsNew;
+pub use rebuild::CHECKOUT_APP;
+pub use updates::Updates;
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod world;

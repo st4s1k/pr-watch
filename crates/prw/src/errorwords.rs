@@ -115,7 +115,7 @@ impl ErrorWords<'_> {
 
     pub fn health(&self) -> Reply {
         let found = prw_health::Health::check(self.app.state_dir(), self.app.registry(), |dir| {
-            prw_updates::Look::of(dir).failure()
+            prw_updates::Updates::of(dir).failure()
         });
         let answer = if self.args.json() {
             wire::json(found.json())

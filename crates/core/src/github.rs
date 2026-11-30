@@ -20,6 +20,7 @@ mod edit;
 mod mergemethod;
 mod page;
 mod pr;
+mod releaselist;
 mod reviews;
 mod state;
 mod threads;
@@ -30,6 +31,7 @@ pub use edit::Edit;
 pub use mergemethod::MergeMethod;
 pub use page::Page;
 pub use pr::outdated;
+use releaselist::ReleaseList;
 pub use reviews::{Facts, Inline, MergedReview, ReviewEvent, Standing};
 pub use state::PrState;
 pub use threads::Thread;
@@ -70,7 +72,7 @@ impl Github {
         self.read_on(&repo.host, args)
     }
 
-    pub fn read_on(&self, host: &str, args: &[&str]) -> Result<String, Error> {
+    fn read_on(&self, host: &str, args: &[&str]) -> Result<String, Error> {
         self.run(host, args, "").map_err(Error::from_gh)
     }
 
@@ -542,6 +544,31 @@ impl Branches for Github {
             Wrote::Done(out) => Wrote::Done(out.lines().last().unwrap_or_default().trim().into()),
             other => other,
         }
+    }
+
+    fn release_list(&self, host: &str, repo: &str) -> Result<String, Error> {
+        self.read_on(host, &["api", &ReleaseList::path(repo)])
+    }
+
+    fn latest_release(&self, host: &str, repo: &str) -> Result<String, Error> {
+        self.read_on(host, &["api", &format!("repos/{repo}/releases/latest")])
+    }
+
+    fn release_list_since(
+        &self,
+        host: &str,
+        repo: &str,
+        etag: Option<String>,
+    ) -> Result<(Option<String>, String), Error> {
+        let path = ReleaseList::path(repo);
+        let condition = etag.map(|etag| format!("If-None-Match: {etag}"));
+        let mut args = vec!["api", &path, "-i"];
+        if let Some(condition) = &condition {
+            args.extend(["-H", condition]);
+        }
+        let out = self.read_on(host, &args)?;
+        let (etag, body) = ReleaseList::split(&out);
+        Ok((etag, body.to_string()))
     }
 
     fn download(

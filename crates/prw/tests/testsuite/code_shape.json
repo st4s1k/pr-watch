@@ -315,7 +315,7 @@
     "tuple_args": 0
   },
   "updates": {
-    "allow_lines": 5,
+    "allow_lines": 3,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

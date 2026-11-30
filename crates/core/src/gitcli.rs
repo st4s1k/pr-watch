@@ -117,7 +117,20 @@ impl GitCli {
             "--porcelain",
             "--untracked-files=all",
         ];
-        let (_, out) = self.read(dir, &args, &[])?;
+        self.status_paths(dir, &args)
+    }
+
+    fn tracked_files(&self, dir: &Path) -> Result<Vec<String>, Failed> {
+        let args = ["status", "--porcelain", "--untracked-files=no"];
+        Ok(self
+            .status_paths(dir, &args)?
+            .iter()
+            .flat_map(|paths| paths.split(" -> ").map(String::from))
+            .collect())
+    }
+
+    fn status_paths(&self, dir: &Path, args: &[&str]) -> Result<Vec<String>, Failed> {
+        let (_, out) = self.read(dir, args, &[])?;
         Ok(out
             .lines()
             .filter_map(|line| line.get(3..))
@@ -191,6 +204,7 @@ impl Git for GitCli {
                 "REBASE_HEAD",
             ],
             Files::Changed => return self.changed_files(dir),
+            Files::Tracked => return self.tracked_files(dir),
         };
         self.lines(dir, args)
     }
@@ -549,6 +563,79 @@ impl Git for GitCli {
         let args = with_gh_helper(&fetch_args(refs));
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         self.run_env(dir, &args, &[("GH_HOST", host)]).map(drop)
+    }
+
+    fn expanded_url(&self, dir: &Path) -> Option<String> {
+        self.run(dir, &["remote", "get-url", "origin"]).ok()
+    }
+
+    fn newest_tag(&self, dir: &Path) -> Option<String> {
+        self.run(
+            dir,
+            &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
+        )
+        .ok()
+    }
+
+    fn tags_merged(&self, dir: &Path, into: &str) -> Result<Vec<String>, Failed> {
+        self.lines(dir, &["tag", "--list", "v*", "--merged", into])
+    }
+
+    fn remotes(&self, dir: &Path) -> Result<Vec<String>, Failed> {
+        self.lines(dir, &["remote"])
+    }
+
+    fn upstream_branch(&self, dir: &Path) -> Result<String, Failed> {
+        self.run(
+            dir,
+            &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+        )
+    }
+
+    fn head_remote(&self, dir: &Path) -> Option<String> {
+        let current = self
+            .run(dir, &["rev-parse", "--abbrev-ref", "HEAD"])
+            .unwrap_or_default();
+        self.run(dir, &["config", &format!("branch.{current}.remote")])
+            .ok()
+            .filter(|remote| !remote.is_empty())
+    }
+
+    fn fetch_from(&self, dir: &Path, remote: &str, refs: &[String]) -> Result<(), Failed> {
+        let args: Vec<&str> = ["fetch", "--quiet", "--no-tags", remote]
+            .into_iter()
+            .chain(refs.iter().map(String::as_str))
+            .collect();
+        self.done(dir, &args)
+    }
+
+    fn titles(
+        &self,
+        dir: &Path,
+        from: &str,
+        to: &str,
+        most: usize,
+    ) -> Result<Vec<(String, String)>, Failed> {
+        let most = format!("--max-count={most}");
+        let range = format!("{from}..{to}");
+        Ok(self
+            .lines(dir, &["log", &most, "--format=%h%x09%s", &range])?
+            .iter()
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(sha, title)| (sha.to_string(), title.to_string()))
+            .collect())
+    }
+
+    fn merge_ff(&self, dir: &Path, target: &str) -> Result<(), Failed> {
+        self.done(dir, &["merge", "--ff-only", "--quiet", target])
+    }
+
+    fn restore(&self, dir: &Path, paths: &[String]) -> Result<(), Failed> {
+        let args: Vec<&str> = ["checkout", "HEAD", "--"]
+            .into_iter()
+            .chain(paths.iter().map(String::as_str))
+            .collect();
+        self.done(dir, &args)
     }
 }
 

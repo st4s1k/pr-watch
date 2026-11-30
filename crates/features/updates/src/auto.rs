@@ -1,15 +1,12 @@
 use prw_core::config::Settings;
-use prw_core::here::Here;
+use prw_core::notify::Notice;
 use prw_core::power::Power;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, log, notify};
+use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::apply::Apply;
-use crate::appswap::AppSwap;
-use crate::how::How;
-use crate::look::Look;
+use crate::look::{Cfg, Look};
 use crate::notes::Notes;
 use crate::quick::Quick;
 use crate::saved::Saved;
@@ -17,18 +14,12 @@ use crate::time::{self, Window};
 use crate::Error;
 
 pub struct Auto<'a> {
-    pub state_dir: &'a StateDir,
+    pub apply: Apply<'a>,
 }
 
-impl<'a> Auto<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Auto<'a> {
-        Auto { state_dir }
-    }
-
-    fn first_change() -> String {
-        let text = Here::find()
-            .map(|here| here.changelog())
-            .unwrap_or_default();
+impl Auto<'_> {
+    fn first_change(&self) -> String {
+        let text = self.apply.here.changelog();
         let sections = Notes(&text).sections();
         let Some(newest) = sections.iter().find(|one| one["version"].is_string()) else {
             return String::new();
@@ -57,24 +48,39 @@ impl<'a> Auto<'a> {
         json!({"action": action, "message": message.into()})
     }
 
-    pub fn run(&self) -> Value {
-        let state_dir = self.state_dir;
-        let look = Look::of(state_dir);
-        let cfg = &look.cfg;
-        if !cfg.auto {
-            return Self::answer("none", "auto_update is off");
+    fn off() -> Value {
+        Self::answer("none", "auto_update is off")
+    }
+
+    fn failed(why: &Error) -> Value {
+        Self::answer(
+            "none",
+            why.to_string().chars().take(200).collect::<String>(),
+        )
+    }
+
+    pub fn unable(cfg: &Cfg, why: &Error) -> Value {
+        if cfg.auto {
+            Self::failed(why)
+        } else {
+            Self::off()
         }
-        let info = match Here::find()
-            .map_err(Error::from)
-            .and_then(|here| look.local_state(&here, here.git().ok().as_ref(), None))
-        {
+    }
+
+    fn look(&self) -> Look<'_> {
+        let apply = &self.apply;
+        Look::of(apply.state_dir, apply.here, apply.git, apply.branches)
+    }
+
+    pub fn run(&self) -> Value {
+        let state_dir = self.apply.state_dir;
+        let look = self.look();
+        if !look.cfg.auto {
+            return Self::off();
+        }
+        let info = match look.local_state(None) {
             Ok(info) => info,
-            Err(why) => {
-                return Self::answer(
-                    "none",
-                    why.to_string().chars().take(200).collect::<String>(),
-                )
-            }
+            Err(why) => return Self::failed(&why),
         };
         if !info["error"].is_null() || info["behind"].as_u64().unwrap_or(0) == 0 {
             return Self::answer("none", info["error"].as_str().unwrap_or("up to date"));
@@ -94,7 +100,7 @@ impl<'a> Auto<'a> {
             }
             Window::Open => {}
         }
-        let result = Apply::new(state_dir, How::Auto).run();
+        let result = self.apply.run();
         if result["busy"] == true {
             return Self::answer("busy", result["message"].as_str().unwrap_or_default());
         }
@@ -105,7 +111,7 @@ impl<'a> Auto<'a> {
         let (text, done) = if result["ok"] == true && result["updated"] == true {
             let now = result["to"].as_str().unwrap_or(&release).to_string();
             (
-                format!("PR Watch updated to {now}: {}", Self::first_change())
+                format!("PR Watch updated to {now}: {}", self.first_change())
                     .chars()
                     .take(220)
                     .collect::<String>(),
@@ -150,41 +156,51 @@ impl<'a> Auto<'a> {
         let settings = Settings::of(state_dir);
         if !time::after_hours(settings.working_hours(), clock::now()) {
             let title = settings.setting("title");
-            notify::send(
+            let notice = Notice {
+                message: text.clone(),
+                ..Default::default()
+            };
+            self.apply.notifier.send(
                 title
                     .as_str()
                     .filter(|t| !t.is_empty())
                     .unwrap_or("PR Watch"),
-                &text,
-                "",
+                &notice,
             );
         }
         Self::answer(if done { "updated" } else { "refused" }, text)
     }
 
     pub fn tick(&self) -> bool {
-        let state_dir = self.state_dir;
+        let apply = &self.apply;
+        let state_dir = apply.state_dir;
         let power = Power::of(state_dir);
         if power.is_off() || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
             return false;
         }
-        let (look, kept, now) = (Look::of(state_dir), Saved(state_dir).read(), clock::now());
+        let (look, kept, now) = (self.look(), Saved(state_dir).read(), clock::now());
         let cfg = &look.cfg;
         let checked = kept["checkedAt"].as_str().and_then(clock::parse);
         if time::due(cfg.interval, checked, !kept["error"].is_null(), now) {
             look.check(false);
             Quick::mark();
         } else {
-            Quick { state_dir }.run(cfg.interval);
+            Quick {
+                state_dir,
+                here: apply.here,
+                git: apply.git,
+                branches: apply.branches,
+            }
+            .run(cfg.interval);
         }
         cfg.auto
             && !power.checking(now)
             && self.run()["action"] == "updated"
-            && AppSwap::swapped_app()
+            && apply.here.app.is_some()
     }
 
     pub fn wait(&self, release: &str, why: &str, after: i64) {
-        let state_dir = self.state_dir;
+        let state_dir = self.apply.state_dir;
         let saved = Saved(state_dir).read();
         let before = &saved["autoWait"];
         if (before["release"].as_str(), before["why"].as_str()) != (Some(release), Some(why)) {
@@ -197,3 +213,7 @@ impl<'a> Auto<'a> {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "tests/auto.rs"]
+mod tests;

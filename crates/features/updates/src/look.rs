@@ -1,10 +1,14 @@
+use std::fmt::Display;
+
+use prw_core::branches::Branches;
 use prw_core::changelog::Changelog;
 use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::gitcli::GitCli;
+use prw_core::git::{Files, Git};
 use prw_core::here::Here;
 use prw_core::statedir::StateDir;
 use prw_core::version::Version;
+use prw_core::GithubError;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -55,16 +59,31 @@ impl Cfg {
     }
 }
 
+pub fn cut(why: &impl Display) -> String {
+    why.to_string().chars().take(240).collect()
+}
+
 pub struct Look<'a> {
     pub state_dir: &'a StateDir,
     pub cfg: Cfg,
+    pub here: &'a Here,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
 }
 
 impl<'a> Look<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Look<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        here: &'a Here,
+        git: Option<&'a dyn Git>,
+        branches: Option<&'a dyn Branches>,
+    ) -> Look<'a> {
         Look {
             state_dir,
             cfg: Cfg::of(state_dir),
+            here,
+            git,
+            branches,
         }
     }
 
@@ -76,29 +95,24 @@ impl<'a> Look<'a> {
             .collect()
     }
 
-    pub fn fetch(&self, here: &Here, git: Option<&GitCli>) -> Result<Value, Error> {
-        let upstream = here.upstream(git);
+    pub fn fetch(&self) -> Result<Value, Error> {
+        let (here, upstream) = (self.here, self.here.upstream(self.git));
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
-            let found = Release::updates(&Release::list(&host, &repo)?);
+            let branches = self.branches.ok_or(GithubError::NoGh)?;
+            let found = Release::updates(&Release::list(branches, &host, &repo)?);
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }
-        let git = git.ok_or(Error::NoGit)?;
+        let git = self.git.ok_or(Error::NoGit)?;
         let (remote, branch, _) = here.track(git, &self.cfg.branch)?;
-        let branch_ref = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-        git.run(
-            &here.dir,
-            &[
-                "fetch",
-                "--quiet",
-                "--no-tags",
-                &remote,
-                &branch_ref,
-                "+refs/tags/v*:refs/tags/v*",
-            ],
-        )?;
+        let refs = [
+            format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}"),
+            "+refs/tags/v*:refs/tags/v*".to_string(),
+        ];
+        git.fetch_from(&here.dir, &remote, &refs)?;
         let marks = upstream
-            .and_then(|(host, repo)| Release::list(&host, &repo).ok())
+            .zip(self.branches)
+            .and_then(|((host, repo), branches)| Release::list(branches, &host, &repo).ok())
             .map(|list| Release::marks(&list));
         Ok(marks.map_or_else(
             || json!({}),
@@ -118,7 +132,8 @@ impl<'a> Look<'a> {
             .collect()
     }
 
-    fn app_state(&self, here: &Here, marks: &Value) -> Value {
+    fn app_state(&self, marks: &Value) -> Value {
+        let here = self.here;
         let running = here.version(None);
         let release = Version::is_release(&running).then_some(running.as_str());
         let listed: Vec<Release> = marks["releases"]
@@ -157,8 +172,8 @@ impl<'a> Look<'a> {
             "releaseUrl": newer.first().map(|one| &one.url), "error": place.is_none().then_some(NO_UPSTREAM)})
     }
 
-    fn checkout_state(&self, here: &Here, git: &GitCli, marks: &Value) -> Result<Value, Error> {
-        let run = |args: &[&str]| git.run(&here.dir, args);
+    fn checkout_state(&self, git: &dyn Git, marks: &Value) -> Result<Value, Error> {
+        let (here, dir) = (self.here, self.here.dir.as_path());
         let running = here.version(Some(git));
         let (betas, full) = (
             Self::strings(&marks["betas"]),
@@ -167,52 +182,36 @@ impl<'a> Look<'a> {
                 .map(|_| Self::strings(&marks["fullReleases"])),
         );
         let (_, _, upstream) = here.track(git, &self.cfg.branch)?;
-        let tags = Version::newest_first(
-            run(&["tag", "--list", "v*", "--merged", &upstream])?
-                .lines()
-                .map(String::from),
-        );
+        let tags = Version::newest_first(git.tags_merged(dir, &upstream)?);
         let newest = tags
             .iter()
             .find(|tag| Release::wanted(tag, self.cfg.beta, &betas, full.as_deref()));
         let remote = newest
-            .map(|tag| run(&["rev-parse", &format!("{tag}^{{commit}}")]))
+            .map(|tag| {
+                git.resolve(dir, &format!("{tag}^{{commit}}"))
+                    .ok_or_else(|| Error::NoCommit(tag.clone()))
+            })
             .transpose()?;
         let newer = newest.is_some_and(|tag| Version::newer(tag, &running));
-        let local = run(&["rev-parse", "HEAD"])?;
+        let local = git.head(dir)?;
         let dirty: Vec<String> = git
-            .read(
-                &here.dir,
-                &["status", "--porcelain", "--untracked-files=no"],
-                &[],
-            )?
-            .1
-            .lines()
-            .filter_map(|line| line.get(3..).map(String::from))
+            .files(dir, Files::Tracked)?
+            .into_iter()
             .filter(|path| !path.starts_with("skills/"))
             .collect();
         let (mut behind, mut ahead, mut commits, mut changes) = (0, 0, Vec::new(), Vec::new());
         if let (true, Some(tag), Some(remote)) = (newer, newest, &remote) {
-            let count = |range: String| {
-                run(&["rev-list", "--count", &range]).map(|n| n.parse::<u64>().unwrap_or(0))
-            };
-            behind = count(format!("HEAD..{remote}"))?;
-            ahead = count(format!("{remote}..HEAD"))?;
-            let listed = run(&[
-                "log",
-                "--max-count=10",
-                "--format=%h%x09%s",
-                &format!("HEAD..{remote}"),
-            ])?;
-            commits = listed
-                .lines()
-                .filter_map(|line| line.split_once('\t'))
+            behind = u64::from(git.count(dir, "HEAD", remote)?);
+            ahead = u64::from(git.count(dir, remote, "HEAD")?);
+            commits = git
+                .titles(dir, "HEAD", remote, 10)?
+                .into_iter()
                 .map(|(sha, title)| json!({"sha": sha, "title": title}))
                 .collect();
-            let index = run(&["show", &format!("{tag}:CHANGELOG.md")]).unwrap_or_default();
+            let index = git.show(dir, tag, "CHANGELOG.md").unwrap_or_default();
             let release = Version::is_release(&running).then_some(running.as_str());
             let text = Changelog(&index).text(release, |name| {
-                run(&["show", &format!("{tag}:changelog/{name}.md")]).ok()
+                git.show(dir, tag, &format!("changelog/{name}.md")).ok()
             });
             changes = Self::between(Notes(&text).sections(), release, tag);
         }
@@ -225,33 +224,21 @@ impl<'a> Look<'a> {
         )
     }
 
-    pub fn local_state(
-        &self,
-        here: &Here,
-        git: Option<&GitCli>,
-        found: Option<&Value>,
-    ) -> Result<Value, Error> {
+    pub fn local_state(&self, found: Option<&Value>) -> Result<Value, Error> {
         let kept = Saved(self.state_dir).read();
         let marks = found.unwrap_or(&kept);
-        match (&here.app, git) {
-            (Some(_), _) => Ok(self.app_state(here, marks)),
-            (None, Some(git)) => self.checkout_state(here, git, marks),
+        match (&self.here.app, self.git) {
+            (Some(_), _) => Ok(self.app_state(marks)),
+            (None, Some(git)) => self.checkout_state(git, marks),
             (None, None) => Err(Error::NoGitCheckout),
         }
     }
 
     pub fn check(&self, seen: bool) -> Value {
         let previous = Saved(self.state_dir).read();
-        let here = match Here::find() {
-            Ok(here) => here,
-            Err(why) => {
-                return json!({"error": why.to_string().chars().take(240).collect::<String>()})
-            }
-        };
         let outcome: Result<Value, Error> = (|| {
-            let git = here.git().ok();
-            let found = self.fetch(&here, git.as_ref())?;
-            let mut info = self.local_state(&here, git.as_ref(), Some(&found))?;
+            let found = self.fetch()?;
+            let mut info = self.local_state(Some(&found))?;
             info.as_object_mut()
                 .into_iter()
                 .for_each(|map| map.extend(found.as_object().cloned().unwrap_or_default()));
@@ -262,7 +249,7 @@ impl<'a> Look<'a> {
             Err(why) => (previous.clone(), Some(why.to_string())),
         };
         if let Some(why) = &failure {
-            info["error"] = json!(why.chars().take(240).collect::<String>());
+            info["error"] = json!(cut(why));
         }
         info["checkedAt"] = json!(clock::stamp(clock::now()));
         for key in KEEP {
@@ -293,13 +280,14 @@ impl<'a> Look<'a> {
     }
 
     pub fn status(&self) -> Value {
-        let (kept, cfg, state_dir) = (Saved(self.state_dir).read(), &self.cfg, self.state_dir);
-        let local = Here::find()
-            .map_err(Error::from)
-            .and_then(|here| self.local_state(&here, here.git().ok().as_ref(), None));
+        Self::shown(self.state_dir, &self.cfg, self.local_state(None))
+    }
+
+    pub fn shown(state_dir: &StateDir, cfg: &Cfg, local: Result<Value, Error>) -> Value {
+        let kept = Saved(state_dir).read();
         let mut info = match local {
             Ok(info) => info,
-            Err(why) => json!({"error": why.to_string().chars().take(240).collect::<String>()}),
+            Err(why) => json!({"error": cut(&why)}),
         };
         info["checkedAt"] = kept["checkedAt"].clone();
         if !kept["error"].is_null() && info["error"].is_null() {
@@ -322,14 +310,6 @@ impl<'a> Look<'a> {
             Value::Null
         };
         info
-    }
-
-    pub fn failure(&self) -> Option<String> {
-        let status = self.status();
-        status["error"]
-            .as_str()
-            .filter(|_| status["checkedAt"].is_string())
-            .map(|why| format!("the last look failed: {why}"))
     }
 
     fn not_now(&self, info: &Value) -> Option<String> {
@@ -376,16 +356,6 @@ impl<'a> Look<'a> {
             install = later.is_none();
         }
         json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": self.status()})
-    }
-
-    pub fn docs_base() -> String {
-        let git = GitCli::find().ok();
-        Here::find()
-            .ok()
-            .and_then(|here| here.upstream(git.as_ref()))
-            .map_or_else(String::new, |(host, repo)| {
-                format!("https://{host}/{repo}/blob/main/docs")
-            })
     }
 }
 

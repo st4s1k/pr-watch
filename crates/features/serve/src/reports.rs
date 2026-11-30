@@ -135,7 +135,7 @@ impl Reports {
             prw_health::Health::answer(
                 &state_dir,
                 &registry,
-                |dir| prw_updates::Look::of(dir).failure(),
+                |dir| prw_updates::Updates::of(dir).failure(),
                 fresh,
             )
         })

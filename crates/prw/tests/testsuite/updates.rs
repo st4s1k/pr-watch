@@ -55,13 +55,6 @@ fn changelog(newest: &str) -> Vec<(String, String)> {
     files
 }
 
-fn put_changelog(dir: &Path, newest: &str) {
-    for (path, text) in changelog(newest) {
-        fs::create_dir_all(dir.join(&path).parent().unwrap()).unwrap();
-        fs::write(dir.join(path), text).unwrap();
-    }
-}
-
 fn release_files(version: &str) -> Vec<(&'static str, String)> {
     let new = version == "v1.1.0";
     let mut files = vec![
@@ -211,32 +204,6 @@ impl Setup {
             ],
         );
     }
-}
-
-#[test]
-fn a_release_shaped_as_the_job_makes_it_is_found_as_the_update() {
-    let up = Setup::new(CONFIG);
-    let tag = "v1.1.0";
-    let names = [
-        format!("PR-Watch-{tag}.dmg"),
-        format!("PR-Watch-{tag}.dmg.sha256"),
-        format!("PR-Watch-{tag}.zip"),
-        format!("PR-Watch-{tag}.zip.sha256"),
-        format!("prw-{tag}"),
-        format!("prw-{tag}.sha256"),
-    ];
-    let assets: Vec<Value> = names.iter().map(|name| asset(name)).collect();
-    let list = json!([{"tag_name": tag, "draft": false, "prerelease": false,
-        "published_at": "2026-10-30T10:00:00Z", "body": "### A better thing", "html_url": "https://example.test/v1.1.0",
-        "assets": assets}]);
-    up.w.s.world(
-        &json!({"answers": [
-            {"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": list.to_string()}]})
-        .to_string(),
-    );
-    let answer = up.prw(&["update", "check", "--json"]).json();
-    assert_eq!(answer["update"]["newVersion"], tag, "{answer}");
-    assert_eq!(answer["message"], "v1.1.0 is available");
 }
 
 #[test]
@@ -534,30 +501,6 @@ fn the_window_reads_the_update_line_from_prw_serve() {
 }
 
 #[test]
-fn the_download_from_another_github_host_has_no_hostname_flag() {
-    let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
-    let s = &up.w.s;
-    gh_world(s, &put_archive(&s.root().join("assets"), false));
-    fs::write(
-        up.app.join(INSIDE).join("UPSTREAM"),
-        "git.example.com/acme/pr-watch",
-    )
-    .unwrap();
-    assert_eq!(
-        up.prw(&["update", "check", "--json"]).json()["update"]["behind"],
-        1
-    );
-    let installed = up.prw(&["update", "auto", "--json"]).json();
-    assert_eq!(
-        installed["action"],
-        "updated",
-        "{installed}{}",
-        up.actions()
-    );
-    assert_eq!(up.marker(), "new");
-}
-
-#[test]
 fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
     let s = &up.w.s;
@@ -593,95 +536,6 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     assert_eq!(said.lines().count(), 1, "{said}");
     assert!(said.contains("v1.1.0"), "{said}");
     assert_eq!(auto()["action"], "none", "tried once");
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_AUTHOR_NAME", "A")
-        .env("GIT_AUTHOR_EMAIL", "a@example.test")
-        .env("GIT_COMMITTER_NAME", "A")
-        .env("GIT_COMMITTER_EMAIL", "a@example.test")
-        .output()
-        .expect("git runs");
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-#[test]
-fn a_checkout_refuses_local_changes_and_is_fast_forwarded_to_the_newest_release() {
-    let s = Sandbox::new(PRW);
-    let remote = testkit::git_remote(s.root());
-    let seed = s.root().join("seed");
-    fs::create_dir_all(&seed).unwrap();
-    git(&seed, &["init", "--quiet", "-b", "main"]);
-    git(
-        &seed,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
-    );
-    put_changelog(&seed, "v1.0.0");
-    fs::write(seed.join("file.txt"), "one\n").unwrap();
-    git(&seed, &["add", "."]);
-    git(&seed, &["commit", "--quiet", "-m", "first"]);
-    git(&seed, &["tag", "v1.0.0"]);
-    git(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
-    let copy = s.root().join("copy");
-    git(
-        s.root(),
-        &[
-            "clone",
-            "--quiet",
-            remote.to_str().unwrap(),
-            copy.to_str().unwrap(),
-        ],
-    );
-
-    fs::write(seed.join("file.txt"), "two\n").unwrap();
-    put_changelog(&seed, "v1.1.0");
-    git(&seed, &["add", "."]);
-    git(&seed, &["commit", "--quiet", "-am", "second"]);
-    git(&seed, &["tag", "v1.1.0"]);
-    git(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
-    let newest = git(&seed, &["rev-parse", "HEAD"]);
-
-    let place = copy.to_string_lossy().into_owned();
-    let env = [("PRW_RELEASE_DIR", place.as_str())];
-    let prw = |words: &[&str]| s.prw_with(&env, "", words).json();
-
-    let found = prw(&["update", "check", "--json"]);
-    assert_eq!(found["update"]["newVersion"], "v1.1.0", "{found}");
-    assert_eq!(found["update"]["version"], "v1.0.0");
-    assert_eq!(found["update"]["behind"], 1);
-
-    fs::write(copy.join("file.txt"), "mine\n").unwrap();
-    let refused = prw(&["update", "apply", "--json"]);
-    assert_eq!(refused["ok"], false, "{refused}");
-    assert!(
-        refused["message"]
-            .as_str()
-            .unwrap()
-            .contains("local changes"),
-        "{refused}"
-    );
-    assert_eq!(fs::read_to_string(copy.join("file.txt")).unwrap(), "mine\n");
-    git(&copy, &["checkout", "--quiet", "--", "."]);
-
-    let done = prw(&["update", "apply", "--json"]);
-    assert_eq!(done["ok"], true, "{done}");
-    assert_eq!(git(&copy, &["rev-parse", "HEAD"]), newest);
-    assert_eq!(fs::read_to_string(copy.join("file.txt")).unwrap(), "two\n");
-    let actions = fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
-    assert_eq!(
-        actions.matches("update v1.0.0 -> v1.1.0").count(),
-        1,
-        "{actions}"
-    );
 }
 
 fn old_install(s: &Sandbox, plain: &str, link: &Path) {
@@ -847,84 +701,6 @@ fn an_update_keeps_a_switched_off_skill_off_and_links_the_one_a_folder_of_yours_
         fs::read_to_string(links.join("tests/SKILL.md")).unwrap(),
         "mine\n"
     );
-}
-
-mod update_branch {
-    use crate::common;
-
-    use common::PRW;
-    use serde_json::json;
-    use testkit::Sandbox;
-
-    use common::gitworld::git_in;
-
-    const LOG: &str =
-        "# Changelog\n\n## v1.0.0 · 2026-10-20\n\n### The first\n\n- **Added** It starts.\n";
-
-    #[test]
-    fn a_checkout_updates_from_the_branch_the_setting_names() {
-        let s = Sandbox::new(PRW);
-        let remote = testkit::git_remote(s.root());
-        let seed = s.root().join("seed");
-        std::fs::create_dir_all(&seed).unwrap();
-        git_in(&seed, &["init", "--quiet", "-b", "main"]);
-        git_in(
-            &seed,
-            &["remote", "add", "origin", remote.to_str().unwrap()],
-        );
-        std::fs::write(seed.join("CHANGELOG.md"), LOG).unwrap();
-        git_in(&seed, &["add", "."]);
-        git_in(&seed, &["commit", "--quiet", "-m", "first"]);
-        git_in(&seed, &["tag", "v1.0.0"]);
-        git_in(&seed, &["checkout", "--quiet", "-b", "next"]);
-        std::fs::write(
-            seed.join("CHANGELOG.md"),
-            format!(
-                "# Changelog\n\n## v1.1.0 · 2026-10-30\n\n### More\n\n- **Added** More.\n\n{}",
-                &LOG[13..]
-            ),
-        )
-        .unwrap();
-        git_in(&seed, &["commit", "--quiet", "-am", "second"]);
-        git_in(&seed, &["tag", "v1.1.0"]);
-        git_in(
-            &seed,
-            &["push", "--quiet", "origin", "main", "next", "--tags"],
-        );
-        let copy = s.root().join("copy");
-        git_in(
-            s.root(),
-            &[
-                "clone",
-                "--quiet",
-                remote.to_str().unwrap(),
-                copy.to_str().unwrap(),
-            ],
-        );
-        let place = copy.to_string_lossy().into_owned();
-        let newest = |branch: &str| {
-            s.config(&json!({"me": "me", "repos": [], "update_branch": branch}).to_string());
-            let looked = s.prw_with(
-                &[("PRW_RELEASE_DIR", place.as_str())],
-                "",
-                &["update", "check", "--json"],
-            );
-            let said = looked.json();
-            assert_eq!(said["ok"], true, "{said}");
-            said["update"]["newVersion"].clone()
-        };
-        assert_eq!(
-            newest(""),
-            json!("v1.0.0"),
-            "it tracks main: v1.1.0 is not in its history"
-        );
-        assert_eq!(newest("next"), json!("v1.1.0"));
-        assert_eq!(
-            newest("origin/next"),
-            json!("v1.1.0"),
-            "the remote may be named"
-        );
-    }
 }
 
 mod release_cut {

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::computer::Computer;
 use crate::process::{self, Failed};
-use crate::programs::Programs;
+use crate::programs::{Programs, SignatureFault};
 use crate::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
@@ -51,6 +51,35 @@ impl Programs for HostPrograms {
 
     fn install(&self, tool: &str) -> Result<String, ProgramsError> {
         install(tool)
+    }
+
+    fn verify_signature(&self, app: &Path) -> Result<(), SignatureFault> {
+        if !cfg!(target_os = "macos") {
+            return Ok(());
+        }
+        let mut command = Command::new("codesign");
+        command.args(["--verify", "--deep", "--strict"]).arg(app);
+        let out = command
+            .output()
+            .map_err(|why| SignatureFault::NotRun(why.to_string()))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&out.stderr);
+        Err(SignatureFault::Unverified(
+            said.lines().next().map(str::to_string),
+        ))
+    }
+
+    fn team_of(&self, app: &Path) -> Option<String> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let shown = Command::new("codesign").arg("-dv").arg(app).output().ok()?;
+        String::from_utf8_lossy(&shown.stderr)
+            .lines()
+            .find_map(|line| line.strip_prefix("TeamIdentifier=").map(str::to_string))
+            .filter(|team| team != "not set")
     }
 
     fn run_check(

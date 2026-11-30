@@ -35,3 +35,7 @@ impl Drop for Lock {
         let _ = self.0.unlock();
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lock.rs"]
+mod tests;

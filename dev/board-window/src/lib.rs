@@ -122,6 +122,7 @@ mod zigzag;
 
 pub use board::Board;
 pub use gatewords::GateWords;
+pub use hold::BUSY_AFTER;
 pub use links::Links;
 pub use parts::{drawn, Drawn};
 pub use pin::heads;

@@ -1,5 +1,5 @@
-use prw_dev::Recorder;
-use std::time::Duration;
+use prw_dev::{Recorder, BUSY_AFTER};
+use std::time::{Duration, Instant};
 
 mod common;
 use common::{click, holds_of, running, saved, settle, WIDE};
@@ -27,9 +27,11 @@ fn a_running_press_is_busy_after_200_ms_and_not_before() {
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(saved(), &rec, WIDE);
+    let before = Instant::now();
     click(&mut h, "Pause all", 0);
+    let early = h.state().busy(&h.ctx, "Pause all");
     assert!(
-        !h.state().busy(&h.ctx, "Pause all"),
+        !early || before.elapsed() >= BUSY_AFTER,
         "no flicker for a quick command"
     );
     std::thread::sleep(Duration::from_millis(250));

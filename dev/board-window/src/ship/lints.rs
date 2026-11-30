@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const ARGS: &str = "[--write] <workspace folder>...";
-pub const HELP: &str = "clippy on each folder that holds a Cargo.toml: it fails on a warning the folder's clippy_baseline.json does not count (none without the file), on a count above today's, and on a count above origin/main's.\n--write: today's counts become the baseline first. Exit 0 every folder passes, 1 not, 2 a wrong call.";
+pub const HELP: &str = "clippy on each folder that holds a Cargo.toml: it fails on a warning the folder's clippy_baseline.json does not count (none without the file), on a count above today's, and on a count above origin/main's. unwrap and expect under a tests/ folder are not counted.\n--write: today's counts become the baseline first. Exit 0 every folder passes, 1 not, 2 a wrong call.";
 
 pub struct Lints {
     folder: PathBuf,
@@ -110,7 +110,7 @@ impl Lints {
     fn kept(&self) -> Result<Baseline, Error> {
         let file = self.file();
         match fs::read_to_string(&file) {
-            Ok(text) => Ok(serde_json::from_str(&text)?),
+            Ok(text) => Ok(Baseline::read(&text)?),
             Err(why) if why.kind() == ErrorKind::NotFound => Ok(Baseline::default()),
             Err(why) => Err(why).at(file.display().to_string()),
         }
@@ -119,7 +119,7 @@ impl Lints {
     fn before(&self) -> Option<Baseline> {
         let base = Setup::git(&self.folder, &["merge-base", MAIN, "HEAD"])?;
         let there = format!("{base}:./{}", Self::BASELINE);
-        serde_json::from_str(&Setup::git(&self.folder, &["show", &there])?).ok()
+        Baseline::read(&Setup::git(&self.folder, &["show", &there])?).ok()
     }
 
     fn write(&self, output: &str) -> Result<(), Error> {

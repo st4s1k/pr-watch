@@ -10,6 +10,9 @@ build = "build.rs"
 [features]
 dev = ["prw-window/dev"]
 
+[lints]
+workspace = true
+
 [dependencies]
 prw-core.workspace = true
 prw-cards.workspace = true

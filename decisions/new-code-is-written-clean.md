@@ -17,3 +17,8 @@ Why: the maintainer, 2026-11-24: "if the codebase is quick and dirty, you're gon
 before the refactoring lane has any time to fix anything". Agents copy the code around them, so dirty code spreads
 faster than one lane cleans it. It replaces "we ship first dirty, then refactor" (the maintainer, 2026-11-22). "The Refactor lane
 makes the code better and changes no behaviour" stays as it is.
+
+Then (2026-11-30): the lint tables are in the root `Cargo.toml`, the devboard's and the ticket board's. Clippy's
+`pedantic` group is on, with eight noise lints off. Unwrap and expect are allowed in tests only. `nursery` stays off,
+because its lints are unfinished. Why: the maintainer confirmed the item on 2026-11-30. Clippy does not see a helper
+in an integration test as a test. So the gate does not count unwrap and expect in a file under a `tests/` folder.

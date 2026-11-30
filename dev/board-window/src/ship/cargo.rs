@@ -89,7 +89,7 @@ impl Checks {
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(|rest| {
                 rest.ends_with(".rs")
-                    || ["Cargo.toml", "Cargo.lock", Lints::BASELINE].contains(&rest)
+                    || ["Cargo.toml", "Cargo.lock", "clippy.toml", Lints::BASELINE].contains(&rest)
             })
     }
 

@@ -7,6 +7,7 @@ use crate::reader::jobclock::WEEK;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::{End, Opts};
+use crate::ship::warning::Warning;
 use crate::ship::world::Real as Ship;
 use crate::ship::World;
 use serde_json::Value;
@@ -271,6 +272,16 @@ fn refusal(lane: &str, text: &str, decisions: &str) -> Option<String> {
 
 const FUNCTION_LINT: &str = "clippy::too_many_lines";
 const COMPLEX_LINT: &str = "clippy::cognitive_complexity";
+pub const CLIPPY_ARGS: [&str; 8] = [
+    "clippy",
+    "--workspace",
+    "--message-format=json",
+    "--",
+    "-W",
+    FUNCTION_LINT,
+    "-W",
+    COMPLEX_LINT,
+];
 
 pub fn lints_of(printed: &str) -> Vec<Measure> {
     let mut count: Vec<(String, u64)> = vec![];
@@ -284,6 +295,10 @@ pub fn lints_of(printed: &str) -> Vec<Measure> {
         else {
             continue;
         };
+        let file = Warning::primary(&json["message"]).and_then(|span| span["file_name"].as_str());
+        if file.is_some_and(|file| Warning::allowed(file, code)) {
+            continue;
+        }
         match count.iter_mut().find(|(name, _)| name == code) {
             Some(seen) => seen.1 += 1,
             None => count.push((code.to_string(), 1)),
@@ -442,16 +457,7 @@ impl Real {
     fn clippy(&mut self) -> String {
         let mut clippy = Command::new(crate::program::Program::cargo());
         clippy
-            .args([
-                "clippy",
-                "--workspace",
-                "--message-format=json",
-                "--",
-                "-W",
-                "clippy::pedantic",
-                "-W",
-                "clippy::cognitive_complexity",
-            ])
+            .args(CLIPPY_ARGS)
             .current_dir(&self.w.q.branch.repo)
             .stdin(Stdio::null());
         self.ran("clippy", &mut clippy, CLIPPY_LIMIT, &[0])

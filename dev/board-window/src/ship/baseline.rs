@@ -19,6 +19,14 @@ impl Baseline {
         counts
     }
 
+    pub fn read(text: &str) -> serde_json::Result<Baseline> {
+        let mut kept: Baseline = serde_json::from_str(text)?;
+        for (file, lints) in &mut kept.0 {
+            lints.retain(|lint, _| !Warning::allowed(file, lint));
+        }
+        Ok(kept)
+    }
+
     pub fn count(&self, file: &str, lint: &str) -> usize {
         self.0
             .get(file)

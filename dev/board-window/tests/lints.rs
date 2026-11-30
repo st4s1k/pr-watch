@@ -224,3 +224,66 @@ fn a_commit_that_changes_only_a_baseline_runs_that_workspaces_check() {
         ["dev/board-window"]
     );
 }
+
+fn manifest(path: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    fs::read_to_string(root.join(path)).unwrap()
+}
+
+fn table(manifest: &str, name: &str) -> Vec<String> {
+    manifest
+        .lines()
+        .skip_while(|line| !(line.starts_with('[') && line.ends_with(name)))
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn every_crate_takes_the_one_lint_table() {
+    let root = manifest("Cargo.toml");
+    for name in ["lints.clippy]", "lints.rust]"] {
+        let lines = table(&root, name);
+        assert!(!lines.is_empty(), "the root has no {name} table");
+        for own in [
+            "dev/board-window/Cargo.toml",
+            "dev/ticketboard/crates/ticketboard/Cargo.toml",
+        ] {
+            assert_eq!(table(&manifest(own), name), lines, "{own} {name}");
+        }
+    }
+    let members = root
+        .lines()
+        .skip_while(|line| *line != "members = [")
+        .skip(1)
+        .take_while(|line| *line != "]")
+        .map(|line| line.trim().trim_end_matches(',').trim_matches('"'));
+    for member in members {
+        let own = format!("{member}/Cargo.toml");
+        assert!(
+            manifest(&own).contains("[lints]\nworkspace = true\n"),
+            "{own} does not take the workspace lints"
+        );
+    }
+}
+
+#[test]
+fn unwrap_and_expect_under_a_tests_folder_are_allowed_found_or_still_in_the_baseline() {
+    let dir = temp("allowed");
+    baseline(&dir, json!({"tests/a.rs": {"clippy::unwrap_used": 3}}));
+    let said = output(&[
+        ("clippy::unwrap_used", "crates/a/tests/suite/b.rs", 1),
+        ("clippy::expect_used", "tests/a.rs", 2),
+        ("clippy::unwrap_used", "src/a.rs", 3),
+        ("clippy::a", "tests/a.rs", 4),
+    ]);
+    assert_eq!(
+        Lints::of(&dir).verdict(&said, true),
+        [
+            "new warning: clippy::unwrap_used src/a.rs:3",
+            "new warning: clippy::a tests/a.rs:4"
+        ]
+    );
+}

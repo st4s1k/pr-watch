@@ -1,6 +1,6 @@
 use prw_dev::cmds::refactorfind::{
     find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, slow_of, unused_of,
-    worst_crates, worst_first, FinderWorld, Kind, Measure, MOST_ITEMS,
+    worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
@@ -576,4 +576,28 @@ fn a_pause_pressed_during_the_measures_holds_the_read() {
     finder_pass(&mut w);
     assert_eq!((w.sessions, w.stamped), (0, None));
     assert_eq!(w.added.len(), MOST_ITEMS);
+}
+
+#[test]
+fn an_unwrap_the_gate_allows_under_a_tests_folder_is_not_counted() {
+    let line = |file: &str| {
+        serde_json::json!({"reason": "compiler-message", "message": {
+            "code": {"code": "clippy::unwrap_used"},
+            "spans": [{"is_primary": true, "file_name": file}],
+        }})
+        .to_string()
+    };
+    let printed = format!("{}\n{}\n", line("tests/a.rs"), line("src/a.rs"));
+    let got: Vec<u64> = lints_of(&printed).into_iter().map(|m| m.number).collect();
+    assert_eq!(got, [1]);
+}
+
+#[test]
+fn the_finder_turns_on_each_function_lint_it_measures() {
+    for lint in ["clippy::too_many_lines", "clippy::cognitive_complexity"] {
+        assert!(
+            CLIPPY_ARGS.windows(2).any(|pair| pair == ["-W", lint]),
+            "{lint} is not turned on: {CLIPPY_ARGS:?}"
+        );
+    }
 }

@@ -124,6 +124,27 @@ prw-usage = { path = "crates/features/usage" }
 prw-window = { path = "crates/window" }
 prw-writing = { path = "crates/features/writing" }
 
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+too_many_lines = "allow"
+similar_names = "allow"
+doc_markdown = "allow"
+unreadable_literal = "allow"
+clone_on_ref_ptr = "warn"
+rc_buffer = "warn"
+todo = "warn"
+dbg_macro = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
 [profile.dev]
 # No debug info (also the test profile, which inherits dev). On macOS, debug info keeps one .o file per code unit next to
 # each program and cargo never deletes the old ones: on 2026-11-05 rust-fix/rust/target/debug/deps held 870,634 files

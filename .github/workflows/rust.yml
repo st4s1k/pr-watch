@@ -45,7 +45,7 @@ jobs:
         run: '"$HOME/.cargo/bin/cargo" fmt --check'
 
       - name: Clippy
-        run: '"$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings'
+        run: '"$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings -A clippy::pedantic -A clippy::restriction -A unsafe_op_in_unsafe_fn'
 
       - name: Test
         run: '"$HOME/.cargo/bin/cargo" nextest run'

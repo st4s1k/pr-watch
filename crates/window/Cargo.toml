@@ -10,6 +10,9 @@ publish.workspace = true
 # The developer edition: the UI kit pane, and later the devboard's cards. Off in a release.
 dev = ["dep:puffin"]
 
+[lints]
+workspace = true
+
 [dependencies]
 base64.workspace = true
 eframe.workspace = true

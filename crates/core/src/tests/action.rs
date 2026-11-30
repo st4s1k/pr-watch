@@ -40,6 +40,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::Writing => (&["check", "notes.md"], &[]),
         Word::Report | Word::Host | Word::Attach | Word::Screen | Word::Config => (&["one"], &[]),
         Word::PrEdit => (&["orders#7"], &[]),
+        Word::PrComment => (&["orders#7", "123"], &[]),
         Word::Send => (&["0a1b2c3d", "go on"], &[]),
         Word::Event => (&["0a1b2c3d", "stop"], &[]),
         Word::Checkout
@@ -107,6 +108,7 @@ fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
         | Action::CheckoutThrow(pr)
         | Action::FixesStaged(pr)
         | Action::PrEdit(pr)
+        | Action::PrComment { pr, .. }
         | Action::Reply { pr, .. }
         | Action::ReplyDrop { pr, .. } => pr.as_ref().err(),
         Action::Conflict(said) => said.as_ref().err(),

@@ -29,6 +29,7 @@ pub trait PrWrites: Send + Sync {
     fn ready(&self, repo: &Repo, number: u64) -> Wrote;
     fn merge(&self, repo: &Repo, number: u64, method: MergeMethod, head: &str) -> Wrote;
     fn request_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote;
+    fn remove_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote;
     fn minimize(&self, repo: &Repo, node: &str) -> Wrote;
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote;
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote;

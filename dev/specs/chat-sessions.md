@@ -79,6 +79,13 @@ follows it.
     Its Undo is the opposite press (`ChatUndo` in prw-serve). A press that changes nothing, or that is refused, adds
     none. `prw switch <repo#n> auto_fix|auto_push` on a PR with a card of yours is that same press. With no card it
     only keeps the switch.
+14. `prw pr-edit` from a chat edits any watched PR's title, description, base and reviewers at once. `prw pr-comment`
+    edits a comment or review body that is yours and carries PR Watch's footer (`CommentEdit` in prw-reviews). Each change is a
+    `Changed` (prw-core): an `edited` line in the thread and an Activity line "you via chat". A base, a reviewer
+    change and a comment edit have an Undo. A title and a description have none. Each comment edit keeps its own old
+    body before the write, until its Undo or the PR closes. A line's Undo writes only while the comment still says what
+    that edit wrote. An inline comment is left out.
+    A work session still edits its own PR only, and never its reviewers.
 
 ## 5. The check that stops "missing permission" bugs
 

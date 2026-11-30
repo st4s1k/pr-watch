@@ -6,7 +6,8 @@ use crate::prkey::NotAKey;
 
 pub const VERSION: u32 = 1;
 
-const VALUED: [&str; 56] = [
+const VALUED: [&str; 58] = [
+    "--add-reviewer",
     "--after",
     "--again",
     "--base",
@@ -37,6 +38,7 @@ const VALUED: [&str; 56] = [
     "--on",
     "--parent",
     "--pr",
+    "--remove-reviewer",
     "--project",
     "--recommended",
     "--reopen",

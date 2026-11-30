@@ -256,6 +256,10 @@ impl PrWrites for Github {
         self.pr(repo, number).request_reviewers(logins)
     }
 
+    fn remove_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote {
+        self.pr(repo, number).remove_reviewers(logins)
+    }
+
     fn minimize(&self, repo: &Repo, node: &str) -> Wrote {
         let query = format!("query={MINIMIZE}");
         self.write(

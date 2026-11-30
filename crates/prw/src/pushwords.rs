@@ -1,6 +1,7 @@
 use prw_core::action::{Button, Parsed};
+use prw_core::caller::Caller;
 use prw_core::gitcli::GitCli;
-use prw_core::github::{Edit, Github};
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
@@ -8,8 +9,9 @@ use prw_fix::press::Press as FixPress;
 use prw_push::checkout::{Checkout, Press};
 use prw_push::fixes::Stage;
 use prw_push::note::PushNote;
-use prw_push::predit::Ask;
+use prw_push::predit::{self, Ask};
 use prw_push::reply::ReplyDraft;
+use prw_reviews::CommentEdit;
 use serde_json::json;
 
 use crate::app::App;
@@ -106,35 +108,57 @@ impl PushWords<'_> {
     }
 
     pub fn pr_edit(&self, pr: Parsed<PrKey>) -> Reply {
-        let args = self.args;
-        let session = std::env::var("PR_WATCH_BACKGROUND").ok();
-        let pr = pr?;
-        let pr = match self.app.watched(pr.repo()) {
-            Ok(repo) => PrKey::new(repo.name, pr.number()),
-            Err(_) => pr,
-        };
-        for flag in ["--title", "--body-file", "--base"] {
-            if args.has(flag) && args.flag(flag).is_none() {
-                return Err(usage(format!("{flag} needs a value")));
-            }
-        }
+        let pr = self.as_watched(pr?);
+        let (edit, reviewers) = predit::asked(self.args)?;
         let mut conn = self.app.open()?;
+        let caller = Caller::of(&conn);
         let mut ctx = self.app.ctx(&mut conn);
         let github = Github::find().map_err(usage)?;
-        Ask {
+        let done = Ask {
             ctx: &mut ctx,
             state_dir: self.app.state_dir(),
             pr: &pr,
-            session: session.as_deref(),
+            caller: &caller,
             branches: &github,
             writes: &github,
             reads: &github,
         }
-        .run(&Edit {
-            title: args.flag("--title").map(String::from),
-            body_file: args.flag("--body-file").map(String::from),
-            base: args.flag("--base").map(String::from),
-        })
+        .run(&edit, &reviewers)?;
+        for changed in done.changes {
+            changed.show(&mut conn, self.app.state_dir(), &caller)?;
+        }
+        done.said
+    }
+
+    pub fn pr_comment(&self, pr: Parsed<PrKey>, id: &str) -> Reply {
+        let pr = self.as_watched(pr?);
+        let file = self
+            .args
+            .flag("--body-file")
+            .ok_or_else(|| usage("usage: prw pr-comment <repo#number> <id> --body-file <file>"))?;
+        let body = std::fs::read_to_string(file)
+            .map_err(|why| refused(format!("--body-file cannot be read: {why}")))?;
+        let repo = self.app.watched(pr.repo())?;
+        let mut conn = self.app.open()?;
+        let caller = Caller::of(&conn);
+        let github = Github::find().map_err(usage)?;
+        let done = CommentEdit {
+            conn: &mut conn,
+            repo: &repo,
+            pr: &pr,
+            id,
+            reads: &github,
+            writes: &github,
+        }
+        .edit(&body)?;
+        done.show(&mut conn, self.app.state_dir(), &caller)
+    }
+
+    fn as_watched(&self, pr: PrKey) -> PrKey {
+        match self.app.watched(pr.repo()) {
+            Ok(repo) => PrKey::new(repo.name, pr.number()),
+            Err(_) => pr,
+        }
     }
 
     pub fn reply_drop(&self, pr: Parsed<PrKey>, id: &str, text: &[&str]) -> Reply {

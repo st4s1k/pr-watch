@@ -65,27 +65,58 @@ fn a_dropped_line_names_a_decision_that_exists() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+const WALKERS: usize = 4;
+
 #[test]
 fn a_control_the_window_has_presses_and_sends_what_its_line_names() {
+    let mut found: Vec<(usize, String)> = std::thread::scope(|scope| {
+        let walkers: Vec<_> = (0..WALKERS)
+            .map(|walker| {
+                std::thread::Builder::new()
+                    .name(format!("walk{walker}"))
+                    .spawn_scoped(scope, move || walk_share(walker))
+                    .unwrap()
+            })
+            .collect();
+        walkers
+            .into_iter()
+            .flat_map(|walker| walker.join().unwrap())
+            .collect()
+    });
+    found.sort();
+    let bad: Vec<String> = found.into_iter().map(|(_, why)| why).collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+fn walk_share(walker: usize) -> Vec<(usize, String)> {
     let scenes = Scenes::all();
-    let mut bad = Vec::new();
-    for listed in Listed::read() {
-        for control in listed.controls() {
-            match scenes.of(&control) {
-                None => bad.push(format!(
+    let lines = Listed::read();
+    lines
+        .iter()
+        .flat_map(|listed| {
+            listed
+                .controls()
+                .into_iter()
+                .map(move |control| (listed, control))
+        })
+        .enumerate()
+        .skip(walker)
+        .step_by(WALKERS)
+        .filter_map(|(at, (listed, control))| {
+            let why = match scenes.of(&control) {
+                None => format!(
                     "{}\n  no pane has `{}`: the window has no scene for it",
                     listed.text,
                     control.key()
-                )),
+                ),
                 Some(scene) => {
-                    if let Err(why) = Stage::walk(scene, &listed, &control) {
-                        bad.push(format!("{}\n  {}: {why}", listed.text, control.key()));
-                    }
+                    let why = Stage::walk(scene, listed, &control).err()?;
+                    format!("{}\n  {}: {why}", listed.text, control.key())
                 }
-            }
-        }
-    }
-    assert!(bad.is_empty(), "{}", bad.join("\n"));
+            };
+            Some((at, why))
+        })
+        .collect()
 }
 
 #[test]

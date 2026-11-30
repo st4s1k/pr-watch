@@ -41,9 +41,9 @@ fn a_hovered_queue_row_has_no_buttons_and_says_right_click() {
 #[test]
 fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
     let r = read();
-    let (full0, full1) = (
+    let (full0, id1) = (
         title(&next(&r, "queue", 0)["title"]),
-        title(&next(&r, "queue", 1)["title"]),
+        title(&next(&r, "queue", 1)["id"]),
     );
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
@@ -63,7 +63,7 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
     assert_eq!(
         rec.calls(),
         [
-            format!("pause-at queue {full1}"),
+            format!("pause-at queue {id1}"),
             format!("vip queue {full0}"),
             format!("park - parked by you {full0} app")
         ]
@@ -73,7 +73,7 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
 #[test]
 fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     let mut r = read();
-    let third = common::title(&next(&r, "queue", 2)["title"]);
+    let third = common::title(&next(&r, "queue", 2)["id"]);
     common::set_here(&mut r, "queue", &third);
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
@@ -139,8 +139,8 @@ fn right_click_on_a_runner_row_ends_its_session() {
 #[test]
 fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     let mut r = read();
-    let (full0, first0) = (
-        title(&next(&r, "queue", 0)["title"]),
+    let (id0, first0) = (
+        title(&next(&r, "queue", 0)["id"]),
         first(&next(&r, "queue", 0)),
     );
     let rec = Recorder::new();
@@ -158,7 +158,7 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     assert_eq!(
         rec.calls(),
         [
-            format!("pause-at queue {full0}"),
+            format!("pause-at queue {id0}"),
             format!("unvip queue {full1}")
         ]
     );
@@ -246,8 +246,8 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
     use prw_dev::reader::parts::{PartLine, PartMark};
     use prw_dev::reader::partsrow::PartsRow;
     let mut r = read();
-    let full = title(&next(&r, "queue", 1)["title"]);
-    common::set_here(&mut r, "queue", &full);
+    let id = title(&next(&r, "queue", 1)["id"]);
+    common::set_here(&mut r, "queue", &id);
     let list = (1..=4)
         .map(|n| PartLine {
             n,

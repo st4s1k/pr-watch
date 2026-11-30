@@ -1,3 +1,5 @@
+#[path = "common/queueworld.rs"]
+mod queueworld;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -540,10 +542,57 @@ fn set_hold_keeps_both_of_two_writers_and_deletes_the_old_file() {
     assert!(lab.holds()["paused"].get("all").is_none());
 }
 
+fn queued(lab: &Lab, lane: &str, id: &str, title: &str) {
+    queueworld::put(
+        &Queue::at(&lab.t),
+        "queued",
+        lane,
+        id,
+        title,
+        json!({}),
+        false,
+    );
+}
+
+fn here_of(lab: &Lab, file: &str) -> Value {
+    let text = fs::read_to_string(lab.state(file)).unwrap();
+    serde_json::from_str::<Value>(&text).unwrap()["pause-here"].clone()
+}
+
+#[test]
+fn pause_at_keeps_the_item_id_of_an_id_a_title_or_a_title_start() {
+    let lab = Lab::new("here-id", &[]);
+    lab.put(".lane-ids", "x\n");
+    queued(&lab, "app", "first-item", "First item.");
+    queued(&lab, "app", "second-item", "Second item.");
+    queued(&lab, "app", "second-other", "Second other.");
+    for (asked, id) in [
+        ("First item", "first-item"),
+        ("second-item", "second-item"),
+        ("Second o", "second-other"),
+        ("Second item.", "second-item"),
+    ] {
+        let Told { code, .. } = lab.run(&["pause-at", "queue", asked]);
+        assert_eq!(code, 0, "{asked}");
+        assert_eq!(here_of(&lab, "lane-app.json"), id, "{asked}");
+    }
+    let Told { code, out, .. } = lab.run(&["pause-at", "queue", "Second"]);
+    assert_eq!(code, 2);
+    assert!(
+        out.contains("second-item") && out.contains("second-other"),
+        "{out}"
+    );
+    let Told { code, .. } = lab.run(&["pause-at", "queue", "Nothing like it"]);
+    assert_eq!(code, 2);
+    assert_eq!(here_of(&lab, "lane-app.json"), "second-item");
+}
+
 #[test]
 fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     let lab = Lab::new("here", &[]);
     lab.put(".lane-ids", "x\n");
+    queued(&lab, "app", "some-title", "Some title");
+    queued(&lab, "bugs", "next-one", "Next one");
     let Told { code, out, .. } = lab.run_at(at(18, 2), true, &["pause-at", "queue", "Some title"]);
     assert_eq!(
         (code, out.as_str()),
@@ -551,7 +600,7 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     );
     let marks: Value =
         serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
-    assert_eq!(marks["pause-here"], "Some title");
+    assert_eq!(marks["pause-here"], "some-title");
     assert!(
         lab.log().contains(
             "pause here set: the runner waits before \"Some title\", by you, on the board"
@@ -576,7 +625,7 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     lab.run(&["resume", "bugs"]);
     let marks: Value =
         serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
-    assert_eq!(marks["pause-here"], "Next one");
+    assert_eq!(marks["pause-here"], "next-one");
     lab.put(
         "holds.json",
         r#"{"waiting": {"bugs": "reached your Pause here before \"Next one\""}}"#,

@@ -580,7 +580,7 @@ fn a_vip_waits_at_a_shut_gate_and_starts_when_it_opens() {
 
     let mut held = kit();
     held.req = Some(asked());
-    held.pause_at = "Asked.\n".into();
+    held.pause_at = "b\n".into();
     held.on_sleep = Some(stop);
     assert_eq!(ToolsLoop::run(&mut held), LoopEnd::Stopped);
     assert!(held.says("waits: reached your Pause here before \"Asked.\""));

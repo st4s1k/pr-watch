@@ -472,7 +472,7 @@ impl<'a> Run<'a> {
             return STOPPING;
         }
         self.w.pull();
-        if Nap::pause_here(self.w, &pick.title) {
+        if Nap::pause_here(self.w, &pick) {
             self.built.again();
             return self.again_on(from);
         }

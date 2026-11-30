@@ -10,7 +10,6 @@ use crate::reader::order::Order;
 use crate::reader::parts::Parts;
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::{parts, vipneeds, Kept};
-use crate::room::plain;
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
@@ -25,13 +24,14 @@ impl LaneQueue<'_> {
         let queue = &ship.q.pairs.root;
         let waits = Waits::read(&DevHome::of(&ship.q.tools).join("state"));
         self.ended_without_picture(&waits);
-        let pause = plain(&self.pause_mark());
-        let paused = |title: &str| !pause.is_empty() && plain(title) == pause;
+        let pause = self.pause_mark();
+        let pause = pause.trim();
+        let paused = |id: &str| !pause.is_empty() && id == pause;
         let found: Vec<Item> = items::folder(kept, queue, &ship.lane.folder)
             .rows
             .into_iter()
             .map(|(item, ..)| item)
-            .filter(|item| !waits.contains_key(&item.id) || paused(&item.title))
+            .filter(|item| !waits.contains_key(&item.id) || paused(&item.id))
             .collect();
         let known = found
             .iter()

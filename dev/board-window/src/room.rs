@@ -82,7 +82,7 @@ impl Room {
                     .get(l.key)
                     .map(String::as_str)
                     .filter(|t| !t.is_empty())
-                    .and_then(|t| items.iter().position(|i| plain(&i.title) == plain(t)));
+                    .and_then(|id| items.iter().position(|i| i.id == id));
                 let items = &items[..at.unwrap_or(items.len())];
                 (
                     items.iter().find(|i| !i.building).cloned(),

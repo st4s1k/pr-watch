@@ -5,6 +5,8 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
+use crate::queue::vip::Vip;
+use crate::queue::Queue;
 use crate::reader::holds::{iso, JOB_PAUSES};
 use crate::reader::settings::{JOBS, TIMERS};
 use serde_json::{json, Map, Value};
@@ -307,12 +309,22 @@ impl Pauses<'_> {
                 "no runner {lane}: queue, bugs, testfix, tools or refactor"
             ));
         }
-        let title = title.trim();
-        if title.is_empty() {
+        let asked = title.trim();
+        let title = if asked.is_empty() {
             self.clear_here(lane);
+            String::new()
         } else {
-            self.mark_here(lane, title);
-        }
+            let Some(row) = Vip::lane_of(lane) else {
+                return refused(format!("no runner {lane}"));
+            };
+            let q = Queue::at(self.w.tools);
+            let hit = match Vip(&q).resolve(row, asked) {
+                Ok(hit) => hit,
+                Err(why) => return why,
+            };
+            self.mark_here(lane, &hit.name);
+            hit.title
+        };
         let who = Self::runner_of(lane);
         let did = if title.is_empty() {
             format!("pause here taken away for {who}")

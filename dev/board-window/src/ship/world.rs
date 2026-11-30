@@ -42,7 +42,6 @@ use crate::reader::parts::{self, Parts};
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::testsjob::newest_release;
 use crate::reader::Kept;
-use crate::room::plain;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::tell::Tell;
@@ -748,7 +747,8 @@ impl World for Real {
         if paused.contains_key(ALL) || paused.contains_key(&id_of(folder)) {
             return found.into_iter().map(|item| item.id).collect();
         }
-        let mark = plain(&LaneMark::pause_here(&state, folder));
+        let mark = LaneMark::pause_here(&state, folder);
+        let mark = mark.trim();
         let lane = Lane::state_of(folder);
         let turn = Order::saved_turn(&mut kept, &state, folder, lane);
         let picks = Order {
@@ -759,7 +759,7 @@ impl World for Real {
         .picks();
         let at = picks
             .iter()
-            .position(|&i| !mark.is_empty() && plain(&found[i].title) == mark);
+            .position(|&i| !mark.is_empty() && found[i].id == mark);
         at.map_or(vec![], |at| {
             picks[at..].iter().map(|&i| found[i].id.clone()).collect()
         })

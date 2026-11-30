@@ -5,7 +5,6 @@ use crate::parts::{cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
-use crate::room::plain;
 use crate::run::{cmd, now_iso, Cmd};
 use crate::tables::{PauseMark, Row};
 use crate::theme::{regular, semibold, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
@@ -117,7 +116,7 @@ impl LaneCmd {
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
             "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),
             "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]),
-            "Pause here" => cmd(&["pause-at", lane, title]),
+            "Pause here" => cmd(&["pause-at", lane, &row.name]),
             "VIP" => match &row.lifter {
                 Some(by) if row.vip => cmd(&["unvip", &by.lane, &by.title]),
                 _ => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
@@ -128,10 +127,8 @@ impl LaneCmd {
 
     pub fn pause_at(l: &Lane, read: &Value, items: &[&QueueRow]) -> Option<usize> {
         let here = holds(read).here;
-        let title = here.get(l.key).map_or("", String::as_str);
-        items
-            .iter()
-            .position(|x| !title.is_empty() && plain(&x.title) == plain(title))
+        let id = here.get(l.key).map_or("", String::as_str);
+        items.iter().position(|x| !id.is_empty() && x.id == id)
     }
 
     pub fn unpark_command(l: &Lane, row: &Row) -> Cmd {

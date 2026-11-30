@@ -283,7 +283,7 @@ impl ToolsLoop {
                 ));
                 return LoopEnd::Stopping;
             }
-            if Nap::pause_here(w, &pick.title) {
+            if Nap::pause_here(w, &pick) {
                 built.again();
                 continue;
             }

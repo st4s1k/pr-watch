@@ -169,7 +169,7 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
         .rows
         .iter()
         .find(|x| !x.building)
-        .map(|x| x.title.clone())
+        .map(|x| x.id.clone())
         .unwrap_or_default();
     let mut r = r;
     set_here(&mut r, "bugs", &first);

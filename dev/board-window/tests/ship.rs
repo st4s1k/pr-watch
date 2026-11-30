@@ -243,7 +243,7 @@ fn a_devboard_fmt_failures_fix_session_is_told_to_check_that_crate() {
     let prompt = &w.prompts[0];
     for step in [
         "cargo fmt --manifest-path dev/board-window/Cargo.toml --check",
-        "cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings",
+        "{TOOLS}/board-window/target/release/prw-dev run lints dev/board-window",
     ] {
         assert!(prompt.contains(step), "{prompt}");
     }
@@ -974,7 +974,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     assert_eq!(Cargo::nextest_filter("prw::jobs::a_job_fails"), filter);
     let words = [
         "fmt --check",
-        "clippy --all-targets -- -D warnings",
+        "clippy --all-targets --message-format=json",
         "nextest run --no-fail-fast",
         &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"),
         "test --doc",
@@ -1068,7 +1068,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
     let words = [
         "fmt --check",
-        "clippy --all-targets -- -D warnings",
+        "clippy --all-targets --message-format=json",
         "nextest run --no-fail-fast",
         "nextest run --no-fail-fast",
         "test --doc",

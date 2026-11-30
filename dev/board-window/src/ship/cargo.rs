@@ -1,3 +1,4 @@
+use super::lints::Lints;
 use super::process::Process;
 use super::{short, wait_for_room, ShipWorld};
 use crate::diskfull::DiskFull;
@@ -17,13 +18,7 @@ pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const JOBS: &str = "4";
-const FREE: [(&str, &[&str]); 2] = [
-    ("fmt", &["fmt", "--check"]),
-    (
-        "clippy",
-        &["clippy", "--all-targets", "--", "-D", "warnings"],
-    ),
-];
+const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), (Lints::STEP, &Lints::ARGS)];
 const LOCKED: [(&str, &[&str]); 2] = [
     ("test", &["nextest", "run", "--no-fail-fast"]),
     ("doctest", &["test", "--doc"]),
@@ -78,7 +73,9 @@ pub struct Checks {
 impl Checks {
     pub fn of(files: &[String]) -> Checks {
         Checks {
-            app: files.iter().any(|path| Cargo::is_rust(path)),
+            app: files
+                .iter()
+                .any(|path| Cargo::is_rust(path) || path == Lints::BASELINE),
             guard: files.iter().any(|path| Cargo::is_devboard_source(path)),
             crates: CRATES
                 .into_iter()
@@ -91,7 +88,8 @@ impl Checks {
         path.strip_prefix(dir)
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(|rest| {
-                rest.ends_with(".rs") || rest == "Cargo.toml" || rest == "Cargo.lock"
+                rest.ends_with(".rs")
+                    || ["Cargo.toml", "Cargo.lock", Lints::BASELINE].contains(&rest)
             })
     }
 
@@ -401,6 +399,18 @@ impl Cargo<'_> {
         }
     }
 
+    fn gate(&self, args: &[String]) -> (i32, String) {
+        let into = PathBuf::from(format!("{}.lints", self.log.display()));
+        let (status, why) = self.spawn(args, &into, true);
+        let output = fs::read_to_string(&into).unwrap_or_default();
+        let _ = fs::remove_file(&into);
+        let bad = Lints::beside(self.root, args).verdict(&output, status == 0);
+        for line in &bad {
+            Self::add(self.log, &format!("{line}\n"));
+        }
+        (i32::from(!bad.is_empty()), why)
+    }
+
     fn rerun_alone(&self, tests: &[String]) -> Vec<String> {
         let filter: Vec<String> = tests
             .iter()
@@ -457,7 +467,11 @@ impl Cargo<'_> {
         );
         let before = fs::metadata(self.log).map_or(0, |m| m.len() as usize);
         let began = Instant::now();
-        let (status, why) = self.spawn(args, self.log, false);
+        let (status, why) = if name == Lints::STEP {
+            self.gate(args)
+        } else {
+            self.spawn(args, self.log, false)
+        };
         Self::add(
             self.log,
             &format!(

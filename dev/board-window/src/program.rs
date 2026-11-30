@@ -25,6 +25,12 @@ impl Program {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo")
     }
 
+    pub fn cargo_of_env() -> PathBuf {
+        std::env::var_os("CARGO")
+            .filter(|path| !path.is_empty())
+            .map_or_else(Self::cargo, PathBuf::from)
+    }
+
     pub fn cargo_run(tools: &Path) -> Command {
         let mut part = Command::new(Self::cargo());
         part.args(["run", "-q", "--release", "--manifest-path"])

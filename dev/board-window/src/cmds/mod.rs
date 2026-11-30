@@ -53,6 +53,7 @@ pub mod unpark;
 pub mod usage;
 
 use crate::control;
+use crate::ship::lints::{self, Lints};
 use crate::Error;
 use buildcost::BuildCost;
 use check::Check;
@@ -170,6 +171,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks and the push of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("check", check::ARGS, check::HELP),
+    ("lints", lints::ARGS, lints::HELP),
     ("strings", strings::ARGS, strings::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
@@ -331,6 +333,7 @@ pub fn main(args: &[String]) -> i32 {
         "groom" => return groom::main(&tools, &args[1..]),
         "docsweep" => return docsweep::main(&tools, &args[1..]),
         "check" => return Check::main(&tools, &args[1..]),
+        "lints" => return Lints::main(&args[1..]),
         "strings" => return Strings::main(&tools, &args[1..]),
         _ => {}
     }

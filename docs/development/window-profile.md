@@ -121,27 +121,23 @@ All screens together, by total self time per frame (the sum of each screen's cos
 
 ## The budget
 
-The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 screens to a limit. Run it with
-`cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its median and its limit.
-When a screen is over, the test names the screen and its time, as in `<screen> draws a frame in 47.20 ms, its limit is 45.00 ms`.
-Since part 5 it prints the allocations of a frame beside each line too. That is the median over 30 frames of what the
-frame's thread allocates. It holds them to no limit. Parts 5, 7, 8, 9 and 10 read it as the proof of a string borrowed.
+The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 screens to a limit on the allocations of a
+frame. Run it with `cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its
+count and its limit. When a screen is over, the test names the screen and its count, as in
+`<screen> allocates 3400 times in a frame, its limit is 3200`.
 
-- A screen draws one warm-up frame, then 30 frames, and its median is taken. A median over the limit gets two more
-  series of 30 frames. The screen passes at the first median within its limit, and fails when all three are over.
-- The frame time is the CPU time of the test's thread (`CLOCK_THREAD_CPUTIME_ID`). It counts the code of the frame, not the
-  time spent waiting for a core. On 2026-11-24 at a load average of 125 to 135 the wall median of PR reviews took 27.97 ms,
-  then 9.25 ms. Its CPU time moved by a third at most.
-- The limit is 8 ms, half of a 60 Hz frame. The limits stand in `Screen::all()` (`crates/window/tests/profile/screen.rs`):
-  a screen over 8 ms has `allowed(<ms>)`. Its limit is its measured median times 1.5, rounded up to 0.5 ms. Usage failed
-  at its first limit on a loaded run, so its limit is its highest median seen, times 1.5. The Search popup got its
-  `allowed` in part 4 by the same rule. Its highest median seen was 8.53 ms, so its limit is 13 ms. Part 5 kept it, and the
-  one of My tickets: the medians did not move beyond the noise.
-- The part that fixes a screen removes its `allowed`. Each of parts 3 to 10 reports the medians of the screens it touched.
-  It gives them before and after, from this test. Part 7 removed the one of PR reviews. Part 10 removed those of My tickets,
-  Review queue, Usage and the Search popup, whose highest median was under 7 ms. Settings, Errors and Chat keep theirs.
+- A screen draws one warm-up frame, then 30 frames. The count is the median over the 30 of the allocations of the frame's
+  thread (`Counting` in `crates/window/tests/profile/allocs.rs`).
+- The limits stand in `Screen::limit_of` (`crates/window/tests/profile/screen.rs`). A limit is the count of 2026-11-30
+  times 1.1, rounded up to 100.
+- The test holds no time. A count does not move with the load of the Mac. A frame's CPU time does: on 2026-11-30, at a
+  load average of about 120, unchanged screens read 1.5 to 2 times over the old time limits.
+- So a frame that gets slower with no more allocations is not caught here. The profile above shows its time.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
-  would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
+  would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_count` runs everywhere.
+
+Until 2026-11-30 the budget was the median CPU time of a frame: 8 ms, or the screen's own `allowed` limit. The tables
+below were measured then, and their limits are those time limits.
 
 Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the "before" of parts 3 to 6.
 

@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use crate::answer::Pull;
 use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::gh::Failed;
@@ -22,9 +23,24 @@ pub struct Timed {
     pub calls: Vec<Call>,
 }
 
+#[derive(Default)]
 pub struct Got {
     pub pictures: Vec<Picture>,
     pub names: Vec<(String, String)>,
+    pub cut: Vec<(u64, String)>,
+}
+
+impl Got {
+    pub fn pull(&mut self, number: u64, node: &Value) -> Option<Pull> {
+        match Pull::read(node) {
+            Ok(pull) => Some(pull),
+            Err(why) => {
+                self.cut
+                    .push((number, format!("GitHub's read is cut ({why})")));
+                None
+            }
+        }
+    }
 }
 
 fn limit_text(limit: Duration) -> String {
@@ -122,7 +138,7 @@ impl<'a> Repo<'a> {
                 numbers.push(*number);
             }
         }
-        let (mut pictures, mut names, mut ran) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut got, mut ran) = (Got::default(), Vec::new());
         for (at, batch) in numbers.chunks(BATCH).enumerate() {
             let first = at * BATCH + 1;
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
@@ -137,30 +153,24 @@ impl<'a> Repo<'a> {
             for number in batch {
                 let node = &body["data"]["repository"][format!("pr{number}")];
                 if node.is_object() {
-                    let Some((mut picture, who)) = Node::of(&repo.name, &repo.me, node).picture()
-                    else {
-                        log::action(&format!(
-                            "{}#{number}: GitHub's read has no head: it waits for the next check",
-                            repo.name
-                        ));
+                    let Some(pull) = got.pull(*number, node) else {
                         continue;
                     };
+                    let (mut picture, who) = Node::of(&repo.name, &repo.me, &pull).picture();
                     picture.main = main.into();
                     if picture.mine {
                         picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);
                     }
-                    pictures.push(picture);
-                    ran.push(Behind::ran(node));
-                    names.extend(who);
+                    got.pictures.push(picture);
+                    ran.push(Behind::ran(&pull));
+                    got.names.extend(who);
                 }
             }
         }
-        let mut behind = Behind::of(&repo.repo, pictures);
+        let mut behind = Behind::of(&repo.repo, std::mem::take(&mut got.pictures));
         behind.fill_missing(&ran);
         behind.fill_tips(&mut ask);
-        Ok(Got {
-            pictures: behind.into_pictures(),
-            names,
-        })
+        got.pictures = behind.into_pictures();
+        Ok(got)
     }
 }

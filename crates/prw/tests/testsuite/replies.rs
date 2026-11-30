@@ -1876,8 +1876,8 @@ mod teammates_post {
                 answer(&["api", "graphql"], &["node(id: $thread)"], json!({"data": {"node": {
                     "__typename": "PullRequestReviewThread", "isResolved": false,
                     "comments": {"nodes": line}}}}).to_string()),
-                answer(&["api", "graphql"], &["again:"], json!({"data": {"repository": {"again": {
-                    "comments": {"nodes": conversation}, "reviews": {"nodes": []}}}}}).to_string()),
+                answer(&["api", "graphql"], &["again:"], json!({"data": {"repository": {"again": crate::common::ghworld::whole_node(
+                    json!({"comments": {"nodes": conversation}}))}}}).to_string()),
                 answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
                 answer(&["api", ISSUE], &[], "{}".into()),
             ]})

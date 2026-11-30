@@ -4554,9 +4554,11 @@ dependencies = [
 name = "prw-pr"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "prw-core",
  "serde",
  "serde_json",
+ "testkit",
  "thiserror 2.0.21",
 ]
 

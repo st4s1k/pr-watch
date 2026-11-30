@@ -3,6 +3,7 @@ use prw_core::keep::Reply;
 use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::GithubError as Failed;
+use prw_pr::answer::Talk;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
@@ -58,8 +59,15 @@ fn conversation(
     number: u64,
     thread: &Thread,
 ) -> Result<Result<Said, &'static str>, Error> {
-    let again = ask(reads.pr_fields(repo, number, &Conversation::fields()))?;
-    let says = Conversation::of(&again, &repo.me).threads();
+    let again = match reads.pr_fields(repo, number, &Conversation::fields()) {
+        Err(Failed::NoNode(_)) => return Ok(Err(GONE)),
+        found => ask(found)?,
+    };
+    let talk = Talk::read(&again).map_err(|why| Failed::Json {
+        step: "the PR's comments are not read",
+        why,
+    })?;
+    let says = Conversation::of(&talk, &[], &repo.me).threads();
     let Some(this) = says.iter().find(|say| say.id == thread.id) else {
         return Ok(Err(GONE));
     };

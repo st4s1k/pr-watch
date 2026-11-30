@@ -1,26 +1,148 @@
-use super::*;
-use std::fs;
-use std::path::Path;
+use mockall::predicate::eq;
+use prw_core::git::Files;
+use prw_core::here::Here;
+use prw_core::GithubError;
+use serde_json::json;
+
+use super::Look;
+use crate::world::{World, NEWEST};
+
+fn look<'a>(world: &'a World, here: &'a Here) -> Look<'a> {
+    Look::of(
+        &world.state_dir,
+        here,
+        Some(&world.git),
+        Some(&world.branches),
+    )
+}
+
+fn releases() -> String {
+    let assets: Vec<_> = ["dmg", "dmg.sha256", "zip", "zip.sha256"]
+        .iter()
+        .map(|kind| json!({"name": format!("PR-Watch-v1.1.0.{kind}")}))
+        .collect();
+    json!([{"tag_name": "v1.1.0", "draft": false, "prerelease": false, "assets": assets}])
+        .to_string()
+}
 
 #[test]
-fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
-    let state = StateDir::new(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../target")
-            .join(format!("look-refused-{}", std::process::id())),
+fn a_release_with_its_zip_and_sha_is_offered_as_the_update() {
+    let mut world = World::new("offered");
+    let here = world.app("github.com/acme/pr-watch");
+    world
+        .branches
+        .expect_release_list()
+        .with(eq("github.com"), eq("acme/pr-watch"))
+        .returning(|_, _| Ok(releases()));
+
+    let said = look(&world, &here).look_now();
+
+    assert_eq!(said["message"], "v1.1.0 is available");
+    assert_eq!(said["update"]["newVersion"], "v1.1.0");
+}
+
+#[test]
+fn with_auto_update_a_look_that_finds_a_release_says_to_install_it() {
+    let mut world = World::new("install");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+
+    let said = look(&world, &here).look_now();
+
+    assert_eq!(
+        (&said["install"], &said["notNow"]),
+        (&json!(true), &json!(null))
     );
-    let _ = fs::remove_dir_all(&state);
-    fs::create_dir_all(&state).unwrap();
-    let before = json!({"checkedAt": "2026-11-01T12:00:00Z", "newVersion": "v1.0.0"});
-    Saved(&state).write(&before);
-    std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
-    let said = Look::of(&state).look_now();
-    let after = Saved(&state).read();
-    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_checkout_fetches_the_branch_the_setting_names() {
+    for (setting, branch) in [("", "main"), ("next", "next"), ("origin/next", "next")] {
+        let mut world = World::new("branch");
+        world.config(&json!({ "update_branch": setting }).to_string());
+        let here = world.checkout();
+        world.tracks_main();
+        world
+            .branches
+            .expect_release_list()
+            .returning(|_, _| Err(GithubError::NoGh));
+        let refs = [
+            format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),
+            "+refs/tags/v*:refs/tags/v*".to_string(),
+        ];
+        world
+            .git
+            .expect_fetch_from()
+            .withf(move |_, remote, asked| remote == "origin" && asked == refs)
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+
+        assert!(look(&world, &here).fetch().is_ok(), "{setting}");
+    }
+}
+
+#[test]
+fn a_checkout_behind_its_newest_tag_counts_and_lists_the_titles() {
+    let mut world = World::new("behind");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+
+    let info = look(&world, &here).local_state(None).expect("a state");
+
+    assert_eq!(info["version"], "v1.0.0");
+    assert_eq!(info["newVersion"], "v1.1.0");
+    assert_eq!(info["remote"], NEWEST);
+    assert_eq!((&info["behind"], &info["ahead"]), (&json!(1), &json!(0)));
+    assert_eq!(info["commits"][0]["title"], "second");
+}
+
+#[test]
+fn a_tracked_change_outside_skills_is_dirty() {
+    let mut world = World::new("dirty");
+    let here = world.checkout();
+    world
+        .git
+        .expect_files()
+        .withf(|_, which| *which == Files::Tracked)
+        .returning(|_, _| Ok(vec!["skills/a/SKILL.md".into(), "file.txt".into()]));
+    world.one_release_behind(&[]);
+
+    let info = look(&world, &here).local_state(None).expect("a state");
+
+    assert_eq!(info["dirty"], json!(["file.txt"]));
+}
+
+#[test]
+fn the_newest_release_comes_from_the_branch_the_setting_names() {
+    for (setting, newest) in [("", "v1.0.0"), ("next", "v1.1.0")] {
+        let mut world = World::new("merged");
+        world.config(&json!({ "update_branch": setting }).to_string());
+        let here = world.checkout();
+        world.git.expect_tags_merged().returning(|_, into| {
+            let mut tags = vec!["v1.0.0".to_string()];
+            if into == "origin/next" {
+                tags.push("v1.1.0".into());
+            }
+            Ok(tags)
+        });
+        world.one_release_behind(&[]);
+
+        let info = look(&world, &here).local_state(None).expect("a state");
+
+        assert_eq!(info["newVersion"], newest, "{setting}");
+    }
+}
+
+#[test]
+fn a_release_tag_git_cannot_resolve_is_the_looks_error() {
+    let mut world = World::new("unresolved");
+    let here = world.checkout();
+    world.git.expect_resolve().returning(|_, _| None);
+    world.one_release_behind(&[]);
+
+    let said = look(&world, &here).look_now();
+
     assert_eq!(said["ok"], false);
-    assert!(said["message"]
-        .as_str()
-        .unwrap()
-        .contains("neither the app"));
-    assert_eq!(after, before);
+    assert_eq!(said["message"], "the release v1.1.0 names no commit");
 }

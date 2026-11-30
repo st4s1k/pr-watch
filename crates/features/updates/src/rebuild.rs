@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use prw_core::git::Git;
 use prw_core::here::{Here, BUILT_FOR};
 use prw_core::power::Power;
 use prw_core::process::{self, Failed};
 use prw_core::statedir::StateDir;
+use prw_core::version::Version;
 use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::json;
@@ -39,26 +41,28 @@ impl Builder for BuildApp {
 }
 
 pub struct Rebuild<'a> {
-    state_dir: &'a StateDir,
+    pub state_dir: &'a StateDir,
+    pub here: &'a Here,
+    pub git: &'a dyn Git,
 }
 
-impl<'a> Rebuild<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Rebuild<'a> {
-        Rebuild { state_dir }
-    }
-
+impl Rebuild<'_> {
     pub fn run(&self) -> bool {
         let Some(app) = std::env::var_os(CHECKOUT_APP).map(PathBuf::from) else {
             return false;
         };
-        let Ok(here) = Here::find() else { return false };
-        if here.app.is_some() || Power::of(self.state_dir).is_off() {
+        if self.here.app.is_some() || Power::of(self.state_dir).is_off() {
             return false;
         }
-        let Some(release) = here.git().ok().and_then(|git| here.tag(&git)) else {
+        let dir = &self.here.dir;
+        let Some(release) = self
+            .git
+            .newest_tag(dir)
+            .filter(|tag| Version::is_release(tag))
+        else {
             return false;
         };
-        self.matched(&here.dir, &app, BUILT_FOR, &release, &BuildApp)
+        self.matched(dir, &app, BUILT_FOR, &release, &BuildApp)
     }
 
     fn matched(

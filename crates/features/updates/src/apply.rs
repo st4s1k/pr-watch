@@ -1,8 +1,12 @@
 use std::path::Path;
 
+use prw_core::branches::Branches;
+use prw_core::git::Git;
 use prw_core::here::{self, Here};
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, log};
+use prw_core::{clock, log, GithubError};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -18,14 +22,15 @@ use crate::skilledits::SkillEdits;
 pub struct Apply<'a> {
     pub state_dir: &'a StateDir,
     pub how: How,
+    pub here: &'a Here,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub programs: &'a dyn Programs,
+    pub notifier: &'a dyn Notifier,
 }
 
-impl<'a> Apply<'a> {
-    pub fn new(state_dir: &'a StateDir, how: How) -> Apply<'a> {
-        Apply { state_dir, how }
-    }
-
-    fn failed(message: impl Into<String>) -> Value {
+impl Apply<'_> {
+    pub fn failed(message: impl Into<String>) -> Value {
         json!({"ok": false, "message": message.into()})
     }
 
@@ -39,19 +44,14 @@ impl<'a> Apply<'a> {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
         }
-        let here = match Here::find() {
-            Ok(here) => here,
-            Err(why) => return Self::failed(why.to_string()),
-        };
-        let git = here.git().ok();
-        let look = Look::of(state_dir);
-        let found = match look.fetch(&here, git.as_ref()) {
+        let look = Look::of(state_dir, self.here, self.git, self.branches);
+        let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
                 return json!({"ok": false, "retry": true, "message": format!("could not fetch the update: {why}")})
             }
         };
-        let info = match look.local_state(&here, git.as_ref(), Some(&found)) {
+        let info = match look.local_state(Some(&found)) {
             Ok(info) => info,
             Err(why) => return Self::failed(why.to_string()),
         };
@@ -108,16 +108,16 @@ impl<'a> Apply<'a> {
             return json!({"ok": true, "message": format!("dry run: would install {version} -> {release} ({behind} release(s))"),
                 "steps": [], "old": local, "new": local, "updated": false});
         }
-        let done = match &here.app {
-            Some(_) => self.install_app(&here, &found, &info),
-            None => self.fast_forward(&here, &info),
+        let done = match &self.here.app {
+            Some(_) => self.install_app(&found, &info),
+            None => self.fast_forward(&info),
         };
         Saved(state_dir).forget("installing");
         done
     }
 
-    fn install_app(&self, here: &Here, found: &Value, info: &Value) -> Value {
-        let (state_dir, how) = (self.state_dir, self.how);
+    fn install_app(&self, found: &Value, info: &Value) -> Value {
+        let (state_dir, how, here) = (self.state_dir, self.how, self.here);
         let (release, from) = (
             info["newVersion"].as_str().unwrap_or_default(),
             info["version"].as_str().unwrap_or_default(),
@@ -151,7 +151,19 @@ impl<'a> Apply<'a> {
             report.send(state_dir);
             json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
         };
-        let old = match AppSwap::new(state_dir, here).install(&entry) {
+        let swapped = self
+            .branches
+            .ok_or_else(|| Refusal::new("download", GithubError::NoGh.to_string()))
+            .and_then(|branches| {
+                AppSwap {
+                    state_dir,
+                    here,
+                    branches,
+                    programs: self.programs,
+                }
+                .install(&entry)
+            });
+        let old = match swapped {
             Ok(old) => old,
             Err(refusal) => return refused(refusal),
         };
@@ -174,19 +186,19 @@ impl<'a> Apply<'a> {
                     .unwrap_or_default()
             ),
         ];
-        steps.push(self.merge_skills(&new_dir, release));
+        steps.push(Self::merge_skills(state_dir, &new_dir, release));
         let _ = std::fs::remove_dir_all(old);
         self.finished("app", from, release, steps)
     }
 
-    fn fast_forward(&self, here: &Here, info: &Value) -> Value {
-        let state_dir = self.state_dir;
+    fn fast_forward(&self, info: &Value) -> Value {
+        let (state_dir, here) = (self.state_dir, self.here);
         let (release, from) = (
             info["newVersion"].as_str().unwrap_or_default(),
             info["version"].as_str().unwrap_or_default(),
         );
         let remote = info["remote"].as_str().unwrap_or_default();
-        let Ok(git) = here.git() else {
+        let Some(git) = self.git else {
             return Self::failed("not updated: git is not installed");
         };
         if !(Between { state_dir }).wait() {
@@ -198,7 +210,8 @@ impl<'a> Apply<'a> {
         let local = info["local"].as_str().unwrap_or_default();
         let edits = SkillEdits {
             state_dir,
-            git: &git,
+            git,
+            notifier: self.notifier,
             dir: &here.dir,
         };
         let mut steps = match edits.keep(local, remote) {
@@ -209,29 +222,28 @@ impl<'a> Apply<'a> {
                 ))
             }
         };
-        if let Err(failed_git) = git.run(&here.dir, &["merge", "--ff-only", "--quiet", remote]) {
+        if let Err(failed_git) = git.merge_ff(&here.dir, remote) {
             return Self::failed(format!(
                 "not updated: {}",
                 here::said(failed_git).chars().take(240).collect::<String>()
             ));
         }
         steps.push(format!("fast-forwarded to {release}"));
-        steps.push(self.merge_skills(&here.dir, release));
+        steps.push(Self::merge_skills(state_dir, &here.dir, release));
         self.finished("checkout", from, release, steps)
     }
 
-    pub fn merge_installed(&self) -> Value {
+    pub fn merge_installed(state_dir: &StateDir) -> Value {
         let release = match prw_install::release::Release::folder() {
             Ok(dir) => dir,
             Err(why) => return Self::failed(format!("skills: not merged ({why})")),
         };
-        let step = self.merge_skills(&release, &Here::running_version());
+        let step = Self::merge_skills(state_dir, &release, &Here::running_version());
         log::action(&format!("update skills: {step}"));
         json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
     }
 
-    fn merge_skills(&self, release_dir: &Path, release: &str) -> String {
-        let state_dir = self.state_dir;
+    fn merge_skills(state_dir: &StateDir, release_dir: &Path, release: &str) -> String {
         let removed = match prw_install::skills::Skills::new(state_dir).retire_installed() {
             Ok(count) => count,
             Err(why) => return format!("skills: not merged ({why})"),
@@ -281,3 +293,7 @@ impl<'a> Apply<'a> {
         json!({"ok": true, "message": format!("updated {from} -> {to}"), "steps": steps, "from": from, "to": to, "updated": true})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/apply.rs"]
+mod tests;

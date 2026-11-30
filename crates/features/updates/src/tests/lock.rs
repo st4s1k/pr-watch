@@ -1,10 +1,12 @@
 use prw_core::statedir::StateDir;
-use prw_updates::lock::Lock;
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::Duration;
+
+use super::Lock;
+use crate::world::World;
 
 const HOLD_ENV: &str = "PRW_TEST_HOLD_UPDATE_LOCK";
 const READY: &str = "PRW_LOCK_HELD";
@@ -19,7 +21,7 @@ impl Holder {
     fn spawn(state: &StateDir) -> Self {
         let exe = std::env::current_exe().expect("test binary path");
         let mut child = Command::new(exe)
-            .args(["--exact", "hold_lock_helper", "--nocapture"])
+            .args(["--exact", "lock::tests::hold_lock_helper", "--nocapture"])
             .env(HOLD_ENV, state.as_os_str())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -61,15 +63,6 @@ impl Drop for Holder {
     }
 }
 
-fn fresh_state(name: &str) -> StateDir {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("updates-lock")
-        .join(format!("{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create state dir");
-    StateDir::new(dir)
-}
-
 #[test]
 fn hold_lock_helper() {
     let Ok(dir) = std::env::var(HOLD_ENV) else {
@@ -85,19 +78,21 @@ fn hold_lock_helper() {
 
 #[test]
 fn two_processes_cannot_hold_the_lock_at_once() {
-    let state = fresh_state("two-processes");
-    let child = Holder::spawn(&state);
-    assert!(Lock::held(&state));
-    assert!(Lock::take(&state).is_none());
+    let world = World::new("two-processes");
+    let state = &world.state_dir;
+    let child = Holder::spawn(state);
+    assert!(Lock::held(state));
+    assert!(Lock::take(state).is_none());
     child.release();
-    assert!(!Lock::held(&state));
-    assert!(Lock::take(&state).is_some());
+    assert!(!Lock::held(state));
+    assert!(Lock::take(state).is_some());
 }
 
 #[test]
 fn a_held_lock_older_than_thirty_minutes_still_holds() {
-    let state = fresh_state("older-than-30m");
-    let child = Holder::spawn(&state);
+    let world = World::new("older-than-30m");
+    let state = &world.state_dir;
+    let child = Holder::spawn(state);
     let file = OpenOptions::new()
         .write(true)
         .open(state.join(".update.lock"))
@@ -107,32 +102,34 @@ fn a_held_lock_older_than_thirty_minutes_still_holds() {
         .expect("lock metadata")
         .modified()
         .expect("lock mtime")
-        - Duration::from_secs(31 * 60);
+        - Duration::from_mins(31);
     file.set_modified(old).expect("backdate lock mtime");
     drop(file);
-    assert!(Lock::held(&state));
-    assert!(Lock::take(&state).is_none());
+    assert!(Lock::held(state));
+    assert!(Lock::take(state).is_none());
     child.release();
 }
 
 #[test]
 fn a_killed_process_frees_the_lock_at_once() {
-    let state = fresh_state("killed-process");
-    let child = Holder::spawn(&state);
-    assert!(Lock::held(&state));
+    let world = World::new("killed-process");
+    let state = &world.state_dir;
+    let child = Holder::spawn(state);
+    assert!(Lock::held(state));
     child.kill();
-    assert!(!Lock::held(&state));
-    assert!(Lock::take(&state).is_some());
+    assert!(!Lock::held(state));
+    assert!(Lock::take(state).is_some());
 }
 
 #[test]
 fn one_process_takes_the_lock_once_and_again_after_drop() {
-    let state = fresh_state("same-process");
-    let first = Lock::take(&state);
+    let world = World::new("same-process");
+    let state = &world.state_dir;
+    let first = Lock::take(state);
     assert!(first.is_some());
-    assert!(Lock::held(&state));
-    assert!(Lock::take(&state).is_none());
+    assert!(Lock::held(state));
+    assert!(Lock::take(state).is_none());
     drop(first);
-    assert!(!Lock::held(&state));
-    assert!(Lock::take(&state).is_some());
+    assert!(!Lock::held(state));
+    assert!(Lock::take(state).is_some());
 }

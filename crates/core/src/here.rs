@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::changelog::Changelog;
-use crate::git;
+use crate::git::{self, Git};
 use crate::gitcli::GitCli;
 use crate::{GitError, HereError};
 
@@ -62,11 +62,14 @@ impl Here {
             return fixed;
         }
         Here::find()
-            .map(|here| here.version(here.git().ok().as_ref()))
+            .map(|here| {
+                let git = here.git().ok();
+                here.version(git.as_ref().map(|git| git as &dyn Git))
+            })
             .unwrap_or_else(|_| "unknown".into())
     }
 
-    pub fn version(&self, git: Option<&GitCli>) -> String {
+    pub fn version(&self, git: Option<&dyn Git>) -> String {
         if self.app.is_some() {
             return Some(self.file("VERSION"))
                 .filter(|v| !v.is_empty())
@@ -75,21 +78,12 @@ impl Here {
         BUILT_FOR
             .filter(|built| !built.is_empty())
             .map(str::to_string)
-            .or_else(|| git.and_then(|git| self.tag(git)))
+            .or_else(|| git.and_then(|git| git.newest_tag(&self.dir)))
             .filter(|tag| crate::version::Version::is_release(tag))
             .unwrap_or_else(|| "unknown".into())
     }
 
-    pub fn tag(&self, git: &GitCli) -> Option<String> {
-        git.run(
-            &self.dir,
-            &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
-        )
-        .ok()
-        .filter(|tag| crate::version::Version::is_release(tag))
-    }
-
-    pub fn upstream(&self, git: Option<&GitCli>) -> Option<(String, String)> {
+    pub fn upstream(&self, git: Option<&dyn Git>) -> Option<(String, String)> {
         if self.app.is_some() {
             let (host, repo) = self
                 .file("UPSTREAM")
@@ -97,31 +91,29 @@ impl Here {
                 .map(|(h, r)| (h.to_string(), r.to_string()))?;
             return (!host.is_empty() && repo.matches('/').count() == 1).then_some((host, repo));
         }
-        let url = git?.run(&self.dir, &["remote", "get-url", "origin"]).ok()?;
-        place(&url)
+        place(&git?.expanded_url(&self.dir)?)
     }
 
-    pub fn track(&self, git: &GitCli, wanted: &str) -> Result<(String, String, String), HereError> {
-        let run = |args: &[&str]| {
-            git.run(&self.dir, args)
-                .map_err(|failed| HereError::from(GitError::Git(said(failed))))
-        };
-        let remotes = run(&["remote"])?;
+    pub fn track(
+        &self,
+        git: &dyn Git,
+        wanted: &str,
+    ) -> Result<(String, String, String), HereError> {
+        let failed = |failed| HereError::from(GitError::Git(said(failed)));
+        let remotes = git.remotes(&self.dir).map_err(failed)?;
         let wanted = if wanted.is_empty() {
-            run(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+            git.upstream_branch(&self.dir)
                 .map_err(|_| HereError::NoUpstream)?
         } else {
             wanted.to_string()
         };
         if let Some((head, rest)) = wanted.split_once('/') {
-            if !rest.is_empty() && remotes.split_whitespace().any(|remote| remote == head) {
+            if !rest.is_empty() && remotes.iter().any(|remote| remote == head) {
                 return Ok((head.into(), rest.into(), wanted.clone()));
             }
         }
-        let current = run(&["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
-        let remote = run(&["config", &format!("branch.{current}.remote")])
-            .ok()
-            .filter(|remote| !remote.is_empty())
+        let remote = git
+            .head_remote(&self.dir)
             .unwrap_or_else(|| "origin".into());
         Ok((remote.clone(), wanted.clone(), format!("{remote}/{wanted}")))
     }

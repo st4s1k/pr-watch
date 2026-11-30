@@ -14,7 +14,7 @@ fn clashing(unsaved: &'static [&'static str]) -> MockGit {
             Files::Unsaved => unsaved,
             Files::Staged => &["a.txt", "b.txt"],
             Files::Replayed => &["b.txt"],
-            Files::Changed => &[],
+            Files::Changed | Files::Tracked => &[],
         };
         Ok(named.iter().map(ToString::to_string).collect())
     });

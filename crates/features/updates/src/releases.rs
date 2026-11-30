@@ -1,5 +1,6 @@
-use prw_core::github::Github;
+use prw_core::branches::Branches;
 use prw_core::version::Version;
+use prw_core::GithubError;
 use serde_json::Value;
 
 use crate::Error;
@@ -15,26 +16,21 @@ pub struct Release {
 }
 
 impl Release {
-    fn api(host: &str, path: &str) -> Result<Value, Error> {
-        let out = Github::find().and_then(|github| github.read_on(host, &["api", path]))?;
-        serde_json::from_str(&out).map_err(Error::NotJson)
+    fn parsed(out: Result<String, GithubError>) -> Result<Value, Error> {
+        serde_json::from_str(&out?).map_err(Error::NotJson)
     }
 
     fn full(entry: &Value) -> bool {
         entry["draft"] != true && entry["prerelease"] != true && entry["tag_name"].is_string()
     }
 
-    pub fn list_path(repo: &str) -> String {
-        format!("repos/{repo}/releases?per_page=30")
-    }
-
-    pub fn list(host: &str, repo: &str) -> Result<Vec<Value>, Error> {
-        let mut entries = Self::api(host, &Self::list_path(repo))?
+    pub fn list(branches: &dyn Branches, host: &str, repo: &str) -> Result<Vec<Value>, Error> {
+        let mut entries = Self::parsed(branches.release_list(host, repo))?
             .as_array()
             .cloned()
             .unwrap_or_default();
         if !entries.is_empty() && !entries.iter().any(Self::full) {
-            if let Ok(latest) = Self::api(host, &format!("repos/{repo}/releases/latest")) {
+            if let Ok(latest) = Self::parsed(branches.latest_release(host, repo)) {
                 if Self::full(&latest) {
                     entries.push(latest);
                 }
@@ -118,3 +114,7 @@ impl Release {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/releases.rs"]
+mod tests;

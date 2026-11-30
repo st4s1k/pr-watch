@@ -1,0 +1,73 @@
+use prw_core::git::Failed;
+use prw_core::here::Here;
+use prw_core::log;
+
+use super::Apply;
+use crate::world::{World, NEWEST};
+use crate::How;
+
+fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
+    Apply {
+        state_dir: &world.state_dir,
+        how: How::Update,
+        here,
+        git: Some(&world.git),
+        branches: Some(&world.branches),
+        programs: &world.programs,
+        notifier: &world.notifier,
+    }
+}
+
+#[test]
+fn a_checkout_with_local_changes_is_not_updated() {
+    let mut world = World::new("changes");
+    let here = world.checkout();
+    world.one_release_behind(&["file.txt"]);
+    world.git.expect_merge_ff().times(0);
+
+    let said = apply(&world, &here).run();
+
+    assert_eq!(said["ok"], false);
+    let message = said["message"].as_str().expect("a message");
+    assert!(message.contains("local changes"), "{message}");
+}
+
+#[test]
+fn a_clean_checkout_behind_is_fast_forwarded_once_to_the_newest_release() {
+    let mut world = World::new("forward");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world
+        .git
+        .expect_merge_ff()
+        .withf(|_, target| target == NEWEST)
+        .times(1)
+        .returning(|_, _| Ok(()));
+
+    let (said, lines) = log::captured(|| apply(&world, &here).run());
+
+    assert_eq!(
+        (&said["updated"], &said["to"]),
+        (&true.into(), &"v1.1.0".into())
+    );
+    let updated = lines
+        .iter()
+        .filter(|line| line.contains("update v1.0.0 -> v1.1.0"));
+    assert_eq!(updated.count(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_fast_forward_git_refuses_says_not_updated() {
+    let mut world = World::new("refused");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world
+        .git
+        .expect_merge_ff()
+        .returning(|_, _| Err(Failed::Said("Not possible to fast-forward".into())));
+
+    let said = apply(&world, &here).run();
+
+    assert_eq!(said["ok"], false);
+    assert_eq!(said["message"], "not updated: Not possible to fast-forward");
+}

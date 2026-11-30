@@ -5,4 +5,5 @@ pub enum Files {
     Staged,
     Replayed,
     Changed,
+    Tracked,
 }

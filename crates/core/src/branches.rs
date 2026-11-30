@@ -25,6 +25,14 @@ pub trait Branches: Send + Sync {
     fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, GithubError>;
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, GithubError>;
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
+    fn release_list(&self, host: &str, repo: &str) -> Result<String, GithubError>;
+    fn latest_release(&self, host: &str, repo: &str) -> Result<String, GithubError>;
+    fn release_list_since(
+        &self,
+        host: &str,
+        repo: &str,
+        etag: Option<String>,
+    ) -> Result<(Option<String>, String), GithubError>;
     fn download(
         &self,
         host: &str,

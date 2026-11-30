@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw read refs grep` reads `a|b` as either word
+- **Fixed** `prw read refs grep` finds the lines with either word of `a|b`, not `no match`. Your own `-F`,
+  `-P` or `-G` still works.
+
 ### A review can edit its own inline comment
 - **Added** `prw review edit <repo> <pr> <comment-id> <file>` replaces the text of an inline comment that your
   account posted. The comment keeps one footer.

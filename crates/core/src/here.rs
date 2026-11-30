@@ -6,6 +6,8 @@ use crate::git;
 use crate::gitcli::GitCli;
 use crate::{GitError, HereError};
 
+pub const BUILT_FOR: Option<&str> = option_env!("PRW_BUILT_FOR");
+
 pub struct Here {
     pub dir: PathBuf,
     pub app: Option<PathBuf>,
@@ -70,15 +72,21 @@ impl Here {
                 .filter(|v| !v.is_empty())
                 .unwrap_or_else(|| "unknown".into());
         }
-        git.and_then(|git| {
-            git.run(
-                &self.dir,
-                &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
-            )
-            .ok()
-        })
+        BUILT_FOR
+            .filter(|built| !built.is_empty())
+            .map(str::to_string)
+            .or_else(|| git.and_then(|git| self.tag(git)))
+            .filter(|tag| crate::version::Version::is_release(tag))
+            .unwrap_or_else(|| "unknown".into())
+    }
+
+    pub fn tag(&self, git: &GitCli) -> Option<String> {
+        git.run(
+            &self.dir,
+            &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
+        )
+        .ok()
         .filter(|tag| crate::version::Version::is_release(tag))
-        .unwrap_or_else(|| "unknown".into())
     }
 
     pub fn upstream(&self, git: Option<&GitCli>) -> Option<(String, String)> {

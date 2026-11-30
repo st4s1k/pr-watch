@@ -1,11 +1,14 @@
 use super::building::Building;
 use super::items::{self, same_title, Kind, Size};
+use super::models;
 use super::queue::QueueRow;
 use super::sessions::Cost;
+use super::settings::{BySize, LaneSet};
 use super::ship::ShipTimes;
 use super::transcripts::{logs_of, read_on, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::session::settingsline::SettingsLine;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use regex::Regex;
@@ -19,6 +22,12 @@ const KEPT: usize = 60;
 const NEW: usize = 2;
 const ENDED: i64 = 12 * 3600;
 const LAST: usize = 10;
+const PRICES: [(&str, f64); 4] = [
+    ("fable", 40.0),
+    ("opus", 20.0),
+    ("sonnet", 10.0),
+    ("haiku", 0.5),
+];
 
 static STAMP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)?-[^/]*$").expect("a fixed pattern")
@@ -33,6 +42,8 @@ pub struct Built {
     pub lane: String,
     pub ready: String,
     pub sid: String,
+    pub model: String,
+    pub effort: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -50,6 +61,10 @@ struct Entry {
     ready: String,
     #[serde(default)]
     sid: String,
+    #[serde(default)]
+    model: String,
+    #[serde(default)]
+    effort: String,
 }
 
 fn last_line(text: &str) -> String {
@@ -155,6 +170,20 @@ fn age(path: &Path, now: Timestamp) -> Option<i64> {
     Some(now.as_second() - written.as_second())
 }
 
+fn ran_by(how: &str) -> (String, String) {
+    let (model, effort) = models::ran(how);
+    if models::ALIASES.contains(&model.as_str()) {
+        (model, effort)
+    } else {
+        Default::default()
+    }
+}
+
+fn how_of(kept: &mut Kept, answer: &Path) -> String {
+    kept.read(&PathBuf::from(format!("{}.how", answer.display())))
+        .unwrap_or_default()
+}
+
 fn read_build(
     kept: &mut Kept,
     tools: &Path,
@@ -184,9 +213,7 @@ fn read_build(
     if own.is_empty() {
         return Some(Entry::default());
     }
-    let how_text = kept
-        .read(&PathBuf::from(format!("{}.how", answer.display())))
-        .unwrap_or_default();
+    let how_text = how_of(kept, answer);
     let how: Vec<&str> = how_text.lines().collect();
     let named = named_cost(kept, &DevHome::of(tools).join("sessions"), claude, &how);
     let Some(units) = units_of(&own).zip(named).map(|(own, named)| own + named) else {
@@ -194,6 +221,7 @@ fn read_build(
     };
     let lane = lane_of(&how);
     let (size, kind) = tagged(kept, tools, lane, item);
+    let (model, effort) = ran_by(&how_text);
     Some(Entry {
         units: Some(units),
         size,
@@ -202,6 +230,8 @@ fn read_build(
         lane: lane.into(),
         ready: ready.into(),
         sid,
+        model,
+        effort,
     })
 }
 
@@ -218,9 +248,7 @@ fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     else {
         return false;
     };
-    let how_text = kept
-        .read(&PathBuf::from(format!("{}.how", answer.display())))
-        .unwrap_or_default();
+    let how_text = how_of(kept, answer);
     entry.lane = lane_of(&how_text.lines().collect::<Vec<_>>()).to_string();
     entry.ready = ready.to_string();
     entry.sid = last_line(
@@ -262,7 +290,11 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     let mut changed = store.keys().any(|n| !names.contains(n));
     for name in &names {
         let Some(entry) = store.get_mut(name).filter(|e| {
-            e.units.is_some() && (e.minutes.is_none() || e.ready.is_empty() || e.sid.is_empty())
+            e.units.is_some()
+                && (e.minutes.is_none()
+                    || e.ready.is_empty()
+                    || e.sid.is_empty()
+                    || e.model.is_empty())
         }) else {
             continue;
         };
@@ -272,6 +304,10 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         }
         if entry.ready.is_empty() || entry.sid.is_empty() {
             changed |= fill(kept, &answers.join(name), entry);
+        }
+        if entry.model.is_empty() {
+            (entry.model, entry.effort) = ran_by(&how_of(kept, &answers.join(name)));
+            changed |= !entry.model.is_empty();
         }
     }
     let mut read = 0;
@@ -307,6 +343,8 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
             lane: e.lane.clone(),
             ready: e.ready.clone(),
             sid: e.sid.clone(),
+            model: e.model.clone(),
+            effort: e.effort.clone(),
         })
     };
     names
@@ -329,17 +367,48 @@ fn middle(xs: Vec<f64>) -> Option<f64> {
     (!last.is_empty()).then(|| ShipTimes::median(last))
 }
 
-pub fn expected(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
-    (0..3)
-        .find_map(|level| {
-            middle(
-                builds
-                    .iter()
-                    .filter(|b| like(b, size, kind, level))
-                    .map(|b| b.units)
-                    .collect(),
-            )
-        })
+pub fn ratio(item: &str, other: &str) -> f64 {
+    let price = |model: &str| {
+        PRICES
+            .iter()
+            .find(|(alias, _)| model.contains(alias))
+            .map(|(_, price)| *price)
+    };
+    price(item)
+        .zip(price(other))
+        .map_or(1.0, |(item, other)| item / other)
+}
+
+pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> Option<f64> {
+    let (model, effort) = by;
+    let same = |b: &Built| !model.is_empty() && b.model == model;
+    let exact = |b: &Built| same(b) && b.effort == effort;
+    let units = |level, of: &dyn Fn(&Built) -> bool| {
+        middle(
+            builds
+                .iter()
+                .filter(|b| like(b, size, kind, level) && of(b))
+                .map(|b| b.units)
+                .collect(),
+        )
+    };
+    let others = |level| {
+        middle(
+            builds
+                .iter()
+                .filter(|b| like(b, size, kind, level) && !same(b))
+                .map(|b| b.units * ratio(model, &b.model))
+                .collect(),
+        )
+    };
+    units(0, &exact)
+        .or_else(|| units(1, &exact))
+        .or_else(|| units(0, &same))
+        .or_else(|| units(1, &same))
+        .or_else(|| others(0))
+        .or_else(|| others(1))
+        .or_else(|| units(2, &same))
+        .or_else(|| others(2))
         .map(|m| round(m, 2))
 }
 
@@ -362,13 +431,15 @@ pub fn price(
     usual: Option<f64>,
     unit: Option<f64>,
     building: Option<&Building>,
+    set: (&LaneSet, &BySize),
 ) {
     for row in rows.iter_mut() {
         let (size, kind) = (
             row.size.map_or("", Size::word),
             row.kind.as_ref().map_or("", Kind::word),
         );
-        row.cost = expected(built, size, kind);
+        let by = SettingsLine::stage_of(set.0, set.1, "build", size);
+        row.cost = expected(built, size, kind, (&by.0, &by.1));
         row.window_pct = row
             .cost
             .zip(unit)

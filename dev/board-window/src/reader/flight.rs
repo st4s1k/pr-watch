@@ -585,7 +585,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         size,
         kind: kind.clone(),
         units: units(c, Some(b), "", &item),
-        usual: buildcosts::expected(c.with.built, sized.0, sized.1),
+        usual: buildcosts::expected(c.with.built, sized.0, sized.1, ("", "")),
         stages: all,
         since: hm(began),
         by: None,

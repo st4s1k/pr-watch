@@ -12,3 +12,6 @@ state: in force
 lanes; a folded lane is its box's two border lines. It costs 4 columns of row text (76 to 72 at 80 columns). Why:
 the maintainer, "maybe we should've just used cards instead of header titles with a line", then "B: lane box" on
 ~/.pr-watch-dev/mockups/lane-cards/{narrow,wide}.png.
+
+The counts are followed by the sum of the waiting items' costs in % of the week, priced for the model that builds
+them (2026-11-27).

@@ -381,3 +381,10 @@ impl Drop for Tools {
         let _ = fs::remove_dir_all(self.0.parent().unwrap());
     }
 }
+
+pub fn by<'a>(head: &'a prw_dev::cards::Head, what: &str) -> &'a prw_dev::parts::Fact {
+    head.facts
+        .iter()
+        .find(|f| f.what == what)
+        .unwrap_or_else(|| panic!("no fact \"{what}\""))
+}

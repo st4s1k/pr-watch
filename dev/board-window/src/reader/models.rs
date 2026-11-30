@@ -2,7 +2,7 @@ use super::Kept;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-const ALIASES: [&str; 4] = ["opus", "fable", "sonnet", "haiku"];
+pub(crate) const ALIASES: [&str; 4] = ["opus", "fable", "sonnet", "haiku"];
 const LOOKED: usize = 400;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -110,7 +110,7 @@ pub fn name(model: &str) -> String {
     }
 }
 
-fn ran_first(text: &str) -> String {
+pub(crate) fn ran(text: &str) -> (String, String) {
     let mut parts = text
         .lines()
         .next()
@@ -134,7 +134,7 @@ fn ran_first(text: &str) -> String {
     } else {
         first
     };
-    first.to_string()
+    (first.to_string(), parts.next().unwrap_or("").to_string())
 }
 
 pub(crate) fn without_big(words: &str) -> &str {
@@ -164,7 +164,7 @@ fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
         let Some(text) = kept.read(&sessions.join(&file)) else {
             continue;
         };
-        let ran = ran_first(&text);
+        let ran = ran(&text).0;
         let Some(at) = ALIASES
             .iter()
             .position(|a| *a == ran)

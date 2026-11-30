@@ -296,9 +296,74 @@ mod saved_lanes {
         };
         l.done = Ok(vec![row(), row()]);
         let head = LaneHead::of(&l, &json!({}));
-        assert!(head.facts[1].lit);
+        assert!(common::by(&head, "done").lit);
         l.done = Ok(vec![]);
-        assert!(!LaneHead::of(&l, &json!({})).facts[1].lit);
+        assert!(!common::by(&LaneHead::of(&l, &json!({})), "done").lit);
+    }
+
+    fn costing(costs: &[(Option<f64>, bool)]) -> Lane {
+        let mut l = lane(State::Waiting);
+        l.queue.rows = costs
+            .iter()
+            .map(|&(cost, building)| QueueRow {
+                cost,
+                building,
+                ..QueueRow::default()
+            })
+            .collect();
+        l
+    }
+
+    fn facts(l: &Lane, read: serde_json::Value) -> Vec<(String, String)> {
+        LaneHead::of(l, &read)
+            .facts
+            .into_iter()
+            .map(|f| (f.value, f.what))
+            .collect()
+    }
+
+    fn week_sum(costs: &[(Option<f64>, bool)]) -> String {
+        let all = facts(&costing(costs), json!({"usage": {"week_unit": 10.0}}));
+        assert_eq!(all[1].1, "of the week");
+        all[1].0.clone()
+    }
+
+    #[test]
+    fn a_lane_s_title_adds_up_its_waiting_costs_in_percent_of_the_week() {
+        assert_eq!(
+            week_sum(&[(Some(1.0), false), (Some(2.0), false), (Some(3.0), false)]),
+            "≈ 0.6\u{a0}%"
+        );
+    }
+
+    #[test]
+    fn a_row_with_no_cost_adds_nothing() {
+        let l = costing(&[(Some(1.0), false), (None, false)]);
+        let all = facts(&l, json!({"usage": {"week_unit": 10.0}}));
+        assert_eq!(all[1].0, "≈ 0.1\u{a0}%");
+        let words: Vec<&str> = all.iter().map(|f| f.1.as_str()).collect();
+        assert_eq!(words, ["waiting", "of the week", "done", "parked", "later"]);
+    }
+
+    #[test]
+    fn a_building_row_is_not_counted() {
+        assert_eq!(
+            week_sum(&[(Some(5.0), true), (Some(1.0), false)]),
+            "≈ 0.1\u{a0}%"
+        );
+    }
+
+    #[test]
+    fn no_week_unit_gives_no_sum_and_an_empty_queue_says_zero() {
+        for read in [json!({}), json!({"usage": {"week_unit": 0}})] {
+            let words: Vec<String> = facts(&costing(&[(Some(1.0), false)]), read)
+                .into_iter()
+                .map(|f| f.1)
+                .collect();
+            assert_eq!(words, ["waiting", "done", "parked", "later"]);
+        }
+        assert_eq!(week_sum(&[]), "≈ 0\u{a0}%");
+        assert_eq!(week_sum(&[(Some(0.5), false)]), "under 0.1\u{a0}%");
     }
 
     fn read_with(sessions: Vec<RunnerSession>) -> serde_json::Value {

@@ -2,6 +2,7 @@ use crate::cards::{Column, Head};
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, Lane};
+use crate::reader::buildcosts;
 use crate::reader::flight::{Flight, InFlight};
 use crate::reader::queue::QueueRow;
 use crate::reader::runner::State;
@@ -83,6 +84,22 @@ impl LaneHead {
         )
     }
 
+    fn week_fact(l: &Lane, r: &serde_json::Value) -> Option<Fact> {
+        let unit = crate::read::usage(r).week_unit.filter(|u| *u != 0.0)?;
+        let sum = l
+            .queue
+            .rows
+            .iter()
+            .filter(|x| !x.building)
+            .fold(0.0, |sum, x| sum + x.cost.unwrap_or(0.0) / unit);
+        let value = if sum > 0.0 && sum < 0.1 {
+            "under 0.1\u{a0}%".to_string()
+        } else {
+            format!("≈ {}\u{a0}%", buildcosts::round(sum, 1))
+        };
+        Some(fact(value, "of the week", Tone::Plain))
+    }
+
     pub fn done_total(lanes: &[Lane]) -> Option<usize> {
         lanes.iter().map(|l| Self::lane_counts(l).1).sum()
     }
@@ -111,10 +128,14 @@ impl LaneHead {
         let tip = Self::idle_words(l)
             .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
             .filter(|full| *full != words);
+        let mut facts = Self::counts(Self::lane_counts(l));
+        if let Some(week) = Self::week_fact(l, r) {
+            facts.insert(1, week);
+        }
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_tip(tip.unwrap_or_default())
-            .facts(Self::counts(Self::lane_counts(l)))
+            .facts(facts)
             .icon(Some(Self::icon(l.key)))
             .column(Column::Full)
             .nested()

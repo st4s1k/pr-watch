@@ -6,6 +6,7 @@ use super::parked::waits_on_you;
 use super::parts::{self, Parts};
 use super::partsrow::{self, PartsRow, Where};
 use super::runner::Runner;
+use super::settings::{self, BySize, LaneSet, Settings};
 use super::shipping::StageState;
 use super::stages::StageName;
 use super::tools::Record;
@@ -125,6 +126,15 @@ pub struct Prices<'a> {
     pub unit: Option<f64>,
     pub tools_ran: Option<u64>,
     pub tools_spent: Option<f64>,
+    pub settings: Option<&'a Settings>,
+}
+
+fn lane_set(settings: Option<&Settings>, id: &str) -> (LaneSet, BySize) {
+    let set = settings.and_then(|s| {
+        let (key, _) = settings::LANES.iter().find(|(_, own)| *own == id)?;
+        Some((s.lanes.get(*key)?.clone(), s.by_size.clone()))
+    });
+    set.unwrap_or_default()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -461,6 +471,7 @@ pub fn read(
             .iter()
             .find(|(key, _)| key == name)
             .and_then(|(_, m)| *m);
+        let (set, sizes) = lane_set(prices.settings, id);
         let listed = if *name == "tools" {
             let (building, out) = match record {
                 Ok(Some(r)) if matches!(r.stage, StageName::Build | StageName::Check) => {
@@ -478,7 +489,14 @@ pub fn read(
                 &vip,
                 now,
             );
-            price(&mut listed.rows, prices.built, usual, prices.unit, None);
+            price(
+                &mut listed.rows,
+                prices.built,
+                usual,
+                prices.unit,
+                None,
+                (&set, &sizes),
+            );
             let in_check = prices.tools_ran.is_none()
                 && matches!(record, Ok(Some(r)) if r.stage == StageName::Check);
             for r in listed.rows.iter_mut().filter(|r| r.building) {
@@ -529,7 +547,14 @@ pub fn read(
             }) {
                 r.part = next_part(&r.title, &r.md);
             }
-            price(&mut listed.rows, prices.built, usual, prices.unit, building);
+            price(
+                &mut listed.rows,
+                prices.built,
+                usual,
+                prices.unit,
+                building,
+                (&set, &sizes),
+            );
             listed
         };
         out.push((*name, listed));

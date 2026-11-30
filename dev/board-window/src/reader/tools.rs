@@ -388,7 +388,7 @@ pub fn read(
         size: r.size,
         kind: r.kind.clone(),
         units: units(r, sessions, built),
-        usual: buildcosts::expected(built, size, kind).filter(|_| r.by == By::Runner),
+        usual: buildcosts::expected(built, size, kind, ("", "")).filter(|_| r.by == By::Runner),
         stages: all,
         since: began,
         by: Some(r.by),

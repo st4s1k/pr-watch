@@ -335,7 +335,7 @@ pub(super) fn shipped(
         size,
         kind: kind.clone(),
         units: units(c, None, &commit, &item),
-        usual: buildcosts::expected(c.with.built, sized.0, sized.1),
+        usual: buildcosts::expected(c.with.built, sized.0, sized.1, ("", "")),
         stages: all,
         since: String::new(),
         by: None,

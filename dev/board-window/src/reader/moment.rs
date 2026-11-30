@@ -277,6 +277,7 @@ impl Moment {
             unit,
             tools_ran: tools_build.map(|s| s.minutes),
             tools_spent,
+            settings: Some(&set),
         };
         let queues = queue::read(kept, tools, &runners, &record, &prices, now);
         let queued: Vec<(&str, usize)> =

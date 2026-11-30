@@ -4,12 +4,13 @@ use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
-use prw_dev::reader::buildcosts::{expected, minutes_of};
+use prw_dev::reader::buildcosts::{expected, minutes_of, price, ratio, Built};
 use prw_dev::reader::building::{Building, Session};
 use prw_dev::reader::items::{Kind, Listed, Size};
 use prw_dev::reader::queue::{self, Prices, QueueRow};
 use prw_dev::reader::runner::{Runner, State};
 use prw_dev::reader::sessions::Cost;
+use prw_dev::reader::settings::{BySize, LaneSet};
 use prw_dev::reader::vipneeds::Lifter;
 use prw_dev::reader::{tools, Kept, Moment};
 use prw_dev::Error;
@@ -36,6 +37,7 @@ fn no_prices() -> Prices<'static> {
         unit: None,
         tools_ran: None,
         tools_spent: None,
+        settings: None,
     }
 }
 
@@ -401,22 +403,22 @@ fn three_s_bug_builds_give_their_middle_cost() {
         built(5.0, "M", "feature", Some(50.0)),
     ];
     assert_eq!(
-        expected(&all, "S", "bug"),
+        expected(&all, "S", "bug", ("", "")),
         Some(2.0),
         "the middle of its size and kind"
     );
     assert_eq!(
-        expected(&all, "S", "docs"),
+        expected(&all, "S", "docs", ("", "")),
         Some(2.0),
         "no S docs build: its size"
     );
     assert_eq!(
-        expected(&all, "M", "bug"),
+        expected(&all, "M", "bug", ("", "")),
         Some(5.0),
         "no M bug build: its size"
     );
     assert_eq!(
-        expected(&all, "L", "bug"),
+        expected(&all, "L", "bug", ("", "")),
         Some(2.5),
         "no L build at all: all builds"
     );
@@ -426,7 +428,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         None,
         "never of all builds: an M is not an S"
     );
-    assert_eq!(expected(&[], "S", "bug"), None);
+    assert_eq!(expected(&[], "S", "bug", ("", "")), None);
     let t = Tools::new("nobuild");
     t.item("bugs", "a", json!({"kind": "bug"}));
     let rows = lane(&t, "bugs", &[], &no_prices());
@@ -437,6 +439,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         unit: Some(20.0),
         tools_ran: None,
         tools_spent: None,
+        settings: None,
     };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
@@ -486,6 +489,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
             unit: None,
             tools_ran: None,
             tools_spent: None,
+            settings: None,
         },
     );
     assert_eq!(
@@ -511,6 +515,7 @@ fn the_building_item_has_spent_and_ran() {
             unit: Some(10.0),
             tools_ran: None,
             tools_spent: None,
+            settings: None,
         },
     );
     let (first, second) = (&rows.rows[0], &rows.rows[1]);
@@ -588,6 +593,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         unit: Some(10.0),
         tools_ran: Some(7),
         tools_spent: Some(0.5),
+        settings: None,
     };
     let read = |record: &_| {
         queue::read(&mut Kept::default(), t.path(), &[], record, &prices, now())
@@ -619,6 +625,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         unit: Some(10.0),
         tools_ran: None,
         tools_spent: None,
+        settings: None,
     };
     let rows = queue::read(
         &mut Kept::default(),
@@ -1224,4 +1231,51 @@ fn a_vip_mark_follows_its_item_id_when_the_title_was_reworded() {
     let rows = lane(&t, "queue", &[], &no_prices());
     assert_eq!(ids(&rows), ["c", "a", "b"]);
     assert!(rows.rows[0].vip, "c stays VIP under its new title");
+}
+
+fn by_model(units: f64, model: &str, effort: &str) -> Built {
+    Built {
+        model: model.into(),
+        effort: effort.into(),
+        ..built(units, "S", "bug", None)
+    }
+}
+
+#[test]
+fn expected_takes_the_item_s_model_and_effort_first() {
+    let all = [
+        by_model(2.0, "sonnet", "high"),
+        by_model(4.0, "sonnet", "medium"),
+        by_model(8.0, "opus", "high"),
+    ];
+    let of = |by| expected(&all, "S", "bug", by);
+    assert_eq!(of(("sonnet", "high")), Some(2.0));
+    assert_eq!(of(("sonnet", "xhigh")), Some(3.0));
+    assert_eq!(of(("opus", "low")), Some(8.0));
+}
+
+#[test]
+fn builds_of_another_model_are_priced_by_the_ratio() {
+    let of = |b: &Built| expected(std::slice::from_ref(b), "S", "bug", ("opus", "high"));
+    assert_eq!(of(&by_model(2.0, "sonnet", "high")), Some(4.0));
+    assert_eq!(of(&by_model(2.0, "", "")), Some(2.0));
+    assert_eq!(ratio("opus", "sonnet"), 2.0);
+    assert_eq!(ratio("x", "sonnet"), 1.0);
+}
+
+#[test]
+fn a_changed_lane_model_reprices_the_row() {
+    let all = [by_model(2.0, "sonnet", "high")];
+    let sizes = BySize::default();
+    let mut set = LaneSet::default();
+    let mut rows = [QueueRow {
+        size: Some(Size::S),
+        kind: Some(Kind::Bug),
+        ..QueueRow::default()
+    }];
+    for (model, cost) in [("sonnet", 2.0), ("opus", 4.0)] {
+        set.build.model = Ok(model.into());
+        price(&mut rows, &all, None, None, None, (&set, &sizes));
+        assert_eq!(rows[0].cost, Some(cost), "{model}");
+    }
 }

@@ -767,6 +767,119 @@ mod chats {
     }
 
     #[test]
+    fn tell_reaches_any_session_and_your_own_and_never_a_private_review() {
+        let (w, _jira) = setup(&[
+            ticket("PRJ-2121", "Add the void flag to orders"),
+            ticket("PRJ-2122", "Add the retry flag to orders"),
+        ]);
+        let server = serve_at(&w, "any", T0);
+        for key in ["PRJ-2121", "PRJ-2122"] {
+            let started = post(&server, "/api/tickets/start", &json!({"key": key}));
+            assert_eq!(started["ok"], true, "{started}");
+        }
+        let other = session_id(Kind::Plan, "PRJ-2122", "orders", "");
+        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
+        assert!(
+            wait(|| w.session(mine).is_some() && w.session(other).is_some()),
+            "both sessions"
+        );
+        let run = |words: &[&str]| say(&w, (mine, "any"), words);
+
+        let told = run(&["sessions", &id, "tell", other, "Check the other flag"]);
+        assert_eq!(told.code, 0, "{}", told.err);
+        assert!(
+            told.out.contains(&format!("Queued for {other}")),
+            "{}",
+            told.out
+        );
+        assert_eq!(w.event("any", other, "stop", "{}").code, 0);
+        check(&w, "2026-11-02T09:02:00Z");
+        assert!(wait(|| log_lines(&w, "any", "Check the other flag") == 1));
+        check(&w, "2026-11-02T09:03:00Z");
+        assert_eq!(log_lines(&w, "any", "Check the other flag"), 1, "once");
+        let answered = say(&w, (other, "any"), &["chat", &id, "say", "Checked."]);
+        assert_eq!(answered.code, 0, "{}", answered.err);
+        let said: Vec<Value> = of_kind(&server, &id, "say")
+            .into_iter()
+            .filter(|one| one["who"] == "session")
+            .collect();
+        assert_eq!(said[0]["fields"]["from"], other);
+
+        assert_eq!(log_lines(&w, "any", "Check the other flag (reply with"), 1);
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let row = |name: &str, kind: &str, key: &str, pr: &str, state: &str| {
+            db.execute(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+                 SELECT ?1, ?2, ?3, ?4, '', host, '', 1, ?5, 1793606400 FROM sessions WHERE id = ?6",
+                [name, kind, key, pr, state, other],
+            )
+            .unwrap();
+        };
+        row("PRJ-2121-mine", "mine", "PRJ-2121", "", "working");
+        row("conf-9", "conflict", "", "orders#8", "idle");
+        row("check-9", "check", "", "orders#7", "idle");
+        row("watch-9", "watch", "", "", "idle");
+        row("rev-9", "review", "", "orders#9", "idle");
+
+        let silent = [
+            ("yours", "PRJ-2121-mine"),
+            ("conf-9", "conf-9"),
+            ("check-9", "check-9"),
+            ("watch-9", "watch-9"),
+        ];
+        for (who, name) in silent {
+            let text = format!("Pull first, {name}");
+            let told = run(&["sessions", &id, "tell", who, &text]);
+            assert_eq!(told.code, 0, "{who}: {}", told.err);
+            let said = format!("{name}; it cannot answer here");
+            assert!(told.out.contains(&said), "{}", told.out);
+            assert!(wait(|| log_lines(&w, "any", &text) == 1), "{who} hears it");
+            let asked = format!("{text} (reply with");
+            assert_eq!(log_lines(&w, "any", &asked), 0, "{who} cannot reply");
+            let kept: String = db
+                .query_row(
+                    "SELECT group_concat(state) FROM chat_asks WHERE session = ?1",
+                    [name],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(kept, "replied", "nothing waits for {who}");
+        }
+
+        let private = run(&["sessions", &id, "tell", "rev-9", "x"]);
+        assert_eq!(private.code, 2, "{}", private.out);
+        assert!(
+            private.err.contains("is a private review"),
+            "{}",
+            private.err
+        );
+        let own = run(&["sessions", &id, "tell", mine, "x"]);
+        assert_eq!(own.code, 2, "{}", own.out);
+        assert!(own.err.contains("no session called"), "{}", own.err);
+
+        let auto = ["press", "auto", "PRJ-2121", "on"];
+        let pressed = run(&auto);
+        assert_eq!(pressed.code, 0, "{}", pressed.err);
+        let terminal = w.s.prw(&auto);
+        assert_eq!(terminal.code, 0, "{}", terminal.err);
+        let sheet = get(&server, "/api/activity");
+        let presses: Vec<&str> = sheet["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .filter(|item| item["kind"] == "press")
+            .filter_map(|item| item["text"].as_str())
+            .collect();
+        for by in ["(you via chat)", "(you)"] {
+            let line = format!("prw press auto PRJ-2121 on {by}");
+            assert!(presses.contains(&line.as_str()), "{line}: {presses:?}");
+        }
+        server.stop();
+    }
+
+    #[test]
     fn the_plan_card_loses_build_it_when_the_build_starts_by_itself() {
         let (w, _jira) = setup_with(
             &[ticket("PRJ-10", "Add the void flag to orders")],

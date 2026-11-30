@@ -363,8 +363,48 @@ impl<'a> Button<'a> {
         }
     }
 
+    pub fn switch(&self) -> Option<(&'static str, &PrKey, bool)> {
+        let (_, id, pr, on) = self.toggle()?;
+        Some((id, pr, on))
+    }
+
+    pub fn undo(&self) -> Option<String> {
+        let (word, _, pr, on) = self.toggle()?;
+        Some(format!(
+            "press {} {} {} {}",
+            word.as_str(),
+            pr.repo(),
+            pr.number(),
+            Self::on_word(!on)
+        ))
+    }
+
+    fn toggle(&self) -> Option<(ButtonWord, &'static str, &PrKey, bool)> {
+        let Button::Fix(button) = self else {
+            return None;
+        };
+        match button {
+            FixButton::AutoFix { pr, on } => Some((ButtonWord::ThreadAutofix, "auto-fix", pr, *on)),
+            FixButton::AutoPush { pr, on } => {
+                Some((ButtonWord::ThreadAutopush, "auto-push", pr, *on))
+            }
+            FixButton::Send { .. }
+            | FixButton::Tell { .. }
+            | FixButton::Push(_)
+            | FixButton::MarkReady(_) => None,
+        }
+    }
+
     fn marked(pr: PrKey, id: &'a str, mark: &'a str, why: &'a str) -> Button<'a> {
         Button::Review(ReviewButton::MarkFinding { pr, id, mark, why })
+    }
+
+    pub fn on_word(on: bool) -> &'static str {
+        if on {
+            "on"
+        } else {
+            "off"
+        }
     }
 
     pub(super) fn on_off(word: &str) -> Option<bool> {

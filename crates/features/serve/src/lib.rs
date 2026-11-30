@@ -8,6 +8,7 @@ pub mod cardbuttons;
 mod cards;
 pub mod cardsources;
 mod chatroutes;
+mod chatundo;
 mod dataversion;
 mod error;
 mod errorslice;

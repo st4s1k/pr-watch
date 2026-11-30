@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::chat::Chat;
 use prw_core::session::client::Client;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{Change, Record};
@@ -134,12 +135,24 @@ impl Ask {
         Some(Self::tell(state_dir, conn, chat, &record, text, now))
     }
 
-    fn mark(&self) -> String {
+    fn answers(kind: Kind) -> bool {
+        match kind {
+            Kind::Plan | Kind::Build | Kind::Chat => true,
+            Kind::Review | Kind::Fix | Kind::Conflict | Kind::Check | Kind::Watch | Kind::Mine => {
+                false
+            }
+        }
+    }
+
+    fn mark(&self, kind: Kind) -> String {
+        let words = Self::one_line(&self.text);
+        let chat = &self.chat;
+        if !Self::answers(kind) {
+            return format!("[chat {chat}] {words} (no reply is expected)");
+        }
         format!(
-            "[chat {chat} · ask {}] {} (reply with: prw chat {chat} ask \"<question>\" for a question, or prw chat {chat} say \"<result>\" for the result, while this ask is open)",
+            "[chat {chat} · ask {}] {words} (reply with: prw chat {chat} ask \"<question>\" for a question, or prw chat {chat} say \"<result>\" for the result, while this ask is open)",
             self.n,
-            Self::one_line(&self.text),
-            chat = self.chat,
         )
     }
 
@@ -150,27 +163,36 @@ impl Ask {
         session: &Record,
         now: i64,
     ) -> Result<Delivery, Error> {
+        let hooked = session.kind != Kind::Mine;
         match session.state.as_str() {
             "waits_for_approval" => return Ok(Delivery::Prompt),
             "idle" => {}
-            _ => return Ok(Delivery::Queued),
+            _ if hooked => return Ok(Delivery::Queued),
+            _ => {}
         }
         let (was, was_at) = (self.state.clone(), self.at);
-        self.state = "sent".into();
+        let sent = if Self::answers(session.kind) {
+            "sent"
+        } else {
+            "replied"
+        };
+        self.state = sent.into();
         self.at = now;
         self.put(conn)?;
-        if let Err(why) = Client::new(state_dir).send(&session.host, &self.mark()) {
+        if let Err(why) = Client::new(state_dir).send(&session.host, &self.mark(session.kind)) {
             self.state = was;
             self.at = was_at;
             self.put(conn)?;
             return Err(why.into());
         }
-        let change = Change {
-            state: Some(Session::Working),
-            event: "prompt",
-            ..Change::default()
-        };
-        Record::change(conn, &session.id, &change, now)?;
+        if hooked {
+            let change = Change {
+                state: Some(Session::Working),
+                event: "prompt",
+                ..Change::default()
+            };
+            Record::change(conn, &session.id, &change, now)?;
+        }
         Ok(Delivery::Sent)
     }
 
@@ -210,8 +232,9 @@ impl Ask {
             }
         };
         ask.put(conn)?;
-        match ask.deliver(state_dir, conn, session, now)? {
-            Delivery::Sent | Delivery::Queued => {}
+        let line = match ask.deliver(state_dir, conn, session, now)? {
+            Delivery::Sent if !Self::answers(session.kind) => format!("Sent to {name}"),
+            Delivery::Sent | Delivery::Queued => format!("Queued for {name}"),
             Delivery::Prompt => {
                 Chat::status(
                     conn,
@@ -223,8 +246,11 @@ impl Ask {
                     "{name} waits for your approval in its window; nothing was sent"
                 ));
             }
+        };
+        if Self::answers(session.kind) {
+            return Ok(line);
         }
-        Ok(format!("Queued for {name}"))
+        Ok(format!("{line}; it cannot answer here"))
     }
 
     pub fn deliver_queued(state_dir: &StateDir, conn: &mut Connection, now: i64) {

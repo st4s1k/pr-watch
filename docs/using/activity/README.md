@@ -11,7 +11,9 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
   started, finished, stopped or closed.
 - **Updates** installed (the app's too, and those installed in Manual).
-- **Settings changes**, with the keys they changed.
+- **Settings changes**, with the keys they changed. A card's Auto-fix or Auto-push switch is one, from the card or a chat.
+- **Your presses**: the card and ticket buttons pressed with `prw press`. A line ends with who pressed, such as
+  *"(you via chat)"* or *"(you)"*.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
 **Models this week**, on top: a line per kind of session and the model it ran with (⚙ Settings → Reviews → Model per

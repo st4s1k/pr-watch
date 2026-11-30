@@ -144,9 +144,12 @@ impl EndPass {
                 return Err(refused(line));
             }
             if late {
-                return Ok(format!(
-                    "{key}: the posting goes on, the head is marked when it is done\n"
-                ));
+                let then = if ask.no_mark {
+                    "; the head stays unmarked, as --no-mark asks"
+                } else {
+                    ", the head is marked when it is done"
+                };
+                return Ok(format!("{key}: the posting goes on{then}\n"));
             }
             std::thread::sleep(Duration::from_millis(50));
         }

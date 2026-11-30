@@ -1,12 +1,13 @@
 mod common;
 
-use common::watching::{window, Watching};
-use eframe::egui::{epaint::Shape, pos2, Pos2};
+use common::watching::{fresh, window, window_on, Watching};
+use eframe::egui::{epaint::Shape, pos2, vec2, Pos2};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
 use prw_window::app::App;
+use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::slot::Slot;
 use prw_window::tool::Tool;
@@ -14,6 +15,31 @@ use prw_window::tool::Tool;
 fn open() -> Harness<'static, App> {
     let (prw, _) = Watching::new();
     window("iconbar.json", prw)
+}
+
+const SAVED_WITH_REPOS_ON_THE_LEFT: &str = r#"{
+    "view": "MyPrs",
+    "left_top": {"tools": ["Repos"], "open": "Repos"},
+    "right_top": {"tools": ["Detail", "ReviewQueue", "Chat"], "open": "Detail"},
+    "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+    "right_bottom": {"tools": [], "open": null}
+}"#;
+
+fn open_saved(saved: &str) -> Harness<'static, App> {
+    let (prw, _) = Watching::new();
+    let layout = fresh("saved-iconbar.json");
+    std::fs::write(&layout, saved).unwrap();
+    window_on(layout, prw, vec2(1400.0, 900.0))
+}
+
+fn assert_repos_is_first_on_the_right(harness: &Harness<'static, App>) {
+    let repos = button_rect(harness, "Repos");
+    let right = harness.ctx.content_rect().right();
+    assert!(repos.right() > right - 40.0, "Repos is in the right bar");
+    assert!(
+        repos.bottom() <= button_rect(harness, "Detail").top(),
+        "Repos sits above Detail"
+    );
 }
 
 fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
@@ -57,9 +83,11 @@ fn my_prs_brings_its_view_back_when_an_overlay_is_shown() {
 #[test]
 fn the_sidebar_keeps_the_repos_list_whatever_the_icon_bar_opens() {
     let mut harness = open();
+    press(&mut harness, "Repos");
     harness.get_by_label("All repos");
-    press(&mut harness, "My PRs");
+    press(&mut harness, "PR reviews");
     harness.get_by_label("All repos");
+    assert!(!shown(&harness, Pane::Queue));
 }
 
 #[test]
@@ -98,9 +126,7 @@ fn pr_reviews_is_first_then_my_prs_and_left_bottom_tools_sit_at_the_bottom() {
     let harness = open();
     let reviews = top_of(&harness, "PR reviews");
     let my_prs = top_of(&harness, "My PRs");
-    let repos = top_of(&harness, "Repos");
     assert!(reviews < my_prs);
-    assert!(my_prs < repos);
     if harness.state().state.jira_signed_in {
         assert!(my_prs < top_of(&harness, "My tickets"));
     }
@@ -146,6 +172,7 @@ fn right_icon_click_hides_and_shows_side_panel() {
 #[test]
 fn second_repos_click_hides_and_third_shows_sidebar() {
     let mut harness = open();
+    press(&mut harness, "Repos");
     assert!(shown(&harness, Pane::Sidebar));
     harness.get_by_label("All repos");
 
@@ -156,6 +183,47 @@ fn second_repos_click_hides_and_third_shows_sidebar() {
     press(&mut harness, "Repos");
     assert!(shown(&harness, Pane::Sidebar));
     harness.get_by_label("All repos");
+}
+
+#[test]
+fn a_fresh_layout_draws_repos_first_in_the_right_icon_bar() {
+    assert_repos_is_first_on_the_right(&open());
+}
+
+#[test]
+fn a_saved_layout_keeps_repos_in_the_left_icon_bar() {
+    let harness = open_saved(SAVED_WITH_REPOS_ON_THE_LEFT);
+    assert!(button_rect(&harness, "Repos").left() < 40.0);
+    assert!(shown(&harness, Pane::Sidebar));
+}
+
+#[test]
+fn repos_swaps_the_views_panel_out_and_detail_swaps_it_back() {
+    let mut harness = open();
+    assert!(shown(&harness, Pane::Detail));
+    assert!(!shown(&harness, Pane::Sidebar));
+    assert!(harness.query_by_label("All repos").is_none());
+
+    press(&mut harness, "Repos");
+    assert!(shown(&harness, Pane::Sidebar));
+    assert!(!shown(&harness, Pane::Detail));
+
+    press(&mut harness, "Detail");
+    assert!(shown(&harness, Pane::Detail));
+    assert!(!shown(&harness, Pane::Sidebar));
+}
+
+#[test]
+fn reset_layout_moves_repos_back_to_the_right_icon_bar() {
+    for slot in [Slot::LeftTop, Slot::LeftBottom, Slot::RightBottom] {
+        let mut harness = open();
+        harness.state_mut().frame.move_tool(Tool::Repos, slot, 0);
+        harness.run_steps(4);
+        harness.state_mut().menu_action(MenuAction::ResetLayout);
+        harness.run_steps(4);
+        assert_repos_is_first_on_the_right(&harness);
+        assert!(!shown(&harness, Pane::Sidebar), "{slot:?}");
+    }
 }
 
 fn button_rect(harness: &Harness<'static, App>, name: &str) -> eframe::egui::Rect {
@@ -196,12 +264,11 @@ fn a_dragged_tool_button_names_its_place_and_lands_there() {
     for (name, words, slot) in rows {
         let mut harness = open();
         let from = button_rect(&harness, name).center();
-        let repos = button_rect(&harness, "Repos");
         let to = match slot {
             Slot::RightTop => pos2(1380.0, 100.0),
             Slot::RightBottom => pos2(1380.0, 800.0),
             Slot::LeftBottom => pos2(20.0, 800.0),
-            Slot::LeftTop => pos2(20.0, repos.max.y + 6.0),
+            Slot::LeftTop => pos2(20.0, 250.0),
         };
         drag(&mut harness, from, to);
         harness.get_by_label(words);

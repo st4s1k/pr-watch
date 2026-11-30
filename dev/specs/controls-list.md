@@ -126,6 +126,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - page only: Copy as prompt of a held pass, the fold of Next.
 
 ### Repos
+- Repos button, shows or hides the repos list; a new layout has it first on the right icon bar, closed (button) · reads the kept layout, no request · rust-switch · test: iconbar · window: Icon bar › Repos
 - Automatic review, all repos (switch) · `POST /api/action auto-review-on` `POST /api/action auto-review-off` · rust-settings · test: settings · window: Settings › Automatic review · sends POST /api/settings/set auto_review.on
 - Automatic review of one repo (switch) · `POST /api/action repo-auto-review-on` `POST /api/action repo-auto-review-off` · rust-settings · test: settings · window: Settings › Auto review acme/api · sends POST /api/settings/repos repo.set · window: Sidebar › Auto review, api · at once: flipped
 - page only: the repo rows.

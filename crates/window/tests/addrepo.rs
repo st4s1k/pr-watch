@@ -677,6 +677,10 @@ fn an_added_repo_shows_in_the_sidebar_at_once() {
         .with_context_setup(Window::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Repos")
+        .click();
+    harness.run_steps(4);
     harness.get_by_label("orders");
     assert!(harness.query_by_label("ledger").is_none());
     harness

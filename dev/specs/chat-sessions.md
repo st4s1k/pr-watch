@@ -23,12 +23,15 @@ ticket is needed) are kept with the chat and heard at every start. Its launch se
 hidden terminal. A chat that started before the guard went has the guard's hook still: `prw guard` lets a `chat` call
 pass.
 
-A chat talks to the sessions of its card, as its first context says. Two rules protect the one who receives, whoever
-sends: it never messages a private review, which holds a lock on GitHub, and a running fix session hears only about its
-own findings and comments, never a new change (Q2).
+A chat talks to any session, your own included: one of its card by its role, any other by its id. Two rules protect the
+one who receives, whoever sends: it never messages a private review, which holds a lock on GitHub, and a running fix
+session hears only about its own findings and comments, never a new change (Q2).
 
-A chat names a session by its role, not its id: `story`, `story@<repo>`, `fix#<PR>`, `review#<PR>`. A Resume gives a
-new id, and the role follows it.
+Only a plan, build or chat session can answer. Any other, your own included, gets the text with no reply request,
+and no ask stays open. Your own session has no hooks, so it gets the text at once.
+
+The roles are `story`, `story@<repo>`, `fix#<PR>`, `review#<PR>` and `yours`. A Resume gives a new id, and the role
+follows it.
 
 ## 3. Messaging
 
@@ -71,6 +74,11 @@ new id, and the role follows it.
     (`crates/core/src/action/ticketbutton.rs`) holds each press once. `Steer::ticket` gives its call, or the reason
     it has no word. The press is the page's own (`Press` in prw-tickets). The test
     `every_ticket_post_is_a_press_or_says_why_not` holds each POST under `/api/tickets/`.
+13. A word run by a chat's session counts as you. Activity says "you via chat" (`Caller` in prw-core). A card switch
+    it flips adds a `switched` line to the thread, drawn as a `changed` one but never taken for a draft's change.
+    Its Undo is the opposite press (`ChatUndo` in prw-serve). A press that changes nothing, or that is refused, adds
+    none. `prw switch <repo#n> auto_fix|auto_push` on a PR with a card of yours is that same press. With no card it
+    only keeps the switch.
 
 ## 5. The check that stops "missing permission" bugs
 

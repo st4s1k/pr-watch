@@ -168,6 +168,26 @@ fn undo_asks_prw_to_take_the_change_back_by_its_message() {
 }
 
 #[test]
+fn a_switch_line_of_the_chat_has_the_same_undo() {
+    let (prw, seen) = Watching::new();
+    let switched = thread(|body| {
+        for message in body["messages"].as_array_mut().unwrap() {
+            if message["kind"] == "changed" {
+                message["kind"] = json!("switched");
+            }
+        }
+    });
+    let prw = prw.tool_read_answers("/api/chat", vec![switched]);
+    let mut harness = chat_window("chat-switched.json", prw);
+    harness.get_by_label("Undo").click();
+    harness.run_steps(6);
+    assert_eq!(
+        posted(&seen, "/api/chat/undo"),
+        vec![json!({"id": "ab12cd34", "n": 3})]
+    );
+}
+
+#[test]
 fn a_chat_is_read_to_its_end_told_to_prw_once_and_a_message_you_missed_gets_the_new_divider() {
     let (prw, seen) = Watching::new();
     let mut harness = chat_window("chat-seen.json", prw);

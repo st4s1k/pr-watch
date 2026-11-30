@@ -2,7 +2,7 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 const RUN: i64 = 5 * 60;
-const NOT_A_BUBBLE: [&str; 3] = ["status", "changed", "working"];
+const NOT_A_BUBBLE: [&str; 4] = ["status", "changed", "switched", "working"];
 
 pub struct Thread;
 

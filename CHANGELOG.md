@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's switches show Undo, and a chat tells any session
+
+- **Added** A chat that flips Auto-fix or Auto-push shows the change in its thread with **Undo**.
+- **Added** Activity has the kind **Your presses**. A press from a chat ends *"(you via chat)"*.
+- **Added** A chat can tell any session by its id, your own session included. Only a plan, build or
+  chat session can answer it.
+- **Changed** `prw switch` for Auto-fix or Auto-push on a PR with a card acts as the card's switch.
+  It now refuses what the card refuses.
+- **Fixed** An Undo that was refused showed "Undone" and changed nothing.
+
 ### A refused git option that writes a file shows in Errors as info
 
 - **Fixed** Errors lists a refused git option such as `--output=<file>` as info, with nothing to add.

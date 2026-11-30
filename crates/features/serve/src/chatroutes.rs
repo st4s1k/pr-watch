@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 use crate::cardsources::CardSources;
+use crate::chatundo::ChatUndo;
 
 type Ask = Query<HashMap<String, String>>;
 
@@ -197,7 +198,10 @@ impl ChatRoutes {
     async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).undo(&request, NewTicketApi::undo)
+                Api::new(&shared.state_dir, conn, clock::now())
+                    .undo(&request, |conn, chat, token| {
+                        ChatUndo::run(shared, conn, chat, token)
+                    })
             })
             .await
     }

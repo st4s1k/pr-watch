@@ -1,6 +1,7 @@
 pub mod account;
 pub mod action;
 pub mod branches;
+pub mod caller;
 pub mod changelog;
 pub mod chat;
 mod chaterror;

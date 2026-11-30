@@ -1,9 +1,10 @@
-use prw_core::action::Parsed;
+use prw_core::action::{Button, Parsed};
 use prw_core::gitcli::GitCli;
 use prw_core::github::{Edit, Github};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
+use prw_fix::press::Press as FixPress;
 use prw_push::checkout::{Checkout, Press};
 use prw_push::fixes::Stage;
 use prw_push::note::PushNote;
@@ -12,6 +13,7 @@ use prw_push::reply::ReplyDraft;
 use serde_json::json;
 
 use crate::app::App;
+use crate::buttonwords::ButtonWords;
 
 const SWITCHES: [&str; 5] = [
     "auto_push",
@@ -161,8 +163,14 @@ impl PushWords<'_> {
                     "usage: prw switch <repo#pr> auto_push|auto_fix|auto_rebase|auto_merge|solve_conflicts on|off",
                 )),
             };
-        key.parse::<PrKey>()?;
-        keep::Keep::on(&self.app.open()?).put_switch(key, name, on)?;
+        let pr = key.parse::<PrKey>()?;
+        let mut conn = self.app.open()?;
+        let card = FixPress::card_switch(&self.app.ctx(&mut conn), &pr, name, on)?;
+        if let Some(button) = card {
+            let (app, args) = (self.app, self.args);
+            return ButtonWords { app, args }.run(Ok(Button::Fix(button)));
+        }
+        keep::Keep::on(&conn).put_switch(key, name, on)?;
         Ok(format!("{key}: {name} {value}\n"))
     }
 }

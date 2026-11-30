@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use prw_core::action::{CardTalk, TalkWord};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
@@ -8,7 +10,7 @@ use prw_sessions::history::History;
 
 use crate::ask::Ask;
 use crate::card::Card;
-use crate::members::Members;
+use crate::members::{Member, Members};
 
 pub struct CardWords<'a> {
     state_dir: &'a StateDir,
@@ -34,22 +36,28 @@ impl<'a> CardWords<'a> {
         if me != chat.session {
             return Err(usage(format!("only chat {id}'s own session runs `prw sessions`; a told session may only ask or say while its ask is open")));
         }
-        let members = Members::of(conn, &card(conn, &chat));
+        let members = Members::with_yours(conn, &card(conn, &chat));
         let not_there = |who: &str| {
             let names: Vec<&str> = members.iter().map(|one| one.role.as_str()).collect();
             usage(format!(
-                "no session called {who} is on this card; its sessions: {}",
+                "no session called {who}: name one of this card's ({}) or a session's id from `prw sessions --all`",
                 names.join(", ")
             ))
         };
+        let named = |who: &str| {
+            let member = match members.find(who) {
+                Some(member) => Some(Cow::Borrowed(member)),
+                None => Member::by_id(conn, who).map(Cow::Owned),
+            };
+            member
+                .filter(|member| member.record.id != me)
+                .ok_or_else(|| not_there(who))
+        };
         match asks? {
             TalkWord::List => Ok(members.list()),
-            TalkWord::Read { who, last } => {
-                let member = members.find(who).ok_or_else(|| not_there(who))?;
-                Ok(History::of(&member.record).read(last))
-            }
+            TalkWord::Read { who, last } => Ok(History::of(&named(who)?.record).read(last)),
             TalkWord::Tell { who, text } => {
-                let member = members.find(who).ok_or_else(|| not_there(who))?;
+                let member = named(who)?;
                 match member.record.kind {
                     Kind::Review => return Err(usage(format!("{} is a private review, which holds a lock on GitHub: it is never messaged", member.record.id))),
                     Kind::Fix => return Err(usage(format!("{} hears only about its own findings and comments, from PR Watch; ask the story's session, or hand the change through PR Watch", member.record.id))),

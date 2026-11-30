@@ -59,7 +59,7 @@ pub(crate) mod pr_rebase {
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
         send(&s, vec![picture(&remote.head, json!({}))]);
         assert_eq!(state(&s), "fixing");
-        assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "off"]).code, 0);
+        common::gitworld::keep_auto_push(&s, false);
         stage(&s, "fix.txt", "the fix\n");
         let run = s.prw(&["fixes-staged", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -80,7 +80,7 @@ pub(crate) mod pr_rebase {
         assert!(now.json()["message"].as_str().unwrap().contains("staged"));
         server.stop();
 
-        assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "on"]).code, 0);
+        common::gitworld::keep_auto_push(&s, true);
         check(&s);
         let pushed = remote.branch_head(&s);
         open_prs(&s, &[mine(167, (&pushed, BRANCH, "main"), "behind")]);

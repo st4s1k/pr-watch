@@ -107,6 +107,15 @@ impl Said {
         if let Some(changed) = text.strip_prefix("config changed: ") {
             return Some(Self::config(format!("Settings changed: {changed}")));
         }
+        if let Some(switched) = text.strip_prefix("card switch: ") {
+            return Some(Self::config(switched.to_string()));
+        }
+        if let Some(pressed) = text.strip_prefix("pressed: ") {
+            return Some(Self {
+                kind: "press",
+                ..Self::config(pressed.to_string())
+            });
+        }
         if SETTINGS_LINES.iter().any(|start| text.starts_with(start)) {
             return Some(Self::config(Self::capitalised(text)));
         }
@@ -133,3 +142,7 @@ impl Said {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/said.rs"]
+mod tests;

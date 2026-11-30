@@ -82,7 +82,8 @@ fn the_guard_is_listed_only_while_it_has_rows_or_is_picked() {
         [
             ActivityKind::Review,
             ActivityKind::Update,
-            ActivityKind::Config
+            ActivityKind::Config,
+            ActivityKind::Press
         ]
     );
     assert!(answer

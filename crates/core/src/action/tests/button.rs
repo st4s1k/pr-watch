@@ -603,3 +603,27 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     assert_eq!(all.lines().count(), 33, "{all}");
     assert_eq!(said(&["no-such-button"]), all);
 }
+
+#[test]
+fn a_switch_press_names_its_opposite() {
+    let off = Button::Fix(FixButton::AutoFix {
+        pr: orders(),
+        on: false,
+    });
+    assert_eq!(off.switch(), Some(("auto-fix", &orders(), false)));
+    assert_eq!(
+        off.undo().as_deref(),
+        Some("press thread-autofix orders 7 on")
+    );
+    let push = Button::Fix(FixButton::AutoPush {
+        pr: orders(),
+        on: true,
+    });
+    assert_eq!(
+        push.undo().as_deref(),
+        Some("press thread-autopush orders 7 off")
+    );
+    let rebase = bare(ButtonWord::RebaseNow);
+    assert_eq!(rebase.switch(), None);
+    assert_eq!(rebase.undo(), None);
+}

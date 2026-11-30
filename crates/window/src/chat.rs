@@ -128,11 +128,12 @@ pub enum Form {
 }
 
 impl Form {
-    const ALL: [(&'static str, Form); 5] = [
+    const ALL: [(&'static str, Form); 6] = [
         ("say", Form::Says),
         ("ask", Form::Asks),
         ("status", Form::Status),
         ("changed", Form::Changed),
+        ("switched", Form::Changed),
         ("working", Form::Working),
     ];
 }

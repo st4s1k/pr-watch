@@ -8,7 +8,7 @@ use crate::said::Said;
 
 const PER_PAGE: usize = 50;
 
-const KINDS: [&str; 4] = ["guard", "review", "update", "config"];
+const KINDS: [&str; 5] = ["guard", "review", "update", "config", "press"];
 
 #[derive(Clone, Copy)]
 pub struct Sheet<'a> {

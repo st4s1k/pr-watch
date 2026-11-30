@@ -12,14 +12,16 @@ pub enum ActivityKind {
     Review,
     Update,
     Config,
+    Press,
 }
 
 impl ActivityKind {
-    pub const ALL: [ActivityKind; 4] = [
+    pub const ALL: [ActivityKind; 5] = [
         ActivityKind::Guard,
         ActivityKind::Review,
         ActivityKind::Update,
         ActivityKind::Config,
+        ActivityKind::Press,
     ];
 
     pub fn of(key: &str) -> Option<ActivityKind> {
@@ -32,6 +34,7 @@ impl ActivityKind {
             ActivityKind::Review => "review",
             ActivityKind::Update => "update",
             ActivityKind::Config => "config",
+            ActivityKind::Press => "press",
         }
     }
 
@@ -41,6 +44,7 @@ impl ActivityKind {
             ActivityKind::Review => "Review passes",
             ActivityKind::Update => "Updates",
             ActivityKind::Config => "Settings changed",
+            ActivityKind::Press => "Your presses",
         }
     }
 
@@ -50,6 +54,7 @@ impl ActivityKind {
             ActivityKind::Review => Icon::PullRequest,
             ActivityKind::Update => Icon::Refresh,
             ActivityKind::Config => Icon::Gear,
+            ActivityKind::Press => Icon::Check,
         }
     }
 
@@ -58,7 +63,7 @@ impl ActivityKind {
             ActivityKind::Guard => Tone::Muted,
             ActivityKind::Review => Tone::Blue,
             ActivityKind::Update => Tone::Green,
-            ActivityKind::Config => Tone::Plain,
+            ActivityKind::Config | ActivityKind::Press => Tone::Plain,
         }
     }
 }

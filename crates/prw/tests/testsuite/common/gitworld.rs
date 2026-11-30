@@ -254,19 +254,16 @@ pub fn kept(s: &Sandbox, key: &str) -> Value {
         .clone()
 }
 
-fn push_unless_chosen(s: &Sandbox) {
+pub fn keep_auto_push(s: &Sandbox, on: bool) {
+    seed_auto_push(s, "REPLACE", on);
+}
+
+fn seed_auto_push(s: &Sandbox, or: &str, on: bool) {
     let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-    let chosen: i64 = db
-        .query_row(
-            "SELECT count(*) FROM switches WHERE key = 'orders#167' AND name = 'auto_push'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    if chosen == 0 {
-        let on = s.prw(&["switch", "orders#167", "auto_push", "on"]);
-        assert_eq!(on.code, 0, "{}", on.err);
-    }
+    let insert = format!(
+        "INSERT OR {or} INTO switches (key, name, value) VALUES ('orders#167', 'auto_push', ?1)"
+    );
+    db.execute(&insert, [on]).unwrap();
 }
 
 pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
@@ -275,7 +272,7 @@ pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
     let folder = PathBuf::from(run.out.trim());
     std::fs::write(folder.join(name), text).unwrap();
     git(s, &folder, &["add", name]);
-    push_unless_chosen(s);
+    seed_auto_push(s, "IGNORE", true);
     folder
 }
 

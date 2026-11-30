@@ -830,6 +830,135 @@ pub(crate) mod pr_fix {
         assert!(!session_log(&w, "plan5").contains("too late?"));
     }
 
+    #[test]
+    fn a_chat_flips_auto_fix_with_undo_and_activity_names_it() {
+        let w = World::new(NO_REVIEW);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        let check = |now| {
+            let run = prw(&w, now, &["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        check(T0);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
+
+        let server = common::chatworld::serve_at(&w, "chat", T0);
+        let chat = common::chatworld::open_started(&server, "Chat", json!({"pr": "orders#167"}));
+        let session = session_id(Kind::Chat, "", "orders", "167");
+        assert!(wait(|| w.session(session).is_some()), "its own session");
+        let press = |way: &str| {
+            let words = ["press", "thread-autofix", "orders", "167", way];
+            common::ticketworld::say(&w, (session, "chat"), &words)
+        };
+        let auto_fix = || {
+            let status = server.api("GET", "/api/status", &json!({})).json();
+            status["myPrs"][0]["autoFix"]["on"].clone()
+        };
+        let changes = || common::chatworld::of_kind(&server, &chat, "switched");
+        let activity = || {
+            let sheet = server.api("GET", "/api/activity", &json!({})).json();
+            sheet["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .map(|item| format!("{} {}", item["kind"], item["text"]))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let undo = |n: &Value| {
+            let ask = json!({"id": chat, "n": n});
+            server.api("POST", "/api/chat/undo", &ask)
+        };
+
+        let say = |words: &[&str]| common::ticketworld::say(&w, (session, "chat"), words);
+        let drafted = say(&["ticket-draft", &chat, "set", "summary=Void an order"]);
+        assert_eq!(drafted.code, 0, "{}", drafted.err);
+        let draft_change = || {
+            let at = format!("/api/newticket/draft?chat={chat}");
+            server.api("GET", &at, &json!({})).json()["change"].clone()
+        };
+        let own_change = draft_change();
+        assert!(own_change["undo"].is_string(), "{own_change}");
+
+        let same = press("on");
+        assert_eq!(same.code, 0, "{}", same.err);
+        assert!(changes().is_empty(), "nothing flipped: {:?}", changes());
+        let unchanged = "Auto-fix on for orders#167 (you via chat)";
+        assert!(!activity().contains(unchanged), "{}", activity());
+
+        let off = press("off");
+        assert_eq!(off.code, 0, "{}", off.err);
+        assert_eq!(auto_fix(), false);
+        let lines = changes();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0]["text"], "Auto-fix for orders#167");
+        assert_eq!(lines[0]["fields"]["old"], "on");
+        assert_eq!(lines[0]["fields"]["new"], "off");
+        assert_eq!(
+            lines[0]["fields"]["undo"],
+            "press thread-autofix orders 167 on"
+        );
+        let said = "\"config\" \"Auto-fix off for orders#167 (you via chat)\"";
+        assert!(activity().contains(said), "{}", activity());
+        assert_eq!(draft_change(), own_change, "the draft keeps its own change");
+
+        let undone = undo(&lines[0]["n"]);
+        assert_eq!(undone.json()["ok"], true, "{}", undone.body);
+        assert_eq!(auto_fix(), true);
+        assert!(
+            activity().contains("Auto-fix on for orders#167 (you)"),
+            "{}",
+            activity()
+        );
+
+        assert_eq!(press("off").code, 0);
+        let second = changes()[1]["n"].clone();
+        one_line(&prw(
+            &w,
+            T0,
+            &["press", "thread-autofix", "orders", "167", "on"],
+        ));
+        assert_eq!(auto_fix(), true);
+        assert_eq!(changes().len(), 2, "a terminal adds no line");
+
+        let worded = say(&["switch", "orders#167", "auto_fix", "off"]);
+        assert_eq!(worded.code, 0, "{}", worded.err);
+        assert_eq!(auto_fix(), false);
+        assert_eq!(changes().len(), 3, "{:?}", changes());
+        let opposite = "press thread-autofix orders 167 on";
+        assert_eq!(changes()[2]["fields"]["undo"], opposite);
+        assert_eq!(undo(&changes()[2]["n"]).json()["ok"], true);
+        assert_eq!(auto_fix(), true);
+        let unknown = say(&["switch", "orders#999", "auto_fix", "on"]);
+        assert_eq!(unknown.code, 0, "{}", unknown.err);
+        assert_eq!(changes().len(), 3, "no card, no line");
+
+        github(&w, &remote, json!({"merged": true}));
+        check(T20);
+        let before = activity();
+        let late = press("off");
+        let late_word = say(&["switch", "orders#167", "auto_fix", "off"]);
+        assert_ne!(late_word.code, 0, "{}", late_word.out);
+        assert_ne!(late.code, 0, "{}", late.out);
+        assert!(
+            late.err.contains("is not one of your open PRs"),
+            "{}",
+            late.err
+        );
+        assert_eq!(changes().len(), 3);
+        assert_eq!(activity(), before);
+        let refused = undo(&second);
+        assert_eq!(refused.code, 409, "{}", refused.body);
+        assert!(
+            refused.body.contains("is not one of your open PRs"),
+            "{}",
+            refused.body
+        );
+        assert_ne!(changes()[1]["fields"]["undone"], true);
+        server.stop();
+    }
+
     const REBASING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true},
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;

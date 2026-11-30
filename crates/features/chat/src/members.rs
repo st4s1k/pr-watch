@@ -13,12 +13,21 @@ use crate::card::Card;
 const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
 const WITH_YOURS: [Kind; 5] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review, Kind::Mine];
 
+#[derive(Clone)]
 pub struct Member {
     pub role: String,
     pub record: Record,
 }
 
 impl Member {
+    pub fn by_id(conn: &Connection, id: &str) -> Option<Self> {
+        let record = Record::get(conn, id).ok().flatten()?;
+        Some(Self {
+            role: id.to_string(),
+            record,
+        })
+    }
+
     fn number_of(record: &Record) -> String {
         record
             .pr

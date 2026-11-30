@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Repos button no longer shows a made-up badge
+
+- **Fixed** The Repos button has no badge now. It always showed an amber `2`, whatever repos you watched.
+
 ### Made the window's frame drawing simpler
 
 - **Changed** Nothing changes for you, only the code. The cognitive complexity of `frame_ui`

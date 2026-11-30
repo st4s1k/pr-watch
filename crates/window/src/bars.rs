@@ -400,7 +400,6 @@ impl Bars<'_> {
     fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
         let plain = Cow::Borrowed(tool.pane().title());
         match tool {
-            Tool::Repos => (plain, Some(("2".to_string(), Tone::Amber))),
             Tool::Sessions => match &self.app.state.sessions.answer {
                 Some(answer) if answer.rogue > 0 => (
                     Cow::Owned(answer.count_name()),
@@ -429,7 +428,8 @@ impl Bars<'_> {
                     (plain, None)
                 }
             }
-            Tool::Detail
+            Tool::Repos
+            | Tool::Detail
             | Tool::ReviewQueue
             | Tool::Chat
             | Tool::Logs

@@ -16,9 +16,9 @@ fn costly(units: f64, title: &str) -> Value {
     r
 }
 
-fn tests_costly() -> Value {
+fn long_costly() -> Value {
     let mut r = saved();
-    item(&mut r, "testfix", |f| {
+    item(&mut r, "tools", |f| {
         f.item = "test_mytickets.MyTickets.test_the_flow_at_the_top_turns_its_switches_into_config_json_and_settings_log fails on v1.241.0".into();
         f.units = Some(0.32);
         f.usual = Some(0.07);
@@ -82,14 +82,14 @@ fn a_costly_build_is_told_once_per_build() {
 
 #[test]
 fn under_one_m_it_writes_two_decimals_so_twice_reads_as_twice() {
-    let mut h = drawn_from(Board::new(tests_costly()), WIDE);
+    let mut h = drawn_from(Board::new(long_costly()), WIDE);
     fold(&mut h, "Notifications");
     h.get_by_label_contains("0.32 M, twice a usual build (0.07 M)");
 }
 
 #[test]
 fn the_costly_note_sits_after_the_red_notes_and_before_the_green() {
-    let mut h = drawn_from(Board::new(tests_costly()), WIDE);
+    let mut h = drawn_from(Board::new(long_costly()), WIDE);
     fold(&mut h, "Notifications");
     let top = |h: &H, words: &str| {
         h.query_all_by_label_contains(words)
@@ -109,7 +109,7 @@ fn the_costly_note_sits_after_the_red_notes_and_before_the_green() {
 
 #[test]
 fn a_long_item_wraps_and_its_cost_stays_in_view() {
-    let mut h = drawn_from(Board::new(tests_costly()), 560.0);
+    let mut h = drawn_from(Board::new(long_costly()), 560.0);
     fold(&mut h, "Notifications");
     let notes = card(&h, "NOTIFICATIONS").frame;
     let painted = texts_and_dots(&h).0;

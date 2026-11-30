@@ -14,7 +14,7 @@ Running now
   Tools    The groom runs once a day · building · writing its first test
   Bugs     Waits for room · 17:35
            12 in its list
-  Fixes    test_send_to_my_session … fails on v1.97.0 (65f0df5) · release with the next release
+  Fixes    The tests runner fixes a test (65f0df5) · release with the next release
   Refactor running
            2 in its list
   Errors   1 came back this week, after its fix: test_send_to_my_session … fails on v1.97.0

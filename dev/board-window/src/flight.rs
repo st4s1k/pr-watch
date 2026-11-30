@@ -3,8 +3,9 @@ use crate::controls::{web_link, Controls, Kind};
 use crate::icons::Icon;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
-use crate::read::{holds, runner_session, Lane};
+use crate::read::{gate_wait, holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
+use crate::reader::partsrow::PartsRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
@@ -52,6 +53,9 @@ impl FlightPart {
                 Controls::action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
             },
             |ui, b| {
+                if let Some(words) = gate_wait(l) {
+                    quiet(ui, words, TEXT2);
+                }
                 if l.key == "tools" {
                     let by = match &l.flight {
                         Ok(InFlight::Item(f)) if matches!(f.by, Some(By::Hand)) => "by hand",
@@ -64,8 +68,11 @@ impl FlightPart {
                     );
                 }
                 let building = l.queue.rows.iter().find(|x| x.building);
-                if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) =
-                    (&l.runner, &l.flight, building)
+                if let (
+                    Ok(_),
+                    Ok(InFlight::Nothing | InFlight::Released { .. } | InFlight::Shipped { .. }),
+                    Some(x),
+                ) = (&l.runner, &l.flight, building)
                 {
                     return Self::building_row(ui, l.key, x, x.vip);
                 }
@@ -92,6 +99,35 @@ impl FlightPart {
                                 }
                             });
                         });
+                    }
+                    (
+                        _,
+                        Ok(InFlight::Shipped {
+                            item,
+                            commit,
+                            at,
+                            release,
+                            parts,
+                        }),
+                    ) => {
+                        let web = b.web.clone();
+                        grid(ui, &format!("{} last shipped", l.key), 2, |ui| {
+                            row(ui, "Last shipped", |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.add(Icon::Release.image(16.0, TEXT3));
+                                    let title =
+                                        RichText::new(item).font(semibold(BODY)).color(TEXT);
+                                    ui.add(Label::new(title).wrap());
+                                    Self::commit_link(ui, &web, commit, commit);
+                                    ui.label(RichText::new(format!("at {at}")).color(TEXT3));
+                                });
+                            });
+                        });
+                        quiet(ui, release, TEXT3);
+                        if let Some(p) = parts {
+                            let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
+                            Self::parts_list(ui, b, p, &web, labels);
+                        }
                     }
                     (_, Ok(InFlight::Nothing)) => quiet(ui, "Nothing builds or ships now.", TEXT3),
                 }
@@ -168,6 +204,31 @@ impl FlightPart {
         });
     }
 
+    fn commit_link(ui: &mut Ui, web: &str, commit: &str, sha: &str) {
+        match Links::commit(web, sha) {
+            Some(url) => web_link(ui, commit, &url),
+            None => {
+                ui.label(RichText::new(commit).monospace().color(TEXT3));
+            }
+        }
+    }
+
+    fn parts_list(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str, labels: f32) {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
+            ui.allocate_ui_with_layout(
+                name,
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_size(name);
+                    ui.label(RichText::new("Parts").color(TEXT2));
+                },
+            );
+            ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
+        });
+    }
+
     fn rest_rows(
         ui: &mut Ui,
         f: &Flight,
@@ -177,12 +238,7 @@ impl FlightPart {
     ) {
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));
-            match Links::commit(web, f.pushed.as_deref().unwrap_or("")) {
-                Some(url) => web_link(ui, &f.commit, &url),
-                None => {
-                    ui.label(RichText::new(&f.commit).monospace().color(TEXT3));
-                }
-            }
+            Self::commit_link(ui, web, &f.commit, f.pushed.as_deref().unwrap_or(""));
         });
         if let Some(s) = session {
             row(ui, "Runs on", |ui| match &s.runs_on {
@@ -235,19 +291,7 @@ impl FlightPart {
             }),
             Some(p) => {
                 grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f));
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
-                    ui.allocate_ui_with_layout(
-                        name,
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            ui.set_min_size(name);
-                            ui.label(RichText::new("Parts").color(TEXT2));
-                        },
-                    );
-                    ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
-                });
+                Self::parts_list(ui, b, p, web, labels);
                 grid_least(ui, &format!("{id} more"), 2, labels, |ui| {
                     Self::rest_rows(ui, f, unit, web, session)
                 });

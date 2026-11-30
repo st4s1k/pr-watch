@@ -1,5 +1,5 @@
 mod common;
-use common::{at, commit_files, item_of, session, tag_head, Lanes, LOOPS};
+use common::{at, commit_files, item_of, parts_of, session, tag_head, Lanes, Suite, LOOPS};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
@@ -25,6 +25,13 @@ fn the_item(w: &Lanes, changelog: &str) -> String {
         json!({"title": "The item.", "size": "M", "kind": "bug"}),
     );
     sha
+}
+
+fn shipped_of(flights: &common::Flights, key: &str) -> InFlight {
+    match flights.iter().find(|(k, _)| *k == key).map(|(_, f)| f) {
+        Some(Ok(f)) => f.clone(),
+        other => panic!("{key} has no flight: {other:?}"),
+    }
 }
 
 fn stage(f: &Flight, name: StageName) -> Stage {
@@ -325,20 +332,24 @@ fn the_last_part_pushed_reads_built_in_its_list() {
         format!("10:11   {s7} parses"),
     ];
     let said: Vec<&str> = log.iter().map(String::as_str).collect();
-    let last = |f: &Flight| {
-        f.parts
-            .as_ref()
+    let last = |flights: &common::Flights| {
+        parts_of(flights, "queue")
             .and_then(|p| p.list.last().cloned())
             .expect("a list")
     };
     assert_eq!(
-        last(&item_of(&w.flights(&said), "queue")).mark,
+        last(&w.flights(&said)).mark,
         PartMark::Hand,
         "in its check, it is in hand"
     );
     let pushed = format!("10:12   pushed {sha} to main");
     let said = [said[0], said[1], said[2], pushed.as_str()];
-    let line = last(&item_of(&w.flights(&said), "queue"));
+    let flights = w.flights(&said);
+    assert!(
+        matches!(shipped_of(&flights, "queue"), InFlight::Shipped { .. }),
+        "{flights:?}"
+    );
+    let line = last(&flights);
     assert_eq!(
         (line.mark, line.commit.as_str()),
         (PartMark::Done, s7),
@@ -484,12 +495,17 @@ fn a_tests_lane_push_goes_out_with_the_next_release() {
         format!("10:21 [testfix]   pushed {sha} to main"),
     ];
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
-    let f = item_of(&w.flights(&log), "testfix");
+    let flights = w.flights(&log);
+    let InFlight::Shipped {
+        commit, release, ..
+    } = shipped_of(&flights, "testfix")
+    else {
+        panic!("{flights:?}");
+    };
     assert_eq!(
-        words(&stage(&f, StageName::Release)),
-        (Waits, "–", "", "with the next release")
+        (commit.as_str(), release.as_str()),
+        (s7, "with the next release")
     );
-    assert_eq!(stage(&f, StageName::Push).state, Done);
 }
 
 #[test]
@@ -628,11 +644,13 @@ fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_l
         format!("10:21 [testfix]   pushed {sha} to main"),
     ];
     let waiting: Vec<&str> = pushed.iter().map(String::as_str).collect();
-    assert_eq!(
-        item_of(&w.flights(&waiting), "testfix").item,
-        "Fix a test",
-        "nothing newer started: the pushed one"
+    w.sessions.runner = vec![];
+    let flights = w.flights(&waiting);
+    assert!(
+        matches!(shipped_of(&flights, "testfix"), InFlight::Shipped { item, .. } if item == "Fix a test"),
+        "nothing newer started: the pushed one is shipped, {flights:?}"
     );
+    w.sessions.runner = vec![session("testfix", "build", "351", 1, "")];
     let next = [waiting[0], waiting[1], "10:29 [testfix] start: Next test."];
     let f = item_of(&w.flights(&next), "testfix");
     assert_eq!(
@@ -912,4 +930,61 @@ fn a_finished_item_whose_lane_went_on_leaves_in_flight() {
         .iter()
         .any(|(_, f)| matches!(f, Ok(InFlight::Item(f)) if f.commit == s7));
     assert!(!old, "{flights:?}");
+}
+
+#[test]
+fn a_pushed_item_is_shipped_with_its_pushed_commit() {
+    let mut w = Lanes::new("shipped", LOOPS);
+    w.now = at("2026-11-23 11:20");
+    let checked = the_item(&w, CHANGELOG);
+    let pushed = commit_files(&w.t, "The item. Replayed", &[("c.txt", "z")]);
+    let (c7, p7) = (&checked[..7], &pushed[..7]);
+    let log = [
+        format!("2026-11-23 11:06   {c7} parses (the tests job tests its release)"),
+        format!("2026-11-23 11:15   {c7} passes cargo"),
+        format!("2026-11-23 11:15   {c7} replayed over main: {p7}"),
+        format!("2026-11-23 11:15   pushed {p7} to main"),
+        "2026-11-23 11:16 paused by the usage gate; looking again in 30 min, or as soon as the gate changes".to_string(),
+    ];
+    let flights = flights_of(&w, &log);
+    assert_eq!(
+        shipped_of(&flights, "queue"),
+        InFlight::Shipped {
+            item: "The item".into(),
+            commit: p7.into(),
+            at: "11:15".into(),
+            release: "the tests job releases it".into(),
+            parts: None,
+        }
+    );
+}
+
+#[test]
+fn a_pushed_items_release_stage_names_the_tests_job() {
+    let mut w = Lanes::new("tests-job", LOOPS);
+    let sha = the_item(&w, "## Unreleased\n\n**Added** a feature.\n\n## v1.2.3\n");
+    let pushed = commit_files(&w.t, "The item. Again", &[("c.txt", "z")]);
+    common::git(
+        &w.t.path().join(".."),
+        &common::ago(0),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            w.test.to_str().unwrap(),
+        ],
+    );
+    let suite = Suite::start(&w.test, "/bin/bash tests/run.sh", 60);
+    w.table = ps_lines(LOOPS);
+    w.table.push(suite.1.clone());
+    let log = [
+        format!("10:11   {} parses", &sha[..7]),
+        format!("10:12   pushed {pushed} to main"),
+    ];
+    let f = item_of(&flights_of(&w, &log), "queue");
+    assert_eq!(
+        stage(&f, StageName::Release).detail,
+        "the tests job releases it"
+    );
 }

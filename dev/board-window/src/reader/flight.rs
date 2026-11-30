@@ -77,7 +77,17 @@ pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum InFlight {
     Item(Box<Flight>),
-    Released { version: String, at: Option<String> },
+    Released {
+        version: String,
+        at: Option<String>,
+    },
+    Shipped {
+        item: String,
+        commit: String,
+        at: String,
+        release: String,
+        parts: Option<Box<PartsRow>>,
+    },
     Nothing,
 }
 
@@ -387,12 +397,18 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     } else {
         (None, None)
     };
-    let waits_only = |s: &super::shipping::Ship| {
-        s.push == StageState::Done && s.secs.is_none() && s.cut.is_none()
+    let waits_only = |s: &Ship| s.push == StageState::Done && s.secs.is_none() && s.cut.is_none();
+    let released_elsewhere = |s: &Ship| {
+        s.push == StageState::Done
+            && s.release == StageState::Waits
+            && s.cut.is_none()
+            && !s.parked
+            && !s.nothing
     };
     let finishing = ship.is_some_and(|s| {
         !s.parked
             && !went_on(c, s)
+            && !released_elsewhere(s)
             && (s.shipping() || s.nothing)
             && !(c.runner.building.is_some() && waits_only(s))
     });
@@ -404,12 +420,31 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     if let Some(b) = &c.runner.building {
         return building(kept, c, &u, b).map(Box::new).map(InFlight::Item);
     }
+    if let Some(s) = ship.filter(|s| released_elsewhere(s)) {
+        return shipped_item(kept, c, &u, s);
+    }
     Ok(match ship.filter(|s| s.release == StageState::Done) {
         Some(s) => InFlight::Released {
             version: s.version.clone(),
             at: released_at(c.with.log, &s.version, c.now),
         },
         None => InFlight::Nothing,
+    })
+}
+
+fn shipped_item(kept: &mut Kept, c: &Ctx, u: &hang::Usual, s: &Ship) -> Result<InFlight, Error> {
+    let f = shipped(kept, c, u, Some(s), None, None)?;
+    let at = f
+        .stages
+        .iter()
+        .find(|stage| stage.name == StageName::Push)
+        .map_or(String::new(), |stage| stage.value.clone());
+    Ok(InFlight::Shipped {
+        item: dots_off(&s.title),
+        commit: s.pushed.iter().flat_map(|p| p.chars()).take(7).collect(),
+        at,
+        release: stages::released_by(s.later).into(),
+        parts: f.parts.map(Box::new),
     })
 }
 

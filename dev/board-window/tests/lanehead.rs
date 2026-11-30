@@ -236,6 +236,21 @@ mod saved_lanes {
     }
 
     #[test]
+    fn a_gate_hold_is_said_by_gate_wait() {
+        let mut l = lane(State::Waiting);
+        l.runner.as_mut().unwrap().paused = Some(GatePause {
+            until: String::new(),
+            next_look: "11:46".into(),
+        });
+        assert_eq!(
+            prw_dev::read::gate_wait(&l).as_deref(),
+            Some("Waits for room · gate looks again 11:46")
+        );
+        l.runner.as_mut().unwrap().paused = None;
+        assert_eq!(prw_dev::read::gate_wait(&l), None);
+    }
+
+    #[test]
     fn a_lane_asleep_in_the_gate_with_no_file_says_waits_for_room() {
         let mut l = lane(State::Paused);
         l.runner.as_mut().unwrap().paused = Some(GatePause::default());

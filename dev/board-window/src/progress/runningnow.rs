@@ -62,10 +62,19 @@ impl RunningNow<'_> {
         )
     }
 
+    fn shipped(item: &str, commit: &str, release: &str) -> String {
+        let name = if release.starts_with("with ") {
+            "release "
+        } else {
+            ""
+        };
+        Lines::fit("", item, &format!(" ({commit}) · {name}{release}"), ROOM)
+    }
+
     fn doing(
         b: Option<&Building>,
         expected: Option<f64>,
-        f: Option<&Flight>,
+        f: Option<&InFlight>,
         waiting: Option<&str>,
     ) -> Vec<String> {
         let mut out = vec![];
@@ -80,11 +89,18 @@ impl RunningNow<'_> {
                 format!("{line} · {}", b.note)
             });
         }
-        if let Some(f) = f.filter(|f| !f.commit.is_empty()) {
-            out.push(RunningNow::shipping(
+        match f {
+            Some(InFlight::Item(f)) if !f.commit.is_empty() => out.push(RunningNow::shipping(
                 f,
                 if b.is_some() { "shipping " } else { "" },
-            ));
+            )),
+            Some(InFlight::Shipped {
+                item,
+                commit,
+                release,
+                ..
+            }) => out.push(RunningNow::shipped(item, commit, release)),
+            _ => {}
         }
         if let Some(w) = waiting {
             out.push(format!("built, next to ship: {}", Lines::short(w)));
@@ -105,11 +121,8 @@ impl RunningNow<'_> {
         rows.iter().find(|r| r.building).and_then(|r| r.minutes)
     }
 
-    fn flight_of(&self, key: &str) -> Option<Flight> {
-        match read::flight(self.r, key) {
-            Ok(InFlight::Item(f)) => Some(*f),
-            _ => None,
-        }
+    fn flight_of(&self, key: &str) -> Option<InFlight> {
+        read::flight(self.r, key).ok()
     }
 
     fn unknown(what: &str, why: &str) -> Vec<String> {

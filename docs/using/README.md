@@ -282,10 +282,15 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 PR Watch is moving to a native window, screen by screen. The PR Watch app is this window now. Run `prw window` in a terminal
 for a second one without the app's menu-bar icon, login item and Quit. The dashboard stays as it is until every screen has moved.
 
-- Drag a pane's tab to dock it beside another pane, under it, or as one of its tabs. Drag the line between two panes to
-  resize them. The window opens next time as you left it.
-- Close a pane with its **×**. **View** in the top bar brings it back, and **View › Reset layout** gives the first layout
-  back.
+![The window: views on the left, Repos and Detail on the right](window.png)
+
+- Three buttons on the left bar pick the view that fills the middle.
+  They are **PR reviews**, **My PRs** and **My tickets**.
+- **Repos**, **Detail**, **Review queue** and **Chat** are on the right bar. **Sessions**, **Logs**, **Activity**,
+  **Errors** and **Recent** are at the bottom of the left bar.
+- A press on one of these buttons shows its panel, and a second press hides it. Each group of buttons shows one panel
+  at a time. Drag a button to any of the four groups, at the top or bottom of either bar. Drag a panel's edge to resize it.
+  The window keeps both for next time. **View › Reset layout** in the Mac menu bar gives the first layout back.
 - The window and its Dock icon show PR Watch's app icon.
 - **Repos** is the first button on the right icon bar, and its side bar starts closed. A press shows it in place of
   **Detail** or **Review queue**, and a second press hides it. A layout you saved keeps the button where you had it.
@@ -297,8 +302,8 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
 - **Settings › Keys** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
-- The **Welcome** tab opens at start while PR Watch lacks something: git, the GitHub CLI, GitHub's sign-in, a watched repo or a
-  Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
+- The **Welcome** window opens at start while PR Watch lacks git, the GitHub CLI, GitHub's sign-in, a watched
+  repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
@@ -308,13 +313,13 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   settings in Settings, else everything). Up and Down move the pick, and Enter or a click runs the action, opens the
   Settings section, shows the PR in the Detail pane, or shows the ticket's row in **My tickets**. Escape closes it. The
   three keys can be changed in **Settings › Keys**.
-- **View › Show My tickets** opens the **My tickets** pane, beside My PRs. It is listed only while Jira is signed in, and
-  the pane closes when Jira is signed out. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
+- **My tickets** on the left bar, or **View › Show My tickets**, opens the **My tickets** view. It is there only while
+  Jira is signed in. When Jira is signed out, the window goes back to My PRs. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
   heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new
   list keeps what you pressed. A row has the ticket's key (a link to Jira), its title, status, points and priority, and who
   it waits for now. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
   now. The header says when the list was read, and in amber when Jira did not answer. The tickets that wait for you stand
-  in a **Waiting for you** band above the first sprint, and the tab shows how many in amber.
+  in a **Waiting for you** band above the first sprint. The view's button shows how many in amber.
   A ticket you started with no PR yet has a caret too. It opens to its five steps (Read, Plan, Build, Test, PR), its plan and
   **Stop**, which asks first. A started story shows the steps of the subtask being worked above its subtasks. Its **Stop**
   ends the subtask that runs and drops the ones waiting, so none starts.
@@ -327,22 +332,22 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   A press shows its word at once, dim, until the answer comes. The word is *Starting…*, *Resuming…*, *Giving back…*,
   *Moving…*, *Building…*, *Sending…* or *Stopping…*. A press that PR Watch refuses puts the button back and says why
   beside it and in the status bar.
-- **View › Show PR reviews** opens **PR reviews**, beside My PRs: the open PRs of others, in the bands the dashboard has, two lines
-  for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
+- **PR reviews** on the left bar, or **View › Show PR reviews**, opens the view. It lists the open PRs of
+  others in the bands the dashboard has, two lines for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
   header, reads again. See [Cards](cards/README.md#in-the-new-window).
-- **Activity** in the status bar opens an **Activity** tab: what PR Watch did under your name, newest first, with **Kind** and
-  **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The
-  **Logs** pane in the strip under the panes follows the events log and the errors log, newest first under their day, with
-  **Show older**, filters and **Show the file**. See [Activity](activity/README.md) and [Logs](logs/README.md).
-- **Sessions** in the status bar opens a **Sessions** pane: every session PR Watch started, live or ended, the hosts no session
-  owns (in red) and the ones you opened yourself, live first. A click on a session of PR Watch's opens its screen in a big
+- The **Activity** button opens the **Activity** panel. It lists what PR Watch did under your
+  name, newest first. It has **Kind** and **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The
+  **Logs** panel follows the events log and the errors log, newest first under their day. It has **Show older**,
+  filters and **Show the file**. See [Activity](activity/README.md) and [Logs](logs/README.md).
+- The **Sessions** button opens the **Sessions** panel. It lists every session PR Watch
+  started, live or ended, live first. It also lists the hosts no session owns (in red) and the sessions you opened. A click on a session of PR Watch's opens its screen in a big
   dialog, for watching only. A row has **Stop**, **End session**, **Export** or **End it** where they apply. A press says
   *Stopping…*, *Ending…* or *Exporting…* at once, dim, until the answer comes. **Open terminal**,
-  on a started ticket's card, a running review and a ticket's row, shows that session's screen here. Its item counts the
-  sessions that run now, in red with the rogue ones. See [Activity](activity/README.md#sessions-in-the-new-window).
-- **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
-
-The Recent pane shows sample data for now, and the top bar says so. Each screen draws real data when it moves.
+  on a started ticket's card, a running review and a ticket's row, shows that session's screen here. Its button counts the
+  sessions that run now. With rogue ones, it counts those instead, in red. See [Activity](activity/README.md#sessions-in-the-new-window).
+- **Ctrl+Tab** shows the next panel of the group you used last, and wraps round. With a view in use, or a group of one
+  button, it shows the next view. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) count the views first, then the
+  buttons group by group.
 
 ## The same in a terminal
 

@@ -72,7 +72,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 ## In the new window
 
-**Activity** in the status bar of `prw window` opens an Activity tab beside **My PRs**. The tab reads `prw serve` (`/api/activity`) as it comes on screen, and again on the refresh icon, a filter or a page, as each read works out **Models this week** from the logs of the week's sessions.
+**Activity**, a button at the bottom of the left bar of `prw window`, opens the **Activity** panel. The panel reads `prw serve` (`/api/activity`) as it comes on screen, and again on the refresh icon, a filter or a page. Each read works out **Models this week** from the logs of the week's sessions.
 
 - A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing yet, as What's new has not moved to the window.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
@@ -82,7 +82,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 ### Sessions in the new window
 
-**Sessions** in the status bar of `prw window` opens a Sessions pane, which is also the third tab of the strip under the panes. It lists every session as the **Sessions** sheet above does, a row each, live first, drawn from `prw serve` (`/api/sessions`). The pane reads when it comes on screen and every 5 seconds while it shows. The status bar reads the list with each My PRs read. Its item counts the sessions that run now in grey, and the rogue ones instead in red.
+**Sessions**, a button at the bottom of the left bar of `prw window`, opens the **Sessions** panel. It lists every session as the **Sessions** sheet above does, a row each, live first, drawn from `prw serve` (`/api/sessions`). The panel reads when it comes on screen and every 5 seconds while it shows. The window also reads the list with each My PRs read. The button's badge counts the sessions that run now in grey, and the rogue ones instead in red.
 
 - A row has a dot (blue while it works, green while it is open for questions, grey when it ended or is yours, red for a rogue one), its name, how long it ran at the right, and under it what it is now, what it says it does and its watch lines.
 - A click on a session of PR Watch's opens its screen in a big dialog, about 80 % of the window, over the dimmed window. It is view only, and no key is sent until you turn on **Allow input** in its foot. That switch is off each time the dialog opens, and turning it on asks first. While it is on, the keys you type in the dialog go to the session, **Esc** and **Tab** too, and the foot says "Keys are sent". A key can approve a tool or stop the review, so your own terminal (`prw attach`) is the safe way. While it is open, the session's terminal is sized to the dialog's columns and rows, so the screen fills the dialog. The session gets its own size back when the dialog closes. A session started by an older PR Watch keeps its own size, and the dialog's foot says "Shown at the session's own size". It reads again every 2 seconds while the session lives. An ended session shows its last screen in grey, with when it ended, and is read once. **×**, **Escape** while input is off, and a press on the dimmed window close it.
@@ -90,5 +90,5 @@ It is read from the records in `pr-watch.db` and the session hosts.
 - **Refresh Sessions**, the round arrow, reads the list again. A read that failed says why in amber and keeps the rows. **Newer**, **Page 2 of 3** and **Older** show only with more than one page.
 - A session you opened yourself has a row, no screen to open and no press.
 - A row's presses stand in a last line, as words. **Stop** (red) ends a review that runs and asks first. **End session** ends the open session of a review that is done, and asks nothing. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when `prw` answers. A press `prw` refuses says why in the status bar.
-- **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions pane forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, run `prw attach` in your own terminal.
+- **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions panel forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, run `prw attach` in your own terminal.
 

@@ -458,7 +458,7 @@ fn pause_here_on_a_held_item_stops_the_items_under_it() {
         &[
             "tools".to_string(),
             "pause-here".to_string(),
-            "Held picture.".to_string(),
+            "held-pic".to_string(),
         ],
     )
     .unwrap();

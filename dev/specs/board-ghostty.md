@@ -141,10 +141,10 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
 - The charts draw the curves (`hooks/curve.ts`, the twin of `usage/curve.py`): the pause and resume lines as paths from 0, the
   builds' line in auto as a curve to where they are free, then 100 %, auto (daily)'s as a piece for each recalculation
   (`state/gate-pieces.json`). Shape: `mockups/usage-buildcurve`.
-- The menu: auto first, then auto (daily), then the rest; each row its name and its effect now, the words the maintainer's ("keeps your
-  7.6 % a work day, the rest evenly", "they never wait", "8 % a work day: stop at
-  84 % now", "20 % kept: stop at 80 % now", "40 % ahead at most: pause at 89 %", "40 % of the week, spread evenly",
-  "starts at 0 %, then 5 % a day"). A pick writes `"mode"`; every number stays, so a switch back finds them.
+- The menu: the whole week, all but my work days, up to the calendar (DECISIONS, 2026-11-30; the other modes this
+  section names read as one of these). Each row its name and its effect now, the words the maintainer's ("they never
+  wait", "8 % a work day: stop at 84 % now", "40 % ahead at most: pause at 89 %"). A pick writes `"mode"`; every number
+  stays, so a switch back finds them.
 - The rate (the maintainer, 2026-10-19: "controlling the rate of change for the usage build line would be nice ... as a
   separate control in dropdown", then "yes, speed limit, fold it in"): a speed limit, not a budget in other units. The
   builds' line starts each day at their use at the day's start (the reset's hour) and climbs at the rate; a quiet day

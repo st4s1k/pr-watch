@@ -843,20 +843,11 @@ fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
 
 #[test]
 fn a_step_writes_its_one_key() {
-    let cases: [(&str, &str, &str); 4] = [
-        (
-            "workdays",
-            "Kept for each work day left up",
-            r#"gate-set {"keep_day":9}"#,
-        ),
-        (
-            "share",
-            "Kept for your own work up",
-            r#"gate-set {"keep":2}"#,
-        ),
-        ("budget", "Budget up", r#"gate-set {"budget":41}"#),
-        ("rate", "A day down", r#"gate-set {"rate":9}"#),
-    ];
+    let cases: [(&str, &str, &str); 1] = [(
+        "workdays",
+        "Kept for each work day left up",
+        r#"gate-set {"keep_day":9}"#,
+    )];
     for (mode, button, call) in cases {
         let rec = Recorder::new();
         let mut h = running(gate_read(mode, |_| {}), &rec, WIDE);
@@ -943,7 +934,7 @@ fn a_drag_writes_once_when_let_go() {
 #[test]
 fn the_corner_slider_snaps_to_a_tenth() {
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", |u| u.gate.corner = 1.0), &rec, WIDE);
+    let mut h = running(gate_read("calendar", |u| u.gate.corner = 1.0), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
     let r = h
         .query_all(By::new().role(Role::Slider))
@@ -985,7 +976,7 @@ fn the_corner_slider_snaps_to_a_tenth() {
 fn the_corner_slider_writes_once_when_slid_and_let_go() {
     use eframe::egui::{pos2, Event, PointerButton};
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", |u| u.gate.corner = 1.0), &rec, WIDE);
+    let mut h = running(gate_read("calendar", |u| u.gate.corner = 1.0), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
     let r = h
         .query_all(By::new().role(Role::Slider))
@@ -1019,39 +1010,6 @@ fn the_corner_slider_writes_once_when_slid_and_let_go() {
     wait_for(&mut h, &rec, 1);
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(rec.calls().len(), 1, "{:?}", rec.calls());
-}
-
-#[test]
-fn a_day_click_lights_that_day_only() {
-    let rec = Recorder::new();
-    let mut h = running(gate_read("auto", |_| {}), &rec, WIDE);
-    step(&mut h, "Free from Wed", 0);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [r#"gate-set {"free_day":3}"#]);
-    let lit: Vec<_> = h
-        .query_all(By::new().role(Role::Button))
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.starts_with("Free from "))
-        })
-        .filter(|n| {
-            n.accesskit_node()
-                .toggled()
-                .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
-        })
-        .map(|n| n.accesskit_node().label().unwrap_or_default())
-        .collect();
-    assert_eq!(lit, ["Free from Wed"]);
-}
-
-#[test]
-fn picking_an_hour_saves_it() {
-    let rec = Recorder::new();
-    let mut h = running(gate_read("auto", |_| {}), &rec, WIDE);
-    common::choose(&mut h, "no limit at", "09:00");
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [r#"gate-set {"free_hour":9}"#]);
 }
 
 #[test]

@@ -99,33 +99,6 @@ fn the_usage_figures_give_their_numbers() {
         ("Wed 10:30", "Tue 09:00", false, true)
     );
     assert_eq!(u.used(), Some(62.4), "the week with its tenths");
-    t.file("state/.progress-usage", &daily());
-    gate(&t, r#"{"mode": "auto-daily"}"#);
-    let u = read(&t);
-    assert_eq!(
-        (
-            u.builds(),
-            u.rate_from(),
-            u.allowed(),
-            u.day_rate(),
-            u.auto_day
-        ),
-        (Some(5.0), Some(2.0), Some(4.0), Some(1.5), Some(7.5))
-    );
-    gate(&t, r#"{"mode": "rate"}"#);
-    let u = read(&t);
-    assert_eq!(
-        (u.builds(), u.rate_from(), u.day_rate(), u.auto_day),
-        (Some(3.0), None, None, None),
-        "a rate is one line from the week's start: no day's start, work day or daily rate"
-    );
-    gate(&t, r#"{"mode": "budget"}"#);
-    let u = read(&t);
-    assert_eq!(
-        (u.builds(), u.rate_from(), u.allowed()),
-        (Some(3.0), None, None),
-        "only a day's line adds the day's start"
-    );
     t.file(
         "state/.progress-usage",
         &figures(Figures {
@@ -203,63 +176,6 @@ fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
 }
 
 #[test]
-fn budget_mode_from_mode_and_from_an_old_budget_40() {
-    let t = Tools::new("modes");
-    gate(
-        &t,
-        r#"{"mode": "budget", "budget": 40, "points": 3, "gap": 2, "resume": false}"#,
-    );
-    let u = read(&t);
-    assert_eq!(
-        (
-            u.gate.mode,
-            u.budget(),
-            u.gate.points,
-            u.gate.gap,
-            u.gate.resume
-        ),
-        (Mode::Budget, Some(40.0), 3.0, 2.0, false)
-    );
-    for (text, mode) in [
-        (r#"{"budget": 40}"#, Mode::Budget),
-        (r#"{"on": true}"#, Mode::Calendar),
-        (r#"{"on": false}"#, Mode::Whole),
-        (r#"{"on": false, "keep": 15}"#, Mode::Share),
-        (
-            r#"{"on": false, "keep": 15, "keep_on": false}"#,
-            Mode::Whole,
-        ),
-        (r#"{"mode": "auto-daily", "on": false}"#, Mode::AutoDaily),
-    ] {
-        gate(&t, text);
-        assert_eq!(read(&t).gate.mode, mode, "{text}");
-    }
-    std::fs::remove_file(t.path().join("state/gate.json")).unwrap();
-    let u = read(&t);
-    assert_eq!(u.gate, prw_dev::reader::gaterule::Gate::default());
-    assert_eq!(
-        (
-            u.gate.mode,
-            u.gate.points,
-            u.gate.gap,
-            u.gate.budget,
-            u.gate.keep_day,
-            u.gate.free_hour
-        ),
-        (Mode::Calendar, 0.0, 5.0, 40.0, 8.0, 17.0)
-    );
-    gate(
-        &t,
-        r#"{"mode": "auto", "corner": 40, "free_day": 9, "free_hour": 30, "start": 250}"#,
-    );
-    let g = read(&t).gate;
-    assert_eq!(
-        (g.corner, g.free_day, g.free_hour, g.start),
-        (10.0, 7.0, 23.0, 100.0)
-    );
-}
-
-#[test]
 fn a_points_string_is_red() {
     let t = Tools::new("badgate");
     gate(&t, r#"{"mode": "calendar", "points": "x", "keep": null}"#);
@@ -278,7 +194,7 @@ fn a_points_string_is_red() {
     );
     gate(&t, r#"{"mode": "banana", "budget": 40}"#);
     let u = read(&t);
-    assert_eq!(u.gate.mode, Mode::Budget);
+    assert_eq!(u.gate.mode, Mode::Calendar);
     assert!(
         u.gate.bad["mode"].contains("\"banana\""),
         "{:?}",
@@ -373,46 +289,10 @@ fn a_refill_file_never_moves_the_pace_line_start() {
 }
 
 #[test]
-fn pieces_of_another_week_are_not_used() {
-    let t = Tools::new("pieces");
-    calibrated(&t);
-    gate(&t, r#"{"mode": "auto-daily"}"#);
-    let file = |reset: &str, start: &str| {
-        let piece = json!({"at": "2026-10-26T07:00:00+02:00", "y0": 1.5, "per_sec": 0.00005});
-        t.file("state/gate-pieces.json", &json!({"week_reset": reset, "start": start, "pieces": [piece, {"at": "x", "y0": 0, "per_sec": 1}]}).to_string());
-    };
-    file("2026-11-02T07:00:00", "2026-10-26T07:00:00");
-    let pieces = read(&t).pieces;
-    assert_eq!(pieces.len(), 1, "the piece with no time is left out");
-    assert_eq!(
-        (pieces[0].at.as_str(), pieces[0].y0),
-        ("2026-10-26T07:00:00+02:00", 1.5)
-    );
-    assert!(
-        (pieces[0].per_day - 4.32).abs() < 1e-9,
-        "a slope in % a day: {}",
-        pieces[0].per_day
-    );
-    file("2026-11-09T07:00:00", "2026-10-26T07:00:00");
-    assert!(read(&t).pieces.is_empty(), "another week");
-    file("2026-11-02T07:00:00", "2026-10-28T10:00:00");
-    assert_eq!(
-        read(&t).pieces.len(),
-        1,
-        "the start an older file names is not read"
-    );
-    file("2026-11-02T07:00:00", "2026-10-26T07:00:00");
-    gate(&t, r#"{"mode": "auto"}"#);
-    assert!(read(&t).pieces.is_empty(), "only auto (daily) keeps pieces");
-}
-
-#[test]
 fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
     let t = Tools::new("keep");
     calibrated(&t);
     t.file("state/.progress-usage", &daily());
-    gate(&t, r#"{"mode": "share", "keep": 12.5, "keep_day": 8}"#);
-    assert_eq!(read(&t).keep, Some(12.5));
     gate(&t, r#"{"mode": "workdays", "keep_day": 8}"#);
     assert_eq!(read(&t).keep, Some(16.0));
     assert_eq!(read_at(&t, "2026-10-29 18:30").keep, Some(8.0));
@@ -430,8 +310,6 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
         (Some(20.5), Some(13.2)),
         "the learned day, in any choice"
     );
-    gate(&t, r#"{"mode": "auto-daily"}"#);
-    assert_eq!((read(&t).auto_day, read(&t).keep), (Some(7.5), Some(23.0)));
     gate(&t, r#"{"mode": "whole"}"#);
     assert_eq!(read(&t).keep, None);
     std::fs::remove_file(t.path().join("usage/usage-calibration.json")).unwrap();
@@ -487,5 +365,23 @@ fn a_series_with_6_day_names_is_red() {
         t.file("state/.progress-series", text);
         let err = read(&t).series.unwrap_err();
         assert!(err.contains(why), "{text}: {err}");
+    }
+}
+
+#[test]
+fn a_file_with_no_mode_reads_as_before() {
+    let t = Tools::new("modes");
+    for (text, mode) in [
+        (r#"{"budget": 40}"#, Mode::Calendar),
+        (r#"{"on": true}"#, Mode::Calendar),
+        (r#"{"on": false}"#, Mode::Whole),
+        (r#"{"on": false, "keep": 15}"#, Mode::Workdays),
+        (
+            r#"{"on": false, "keep": 15, "keep_on": false}"#,
+            Mode::Whole,
+        ),
+    ] {
+        gate(&t, text);
+        assert_eq!(read(&t).gate.mode, mode, "{text}");
     }
 }

@@ -48,7 +48,7 @@ impl GateSet {
         if was == now {
             return;
         }
-        let mut keys: Vec<&str> = vec!["mode", "keep"];
+        let mut keys: Vec<&str> = vec!["mode"];
         let more: Vec<&str> = now
             .keys()
             .map(String::as_str)

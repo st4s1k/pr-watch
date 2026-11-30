@@ -17,17 +17,7 @@ pub enum Mode {
     Line,
 }
 
-pub const MODES: [Mode; 9] = [
-    Mode::Auto,
-    Mode::AutoDaily,
-    Mode::Whole,
-    Mode::Workdays,
-    Mode::Share,
-    Mode::Calendar,
-    Mode::Budget,
-    Mode::Rate,
-    Mode::Line,
-];
+pub const MODES: [Mode; 3] = [Mode::Whole, Mode::Workdays, Mode::Calendar];
 
 impl Mode {
     pub fn key(self) -> &'static str {
@@ -46,6 +36,14 @@ impl Mode {
 
     pub fn of(key: &str) -> Option<Mode> {
         MODES.into_iter().find(|m| m.key() == key)
+    }
+
+    pub fn read(word: &str) -> Option<Mode> {
+        match word {
+            "share" => Some(Mode::Workdays),
+            "line" | "budget" | "rate" | "auto" | "auto-daily" => Some(Mode::Calendar),
+            _ => Mode::of(word),
+        }
     }
 
     pub fn is_auto(self) -> bool {
@@ -157,18 +155,16 @@ impl Gate {
             return gate;
         };
         let number = |key: &str| rule.get(key).and_then(Value::as_f64);
-        let old = if number("budget").is_some() {
-            Mode::Budget
-        } else if rule.get("on") != Some(&json!(false)) {
+        let old = if number("budget").is_some() || rule.get("on") != Some(&json!(false)) {
             Mode::Calendar
         } else if number("keep").is_some() && rule.get("keep_on") != Some(&json!(false)) {
-            Mode::Share
+            Mode::Workdays
         } else {
             Mode::Whole
         };
         gate.mode = match rule.get("mode") {
             None => old,
-            Some(v) => v.as_str().and_then(Mode::of).unwrap_or_else(|| {
+            Some(v) => v.as_str().and_then(Mode::read).unwrap_or_else(|| {
                 gate.bad.insert(
                     "mode".into(),
                     format!(

@@ -158,26 +158,6 @@ fn an_old_form_refill_file_never_starts_the_week_again() {
 }
 
 #[test]
-fn auto_says_how_far_under_the_calendar() {
-    let c = Case::new("report-auto");
-    c.reading(50.0, now() + 7 * DAY / 2, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "auto"}));
-    c.runner("b1", now() - 3 * DAY, "build");
-    c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
-    c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 30000.0)]);
-    let line = c.report(none)[1].clone();
-    assert!(
-        line.contains(", builds 20.0 % of their 4")
-            && line.contains(" % (5.0 % under the calendar)"),
-        "{line}"
-    );
-    assert!(
-        !line.contains("no pause") && !line.contains("no limit"),
-        "{line}"
-    );
-}
-
-#[test]
 fn an_estimate_on_a_plan_with_no_5_hour_window_says_the_week_only() {
     let c = Case::new("report-estimate-ultra");
     c.calibrate(1000.0);

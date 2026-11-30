@@ -48,7 +48,7 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
         .value()
         .unwrap_or_default();
     assert_eq!(
-        face, "auto (daily)",
+        face, "up to the calendar",
         "the gate's dropdown does not name the read's mode"
     );
     for line in ["Builds' line", "Builds stop"] {
@@ -84,10 +84,6 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     assert!(
         shows(&h, "An hour at most"),
         "no table of that day's use by who"
-    );
-    assert!(
-        shows(&h, "The next build fits"),
-        "no room for the next build on today"
     );
     assert!(
         h.query_by_label("Sun").is_none(),
@@ -513,20 +509,6 @@ fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_re
 }
 
 #[test]
-fn runs_out_keeps_the_plan_s_time_in_a_mode_with_a_plan() {
-    let r = saved();
-    let out = r["usage"]["chart"]["plan"]["out"]
-        .as_f64()
-        .expect("a plan that runs out");
-    assert!((out - 94.218).abs() < 0.01, "the saved plan changed: {out}");
-    let h = drawn_from(Board::new(r), WIDE);
-    assert!(
-        words_in_usage(&h).iter().any(|x| x.words == "Sun 21:17"),
-        "the card does not show the plan's Sun 21:17"
-    );
-}
-
-#[test]
 fn a_week_that_lasts_says_not_before_the_reset() {
     let mut r = saved();
     r["usage"]["chart"]["out"] = serde_json::Value::Null;
@@ -537,12 +519,6 @@ fn a_week_that_lasts_says_not_before_the_reset() {
             "Not before Mon 09:00".to_string(),
             prw_dev::theme::Tone::Good
         )
-    );
-    let (words, tone) =
-        prw_dev::usage::UsageCard::runs_words(&prw_dev::read::usage(&saved()), "Mon 09:00");
-    assert_eq!(
-        (words.as_str(), tone),
-        ("Sun 21:17", prw_dev::theme::Tone::Bad)
     );
 }
 

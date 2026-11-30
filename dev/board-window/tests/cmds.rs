@@ -35,10 +35,10 @@ fn log(tools: &Path) -> String {
 fn gate_set_writes_the_change_over_the_file() {
     let t = tools("gate");
     fs::write(t.join("state/gate.json"), r#"{"mode":"whole","keep":3}"#).unwrap();
-    press(&t, &["gate-set", r#"{"mode":"auto"}"#]).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"calendar"}"#]).unwrap();
     assert_eq!(
         json_of(&t.join("state/gate.json")),
-        json!({"mode": "auto", "keep": 3})
+        json!({"mode": "calendar", "keep": 3})
     );
     assert!(!t.join("state/gate.json.tmp").exists());
 }
@@ -52,7 +52,7 @@ fn gate_set_drops_the_pieces_file_on_a_mode_change_only() {
     press(&t, &["gate-set", r#"{"keep":8}"#]).unwrap();
     press(&t, &["gate-set", r#"{"mode":"whole"}"#]).unwrap();
     assert!(pieces.exists(), "no mode change keeps the pieces");
-    press(&t, &["gate-set", r#"{"mode":"auto-daily"}"#]).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"calendar"}"#]).unwrap();
     assert!(!pieces.exists(), "a mode change removes them");
 }
 
@@ -61,7 +61,10 @@ fn gate_set_refuses_an_unknown_mode() {
     let t = tools("gate-bad");
     fs::write(t.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
     let why = press(&t, &["gate-set", r#"{"mode":"sometimes"}"#]).unwrap_err();
-    assert!(why.starts_with("mode is one of auto, auto-daily"), "{why}");
+    assert!(
+        why.starts_with("mode is one of whole, workdays, calendar"),
+        "{why}"
+    );
     assert_eq!(
         fs::read_to_string(t.join("state/gate.json")).unwrap(),
         r#"{"mode":"whole"}"#
@@ -456,9 +459,12 @@ fn a_press_runs_a_moved_command_with_no_shell() {
     let t = tools("shell");
     let shell = Shell { tools: t.clone() };
     shell
-        .run(&words(&["gate-set", r#"{"mode":"auto"}"#]))
+        .run(&words(&["gate-set", r#"{"mode":"calendar"}"#]))
         .unwrap();
-    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
+    assert_eq!(
+        json_of(&t.join("state/gate.json")),
+        json!({"mode": "calendar"})
+    );
 }
 
 #[test]
@@ -495,10 +501,13 @@ fn the_door_runs_a_moved_command_and_prints_help() {
             .unwrap()
     };
     assert_eq!(
-        run(&["gate-set", r#"{"mode":"auto"}"#]).status.code(),
+        run(&["gate-set", r#"{"mode":"calendar"}"#]).status.code(),
         Some(0)
     );
-    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
+    assert_eq!(
+        json_of(&t.join("state/gate.json")),
+        json!({"mode": "calendar"})
+    );
     assert_eq!(
         run(&["gate-set", "x"]).status.code(),
         Some(2),
@@ -740,16 +749,18 @@ fn overlap_says_no_item_named_when_none_matches() {
 #[test]
 fn gate_set_says_what_changed_and_who() {
     let t = tools("gate-says");
-    fs::write(t.join("state/gate.json"), r#"{"mode":"share","keep":10}"#).unwrap();
-    press(&t, &["gate-set", r#"{"mode":"auto-daily"}"#]).unwrap();
+    fs::write(
+        t.join("state/gate.json"),
+        r#"{"mode":"workdays","keep":10}"#,
+    )
+    .unwrap();
+    press(&t, &["gate-set", r#"{"mode":"calendar"}"#]).unwrap();
     assert!(
-        log(&t).contains(
-            "setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board\n"
-        ),
+        log(&t).contains("setting: usage gate: mode workdays → calendar, by you, on the board\n"),
         "{}",
         log(&t)
     );
-    press(&t, &["gate-set", r#"{"mode":"auto-daily","keep":10}"#]).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"calendar","keep":10}"#]).unwrap();
     assert_eq!(
         log(&t).lines().count(),
         1,
@@ -757,7 +768,7 @@ fn gate_set_says_what_changed_and_who() {
     );
     press(&t, &["gate-set", r#"{"keep":8,"budget":5}"#]).unwrap();
     assert!(
-        log(&t).contains("mode auto-daily → auto-daily, keep 10 → 8, budget unset → 5, by you"),
+        log(&t).contains("mode calendar → calendar, budget unset → 5, keep 10 → 8, by you"),
         "{}",
         log(&t)
     );
@@ -1445,4 +1456,19 @@ fn set_setting_runs_on_writes_testfix_only() {
     assert!(press(&t, &["set-setting", "testfix", "runs_on", "moon"])
         .unwrap_err()
         .starts_with("usage:"));
+}
+
+#[test]
+fn gate_set_refuses_an_old_mode_word() {
+    let t = tools("gate-old");
+    fs::write(t.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let why = press(&t, &["gate-set", r#"{"mode":"share"}"#]).unwrap_err();
+    assert!(
+        why.starts_with("mode is one of whole, workdays, calendar"),
+        "{why}"
+    );
+    assert_eq!(
+        fs::read_to_string(t.join("state/gate.json")).unwrap(),
+        r#"{"mode":"whole"}"#
+    );
 }

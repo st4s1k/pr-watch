@@ -9,47 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### The guard no longer refuses a search because its pattern starts with `/`
-- **Fixed** A session's `grep` or `rg` now runs when its pattern starts with `/` or `~`, such as `//`.
-- **Fixed** A pattern file outside the session's folders is refused also when joined to its option, as in `-f/etc/hosts`.
-
-### A checkout's app rebuilds its program after the checkout moves
-
-- **Fixed** A checkout's app now runs the fixes of the release its checkout holds. Before, `bin/prw` stayed as first
-  built.
-- **Changed** When the releases differ, the app runs `bin/build-app.sh --link` itself and restarts its server. It needs
-  cargo.
-- **Changed** The window runs the new program from its next start.
-
-### The Repos button starts first on the right bar
-
-- **Changed** On a new layout, **Repos** is the first button of the right icon bar. The repos side bar starts closed.
-- **Changed** A press on **Repos** shows the side bar in place of **Detail** or **Review queue**. A second press
-  hides it.
-- **Changed** A saved layout keeps **Repos** where you had it. **View › Reset layout** moves it to the right bar.
-
-### The Repos button no longer shows a made-up badge
-
-- **Fixed** The Repos button has no badge now. It always showed an amber `2`, whatever repos you watched.
-
-### A build session waits only for another PR Watch session's build
-
-- **Fixed** `prw wait-build` no longer waits for builds outside a PR Watch session, such as the dev tools' cargo runs or a terminal. A job session now starts its Maven build at once instead of waiting up to 30 minutes.
-
-### Made the window's frame drawing simpler
-
-- **Changed** Nothing changes for you, only the code. The cognitive complexity of `frame_ui`
-  goes from 27 to 1.
-
-### Cut the window's frame drawing into smaller functions
-
-- **Changed** Nothing changes for you, only the code. `frame_ui` goes from 247 lines to 18.
-  The side and bottom panels now have a file of their own, `slotpanels.rs`.
-
 ## 2026-11
 
+- [v1.392.0](changelog/v1.392.0.md) · 2026-11-30 · The guard no longer refuses a search because its pattern starts with `/`; A checkout's app rebuilds its program after the checkout moves; The Repos button starts first on the right bar; The Repos button no longer shows a made-up badge; A build session waits only for another PR Watch session's build; Made the window's frame drawing simpler; Cut the window's frame drawing into smaller functions
 - [v1.391.6](changelog/v1.391.6.md) · 2026-11-29 · A session that stops on Claude's network error goes on by itself once; A chat presses a ticket row's buttons; A health line says when this failure began; The usage error names its cause
 - [v1.391.5](changelog/v1.391.5.md) · 2026-11-28 · A fix session may take a file as origin/main has it; A review session may read a repo's releases; A build session may watch a CI run; An open handed change shows on its card, with Mark done; A build or fix session runs its repo's own scripts; A drafted reply posts once after a push; A resolved comment leaves `prw open` at once; A merged ticket with a part by hand says so and becomes your task; Fixed a refused word for an item that another PR also has; A session refused `prw ticket-start` hears where it runs; A conflict session can take one side of a file; A review searches Jira before it says there is no ticket; Selectable chat text and styled code blocks with copy buttons; The rebase question uses the main button and plainer wording; The chat dock fits its space; My PRs Review now and finding marks show their pending state at once
 - [v1.391.4](changelog/v1.391.4.md) · 2026-11-27 · A build session may run gh search code; A session may run kubectl kustomize in its folder; A chat's draft and its Create in Jira buttons show only once the session has finished the draft; A "not changed" reply says it posts at the next check when no push is due; Self-start prints the staged work after GitHub refused its push; After a rebase, your PR in a repo with no review goes back to Waits for GitHub, not In review; A review session stopped at Claude Code's trust question never counts as a review; A PR in Fixing whose fix session cannot start says why and moves on, and Detail names one owner; A review session stays open while a finding it put in Debating waits on it; A PR that pr-staged opens is yours at once for pr-edit; A conflict session under a merged parent PR rebases onto main; Detail Not ready rows stay inside the panel, list what they count, and wrap step cells by word; Ticket sessions read Repo / Service lines and prefer sibling PR repos over title words; The window updates PR reviews within a second of a pass state change and logs draw lag; Auto-rebase rebases a PR of yours that is behind main while it waits in Your call; A session may run what its skill or its brief names, and a refused read names the prw word that reads it

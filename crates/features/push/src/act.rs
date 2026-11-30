@@ -1,5 +1,6 @@
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
+use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::fmt::Display;
@@ -9,6 +10,7 @@ use prw_core::check::{Place, Round};
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::table::Registry;
+use prw_core::wire::usage;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
@@ -57,6 +59,11 @@ impl Act {
         push: &Push,
     ) -> Result<(), prw_core::wire::Failure> {
         for key in PullRequest::open_keys(ctx)? {
+            let Some(_turn) = FileLock::try_take(&state_dir.push_lock())
+                .map_err(|why| usage(format!("push: {why}")))?
+            else {
+                continue;
+            };
             let Some(pr) = PullRequest::read(ctx, &key)? else {
                 continue;
             };
@@ -151,3 +158,7 @@ pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Read, Carry::run);
     registry.add_step(Place::Push, Act::run);
 }
+
+#[cfg(test)]
+#[path = "tests/act.rs"]
+mod tests;

@@ -28,7 +28,12 @@ fn the_jira_column_and_moving_in_jira() {
     assert_eq!(leads("over", "finished_late"), Some("moving_jira"));
     assert_eq!(leads("moving_jira", "in_jira"), Some("done"));
     assert_eq!(leads("moving_jira", "not_now"), Some("done"));
+    assert_eq!(leads("moving_jira", "no_way"), Some("your_call"));
+    assert_eq!(leads("your_call", "in_jira"), Some("done"));
+    assert_eq!(leads("your_call", "not_now"), Some("done"));
+    assert_eq!(leads("your_call", "way"), Some("moving_jira"));
     for (step, column) in [
+        (Step::YourCall, Some(Column::Merged)),
         (Step::Read, Some(Column::Start)),
         (Step::Build, Some(Column::Start)),
         (Step::Stopped, Some(Column::Start)),

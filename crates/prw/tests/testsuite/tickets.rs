@@ -4566,6 +4566,147 @@ mod tickets_jira {
             .contains("Jira offers In Progress from To Do."));
     }
 
+    const CLOSE: (&str, &str, &str, &str) = ("31", "Close", "Closed", "done");
+    const DROP: (&str, &str, &str, &str) = ("61", "Drop", "Won't Do", "done");
+    const REOPEN: (&str, &str, &str, &str) = ("71", "Reopen", "Reopened", "indeterminate");
+    const DEPLOY: (&str, &str, &str, &str) = ("81", "Deploy", "Deployed on DEV", "indeterminate");
+    const PEND: (&str, &str, &str, &str) = ("51", "Hold", "Pending", "indeterminate");
+
+    fn no_pending() -> String {
+        transitions(&[CLOSE, DROP, REOPEN, DEPLOY])
+    }
+
+    fn blocked_world(read: &[&str], offered: &[String]) -> (FakeJira, Sandbox) {
+        let at = |status: &str| {
+            issue(
+                "PRJ-2",
+                "Add the thing",
+                "Task",
+                (status, "indeterminate"),
+                Some("active"),
+            )
+        };
+        let mut routes = base(&[]);
+        for status in read {
+            routes.push((format!("{SEARCH} ~currentUser"), page(&[at(status)])));
+        }
+        routes.extend([
+            (format!("{SEARCH} ~parent in"), page(&[])),
+            (format!("{SEARCH} ~project = "), page(&[])),
+            (
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
+                ticket_status("Blocked", "indeterminate"),
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    .into(),
+                status_comment("Yes"),
+            ),
+            (
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
+                String::new(),
+            ),
+        ]);
+        for body in offered {
+            routes.push((
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
+                body.clone(),
+            ));
+        }
+        routes.extend(board());
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
+        );
+        let work = s.state().join("tickets").join("PRJ-2");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(
+            work.join("plan.md"),
+            "Repo: orders\nBy hand: walk the flow\n",
+        )
+        .unwrap();
+        merged(&s);
+        (jira, s)
+    }
+
+    #[test]
+    fn no_way_to_the_target_goes_to_your_call() {
+        let (jira, s) = blocked_world(&["Blocked"], &[no_pending()]);
+        check(&s);
+        assert_eq!(step_of(&s), "your_call");
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        let shown = tab(&s);
+        let said = &row(&shown, "PRJ-2")["jira"];
+        assert_eq!(
+            said["text"], "Jira has no way from Blocked to Pending.",
+            "{shown:#}"
+        );
+        assert_eq!(
+            said["hover"],
+            "Jira offers Closed, Won't Do, Reopened, Deployed on DEV from Blocked."
+        );
+        assert_eq!(said["ask"]["point"], "hand", "{shown:#}");
+    }
+
+    #[test]
+    fn your_call_with_no_change_logs_once() {
+        let (jira, s) = blocked_world(&["Blocked"], &[no_pending()]);
+        check(&s);
+        check(&s);
+        assert_eq!(step_of(&s), "your_call");
+        let log = std::fs::read_to_string(s.state().join("logs/state-machine.log")).unwrap();
+        assert_eq!(
+            log.matches("PRJ-2: Moving in Jira → Your call").count(),
+            1,
+            "{log}"
+        );
+        assert_eq!(log.matches("PRJ-2: Your call →").count(), 0, "{log}");
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+    }
+
+    #[test]
+    fn your_call_ends_at_done_when_jira_is_moved_by_hand() {
+        let (jira, s) = blocked_world(&["Blocked", "Pending"], &[no_pending()]);
+        check(&s);
+        assert_eq!(step_of(&s), "your_call");
+        check(&s);
+        assert_eq!(step_of(&s), "done");
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+    }
+
+    #[test]
+    fn your_call_goes_back_when_jira_offers_a_way() {
+        let (jira, s) = blocked_world(&["Blocked"], &[no_pending(), transitions(&[PEND])]);
+        check(&s);
+        assert_eq!(step_of(&s), "your_call");
+        check(&s);
+        assert_eq!(step_of(&s), "moving_jira");
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        check(&s);
+        assert_eq!(sent_to(&jira), ["51"]);
+        assert_eq!(step_of(&s), "done");
+    }
+
+    #[test]
+    fn not_now_on_your_call_gives_done() {
+        let (jira, s) = blocked_world(&["Blocked"], &[no_pending()]);
+        check(&s);
+        assert_eq!(step_of(&s), "your_call");
+        let server = Server::start(&s, &[]);
+        let said = server
+            .api(
+                "POST",
+                "/api/tickets/jiramove",
+                &json!({"key": "PRJ-2", "point": "hand", "yes": false}),
+            )
+            .json();
+        server.stop();
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(step_of(&s), "done");
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+    }
+
     #[test]
     fn can_qa_test_it_no_goes_to_closed_at_the_merge_never_ready_to_test() {
         for (says, moved) in [("No", "31"), ("Yes", "41")] {
@@ -6267,7 +6408,7 @@ mod tickets_jira {
             assert_eq!(state, stays.then(|| json!("stuck")), "{at}, board {board}");
             assert_eq!(
                 step_of(&s),
-                if stays { "moving_jira" } else { "done" },
+                if stays { "your_call" } else { "done" },
                 "{at}, board {board}"
             );
             assert!(jira.writes().is_empty());

@@ -25,6 +25,7 @@ impl WorkBar<'_> {
             Step::Pr
             | Step::Finishing
             | Step::MovingJira
+            | Step::YourCall
             | Step::Done
             | Step::Over
             | Step::NotYours

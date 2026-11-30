@@ -14,7 +14,7 @@ use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-const OVER: [&str; 4] = ["finishing", "moving_jira", "over", "done"];
+const OVER: [&str; 5] = ["finishing", "moving_jira", "your_call", "over", "done"];
 
 pub struct Cleanup<'a> {
     pub state_dir: &'a StateDir,

@@ -18,6 +18,8 @@ events!(StepEvent {
     Delivered = "delivered",
     InJira = "in_jira",
     NotNow = "not_now",
+    NoWay = "no_way",
+    Way = "way",
     Late = "late",
     FinishedLate = "finished_late",
     BackOnIt = "back_on_it",

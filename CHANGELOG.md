@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose Jira move has no way goes to Your call
+
+- **Fixed** A ticket whose Jira move has no way now goes to **Your call**, not to wait in Moving in Jira.
+  The row names the Jira status and the moves Jira offers from it.
+- **Changed** It leaves when Jira reaches the target or offers a way again, or when you press **Not now**.
+
 ### A refused bare `prw heartbeat` names `prw review heartbeat`
 - **Fixed** A review session that leaves out `review` hears the full word, such as `prw review heartbeat`.
   Errors no longer asks you to send that warning to whoever keeps PR Watch.

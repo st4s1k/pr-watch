@@ -1,3 +1,4 @@
+use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -74,14 +75,15 @@ impl OwnerLine<'_> {
         }
     }
 
-    fn moving(conn: &Connection, key: &str) -> (String, bool) {
-        let Some(flag) = Moves::line(conn, key, Some(Step::MovingJira)) else {
-            return ("moving in Jira.".to_string(), false);
+    fn moving(conn: &Connection, key: &str, step: Step) -> (String, bool) {
+        let word = lowered(step.def().word);
+        let Some(flag) = Moves::line(conn, key, Some(step)) else {
+            return (format!("{word}."), step == Step::YourCall);
         };
         let said = lowered(flag["text"].as_str().unwrap_or(""));
         (
-            format!("moving in Jira · {said}"),
-            flag["ask"].is_object() || flag["stuck"] == true,
+            format!("{word} · {said}"),
+            step == Step::YourCall || flag["ask"].is_object() || flag["stuck"] == true,
         )
     }
 
@@ -110,8 +112,10 @@ impl OwnerLine<'_> {
                 "you stopped it. Resume goes on from its plan.".to_string(),
                 true,
             )
+        } else if step == Some("your_call") {
+            Self::moving(conn, key, Step::YourCall)
         } else if step == Some("moving_jira") {
-            Self::moving(conn, key)
+            Self::moving(conn, key, Step::MovingJira)
         } else if ended.of(conn, key).is_some() {
             (
                 "its session ended. Resume goes on from its plan.".to_string(),

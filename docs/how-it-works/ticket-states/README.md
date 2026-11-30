@@ -34,6 +34,8 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Testing | build session | 1 h |
 | Ticket's step | PR open | its PR's sessions | waits: its PRs decide |
 | Ticket's step | Finishing | build session · delivery | 2 h |
+| Ticket's step | Moving in Jira | app | waits: a sibling, main's run or a failed call |
+| Ticket's step | Your call | you · reminds after 4 h | none |
 | Ticket's step | Done | session ends after 30 min | none |
 | Ticket's step | Waits for a subtask | the subtask it waits for | waits: its subtask ends first |
 | Ticket's step | Not yours | you · reminds after 4 h | none |

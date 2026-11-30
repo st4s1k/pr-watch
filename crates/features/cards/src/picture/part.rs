@@ -591,6 +591,7 @@ static STEP: Layout = Layout {
         place("waits", 240.0, 330.0, 210.0, 56.0),
         place("finishing", 900.0, 220.0, 150.0, 56.0),
         place("moving_jira", 780.0, 330.0, 150.0, 56.0),
+        place("your_call", 780.0, 540.0, 150.0, 56.0),
         place("over", 560.0, 330.0, 150.0, 56.0),
         place("done", 1000.0, 330.0, 190.0, 56.0).end(),
         place("stopped", 500.0, 225.0, 150.0, 56.0),
@@ -726,6 +727,11 @@ static STEP: Layout = Layout {
                 (230.0, 134.0),
             ],
         },
+        Route {
+            from: "your_call",
+            to: "done",
+            points: &[(930.0, 568.0), (1040.0, 568.0), (1040.0, 386.0)],
+        },
     ],
     sides: &[
         Side {
@@ -776,8 +782,23 @@ static STEP: Layout = Layout {
             to: "done",
             words: "moved",
         },
+        Say {
+            from: "moving_jira",
+            to: "your_call",
+            words: "no way",
+        },
+        Say {
+            from: "your_call",
+            to: "moving_jira",
+            words: "way again",
+        },
+        Say {
+            from: "your_call",
+            to: "done",
+            words: "moved",
+        },
     ],
-    view: (0.0, 0.0, 1290.0, 480.0),
+    view: (0.0, 0.0, 1290.0, 620.0),
 };
 
 #[cfg(test)]

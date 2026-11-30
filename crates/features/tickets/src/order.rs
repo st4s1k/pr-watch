@@ -7,7 +7,14 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 
-pub const ENDED: [&str; 5] = ["pr", "finishing", "moving_jira", "done", "over"];
+pub const ENDED: [&str; 6] = [
+    "pr",
+    "finishing",
+    "moving_jira",
+    "your_call",
+    "done",
+    "over",
+];
 
 pub struct Needs(HashMap<String, Vec<String>>);
 

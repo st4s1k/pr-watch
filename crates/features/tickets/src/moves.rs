@@ -190,15 +190,11 @@ impl Mover<'_> {
             ));
             return Ok(format!("Moved to {moved}"));
         }
-        let project = fields["project"]["key"].as_str().map_or_else(
-            || key.rsplit_once('-').map_or("", |p| p.0).to_string(),
-            String::from,
-        );
-        let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
+        let (project, kind) = Self::sort(key, fields);
         let transitions = Transitions {
             jira,
             project: &project,
-            kind,
+            kind: &kind,
         };
         if let Some(route) = transitions.shortest(name, &offered, status)? {
             return self.walk(slot, name, offered, &route, status, why);
@@ -213,6 +209,34 @@ impl Mover<'_> {
             format!("Jira offers {} from {name}.", targets.join(", "))
         };
         Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
+    }
+
+    fn sort(key: &str, fields: &Value) -> (String, String) {
+        let project = fields["project"]["key"].as_str().map_or_else(
+            || key.rsplit_once('-').map_or("", |p| p.0).to_string(),
+            String::from,
+        );
+        let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
+        (project, kind.to_string())
+    }
+
+    fn way(&self, key: &str, status: &str) -> Result<bool, Fail> {
+        let jira = self.jira;
+        let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
+        let fields = &ticket["fields"];
+        let moves = jira.get(&format!("{}/transitions", issue(key)))?;
+        let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
+        if transition(&offered, status).is_some() {
+            return Ok(true);
+        }
+        let (project, kind) = Self::sort(key, fields);
+        let transitions = Transitions {
+            jira,
+            project: &project,
+            kind: &kind,
+        };
+        let name = fields["status"]["name"].as_str().unwrap_or("");
+        Ok(transitions.shortest(name, &offered, status)?.is_some())
     }
 
     fn reopen(&self, key: &str) -> Result<String, Fail> {
@@ -307,6 +331,13 @@ impl Standing {
 fn reached(columns: Option<&Columns>, at: &Standing, target: &str) -> bool {
     path::plain(&at.status) == path::plain(target)
         || Columns::passed(columns, &at.status, &at.category, target)
+}
+
+fn stuck(mut flag: Value, said: &str, from: &str) -> Value {
+    flag["state"] = json!("stuck");
+    flag["said"] = json!(said);
+    flag["from"] = json!(from);
+    flag
 }
 
 fn words(point: &str) -> &'static str {
@@ -438,6 +469,7 @@ enum Turn {
     At(String),
     Holds(Value),
     Blocked { wait_stands: bool },
+    Way,
 }
 
 pub struct Moves<'a> {
@@ -541,7 +573,7 @@ impl Moves<'_> {
                         column: column_of(step)?,
                         owes,
                     }),
-                    Some(Step::MovingJira) => Some(Due {
+                    Some(Step::MovingJira | Step::YourCall) => Some(Due {
                         key,
                         step,
                         column: Column::Merged,
@@ -572,7 +604,7 @@ impl Moves<'_> {
             .filter_map(|row| row["key"].as_str())
             .filter(|other| *other != key && round.story_of(other) == Some(story))
             .all(|other| match steps.get(other).and_then(Ticket::step) {
-                Some(Step::MovingJira | Step::Over) => false,
+                Some(Step::MovingJira | Step::YourCall | Step::Over) => false,
                 Some(Step::Done) => !finished(other) || other > key,
                 _ => true,
             })
@@ -641,9 +673,10 @@ impl Moves<'_> {
             owed.retain(|one| one.point == "story" && one.issue != key);
         }
         let mut lines = Vec::new();
-        let (mut holds, mut blocked, mut keeps) = (None, false, None);
+        let (mut holds, mut blocked, mut keeps, mut way) = (None, false, None, false);
+        let again = step == Some(Step::YourCall);
         for one in &owed {
-            let (turn, said) = self.turn(conn, check, one, before.as_ref());
+            let (turn, said) = self.turn(conn, check, one, before.as_ref(), again);
             lines.extend(said);
             match turn {
                 Turn::Passed => {}
@@ -665,6 +698,10 @@ impl Moves<'_> {
                     keeps = Some(wait_stands);
                     break;
                 }
+                Turn::Way => {
+                    way = true;
+                    break;
+                }
             }
         }
         let declined = before
@@ -672,7 +709,7 @@ impl Moves<'_> {
             .map_or(json!([]), |flag| flag["declined"].clone());
         let flag = match keeps {
             Some(wait_stands) => before.filter(|flag| wait_stands || flag["state"] != "waits"),
-            None => holds,
+            None => holds.filter(|_| !way),
         };
         if kept.is_some_and(|flag| flag["error"] == true)
             && !flag.as_ref().is_some_and(|flag| flag["error"] == true)
@@ -693,24 +730,42 @@ impl Moves<'_> {
             ),
             None => self.clear(conn, key),
         }
-        if step == Some(Step::MovingJira)
-            && !blocked
-            && Self::flag(conn, key).is_none_or(|flag| flag["state"] == "declined")
-        {
-            let why = "Jira is at its status";
-            let moved = Ticket::of(conn, key).advance(
-                (conn, reg),
-                (StepEvent::InJira, why),
-                Who::Check,
-                check.now,
-            );
-            if let Ok(prw_core::door::Moved::Moved { from, to, .. }) = moved {
-                let line = format!("{key}: {from} → {to}: {why}");
-                log::action(&line);
-                lines.push(line);
+        let stuck = Self::flag(conn, key).filter(|flag| flag["state"] == "stuck");
+        let settled =
+            !blocked && Self::flag(conn, key).is_none_or(|flag| flag["state"] == "declined");
+        let (event, why) = match (step, stuck) {
+            (Some(Step::MovingJira), Some(flag)) => {
+                let said = flag["said"].as_str().unwrap_or("");
+                let why = said.lines().next().unwrap_or("").to_string();
+                (StepEvent::NoWay, why)
             }
-        }
+            (Some(Step::YourCall), _) if way => {
+                (StepEvent::Way, "Jira offers a way again".to_string())
+            }
+            (Some(Step::MovingJira | Step::YourCall), _) if settled => {
+                (StepEvent::InJira, "Jira is at its status".to_string())
+            }
+            _ => return lines,
+        };
+        lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
         lines
+    }
+
+    fn step_on(
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        event: StepEvent,
+        why: &str,
+        now: i64,
+    ) -> Option<String> {
+        let moved = Ticket::of(conn, key).advance((conn, reg), (event, why), Who::Check, now);
+        let Ok(prw_core::door::Moved::Moved { from, to, .. }) = moved else {
+            return None;
+        };
+        let line = format!("{key}: {from} → {to}: {why}");
+        log::action(&line);
+        Some(line)
     }
 
     fn turn(
@@ -719,6 +774,7 @@ impl Moves<'_> {
         check: &Check,
         one: &Owed,
         before: Option<&Value>,
+        again: bool,
     ) -> (Turn, Option<String>) {
         let Check {
             jira,
@@ -754,6 +810,13 @@ impl Moves<'_> {
                 && flag["from"] == at.status.as_str()
                 && !flag["target"].as_str().is_some_and(passed)
         }) {
+            if again {
+                let target = stuck["target"].as_str().unwrap_or("");
+                if matches!((Mover { jira }).way(issue, target), Ok(true)) {
+                    let line = format!("{issue}: Jira offers a way to {target} again");
+                    return (Turn::Way, Some(line));
+                }
+            }
             return (Turn::Holds(stuck.clone()), None);
         }
         let noted = |target: &str| {
@@ -879,10 +942,9 @@ impl Moves<'_> {
         }
         match (Mover { jira }).to_status(slot, status, why, columns) {
             Ok(said) if said.starts_with(STUCK) => {
-                let mut stuck = flag("stuck", status, &said);
-                stuck["from"] = json!(Standing::of(round.read, key).status);
+                let from = Standing::of(round.read, key).status;
                 (
-                    Turn::Holds(stuck),
+                    Turn::Holds(stuck(flag("stuck", status, ""), &said, &from)),
                     Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
                 )
             }
@@ -933,15 +995,19 @@ impl Moves<'_> {
         point: &str,
         yes: bool,
     ) -> (bool, String) {
-        let Some(mut flag) =
-            Self::flag(conn, key).filter(|flag| flag["state"] == "asked" && flag["point"] == point)
-        else {
+        let Some(mut flag) = Self::flag(conn, key).filter(|flag| {
+            (flag["state"] == "asked" || flag["state"] == "stuck") && flag["point"] == point
+        }) else {
             return (false, "There is nothing to move.".into());
         };
         let text = |name: &str| flag[name].as_str().unwrap_or("").to_string();
         let (issue, target) = (text("issue"), text("target"));
         if !yes {
-            if Ticket::of(conn, key).step() == Some(Step::MovingJira) && self.owes_one(conn, key) {
+            let moving = matches!(
+                Ticket::of(conn, key).step(),
+                Some(Step::MovingJira | Step::YourCall)
+            );
+            if moving && self.owes_one(conn, key) {
                 let moved = Ticket::of(conn, key).advance(
                     (conn, reg),
                     (StepEvent::NotNow, "you said not now"),
@@ -969,10 +1035,8 @@ impl Moves<'_> {
         let slot = Slot { key: &issue, point };
         match (Mover { jira: &jira }).to_status(slot, &target, "you said move", columns.as_ref()) {
             Ok(said) if said.starts_with(STUCK) => {
-                flag["state"] = json!("stuck");
-                flag["said"] = json!(said);
-                flag["from"] = json!(Standing::of(&read, &issue).status);
-                Self::put(conn, key, &flag);
+                let from = Standing::of(&read, &issue).status;
+                Self::put(conn, key, &stuck(flag, &said, &from));
                 (true, String::new())
             }
             Ok(said) => {
@@ -1013,7 +1077,8 @@ impl Moves<'_> {
         }
         let words = flag["said"].as_str().unwrap_or("");
         let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
-        let asked = flag["state"] == "asked";
+        let asked =
+            flag["state"] == "asked" || (flag["state"] == "stuck" && step == Some(Step::YourCall));
         Some(json!({"text": text, "hover": hover,
             "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true}) } else { Value::Null },
             "failed": text.starts_with("Move to"), "waits": flag["state"] == "waits",

@@ -9,3 +9,6 @@ disallowed-methods = [
     { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
     { path = "chrono::Local::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
 ]
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

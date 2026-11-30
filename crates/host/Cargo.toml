@@ -12,6 +12,9 @@ name = "pr-watch-session"
 path = "src/main.rs"
 test = false
 
+[lints]
+workspace = true
+
 [dependencies]
 prw-core.workspace = true
 

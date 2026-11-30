@@ -353,6 +353,50 @@ mod saved_lanes {
         );
     }
 
+    fn parted(cost: f64, part: u32, total: u32, building: bool) -> Lane {
+        use prw_dev::reader::partsrow::PartsRow;
+        let mut l = costing(&[]);
+        l.queue.rows = vec![QueueRow {
+            cost: Some(cost),
+            building,
+            parts: Some(PartsRow {
+                part,
+                total: Some(total),
+                ..PartsRow::default()
+            }),
+            ..QueueRow::default()
+        }];
+        l
+    }
+
+    fn week_of(l: &Lane) -> String {
+        let all = facts(l, &json!({"usage": {"week_unit": 10.0}}));
+        assert_eq!(all[1].1, "of the week");
+        all[1].0.clone()
+    }
+
+    #[test]
+    fn a_split_item_being_built_counts_its_parts_from_the_one_now_built_to_the_last() {
+        assert_eq!(week_of(&parted(5.0, 5, 6, true)), "≈ 1\u{a0}%");
+    }
+
+    #[test]
+    fn a_waiting_split_item_counts_its_parts_not_yet_built() {
+        assert_eq!(week_of(&parted(5.0, 3, 6, false)), "≈ 2\u{a0}%");
+    }
+
+    #[test]
+    fn a_building_row_with_no_parts_stays_out() {
+        let mut l = costing(&[(Some(5.0), true)]);
+        assert_eq!(week_of(&l), "≈ 0\u{a0}%");
+        l.queue.rows[0].parts = Some(prw_dev::reader::partsrow::PartsRow {
+            part: 1,
+            total: None,
+            ..Default::default()
+        });
+        assert_eq!(week_of(&l), "≈ 0\u{a0}%");
+    }
+
     #[test]
     fn no_week_unit_gives_no_sum_and_an_empty_queue_says_zero() {
         for read in [json!({}), json!({"usage": {"week_unit": 0}})] {

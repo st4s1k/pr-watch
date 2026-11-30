@@ -84,14 +84,17 @@ impl LaneHead {
         )
     }
 
-    fn week_fact(l: &Lane, r: &serde_json::Value) -> Option<Fact> {
-        let unit = crate::read::usage(r).week_unit.filter(|u| *u != 0.0)?;
-        let sum = l
-            .queue
+    fn lane_cost(l: &Lane) -> f64 {
+        l.queue
             .rows
             .iter()
-            .filter(|x| !x.building)
-            .fold(0.0, |sum, x| sum + x.cost.unwrap_or(0.0) / unit);
+            .filter(|x| !x.building || x.parts.as_ref().is_some_and(|p| p.total.is_some()))
+            .fold(0.0, |sum, x| sum + x.left_cost().unwrap_or(0.0))
+    }
+
+    fn week_fact(cost: f64, r: &serde_json::Value) -> Option<Fact> {
+        let unit = crate::read::usage(r).week_unit.filter(|u| *u != 0.0)?;
+        let sum = cost / unit;
         let value = if sum > 0.0 && sum < 0.1 {
             "under 0.1\u{a0}%".to_string()
         } else {
@@ -100,19 +103,27 @@ impl LaneHead {
         Some(fact(value, "of the week", Tone::Plain))
     }
 
+    fn with_week(mut facts: Vec<Fact>, cost: f64, r: &serde_json::Value) -> Vec<Fact> {
+        if let Some(week) = Self::week_fact(cost, r) {
+            facts.insert(1, week);
+        }
+        facts
+    }
+
     pub fn done_total(lanes: &[Lane]) -> Option<usize> {
         lanes.iter().map(|l| Self::lane_counts(l).1).sum()
     }
 
-    pub fn totals(lanes: &[Lane]) -> Vec<Fact> {
+    pub fn totals(lanes: &[Lane], r: &serde_json::Value) -> Vec<Fact> {
         let each: Vec<_> = lanes.iter().map(Self::lane_counts).collect();
         let done = Self::done_total(lanes);
-        Self::counts((
+        let counts = Self::counts((
             each.iter().map(|c| c.0).sum(),
             done,
             each.iter().map(|c| c.2).sum(),
             each.iter().map(|c| c.3).sum(),
-        ))
+        ));
+        Self::with_week(counts, lanes.iter().map(Self::lane_cost).sum(), r)
     }
 
     pub fn of(l: &Lane, r: &serde_json::Value) -> Head<'static> {
@@ -128,10 +139,7 @@ impl LaneHead {
         let tip = Self::idle_words(l)
             .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
             .filter(|full| *full != words);
-        let mut facts = Self::counts(Self::lane_counts(l));
-        if let Some(week) = Self::week_fact(l, r) {
-            facts.insert(1, week);
-        }
+        let facts = Self::with_week(Self::counts(Self::lane_counts(l)), Self::lane_cost(l), r);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_tip(tip.unwrap_or_default())

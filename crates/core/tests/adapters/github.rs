@@ -1037,4 +1037,70 @@ mod github_owner_reviews {
             ]
         );
     }
+
+    #[test]
+    fn the_releases_of_a_repo_are_one_page_and_its_latest_one_read() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "[]"}]));
+        let github = Github::find().expect("the fake gh");
+        assert_eq!(
+            github
+                .release_list("github.com", "acme/orders")
+                .expect("the list"),
+            "[]"
+        );
+        github
+            .latest_release("github.com", "acme/orders")
+            .expect("the latest");
+        assert_eq!(
+            seen(&s),
+            [
+                "api repos/acme/orders/releases?per_page=30",
+                "api repos/acme/orders/releases/latest"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_conditional_read_of_the_releases_gives_the_etag_and_the_body() {
+        let said = "HTTP/2.0 200 OK\r\nEtag: W/\"v2\"\r\n\r\n[]";
+        let s = sandbox(json!([{"args": ["api"], "stdout": said}]));
+        let github = Github::find().expect("the fake gh");
+        let (etag, body) = github
+            .release_list_since("github.com", "acme/orders", Some("W/\"v1\"".into()))
+            .expect("the list");
+        assert_eq!((etag.as_deref(), body.as_str()), (Some("W/\"v2\""), "[]"));
+        assert_eq!(
+            seen(&s),
+            ["api repos/acme/orders/releases?per_page=30 -i -H If-None-Match: W/\"v1\""]
+        );
+    }
+
+    #[test]
+    fn a_release_list_that_did_not_change_is_not_modified() {
+        let _s = sandbox(json!([{"args": ["api"], "stderr": "gh: HTTP 304", "code": 1}]));
+        let github = Github::find().expect("the fake gh");
+        assert!(matches!(
+            github.release_list_since("github.com", "acme/orders", None),
+            Err(prw_core::GithubError::NotModified(_))
+        ));
+    }
+
+    #[test]
+    fn a_download_from_another_host_names_it_in_the_repo_and_has_no_hostname_flag() {
+        let s = sandbox(json!([{"args": ["release", "download"], "stdout": ""}]));
+        let github = Github::find().expect("the fake gh");
+        github
+            .download(
+                "git.example.com",
+                "acme/pr-watch",
+                "v1.1.0",
+                "PR-Watch-v1.1.0.zip",
+                std::path::Path::new("work"),
+            )
+            .expect("the download");
+        assert_eq!(
+            seen(&s),
+            ["release download v1.1.0 -R git.example.com/acme/pr-watch -p PR-Watch-v1.1.0.zip -D work --clobber"]
+        );
+    }
 }

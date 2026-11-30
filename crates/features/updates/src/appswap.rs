@@ -1,11 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use prw_core::branches::Branches;
 use prw_core::clock;
-use prw_core::github::Github;
 use prw_core::here::{self, Here};
+use prw_core::programs::{Programs, SignatureFault};
 use prw_core::statedir::StateDir;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -20,7 +19,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    fn new(step: &'static str, why: impl Into<String>) -> Refusal {
+    pub(crate) fn new(step: &'static str, why: impl Into<String>) -> Refusal {
         Refusal {
             step,
             why: why.into(),
@@ -50,27 +49,13 @@ impl Drop for Sweep {
 const WORK: &str = ".update-";
 
 pub struct AppSwap<'a> {
-    state_dir: &'a StateDir,
-    here: &'a Here,
-    host: String,
-    repo: String,
+    pub state_dir: &'a StateDir,
+    pub here: &'a Here,
+    pub branches: &'a dyn Branches,
+    pub programs: &'a dyn Programs,
 }
 
-impl<'a> AppSwap<'a> {
-    pub(crate) fn new(state_dir: &'a StateDir, here: &'a Here) -> AppSwap<'a> {
-        let (host, repo) = here.upstream(None).unwrap_or_default();
-        AppSwap {
-            state_dir,
-            here,
-            host,
-            repo,
-        }
-    }
-
-    pub fn swapped_app() -> bool {
-        Here::find().is_ok_and(|here| here.app.is_some())
-    }
-
+impl AppSwap<'_> {
     pub(crate) fn sweep(state_dir: &StateDir) {
         for left in fs::read_dir(state_dir).into_iter().flatten().flatten() {
             if left.file_name().to_string_lossy().starts_with(WORK) {
@@ -79,15 +64,10 @@ impl<'a> AppSwap<'a> {
         }
     }
 
-    fn download(
-        &self,
-        github: &Github,
-        tag: &str,
-        name: &str,
-        folder: &Path,
-    ) -> Result<PathBuf, Refusal> {
-        github
-            .download(&self.host, &self.repo, tag, name, folder)
+    fn download(&self, tag: &str, name: &str, folder: &Path) -> Result<PathBuf, Refusal> {
+        let (host, repo) = self.here.upstream(None).unwrap_or_default();
+        self.branches
+            .download(&host, &repo, tag, name, folder)
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         let file = folder.join(name);
         file.is_file()
@@ -108,37 +88,19 @@ impl<'a> AppSwap<'a> {
             .collect()
     }
 
-    #[allow(clippy::disallowed_methods)]
-    fn team_of(app: &Path) -> Option<String> {
-        let shown = Command::new("codesign").arg("-dv").arg(app).output().ok()?;
-        String::from_utf8_lossy(&shown.stderr)
-            .lines()
-            .find_map(|line| line.strip_prefix("TeamIdentifier=").map(str::to_string))
-            .filter(|team| team != "not set")
-    }
-
-    #[allow(clippy::disallowed_methods)]
-    fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
-        if cfg!(target_os = "macos") {
-            match Command::new("codesign")
-                .args(["--verify", "--deep", "--strict"])
-                .arg(fresh)
-                .output()
-            {
-                Ok(out) if out.status.success() => {}
-                Ok(out) => {
-                    let said = String::from_utf8_lossy(&out.stderr);
-                    return Some(format!(
-                        "its signature does not verify ({})",
-                        said.lines().next().unwrap_or("no reason")
-                    ));
-                }
-                Err(why) => return Some(format!("codesign cannot run: {why}")),
-            }
-            if let Some(mine) = Self::team_of(app) {
-                if Self::team_of(fresh).as_deref() != Some(mine.as_str()) {
-                    return Some(format!("it is not signed by this app's team ({mine})"));
-                }
+    fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
+        if let Err(fault) = self.programs.verify_signature(fresh) {
+            return Some(match fault {
+                SignatureFault::Unverified(said) => format!(
+                    "its signature does not verify ({})",
+                    said.as_deref().unwrap_or("no reason")
+                ),
+                SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
+            });
+        }
+        if let Some(mine) = self.programs.team_of(app) {
+            if self.programs.team_of(fresh).as_deref() != Some(mine.as_str()) {
+                return Some(format!("it is not signed by this app's team ({mine})"));
             }
         }
         let inner = fs::read_to_string(fresh.join(inside).join("VERSION")).unwrap_or_default();
@@ -170,9 +132,8 @@ impl<'a> AppSwap<'a> {
         fs::create_dir_all(&work).map_err(|why| {
             Refusal::new("copy", format!("{} is not made: {why}", work.display()))
         })?;
-        let github = Github::find().map_err(|why| Refusal::new("download", why.to_string()))?;
-        let archive = self.download(&github, &release.version, &release.archive, &work)?;
-        let sha = self.download(&github, &release.version, &release.sha, &work)?;
+        let archive = self.download(&release.version, &release.archive, &work)?;
+        let sha = self.download(&release.version, &release.sha, &work)?;
         let wanted = fs::read_to_string(sha)
             .unwrap_or_default()
             .split_whitespace()
@@ -214,7 +175,7 @@ impl<'a> AppSwap<'a> {
                     format!("the archive of {} holds no app", release.version),
                 )
             })?;
-        if let Some(why) = Self::problem(app, &fresh, &release.version, inside) {
+        if let Some(why) = self.problem(app, &fresh, &release.version, inside) {
             return Err(Refusal::new(
                 "check",
                 format!(
@@ -247,3 +208,7 @@ impl<'a> AppSwap<'a> {
         Ok(old)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/appswap.rs"]
+mod tests;

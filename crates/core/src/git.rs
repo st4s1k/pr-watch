@@ -87,6 +87,22 @@ pub trait Git: Send + Sync {
     fn remove_untracked(&self, dir: &Path) -> Result<(), Failed>;
     fn add_all(&self, dir: &Path) -> Result<(), Failed>;
     fn remote_url(&self, dir: &Path) -> Option<String>;
+    fn expanded_url(&self, dir: &Path) -> Option<String>;
+    fn newest_tag(&self, dir: &Path) -> Option<String>;
+    fn tags_merged(&self, dir: &Path, into: &str) -> Result<Vec<String>, Failed>;
+    fn remotes(&self, dir: &Path) -> Result<Vec<String>, Failed>;
+    fn upstream_branch(&self, dir: &Path) -> Result<String, Failed>;
+    fn head_remote(&self, dir: &Path) -> Option<String>;
+    fn fetch_from(&self, dir: &Path, remote: &str, refs: &[String]) -> Result<(), Failed>;
+    fn titles(
+        &self,
+        dir: &Path,
+        from: &str,
+        to: &str,
+        most: usize,
+    ) -> Result<Vec<(String, String)>, Failed>;
+    fn merge_ff(&self, dir: &Path, target: &str) -> Result<(), Failed>;
+    fn restore(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
     fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed>;
 }
 

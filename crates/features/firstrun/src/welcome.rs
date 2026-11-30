@@ -4,6 +4,7 @@ use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::jira::Jira;
+use prw_core::programs::{HostPrograms, Programs};
 use prw_core::statedir::StateDir;
 use prw_install::check::{Check, Item, State};
 
@@ -18,13 +19,19 @@ pub struct Missing {
 
 impl Missing {
     pub fn read(state_dir: &StateDir) -> Missing {
+        let github = Github::find().ok();
+        let account = github.as_ref().map(|github| github as &dyn Account);
+        Missing::of(state_dir, &HostPrograms, account)
+    }
+
+    fn of(state_dir: &StateDir, programs: &dyn Programs, account: Option<&dyn Account>) -> Missing {
         let settings = Settings::of(state_dir);
-        let items = Check::new(state_dir).needed();
+        let items = Check::new(state_dir, programs, account).needed();
         let signed_out = items
             .iter()
             .any(|item| item.key == "login" && item.state == State::Missing);
         let github_gone = signed_out
-            && Github::find().is_ok_and(|github| github.unreachable(&settings.github_host()));
+            && account.is_some_and(|account| account.unreachable(&settings.github_host()));
         Missing {
             items,
             watched: settings.watched().len(),

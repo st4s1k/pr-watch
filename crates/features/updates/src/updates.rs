@@ -24,16 +24,24 @@ struct Found {
 }
 
 impl Found {
+    fn git_cli() -> Option<GitCli> {
+        GitCli::find().ok()
+    }
+
+    fn as_git(git: Option<&GitCli>) -> Option<&dyn Git> {
+        git.map(|git| git as &dyn Git)
+    }
+
     fn tools() -> Result<Found, Error> {
         Ok(Found {
             here: Here::find()?,
-            git: GitCli::find().ok(),
+            git: Found::git_cli(),
             github: Github::find().ok(),
         })
     }
 
     fn git(&self) -> Option<&dyn Git> {
-        self.git.as_ref().map(|git| git as &dyn Git)
+        Found::as_git(self.git.as_ref())
     }
 
     fn branches(&self) -> Option<&dyn Branches> {
@@ -112,7 +120,8 @@ impl<'a> Updates<'a> {
     }
 
     pub fn merge_installed(&self) -> Value {
-        Apply::merge_installed(self.state_dir)
+        let git = Found::git_cli();
+        Apply::merge_installed(self.state_dir, Found::as_git(git.as_ref()))
     }
 
     pub fn auto(&self) -> Value {

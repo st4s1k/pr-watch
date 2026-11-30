@@ -500,6 +500,29 @@ impl Git for GitCli {
         self.done(dir, &["worktree", "remove", "--force", &at])
     }
 
+    fn drop_clean_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed> {
+        let at = at.to_string_lossy();
+        self.done(dir, &["worktree", "remove", &at])
+    }
+
+    fn unpushed(&self, dir: &Path) -> Result<bool, Failed> {
+        let args = ["rev-list", "-1", "HEAD", "--not", "--remotes"];
+        let (_, out) = self.read(dir, &args, &[])?;
+        Ok(!out.trim().is_empty())
+    }
+
+    fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed> {
+        let args = [
+            "merge-file",
+            "-p",
+            &mine.to_string_lossy(),
+            &base.to_string_lossy(),
+            &new.to_string_lossy(),
+        ];
+        let dir = mine.parent().unwrap_or(Path::new("."));
+        self.read(dir, &args, &[]).map(|(_, merged)| merged)
+    }
+
     fn prune_worktrees(&self, dir: &Path) {
         let _ = self.run(dir, &["worktree", "prune"]);
     }

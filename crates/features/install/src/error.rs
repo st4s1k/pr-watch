@@ -28,3 +28,7 @@ pub enum Error {
     #[error(transparent)]
     Skills(#[from] SkillsError),
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

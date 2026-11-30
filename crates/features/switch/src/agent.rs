@@ -1,25 +1,26 @@
 use prw_core::config::Settings;
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
-use std::time::Duration;
 
 use prw_core::computer::Computer;
-use prw_core::process::{self, Failed};
-use prw_core::programs;
+use prw_core::process::Failed;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
 
 const LABEL: &str = "local.pr-watch";
-const LIMIT: Duration = Duration::from_secs(90);
 const NOT_LOADED: &str = "No such process";
 
 pub(crate) struct Agent<'a> {
     state_dir: &'a StateDir,
+    programs: &'a dyn Programs,
 }
 
 impl<'a> Agent<'a> {
-    pub(crate) fn new(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub(crate) fn new(state_dir: &'a StateDir, programs: &'a dyn Programs) -> Self {
+        Self {
+            state_dir,
+            programs,
+        }
     }
 
     fn label(&self) -> String {
@@ -39,7 +40,6 @@ impl<'a> Agent<'a> {
         })
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub(crate) fn retire(&self, dry: bool) -> String {
         let Some(plist) = self.plist().filter(|plist| plist.is_file()) else {
             return "LaunchAgent: absent".into();
@@ -50,22 +50,16 @@ impl<'a> Agent<'a> {
                 plist.display()
             );
         }
-        if let Some(launchctl) = programs::find("launchctl") {
-            let mut command = Command::new(launchctl);
-            command.args([
-                "bootout",
-                &format!("gui/{}/{}", Computer::user_id(), self.label()),
-            ]);
-            match process::run(command, "launchctl", LIMIT) {
-                Err(Failed::Said(said)) if !said.contains(NOT_LOADED) => {
-                    return format!("LaunchAgent: not booted out ({said}); its plist stays");
-                }
-                Err(Failed::TimedOut) => {
-                    return "LaunchAgent: not booted out (launchctl did not answer); its plist stays"
-                        .into();
-                }
-                _ => {}
+        let target = format!("gui/{}/{}", Computer::user_id(), self.label());
+        match self.programs.launchctl_bootout(&target) {
+            Err(Failed::Said(said)) if !said.contains(NOT_LOADED) => {
+                return format!("LaunchAgent: not booted out ({said}); its plist stays");
             }
+            Err(Failed::TimedOut) => {
+                return "LaunchAgent: not booted out (launchctl did not answer); its plist stays"
+                    .into();
+            }
+            _ => {}
         }
         match fs::remove_file(&plist) {
             Ok(()) => "LaunchAgent: booted out, its plist removed".into(),
@@ -76,3 +70,7 @@ impl<'a> Agent<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/agent.rs"]
+mod tests;

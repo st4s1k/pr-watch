@@ -1,9 +1,12 @@
 use std::path::PathBuf;
 
+use mockall::predicate::eq;
+use prw_core::account::MockAccount;
 use prw_core::programs::{Fix, MockPrograms};
 use prw_core::statedir::StateDir;
 
-use super::{Check, State};
+use super::{Check, Item, State};
+use prw_core::account::Account;
 
 #[test]
 fn found_tool_reports_ok_with_version_and_path() {
@@ -19,7 +22,7 @@ fn found_tool_reports_ok_with_version_and_path() {
         link: "https://cli.github.com",
     });
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
-    let items = Check::with_programs(&state_dir, &programs).needed_for("github.com");
+    let items = Check::new(&state_dir, &programs, None).needed_for("github.com");
     let git = items
         .into_iter()
         .find(|item| item.key == "git")
@@ -38,7 +41,7 @@ fn missing_needed_tool_reports_missing_with_fix() {
         link: "https://git-scm.com/downloads",
     });
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
-    let items = Check::with_programs(&state_dir, &programs).needed_for("github.com");
+    let items = Check::new(&state_dir, &programs, None).needed_for("github.com");
     let git = items
         .into_iter()
         .find(|item| item.key == "git")
@@ -59,7 +62,7 @@ fn missing_optional_tool_reports_optional_with_fix() {
         link: "https://docs.claude.com/en/docs/claude-code/setup",
     });
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
-    let items = Check::with_programs(&state_dir, &programs).items_for("github.com");
+    let items = Check::new(&state_dir, &programs, None).items_for("github.com");
     let claude = items
         .into_iter()
         .find(|item| item.key == "claude")
@@ -69,4 +72,64 @@ fn missing_optional_tool_reports_optional_with_fix() {
         claude.fix.as_ref().map(Fix::text).as_deref(),
         Some("fake-install claude")
     );
+}
+
+fn tools_found() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| Some(PathBuf::from(format!("/fake/bin/{name}"))));
+    programs.expect_version().returning(|_| "1.0".to_string());
+    programs
+}
+
+fn login_item(account: Option<&dyn Account>) -> Item {
+    let programs = tools_found();
+    let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
+    let items = Check::new(&state_dir, &programs, account).needed_for("git.example.test");
+    items
+        .into_iter()
+        .find(|item| item.key == "login")
+        .expect("a login item")
+}
+
+#[test]
+fn a_signed_out_account_is_missing_its_sign_in() {
+    let mut account = MockAccount::new();
+    account
+        .expect_signed_in()
+        .with(eq("git.example.test"))
+        .returning(|_| false);
+
+    let item = login_item(Some(&account));
+
+    assert_eq!(item.state, State::Missing);
+    assert_eq!(item.text, "gh is not signed in to git.example.test");
+}
+
+#[test]
+fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
+    let mut account = MockAccount::new();
+    account.expect_signed_in().returning(|_| true);
+
+    assert_eq!(login_item(Some(&account)).state, State::Ok);
+    assert_eq!(login_item(None).state, State::Missing);
+}
+
+#[test]
+fn the_report_gives_a_signed_out_account_its_fix_line() {
+    let programs = tools_found();
+    let mut account = MockAccount::new();
+    account.expect_signed_in().returning(|_| false);
+    let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
+
+    let (report, missing) = Check::new(&state_dir, &programs, Some(&account)).report();
+
+    assert!(missing);
+    assert!(
+        report
+            .contains("gh is not signed in to github.com\n            fix: gh auth login --web\n"),
+        "{report}"
+    );
+    assert!(report.contains("fix: prw install\n"), "{report}");
 }

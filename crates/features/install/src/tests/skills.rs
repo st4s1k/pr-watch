@@ -146,3 +146,106 @@ fn an_old_copy_at_a_plain_name_follows_the_current_text() {
     assert!(Skills::new(&state).retire(false).unwrap().is_empty());
     let _ = fs::remove_dir_all(home);
 }
+
+fn installed(name: &str) -> (PathBuf, StateDir, std::sync::MutexGuard<'static, ()>) {
+    let (home, state, one) = home(name);
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    let release = home.join("release");
+    for (skill, thin) in [
+        ("prw-pr-fix", false),
+        ("prw-pr-review", true),
+        ("prw-write-ticket", true),
+    ] {
+        let folder = release.join("skills").join(skill);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("SKILL.md"),
+            format!("# {skill} of the release\n"),
+        )
+        .unwrap();
+        if thin {
+            let plain = skill.trim_start_matches("prw-");
+            let text = format!("---\nname: {plain}\n---\nInvoke the `{skill}` skill.\n");
+            fs::write(folder.join("THIN-SKILL.example.md"), text).unwrap();
+        }
+    }
+    std::env::set_var("PRW_RELEASE_DIR", release);
+    (home, state, one)
+}
+
+fn install(state: &StateDir, force: bool) {
+    let ask = Ask {
+        force,
+        dry: false,
+        review: true,
+        extras: &[],
+    };
+    Skills::new(state).install(&ask).unwrap();
+}
+
+#[test]
+fn install_links_the_prw_names_and_writes_a_small_skill_per_plain_name() {
+    let (home, state, _one) = installed("prw-names");
+
+    install(&state, false);
+
+    let skills = home.join(".claude/skills");
+    let shipped = skills.join("prw-pr-review");
+    assert_eq!(
+        fs::read_link(&shipped).unwrap(),
+        state.join("skills/prw-pr-review")
+    );
+    assert!(fs::read_to_string(shipped.join("SKILL.md"))
+        .unwrap()
+        .contains("of the release"));
+    let small = skills.join("pr-review");
+    assert!(
+        !fs::symlink_metadata(&small).unwrap().is_symlink(),
+        "a real folder of yours"
+    );
+    let text = fs::read_to_string(small.join("SKILL.md")).unwrap();
+    assert!(
+        text.contains("name: pr-review") && text.contains("`prw-pr-review`"),
+        "{text}"
+    );
+    assert!(
+        fs::symlink_metadata(skills.join("pr-fix")).is_err(),
+        "a session-only skill has no small skill"
+    );
+    assert_eq!(
+        fs::read_link(state.join("session-skills/skills/prw-pr-fix")).unwrap(),
+        state.join("skills/prw-pr-fix")
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_plain_folder_of_yours_is_never_touched() {
+    let (home, state, _one) = installed("plain-folder");
+    let own = home.join(".claude/skills/write-ticket");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("SKILL.md"), "mine\n").unwrap();
+
+    install(&state, true);
+
+    assert_eq!(fs::read_to_string(own.join("SKILL.md")).unwrap(), "mine\n");
+    assert!(
+        fs::symlink_metadata(&own).unwrap().is_dir(),
+        "still your folder, not a link"
+    );
+    assert!(home.join(".claude/skills/prw-write-ticket").is_symlink());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_small_skill_you_deleted_stays_gone() {
+    let (home, state, _one) = installed("small-gone");
+    install(&state, false);
+    let small = home.join(".claude/skills/pr-review");
+    fs::remove_dir_all(&small).unwrap();
+
+    install(&state, false);
+
+    assert!(fs::symlink_metadata(&small).is_err());
+    let _ = fs::remove_dir_all(home);
+}

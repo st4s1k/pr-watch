@@ -76,6 +76,9 @@ pub trait Git: Send + Sync {
     fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;
     fn add_worktree(&self, dir: &Path, at: &Path, target: &str) -> Result<(), Failed>;
     fn remove_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed>;
+    fn drop_clean_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed>;
+    fn unpushed(&self, dir: &Path) -> Result<bool, Failed>;
+    fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed>;
     fn prune_worktrees(&self, dir: &Path);
     fn stash(&self, dir: &Path) -> Result<(), Failed>;
     fn stash_as(&self, dir: &Path, name: &str) -> Result<(), Failed>;

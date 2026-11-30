@@ -6,7 +6,9 @@ use prw_core::action::Action;
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
+use prw_core::git::Git;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
@@ -18,6 +20,7 @@ use prw_pr::engine::{Answer, Ctx};
 use prw_pr::pictures::Pictures;
 use prw_pr::read::Repos;
 use prw_push::checkout::Press;
+use prw_switch::{OldFiles, Switch};
 use prw_tickets::ticket::Ticket;
 
 use crate::acts::Acts;
@@ -236,7 +239,14 @@ impl App {
     }
 
     fn serve(self, args: &Args) -> Reply {
-        prw_switch::Switch::new(&self.state_dir, &self.registry).on_start();
+        let git = InstallWords::git();
+        Switch::new(
+            &self.state_dir,
+            &self.registry,
+            &HostPrograms,
+            git.as_ref().map(|git| git as &dyn Git),
+        )
+        .on_start();
         let app = Arc::new(self);
         let kept = app.state_dir.clone();
         prw_serve::run(
@@ -244,7 +254,10 @@ impl App {
             args,
             app.registry.clone(),
             app.clone(),
-            Box::new(move || prw_switch::OldFiles::new(&kept).on_listen()),
+            Box::new(move || {
+                let git = git.as_ref().map(|git| git as &dyn Git);
+                OldFiles::new(&kept, &HostPrograms, git).on_listen();
+            }),
         )
     }
 

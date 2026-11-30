@@ -2,8 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::computer::Computer;
+use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::memory::Memory;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::version::Version;
@@ -16,7 +18,8 @@ use super::worktrees::Worktrees;
 use crate::agent::Agent;
 use crate::claude::Claude;
 use crate::switch::{TMUX, VERSION};
-use crate::{tmux, Error};
+use crate::tmux::Tmux;
+use crate::Error;
 
 const DONE: &str = "old-files-deleted";
 
@@ -24,11 +27,23 @@ const KEPT_SECS: i64 = 7 * 24 * 3600;
 
 pub struct OldFiles<'a> {
     state_dir: &'a StateDir,
+    agent: Agent<'a>,
+    tmux: Tmux<'a>,
+    worktrees: Worktrees<'a>,
 }
 
 impl<'a> OldFiles<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn new(
+        state_dir: &'a StateDir,
+        programs: &'a dyn Programs,
+        git: Option<&'a dyn Git>,
+    ) -> Self {
+        Self {
+            state_dir,
+            agent: Agent::new(state_dir, programs),
+            tmux: Tmux::new(programs),
+            worktrees: Worktrees::new(state_dir, git),
+        }
     }
 
     fn due(conn: &Connection) -> bool {
@@ -133,7 +148,7 @@ impl<'a> OldFiles<'a> {
 
         lines.extend(self.clear_backups(dry));
 
-        let (tally, kept) = Worktrees::new(self.state_dir).remove(dry);
+        let (tally, kept) = self.worktrees.remove(dry);
         if !dry {
             tally.said("worktrees");
             lines.push(format!("worktrees: {}", tally.words()));
@@ -143,11 +158,10 @@ impl<'a> OldFiles<'a> {
             lines.push(line);
         }
 
-        let agent = Agent::new(self.state_dir);
-        if agent.plist().is_some_and(|plist| plist.is_file()) {
-            lines.push(agent.retire(dry));
+        if self.agent.plist().is_some_and(|plist| plist.is_file()) {
+            lines.push(self.agent.retire(dry));
         }
-        let step = tmux::end(dry);
+        let step = self.tmux.end(dry);
         lines.push(step.line);
         if let (false, Some(state)) = (dry, step.state) {
             Memory::on(&conn).set(TMUX, state, clock::now())?;
@@ -165,3 +179,7 @@ impl<'a> OldFiles<'a> {
         Ok(lines)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/oldfiles.rs"]
+mod tests;

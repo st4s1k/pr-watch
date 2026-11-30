@@ -1058,9 +1058,6 @@
   "crates/features/switch/src/switch.rs": {
     "clippy::needless_for_each": 1
   },
-  "crates/features/switch/src/tmux.rs": {
-    "clippy::redundant_closure_for_method_calls": 1
-  },
   "crates/features/tickets/src/answer.rs": {
     "clippy::implicit_clone": 1
   },

@@ -1,13 +1,10 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::github::Github;
-use prw_core::programs::{Fix, HostPrograms, Programs};
+use prw_core::programs::{Fix, Programs};
 use prw_core::statedir::StateDir;
 
 use crate::release::Release;
 use crate::skills::Skills;
-
-static HOST_PROGRAMS: HostPrograms = HostPrograms;
 
 #[derive(Debug, PartialEq)]
 pub enum State {
@@ -54,8 +51,8 @@ impl Item {
         }
     }
 
-    fn signed_in(host: &str) -> Item {
-        let ok = Github::find().is_ok_and(|github| github.signed_in(host));
+    fn signed_in(account: Option<&dyn Account>, host: &str) -> Item {
+        let ok = account.is_some_and(|account| account.signed_in(host));
         if ok {
             Item {
                 key: "login",
@@ -77,20 +74,19 @@ impl Item {
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     programs: &'a dyn Programs,
+    account: Option<&'a dyn Account>,
 }
 
 impl<'a> Check<'a> {
-    pub fn new(state_dir: &'a StateDir) -> Check<'a> {
-        Check {
-            state_dir,
-            programs: &HOST_PROGRAMS,
-        }
-    }
-
-    pub fn with_programs(state_dir: &'a StateDir, programs: &'a dyn Programs) -> Check<'a> {
+    pub fn new(
+        state_dir: &'a StateDir,
+        programs: &'a dyn Programs,
+        account: Option<&'a dyn Account>,
+    ) -> Check<'a> {
         Check {
             state_dir,
             programs,
+            account,
         }
     }
 
@@ -108,7 +104,7 @@ impl<'a> Check<'a> {
             Item::tool(self.programs, "gh", "GitHub CLI", " (gh)", true),
         ];
         if found[1].state == State::Ok {
-            found.push(Item::signed_in(host));
+            found.push(Item::signed_in(self.account, host));
         }
         found
     }

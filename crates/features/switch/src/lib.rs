@@ -9,3 +9,7 @@ mod tmux;
 pub use error::Error;
 pub use old_files::OldFiles;
 pub use switch::Switch;
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod world;

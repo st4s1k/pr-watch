@@ -1,10 +1,10 @@
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::ChildStdin;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use crate::Error;
-use prw_core::programs;
+use prw_core::programs::Programs;
 use serde_json::{json, Value};
 
 #[derive(Default)]
@@ -63,27 +63,9 @@ fn read(
 }
 
 impl DeviceLogin {
-    #[allow(clippy::disallowed_methods)]
-    pub fn start(host: &str) -> Result<DeviceLogin, Error> {
-        let gh = programs::find("gh").ok_or(Error::NoGh)?;
-        let mut child = Command::new(gh)
-            .args([
-                "auth",
-                "login",
-                "--hostname",
-                host,
-                "--web",
-                "--git-protocol",
-                "https",
-                "--scopes",
-                "repo,read:org",
-            ])
-            .env("GH_HOST", host)
-            .env("GH_PROMPT_DISABLED", "1")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+    pub fn start(programs: &dyn Programs, host: &str) -> Result<DeviceLogin, Error> {
+        programs.find("gh").ok_or(Error::NoGh)?;
+        let mut child = programs.gh_login(host)?;
         let inner = Arc::new(Mutex::new(Inner::default()));
         let stdin = Arc::new(Mutex::new(child.stdin.take()));
         let readers: Vec<_> = [
@@ -129,3 +111,7 @@ impl DeviceLogin {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/login.rs"]
+mod tests;

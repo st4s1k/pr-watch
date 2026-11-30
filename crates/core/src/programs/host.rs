@@ -1,6 +1,7 @@
 #![allow(clippy::disallowed_methods)]
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use crate::computer::Computer;
@@ -11,6 +12,9 @@ use crate::ProgramsError;
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_secs(900);
 const EXIT: &str = "prw-exit:";
+const TMUX_SERVER: &str = "pr-watch";
+const TMUX_LIMIT: Duration = Duration::from_secs(30);
+const LAUNCHCTL_LIMIT: Duration = Duration::from_secs(90);
 
 const PLACES: [&str; 6] = [
     "/opt/homebrew/bin",
@@ -94,6 +98,44 @@ impl Programs for HostPrograms {
         let reply = process::run(run, "the check", limit)?;
         let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
         Ok((code.trim() == "0", said.to_string()))
+    }
+
+    fn tmux(&self, args: &[String]) -> Result<String, Failed> {
+        let tmux = find("tmux").ok_or_else(|| Failed::Said("tmux is not installed".into()))?;
+        let mut command = Command::new(tmux);
+        command.args(["-L", TMUX_SERVER]).args(args);
+        process::run(command, "tmux", TMUX_LIMIT).map(|reply| reply.out)
+    }
+
+    fn launchctl_bootout(&self, target: &str) -> Result<(), Failed> {
+        let Some(launchctl) = find("launchctl") else {
+            return Ok(());
+        };
+        let mut command = Command::new(launchctl);
+        command.args(["bootout", target]);
+        process::run(command, "launchctl", LAUNCHCTL_LIMIT).map(drop)
+    }
+
+    fn gh_login(&self, host: &str) -> io::Result<Child> {
+        let gh = find("gh").ok_or(io::ErrorKind::NotFound)?;
+        Command::new(gh)
+            .args([
+                "auth",
+                "login",
+                "--hostname",
+                host,
+                "--web",
+                "--git-protocol",
+                "https",
+                "--scopes",
+                "repo,read:org",
+            ])
+            .env("GH_HOST", host)
+            .env("GH_PROMPT_DISABLED", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
     }
 }
 

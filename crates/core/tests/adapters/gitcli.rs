@@ -445,3 +445,52 @@ fn the_expanded_url_of_origin_follows_an_instead_of_rule() {
     );
     assert_eq!(git.remote_url(&work), Some("hub:acme/pr-watch".into()));
 }
+
+#[test]
+fn a_commit_is_unpushed_until_a_remote_branch_holds_it() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.fetch(&work, &[]).expect("a fetch");
+    assert!(!git.unpushed(&work).expect("a read"));
+
+    repos.commit(&work, "a.txt", "local only");
+
+    assert!(git.unpushed(&work).expect("a read"));
+}
+
+#[test]
+fn a_clean_worktree_is_dropped_and_one_with_a_change_is_not() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+    std::fs::write(at.join("a.txt"), "changed").expect("a change");
+
+    assert!(git.drop_clean_worktree(&work, &at).is_err());
+    assert!(at.is_dir());
+
+    repos.run(&at, &["checkout", "--quiet", "a.txt"]);
+    git.drop_clean_worktree(&work, &at).expect("dropped");
+    assert!(!at.exists());
+}
+
+#[test]
+fn a_merge_of_three_files_gives_both_changes_and_a_clash_is_an_error() {
+    let repos = Repos::new();
+    let git = &repos.git;
+    let file = |name: &str, text: &str| {
+        let path = repos.s.root().join(name);
+        std::fs::write(&path, text).expect("a file");
+        path
+    };
+    let base = file("base", "one\ntwo\nthree\nfour\nfive\n");
+    let mine = file("mine", "one\ntwo\nthree\nfour\nfive of mine\n");
+    let new = file("new", "one of theirs\ntwo\nthree\nfour\nfive\n");
+    assert_eq!(
+        git.merge_file(&mine, &base, &new).expect("merged"),
+        "one of theirs\ntwo\nthree\nfour\nfive of mine\n"
+    );
+
+    let clashing = file("clashing", "one\ntwo\nthree\nfour\nfive of theirs\n");
+    assert!(git.merge_file(&mine, &base, &clashing).is_err());
+}

@@ -13,3 +13,7 @@ pub enum Error {
     #[error("{0}")]
     FirstCheck(String),
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

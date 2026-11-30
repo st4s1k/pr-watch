@@ -188,7 +188,7 @@ impl Screen {
             "Settings" => 15000,
             "Welcome" => 2100,
             "Search popup" => 3300,
-            "Chat" => 4300,
+            "Chat" => 5400,
             "Menu-bar panel" => 1400,
             _ => 0,
         }

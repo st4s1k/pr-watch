@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### One error when origin cannot be read for many repos
+- **Fixed** Errors shows one warning when branches on origin cannot be read, for example
+  `origin cannot be read for 10 repos`. Its detail lists each repo and the reason.
+- **Fixed** The warning follows the number of failing repos, and closes at the first check that reads every repo.
+- **Fixed** The older warnings, one per repo, close at the first check after the update.
+
 ## 2026-11
 
 - [v1.392.0](changelog/v1.392.0.md) · 2026-11-30 · The guard no longer refuses a search because its pattern starts with `/`; A checkout's app rebuilds its program after the checkout moves; The Repos button starts first on the right bar; The Repos button no longer shows a made-up badge; A build session waits only for another PR Watch session's build; Made the window's frame drawing simpler; Cut the window's frame drawing into smaller functions

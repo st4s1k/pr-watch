@@ -1,5 +1,5 @@
 mod common;
-use common::{picture, running, saved, settle, WIDE};
+use common::{by, picture, running, saved, settle, WIDE};
 
 use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;
@@ -16,19 +16,22 @@ fn a_lane_header_counts_its_later_items_after_parked_in_teal_while_any() {
     read["later"] = json!({"queue": later_items(2), "bugs": later_items(0)});
     let all = lanes(&read);
     let head = LaneHead::of(&all[0], &read);
-    let words: Vec<_> = head.facts.iter().map(|f| f.what.as_str()).collect();
+    let words: Vec<_> = head
+        .facts
+        .iter()
+        .map(|f| f.what.as_str())
+        .filter(|w| *w != "of the week")
+        .collect();
     assert_eq!(words, ["waiting", "done", "parked", "later"]);
-    let later = &head.facts[3];
+    let later = by(&head, "later");
     assert_eq!(later.value, "2");
     assert!(later.lit, "the words of the later count are teal too");
     assert_eq!(format!("{:?}", later.tone), "Later");
     let none = LaneHead::of(&all[1], &read);
+    let none = by(&none, "later");
+    assert_eq!(none.value, "0");
     assert_eq!(
-        (none.facts[3].value.as_str(), none.facts[3].what.as_str()),
-        ("0", "later")
-    );
-    assert_eq!(
-        format!("{:?}", none.facts[3].tone),
+        format!("{:?}", none.tone),
         "Plain",
         "a lane with no later item is plain (and so dim)"
     );
@@ -41,10 +44,10 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
         json!({"queue": later_items(2), "bugs": later_items(1), "tools": later_items(4)});
     let all = lanes(&read);
     assert_eq!(all.len(), 5);
-    let sum = |at: usize| {
+    let sum = |what: &str| {
         all.iter()
             .map(|l| {
-                LaneHead::of(l, &read).facts[at]
+                by(&LaneHead::of(l, &read), what)
                     .value
                     .parse::<usize>()
                     .unwrap()
@@ -60,18 +63,22 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
     assert_eq!(
         said,
         [
-            (sum(0), "waiting".to_string()),
-            (sum(1), "done".to_string()),
-            (sum(2), "parked".to_string()),
+            (sum("waiting"), "waiting".to_string()),
+            (sum("done"), "done".to_string()),
+            (sum("parked"), "parked".to_string()),
             ("7".to_string(), "later".to_string())
         ]
     );
     assert_eq!(
         format!("{:?}", total[2].tone),
-        if sum(2) == "0" { "Plain" } else { "Warn" }
+        if sum("parked") == "0" {
+            "Plain"
+        } else {
+            "Warn"
+        }
     );
     assert!(
-        sum(0) != "0" || sum(1) != "0" || sum(2) != "0",
+        sum("waiting") != "0" || sum("done") != "0" || sum("parked") != "0",
         "the saved read has some counts to add"
     );
 }

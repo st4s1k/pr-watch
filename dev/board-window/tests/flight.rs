@@ -439,6 +439,7 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
         lane: lane.into(),
         ready: said.into(),
         sid: format!("sid-{lane}-{units}"),
+        ..Built::default()
     };
     w.sessions.runner = vec![session("", "build", "201", 9, "")];
     w.built = vec![

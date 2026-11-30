@@ -5,7 +5,8 @@ use crate::cmds::devhome::DevHome;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::reader::record;
 use crate::reader::settings::{
-    by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, LANES,
+    by_size, job, lane, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS,
+    LANES,
 };
 use crate::reader::sources::{Orders, Step};
 use serde_json::{Map, Value};
@@ -198,6 +199,16 @@ impl SettingsLine {
             let (model, effort) = Self::review_cell(&by_size(&all), size);
             return format!("{model} {effort} off");
         }
+        let (model, effort) = Self::stage_of(&s, &by_size(&all), stage, size);
+        Self::said(&model, effort, if s.workflows { "on" } else { "off" }, args)
+    }
+
+    pub(crate) fn stage_of(
+        s: &LaneSet,
+        sizes: &BySize,
+        stage: &str,
+        size: &str,
+    ) -> (String, String) {
         let (part, model) = if stage == "plan" {
             (&s.plan, "opus")
         } else {
@@ -205,10 +216,9 @@ impl SettingsLine {
         };
         let effort = match part.effort.as_deref() {
             Ok(effort) if effort != "by-size" => effort.to_string(),
-            _ => Self::by_size_effort(&by_size(&all), stage, size),
+            _ => Self::by_size_effort(sizes, stage, size),
         };
-        let model = part.model.as_deref().unwrap_or(model);
-        Self::said(model, effort, if s.workflows { "on" } else { "off" }, args)
+        (part.model.as_deref().unwrap_or(model).to_string(), effort)
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {

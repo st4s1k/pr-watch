@@ -148,3 +148,41 @@ fn a_log_not_read_whole_is_no_build_to_go_by() {
         "{kept}"
     );
 }
+
+#[test]
+fn an_old_entry_reads_without_model_and_a_new_one_keeps_it() {
+    let t = Tools::new("buildmodel");
+    let claude = t.path().parent().unwrap().join("claude");
+    let w = Answers {
+        t: &t,
+        claude: claude.clone(),
+    };
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.file("sessions/20261030-090000-build.txt.sid", "sid-old\n");
+    t.file(
+        "state/.board-build-costs.json",
+        r#"{"20261030-090000-build.txt": {"units": 1.0, "minutes": 3.0, "ready": "r", "sid": "sid-old"}}"#,
+    );
+    w.log("sid-new", 1_000_000);
+    w.build(
+        "20261030-100000-build.txt",
+        "sid-new",
+        "build · opus · high · workflows off\nbugs\n",
+        "2026-10-30 10:26",
+    );
+    let all = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now());
+    let said: Vec<(&str, &str)> = all
+        .iter()
+        .map(|b| (b.model.as_str(), b.effort.as_str()))
+        .collect();
+    assert_eq!(said, [("", ""), ("opus", "high")]);
+    let kept: Value = serde_json::from_str(
+        &fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap(),
+    )
+    .unwrap();
+    let new = &kept["20261030-100000-build.txt"];
+    assert_eq!(
+        (&new["model"], &new["effort"]),
+        (&json!("opus"), &json!("high"))
+    );
+}

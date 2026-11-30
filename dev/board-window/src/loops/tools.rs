@@ -160,9 +160,8 @@ impl Plans for OneItem<'_> {
         self.w.plan_path(&slug_of(&self.pick.title))
     }
 
-    fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
-        self.w
-            .session(task, label, &self.pick.size, &self.pick.title, ask)
+    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
+        self.w.session(task, label, size, &self.pick.title, ask)
     }
 
     fn size(&self) -> String {
@@ -230,8 +229,8 @@ impl Build for OneItem<'_> {
         })
     }
 
-    fn review_on(&mut self) -> String {
-        self.w.review_on(&self.pick.size)
+    fn review_on(&mut self, size: &str) -> String {
+        self.w.review_on(size)
     }
 }
 

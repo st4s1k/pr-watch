@@ -25,7 +25,7 @@ the runner's: two sessions per item.
    `READY <path>`, `WAITING <title> · <why>` (a decision only the maintainer can make, as the build's step 8), or
    `FAILED <title> · <why>`. It edits nothing in the repo and commits nothing.
    An item built in parts is planned once (2026-11-26, `loops/planfit.rs`). Part 1 writes one section per part,
-   headed `## Part <N>: <title>`, after the notes every part shares. Beside the plan, `<slug>.base` keeps the commit,
+   headed `## Part <N> (<size>): <title>`, after the notes every part shares. The size is that part's own: its build and review use it (2026-12-01). Beside the plan, `<slug>.base` keeps the commit,
    the item's part list and the plan session. A later part reuses the plan. Its build gets the shared notes and its own
    section. It plans again in the same file when its section is missing or the part list changed. It plans again too
    when the commit is gone or another item changed a file the plan names. From the built commit until its reviews end, the runner

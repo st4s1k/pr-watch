@@ -1,5 +1,5 @@
 use super::pick::Pick;
-use crate::reader::parts::{head_of, list_line, part_said, parts_of, Parts};
+use crate::reader::parts::{head_of, list_line, part_said, parts_of, plan_sizes, Parts};
 use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -59,6 +59,15 @@ impl PlanFit {
         let at = heads.iter().position(|(_, k)| *k == self.n)?;
         let end = heads.get(at + 1).map_or(plan.len(), |(next, _)| *next);
         Some(&plan[heads[at].0..end])
+    }
+
+    pub fn size_of(&self, section: &str, item: &str) -> String {
+        if self.total < 2 {
+            return item.to_string();
+        }
+        plan_sizes(section)
+            .remove(&self.n)
+            .unwrap_or_else(|| item.to_string())
     }
 
     pub fn section(&self, plan: &str) -> String {

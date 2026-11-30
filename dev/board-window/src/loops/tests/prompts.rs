@@ -237,7 +237,11 @@ fn the_parts_note_asks_one_section_per_part_and_is_empty_for_one_part() {
         "{note}"
     );
     assert!(
-        note.contains("one section per part, headed `## Part <N>: <title>`"),
+        note.contains("one section per part, headed `## Part <N> (<size>): <title>`"),
+        "{note}"
+    );
+    assert!(
+        note.contains("<size> is S, M, L or XL, the size of that part alone"),
         "{note}"
     );
     assert_eq!(On::parts_note(1), "");

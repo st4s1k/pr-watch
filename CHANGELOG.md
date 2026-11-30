@@ -30,6 +30,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The Repos button has no badge now. It always showed an amber `2`, whatever repos you watched.
 
+### A build session waits only for another PR Watch session's build
+
+- **Fixed** `prw wait-build` no longer waits for builds outside a PR Watch session, such as the dev tools' cargo runs or a terminal. A job session now starts its Maven build at once instead of waiting up to 30 minutes.
+
 ### Made the window's frame drawing simpler
 
 - **Changed** Nothing changes for you, only the code. The cognitive complexity of `frame_ui`

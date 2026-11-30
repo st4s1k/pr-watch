@@ -1289,6 +1289,15 @@ fn vip_marks_build_in_mark_order_past_the_bugs() {
 }
 
 #[test]
+fn a_vip_pass_clears_the_bugs_count() {
+    let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
+    (w.vips, w.bug_counts, w.stop_after) = (vec![mark("C.")], vec![2], 1);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["C."]);
+    assert!(w.marks.contains(&0) && !w.marks.contains(&2));
+}
+
+#[test]
 fn your_pause_holds_a_vip_mark() {
     let mut w = kit("", &["First.", "Third."], vec![ready("sha1", "Second.")]);
     w.vips = vec![mark("Second.")];

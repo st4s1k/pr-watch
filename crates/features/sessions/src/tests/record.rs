@@ -1,6 +1,10 @@
 use super::*;
 use prw_core::session::Kind;
 
+fn memory() -> Connection {
+    prw_core::store::open(std::path::Path::new(":memory:")).unwrap()
+}
+
 fn record(pr: &str, key: &str, folder: &str) -> Record {
     Record {
         pr: pr.into(),
@@ -30,9 +34,7 @@ fn a_session_knows_its_repo_from_its_ticket_folder() {
 
 #[test]
 fn a_late_word_leaves_an_ended_session_ended() {
-    let dir =
-        StateDir::new(std::env::temp_dir().join(format!("prw-record-{}-late", std::process::id())));
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = memory();
     let wanted = Record {
         id: "late".into(),
         pr: "orders#5".into(),
@@ -54,10 +56,7 @@ fn a_late_word_leaves_an_ended_session_ended() {
 
 #[test]
 fn a_renamed_session_takes_what_keys_on_its_name_and_a_kept_name_refuses() {
-    let dir = StateDir::new(
-        std::env::temp_dir().join(format!("prw-record-{}-rename", std::process::id())),
-    );
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = memory();
     for id in ["A-1-a-plan", "A-1-b-plan"] {
         let wanted = Record {
             id: id.into(),
@@ -114,10 +113,7 @@ fn claimed_by(conn: &mut Connection, id: &str, kind: Kind, key: &str, pr: &str) 
 
 #[test]
 fn a_running_chat_does_not_block_ticket_claim_or_autofix() {
-    let dir = StateDir::new(
-        std::env::temp_dir().join(format!("prw-record-{}-chat-holds", std::process::id())),
-    );
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = memory();
     let ticket_chat = claimed_by(
         &mut conn,
         "API-5110-orders-ticket-chat",
@@ -175,10 +171,7 @@ fn a_running_chat_does_not_block_ticket_claim_or_autofix() {
 
 #[test]
 fn a_stopped_chat_takes_up_only_its_own_session_never_another_chats_on_the_card() {
-    let dir = StateDir::new(
-        std::env::temp_dir().join(format!("prw-record-{}-chat-own", std::process::id())),
-    );
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = memory();
     let chat = |id: &str, since: i64| Record {
         id: id.into(),
         kind: Kind::Chat,
@@ -208,10 +201,7 @@ fn a_stopped_chat_takes_up_only_its_own_session_never_another_chats_on_the_card(
 
 #[test]
 fn a_chat_takes_up_its_own_session_whatever_its_name_and_names_a_new_one_by_the_job() {
-    let dir = StateDir::new(
-        std::env::temp_dir().join(format!("prw-record-{}-chat-old", std::process::id())),
-    );
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = memory();
     let old = Record {
         id: "0a1b2c3d-chat".into(),
         kind: Kind::Chat,

@@ -39,3 +39,5 @@ waits like a fix and goes out with the next release, which may be another change
 one, each with its own check. Why: the maintainer, 12:59, asked to build all parts, test them and release them
 together. One branch per item would hold every part on one late clash, so the last part starts the release. "ok" at
 13:16 to both picks. Topic fold-one-release. Built by part 2 of tools item "Cron settings".
+Then (2026-11-30 12:43). A release no longer waits for the refactor items. Why: the maintainer, 2026-11-30, "refactor should not be blocking release, I changed my mind".
+A bug held by a pause you made does not hold the release either. That is the whole Bugs lane when it is paused, or the bugs from its pause mark down. The usage gate's wait is no such pause, and its 3-hour rules stay. Why: the maintainer, 2026-11-30, "manual pause on a queue doesn't block release, it is considered that release is cut from there".

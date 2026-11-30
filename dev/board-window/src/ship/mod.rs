@@ -73,6 +73,7 @@ pub trait World {
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String;
     fn queued_now(&mut self, folder: &str) -> Option<Vec<String>>;
     fn unmet_needs(&mut self, folder: &str) -> Vec<String>;
+    fn held_by_hand(&mut self, folder: &str) -> Vec<String>;
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>>;
     fn keep_freeze(&mut self, folder: &str, ids: &[String]);
     fn suite(&mut self, sha: &str) -> suite::Suite;

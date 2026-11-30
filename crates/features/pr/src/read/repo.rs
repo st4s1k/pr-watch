@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::answer::Pull;
+use crate::answer::{Batch, Pull};
 use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::gh::Failed;
@@ -31,15 +31,18 @@ pub struct Got {
 }
 
 impl Got {
-    pub fn pull(&mut self, number: u64, node: &Value) -> Option<Pull> {
-        match Pull::read(node) {
-            Ok(pull) => Some(pull),
-            Err(why) => {
-                self.cut
-                    .push((number, format!("GitHub's read is cut ({why})")));
-                None
-            }
-        }
+    pub fn pull(&mut self, number: u64, node: Option<&Value>) -> Option<Pull> {
+        let why = match node {
+            Some(Value::Null) => return None,
+            Some(node) => match Pull::read(node) {
+                Ok(pull) => return Some(pull),
+                Err(why) => why.to_string(),
+            },
+            None => format!("no pr{number} key"),
+        };
+        self.cut
+            .push((number, format!("GitHub's read is cut ({why})")));
+        None
     }
 }
 
@@ -143,28 +146,23 @@ impl<'a> Repo<'a> {
             let first = at * BATCH + 1;
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
             let answer = ask(name, Query::of(&repo.repo).graphql(batch))?;
-            let body: Value = serde_json::from_str(&answer).map_err(|why| Error::NoJson {
+            let batched = Batch::read(&answer).map_err(|why| Error::NoJson {
                 repo: repo.name.clone(),
                 why,
             })?;
-            let main = body["data"]["repository"]["defaultBranchRef"]["name"]
-                .as_str()
-                .unwrap_or_default();
             for number in batch {
-                let node = &body["data"]["repository"][format!("pr{number}")];
-                if node.is_object() {
-                    let Some(pull) = got.pull(*number, node) else {
-                        continue;
-                    };
-                    let (mut picture, who) = Node::of(&repo.name, &repo.me, &pull).picture();
-                    picture.main = main.into();
-                    if picture.mine {
-                        picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);
-                    }
-                    got.pictures.push(picture);
-                    ran.push(Behind::ran(&pull));
-                    got.names.extend(who);
+                let node = batched.node(*number);
+                let Some(pull) = got.pull(*number, node) else {
+                    continue;
+                };
+                let (mut picture, who) = Node::of(&repo.name, &repo.me, &pull).picture();
+                picture.main = batched.main().into();
+                if let Some(node) = node.filter(|_| picture.mine) {
+                    picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);
                 }
+                got.pictures.push(picture);
+                ran.push(Behind::ran(&pull));
+                got.names.extend(who);
             }
         }
         let mut behind = Behind::of(&repo.repo, std::mem::take(&mut got.pictures));
@@ -174,3 +172,7 @@ impl<'a> Repo<'a> {
         Ok(got)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/batch.rs"]
+mod tests;

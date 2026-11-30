@@ -67,7 +67,7 @@ fn a_cut_node_is_reported_as_not_read() {
     let mut cut = node_with("MERGEABLE");
     cut.as_object_mut().expect("a node").remove("merged");
     let mut got = Got::default();
-    assert!(got.pull(7, &cut).is_none());
+    assert!(got.pull(7, Some(&cut)).is_none());
     let mut repos = Repos::default();
     repos.take("acme-orders", got);
     let report = repos.report(1, 0, Vec::new(), JiraStep::skipped(""));

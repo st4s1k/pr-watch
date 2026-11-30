@@ -6716,6 +6716,44 @@ mod reviews_words {
         });
         assert!(done, "{:?}", calls(&s));
     }
+
+    #[test]
+    fn an_early_end_that_outlasts_its_wait_says_the_head_stays_unmarked() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        world(
+            &s,
+            vec![json!({
+                "args": ["api", format!("{REVIEWS}/9001")],
+                "stdout": "7001\n",
+                "until": "go",
+            })],
+        );
+        let end = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_ANSWER_MS", "1500")],
+            "",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--no-mark",
+            ],
+        );
+        assert_eq!(end.code, 0, "{}", end.err);
+        assert!(end.out.contains("stays unmarked"), "{}", end.out);
+        assert!(!end.out.contains("is marked"), "{}", end.out);
+        std::fs::write(s.root().join("go"), "").unwrap();
+        let freed =
+            common::wait(|| prw(&s, "s3", &["review", "start-pass", "orders", "301"]).code == 0);
+        assert!(freed, "{:?}", calls(&s));
+        let status = prw(&s, "s3", &["review", "status", "orders", "301"]).out;
+        assert!(!status.contains("reviewed h301"), "{status}");
+    }
 }
 
 mod reviews_workers {

@@ -233,8 +233,8 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 
 ## In the new window
 
-**View › Show PR reviews** opens a **PR reviews** tab beside My PRs in `prw window`. It reads `prw serve` (`/api/reviews`)
-when it comes on screen, every 10 seconds, and again after **Check now**.
+**PR reviews** on the left bar of `prw window`, or **View › Show PR reviews**, opens the **PR reviews** view. It reads
+`prw serve` (`/api/reviews`) when it comes on screen, every 10 seconds, and again after **Check now**.
 
 - The header shows how many PRs of others are open. **Refresh PR reviews**, the round arrow at the right, reads again.
 - The bands stand in the order above: Your turn, Ready for your approval, Reviewing now, Queued, Author's turn, Quiet and Not

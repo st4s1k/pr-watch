@@ -28,3 +28,7 @@ The group shows one panel at a time, so Repos swaps the open Detail or Review qu
 A saved layout keeps where the user put Repos, and Reset layout brings the default back. This replaces "The same goes for Repos
 on the left" above. Why: the maintainer, 2026-11-26: "I think repos button should be by default on the right side first
 button". Built by the item `item-the-repos-button-is-the`.
+
+Then (2026-11-30, review-queue): the Review queue stays a right tool panel. It opens by default on PR reviews, and a
+queue item in the status bar opens it too. Why: every queue task works there and it drags like every tool. IntelliJ
+keeps such lists in tool windows, and a queue on each view would add a new look and code.

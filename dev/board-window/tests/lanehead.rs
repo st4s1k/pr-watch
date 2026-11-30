@@ -314,8 +314,8 @@ mod saved_lanes {
         l
     }
 
-    fn facts(l: &Lane, read: serde_json::Value) -> Vec<(String, String)> {
-        LaneHead::of(l, &read)
+    fn facts(l: &Lane, read: &serde_json::Value) -> Vec<(String, String)> {
+        LaneHead::of(l, read)
             .facts
             .into_iter()
             .map(|f| (f.value, f.what))
@@ -323,7 +323,7 @@ mod saved_lanes {
     }
 
     fn week_sum(costs: &[(Option<f64>, bool)]) -> String {
-        let all = facts(&costing(costs), json!({"usage": {"week_unit": 10.0}}));
+        let all = facts(&costing(costs), &json!({"usage": {"week_unit": 10.0}}));
         assert_eq!(all[1].1, "of the week");
         all[1].0.clone()
     }
@@ -339,7 +339,7 @@ mod saved_lanes {
     #[test]
     fn a_row_with_no_cost_adds_nothing() {
         let l = costing(&[(Some(1.0), false), (None, false)]);
-        let all = facts(&l, json!({"usage": {"week_unit": 10.0}}));
+        let all = facts(&l, &json!({"usage": {"week_unit": 10.0}}));
         assert_eq!(all[1].0, "≈ 0.1\u{a0}%");
         let words: Vec<&str> = all.iter().map(|f| f.1.as_str()).collect();
         assert_eq!(words, ["waiting", "of the week", "done", "parked", "later"]);
@@ -356,7 +356,7 @@ mod saved_lanes {
     #[test]
     fn no_week_unit_gives_no_sum_and_an_empty_queue_says_zero() {
         for read in [json!({}), json!({"usage": {"week_unit": 0}})] {
-            let words: Vec<String> = facts(&costing(&[(Some(1.0), false)]), read)
+            let words: Vec<String> = facts(&costing(&[(Some(1.0), false)]), &read)
                 .into_iter()
                 .map(|f| f.1)
                 .collect();

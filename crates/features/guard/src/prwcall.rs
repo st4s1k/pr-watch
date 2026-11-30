@@ -53,6 +53,9 @@ impl PrwCall<'_> {
             if let Some(chat_only) = said.and_then(|word| KeptOff::chat_word(word, key)) {
                 return Err(chat_only);
             }
+            if let Some(full) = self.bare_form(name) {
+                return Err(full);
+            }
             return Err(Error::Refused(format!(
                 "prw {name} is not a word of a {} session. Your words: {}",
                 limits.kind.word(),
@@ -97,6 +100,25 @@ impl PrwCall<'_> {
             return self.job();
         }
         Ok(())
+    }
+
+    fn bare_form(&self, name: &str) -> Option<Error> {
+        let word = self
+            .call
+            .limits
+            .spec
+            .words
+            .iter()
+            .find(|word| !name.is_empty() && word.forms.contains(&name))?;
+        let full = word.name.as_str();
+        let tail = if word.name == Word::Review {
+            " <repo> <pr> ..."
+        } else {
+            " ..."
+        };
+        Some(Error::WrongForm(format!(
+            "prw {name} is a form of prw {full}: run prw {full} {name}{tail}"
+        )))
     }
 
     fn asks_usage(&self) -> bool {

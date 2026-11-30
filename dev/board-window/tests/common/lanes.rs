@@ -4,6 +4,7 @@ use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::holds::Holds;
 use prw_dev::reader::lanes;
+use prw_dev::reader::partsrow::PartsRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::runner::{self, Runner};
 use prw_dev::reader::sessions::{Cost, RunnerSession, Sessions};
@@ -130,5 +131,42 @@ pub fn item_of(flights: &Flights, key: &str) -> Flight {
     match flights.iter().find(|(k, _)| *k == key).map(|(_, f)| f) {
         Some(Ok(InFlight::Item(f))) => (**f).clone(),
         other => panic!("{key} has no item in flight: {other:?}"),
+    }
+}
+
+pub fn parts_of(flights: &Flights, key: &str) -> Option<PartsRow> {
+    match flights.iter().find(|(k, _)| *k == key).map(|(_, f)| f) {
+        Some(Ok(InFlight::Item(f))) => f.parts.clone(),
+        Some(Ok(InFlight::Shipped { parts, .. })) => parts.as_deref().cloned(),
+        other => panic!("{key} has no parts list: {other:?}"),
+    }
+}
+
+pub struct Suite(std::process::Child, pub Proc);
+
+impl Suite {
+    pub fn start(dir: &std::path::Path, command: &str, secs: u64) -> Suite {
+        std::fs::create_dir_all(dir.join("tests")).unwrap();
+        std::fs::write(dir.join("tests/run.sh"), "exec sleep 60\n").unwrap();
+        let child = std::process::Command::new("bash")
+            .arg("tests/run.sh")
+            .current_dir(dir)
+            .spawn()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let proc = Proc {
+            pid: child.id().to_string(),
+            ppid: "1".into(),
+            secs,
+            command: command.into(),
+        };
+        Suite(child, proc)
+    }
+}
+
+impl Drop for Suite {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }

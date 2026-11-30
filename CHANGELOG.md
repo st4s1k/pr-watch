@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `end-pass --no-mark` says the head stays unmarked
+- **Fixed** `prw review end-pass --no-mark` no longer says the head will be marked when its posting
+  takes long. It now says the head stays unmarked, as `--no-mark` asks.
+
 ### A review held by a fix session says so
 - **Fixed** The queue row of a held review names the session it waits for, for example
   `Review waits for <session> to close`. It no longer says `Review now`.

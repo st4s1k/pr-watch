@@ -34,15 +34,25 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 - Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check
   before each item and before each push. If one starts, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
+- Each item is a queued item. A request with no item gets one first, through `prw-dev run queue-add`.
 - Or a lane the maintainer hands to you ("work the bugs lane"). Then you are that lane's runner, by hand:
   - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane>`, so the dev board's runner does
-    not build beside you. At the end, run `... run resume <lane>`. These three commands (`pause`, `resume`, `say`)
-    are the only writes to `~/.pr-watch-dev/state/` you make.
+    not build beside you. At the end, run `... run resume <lane>`. These commands (`pause`, `resume`, `say`), and
+    `plan` and `queuedir` below, are the only writes to `~/.pr-watch-dev/state/` you make.
   - At each step, run `./dev/board-window/target/release/prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).
   - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
     JSON, oldest first. The item's text is its `content` field.
   - Per item: plan, build with tests first, review your own diff, check, push. You may start your own sessions for
-    these steps (`agy -p`, one at a time), and they follow "A session a runner started" above.
+    the build and the review (`agy -p`, one at a time), and they follow "A session a runner started" above.
+  - The plan is `prw-dev run plan <id> <your folder>`, never your own. Wait for it, then build from what it prints
+    (an S item has no plan). If a plan step cannot work, run it once more with `--wrong "<why>"`.
+    The plan holds the item for your folder, so no runner builds it. `done`, `park`, a failed plan or a removed folder
+    ends the hold. It also ends by itself after 12 hours; running the plan again starts the 12 hours again.
+  - The plan prints `lane <first> <second>`. `say`, `pause` and `resume` take the second word (queue, testfix ...).
+    `queuedir done` and `park` take the first (app, tests ...). Never name the lane you happen to work by hand.
+  - After the tests pass, the Sonar check as `dev/runner/prompt.md` says: `prw-dev run sonar-check <your folder>`,
+    with a timeout of 240000 ms, fix, two rounds at most. The commit message's last line is `Sonar: clean`,
+    `Sonar: N fixed` or `Sonar: skipped, <why>`.
   - Before a push: `prw-dev run check`, `cargo fmt --check`, `prw-dev run lints <changed workspace folder>` and
     `cargo nextest run -p prw code::` (the board check does not run the code-shape ratchets).
   - Done: `prw-dev run queuedir done <lane> <id> <pushed sha>`. Not done after two tries:
@@ -65,7 +75,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## Never
 
-- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `~/.pr-watch-dev/state/` (other than through `pause`, `resume`, `say` and `docsweep` above).
+- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `~/.pr-watch-dev/state/` (other than through `pause`, `resume`, `say`, `plan`, `queuedir` and `docsweep` above).
 - Act for PR Watch on GitHub or Jira (reviews, comments, merges, ticket moves).
 - Delete anything without the maintainer's word; then delete outright, git is the backup.
 - Edit `DECISIONS.md` or `decisions/` except to record a decision the maintainer just made, the same day, with a Why

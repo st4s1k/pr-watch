@@ -9,6 +9,8 @@ pub mod cmd;
 pub mod endwords;
 pub mod gate;
 pub mod gatewait;
+pub mod handholds;
+pub mod handplan;
 pub mod kept;
 pub mod lanequeue;
 pub mod nap;

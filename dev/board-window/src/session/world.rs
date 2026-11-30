@@ -121,6 +121,9 @@ impl Real {
 
     pub fn at(tools: &Path, dir: &Path, flags: Flags) -> Real {
         let mut ship = Ship::at(tools, "");
+        if let Some(lane) = flags.lane {
+            ship.lane = Lane::of(&lane, "1", &ship.lane.who, "");
+        }
         let tmux = Self::tmux_named(&ship.lane);
         if let Some(tag) = flags.tag {
             ship.lane.tag = tag;

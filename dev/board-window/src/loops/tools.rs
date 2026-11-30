@@ -2,7 +2,7 @@ use super::gatewait::GateWait;
 use super::nap::Nap;
 use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
 use super::pick::Pick;
-use super::plan::{Ask, Build, PlanBuild};
+use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
 use crate::cmds::devhome::DevHome;
 use crate::queue::text::slug_of;
@@ -147,7 +147,7 @@ impl OneItem<'_> {
     }
 }
 
-impl Build for OneItem<'_> {
+impl Plans for OneItem<'_> {
     fn say(&mut self, line: &str) {
         self.w.say(line);
     }
@@ -176,6 +176,29 @@ impl Build for OneItem<'_> {
         })
     }
 
+    fn stage(&mut self, note: &str) {
+        self.w.flight(&["build", "--note", note]);
+    }
+
+    fn pick(&self) -> Pick {
+        self.pick.clone()
+    }
+
+    fn base(&mut self) -> String {
+        let wt = self.w.wt();
+        self.w.head(&wt)
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        self.w.touched(from, to, paths)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        self.w.write(path, text);
+    }
+}
+
+impl Build for OneItem<'_> {
     fn build_task(&mut self, plan: &str) -> String {
         let (prompt, item) = (self.w.prompt(), self.pick.title.clone());
         let part = self.w.part_path(&item);
@@ -209,27 +232,6 @@ impl Build for OneItem<'_> {
 
     fn review_on(&mut self) -> String {
         self.w.review_on(&self.pick.size)
-    }
-
-    fn stage(&mut self, note: &str) {
-        self.w.flight(&["build", "--note", note]);
-    }
-
-    fn pick(&self) -> Pick {
-        self.pick.clone()
-    }
-
-    fn base(&mut self) -> String {
-        let wt = self.w.wt();
-        self.w.head(&wt)
-    }
-
-    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
-        self.w.touched(from, to, paths)
-    }
-
-    fn write(&mut self, path: &str, text: &str) {
-        self.w.write(path, text);
     }
 }
 

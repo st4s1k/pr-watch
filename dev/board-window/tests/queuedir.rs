@@ -2,6 +2,7 @@
 mod queueworld;
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
+use prw_dev::loops::handholds::HandHolds;
 use prw_dev::queue::pairs::Pairs;
 use prw_dev::queue::text::{from_text, text_of};
 use prw_dev::queue::Queue;
@@ -1872,4 +1873,17 @@ fn done_with_no_spec_in_its_text_makes_no_commit_on_main() {
         Ok(String::new())
     );
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
+}
+
+#[test]
+fn done_and_park_end_a_hand_builds_hold() {
+    let w = ready("hand-holds");
+    let state = w.q.tools.join("state");
+    let folder = w.q.tools.display().to_string();
+    for (how, id) in [("done", "held-done"), ("park", "held-park")] {
+        add(&w.q, id, id);
+        assert!(HandHolds::put(&state, id, &folder));
+        let _ = call(&w.q, &[how, "tools", id, "abc1234"]);
+        assert!(!HandHolds::holds(&state, id), "{how}");
+    }
 }

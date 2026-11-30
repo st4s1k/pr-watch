@@ -5,4 +5,5 @@ pub struct Flags {
     pub started: String,
     pub who: Option<String>,
     pub held: Option<String>,
+    pub lane: Option<String>,
 }

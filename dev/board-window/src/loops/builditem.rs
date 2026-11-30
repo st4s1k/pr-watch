@@ -1,7 +1,7 @@
 use super::batch::{BatchItem, RecheckWorld};
 use super::build::BuildWorld;
 use super::pick::Pick;
-use super::plan::{Ask, Build, PlanBuild};
+use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
 use crate::queue::text::slug_of;
 use crate::reader::parts::Parts;
@@ -14,17 +14,7 @@ pub(super) struct OneItem<'a> {
     pub batch: &'a [BatchItem],
 }
 
-impl OneItem<'_> {
-    fn spec(&self) -> String {
-        if self.pick.text.is_empty() {
-            self.pick.title.clone()
-        } else {
-            format!("{}\n\n{}", self.pick.title, self.pick.text)
-        }
-    }
-}
-
-impl Build for OneItem<'_> {
+impl Plans for OneItem<'_> {
     fn say(&mut self, line: &str) {
         self.w.say(line);
     }
@@ -57,10 +47,38 @@ impl Build for OneItem<'_> {
             dev: &dev,
             lane: &lane,
         }
-        .plan_prompt(&self.w.plan_prompt(), file, wrong, &self.spec())
+        .plan_prompt(&self.w.plan_prompt(), file, wrong, &self.pick.spec())
             + &BatchItem::plan_note(self.batch)
     }
 
+    fn stage(&mut self, _note: &str) {}
+
+    fn pick(&self) -> Pick {
+        let text = if self.batch.len() > 1 {
+            String::new()
+        } else {
+            self.pick.text.clone()
+        };
+        Pick {
+            text,
+            ..self.pick.clone()
+        }
+    }
+
+    fn base(&mut self) -> String {
+        self.base.to_string()
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        self.w.touched(from, to, paths)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        self.w.write(path, text);
+    }
+}
+
+impl Build for OneItem<'_> {
     fn build_task(&mut self, plan: &str) -> String {
         let (dev, lane, item) = (self.w.dev(), self.w.lane(), self.pick.title.as_str());
         let part = if lane == "testfix" {
@@ -74,7 +92,7 @@ impl Build for OneItem<'_> {
             dev: &dev,
             lane: &lane,
         }
-        .build_prompt(&prompt, &tests, &self.spec(), &part);
+        .build_prompt(&prompt, &tests, &self.pick.spec(), &part);
         let notes =
             On::fold_note(self.w.parts(item)) + &BatchItem::note(self.batch, &self.w.main_head());
         task + &notes
@@ -113,7 +131,7 @@ impl Build for OneItem<'_> {
             &folder,
             sha,
             file,
-            &self.spec(),
+            &self.pick.spec(),
             lane == "refactor",
         )
     }
@@ -121,32 +139,6 @@ impl Build for OneItem<'_> {
     fn review_on(&mut self) -> String {
         let size = self.size();
         self.w.review_on(&size)
-    }
-
-    fn stage(&mut self, _note: &str) {}
-
-    fn pick(&self) -> Pick {
-        let text = if self.batch.len() > 1 {
-            String::new()
-        } else {
-            self.pick.text.clone()
-        };
-        Pick {
-            text,
-            ..self.pick.clone()
-        }
-    }
-
-    fn base(&mut self) -> String {
-        self.base.to_string()
-    }
-
-    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
-        self.w.touched(from, to, paths)
-    }
-
-    fn write(&mut self, path: &str, text: &str) {
-        self.w.write(path, text);
     }
 }
 

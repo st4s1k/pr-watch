@@ -1,6 +1,7 @@
 use super::files::with_lock;
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
+use crate::loops::handholds::HandHolds;
 use crate::queue::pictures::Waits;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
@@ -166,6 +167,10 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
     let read = |file: &str| std::fs::read_to_string(file).at(file);
     let base = last.rsplit('/').next().unwrap_or(last);
     let ok = |r: Result<String, Error>| r.map(|_| ());
+    if matches!(how, "done" | "park") {
+        let state = DevHome::of(&q.tools).join("state");
+        HandHolds::drop(&state, name.trim_end_matches(".json"));
+    }
     match how {
         "replace" => edited(
             q,

@@ -3,7 +3,7 @@ use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use prw_core::github::{Github, ReviewEvent, Thread, Wrote};
@@ -125,10 +125,12 @@ impl EndPass {
             Some(_) => {}
         }
         let began = pass.ending(ctx)?.map_or(0, |ending| ending.version);
-        Self::start(state_dir, pr)?;
+        let mut posting = Self::start(state_dir, pr)?;
         let ends = Instant::now() + Self::answer_within();
         loop {
-            if pass.state(ctx)?.as_deref() == Some("ended") {
+            let posted = !matches!(posting.try_wait(), Ok(None));
+            let late = Instant::now() >= ends;
+            if pass.state(ctx)?.as_deref() == Some("ended") && (posted || late) {
                 return Ok(format!(
                     "{key}: pass ended at {}, verdict {}\n",
                     claim.head, ask.verdict
@@ -141,7 +143,7 @@ impl EndPass {
             {
                 return Err(refused(line));
             }
-            if Instant::now() >= ends {
+            if late {
                 return Ok(format!(
                     "{key}: the posting goes on, the head is marked when it is done\n"
                 ));
@@ -157,7 +159,7 @@ impl EndPass {
     }
 
     #[allow(clippy::disallowed_methods)]
-    fn start(state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
+    fn start(state_dir: &StateDir, pr: &PrKey) -> Result<Child, Failure> {
         let program = std::env::current_exe()
             .map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
         let mut command = Command::new(program);
@@ -175,7 +177,6 @@ impl EndPass {
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
         command
             .spawn()
-            .map(|_| ())
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
 

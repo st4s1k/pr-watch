@@ -22,6 +22,8 @@ const CLAIMS: &str = ".gate-claims.json";
 pub struct Claim {
     pub title: String,
     pub cost: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<u32>,
     pub at: String,
 }
 
@@ -58,12 +60,12 @@ impl GateAsk {
         };
         let running = crate::room::Room::running(read, Some(lane), claims, now);
         let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0);
-        let rows = crate::read::queue(read, lane).rows;
-        let next = rows.iter().find(|i| !i.building);
-        let cost = next.and_then(|i| i.cost).unwrap_or(0.0);
-        let claim = next.map(|i| Claim {
-            title: i.title.clone(),
+        let next = crate::room::Room::claimable(read, lane);
+        let cost = next.as_ref().and_then(|(i, _)| i.cost).unwrap_or(0.0);
+        let claim = next.map(|(i, part)| Claim {
+            title: i.title,
             cost,
+            part,
             at: now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
         });
         (

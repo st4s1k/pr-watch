@@ -1,8 +1,9 @@
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
 use crate::pause::PauseLine;
-use crate::read::{holds, lanes, queue, settings};
+use crate::read::{holds, lanes, queue, runner, settings};
 use crate::reader::gaterule::Mode;
+use crate::reader::holds::Holds;
 use crate::reader::queue::QueueRow;
 use crate::reader::usage::Usage;
 use crate::rowstate::RowState;
@@ -34,14 +35,48 @@ impl Room {
         Self::still(i.cost.unwrap_or(0.0), i.spent.unwrap_or(0.0))
     }
 
-    fn waiting(claim: &Value, rows: &[QueueRow], now: Timestamp) -> f64 {
+    fn held(read: &Value, lane: &str) -> bool {
+        RowState::paused_by_you(read, lane).is_some()
+            || runner(read, lane).is_ok_and(|r| !r.running)
+    }
+
+    fn open_rows<'a>(own: &Holds, lane: &str, rows: &'a [QueueRow]) -> &'a [QueueRow] {
+        let at = own
+            .here
+            .get(lane)
+            .map(String::as_str)
+            .filter(|t| !t.is_empty())
+            .and_then(|id| rows.iter().position(|i| i.id == id));
+        &rows[..at.unwrap_or(rows.len())]
+    }
+
+    pub(crate) fn claimable(read: &Value, lane: &str) -> Option<(QueueRow, Option<u32>)> {
+        if Self::held(read, lane) {
+            return None;
+        }
+        let rows = queue(read, lane).rows;
+        let open = Self::open_rows(&holds(read), lane, &rows);
+        open.iter()
+            .find_map(|i| {
+                let part = i.parts.as_ref()?.next_after(i.building)?;
+                Some((i.clone(), Some(part)))
+            })
+            .or_else(|| {
+                open.iter()
+                    .find(|i| !i.building)
+                    .map(|i| (i.clone(), None))
+            })
+    }
+
+    fn waiting(claim: &Value, read: &Value, lane: &str, now: Timestamp) -> f64 {
         let fresh = claim["at"]
             .as_str()
             .and_then(|at| at.parse::<Timestamp>().ok())
             .is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
-        let listed = claim["title"]
-            .as_str()
-            .is_some_and(|title| rows.iter().any(|i| i.title == title && !i.building));
+        let listed = Self::claimable(read, lane).is_some_and(|(row, part)| {
+            claim["title"].as_str() == Some(row.title.as_str())
+                && claim["part"].as_u64().and_then(|n| u32::try_from(n).ok()) == part
+        });
         if fresh && listed {
             claim["cost"].as_f64().unwrap_or(0.0)
         } else {
@@ -60,30 +95,22 @@ impl Room {
                     .filter(|i| i.building)
                     .map(Self::still_spends)
                     .sum::<f64>()
-                    + Self::waiting(&claims[*key], &rows, now)
+                    + Self::waiting(&claims[*key], read, key, now)
             })
             .sum()
     }
 
     fn next_build(read: &Value) -> Option<QueueRow> {
-        let (held, own) = (RowState::top_paused(read), holds(read));
+        let own = holds(read);
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
             .into_iter()
             .filter(|l| {
-                l.runner.as_ref().is_ok_and(|r| r.running)
-                    && !held
-                    && !own.lanes.contains_key(l.key)
+                l.runner.is_ok()
+                    && !Self::held(read, l.key)
                     && !Self::off_subscription(read, l.key)
             })
             .map(|l| {
-                let items = l.queue.rows;
-                let at = own
-                    .here
-                    .get(l.key)
-                    .map(String::as_str)
-                    .filter(|t| !t.is_empty())
-                    .and_then(|id| items.iter().position(|i| i.id == id));
-                let items = &items[..at.unwrap_or(items.len())];
+                let items = Self::open_rows(&own, l.key, &l.queue.rows);
                 (
                     items.iter().find(|i| !i.building).cloned(),
                     !items.iter().any(|i| i.building),

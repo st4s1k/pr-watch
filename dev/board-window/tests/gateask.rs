@@ -362,3 +362,108 @@ fn a_session_asking_for_room_leaves_no_claim_and_takes_none_away() {
         "no claim of tools; bugs' own stays"
     );
 }
+
+fn row(id: &str, title: &str, cost: f64, building: bool) -> Value {
+    json!({"id": id, "title": title, "building": building, "cost": cost})
+}
+
+fn parts(part: u32, total: u32, queued: bool) -> Value {
+    json!({"part": part, "total": total, "pushes": 0, "last_push": null, "queued": queued})
+}
+
+fn held_board() -> Value {
+    json!({
+        "queues": {"queue": {"rows": [row("q1", "a", 2.0, false), row("q2", "b", 2.0, false)]}},
+        "runners": {"queue": {"Ok": {"running": true, "state": "Waiting", "paused": null, "stopped": null,
+            "bugs_wait": 0, "building": null, "ship": null}}},
+        "holds": {"pause": null, "lanes": {}, "here": {}, "stops": {}, "stop": null},
+        "usage": {"week_unit": 10.0},
+    })
+}
+
+fn after_an_ask(board: Value) -> (Value, Vec<Vec<String>>) {
+    let state = state("held");
+    let claim = json!({"title": "a", "cost": 2.0, "at": NOW});
+    fs::write(
+        state.join(".gate-claims.json"),
+        json!({"queue": claim}).to_string(),
+    )
+    .unwrap();
+    let mut w = Fake::new(Ok(board), true);
+    assert!(GateAsk::ask(&state, "queue", &mut w));
+    (claims(&state), w.asked)
+}
+
+#[test]
+fn a_lane_that_waits_for_room_claims_its_next_item() {
+    let (claims, asked) = after_an_ask(held_board());
+    assert_eq!(
+        claims,
+        json!({"queue": {"title": "a", "cost": 2.0, "at": "2026-10-13T02:00:00.000Z"}})
+    );
+    assert_eq!(asked, [figures("0.2", "0")]);
+}
+
+#[test]
+fn a_lane_at_its_pause_here_drops_its_claim_and_asks_for_nothing() {
+    let mut d = held_board();
+    d["holds"]["here"] = json!({"queue": "q1"});
+    let (claims, asked) = after_an_ask(d);
+    assert_eq!(claims, json!({}));
+    assert_eq!(asked, [figures("0", "0")]);
+}
+
+#[test]
+fn a_paused_lane_drops_its_claim() {
+    let mut own = held_board();
+    own["holds"]["lanes"] = json!({"queue": {"Ok": "2026-10-13T01:00:00Z"}});
+    assert_eq!(after_an_ask(own).0, json!({}));
+    let mut top = held_board();
+    top["holds"]["pause"] = json!({"by": "You", "since": {"Ok": "2026-10-13T01:00:00Z"}, "waiting_for": []});
+    assert_eq!(after_an_ask(top).0, json!({}));
+}
+
+#[test]
+fn a_stopped_lane_drops_its_claim() {
+    let mut d = held_board();
+    d["runners"]["queue"]["Ok"]["running"] = json!(false);
+    assert_eq!(after_an_ask(d).0, json!({}));
+}
+
+#[test]
+fn a_lane_with_parts_left_claims_its_next_part_not_the_next_item() {
+    let mut d = held_board();
+    d["queues"]["queue"]["rows"] = json!([
+        row("q0", "Split", 3.0, true),
+        row("q1", "Other", 9.0, false)
+    ]);
+    d["queues"]["queue"]["rows"][0]["parts"] = parts(13, 15, false);
+    let (figures, claim) = GateAsk::room(&d, "queue", &json!({}), now());
+    let claim = claim.unwrap();
+    assert_eq!((claim.title.as_str(), claim.part), ("Split", Some(14)));
+    assert_eq!(figures, self::figures("0.3", "0"));
+}
+
+#[test]
+fn a_part_built_item_that_waits_claims_its_next_part_before_an_earlier_row() {
+    let mut d = held_board();
+    d["queues"]["queue"]["rows"] = json!([
+        row("q1", "Other", 9.0, false),
+        row("q2", "Split", 3.0, false)
+    ]);
+    d["queues"]["queue"]["rows"][1]["parts"] = parts(4, 6, true);
+    let claim = GateAsk::room(&d, "queue", &json!({}), now()).1.unwrap();
+    assert_eq!((claim.title.as_str(), claim.part), ("Split", Some(4)));
+}
+
+#[test]
+fn a_lane_with_no_parts_left_claims_its_first_waiting_row() {
+    let mut d = held_board();
+    d["queues"]["queue"]["rows"] = json!([
+        row("q0", "Split", 3.0, true),
+        row("q1", "Other", 9.0, false)
+    ]);
+    d["queues"]["queue"]["rows"][0]["parts"] = parts(15, 15, false);
+    let claim = GateAsk::room(&d, "queue", &json!({}), now()).1.unwrap();
+    assert_eq!((claim.title.as_str(), claim.part), ("Other", None));
+}

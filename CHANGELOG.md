@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The watch log names the day and each start
+
+- **Changed** A line of the watch log from another day now starts with its day, such as `11-11 21:26`.
+- **Added** Each start of a session writes a line in its watch log, such as `12:08 started`.
+- **Fixed** An `ok ×N since` count no longer runs across a new start of the session or across midnight.
+
 ### The review skill names `"existing": true` before the post
 
 - **Fixed** A review now marks a finding on unchanged code before it posts it. `prw-pr-review` says

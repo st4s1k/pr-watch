@@ -17,6 +17,8 @@ pub struct Entry {
     pub note: String,
     pub count: u32,
     pub from: i64,
+    #[serde(default)]
+    pub start: bool,
 }
 
 impl Entry {
@@ -29,6 +31,14 @@ impl Entry {
             note: note.into(),
             count: 1,
             from: at,
+            start: false,
+        }
+    }
+
+    fn started(at: i64) -> Entry {
+        Entry {
+            start: true,
+            ..Entry::new(at, "", 0, "", "")
         }
     }
 
@@ -56,18 +66,24 @@ impl Entry {
     }
 
     fn same(&self, other: &Entry) -> bool {
-        (&self.state, &self.step, &self.note) == (&other.state, &other.step, &other.note)
+        !self.start
+            && !other.start
+            && Entry::date(self.at) == Entry::date(other.at)
+            && (&self.state, &self.step, &self.note) == (&other.state, &other.step, &other.note)
     }
 
-    pub fn line(&self) -> String {
+    pub fn line(&self, now: i64) -> String {
+        if self.start {
+            return format!("{} started", Entry::when(self.at, now));
+        }
         let note = match (self.note.is_empty(), self.count) {
             (false, _) => self.note.clone(),
             (true, 0 | 1) => "ok".into(),
-            (true, count) => format!("ok ×{count} since {}", Entry::hour(self.from)),
+            (true, count) => format!("ok ×{count} since {}", Entry::when(self.from, now)),
         };
         let silent = format!("silent {} min", self.silent);
         [
-            Entry::hour(self.at),
+            Entry::when(self.at, now),
             self.state.clone(),
             silent,
             self.step.clone(),
@@ -79,9 +95,17 @@ impl Entry {
         .join(" · ")
     }
 
-    fn hour(at: i64) -> String {
-        let minutes = clock::local_minutes(at);
-        format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    fn when(at: i64, now: i64) -> String {
+        let hour = clock::local_time(at);
+        let date = Entry::date(at);
+        if date == Entry::date(now) {
+            return hour;
+        }
+        format!("{} {hour}", &date[5..])
+    }
+
+    fn date(at: i64) -> String {
+        clock::day(at + clock::local_offset(at))
     }
 }
 
@@ -97,6 +121,10 @@ impl WatchLog {
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
         )
+    }
+
+    pub fn started(conn: &mut Connection, id: &str, now: i64) {
+        Entry::started(now).keep(conn, id);
     }
 
     fn add(&mut self, entry: Entry) {
@@ -120,12 +148,12 @@ impl WatchLog {
         self.0.last().map_or(0, |last| last.at)
     }
 
-    pub fn lines(&self) -> Vec<String> {
-        self.0.iter().map(Entry::line).collect()
+    pub fn lines(&self, now: i64) -> Vec<String> {
+        self.0.iter().map(|entry| entry.line(now)).collect()
     }
 
-    pub fn newest(&self) -> Option<String> {
-        self.0.last().map(Entry::line)
+    pub fn newest(&self, now: i64) -> Option<String> {
+        self.0.last().map(|entry| entry.line(now))
     }
 }
 

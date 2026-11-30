@@ -208,7 +208,7 @@ impl Judge<'_> {
             session.state,
             clock::stamp(session.began)
         );
-        for line in WatchLog::read(self.conn, id).lines() {
+        for line in WatchLog::read(self.conn, id).lines(clock::now()) {
             text.push_str(&format!("{line}\n"));
         }
         text.push_str("\nLast calls:\n");

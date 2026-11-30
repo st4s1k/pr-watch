@@ -2551,7 +2551,9 @@ mod session_watch {
             .iter()
             .find(|row| row["id"] == id.as_str());
         let lines = row.map_or(&serde_json::Value::Null, |row| &row["watchlog"]);
-        assert_eq!(lines.as_array().map(Vec::len), Some(1), "{sheet}");
+        assert_eq!(lines.as_array().map(Vec::len), Some(2), "{sheet}");
+        let first = lines[0].as_str().unwrap_or_default();
+        assert!(first.ends_with(" started"), "{sheet}");
     }
 }
 

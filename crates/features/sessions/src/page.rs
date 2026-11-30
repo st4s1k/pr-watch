@@ -318,7 +318,8 @@ impl Page {
                 let live = held && record.state != "ended";
                 let mut row = Self::of_record(record, live, &settings);
                 if live {
-                    row["watchlog"] = json!(WatchLog::read(conn, &record.id).lines());
+                    let log = WatchLog::read(conn, &record.id);
+                    row["watchlog"] = json!(log.lines(clock::now()));
                 }
                 row
             })
@@ -420,7 +421,7 @@ impl Page {
             }
             if record.state != "ended" {
                 let mut one = Self::line(&record);
-                one["watch"] = json!(WatchLog::read(conn, &record.id).newest());
+                one["watch"] = json!(WatchLog::read(conn, &record.id).newest(clock::now()));
                 lines.entry(record.pr.clone()).or_default().push(one);
             } else if record.kind == Kind::Review {
                 past.entry(record.pr.clone())

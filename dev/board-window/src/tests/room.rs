@@ -74,3 +74,45 @@ fn a_lane_on_antigravity_spends_none_and_takes_no_turn() {
         "picked another source: a counts"
     );
 }
+
+fn waiting_world(here: &str, paused: bool) -> Value {
+    let mut read = world(false, true);
+    read["queues"]["queue"]["rows"] = json!([
+        {"id": "q1", "title": "b", "building": false, "cost": 30.0}
+    ]);
+    read["holds"] = json!({"pause": null, "lanes": {}, "here": {}, "stops": {}, "stop": null});
+    if !here.is_empty() {
+        read["holds"]["here"] = json!({"queue": here});
+    }
+    if paused {
+        read["holds"]["lanes"] = json!({"queue": {"Ok": "2026-10-13T01:00:00Z"}});
+    }
+    read
+}
+
+#[test]
+fn a_held_lanes_claim_makes_no_room_wait() {
+    let now: Timestamp = "2026-10-13T02:00:00Z".parse().unwrap();
+    let claims = json!({"queue": {"title": "b", "cost": 30.0, "at": "2026-10-13T01:55:00Z"}});
+    let flying = |read: &Value| Room::running(read, Some("bugs"), &claims, now);
+    assert_eq!(flying(&waiting_world("", false)), 30.0, "it starts next");
+    assert_eq!(flying(&waiting_world("q1", false)), 0.0, "at its Pause here");
+    assert_eq!(flying(&waiting_world("", true)), 0.0, "paused after it claimed");
+    let mut stopped = waiting_world("", false);
+    stopped["runners"]["queue"]["Ok"]["running"] = json!(false);
+    assert_eq!(flying(&stopped), 0.0, "stopped");
+}
+
+#[test]
+fn a_claim_for_a_part_counts_until_that_part_builds() {
+    let now: Timestamp = "2026-10-13T02:00:00Z".parse().unwrap();
+    let claim = |part: u32| json!({"queue": {"title": "b", "part": part, "cost": 30.0, "at": "2026-10-13T01:55:00Z"}});
+    let mut read = waiting_world("", false);
+    read["queues"]["queue"]["rows"][0]["building"] = json!(true);
+    read["queues"]["queue"]["rows"][0]["spent"] = json!(0.0);
+    read["queues"]["queue"]["rows"][0]["parts"] =
+        json!({"part": 13, "total": 15, "pushes": 0, "last_push": null, "queued": false});
+    let flying = |claims: &Value| Room::running(&read, Some("bugs"), claims, now);
+    assert_eq!(flying(&claim(14)), 60.0, "part 13 builds, part 14 is claimed");
+    assert_eq!(flying(&claim(13)), 30.0, "part 13 builds: its claim is spent");
+}

@@ -241,7 +241,7 @@ pub fn read(
     };
     let last_push = last_push.map(|(time, sha)| (hm(time), sha));
     let sizes = sizes(kept, at.plans, at.lane, title);
-    for line in list.iter_mut() {
+    for line in &mut list {
         line.size = sizes.get(&line.n).cloned().unwrap_or_default();
     }
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);

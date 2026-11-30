@@ -39,9 +39,6 @@ static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
 });
 static PART_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
-static PLAN_SIZE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^#{2,3} Part (\d+) \((S|M|L|XL)\):").expect("a fixed pattern")
-});
 static NEXT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
 static SAID: LazyLock<Regex> =
@@ -331,9 +328,13 @@ fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
 }
 
 pub fn plan_sizes(plan: &str) -> HashMap<u32, String> {
-    PLAN_SIZE
-        .captures_iter(plan)
-        .filter_map(|c| Some((c[1].parse().ok()?, c[2].to_string())))
+    plan.lines()
+        .filter_map(|line| line.strip_prefix("###").or_else(|| line.strip_prefix("##")))
+        .filter_map(|rest| rest.strip_prefix(" Part ")?.split_once(" ("))
+        .filter_map(|(n, rest)| {
+            let size = rest.split_once("):")?.0;
+            matches!(size, "S" | "M" | "L" | "XL").then_some((n.parse().ok()?, size.to_string()))
+        })
         .collect()
 }
 

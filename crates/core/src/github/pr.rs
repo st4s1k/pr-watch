@@ -239,7 +239,15 @@ impl GithubPr<'_> {
         self.post_reviewers(logins)
     }
 
+    pub(super) fn remove_reviewers(&self, logins: &[String]) -> Wrote {
+        self.reviewers("DELETE", logins)
+    }
+
     fn post_reviewers(&self, logins: &[String]) -> Wrote {
+        self.reviewers("POST", logins)
+    }
+
+    fn reviewers(&self, method: &str, logins: &[String]) -> Wrote {
         let path = format!(
             "repos/{}/pulls/{}/requested_reviewers",
             self.repo.repo, self.number
@@ -248,7 +256,7 @@ impl GithubPr<'_> {
             .iter()
             .map(|login| format!("reviewers[]={login}"))
             .collect();
-        let mut args = vec!["api", "-X", "POST", &path];
+        let mut args = vec!["api", "-X", method, &path];
         for field in &fields {
             args.extend(["-f", field]);
         }

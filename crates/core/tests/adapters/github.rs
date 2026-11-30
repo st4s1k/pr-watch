@@ -488,6 +488,21 @@ mod github_owner_merge {
     }
 
     #[test]
+    fn remove_reviewers_deletes_the_request() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "{}"}]));
+        let github = Github::find().expect("the fake gh");
+        let logins = ["bob".to_string()];
+        assert!(matches!(
+            github.remove_reviewers(&repo(), 167, &logins),
+            Wrote::Done(_)
+        ));
+        assert_eq!(
+            seen(&s),
+            ["api -X DELETE repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=bob"]
+        );
+    }
+
+    #[test]
     fn a_failed_run_is_listed_by_its_head_and_run_again_by_its_id() {
         let s = sandbox(json!([
             {"args": ["run", "list"], "stdout": "11\n12\n"},

@@ -105,6 +105,10 @@ pub enum Action<'a> {
         text: &'a [&'a str],
     },
     PrEdit(Parsed<PrKey>),
+    PrComment {
+        pr: Parsed<PrKey>,
+        id: &'a str,
+    },
     Button(Parsed<Button<'a>>),
     TicketButton(Parsed<TicketButton<'a>>),
     Switch {
@@ -237,6 +241,10 @@ impl<'a> Action<'a> {
             }
             Word::Reply => reply(rest, args),
             Word::PrEdit => one(rest).map(|key| Action::PrEdit(key.parse().map_err(Failure::from))),
+            Word::PrComment => two(rest).map(|(key, id)| Action::PrComment {
+                pr: key.parse().map_err(Failure::from),
+                id,
+            }),
             Word::Switch => match rest {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,

@@ -98,6 +98,11 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   with `prw press <button>`, and `prw press` alone lists the buttons. A press PR Watch refuses says why.
 - An Auto-fix or Auto-push switch the chat flips shows in its thread, such as *"Auto-fix for web#7 on → off"*, with
   **Undo**. Activity says *"you via chat"* for it.
+- Ask the chat to change a PR's title, description, base branch or reviewers, and it does so at once. A base or reviewer
+  change shows in the thread with **Undo**, and Activity says *"you via chat"*. A title or description has no Undo.
+- The chat can edit a comment or review body that PR Watch wrote, with **Undo**. It writes nothing to anyone else's
+  comment, and it edits no inline comment. Ask it to use `gh` for those, with no Undo.
+  After two edits, take back the later one first. **Undo** writes nothing when the comment changed since that edit.
 - `prw switch <repo#n> auto_fix|auto_push on|off` on a PR with a card of yours is the same as the card's switch. It
   refuses what the card refuses. With no card yet it only keeps the switch.
 - The session's plan shows as a card with **Build it**. A ticket it says is needed shows as a card with **Open a

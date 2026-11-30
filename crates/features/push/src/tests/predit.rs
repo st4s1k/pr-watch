@@ -1,4 +1,5 @@
 use prw_core::branches::MockBranches;
+use prw_core::chat::Chat;
 use prw_core::github::{Edit, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
@@ -28,18 +29,195 @@ fn run(
     writes: &MockPrWrites,
     reads: &MockPrReads,
 ) -> Result<String, Failure> {
+    let caller = Caller::Session("asker".into());
+    let nobody = Reviewers::default();
+    run_as(world, &caller, (edit, &nobody), branches, writes, reads)?.said
+}
+
+fn run_as(
+    world: &mut World,
+    caller: &Caller,
+    (edit, reviewers): (&Edit, &Reviewers),
+    branches: &MockBranches,
+    writes: &MockPrWrites,
+    reads: &MockPrReads,
+) -> Result<Done, Failure> {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
     Ask {
         ctx: &mut world.ctx(NOW),
         state_dir: &state_dir,
         pr: &pr,
-        session: Some("asker"),
+        caller,
         branches,
         writes,
         reads,
     }
-    .run(edit)
+    .run(edit, reviewers)
+}
+
+fn chat(world: &mut World) -> Caller {
+    Caller::Chat(Chat::open_record(&mut world.conn, &json!({"pr": KEY}), NOW).unwrap())
+}
+
+fn requested(base: &str, logins: &[&str]) -> MockPrReads {
+    let asked: Vec<_> = logins.iter().map(|login| json!({"login": login})).collect();
+    let view = json!({"baseRefName": base, "reviewRequests": asked});
+    let mut reads = MockPrReads::new();
+    reads
+        .expect_view()
+        .returning(move |_, _, _| Ok(view.clone()));
+    reads
+}
+
+fn names(logins: &[&str]) -> Vec<String> {
+    logins.iter().map(|login| login.to_string()).collect()
+}
+
+#[test]
+fn a_chat_sets_the_base_at_once_with_its_undo() {
+    let mut world = World::new("chat-base");
+    world.pr(KEY, Pr::Fixing, picture("head"));
+    let caller = chat(&mut world);
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_set_base()
+        .withf(|_, _, base| base == "release")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let edit = Edit {
+        base: Some("release".into()),
+        ..Edit::default()
+    };
+    let done = run_as(
+        &mut world,
+        &caller,
+        (&edit, &Reviewers::default()),
+        &MockBranches::new(),
+        &writes,
+        &requested("main", &[]),
+    )
+    .unwrap();
+    assert_eq!(
+        done.changes,
+        [Changed {
+            text: format!("Base of {KEY}: main → release"),
+            undo: Some(format!("pr-edit {KEY} --base main")),
+        }]
+    );
+}
+
+#[test]
+fn a_chats_edit_leaves_its_activity_line_to_the_change_alone() {
+    let mut world = World::new("chat-one-line");
+    world.pr(KEY, Pr::Fixing, picture("head"));
+    let caller = chat(&mut world);
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_edit()
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    writes
+        .expect_request_reviewers()
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let edit = Edit {
+        title: Some("New title".into()),
+        ..Edit::default()
+    };
+    let reviewers = Reviewers {
+        add: names(&["alice"]),
+        remove: Vec::new(),
+    };
+    let (done, lines) = log::captured(|| {
+        run_as(
+            &mut world,
+            &caller,
+            (&edit, &reviewers),
+            &MockBranches::new(),
+            &writes,
+            &requested("main", &[]),
+        )
+    });
+    assert_eq!(done.unwrap().changes.len(), 2);
+    assert!(lines.is_empty(), "{lines:?}");
+}
+
+#[test]
+fn a_chat_changes_only_the_reviewers_that_change() {
+    let mut world = World::new("chat-reviewers");
+    world.pr(KEY, Pr::Fixing, picture("head"));
+    let caller = chat(&mut world);
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_request_reviewers()
+        .withf(|_, _, logins| logins == ["alice"])
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    writes
+        .expect_remove_reviewers()
+        .withf(|_, _, logins| logins == ["bob"])
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let reviewers = Reviewers {
+        add: names(&["alice", "carl"]),
+        remove: names(&["bob", "dave"]),
+    };
+    let done = run_as(
+        &mut world,
+        &caller,
+        (&Edit::default(), &reviewers),
+        &MockBranches::new(),
+        &writes,
+        &requested("main", &["bob", "carl"]),
+    )
+    .unwrap();
+    assert_eq!(
+        done.changes,
+        [Changed {
+            text: format!("Reviewers of {KEY}: + alice, − bob"),
+            undo: Some(format!(
+                "pr-edit {KEY} --add-reviewer bob --remove-reviewer alice"
+            )),
+        }]
+    );
+}
+
+#[test]
+fn a_base_the_pr_has_already_writes_nothing() {
+    let mut world = World::new("chat-same-base");
+    world.pr(KEY, Pr::Fixing, picture("head"));
+    let caller = chat(&mut world);
+    let edit = Edit {
+        base: Some("main".into()),
+        ..Edit::default()
+    };
+    let done = run_as(
+        &mut world,
+        &caller,
+        (&edit, &Reviewers::default()),
+        &MockBranches::new(),
+        &MockPrWrites::new(),
+        &requested("main", &[]),
+    )
+    .unwrap();
+    assert!(done.changes.is_empty(), "{:?}", done.changes);
+}
+
+#[test]
+fn a_work_session_changes_no_reviewer() {
+    let mut world = asked("no-reviewers", Kind::Build, "main");
+    let reviewers = Reviewers {
+        add: names(&["alice"]),
+        remove: Vec::new(),
+    };
+    let why = run_as(
+        &mut world,
+        &Caller::Session("asker".into()),
+        (&Edit::default(), &reviewers),
+        &MockBranches::new(),
+        &MockPrWrites::new(),
+        &MockPrReads::new(),
+    );
+    assert!(why.is_err_and(|why| why.line.contains("never changes reviewers")));
 }
 
 #[test]

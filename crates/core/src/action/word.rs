@@ -69,6 +69,7 @@ crate::worded! {
         Step = "step",
         PrStaged = "pr-staged",
         PrEdit = "pr-edit",
+        PrComment = "pr-comment",
         Ask = "ask",
         Unask = "unask",
         Question = "question",

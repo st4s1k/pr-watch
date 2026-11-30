@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat edits a PR and PR Watch's own comment, with Undo
+
+- **Added** A chat changes a PR's title, description, base and reviewers. A base or reviewer change shows
+  in the thread with **Undo**.
+- **Added** `prw pr-comment` edits a comment or review body that PR Watch wrote, with **Undo**. It
+  writes nothing to anyone else's comment or to an inline comment.
+- **Added** Each comment edit has its own **Undo**. After two edits, take back the later one first.
+
 ### A chat's switches show Undo, and a chat tells any session
 
 - **Added** A chat that flips Auto-fix or Auto-push shows the change in its thread with **Undo**.

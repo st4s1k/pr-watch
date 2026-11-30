@@ -179,7 +179,9 @@ prompts-and-skills prw now --clear
 prompts-and-skills prw now --on --waits
 prompts-and-skills prw open
 prompts-and-skills prw post-replies
+prompts-and-skills prw pr-comment --body-file
 prompts-and-skills prw pr-edit
+prompts-and-skills prw pr-edit --add-reviewer --base --body-file --remove-reviewer --title
 prompts-and-skills prw pr-edit --base
 prompts-and-skills prw pr-edit --body-file
 prompts-and-skills prw pr-edit --title

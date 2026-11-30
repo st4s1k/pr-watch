@@ -1,7 +1,7 @@
 use crate::chat::Chat;
 use crate::store::Connection;
 
-const LONGEST_COMMAND: usize = 160;
+const LONGEST_DEED: usize = 160;
 
 pub enum Caller {
     You,
@@ -33,12 +33,16 @@ impl Caller {
     }
 
     pub fn pressed(&self, words: &[&str]) -> String {
-        let mut command = format!("prw {}", words.join(" "));
-        if command.chars().count() > LONGEST_COMMAND {
-            command = command.chars().take(LONGEST_COMMAND - 1).collect();
-            command.push('…');
+        self.did(&format!("prw {}", words.join(" ")))
+    }
+
+    pub fn did(&self, what: &str) -> String {
+        let mut what = what.to_string();
+        if what.chars().count() > LONGEST_DEED {
+            what = what.chars().take(LONGEST_DEED - 1).collect();
+            what.push('…');
         }
-        format!("pressed: {command} ({})", self.by())
+        format!("pressed: {what} ({})", self.by())
     }
 }
 

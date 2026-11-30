@@ -1,16 +1,24 @@
 use prw_chat::undo::Undo;
 use prw_core::action::Action;
+use prw_core::caller::Caller;
+use prw_core::changed::Changed;
 use prw_core::chat::Chat;
 use prw_core::config::Settings;
+use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Args;
 use prw_newticket::api::NewTicketApi;
 use prw_pr::engine::Ctx;
+use prw_pr::prchange::{PrChange, Reviewers};
+use prw_reviews::CommentEdit;
 
 use crate::app::Shared;
 use crate::cardbuttons::CardButtons;
 
-const PRESS: &str = "press ";
+const PRESS: &str = "press";
+const PR_EDIT: &str = "pr-edit";
+const COMMENT: &str = "undo-comment";
 
 pub(crate) struct ChatUndo;
 
@@ -21,16 +29,21 @@ impl ChatUndo {
         chat: &Chat,
         token: &str,
     ) -> Result<String, Undo> {
-        if token.starts_with(PRESS) {
-            Self::press(shared, conn, token)
-        } else {
-            NewTicketApi::undo(conn, chat, token).ok_or(Undo::Gone)
+        match token.split_once(' ') {
+            Some((PRESS, _)) => Self::press(shared, conn, token),
+            Some((PR_EDIT, _)) => Self::pr_edit(shared, conn, token),
+            Some((COMMENT, which)) => Self::comment(shared, conn, which),
+            _ => NewTicketApi::undo(conn, chat, token).ok_or(Undo::Gone),
         }
     }
 
-    fn press(shared: &Shared, conn: &mut Connection, token: &str) -> Result<String, Undo> {
+    fn args(token: &str) -> Result<Args, Undo> {
         let raw: Vec<String> = token.split(' ').map(str::to_string).collect();
-        let args = Args::parse(&raw).map_err(|_| Undo::Gone)?;
+        Args::parse(&raw).map_err(|_| Undo::Gone)
+    }
+
+    fn press(shared: &Shared, conn: &mut Connection, token: &str) -> Result<String, Undo> {
+        let args = Self::args(token)?;
         let words = args.words();
         let Some(Action::Button(Ok(button))) = Action::parse(&words, &args) else {
             return Err(Undo::Gone);
@@ -53,5 +66,69 @@ impl ChatUndo {
         } else {
             Err(Undo::Refused(message))
         }
+    }
+
+    fn pr_edit(shared: &Shared, conn: &mut Connection, token: &str) -> Result<String, Undo> {
+        let args = Self::args(token)?;
+        let words = args.words();
+        let Some(Action::PrEdit(Ok(pr))) = Action::parse(&words, &args) else {
+            return Err(Undo::Gone);
+        };
+        let repo = Settings::of(&shared.state_dir)
+            .repo(pr.repo())
+            .ok_or(Undo::Gone)?;
+        let github = Github::find().map_err(|why| Undo::Refused(why.to_string()))?;
+        let (changes, outcome) = PrChange {
+            repo: &repo,
+            pr: &pr,
+            reads: &github,
+            writes: &github,
+        }
+        .apply(args.flag("--base"), &Reviewers::of(&args));
+        let said = if changes.is_empty() {
+            format!("{pr}: nothing to change")
+        } else {
+            format!("{pr} edited")
+        };
+        for changed in changes {
+            Self::shown(shared, conn, changed)?;
+        }
+        outcome.map_err(|why| Undo::Refused(why.line))?;
+        Ok(said)
+    }
+
+    fn comment(shared: &Shared, conn: &mut Connection, which: &str) -> Result<String, Undo> {
+        let [key, id, mark] = which.split(' ').collect::<Vec<_>>()[..] else {
+            return Err(Undo::Gone);
+        };
+        let pr: PrKey = key.parse().map_err(|_| Undo::Gone)?;
+        let mark = mark.parse().map_err(|_| Undo::Gone)?;
+        let repo = Settings::of(&shared.state_dir)
+            .repo(pr.repo())
+            .ok_or(Undo::Gone)?;
+        let github = Github::find().map_err(|why| Undo::Refused(why.to_string()))?;
+        let done = CommentEdit {
+            conn,
+            repo: &repo,
+            pr: &pr,
+            id,
+            reads: &github,
+            writes: &github,
+        }
+        .undo(mark)
+        .map_err(|why| Undo::Refused(why.line))?
+        .ok_or(Undo::Gone)?;
+        let by = Caller::of(conn);
+        let said = done
+            .show(conn, &shared.state_dir, &by)
+            .map_err(|why| Undo::Refused(why.line))?;
+        Ok(said.trim_end().to_string())
+    }
+
+    fn shown(shared: &Shared, conn: &mut Connection, changed: Changed) -> Result<(), Undo> {
+        let by = Caller::of(conn);
+        changed
+            .show(conn, &shared.state_dir, &by)
+            .map_err(|why| Undo::Refused(why.line))
     }
 }

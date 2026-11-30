@@ -66,7 +66,16 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
         parse(&["code", "orders", "unwrap"]),
         Some(Read::Code {
             repo: "orders",
-            pattern: "unwrap"
+            pattern: "unwrap",
+            path: None
+        })
+    );
+    assert_eq!(
+        parse(&["code", "orders", "unwrap", "src"]),
+        Some(Read::Code {
+            repo: "orders",
+            pattern: "unwrap",
+            path: Some("src")
         })
     );
     assert_eq!(

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A mistyped `prw read` names only the missing reads
+- **Fixed** A mistyped `prw read` in a session names only the reads the session lacks, not `pr` and
+  `code` together.
+- **Fixed** A failing-check or conflict pass is no longer told that `pr` and `code` are not its reads.
+  It can run both.
+- **Fixed** `prw read code <repo> <pattern> <path>` now searches under that path. Before, it printed
+  only the usage.
+
 ### `end-pass --no-mark` says the head stays unmarked
 - **Fixed** `prw review end-pass --no-mark` no longer says the head will be marked when its posting
   takes long. It now says the head stays unmarked, as `--no-mark` asks.

@@ -270,9 +270,25 @@ fn a_file_is_shown_at_a_commit_and_a_missing_one_is_an_error() {
 fn a_grep_with_a_bar_finds_either_word_and_no_match_is_empty() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());
-    let found = git.grep(&work, "HEAD", "no-such-text|one").expect("a grep");
+    let found = git
+        .grep(&work, "HEAD", "no-such-text|one", None)
+        .expect("a grep");
     assert_eq!(found, "HEAD:a.txt:1:one\nHEAD:b.txt:1:one\n");
-    assert_eq!(git.grep(&work, "HEAD", "no-such-text").expect("a grep"), "");
+    assert_eq!(
+        git.grep(&work, "HEAD", "no-such-text", None)
+            .expect("a grep"),
+        ""
+    );
+}
+
+#[test]
+fn a_grep_under_a_path_finds_only_that_path() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let found = git
+        .grep(&work, "HEAD", "one", Some("a.txt".into()))
+        .expect("a grep");
+    assert_eq!(found, "HEAD:a.txt:1:one\n");
 }
 
 #[test]

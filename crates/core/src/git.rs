@@ -46,7 +46,13 @@ pub trait Git: Send + Sync {
         count: usize,
         path: Option<String>,
     ) -> Result<String, Failed>;
-    fn grep(&self, dir: &Path, rev: &str, pattern: &str) -> Result<String, Failed>;
+    fn grep(
+        &self,
+        dir: &Path,
+        rev: &str,
+        pattern: &str,
+        path: Option<String>,
+    ) -> Result<String, Failed>;
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;

@@ -12,6 +12,7 @@ use prw_sessions::history::History;
 use prw_sessions::record::Record;
 
 use crate::app::App;
+use crate::help::KIND_VAR;
 
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
@@ -26,7 +27,10 @@ const READS: [(&str, &str); 12] = [
     ("ticket", "ticket <KEY>"),
     ("board", "board [open|<words>]"),
     ("log", "log <repo> [<path>]"),
-    ("code", "code <repo> <pattern> | code <repo> show <path>"),
+    (
+        "code",
+        "code <repo> <pattern> [<path>] | code <repo> show <path>",
+    ),
     ("job", "job <repo> <job-id> <file>"),
     ("session", "session <id> [--last <n>]"),
     ("card", "card <KEY|repo#n>"),
@@ -91,12 +95,29 @@ impl ChatWords<'_> {
             })
             .collect();
         let line = format!("usage: prw read {}", calls.join(" | "));
-        match forms {
-            Some(forms) if !forms.contains(&"pr") || !forms.contains(&"code") => {
-                format!("{line}; pr and code are not this session's reads")
-            }
-            _ => line,
+        let lacks: Vec<&str> = ["pr", "code"]
+            .into_iter()
+            .filter(|read| forms.is_some_and(|forms| !forms.contains(read)))
+            .collect();
+        match lacks[..] {
+            [] => line,
+            [read] => format!("{line}; {read} is not this session's read"),
+            _ => format!(
+                "{line}; {} are not this session's reads",
+                lacks.join(" and ")
+            ),
         }
+    }
+
+    fn guarded_kind(&self) -> Option<prw_core::session::Kind> {
+        let named = std::env::var(KIND_VAR)
+            .ok()
+            .and_then(|word| prw_guard::parse_kind(&word));
+        named.or_else(|| {
+            let conn = self.app.open().ok()?;
+            let record = Record::get(&conn, &Self::session()).ok()??;
+            Some(record.kind)
+        })
     }
 
     fn address(&self, at: &str) -> Reply {
@@ -115,13 +136,7 @@ impl ChatWords<'_> {
     pub fn read(&self, said: Option<Read>) -> Reply {
         let state_dir = self.app.state_dir();
         let Some(said) = said else {
-            let kind = self
-                .app
-                .open()
-                .ok()
-                .and_then(|conn| Record::get(&conn, &Self::session()).ok().flatten())
-                .map(|record| record.kind);
-            return Err(usage(Self::read_usage(kind)));
+            return Err(usage(Self::read_usage(self.guarded_kind())));
         };
         match said {
             Read::List => Ok(Address::list()),
@@ -159,11 +174,15 @@ impl ChatWords<'_> {
                 name: repo,
             }
             .log(path),
-            Read::Code { repo, pattern } => GitHubRead {
+            Read::Code {
+                repo,
+                pattern,
+                path,
+            } => GitHubRead {
                 state_dir,
                 name: repo,
             }
-            .code(pattern),
+            .code(pattern, path),
             Read::CodeShow { repo, path } => GitHubRead {
                 state_dir,
                 name: repo,

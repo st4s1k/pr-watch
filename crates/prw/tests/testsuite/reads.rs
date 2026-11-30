@@ -70,16 +70,21 @@ mod read_usage {
     use testkit::Sandbox;
 
     fn usage(s: &Sandbox, id: &str, kind: &str) -> String {
+        usage_under(s, id, kind, "")
+    }
+
+    fn usage_under(s: &Sandbox, id: &str, row: &str, guarded: &str) -> String {
         let run = s.prw(&["state", "list", "pr", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, ?2, '', '', '', '', '', 1, 'live')",
-            [id, kind],
+            [id, row],
         )
         .unwrap();
-        let run = s.prw_with(&[("PR_WATCH_BACKGROUND", id)], "", &["read", "pr"]);
+        let env = [("PR_WATCH_BACKGROUND", id), ("PRW_SESSION_KIND", guarded)];
+        let run = s.prw_with(&env, "", &["read", "pr"]);
         assert_ne!(run.code, 0, "{}", run.out);
         run.err
     }
@@ -94,6 +99,15 @@ mod read_usage {
         for other in ["list", "<address>", "ticket", "board", "session <id>"] {
             assert!(!line.contains(other), "{other} is not a review's: {line}");
         }
+    }
+
+    #[test]
+    fn a_short_pass_s_read_usage_follows_the_kind_its_guard_holds_it_to() {
+        let s = Sandbox::new(PRW);
+        let id = session_id(Kind::Review, "", "orders", "190");
+        let line = usage_under(&s, id, "check", "review");
+        assert!(line.contains("code <repo> <pattern> [<path>]"), "{line}");
+        assert!(!line.contains("not this session's read"), "{line}");
     }
 
     #[test]

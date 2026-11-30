@@ -23,7 +23,7 @@ fn world(name: &str, worktree: bool) -> (PathBuf, PathBuf) {
 
 fn gate_set(tools: &Path, home: &Path) {
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
-        .args(["run", "gate-set", r#"{"mode":"auto"}"#])
+        .args(["run", "gate-set", r#"{"mode":"calendar"}"#])
         .env("PR_WATCH_TOOLS", tools)
         .env("PR_WATCH_DEV_HOME", home)
         .output()

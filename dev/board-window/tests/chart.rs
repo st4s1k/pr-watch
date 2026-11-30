@@ -36,7 +36,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
 #[test]
 fn the_chart_s_numbers_agree_with_the_typescript_model() {
     let cases: Vec<Value> = serde_json::from_str(include_str!("../fixtures/agree.json")).unwrap();
-    assert_eq!(cases.len(), 9);
+    assert_eq!(cases.len(), 4);
     let tz = TimeZone::get("Europe/Chisinau").expect("the zone");
     for case in cases {
         let name = case["name"].as_str().unwrap();

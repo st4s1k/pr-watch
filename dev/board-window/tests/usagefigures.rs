@@ -4,7 +4,7 @@ use prw_dev::whole::Whole;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{day_ms, iso, now, tz, week_with_builds, Case, DAY, HOUR};
+use usagecase::{iso, now, tz, Case, DAY, HOUR};
 
 fn ok(c: &Case, at: i64) -> Value {
     let got = c.figures(at);
@@ -108,179 +108,6 @@ fn the_resume_line_is_5_under_by_default() {
 }
 
 #[test]
-fn budget_and_rate_figures_are_the_builds_own() {
-    let c = Case::new("figures-builds");
-    let reset = now() + 7 * DAY / 2;
-    let start = reset - 7 * DAY;
-    week_with_builds(&c, reset, 60.0);
-    c.write(
-        "state",
-        "gate.json",
-        json!({"mode": "budget", "budget": 40}),
-    );
-    let got = ok(&c, now());
-    near(&got["builds"], 24.0);
-    assert_eq!(
-        (
-            got["from"].clone(),
-            got["allowed"].clone(),
-            got["day"].clone()
-        ),
-        (Value::Null, Value::Null, Value::Null)
-    );
-    assert_eq!(
-        got["back"],
-        json!(said(start + Whole::of(7.0 * day_ms() * 0.6), "%a %H:%M"))
-    );
-    c.gate(&[]);
-    assert!(held(&c).exists(), "told to the devboard");
-    c.write(
-        "state",
-        "gate.json",
-        json!({"mode": "budget", "budget": 50}),
-    );
-    let got = ok(&c, now());
-    near(&got["builds"], 24.0);
-    assert_eq!(got["back"], json!(""));
-    c.gate(&[]);
-    assert!(!held(&c).exists());
-    let c = Case::new("figures-rate");
-    let reset = now() + 7 * DAY / 2;
-    c.runner("b1", now() - 3 * DAY, "build");
-    c.log(
-        "-Users-x-pr-watch",
-        "b1",
-        &[(now() - 2 * DAY, 10000.0), (now() - 3 * HOUR, 20000.0)],
-    );
-    c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 10000.0)]);
-    c.reading(50.0, reset, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5}));
-    let got = ok(&c, now());
-    near(&got["builds"], 37.5);
-    assert_eq!(got["from"], Value::Null);
-    near(&got["allowed"], 17.5);
-    c.gate(&[]);
-    assert!(held(&c).exists());
-    c.write(
-        "state",
-        "gate.json",
-        json!({"mode": "rate", "rate": 5, "rate_start": 25}),
-    );
-    near(&ok(&c, now())["allowed"], 42.5);
-    c.gate(&[]);
-    assert!(!held(&c).exists());
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 60}));
-    c.gate(&[]);
-    assert!(!held(&c).exists());
-    for mode in ["whole", "workdays", "share"] {
-        c.write("state", "gate.json", json!({"mode": mode}));
-        let got = ok(&c, now());
-        assert_eq!(
-            (
-                got["builds"].clone(),
-                got["calendar"].as_f64(),
-                got["pace"].as_str()
-            ),
-            (Value::Null, Some(50.0), Some("on pace")),
-            "{mode}"
-        );
-    }
-}
-
-fn day_start() -> i64 {
-    now() - 12 * HOUR
-}
-
-fn auto_week(c: &Case, reset: i64, used: f64) {
-    c.runner("b1", now() - 3 * DAY, "build");
-    c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
-    c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 30000.0)]);
-    c.write(
-        "usage",
-        "usage-workday.json",
-        json!({"date": today(), "day": 1.0, "weekend": 0.0}),
-    );
-    c.reading(used, reset, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "auto-daily"}));
-}
-
-#[test]
-fn auto_has_no_pause_words() {
-    let c = Case::new("figures-auto");
-    auto_week(&c, now() + 7 * DAY / 2, 50.0);
-    ok(&c, day_start());
-    let got = ok(&c, now());
-    assert_eq!(
-        (got["opens"].clone(), got["free"].clone()),
-        (json!(""), json!(false))
-    );
-    near(&got["day"], 1.0);
-    near(&got["day_rate"], 13.4);
-    near(&got["from"], 20.0);
-    near(&got["builds"], 0.0);
-    near(&got["allowed"], 5.9);
-}
-
-#[test]
-fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
-    let c = Case::new("figures-pieces");
-    let reset = now() + 7 * DAY / 2;
-    c.runner("b1", now() - 3 * DAY, "build");
-    c.write(
-        "usage",
-        "usage-workday.json",
-        json!({"date": today(), "day": 1.0, "weekend": 0.0}),
-    );
-    c.reading(50.0, reset, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "auto-daily"}));
-    ok(&c, day_start());
-    let kept = c.read("state", "gate-pieces.json");
-    assert_eq!(
-        (kept["week_reset"].clone(), kept.get("start")),
-        (json!(iso(reset)), None),
-        "the week has one start: none is written"
-    );
-    let one = kept["pieces"].as_array().unwrap();
-    assert_eq!(one.len(), 1);
-    for key in ["at", "y0", "per_sec", "day"] {
-        assert!(one[0].get(key).is_some(), "{key}");
-    }
-    assert!(
-        one[0]["at"].as_str().unwrap().ends_with("+02:00"),
-        "a day piece is written in this Mac's zone, Berlin in July"
-    );
-    ok(&c, now());
-    let two = c.read("state", "gate-pieces.json")["pieces"].clone();
-    assert_eq!(two.as_array().unwrap().len(), 2, "a pace piece from now on");
-    assert_eq!(two[0], kept["pieces"][0], "the first one as it was");
-    let old = fs::metadata(c.at("state", "gate-pieces.json"))
-        .unwrap()
-        .modified()
-        .unwrap();
-    ok(&c, now());
-    assert_eq!(
-        fs::metadata(c.at("state", "gate-pieces.json"))
-            .unwrap()
-            .modified()
-            .unwrap(),
-        old,
-        "the same pieces: not written again"
-    );
-    c.write("state", "gate-pieces.json", json!({"week_reset": iso(reset), "pieces": [{"at": iso(now() - 3 * HOUR), "y0": 18.0, "per_sec": 0.0001, "day": 2.0}]}));
-    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 60.0, "after": 50.0}]}));
-    ok(&c, now());
-    let kept = c.read("state", "gate-pieces.json");
-    assert!(
-        kept["pieces"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p["y0"] == json!(18.0)),
-        "the piece stays after a fall"
-    );
-}
-
-#[test]
 fn the_work_day_is_learned_once_a_day() {
     let c = Case::new("figures-workday");
     c.write(
@@ -288,7 +115,7 @@ fn the_work_day_is_learned_once_a_day() {
         "usage-calibration.json",
         json!({"week_per_pct": 10000.0}),
     );
-    c.write("state", "gate.json", json!({"mode": "auto-daily"}));
+    c.write("state", "gate.json", json!({"mode": "workdays"}));
     let noon = |back: i64| now() - 2 * HOUR - back * DAY;
     let weekend = |back: i64| matches!(said(noon(back), "%a").as_str(), "Sat" | "Sun");
     let own: Vec<(i64, f64)> = (1..=28)
@@ -302,21 +129,21 @@ fn the_work_day_is_learned_once_a_day() {
     );
     c.log("-Users-x-pr-watch", "r1", &[(noon(2), 90000.0)]);
     c.reading(50.0, now() + 7 * DAY / 2, Value::Null);
-    ok(&c, now());
+    c.gate(&[]);
     let file = c.read("usage", "usage-workday.json");
     assert_eq!(file["date"], json!(today()));
     near(&file["day"], 1.0);
     near(&file["weekend"], 5.0);
     near(&file["end"], 12.0);
     c.log("-Users-x-pr-watch", "me", &[(noon(3), 99999.0)]);
-    ok(&c, now());
+    c.gate(&[]);
     near(&c.read("usage", "usage-workday.json")["day"], 1.0);
     c.write(
         "usage",
         "usage-workday.json",
         json!({"date": "2000-01-01", "day": 9.0, "weekend": 9.0}),
     );
-    ok(&c, now());
+    c.gate(&[]);
     assert!(
         c.read("usage", "usage-workday.json")["day"]
             .as_f64()

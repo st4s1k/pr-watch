@@ -1697,6 +1697,47 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
 }
 
 #[test]
+fn a_search_pattern_is_not_a_path_and_a_file_outside_stays_refused() {
+    let (s, folder) = world();
+    let run = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits("review", &folder, &[])],
+        )
+    };
+    for command in [
+        r#"grep -n "// \|^abstract\|^}" a.java"#,
+        "grep -rn -A 3 '/api/v1' .",
+        "grep -ne /one -e/two --regexp /three --regexp=/four a.java",
+        "grep --include='*.java' -m1 -- /api a.java",
+        "rg -n -g '*.java' '//.*todo' .",
+    ] {
+        let reply = run(command);
+        assert!(!refused(&reply), "{command}: {}", reply.err);
+    }
+    for command in [
+        "grep // /etc/hosts",
+        "grep /etc/hosts -e x",
+        "grep -e x /etc/hosts",
+        "grep -f patterns /etc/hosts",
+        "grep -f /etc/hosts a.java",
+        "grep -nf/etc/hosts a.java",
+        "grep --file=/etc/hosts a.java",
+        "grep -Y /etc/hosts a.java",
+        "grep /etc/host*",
+        "grep -e /etc/host? a.java",
+        "rg --files /etc",
+        "rg -e x /etc/hosts",
+        "cat /etc/hosts",
+    ] {
+        let reply = run(command);
+        assert!(refused(&reply), "{command}: {} {}", reply.code, reply.err);
+    }
+}
+
+#[test]
 fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     let (s, folder) = world();
     let pom = s.home().join(".m2/repository/a/b/c.pom");

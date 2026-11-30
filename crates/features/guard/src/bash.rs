@@ -72,7 +72,12 @@ impl BashCall<'_> {
         if scripts.runs(&self.words) {
             return Ok(Pass::Plain);
         }
-        let reading = |name, args| ReadCall { call, name, args };
+        let reading = |name, args| ReadCall {
+            call,
+            name,
+            args,
+            expandable: self.words.expandable(),
+        };
         let build = BuildCall {
             call,
             words: &self.words,

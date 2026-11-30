@@ -180,15 +180,14 @@ impl Act {
             let pr = PullRequest::load(ctx, &key)?;
             let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
             let picture = ctx.picture(&key)?;
+            let free = picture.mine && !Close::at_work(ctx, state_dir, &key)?;
             let waiting = !picture.reviewed()
                 && if picture.mine {
-                    Start::holder(ctx, &key)?.is_none()
+                    free
                 } else {
                     pr.waits_for_github()
                 };
-            let marked = picture.mine
-                && Start::holder(ctx, &key)?.is_none()
-                && Self::text_or_sources_changed(ctx, &key);
+            let marked = free && Self::text_or_sources_changed(ctx, &key);
             if !in_review && !waiting && !marked {
                 continue;
             }

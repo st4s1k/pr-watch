@@ -12,13 +12,21 @@ pub struct Ask {
     pub before: Vec<String>,
 }
 
-pub trait Build {
+pub trait Plans {
     fn say(&mut self, line: &str);
     fn read(&mut self, path: &str) -> String;
+    fn write(&mut self, path: &str, text: &str);
     fn plan_file(&mut self) -> String;
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End;
     fn size(&self) -> String;
     fn plan_task(&mut self, file: &str, wrong: &str) -> String;
+    fn stage(&mut self, note: &str);
+    fn pick(&self) -> Pick;
+    fn base(&mut self) -> String;
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
+}
+
+pub trait Build: Plans {
     fn build_task(&mut self, plan: &str) -> String;
     fn fresh(&mut self, first: bool) -> bool;
     fn review_file(&mut self) -> String;
@@ -27,11 +35,6 @@ pub trait Build {
     fn reviewed(&self) -> bool {
         Session::reviewed(&self.size())
     }
-    fn stage(&mut self, note: &str);
-    fn pick(&self) -> Pick;
-    fn base(&mut self) -> String;
-    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
-    fn write(&mut self, path: &str, text: &str);
 }
 
 pub struct PlanBuild;
@@ -51,7 +54,12 @@ impl PlanBuild {
         answer.rsplit('/').next().unwrap_or(answer).to_string()
     }
 
-    fn plan(b: &mut dyn Build, fit: &PlanFit, wrong: &str, ask: &mut Ask) -> Result<String, End> {
+    pub fn plan_once(b: &mut dyn Plans, wrong: &str) -> Result<String, End> {
+        let fit = PlanFit::of(&b.pick());
+        Self::plan(b, &fit, wrong, &mut Ask::default())
+    }
+
+    fn plan(b: &mut dyn Plans, fit: &PlanFit, wrong: &str, ask: &mut Ask) -> Result<String, End> {
         b.stage("planning");
         let file = b.plan_file();
         let beside = PlanFit::beside(&file);

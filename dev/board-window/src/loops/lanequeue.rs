@@ -1,3 +1,4 @@
+use super::handholds::HandHolds;
 use super::pick::Pick;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
@@ -22,7 +23,8 @@ impl LaneQueue<'_> {
     pub fn buildable(&self, kept: &mut Kept) -> Vec<Item> {
         let ship = self.0;
         let queue = &ship.q.pairs.root;
-        let waits = Waits::read(&DevHome::of(&ship.q.tools).join("state"));
+        let state = DevHome::of(&ship.q.tools).join("state");
+        let waits = Waits::read(&state);
         self.ended_without_picture(&waits);
         let pause = self.pause_mark();
         let pause = pause.trim();
@@ -32,6 +34,7 @@ impl LaneQueue<'_> {
             .into_iter()
             .map(|(item, ..)| item)
             .filter(|item| !waits.contains_key(&item.id) || paused(&item.id))
+            .filter(|item| !HandHolds::holds(&state, &item.id))
             .collect();
         let known = found
             .iter()

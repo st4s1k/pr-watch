@@ -78,7 +78,7 @@ svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --li
 <g class="b ses" data-state="step:waits"><rect x="620" y="530" width="210" height="56" rx="10"/><text class="t" x="632" y="553">Waits for a subtask</text><text class="s o" x="632" y="572">the subtask it waits for</text></g>
 <g class="b ses" data-state="step:finishing"><rect x="780" y="1370" width="180" height="56" rx="10"/><text class="t" x="792" y="1393">Finishing</text><text class="s o" x="792" y="1412">build session · delivery</text></g>
 <g class="b ses end" data-state="step:done"><rect x="780" y="1480" width="180" height="56" rx="10"/><rect class="inner" x="784" y="1484" width="172" height="48" rx="7"/><text class="t" x="792" y="1503">Done</text><text class="s o" x="792" y="1522">session ends after 30 min</text></g>
-<g class="b stop" data-state="step:over"><rect x="20" y="1480" width="180" height="56" rx="10"/><text class="t" x="32" y="1503">Over</text><text class="s o" x="32" y="1522">you · next subtask</text></g>
+<g class="b stop" data-state="step:over"><rect x="20" y="1480" width="180" height="56" rx="10"/><text class="t" x="32" y="1503">Over</text><text class="s o" x="32" y="1522">app · next subtask</text></g>
 <rect class="grp" x="230" y="658" width="760" height="290" rx="14"/><text class="gl" x="230" y="650">OPEN</text>
 <path class="e" d="M200 872.5 L230 872.5" marker-end="url(#a)" data-part="pr" data-moves="Held&gt;In review;Held&gt;Fixing;Held&gt;Waits for GitHub;Held&gt;Pushing;Held&gt;Staged;Held&gt;Your call"/>
 <path class="e" d="M230 879.5 L200 879.5" marker-end="url(#a)" data-part="pr" data-moves="In review&gt;Held;Waits for GitHub&gt;Held"/>

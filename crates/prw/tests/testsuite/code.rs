@@ -2539,6 +2539,34 @@ mod table_walk {
         found
     }
 
+    fn unmovable(table: &TableDef) -> Vec<String> {
+        table
+            .states
+            .iter()
+            .filter(|state| !state.end)
+            .filter_map(|state| {
+                let (who, needed): (&[Who], &str) = match state.owner {
+                    Owner::You => (&[Who::You], "you"),
+                    Owner::Session(_) | Owner::Itself => (&[Who::ANY_SESSION], "a session"),
+                    Owner::App => (&[Who::App, Who::Check], "app or check"),
+                    Owner::Github => (&[Who::Check], "check"),
+                    Owner::Nobody => return None,
+                };
+                let moved = table
+                    .next_from(state.id)
+                    .any(|row| row.by.iter().any(|by| by.is_among(who)));
+                (!moved).then(|| {
+                    format!(
+                        "{}: {} is owned by {} but no row out of it is sent by {needed}",
+                        table.name,
+                        state.id,
+                        state.owner.word()
+                    )
+                })
+            })
+            .collect()
+    }
+
     fn registry() -> Registry {
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
@@ -2697,6 +2725,33 @@ mod table_walk {
             lines(&made, &[]),
             ["t: has no end state and is not in the loop list"]
         );
+    }
+
+    #[test]
+    fn a_state_its_owner_cannot_move_is_named() {
+        let yours = || StateDef {
+            owner: Owner::You,
+            ..state("new", false)
+        };
+        let made = |by: &'static [Who<'static>]| {
+            table(
+                vec![yours(), state("done", true)],
+                vec![row(Some("new"), "close", "done", by)],
+            )
+        };
+
+        assert_eq!(
+            unmovable(&made(&[Who::App])),
+            ["t: new is owned by you but no row out of it is sent by you"]
+        );
+        assert_eq!(unmovable(&made(&[Who::You])), Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_state_has_an_owner_who_can_move_it() {
+        let found: Vec<String> = registry().tables().iter().flat_map(unmovable).collect();
+
+        assert!(found.is_empty(), "{}", found.join("\n"));
     }
 
     #[test]

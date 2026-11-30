@@ -1,5 +1,6 @@
 use super::Check;
-use std::path::{Path, PathBuf};
+use crate::program::Program;
+use std::path::Path;
 use std::process::Command;
 
 pub struct TicketboardTests;
@@ -9,10 +10,7 @@ impl TicketboardTests {
         if !Check::changed(tools, |path| path.starts_with("dev/ticketboard/")) {
             return (true, String::new());
         }
-        let cargo = std::env::var_os("CARGO")
-            .filter(|path| !path.is_empty())
-            .map_or_else(crate::program::Program::cargo, PathBuf::from);
-        let mut tests = Command::new(cargo);
+        let mut tests = Command::new(Program::cargo_of_env());
         tests
             .args(["nextest", "run", "--manifest-path"])
             .arg(tools.join("ticketboard/crates/ticketboard/Cargo.toml"));

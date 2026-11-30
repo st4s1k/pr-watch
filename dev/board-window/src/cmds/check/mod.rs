@@ -1,7 +1,9 @@
+mod lints;
 mod ticketboard;
 mod window;
 
 use crate::cmds::devhome::DevHome;
+use lints::LintTests;
 use ticketboard::TicketboardTests;
 use window::WindowTests;
 
@@ -20,7 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window] [strings]";
-pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
+pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests with the lint gate, and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
 pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"];
 const OWN_TEMP: [&str; 2] = ["tests", "window"];
@@ -157,10 +159,14 @@ impl Check {
         ))
     }
 
-    fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
+    fn changed_files(tools: &Path) -> Vec<String> {
         let listed =
             Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
-        listed.lines().any(wanted)
+        listed.lines().map(String::from).collect()
+    }
+
+    fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
+        Self::changed_files(tools).iter().any(|path| wanted(path))
     }
 
     fn tsc_version() -> String {
@@ -280,7 +286,8 @@ impl Check {
                     return (false, said);
                 }
                 let (passed, board) = TicketboardTests::run(tools, tmp);
-                (passed, said + &board)
+                let (linted, lints) = LintTests::run(tools, tmp);
+                (passed && linted, said + &board + &lints)
             }
             _ => Strings::here().check(&tools.join(".."), false),
         }

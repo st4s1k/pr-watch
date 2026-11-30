@@ -1,4 +1,5 @@
 use super::cargo::Checks;
+use super::lints::Lints;
 
 const NAMED: usize = 3;
 
@@ -77,14 +78,17 @@ impl Wrong {
     }
 
     fn lints(checks: &Checks) -> String {
+        let gate = Lints::command_line();
         let mut runs: Vec<String> = vec![];
         if checks.app || checks.crates.is_empty() {
-            runs.push("at the root run `$HOME/.cargo/bin/cargo fmt --check`, and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there".to_string());
+            runs.push(format!(
+                "at the root run `$HOME/.cargo/bin/cargo fmt --check`, and `{gate} .` there"
+            ));
         }
         runs.extend(checks.crates.iter().map(|dir| {
             format!(
                 "run `$HOME/.cargo/bin/cargo fmt --manifest-path {dir}/Cargo.toml --check` and \
-                 `$HOME/.cargo/bin/cargo clippy --manifest-path {dir}/Cargo.toml --all-targets -- -D warnings`"
+                 `{gate} {dir}`"
             )
         }));
         runs.join("; ")

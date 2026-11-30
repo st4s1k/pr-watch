@@ -11,7 +11,7 @@ The program is Rust (`crates/`, one cargo workspace at the repo's root); run its
 
 ```bash
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
+./dev/board-window/target/release/prw-dev run lints .   # clippy, held to clippy_baseline.json
 cargo nextest run                      # all tests; one test: cargo nextest run -p prw -E 'test(release_cut)'
 cargo test --doc                       # doctests (nextest runs none)
 ```

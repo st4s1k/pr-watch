@@ -17,3 +17,9 @@ Why: the maintainer, 2026-11-23, answered "Yes (Recommended)" to "[slop-video-1]
 the way the app's ship does, with a cleanup part first if there's a big backlog?" (`dev/topics/slop-video.md`, "## Dig", option
 D). The devboard is 65,110 source lines, 31 % of the Rust. Measured the same day: `cargo fmt --check` there shows 11,106 hunks
 in 647 of 684 files, and clippy shows 77 warnings. So the item has a cleanup part first, and the check turns on after it.
+
+Then (2026-11-30) clippy runs through one gate, `prw-dev run lints`, for the app, the devboard and the ticket board. It
+fails on a warning that the folder's `clippy_baseline.json` does not count, and on a baseline that grows. With no such
+file, every warning fails. This replaces "with no config file for the devboard": the devboard may have a `clippy.toml`.
+Why: the maintainer, 2026-11-30, confirmed the item "Strict clippy lints: new code adds none, and a baseline of the old ones
+only shrinks". The strict lints need old warnings to wait in a baseline while new code is held to them.

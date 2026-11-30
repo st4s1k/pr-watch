@@ -1,6 +1,7 @@
 use super::Check;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
+use crate::program::Program;
 use crate::ship::cargo::{Cargo, GUARD_TESTS};
 use std::fs;
 use std::io::Write;
@@ -56,9 +57,7 @@ impl WindowTests {
     }
 
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
-        let cargo = std::env::var_os("CARGO")
-            .filter(|path| !path.is_empty())
-            .map_or_else(crate::program::Program::cargo, PathBuf::from);
+        let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
         let nextest = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);

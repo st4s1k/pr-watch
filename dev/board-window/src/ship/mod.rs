@@ -1,3 +1,4 @@
+pub mod baseline;
 pub mod cargo;
 pub mod checked;
 pub mod clash;
@@ -10,6 +11,7 @@ pub mod held;
 pub mod hold;
 pub mod lane;
 pub mod leftovers;
+pub mod lints;
 pub mod macwait;
 pub mod park;
 pub mod parsed;
@@ -23,6 +25,7 @@ pub mod sessionend;
 pub mod shipped;
 pub mod shipping;
 pub mod suite;
+pub mod warning;
 pub mod world;
 pub mod wrong;
 

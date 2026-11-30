@@ -45,6 +45,7 @@ if [ -n "${FAIL_TICKETBOARD:-}" ]; then
     *"ticketboard/crates/ticketboard/Cargo.toml"*) echo "ticketboard failed"; exit 1 ;;
   esac
 fi
+if [ -n "${LINT:-}" ] && [ "$1" = clippy ]; then echo "$LINT"; exit 0; fi
 [ -n "${FLAKE:-}" ] || exit 0
 case "$*" in
   *--doc*) exit 0 ;;
@@ -574,6 +575,21 @@ fn a_commit_that_changes_the_ticket_board_runs_its_tests_and_a_failure_fails_the
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(
         bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"),
+        "{}",
+        bad.out
+    );
+}
+
+#[test]
+fn a_devboard_commit_with_a_new_warning_fails_the_window_and_names_it() {
+    let m = made("lint");
+    committed(&m, "dev/board-window/src/x.rs");
+    let warning = r#"{"reason":"compiler-message","message":{"level":"warning","code":{"code":"clippy::a"},"spans":[{"is_primary":true,"file_name":"src/x.rs","line_start":7,"column_start":1}]}}"#;
+    let bad = m.run(&["--no-update", "window"], &[("LINT", warning)]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(
+        bad.out.contains("new warning: clippy::a src/x.rs:7")
+            && bad.out.ends_with("FAILED: window\n"),
         "{}",
         bad.out
     );

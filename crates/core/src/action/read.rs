@@ -40,6 +40,7 @@ pub enum Read<'a> {
     Code {
         repo: &'a str,
         pattern: &'a str,
+        path: Option<&'a str>,
     },
     CodeShow {
         repo: &'a str,
@@ -78,7 +79,16 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
         },
         ["job", repo, id, file] => Read::Job { repo, id, file },
         ["code", repo, "show", path] => Read::CodeShow { repo, path },
-        ["code", repo, pattern] => Read::Code { repo, pattern },
+        ["code", repo, pattern] => Read::Code {
+            repo,
+            pattern,
+            path: None,
+        },
+        ["code", repo, pattern, path] => Read::Code {
+            repo,
+            pattern,
+            path: Some(path),
+        },
         _ => return None,
     })
 }

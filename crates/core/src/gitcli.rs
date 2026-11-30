@@ -288,8 +288,17 @@ impl Git for GitCli {
         self.run(dir, &args)
     }
 
-    fn grep(&self, dir: &Path, rev: &str, pattern: &str) -> Result<String, Failed> {
-        let args = ["grep", "-n", "-I", "-E", "-e", pattern, rev];
+    fn grep(
+        &self,
+        dir: &Path,
+        rev: &str,
+        pattern: &str,
+        path: Option<String>,
+    ) -> Result<String, Failed> {
+        let mut args = vec!["grep", "-n", "-I", "-E", "-e", pattern, rev];
+        if let Some(path) = &path {
+            args.extend(["--", path]);
+        }
         let (_, out) = self.read(dir, &args, &[1])?;
         Ok(out)
     }

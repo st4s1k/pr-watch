@@ -116,8 +116,8 @@ impl<'a> GitHubRead<'a> {
         self.source(|code| code.log(path))
     }
 
-    pub fn code(&self, pattern: &str) -> Result<String, Failure> {
-        self.source(|code| code.code(pattern))
+    pub fn code(&self, pattern: &str, path: Option<&str>) -> Result<String, Failure> {
+        self.source(|code| code.code(pattern, path))
     }
 
     pub fn show(&self, path: &str) -> Result<String, Failure> {

@@ -10,6 +10,11 @@ use crate::arg::Arg;
 const COMMITS: usize = 30;
 const FOUND: usize = 200;
 
+fn under(path: Option<&str>) -> Result<Option<String>, Failure> {
+    let path = path.map(|path| Arg(path).path()).transpose()?;
+    Ok(path.map(String::from))
+}
+
 pub(crate) struct CodeText<'a> {
     pub(crate) repo: &'a Repo,
     pub(crate) git: &'a dyn Git,
@@ -39,10 +44,7 @@ impl CodeText<'_> {
     }
 
     pub(crate) fn log(&self, path: Option<&str>) -> Result<String, Failure> {
-        let path = path
-            .map(|path| Arg(path).path())
-            .transpose()?
-            .map(String::from);
+        let path = under(path)?;
         let clone = self.main_clone()?;
         self.git
             .log(&clone, "origin/main", COMMITS, path)
@@ -50,16 +52,17 @@ impl CodeText<'_> {
             .map_err(|why| usage(said(why)))
     }
 
-    pub(crate) fn code(&self, pattern: &str) -> Result<String, Failure> {
+    pub(crate) fn code(&self, pattern: &str, path: Option<&str>) -> Result<String, Failure> {
         let pattern = Arg(pattern).pattern()?;
+        let path = under(path)?;
         let clone = self.main_clone()?;
-        self.grep(&clone, "origin/main", pattern)
+        self.grep(&clone, "origin/main", pattern, path)
     }
 
     pub(crate) fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
         let (n, pattern) = (Arg(n).number()?, Arg(pattern).pattern()?);
         let clone = self.pr_clone(n)?;
-        self.grep(&clone, &format!("refs/remotes/pr/{n}"), pattern)
+        self.grep(&clone, &format!("refs/remotes/pr/{n}"), pattern, None)
     }
 
     pub(crate) fn show(&self, path: &str) -> Result<String, Failure> {
@@ -80,10 +83,16 @@ impl CodeText<'_> {
             .map_err(usage)
     }
 
-    fn grep(&self, clone: &Path, rev: &str, pattern: &str) -> Result<String, Failure> {
+    fn grep(
+        &self,
+        clone: &Path,
+        rev: &str,
+        pattern: &str,
+        path: Option<String>,
+    ) -> Result<String, Failure> {
         let out = self
             .git
-            .grep(clone, rev, pattern)
+            .grep(clone, rev, pattern, path)
             .map_err(|why| usage(said(why)))?;
         let prefix = format!("{rev}:");
         let lines: Vec<&str> = out.lines().collect();

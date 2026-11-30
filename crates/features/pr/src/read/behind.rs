@@ -1,8 +1,10 @@
 use crate::answer::Pull;
 use crate::picture::Picture;
 use crate::Error;
+use prw_core::log;
 use prw_core::prkey::PrKey;
-use serde_json::Value;
+use serde::de::Error as _;
+use serde::Deserialize;
 
 const NOT_CI: &str = "stale main";
 
@@ -68,7 +70,7 @@ impl<'a> Behind<'a> {
             "api",
             &format!("repos/{}/branches/{base}", self.repo),
             "--jq",
-            ".commit.sha",
+            "{sha: .commit.sha}",
         ]
         .map(String::from)
         .to_vec()
@@ -92,26 +94,44 @@ impl<'a> Behind<'a> {
         for at in 0..self.pictures.len() {
             let sibling = self.sibling_tip(&self.pictures[at].base);
             self.pictures[at].base_pr = sibling.as_ref().map_or(0, |(_, number)| *number);
-            if wanted(&self.pictures[at]) {
-                let pic = self.pictures[at].clone();
-                let tip = match sibling {
-                    Some((tip, _)) => tip,
-                    None => ask(format!("{} base", pic.base), self.tip_args(&pic.base))
-                        .map(|out| out.trim().to_string())
-                        .unwrap_or_default(),
-                };
-                if tip.is_empty() {
-                    continue;
-                }
-                let compare = self.compare_args(&tip, &pic.head);
-                if let Ok(out) = ask(format!("{} compare", pic.key), compare) {
-                    let (lacks, forked) = compared(&out);
-                    self.pictures[at].behind_by = lacks;
-                    self.pictures[at].forked = forked;
-                }
-                self.pictures[at].tip = tip.chars().take(7).collect();
+            if !wanted(&self.pictures[at]) {
+                continue;
+            }
+            let theirs = sibling.map(|(sha, _)| sha);
+            let Some(tip) = self.base_tip(&self.pictures[at], theirs, ask) else {
+                continue;
+            };
+            let compared = self.compare(&self.pictures[at], &tip, ask);
+            let pic = &mut self.pictures[at];
+            pic.tip = short(&tip);
+            if let Some(counts) = compared {
+                (pic.behind_by, pic.forked) = counts;
             }
         }
+    }
+
+    fn base_tip(
+        &self,
+        pic: &Picture,
+        sibling: Option<String>,
+        ask: &mut impl FnMut(String, Vec<String>) -> Result<String, Error>,
+    ) -> Option<String> {
+        if sibling.is_some() {
+            return sibling;
+        }
+        let out = ask(format!("{} base", pic.base), self.tip_args(&pic.base)).ok()?;
+        whole(&pic.key, "tip", tip_of(&out))
+    }
+
+    fn compare(
+        &self,
+        pic: &Picture,
+        tip: &str,
+        ask: &mut impl FnMut(String, Vec<String>) -> Result<String, Error>,
+    ) -> Option<(u32, String)> {
+        let args = self.compare_args(tip, &pic.head);
+        let out = ask(format!("{} compare", pic.key), args).ok()?;
+        whole(&pic.key, "compare", compared(&out))
     }
 
     pub fn into_pictures(self) -> Vec<Picture> {
@@ -136,15 +156,42 @@ fn number_of(key: &str) -> u64 {
     key.parse::<PrKey>().map_or(0, |pr| pr.number())
 }
 
-fn compared(out: &str) -> (u32, String) {
-    let read: Value = serde_json::from_str(out).unwrap_or_default();
-    (
-        u32::try_from(read["behind"].as_u64().unwrap_or(0)).unwrap_or(0),
-        read["base"]
-            .as_str()
-            .unwrap_or_default()
-            .chars()
-            .take(7)
-            .collect(),
-    )
+fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option<T> {
+    read.inspect_err(|why| log::action(&format!("{key}: GitHub's {what} is cut ({why})")))
+        .ok()
 }
+
+fn short(sha: &str) -> String {
+    sha.chars().take(7).collect()
+}
+
+fn some_sha(sha: String) -> Result<String, serde_json::Error> {
+    if sha.is_empty() {
+        return Err(serde_json::Error::custom("an empty sha"));
+    }
+    Ok(sha)
+}
+
+#[derive(Deserialize)]
+struct Tip {
+    sha: String,
+}
+
+fn tip_of(out: &str) -> Result<String, serde_json::Error> {
+    some_sha(serde_json::from_str::<Tip>(out)?.sha)
+}
+
+#[derive(Deserialize)]
+struct Compared {
+    behind: u32,
+    base: String,
+}
+
+fn compared(out: &str) -> Result<(u32, String), serde_json::Error> {
+    let read: Compared = serde_json::from_str(out)?;
+    Ok((read.behind, short(&some_sha(read.base)?)))
+}
+
+#[cfg(test)]
+#[path = "tests/behind.rs"]
+mod tests;

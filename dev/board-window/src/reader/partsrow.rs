@@ -37,6 +37,16 @@ pub struct PartsRow {
 }
 
 impl PartsRow {
+    pub fn next_after(&self, building: bool) -> Option<u32> {
+        if building {
+            self.total
+                .filter(|total| *total > self.part)
+                .map(|_| self.part + 1)
+        } else {
+            Some(self.part).filter(|part| self.queued && *part > 1)
+        }
+    }
+
     pub fn words(&self, open: bool) -> (String, String, String) {
         if self.queued {
             if self.part <= 1 {

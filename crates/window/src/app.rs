@@ -2,6 +2,7 @@ use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
 use crate::appmenu::AppMenu;
 use crate::ask::Ask;
+use crate::asked::Asked;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
 use crate::chatpane::ChatGo;
@@ -27,8 +28,6 @@ use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
 use crate::myprs::MyPrs;
 use crate::pane::Pane;
-use crate::panelgrip::PanelGrip;
-use crate::panelsizes::PanelSizes;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
 use crate::pending::{self, Control, Ended, Listed};
@@ -51,6 +50,7 @@ use crate::settings::{Section, SettingsAsk};
 use crate::shell::{Shell, Told};
 use crate::shutdownask::ShutdownAsk;
 use crate::slot::Slot;
+use crate::slotpanels::SlotPanels;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::standalone::Standalone;
@@ -67,8 +67,8 @@ use crate::waitform::WaitForm;
 use crate::welcome::{Go, Shown};
 use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
 use crate::windowhosts::WindowHosts;
-use eframe::egui::{self, Context, Frame, Panel, Rect, Ui};
-use prw_ui::theme;
+use crate::windowsdrawn::WindowsDrawn;
+use eframe::egui::{self, Context, Rect, Ui};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -1266,173 +1266,100 @@ impl App {
         }
     }
 
-    fn clip_slot(ui: &mut Ui, look: &mut Look<'_>, tool: Tool) {
-        let rect = ui.max_rect();
-        ui.allocate_rect(rect, egui::Sense::hover());
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(rect)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        child.shrink_clip_rect(rect);
-        look.tool_slot(&mut child, tool);
-    }
-
     pub fn frame_ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
+        let (mut asked, drawn) = self.draw_frame(ui);
+        let action = asked.action.take();
+        let card_action = asked.card_action.take();
+        self.record_draw_lag();
+        self.answer_panes(asked, ui.ctx());
+        self.answer_windows(drawn.doubled, drawn.acts);
+        self.follow_wants();
+        let answered = self.show_dialogs(ui.ctx());
+        self.show_add_repo(ui.ctx(), drawn.added);
+        self.show_search(ui.ctx(), drawn.found);
+        self.list_action(action);
+        let switched = self.state.repo_switch.take();
+        if let Some(card_action) = card_action.or(answered).or(switched) {
+            self.send_card_action(card_action);
+        }
+    }
+
+    fn draw_frame(&mut self, ui: &mut Ui) -> (Asked, WindowsDrawn) {
         self.state.settings.begin_frame();
         self.pane_rects.clear();
-        let left_open = self.frame.left_top.open;
-        let right_open = self.frame.right_top.open;
-        let bottom_left = self.frame.left_bottom.open;
-        let bottom_right = self.frame.right_bottom.open;
-        let middle = self.frame.middle_pane();
-        let t = theme::tokens(ui.ctx());
         let mut look = Look {
             state: &mut self.state,
             focused: &mut self.focused,
             pane_rects: &mut self.pane_rects,
-            action: None,
-            card_action: None,
-            settings_asks: Vec::new(),
-            go: None,
-            tickets_read: None,
-            errors_ask: None,
-            activity_go: None,
-            logs_go: None,
-            sessions_go: None,
-            reviews_go: None,
-            queue_go: None,
-            usage_go: None,
-            recent_go: None,
-            chat_go: None,
+            asked: Asked::default(),
         };
-        let sizes = self.frame.sizes;
-        let mut seen = sizes;
-        if bottom_left.is_some() || bottom_right.is_some() {
-            let max_bottom = PanelSizes::bottom_limit(ui.available_height());
-            let wanted = sizes.bottom_fit(ui.available_height());
-            let grip = PanelGrip::tall(ui, "slot_bottom", wanted);
-            grip.hold(ui);
-            let bottom = Panel::bottom("slot_bottom")
-                .resizable(true)
-                .default_size(wanted)
-                .size_range(theme::BOTTOM_MIN..=max_bottom)
-                .frame(Frame::new().fill(t.bg))
-                .show(ui, |ui| match (bottom_left, bottom_right) {
-                    (Some(left), Some(right)) => {
-                        let max_half = PanelSizes::half_limit(ui.available_width());
-                        let wanted = sizes.half_fit(ui.available_width());
-                        let half_grip = PanelGrip::wide(ui, "slot_left_bottom", wanted);
-                        half_grip.hold(ui);
-                        let half = Panel::left("slot_left_bottom")
-                            .resizable(true)
-                            .default_size(wanted)
-                            .size_range(theme::SIDE_MIN..=max_half)
-                            .frame(Frame::new().fill(t.bg))
-                            .show(ui, |ui| look.tool_slot(ui, left));
-                        egui::CentralPanel::default()
-                            .frame(Frame::new().fill(t.bg))
-                            .show(ui, |ui| look.tool_slot(ui, right));
-                        Some(half_grip.kept(sizes.bottom_left, half.response.rect.width()))
-                    }
-                    (Some(tool), None) | (None, Some(tool)) => {
-                        look.tool_slot(ui, tool);
-                        None
-                    }
-                    (None, None) => None,
-                });
-            seen.bottom = grip.kept(sizes.bottom, bottom.response.rect.height());
-            if let Some(half) = bottom.inner {
-                seen.bottom_left = half;
-            }
+        let seen = SlotPanels {
+            frame: &self.frame,
+            look: &mut look,
         }
-        let width = ui.available_width();
-        let max_side = PanelSizes::side_limit(width);
-        if let Some(tool) = left_open {
-            let fill = if tool == Tool::Repos { t.side } else { t.bg };
-            let wanted = sizes.left_fit(width);
-            let grip = PanelGrip::wide(ui, "slot_left_top", wanted);
-            grip.hold(ui);
-            let left = Panel::left("slot_left_top")
-                .resizable(true)
-                .default_size(wanted)
-                .size_range(theme::SIDE_MIN..=max_side)
-                .frame(Frame::new().fill(fill))
-                .show(ui, |ui| Self::clip_slot(ui, &mut look, tool));
-            seen.left = grip.kept(sizes.left, left.response.rect.width());
-        }
-        if let Some(tool) = right_open {
-            let fill = if tool == Tool::Repos { t.side } else { t.bg };
-            let wanted = sizes.right_fit(width);
-            let grip = PanelGrip::wide(ui, "slot_right_top", wanted);
-            grip.hold(ui);
-            let right = Panel::right("slot_right_top")
-                .resizable(true)
-                .default_size(wanted)
-                .size_range(theme::SIDE_MIN..=max_side)
-                .frame(Frame::new().fill(fill))
-                .show(ui, |ui| Self::clip_slot(ui, &mut look, tool));
-            seen.right = grip.kept(sizes.right, right.response.rect.width());
-        }
-        egui::CentralPanel::default()
-            .frame(Frame::new().fill(t.bg))
-            .show(ui, |ui| look.draw(ui, middle));
+        .draw(ui);
         let drawn = self
             .hosts
             .draw(ui.ctx(), &mut self.frame.windows, &*self.prw, &mut look);
-        let (action, card_action, mut settings_asks, go, tickets_read) = (
-            look.action,
-            look.card_action,
-            look.settings_asks,
-            look.go,
-            look.tickets_read,
-        );
-        let errors_ask = look.errors_ask;
-        let (activity_go, logs_go, sessions_go) =
-            (look.activity_go, look.logs_go, look.sessions_go);
-        let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
-        let (recent_go, chat_go) = (look.recent_go, look.chat_go);
-        if self.on_screen(Pane::Reviews) {
-            if let Some(reviews) = &self.state.reviews.answer {
-                let prw = &*self.prw;
-                self.state
-                    .draw_lag
-                    .record(reviews, prw_core::clock::now(), |key, state, gap| {
-                        prw.draw_lag(key, state, gap)
-                    });
-            }
-        }
         self.frame.sizes = seen;
-        self.go(go);
-        self.errors_ask(errors_ask);
-        self.activity_go(activity_go, ui.ctx());
-        self.logs_go(logs_go);
-        self.sessions_go(sessions_go);
-        self.reviews_go(reviews_go, ui.ctx());
-        self.queue_go(queue_go, ui.ctx());
-        self.usage_go(usage_go);
-        self.recent_go(recent_go);
-        self.chat_go(chat_go);
-        if let Some(read) = tickets_read {
+        (look.asked, drawn)
+    }
+
+    fn record_draw_lag(&mut self) {
+        if !self.on_screen(Pane::Reviews) {
+            return;
+        }
+        if let Some(reviews) = &self.state.reviews.answer {
+            let prw = &*self.prw;
+            self.state
+                .draw_lag
+                .record(reviews, prw_core::clock::now(), |key, state, gap| {
+                    prw.draw_lag(key, state, gap)
+                });
+        }
+    }
+
+    fn answer_panes(&mut self, mut asked: Asked, ctx: &Context) {
+        self.go(asked.go);
+        self.errors_ask(asked.errors_ask);
+        self.activity_go(asked.activity_go, ctx);
+        self.logs_go(asked.logs_go);
+        self.sessions_go(asked.sessions_go);
+        self.reviews_go(asked.reviews_go, ctx);
+        self.queue_go(asked.queue_go, ctx);
+        self.usage_go(asked.usage_go);
+        self.recent_go(asked.recent_go);
+        self.chat_go(asked.chat_go);
+        if let Some(read) = asked.tickets_read {
             self.state.tickets.read(&*self.prw, read);
         }
-        self.state.settings.finish_frame(&mut settings_asks);
-        for ask in settings_asks {
-            if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
-                self.hosts.add_repo = Some(Standalone::Settings);
-                self.state.add_repo.get_or_insert_with(AddRepo::new);
-                continue;
-            }
-            self.state.settings.send(ask, &*self.prw);
+        self.state.settings.finish_frame(&mut asked.settings_asks);
+        for ask in asked.settings_asks {
+            self.settings_ask(ask);
         }
+    }
+
+    fn settings_ask(&mut self, ask: SettingsAsk) {
+        if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
+            self.hosts.add_repo = Some(Standalone::Settings);
+            self.state.add_repo.get_or_insert_with(AddRepo::new);
+            return;
+        }
+        self.state.settings.send(ask, &*self.prw);
+    }
+
+    fn answer_windows(&mut self, doubled: bool, acts: Vec<Act>) {
         self.hosts.keep_only(&self.frame.windows);
-        if drawn.doubled {
+        if doubled {
             self.open_search(Scope::All);
         }
-        for act in drawn.acts {
+        for act in acts {
             self.act(act);
         }
+    }
+
+    fn follow_wants(&mut self) {
         if let Some(watch) = self.state.watch.take() {
             self.watch(watch);
         }
@@ -1442,6 +1369,10 @@ impl App {
         if let Some((repo, number, panel)) = self.state.did_wanted.take() {
             self.state.did = Some(DidView::open(&*self.prw, repo, number, panel));
         }
+        self.follow_rebase();
+    }
+
+    fn follow_rebase(&mut self) {
         if let Some(keys) = self.state.rebase_wanted.take() {
             self.state.pending.clear_reasons(&Control::Rebase, &keys);
             self.state.rebase.ask(&*self.prw, keys);
@@ -1456,34 +1387,41 @@ impl App {
             }
             self.said = said.join("; ");
         }
-        let answered = Ask::show(ui.ctx(), &mut self.state.asking);
-        let waited = WaitForm::show(ui.ctx(), &mut self.state.wait_form);
-        ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen, &*self.prw);
-        StagesDialog::show(ui.ctx(), &mut self.state.stages, &*self.prw);
+    }
+
+    fn show_dialogs(&mut self, ctx: &Context) -> Option<CardAction> {
+        let answered = Ask::show(ctx, &mut self.state.asking);
+        let waited = WaitForm::show(ctx, &mut self.state.wait_form);
+        ScreenDialog::show(ctx, &mut self.state.sessions.screen, &*self.prw);
+        StagesDialog::show(ctx, &mut self.state.stages, &*self.prw);
         self.follow_did();
-        DidDialog::show(ui.ctx(), &mut self.state.did, &*self.prw);
+        DidDialog::show(ctx, &mut self.state.did, &*self.prw);
         ExpandDialog::show(
-            ui.ctx(),
+            ctx,
             &mut self.state.expand,
             self.state.tickets.answer.as_ref(),
             &mut self.state.tickets.asks,
         );
         self.state.tickets.asks.flush(&*self.prw);
-        let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
-        let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
-        if let Some(go) = ShutdownAsk::show(ui.ctx(), &self.state.panel) {
-            let now = ui.ctx().input(|i| i.time);
-            self.panel_go(go, ui.ctx(), now);
+        let started = StartAsk::show(ctx, &mut self.state.starting);
+        let busy = BusyAsk::show(ctx, &mut self.state.busy);
+        if let Some(go) = ShutdownAsk::show(ctx, &self.state.panel) {
+            let now = ctx.input(|i| i.time);
+            self.panel_go(go, ctx, now);
         }
-        UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
-        WhatsNewDialog::show(ui.ctx(), &mut self.state.whats_new);
-        if let Some(action) = RaiseDialog::show(ui.ctx(), &mut self.state.queue.raising) {
+        UpdateDialog::show(ctx, &mut self.state.update, &*self.prw);
+        WhatsNewDialog::show(ctx, &mut self.state.whats_new);
+        if let Some(action) = RaiseDialog::show(ctx, &mut self.state.queue.raising) {
             self.send_card_action(action);
         }
-        MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
-        let added = drawn.added.or_else(|| {
+        MergedAsk::show(ctx, &mut self.state.merged, &*self.prw);
+        answered.or(waited).or(started).or(busy)
+    }
+
+    fn show_add_repo(&mut self, ctx: &Context, from_window: Option<String>) {
+        let added = from_window.or_else(|| {
             if self.hosts.add_repo.is_none() {
-                AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw)
+                AddRepo::show(ctx, &mut self.state.add_repo, &*self.prw)
             } else {
                 None
             }
@@ -1493,7 +1431,10 @@ impl App {
             self.state.settings.tools.repos.reread(&*self.prw);
             self.read_my_prs_fresh();
         }
-        let found = drawn.found.or_else(|| {
+    }
+
+    fn show_search(&mut self, ctx: &Context, from_window: Option<Found>) {
+        let found = from_window.or_else(|| {
             if self.hosts.search.is_some() {
                 return None;
             }
@@ -1503,26 +1444,19 @@ impl App {
                 self.state.read_at,
                 self.state.jira_signed_in,
             );
-            Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw)
+            Search::show(ctx, &mut self.state.search, &sources, &*self.prw)
         });
         if let Some(found) = found {
             self.open_found(found);
         }
+    }
+
+    fn list_action(&mut self, action: Option<ListAction>) {
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
             Some(ListAction::Merged(go)) => self.merged_go(go),
             None => {}
-        }
-        let switched = self.state.repo_switch.take();
-        if let Some(card_action) = card_action
-            .or(answered)
-            .or(waited)
-            .or(started)
-            .or(busy)
-            .or(switched)
-        {
-            self.send_card_action(card_action);
         }
     }
 }

@@ -1,28 +1,25 @@
-use crate::activity::ActivityGo;
 use crate::activitypane::ActivityPane;
+use crate::asked::Asked;
 use crate::chatpane::{ChatGo, ChatPane};
 use crate::detail::Detail;
 use crate::draftpane::DraftPane;
-use crate::errors::ErrorsAsk;
 use crate::errorspane::ErrorsPane;
-use crate::list::{List, ListAction};
-use crate::logspane::{LogsGo, LogsPane};
+use crate::list::List;
+use crate::logspane::LogsPane;
 use crate::pane::Pane;
-use crate::prw::CardAction;
-use crate::queuepane::{QueueGo, QueuePane};
-use crate::recentpane::{RecentGo, RecentPane};
-use crate::reviewspane::{ReviewsGo, ReviewsPane};
-use crate::sessionspane::{SessionsGo, SessionsPane};
-use crate::settings::{Settings, SettingsAsk};
+use crate::queuepane::QueuePane;
+use crate::recentpane::RecentPane;
+use crate::reviewspane::ReviewsPane;
+use crate::sessionspane::SessionsPane;
+use crate::settings::Settings;
 use crate::sidebar::Sidebar;
 use crate::state::State;
 use crate::ticketlist::MyTickets;
-use crate::tickets::TicketsRead;
 use crate::tool::Tool;
 #[cfg(feature = "dev")]
 use crate::uikit::UiKit;
-use crate::usagepane::{UsageGo, UsagePane};
-use crate::welcome::{Go, WelcomePane};
+use crate::usagepane::UsagePane;
+use crate::welcome::WelcomePane;
 use eframe::egui::{containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
 use prw_ui::theme;
 use std::borrow::Cow;
@@ -32,20 +29,7 @@ pub struct Look<'a> {
     pub state: &'a mut State,
     pub focused: &'a mut Option<Pane>,
     pub pane_rects: &'a mut HashMap<Pane, Rect>,
-    pub action: Option<ListAction>,
-    pub card_action: Option<CardAction>,
-    pub settings_asks: Vec<SettingsAsk>,
-    pub go: Option<Go>,
-    pub tickets_read: Option<TicketsRead>,
-    pub errors_ask: Option<ErrorsAsk>,
-    pub activity_go: Option<ActivityGo>,
-    pub logs_go: Option<LogsGo>,
-    pub sessions_go: Option<SessionsGo>,
-    pub reviews_go: Option<ReviewsGo>,
-    pub queue_go: Option<QueueGo>,
-    pub usage_go: Option<UsageGo>,
-    pub recent_go: Option<RecentGo>,
-    pub chat_go: Option<ChatGo>,
+    pub asked: Asked,
 }
 
 impl Look<'_> {
@@ -75,7 +59,7 @@ impl Look<'_> {
                     pending: &self.state.pending,
                 })
                 .controls(ui);
-                self.queue_go = go.or(self.queue_go.take());
+                self.asked.queue_go = go.or(self.asked.queue_go.take());
             }
             Tool::Sessions => {
                 let go = (SessionsPane {
@@ -83,21 +67,21 @@ impl Look<'_> {
                     pending: &self.state.pending,
                 })
                 .controls(ui);
-                self.sessions_go = go.or(self.sessions_go.take());
+                self.asked.sessions_go = go.or(self.asked.sessions_go.take());
             }
             Tool::Activity => {
                 let go = (ActivityPane {
                     state: &mut self.state.activity,
                 })
                 .controls(ui);
-                self.activity_go = go.or(self.activity_go.take());
+                self.asked.activity_go = go.or(self.asked.activity_go.take());
             }
             Tool::Chat => {
                 let go = (ChatPane {
                     state: &mut self.state.chat,
                 })
                 .controls(ui);
-                self.chat_go = go.or(self.chat_go.take());
+                self.asked.chat_go = go.or(self.asked.chat_go.take());
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
         }
@@ -143,7 +127,7 @@ impl Look<'_> {
             Pane::Sidebar => (Sidebar { state: self.state }).ui(ui),
             Pane::List => {
                 if let Some(action) = (List { state: self.state }).ui(ui) {
-                    self.action = Some(action);
+                    self.asked.action = Some(action);
                 }
             }
             Pane::Reviews => {
@@ -155,7 +139,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.reviews_go = Some(go);
+                    self.asked.reviews_go = Some(go);
                 }
             }
             Pane::Queue => {
@@ -165,12 +149,12 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.queue_go = Some(go);
+                    self.asked.queue_go = Some(go);
                 }
             }
             Pane::Detail => {
                 if let Some(action) = (Detail { state: self.state }).ui(ui) {
-                    self.card_action = Some(action);
+                    self.asked.card_action = Some(action);
                 }
             }
             Pane::Recent => {
@@ -179,7 +163,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.recent_go = Some(go);
+                    self.asked.recent_go = Some(go);
                 }
             }
             Pane::Logs => {
@@ -190,7 +174,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.logs_go = Some(go);
+                    self.asked.logs_go = Some(go);
                 }
             }
             Pane::Activity => {
@@ -199,7 +183,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.activity_go = Some(go);
+                    self.asked.activity_go = Some(go);
                 }
             }
             Pane::Usage => {
@@ -209,7 +193,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.usage_go = Some(go);
+                    self.asked.usage_go = Some(go);
                 }
             }
             Pane::Sessions => {
@@ -219,7 +203,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.sessions_go = Some(go);
+                    self.asked.sessions_go = Some(go);
                 }
             }
             #[cfg(feature = "dev")]
@@ -228,7 +212,7 @@ impl Look<'_> {
             }
             .ui(ui),
             Pane::Settings => {
-                self.settings_asks.extend(
+                self.asked.settings_asks.extend(
                     (Settings {
                         state: &mut self.state.settings,
                         folds: &mut self.state.folds,
@@ -242,7 +226,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.go = Some(go);
+                    self.asked.go = Some(go);
                 }
             }
             Pane::Errors => {
@@ -251,7 +235,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.errors_ask = Some(ask);
+                    self.asked.errors_ask = Some(ask);
                 }
             }
             Pane::Tickets => {
@@ -260,14 +244,14 @@ impl Look<'_> {
                     folds: &mut self.state.folds,
                     asking: &mut self.state.asking,
                     starting: &mut self.state.starting,
-                    pressed: &mut self.card_action,
+                    pressed: &mut self.asked.card_action,
                     watch: &mut self.state.watch,
                     show: &mut self.state.show,
                     pending: &self.state.pending,
                 })
                 .ui(ui)
                 {
-                    self.tickets_read = Some(read);
+                    self.asked.tickets_read = Some(read);
                 }
             }
             Pane::Chat => {
@@ -276,7 +260,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.chat_go = Some(go);
+                    self.asked.chat_go = Some(go);
                 }
             }
             Pane::Draft => {
@@ -285,7 +269,7 @@ impl Look<'_> {
                 })
                 .ui(ui)
                 {
-                    self.chat_go = Some(ChatGo::Draft(go));
+                    self.asked.chat_go = Some(ChatGo::Draft(go));
                 }
             }
         }

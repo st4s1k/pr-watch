@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Cut the window's frame drawing into smaller functions
+
+- **Changed** Nothing changes for you, only the code. `frame_ui` goes from 247 lines to 18.
+  The side and bottom panels now have a file of their own, `slotpanels.rs`.
+
 ## 2026-11
 
 - [v1.391.6](changelog/v1.391.6.md) · 2026-11-29 · A session that stops on Claude's network error goes on by itself once; A chat presses a ticket row's buttons; A health line says when this failure began; The usage error names its cause

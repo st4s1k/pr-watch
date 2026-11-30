@@ -2168,8 +2168,7 @@ mod waiting_reply_ends {
         let remote = remote(s);
         s.world(&json!({"answers": []}).to_string());
         send(s, vec![three_threads(&remote.head)]);
-        let off = s.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(s, false);
         let run = s.prw(&["reply", "orders", "167", "t-1", "Done."]);
         assert_eq!(run.code, 0, "{}", run.err);
         stage(s, "fix.txt", "the fix\n");
@@ -2436,8 +2435,7 @@ mod waiting_word {
     fn a_written_reply_waits_for_a_push() {
         let s = Sandbox::new(PRW);
         start(&s, false);
-        let off = s.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(&s, false);
         reply(&s, "t-1");
         push(&s, &[]);
         assert_eq!(
@@ -2466,8 +2464,7 @@ mod waiting_word {
     fn a_staged_push_and_a_kept_note_are_both_listed() {
         let s = Sandbox::new(PRW);
         start(&s, true);
-        let off = s.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(&s, false);
         let note = s.home().join("note.md");
         std::fs::write(&note, "1. Renamed it.\n").unwrap();
         push(&s, &["--note", &note.to_string_lossy()]);
@@ -2493,8 +2490,7 @@ mod waiting_word {
     fn the_word_changes_no_row() {
         let s = Sandbox::new(PRW);
         start(&s, false);
-        let off = s.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(&s, false);
         reply(&s, "t-1");
         push(&s, &[]);
         let rows = || {

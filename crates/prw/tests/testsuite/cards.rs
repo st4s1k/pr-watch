@@ -5119,8 +5119,7 @@ mod my_prs_band {
         let pic =
             common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
         common::gitworld::send(&p, vec![pic]);
-        let off = p.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(&p, false);
         let _folder = common::gitworld::stage(&p, "fix.txt", "pushed from card\n");
         let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
         assert_eq!(staged.code, 0, "{}", staged.err);
@@ -5348,8 +5347,7 @@ mod my_prs_band {
         let pic =
             common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
         common::gitworld::send(&p, vec![pic]);
-        let off = p.prw(&["switch", "orders#167", "auto_push", "off"]);
-        assert_eq!(off.code, 0, "{}", off.err);
+        common::gitworld::keep_auto_push(&p, false);
         let _folder = common::gitworld::stage(&p, "fix.txt", "held fix\n");
         let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
         assert_eq!(staged.code, 0, "{}", staged.err);

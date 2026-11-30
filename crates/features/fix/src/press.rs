@@ -1,9 +1,10 @@
-use prw_core::action::{Tell, Told};
+use prw_core::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_core::gitcli::GitCli;
@@ -108,6 +109,38 @@ impl Press {
                 format!("{toast}: {} did not take it: {why}", session.id),
             ),
         }
+    }
+
+    pub fn card_switch(
+        ctx: &Ctx,
+        pr: &PrKey,
+        name: &str,
+        on: bool,
+    ) -> Result<Option<FixButton<'static>>, prw_core::wire::Failure> {
+        let key = pr.to_string();
+        let card = PullRequest::read(ctx, &key)?.is_some() && ctx.picture(&key)?.mine;
+        let pr = pr.clone();
+        Ok(match name {
+            prw_pr::autofix::SWITCH if card => Some(FixButton::AutoFix { pr, on }),
+            PUSH_SWITCH if card => Some(FixButton::AutoPush { pr, on }),
+            _ => None,
+        })
+    }
+
+    pub fn flips(conn: &Connection, button: &Button) -> bool {
+        let Button::Fix(button) = button else {
+            return false;
+        };
+        let (pr, on, name) = match button {
+            FixButton::AutoFix { pr, on } => (pr, *on, prw_pr::autofix::SWITCH),
+            FixButton::AutoPush { pr, on } => (pr, *on, PUSH_SWITCH),
+            FixButton::Send { .. }
+            | FixButton::Tell { .. }
+            | FixButton::Push(_)
+            | FixButton::MarkReady(_) => return false,
+        };
+        let kept = keep::Keep::on(conn).switch(&pr.to_string(), name);
+        kept.ok().flatten().unwrap_or(false) != on
     }
 
     pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {

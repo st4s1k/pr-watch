@@ -36,16 +36,18 @@ fn a_message_of_the_same_sender_within_five_minutes_follows_the_one_before_close
 
 #[test]
 fn a_line_of_the_app_or_a_change_never_joins_a_bubble() {
-    let thread = worded(
-        &chat(),
-        vec![
-            say(1, "2026-10-20T01:50:00Z", "session", "say"),
-            say(2, "2026-10-20T01:51:00Z", "session", "changed"),
-            say(3, "2026-10-20T01:52:00Z", "session", "say"),
-        ],
-    );
-    assert_eq!(thread[1]["run"], false);
-    assert_eq!(thread[2]["run"], false);
+    for kind in ["changed", "switched"] {
+        let thread = worded(
+            &chat(),
+            vec![
+                say(1, "2026-10-20T01:50:00Z", "session", "say"),
+                say(2, "2026-10-20T01:51:00Z", "session", kind),
+                say(3, "2026-10-20T01:52:00Z", "session", "say"),
+            ],
+        );
+        assert_eq!(thread[1]["run"], false, "{kind}");
+        assert_eq!(thread[2]["run"], false, "{kind}");
+    }
 }
 
 #[test]

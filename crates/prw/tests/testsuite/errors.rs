@@ -421,7 +421,7 @@ pub(crate) mod errors_health {
         let sheet = get(&server, "/api/activity");
         assert_eq!(
             sheet["kinds"],
-            json!({"guard": 0, "review": 1, "update": 0, "config": 1})
+            json!({"guard": 0, "review": 1, "update": 0, "config": 1, "press": 0})
         );
         assert_eq!(
             sheet["total"], 2,

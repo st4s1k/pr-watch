@@ -7,6 +7,7 @@ use crate::attach::Offered;
 use crate::origin::Origin;
 use crate::session::ChatSession;
 use crate::spec::Spec;
+use crate::undo::Undo;
 
 pub struct Api<'a> {
     state_dir: &'a StateDir,
@@ -129,7 +130,7 @@ impl<'a> Api<'a> {
     pub fn undo(
         &mut self,
         request: &Value,
-        undoer: impl FnOnce(&mut Connection, &Chat, &str) -> Option<String>,
+        undoer: impl FnOnce(&mut Connection, &Chat, &str) -> Result<String, Undo>,
     ) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
@@ -142,11 +143,16 @@ impl<'a> Api<'a> {
             return Self::answer(409, "That change cannot be undone, or was undone already.");
         };
         match undoer(self.conn, &chat, &token) {
-            Some(said) => {
+            Ok(said) => {
                 Chat::status(self.conn, &chat.id, &format!("Undone: {said}"), self.now);
                 (200, json!({"ok": true, "message": said}))
             }
-            None => Self::answer(409, "That change cannot be undone any more."),
+            Err(why) => {
+                if matches!(why, Undo::Refused(_)) {
+                    Chat::mark(self.conn, &chat.id, n, "undone", json!(false));
+                }
+                Self::answer(409, &why.to_string())
+            }
         }
     }
 
@@ -164,3 +170,7 @@ impl<'a> Api<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/api.rs"]
+mod tests;

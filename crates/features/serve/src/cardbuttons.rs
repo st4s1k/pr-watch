@@ -1,11 +1,14 @@
 use prw_core::action::{Button, FixButton, ReviewButton};
+use prw_core::caller::Caller;
 use prw_core::config::Settings;
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use prw_fix::press::Press as FixPress;
 use prw_merge::checks::{CheckSession, Checks};
 use prw_merge::merge::Merge;
 use prw_pr::engine::Ctx;
 use prw_reviews::{Found, Press as ReviewPress};
+use prw_settings::switches::Switch;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -14,6 +17,23 @@ pub struct CardButtons;
 
 impl CardButtons {
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir, button: Button) -> Option<(bool, Value)> {
+        let line = Self::switch_line(&button).filter(|_| FixPress::flips(ctx.conn, &button));
+        let (ok, body) = Self::press(ctx, state_dir, button)?;
+        if let Some(line) = line.filter(|_| ok) {
+            let by = Caller::of(ctx.conn).by();
+            Logs::new(state_dir).line(log::SETTINGS, &format!("{line} ({by})"));
+        }
+        Some((ok, body))
+    }
+
+    fn switch_line(button: &Button) -> Option<String> {
+        let (id, pr, on) = button.switch()?;
+        let name = Switch::find(id)?.name;
+        let way = Button::on_word(on);
+        Some(format!("card switch: {name} {way} for {pr}"))
+    }
+
+    fn press(ctx: &mut Ctx, state_dir: &StateDir, button: Button) -> Option<(bool, Value)> {
         let said = |(ok, message): (bool, String)| (ok, json!({"ok": ok, "message": message}));
         match button {
             Button::RebaseNow { keys, ask } => {

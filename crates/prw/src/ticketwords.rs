@@ -1,7 +1,9 @@
 use prw_core::action::{Parsed, Ticket, TicketButton, Word};
+use prw_core::caller::Caller;
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::computer::Computer;
+use prw_core::log::{self, Logs};
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
@@ -195,6 +197,8 @@ impl TicketWords<'_> {
         let line = press
             .run(&mut conn, button, &Value::Null)
             .map_err(refused)?;
+        let pressed = Caller::of(&conn).pressed(&self.args.words());
+        Logs::new(self.app.state_dir()).line(log::ACTIONS, &pressed);
         let line = if line.is_empty() {
             format!("{key}: done")
         } else {

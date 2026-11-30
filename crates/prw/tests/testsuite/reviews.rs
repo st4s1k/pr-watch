@@ -3668,7 +3668,7 @@ mod reviews_private {
             w.state_of(review_id())
         );
 
-        one_line(&prw(&w, T3, &["switch", "orders#167", "auto_push", "off"]));
+        crate::common::gitworld::keep_auto_push(&w.s, false);
         let folder = stage(&w.s, "fix.txt", "fixed it\n");
         let folder = folder.to_str().unwrap();
         one_line(&prw(
@@ -3717,7 +3717,7 @@ mod reviews_private {
         session_ends(&w);
 
         one_line(&prw(&w, T5, &["mine-review-on"]));
-        one_line(&prw(&w, T5, &["switch", "orders#167", "auto_push", "on"]));
+        crate::common::gitworld::keep_auto_push(&w.s, true);
         check(&w, T5);
         assert_eq!(
             state(&w),
@@ -3959,7 +3959,7 @@ mod reviews_private {
             .to_string(),
         );
         check(&w, T0);
-        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_push", "off"]));
+        crate::common::gitworld::keep_auto_push(&w.s, false);
 
         let folder = stage(&w.s, "fix.txt", "the fix\n");
         let staged = prw(&w, T1, &["fixes-staged", "orders", "167", "--json"]);

@@ -10,6 +10,7 @@ mod origin;
 pub mod session;
 pub mod spec;
 pub mod thread;
+pub mod undo;
 pub mod view;
 pub mod words;
 

@@ -96,6 +96,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - A session the chat messaged can ask you a question in the chat. Your next message goes to that session.
 - Ask for what a button of the card does, in words: "rebase it now" or "pause the review". The chat presses that button for you
   with `prw press <button>`, and `prw press` alone lists the buttons. A press PR Watch refuses says why.
+- An Auto-fix or Auto-push switch the chat flips shows in its thread, such as *"Auto-fix for web#7 on → off"*, with
+  **Undo**. Activity says *"you via chat"* for it.
+- `prw switch <repo#n> auto_fix|auto_push on|off` on a PR with a card of yours is the same as the card's switch. It
+  refuses what the card refuses. With no card yet it only keeps the switch.
 - The session's plan shows as a card with **Build it**. A ticket it says is needed shows as a card with **Open a
   ticket…**, **Chat about it** and **Not needed**; the first two open My tickets, where the New ticket chat is. A
   button PR Watch refuses says why under the chat.

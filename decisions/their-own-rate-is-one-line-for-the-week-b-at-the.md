@@ -2,7 +2,7 @@
 name: their-own-rate-is-one-line-for-the-week-b-at-the
 date: 2026-11-10
 section: how-we-build
-state: in force
+state: retired
 ---
 
 # Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).

@@ -291,6 +291,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Changes wait under "## Unreleased" in CHANGELOG.md, one "### <title>" each; `bin/release.sh vX.Y.Z` cuts the release from them.](decisions/changes-wait-under-unreleased-in-changelog-md-one.md)** — 2026-09-26
 - **[Releases follow the lanes: a bug fix bumps the patch number, a feature the minor; test fixes and dev tools get no release of their own.](decisions/releases-follow-the-lanes-a-bug-fix-bumps-the.md)** — 2026-10-26
 - **[The app's lanes are App features and App bugs; a dev tools bug goes to the tools lane (2026-11-28).](decisions/the-apps-lanes-are-app-features-and-app-bugs.md)** — 2026-11-28
+- **[The usage gate has three modes, one per control: `whole`, `workdays` and `calendar` (2026-11-30).](decisions/the-usage-gate-has-three-modes-whole-workdays-and.md)** — 2026-11-30
 - **[One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.](decisions/one-folder-per-doc-docs-doc-readme-md-with-its.md)** — 2026-10-01
 - **[The README fits on one screen, under 400 words; a task goes on How do I… (`docs/using/how-do-i/`).](decisions/the-readme-fits-on-one-screen-under-400-words-a.md)** — 2026-10-12
 - **[README pictures are retaken at every release, by `bin/release.sh`](decisions/readme-pictures-are-retaken-at-every-release-by.md)** — 2026-09-28
@@ -533,7 +534,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The code is one tree of types under `App`; each job has one owner (2026-11-09).](decisions/the-code-is-one-tree-of-types-under-app-each-job.md)** — 2026-11-09
 - **[No outbox: the door is the outbox, and a write that waits is a state of its owner's machine (2026-11-09).](decisions/no-outbox-the-door-is-the-outbox-and-a-write-that.md)** — 2026-11-09
 - **[The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh (2026-11-10).](decisions/the-dev-chats-agents-run-on-sonnet-max-work-runs.md)** — 2026-11-10
-- **[Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
+- **[(Retired 2026-11-30) Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
 - **[A queue item is written by the dev chat's `item` agent, never by hand in the dev chat (2026-11-10).](decisions/a-queue-item-is-written-by-prw-dev-item-in-its-own.md)** — 2026-11-10
 - **[The Day chart's floor is the day's lowest value, rounded down to a whole 10 % (2026-11-13).](decisions/the-day-charts-floor-is-the-days-lowest-value.md)** — 2026-11-13
 - **[A fix session that stalls shows it on the card, and a missing skill fails loud (2026-11-16).](decisions/a-fix-session-that-stalls-shows-it-on-the-card-and.md)** — 2026-11-16

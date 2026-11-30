@@ -284,8 +284,7 @@ impl SessionWords {
     pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -> Said {
         let key = pr.to_string();
         let claim = Self::held(ctx, &key, session)?;
-        let text = std::fs::read_to_string(file)
-            .map_err(|why| usage(format!("{file} cannot be read: {why}")))?;
+        let text = Self::file_text(file)?;
         let review: Value = serde_json::from_str(&text)
             .map_err(|why| usage(format!("{file} is not JSON: {why}")))?;
         let inline: Vec<Inline> = review["comments"]
@@ -322,6 +321,47 @@ impl SessionWords {
         Ok(format!(
             "{key}: {findings} comments posted in review {id}\n"
         ))
+    }
+
+    fn file_text(file: &str) -> Said {
+        std::fs::read_to_string(file).map_err(|why| usage(format!("{file} cannot be read: {why}")))
+    }
+
+    pub fn edit(
+        ctx: &mut Ctx,
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        comment: &str,
+        file: &str,
+    ) -> Said {
+        Self::held(ctx, &pr.to_string(), session)?;
+        let body = Self::file_text(file)?;
+        if comment.is_empty() || !comment.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(usage(
+                "prw review edit wants the comment's number: the digits after discussion_r in its link"
+                    .to_string(),
+            ));
+        }
+        let github = Github::find().map_err(|e| refused(e.to_string()))?;
+        let author = github
+            .comment_author(repo, comment)
+            .map_err(|e| refused(e.to_string()))?;
+        match author {
+            Some(author) if author == repo.me => Self::gh(
+                github
+                    .edit_inline(repo, comment, &body)
+                    .landed()
+                    .map(|_| format!("comment {comment}: edited\n")),
+            ),
+            Some(author) => Err(refused(format!(
+                "comment {comment} was written by {author}, not by {}: only your own comment is edited",
+                repo.me
+            ))),
+            None => Err(refused(format!(
+                "comment {comment} is not a comment on GitHub"
+            ))),
+        }
     }
 
     fn said_body(one: &Value) -> String {

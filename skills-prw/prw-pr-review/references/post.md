@@ -231,6 +231,9 @@ What GitHub does that you must plan for:
   comment, so it cannot be blanked either: the round's review is folded away (`prw review hide`), not deleted.
 - A `COMMENT` review posted with an **empty body** disappears on its own once its last inline comment is gone, so
   post finding reviews with `"body": ""`.
+- An inline comment of yours is edited with `prw review edit <repo> <pr> <comment-id> <file>`: the file holds the new
+  body as plain text, and the id is the digits after `discussion_r` in the comment's link (`prw review threads` prints
+  it). Only your own comment is edited.
 - **Dismissing the lock also drops an earlier approval of yours.** The dismissed review becomes your latest, so
   `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`. `end-pass` knows it: on a PR approved at the same head
   before the pass, `--verdict approve`, `comment` or `none` approves again, before the triage note; `--verdict

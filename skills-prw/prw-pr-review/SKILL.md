@@ -88,8 +88,9 @@ It is a lock, not an opinion, so it comes off the moment the pass ends, replaced
 Leaving it up is the opposite failure: blocking a PR that is ready.
 
 With the merge held, still do not sit on what you already know. Post the one to three things that are
-plainly wrong as you find them, and deepen the same comment by editing it. Verification decides whether
-a finding is *right*, never whether it gets posted at all.
+plainly wrong as you find them, and deepen the same comment by editing it:
+`prw review edit <repo> <pr> <comment-id> <file>`. Verification decides whether a finding is *right*, never whether it
+gets posted at all.
 
 - No Workflow for a PR review. It is a read plus, at most, one build you start in the background.
 - One mutation run, for the single claim whose cost of being wrong is real. Not one per finding.

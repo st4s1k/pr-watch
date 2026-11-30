@@ -73,6 +73,9 @@ impl PassWords<'_> {
             PassMove::Threads => SessionWords::threads(repo, pr),
             PassMove::Hide(review) => SessionWords::hide(repo, pr, review),
             PassMove::Post(file) => SessionWords::post(ctx, repo, pr, id, file),
+            PassMove::Edit { comment, file } => {
+                SessionWords::edit(ctx, repo, pr, id, comment, file)
+            }
             PassMove::Release => SessionWords::release(ctx, state_dir, repo, pr, id),
             PassMove::EndPass => self.end_pass(ctx, repo, pr, id),
             PassMove::Settle {

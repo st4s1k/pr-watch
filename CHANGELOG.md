@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review can edit its own inline comment
+- **Added** `prw review edit <repo> <pr> <comment-id> <file>` replaces the text of an inline comment that your
+  account posted. The comment keeps one footer.
+- **Added** The word refuses a comment that another account wrote.
+
 ### A mistyped `prw read` names only the missing reads
 - **Fixed** A mistyped `prw read` in a session names only the reads the session lacks, not `pr` and
   `code` together.

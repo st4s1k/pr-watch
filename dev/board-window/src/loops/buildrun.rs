@@ -344,7 +344,12 @@ impl<'a> Run<'a> {
             return Err(self.wait(|w| lock.wait(w)));
         }
         if self.w.lane().is_empty() {
-            let queued = if vip.is_some() { 0 } else { bugs.look(self.w) };
+            let queued = if vip.is_some() {
+                self.w.mark_bugs(0);
+                0
+            } else {
+                bugs.look(self.w)
+            };
             self.held = false;
             if queued > 0 {
                 return Err(self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.vip_item().is_some())));

@@ -63,8 +63,7 @@ impl Tool {
 
     pub fn default_slot(self) -> Slot {
         match self {
-            Tool::Repos => Slot::LeftTop,
-            Tool::Detail | Tool::ReviewQueue | Tool::Chat => Slot::RightTop,
+            Tool::Repos | Tool::Detail | Tool::ReviewQueue | Tool::Chat => Slot::RightTop,
             Tool::Sessions | Tool::Logs | Tool::Activity | Tool::Errors | Tool::Recent => {
                 Slot::LeftBottom
             }

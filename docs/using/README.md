@@ -287,6 +287,8 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
 - Close a pane with its **×**. **View** in the top bar brings it back, and **View › Reset layout** gives the first layout
   back.
 - The window and its Dock icon show PR Watch's app icon.
+- **Repos** is the first button on the right icon bar, and its side bar starts closed. A press shows it in place of
+  **Detail** or **Review queue**, and a second press hides it. A layout you saved keeps the button where you had it.
 - **+** on the sidebar's Repos line opens **Add repo**: your GitHub repos, a filter, and a click watches one with the defaults.
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read

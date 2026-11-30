@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Repos button starts first on the right bar
+
+- **Changed** On a new layout, **Repos** is the first button of the right icon bar. The repos side bar starts closed.
+- **Changed** A press on **Repos** shows the side bar in place of **Detail** or **Review queue**. A second press
+  hides it.
+- **Changed** A saved layout keeps **Repos** where you had it. **View › Reset layout** moves it to the right bar.
+
 ### The Repos button no longer shows a made-up badge
 
 - **Fixed** The Repos button has no badge now. It always showed an amber `2`, whatever repos you watched.

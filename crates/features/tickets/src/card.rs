@@ -34,7 +34,10 @@ fn stoppable(step: &str) -> bool {
 
 fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
     let merged = prs.iter().filter(|pr| pr.merged).count();
-    let after_merge = matches!(step, Some(Step::Finishing | Step::MovingJira | Step::Done));
+    let after_merge = matches!(
+        step,
+        Some(Step::Finishing | Step::MovingJira | Step::YourCall | Step::Done)
+    );
     merged.max(usize::from(after_merge))
 }
 

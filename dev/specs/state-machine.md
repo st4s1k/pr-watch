@@ -15,7 +15,7 @@ every move with no row is refused".
 
 1. **The states, all kept.** Each ticket's session (starting, running, stopped(why), ended(why)), kept under the
    ticket's own key, a subtask's too (the maintainer, 2026-10-27: "the subtask's own key"); each subtask's step (read,
-   plan, planned, build, test, pr, finishing, done, left(why), over); the PR itself (Draft, In review, Fixing,
+   plan, planned, build, test, pr, finishing, moving_jira, your_call, done, left(why), over); the PR itself (Draft, In review, Fixing,
    Pushing, Behind main, ... Merged, Closed); each item of a PR: finding, comment, handed change, failing check,
    conflict. A question for you and a prompt to approve are flags on the step, not states. Nothing is worked out
    again at each check. Only what no one owns is read fresh: To Do, Waits its turn, Yours by hand, the merge's
@@ -168,6 +168,9 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.
+- A Jira move with no way (2026-11-30): Moving in Jira goes to Your call (`no_way`, check), and the row names the
+  status and the moves Jira offers. It leaves to Done when Jira is at or past the target (`in_jira`, check) or you
+  press Not now (`not_now`, you). It goes back to Moving in Jira when Jira offers a way (`way`, check).
 - Kept as they are: every time limit and its setting, the session words `step`, `ask`, `unask` (old words accepted
   for good: running sessions keep their skill text through an update).
 

@@ -191,6 +191,47 @@ mod health_flow {
         );
     }
 
+    #[test]
+    fn a_ticket_at_your_call_is_no_truth_problem() {
+        let tickets = [
+            issue(
+                "PRJ-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("PRJ-2", ("To Do", "new"), "PRJ-1"),
+        ];
+        let jira = jira_of(&tickets);
+        let w = world(&jira);
+        step(
+            &w.s,
+            T0,
+            "PRJ-2",
+            &[
+                "read",
+                "plan",
+                "written",
+                "build_it",
+                "test",
+                "pr_opened",
+                "merged",
+            ],
+        );
+        let folder = w.folder("plan").display().to_string();
+        w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
+        check(&w, "2026-11-02T09:20:00Z");
+        step(&w.s, T0, "PRJ-2", &["delivered"]);
+        let run = w.s.prw_with(
+            &[("PRW_NOW", T0)],
+            "",
+            &["state", "move", "step", "PRJ-2", "no_way", "--by", "check"],
+        );
+        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+        assert_eq!(found(&w.s, "2026-11-02T09:22:00Z", "truth"), None);
+    }
+
     fn merged_while_open(s: &Sandbox, kept_at: &str, github_at: &str, now: &str) -> Option<String> {
         pictures(s, kept_at, &[open(190, "")]);
         let moved = s.prw_with(

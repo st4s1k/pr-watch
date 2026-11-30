@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Made the window's frame drawing simpler
+
+- **Changed** Nothing changes for you, only the code. The cognitive complexity of `frame_ui`
+  goes from 27 to 1.
+
 ### Cut the window's frame drawing into smaller functions
 
 - **Changed** Nothing changes for you, only the code. `frame_ui` goes from 247 lines to 18.

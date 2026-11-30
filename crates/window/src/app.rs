@@ -1279,8 +1279,12 @@ impl App {
         self.show_add_repo(ui.ctx(), drawn.added);
         self.show_search(ui.ctx(), drawn.found);
         self.list_action(action);
+        self.send_one_card_action(card_action, answered);
+    }
+
+    fn send_one_card_action(&mut self, asked: Option<CardAction>, answered: Option<CardAction>) {
         let switched = self.state.repo_switch.take();
-        if let Some(card_action) = card_action.or(answered).or(switched) {
+        if let Some(card_action) = asked.or(answered).or(switched) {
             self.send_card_action(card_action);
         }
     }

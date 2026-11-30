@@ -236,6 +236,13 @@ mod saved_lanes {
     }
 
     #[test]
+    fn a_lane_asleep_in_the_gate_with_no_file_says_waits_for_room() {
+        let mut l = lane(State::Paused);
+        l.runner.as_mut().unwrap().paused = Some(GatePause::default());
+        assert_eq!(words(&l), "Waits for room");
+    }
+
+    #[test]
     fn an_item_with_no_stage_running_is_not_building() {
         let mut l = lane(State::Waiting);
         let stages = [

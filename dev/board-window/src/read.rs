@@ -246,12 +246,7 @@ pub fn unread(r: &Value) -> Vec<String> {
 }
 
 fn gate(lane: &Lane) -> Option<GatePause> {
-    lane.runner
-        .as_ref()
-        .ok()?
-        .paused
-        .clone()
-        .filter(|p| *p != GatePause::default())
+    lane.runner.as_ref().ok()?.paused.clone()
 }
 
 pub fn gate_wait(lane: &Lane) -> Option<String> {

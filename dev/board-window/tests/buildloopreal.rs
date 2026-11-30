@@ -767,3 +767,40 @@ fn real_vip_item_follows_the_order_vip_move_leaves() {
     );
     assert_eq!(real.vip_item().unwrap().title, "VIP b.");
 }
+
+#[test]
+fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
+    use prw_dev::ship::World;
+    let w = ready("held-by-hand");
+    let mut ship = Ship::on(queue_of(&w.clone), Lane::of("app", "", "", ""));
+    for (id, title) in [
+        ("a-bug", "A bug."),
+        ("b-bug", "B bug."),
+        ("c-bug", "C bug."),
+    ] {
+        put(&w.q, "queued", "bugs", id, title, json!({}), true);
+    }
+    let state = prw_dev::cmds::devhome::DevHome::of(&w.q.tools).join("state");
+    let held = |ship: &mut Ship| {
+        let mut ids = ship.held_by_hand("bugs");
+        ids.sort();
+        ids
+    };
+    assert!(held(&mut ship).is_empty(), "no pause, nothing held");
+
+    fs::write(state.join("holds.json"), r#"{"paused": {"queue": "x"}}"#).unwrap();
+    assert!(held(&mut ship).is_empty(), "another lane's pause is none");
+
+    fs::write(
+        state.join("lane-bugs.json"),
+        "{\"pause-here\": \"B bug.\\n\"}",
+    )
+    .unwrap();
+    assert_eq!(held(&mut ship), ["b-bug", "c-bug"], "from the mark down");
+
+    fs::write(state.join("holds.json"), r#"{"paused": {"bugs": "x"}}"#).unwrap();
+    assert_eq!(held(&mut ship), ["a-bug", "b-bug", "c-bug"]);
+
+    fs::write(state.join("holds.json"), r#"{"paused": {"all": "x"}}"#).unwrap();
+    assert_eq!(held(&mut ship), ["a-bug", "b-bug", "c-bug"]);
+}

@@ -14,7 +14,6 @@ use crate::room::plain;
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
-use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -233,14 +232,6 @@ impl LaneQueue<'_> {
     pub fn pause_mark(&self) -> String {
         let ship = self.0;
         let state = DevHome::of(&ship.q.tools).join("state");
-        let file = state.join(LaneMark::file_name(&state, Lane::state_of(&ship.lane.env)));
-        let marks: Option<Value> = fs::read_to_string(file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok());
-        marks
-            .as_ref()
-            .and_then(|marks| marks["pause-here"].as_str())
-            .unwrap_or("")
-            .to_string()
+        LaneMark::pause_here(&state, Lane::state_of(&ship.lane.env))
     }
 }

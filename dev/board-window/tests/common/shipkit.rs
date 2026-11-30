@@ -56,6 +56,7 @@ pub struct Kit {
     pub prompts: Vec<String>,
     pub bugs_now: BTreeMap<String, Vec<String>>,
     pub blocked: BTreeMap<String, Vec<String>>,
+    pub by_hand: BTreeMap<String, Vec<String>>,
     pub freeze: BTreeMap<String, Vec<String>>,
     pub gate: Option<i64>,
     pub seconds: i64,
@@ -133,6 +134,7 @@ pub fn kit() -> Kit {
         prompts: vec![],
         bugs_now: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
         blocked: BTreeMap::new(),
+        by_hand: BTreeMap::new(),
         freeze: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
         gate: None,
         seconds: 0,
@@ -152,7 +154,7 @@ pub fn log(unreleased: &str) -> String {
     format!("# Changelog\n\n## Unreleased\n\n{unreleased}\n## v1.2.3\n\n**Added**\n\n- Old.\n")
 }
 
-const LISTED: [&str; 2] = ["bugs", "refactor"];
+const LISTED: [&str; 1] = ["bugs"];
 
 impl Kit {
     pub fn lists(&mut self, folder: &str, freeze: Option<&[&str]>, now: Option<&[&str]>) {
@@ -373,6 +375,9 @@ impl World for Kit {
     }
     fn unmet_needs(&mut self, folder: &str) -> Vec<String> {
         self.blocked.get(folder).cloned().unwrap_or_default()
+    }
+    fn held_by_hand(&mut self, folder: &str) -> Vec<String> {
+        self.by_hand.get(folder).cloned().unwrap_or_default()
     }
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
         self.freeze.get(folder).cloned()

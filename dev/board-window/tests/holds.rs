@@ -198,10 +198,11 @@ fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_ma
 }
 
 #[test]
-fn the_refactor_queues_first_row_past_its_list_carries_the_release_mark() {
+fn only_the_bugs_queues_first_row_past_its_list_carries_the_release_mark() {
     let t = Tools::new("holds-release-mark");
+    t.file("state/lane-bugs.json", r#"{"freeze": ["a"]}"#);
     t.file("state/lane-refactor.json", r#"{"freeze": ["a"]}"#);
     let h = read_in(&t);
-    assert_eq!(h.left_out("refactor", &["a", "b"]), Some(1));
-    assert_eq!(h.left_out("bugs", &["a", "b"]), None);
+    assert_eq!(h.left_out("bugs", &["a", "b"]), Some(1));
+    assert_eq!(h.left_out("refactor", &["a", "b"]), None);
 }

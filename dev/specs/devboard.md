@@ -167,7 +167,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `session_name`, also in the Stop now question). A session with a source file and no reply from Claude yet says "no reply yet" in
   grey, where it said red "cost unknown"; red stays for a reply with no cost. A session that no `<answer>.pid` file names has just
   ended: it leaves every list (the maintainer, 2026-11-10: "Lane and job names", "Grey no reply yet").
-  The Bugs and Refactor queues also mark the first row the next release leaves out (not in the `freeze` list of their lane file)
+  The Bugs queue also marks the first row the next release leaves out (not in the `freeze` list of its lane file)
   with a teal tag before its title, hover "Not in the next release"; rows under it do not fade; a sorted list shows none.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
   colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's

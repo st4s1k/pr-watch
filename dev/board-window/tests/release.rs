@@ -480,47 +480,53 @@ fn release_again_goes_past_the_list() {
 }
 
 #[test]
-fn a_cut_waits_for_the_refactor_items_listed_at_the_last_release() {
+fn bugs_held_by_a_pause_of_the_lane_do_not_hold_the_cut() {
     let mut w = kit();
-    w.lists("refactor", Some(&["a"]), Some(&["a", "b"]));
+    w.lists("bugs", Some(&["a", "b"]), Some(&["a", "b"]));
+    w.by_hand
+        .insert("bugs".into(), vec!["a".into(), "b".into()]);
     ReleaseCut::cut(&mut w);
-    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(told(&w), ["  released v1.3.0"]);
+}
+
+#[test]
+fn only_the_bugs_above_the_pause_mark_hold_the_cut() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["a", "b", "c"]), Some(&["a", "b", "c"]));
+    w.by_hand
+        .insert("bugs".into(), vec!["b".into(), "c".into()]);
+    ReleaseCut::cut(&mut w);
     assert_eq!(
         told(&w),
-        ["  release waits for 1 refactor item queued at the last release"]
+        ["  release waits for 1 bug queued at the last release"]
     );
 }
 
 #[test]
-fn a_refactor_item_queued_after_the_list_does_not_hold_the_cut() {
+fn a_gate_wait_is_no_pause_by_hand() {
     let mut w = kit();
-    w.lists("refactor", Some(&["a"]), Some(&["b"]));
+    w.lists("bugs", Some(&["a"]), Some(&["a"]));
+    w.gate = Some(600);
+    ReleaseCut::cut(&mut w);
+    assert_eq!(
+        told(&w),
+        ["  release waits for 1 bug queued at the last release"]
+    );
+}
+
+#[test]
+fn a_cut_does_not_wait_for_refactor_items() {
+    let mut w = kit();
+    w.lists("refactor", Some(&["a"]), Some(&["a", "b"]));
     w.bugs_now.insert("bugs".into(), vec!["x".into()]);
     ReleaseCut::cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
-    assert_eq!(listed(&w, "refactor"), ids(&["b"]));
-    assert_eq!(listed(&w, "bugs"), ids(&["x"]));
-}
-
-#[test]
-fn the_wait_names_bugs_and_refactor_items_in_one_line() {
-    let mut w = kit();
-    w.lists("bugs", Some(&["a"]), Some(&["a"]));
-    w.lists("refactor", Some(&["r", "s"]), Some(&["r", "s"]));
-    ReleaseCut::cut(&mut w);
     assert_eq!(
-        told(&w),
-        ["  release waits for 1 bug and 2 refactor items queued at the last release"]
+        listed(&w, "refactor"),
+        ids(&["a"]),
+        "the cut keeps no refactor list"
     );
-}
-
-#[test]
-fn no_refactor_list_yet_takes_the_queued_now_and_holds_nothing() {
-    let mut w = kit();
-    w.lists("refactor", None, Some(&["a"]));
-    ReleaseCut::cut(&mut w);
-    assert_eq!(told(&w), ["  released v1.3.0"]);
-    assert_eq!(listed(&w, "refactor"), ids(&["a"]));
+    assert_eq!(listed(&w, "bugs"), ids(&["x"]));
 }
 
 #[test]
@@ -559,9 +565,8 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
 #[test]
 fn a_release_ignores_a_blocked_item_and_waits_only_for_buildable_ones() {
     let mut w = kit();
-    w.lists("bugs", Some(&["a"]), Some(&["a"]));
-    w.lists("refactor", Some(&["r"]), Some(&["r"]));
-    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    w.lists("bugs", Some(&["a", "r"]), Some(&["a", "r"]));
+    w.blocked.insert("bugs".into(), vec!["r".into()]);
     assert_eq!(
         Freeze::hold(&mut w, false),
         Some("  release waits for 1 bug queued at the last release".into())
@@ -571,8 +576,8 @@ fn a_release_ignores_a_blocked_item_and_waits_only_for_buildable_ones() {
 #[test]
 fn a_release_goes_out_when_only_blocked_items_are_left() {
     let mut w = kit();
-    w.lists("refactor", Some(&["r"]), Some(&["r"]));
-    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    w.lists("bugs", Some(&["r"]), Some(&["r"]));
+    w.blocked.insert("bugs".into(), vec!["r".into()]);
     assert_eq!(Freeze::hold(&mut w, false), None);
     ReleaseCut::cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
@@ -581,10 +586,10 @@ fn a_release_goes_out_when_only_blocked_items_are_left() {
 #[test]
 fn reset_leaves_out_a_blocked_item_so_it_waits_for_the_next_release() {
     let mut w = kit();
-    w.lists("refactor", None, Some(&["r"]));
-    w.blocked.insert("refactor".into(), vec!["r".into()]);
+    w.lists("bugs", None, Some(&["r"]));
+    w.blocked.insert("bugs".into(), vec!["r".into()]);
     Freeze::reset(&mut w);
-    assert_eq!(listed(&w, "refactor"), Some(vec![]));
+    assert_eq!(listed(&w, "bugs"), Some(vec![]));
     w.blocked.clear();
     assert_eq!(Freeze::hold(&mut w, false), None);
 }

@@ -25,7 +25,7 @@ use crate::cmds::{files, queuedir};
 use crate::control::holds::{Holds, ALL};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
-use crate::control::{RealTmux, Tmux};
+use crate::control::{id_of, RealTmux, Tmux};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
@@ -37,10 +37,12 @@ use crate::queue::vip::Vip;
 use crate::queue::{Queue, BRANCH};
 use crate::reader::holds::pause_id;
 use crate::reader::items::{self, same_title};
+use crate::reader::order::Order;
 use crate::reader::parts::{self, Parts};
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::testsjob::newest_release;
 use crate::reader::Kept;
+use crate::room::plain;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::tell::Tell;
@@ -732,6 +734,35 @@ impl World for Real {
             })
             .map(|item| item.id)
             .collect()
+    }
+
+    fn held_by_hand(&mut self, folder: &str) -> Vec<String> {
+        let state = DevHome::of(&self.q.tools).join("state");
+        let mut kept = Kept::default();
+        let found: Vec<_> = items::folder(&mut kept, &self.q.pairs.root, folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .collect();
+        let paused = Holds::read(&state).paused;
+        if paused.contains_key(ALL) || paused.contains_key(&id_of(folder)) {
+            return found.into_iter().map(|item| item.id).collect();
+        }
+        let mark = plain(&LaneMark::pause_here(&state, folder));
+        let lane = Lane::state_of(folder);
+        let turn = Order::saved_turn(&mut kept, &state, folder, lane);
+        let picks = Order {
+            items: &found,
+            turn,
+            now: Timestamp::now(),
+        }
+        .picks();
+        let at = picks
+            .iter()
+            .position(|&i| !mark.is_empty() && plain(&found[i].title) == mark);
+        at.map_or(vec![], |at| {
+            picks[at..].iter().map(|&i| found[i].id.clone()).collect()
+        })
     }
 
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {

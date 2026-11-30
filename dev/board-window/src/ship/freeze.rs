@@ -5,7 +5,7 @@ use serde_json::Value;
 
 const THREE_HOURS: i64 = 3 * 3600;
 
-pub const LISTS: [&str; 2] = ["bugs", "refactor"];
+pub const LISTS: [&str; 1] = ["bugs"];
 
 pub type NeedLook<'a> = dyn FnMut(&str) -> Option<(String, Vec<String>)> + 'a;
 
@@ -36,15 +36,13 @@ impl Freeze {
             }
             return 0;
         }
-        Self::left(w, folder).map_or(0, |l| l.len())
+        let held = w.held_by_hand(folder);
+        Self::left(w, folder).map_or(0, |l| l.iter().filter(|id| !held.contains(id)).count())
     }
 
     pub fn hold(w: &mut dyn World, look: bool) -> Option<String> {
-        let (bugs, refactor) = (
-            Self::count(w, "bugs", look),
-            Self::count(w, "refactor", look),
-        );
-        if bugs + refactor == 0 {
+        let bugs = Self::count(w, "bugs", look);
+        if bugs == 0 {
             return None;
         }
         if let Some(wait) = w.gate_wait() {
@@ -61,17 +59,9 @@ impl Freeze {
                 return None;
             }
         }
-        let plural = |n: usize| if n == 1 { "" } else { "s" };
-        let mut parts = vec![];
-        if bugs > 0 {
-            parts.push(format!("{bugs} bug{}", plural(bugs)));
-        }
-        if refactor > 0 {
-            parts.push(format!("{refactor} refactor item{}", plural(refactor)));
-        }
+        let plural = if bugs == 1 { "" } else { "s" };
         Some(format!(
-            "  release waits for {} queued at the last release",
-            parts.join(" and ")
+            "  release waits for {bugs} bug{plural} queued at the last release"
         ))
     }
 

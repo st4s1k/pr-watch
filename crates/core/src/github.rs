@@ -280,6 +280,12 @@ impl PrWrites for Github {
         self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
     }
 
+    fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
+        let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
+        let body = format!("body={}", crate::footer::Footer::Inline.add(body));
+        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
+    }
+
     fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
         let query = format!("query={RESOLVE}");
         self.write(
@@ -375,6 +381,16 @@ impl PrReads for Github {
                 .as_str()
                 .map(str::to_string),
         )
+    }
+
+    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<String>, Error> {
+        let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
+        let out = self.read(repo, &["api", &path])?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's comment".into(),
+            why,
+        })?;
+        Ok(data["user"]["login"].as_str().map(str::to_string))
     }
 
     fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, Error> {

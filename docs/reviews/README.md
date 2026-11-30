@@ -190,7 +190,7 @@ that PR, with the claim and release steps and the session's id.
 - Anything else is refused (`--permission-mode dontAsk`): nothing waits for an answer while nobody watches.
 - A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
   say one plain command per call, and the GraphQL steps are pr-watch commands (`prw review hide`, `resolve`,
-  `threads`).
+  `threads`, `edit`).
 - Every command says why it runs: its description is "<what it does> — to <why>" (the prompt asks for it, and
   the card's **What it did** shows it). A session hook refuses a command without one, with what to
   add; pr-watch's own scripts, the skills' helpers, posts on GitHub (their rows have fixed words) and helper agents

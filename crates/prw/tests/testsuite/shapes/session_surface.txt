@@ -241,6 +241,7 @@ prompts-and-skills prw review checks-start
 prompts-and-skills prw review conflict-end
 prompts-and-skills prw review conflict-end --none
 prompts-and-skills prw review conflict-start
+prompts-and-skills prw review edit
 prompts-and-skills prw review end-pass --head --no-mark
 prompts-and-skills prw review heartbeat
 prompts-and-skills prw review heartbeat --step
@@ -324,6 +325,7 @@ review prw review checks-start
 review prw review claim
 review prw review conflict-end
 review prw review conflict-start
+review prw review edit
 review prw review end-pass
 review prw review heartbeat
 review prw review hide

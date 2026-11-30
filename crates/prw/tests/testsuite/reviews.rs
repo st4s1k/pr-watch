@@ -5881,6 +5881,58 @@ mod reviews_words {
         file.to_str().unwrap().to_string()
     }
 
+    fn commented_by(id: &str, login: &str) -> Value {
+        let path = format!("repos/acme/orders/pulls/comments/{id}");
+        answer(
+            &["api", &path],
+            &[],
+            json!({"user": {"login": login}}).to_string(),
+        )
+    }
+
+    fn inline_edit(s: &Sandbox, comment: &str, author: &str) -> Run {
+        s.config(CONFIG);
+        let path = format!("repos/acme/orders/pulls/comments/{comment}");
+        world(
+            s,
+            vec![
+                answer(&["api", &path], &["PATCH"], "{}".into()),
+                commented_by(comment, author),
+            ],
+        );
+        one_line(&prw(s, "s1", &["review", "start-pass", "orders", "301"]));
+        let file = note(s, &format!("Rename this, and its test.\n\n{LONG}"));
+        prw(
+            s,
+            "s1",
+            &["review", "edit", "orders", "301", comment, &file],
+        )
+    }
+
+    #[test]
+    fn edit_changes_the_sessions_own_inline_comment_with_one_footer() {
+        let s = Sandbox::new(PRW);
+        let run = inline_edit(&s, "17375", "me");
+        assert_eq!(run.code, 0, "{}", run.err);
+        let calls = calls(&s);
+        let edits: Vec<&String> = with(&calls, "pulls/comments/17375")
+            .into_iter()
+            .filter(|call| call.contains("PATCH"))
+            .collect();
+        assert_eq!(edits.len(), 1, "{calls:?}");
+        assert_eq!(edits[0].matches(LONG).count(), 1, "{}", edits[0]);
+        assert_eq!(footers(edits[0]), 1, "{}", edits[0]);
+    }
+
+    #[test]
+    fn edit_refuses_a_comment_another_account_wrote() {
+        let s = Sandbox::new(PRW);
+        let run = inline_edit(&s, "17376", "vic");
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(run.err.contains("vic"), "{}", run.err);
+        assert_eq!(with(&calls(&s), "PATCH"), Vec::<&String>::new());
+    }
+
     #[test]
     fn resolve_refuses_a_thread_another_reviewer_began() {
         let s = Sandbox::new(PRW);

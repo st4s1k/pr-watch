@@ -32,6 +32,7 @@ pub trait PrWrites: Send + Sync {
     fn minimize(&self, repo: &Repo, node: &str) -> Wrote;
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote;
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote;
+    fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote;
     fn resolve(&self, repo: &Repo, thread: &str) -> Wrote;
     fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote;
 }

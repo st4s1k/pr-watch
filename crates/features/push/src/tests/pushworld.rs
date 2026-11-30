@@ -56,6 +56,7 @@ pub(crate) struct World {
 impl World {
     pub fn new(name: &str) -> World {
         let folder = std::env::temp_dir().join(format!("prw-push-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
         let state_dir = StateDir::new(&folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let config = json!({"me": "me", "notifications": false,

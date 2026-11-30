@@ -1,3 +1,4 @@
+use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
@@ -151,6 +152,7 @@ impl<'a> Stage<'a> {
         }
         Self::stage_items(ctx, &key, &job)?;
         Self::wait_for_review(ctx, &key, review)?;
+        let _turn = FileLock::wait(&state_dir.push_lock()).map_err(|why| usage(why.to_string()))?;
         let answer = PullRequest::done(ctx, &key, word, &job)?;
         let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
             return Ok(Staged::new(answer, "staged"));

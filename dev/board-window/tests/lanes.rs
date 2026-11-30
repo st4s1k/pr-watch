@@ -591,7 +591,7 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
     case.tools.file(
         "state/vip-refactor.json",
-        &json!([{"title": title}]).to_string(),
+        &json!([{"item": "my-tickets"}]).to_string(),
     );
     let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
     case.tools.file(

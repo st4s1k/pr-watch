@@ -378,11 +378,11 @@ fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() 
     assert!(!first.vip && !second.vip, "no mark, no VIP");
     w.t.file(
         "state/vip-queue.json",
-        &json!([{"title": title}]).to_string(),
+        &json!([{"item": "one-look"}]).to_string(),
     );
     w.t.file(
         "state/vip-refactor.json",
-        &json!([{"title": "The second builder's item."}]).to_string(),
+        &json!([{"item": "second"}]).to_string(),
     );
     let (first, second) = (
         item_of(&w.flights(&log), "queue"),
@@ -404,7 +404,7 @@ fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() 
     );
     w.t.file(
         "state/vip-refactor.json",
-        &json!([{"title": "A third."}]).to_string(),
+        &json!([{"item": "third"}]).to_string(),
     );
     assert!(
         item_of(&w.flights(&log), "refactor2").vip,

@@ -91,7 +91,7 @@ fn vip_first_then_a_four_day_old_item() {
     t.item("app", "c", json!({"queued": hours_ago(96)}));
     t.item("app", "d", json!({"queued": hours_ago(80)}));
     t.item("app", "e", json!({"queued": hours_ago(3), "size": "M"}));
-    t.file("state/vip-queue.json", r#"[{"title": "Title of b."}]"#);
+    t.file("state/vip-queue.json", r#"[{"item": "b"}]"#);
     let rows = lane(&t, "queue", &[], &no_prices());
     assert!(rows.bad.is_empty(), "{:?}", rows.bad);
     assert_eq!(
@@ -149,7 +149,7 @@ fn an_s_docs_item_goes_right_after_the_vip_ones() {
     );
     t.item("app", "p", json!({"queued": hours_ago(3)}));
     t.item("app", "d", json!({"queued": hours_ago(4), "kind": "docs"}));
-    t.file("state/vip-queue.json", r#"[{"title": "Title of p."}]"#);
+    t.file("state/vip-queue.json", r#"[{"item": "p"}]"#);
     let rows = lane(&t, "queue", &[], &no_prices());
     assert_eq!(
         ids(&rows),
@@ -320,7 +320,7 @@ fn a_vip_sits_right_after_the_building_item() {
     }
     t.file(
         "state/vip-queue.json",
-        r#"[{"title": "Title of d."}, {"title": "Not in the queue"}]"#,
+        r#"[{"item": "d"}, {"item": "not-in-the-queue"}]"#,
     );
     let runners = [("queue", Ok(builds("Title of b", 5, 0.4)))];
     let rows = lane(&t, "queue", &runners, &no_prices());
@@ -345,7 +345,7 @@ fn a_vip_sits_right_after_the_building_item() {
             .any(|r| r.vip),
         "vip-queue.json is no longer read"
     );
-    t.file("state/vip-app.json", r#"[{"title": "Title of c"}]"#);
+    t.file("state/vip-app.json", r#"[{"item": "c"}]"#);
     assert_eq!(
         ids(&lane(&t, "queue", &runners, &no_prices())),
         ["b", "c", "a", "d"]
@@ -358,10 +358,7 @@ fn the_vip_item_being_built_is_marked_vip_where_it_stays() {
     for id in ["a", "b", "c"] {
         t.item("app", id, json!({"queued": hours_ago(1)}));
     }
-    t.file(
-        "state/vip-queue.json",
-        r#"[{"title": "Title of b."}, {"title": "Title of c."}]"#,
-    );
+    t.file("state/vip-queue.json", r#"[{"item": "b"}, {"item": "c"}]"#);
     let rows = lane(
         &t,
         "queue",
@@ -761,7 +758,7 @@ fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
     t.item("app", "x", json!({"queued": hours_ago(1)}));
     t.item("tools", "d", json!({"queued": hours_ago(1)}));
     t.item("app", "e", json!({"queued": hours_ago(1), "needs": ["d"]}));
-    t.file("state/vip-queue.json", r#"[{"title": "Title of a."}]"#);
+    t.file("state/vip-queue.json", r#"[{"item": "a"}]"#);
     let rows = lane(&t, "queue", &[], &no_prices());
     assert_eq!(
         ids(&rows)[..3],
@@ -772,7 +769,7 @@ fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
         rows.rows[..3].iter().all(|r| r.vip) && !rows.rows[3].vip,
         "each one counts as VIP, the rest do not"
     );
-    t.file("state/vip-queue.json", r#"[{"title": "Title of e."}]"#);
+    t.file("state/vip-queue.json", r#"[{"item": "e"}]"#);
     assert!(
         lane(&t, "tools", &[], &no_prices())
             .rows
@@ -796,10 +793,7 @@ fn a_lifted_row_names_the_marked_item_that_lifts_it_and_a_marked_row_names_none(
     t.item("app", "c", json!({"queued": hours_ago(1)}));
     t.item("tools", "d", json!({"queued": hours_ago(1)}));
     t.item("app", "e", json!({"queued": hours_ago(1), "needs": ["d"]}));
-    t.file(
-        "state/vip-queue.json",
-        r#"[{"title": "Title of a."}, {"title": "Title of e."}]"#,
-    );
+    t.file("state/vip-queue.json", r#"[{"item": "a"}, {"item": "e"}]"#);
     let by = |l: &Listed<QueueRow>, id: &str| {
         l.rows
             .iter()
@@ -832,10 +826,7 @@ fn a_lifted_row_names_the_marked_item_that_lifts_it_and_a_marked_row_names_none(
         }),
         "the lifter's own lane, not the row's"
     );
-    t.file(
-        "state/vip-queue.json",
-        r#"[{"title": "Title of a."}, {"title": "Title of b."}]"#,
-    );
+    t.file("state/vip-queue.json", r#"[{"item": "a"}, {"item": "b"}]"#);
     let app = lane(&t, "queue", &[], &no_prices());
     assert_eq!((by(&app, "b"), by(&app, "a")), (None, None));
     assert_eq!(
@@ -1204,7 +1195,7 @@ fn the_card_lists_the_vip_rows_in_the_order_of_the_marks() {
     }
     t.file(
         "state/vip-queue.json",
-        r#"[{"title": "Title of d."}, {"title": "Title of b."}, {"title": "Title of c."}]"#,
+        r#"[{"item": "d"}, {"item": "b"}, {"item": "c"}]"#,
     );
     assert_eq!(
         ids(&lane(&t, "queue", &[], &no_prices())),
@@ -1212,10 +1203,25 @@ fn the_card_lists_the_vip_rows_in_the_order_of_the_marks() {
     );
     t.file(
         "state/vip-queue.json",
-        r#"[{"title": "Title of b."}, {"title": "Title of d."}, {"title": "Title of c."}]"#,
+        r#"[{"item": "b"}, {"item": "d"}, {"item": "c"}]"#,
     );
     assert_eq!(
         ids(&lane(&t, "queue", &[], &no_prices())),
         ["b", "d", "c", "a"]
     );
+}
+
+#[test]
+fn a_vip_mark_follows_its_item_id_when_the_title_was_reworded() {
+    let t = Tools::new("vip-reworded");
+    for id in ["a", "b", "c"] {
+        t.item("app", id, json!({"queued": hours_ago(1)}));
+    }
+    t.file(
+        "state/vip-queue.json",
+        r#"[{"item": "c", "title": "The title before the reword.", "who": "you", "at": ""}]"#,
+    );
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert_eq!(ids(&rows), ["c", "a", "b"]);
+    assert!(rows.rows[0].vip, "c stays VIP under its new title");
 }

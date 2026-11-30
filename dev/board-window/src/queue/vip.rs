@@ -46,7 +46,7 @@ impl Vip<'_> {
         let marks: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
         marks
             .into_iter()
-            .filter(|m| m["item"].is_string() && m["title"].is_string())
+            .filter(|m| m["item"].is_string())
             .collect()
     }
 
@@ -137,7 +137,6 @@ impl Vip<'_> {
         if rest.is_empty() {
             return Err(Vip::usage(name));
         }
-        let start = rest.join(" ");
         let Some(lane) = Vip::lane_of(word) else {
             let names: Vec<&str> = LANES[..RUNNERS].iter().map(|l| l.1).collect();
             return Err(refused(format!(
@@ -145,7 +144,11 @@ impl Vip<'_> {
                 names.join(", ")
             )));
         };
-        let want = Vip::plain(&start);
+        self.resolve(lane, &rest.join(" ")).map(|hit| (lane, hit))
+    }
+
+    pub(crate) fn resolve(&self, lane: Lane, start: &str) -> Result<Found, Told> {
+        let want = Vip::plain(start);
         let file_name = start.trim().trim_end_matches(".item");
         let all = self.0.items_in("queued", lane.0);
         let (exact, others): (Vec<Found>, Vec<Found>) = all
@@ -171,7 +174,7 @@ impl Vip<'_> {
             };
             return Err(refused(why));
         }
-        Ok((lane, hits.remove(0)))
+        Ok(hits.remove(0))
     }
 
     fn usage(name: &str) -> Told {

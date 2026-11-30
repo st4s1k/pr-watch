@@ -309,3 +309,15 @@ fn vip_move_steps_over_a_mark_whose_item_left_the_queue() {
     assert_eq!(shift(&w.q, &["queue", "second-item", "up"]).code, 0);
     assert_eq!(titles(&w.q), ["Second item.", "Gone.", "First item."]);
 }
+
+#[test]
+fn a_fold_of_a_vip_item_keeps_the_new_item_vip_on_the_board() {
+    let w = items("vip-fold-board", "app");
+    assert_eq!(vip(&w.q, &["queue", "second-item"]).code, 0);
+    let id =
+        w.q.fold("app", "S", "Folded.", &["second-item", "second-other"])
+            .expect("fold");
+    let found =
+        prw_dev::reader::vipneeds::lifted(&mut prw_dev::reader::Kept::default(), &w.q.tools);
+    assert_eq!(found, [id]);
+}

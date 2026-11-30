@@ -109,7 +109,7 @@ fn a_vip_item_in_flight_is_vip() {
         json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "runner"}),
     );
     assert!(!item_of(&t).vip, "no mark");
-    t.file("state/vip-tools.json", r#"[{"title": "The tool."}]"#);
+    t.file("state/vip-tools.json", r#"[{"item": "the-tool"}]"#);
     assert!(item_of(&t).vip, "its id is marked");
 }
 

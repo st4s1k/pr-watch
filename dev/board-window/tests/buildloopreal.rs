@@ -804,3 +804,25 @@ fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
     fs::write(state.join("holds.json"), r#"{"paused": {"all": "x"}}"#).unwrap();
     assert_eq!(held(&mut ship), ["a-bug", "b-bug", "c-bug"]);
 }
+
+#[test]
+fn real_vip_item_follows_the_item_id_when_the_title_was_reworded() {
+    let w = ready("vip-reworded-real");
+    let mut one = real_of(&w, "bugs", "");
+    put(
+        &w.q,
+        "queued",
+        "bugs",
+        "vip-reworded",
+        "The new wording.",
+        json!({}),
+        true,
+    );
+    fs::write(
+        w.q.tools.join("state/vip-bugs.json"),
+        json!([{"item": "vip-reworded", "title": "The old wording.", "who": "you", "at": ""}])
+            .to_string(),
+    )
+    .unwrap();
+    assert_eq!(one.vip_item().unwrap().title, "The new wording.");
+}

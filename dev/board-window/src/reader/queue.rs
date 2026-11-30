@@ -262,20 +262,20 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
     }
 }
 
-pub(super) fn vip_titles(
+pub(super) fn vip_ids(
     kept: &mut Kept,
     state: &Path,
     moved: bool,
     (id, name): (&str, &str),
 ) -> Vec<String> {
     let marks = kept.json(&state.join(format!("vip-{}.json", if moved { id } else { name })));
-    let titles = marks
+    let items = marks
         .as_ref()
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
-    titles
-        .filter_map(|m| m["title"].as_str())
+    items
+        .filter_map(|m| m["item"].as_str())
         .filter(|t| !t.is_empty())
         .map(String::from)
         .collect()

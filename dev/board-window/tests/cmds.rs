@@ -91,7 +91,11 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
     let t = tools("setting");
     press(&t, &["set-setting", "bugs", "build.effort", "high"]).unwrap();
     press(&t, &["set-setting", "bugs", "workflows", "true"]).unwrap();
-    press(&t, &["set-setting", "by-size", "build", "XL", "max"]).unwrap();
+    press(
+        &t,
+        &["set-setting", "by-size", "build", "XL", "effort", "max"],
+    )
+    .unwrap();
     let said = log(&t);
     assert!(
         said.contains("setting: bugs build.effort: by-size → high, by you, on the board"),
@@ -102,7 +106,7 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
         "{said}"
     );
     assert!(
-        said.contains("setting: by size build XL: xhigh → max, by you, on the board"),
+        said.contains("setting: by size build XL effort: high → max, by you, on the board"),
         "{said}"
     );
     assert!(press(&t, &["set-setting", "by-size", "S", "high"])
@@ -150,7 +154,7 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
     );
     assert_eq!(
         file["doctor"],
-        json!({"model": "opus", "effort": "high", "source": "subscription"})
+        json!({"model": "opus", "effort": "medium", "source": "subscription"})
     );
     assert_eq!(file["triage"], json!({"model": "opus", "effort": "max"}));
     let said = log(&t);
@@ -194,32 +198,43 @@ fn set_setting_when_is_refused_for_every_job() {
 #[test]
 fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
-    press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();
+    press(
+        &t,
+        &["set-setting", "by-size", "plan", "S", "effort", "high"],
+    )
+    .unwrap();
     let file = json_of(&t.join("state/sessions.json"));
+    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
     assert_eq!(
         file["bySize"]["plan"],
-        json!({"S": "high", "M": "high", "L": "high", "XL": "high"})
+        json!({"S": cell("sonnet", "high"), "M": cell("opus", "medium"), "L": cell("opus", "high"), "XL": cell("fable", "high")})
     );
     assert_eq!(
         file["bySize"]["build"],
-        json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"})
+        json!({"S": cell("sonnet", "low"), "M": cell("sonnet", "medium"), "L": cell("sonnet", "high"), "XL": cell("opus", "high")})
     );
-    assert_eq!(
-        file["bySize"]["review"]["L"],
-        json!({"model": "opus", "effort": "high"})
-    );
+    assert_eq!(file["bySize"]["review"]["L"], cell("opus", "high"));
     press(
         &t,
         &["set-setting", "by-size", "review", "M", "effort", "max"],
     )
     .unwrap();
-    press(&t, &["set-setting", "by-size", "build", "S", "low"]).unwrap();
+    press(
+        &t,
+        &["set-setting", "by-size", "build", "S", "effort", "max"],
+    )
+    .unwrap();
+    press(
+        &t,
+        &["set-setting", "by-size", "plan", "XL", "model", "opus"],
+    )
+    .unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(
-        file["bySize"]["review"]["M"],
-        json!({"model": "opus", "effort": "max"})
-    );
-    assert_eq!(file["bySize"]["build"]["S"], "low");
+    assert_eq!(file["bySize"]["review"]["M"], cell("opus", "max"));
+    assert_eq!(file["bySize"]["build"]["S"]["effort"], "max");
+    assert_eq!(file["bySize"]["plan"]["XL"]["model"], "opus");
+    let old = why(&t, &["set-setting", "by-size", "plan", "S", "high"]);
+    assert!(matches!(old, prw_dev::Error::Usage(_)), "{old:?}");
 }
 
 #[test]

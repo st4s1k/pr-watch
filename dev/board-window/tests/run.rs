@@ -1271,10 +1271,10 @@ fn both_by_size_rows_show_and_a_pick_writes_one_cell() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Settings");
-    assert!(h.query_by_label("by size plan s").is_some());
-    choose(&mut h, "by size build xl", "max");
+    assert!(h.query_by_label("by size plan s model").is_some());
+    choose(&mut h, "by size build xl effort", "max");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting by-size build XL max"]);
+    assert_eq!(rec.calls(), ["set-setting by-size build XL effort max"]);
 }
 
 #[test]
@@ -1287,18 +1287,18 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
-        Some("By size: medium effort for S and M items, high for L, xhigh for XL. Set it under the table.")
+        Some("By size: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
     );
     set(&mut r, |s| {
         s.by_size
             .build
             .values_mut()
-            .for_each(|e| *e = Ok("high".into()))
+            .for_each(|cell| cell.effort = Ok("max".into()))
     });
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     let said = hover_of(&h, "tools build effort").unwrap();
-    assert!(said.contains("high effort for every item size"), "{said}");
+    assert!(said.contains("S Sonnet 5.5 max"), "{said}");
 }
 
 fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {

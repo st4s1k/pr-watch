@@ -290,8 +290,8 @@ The Sources card has an Antigravity switch. While the key rests, its row says "K
 "rate limit" for a 429, and no reason when none is known. On another date it says "back Fri 6 Nov 22:45". With the switch on and no key in the
 keychain it says "No key in the keychain", and the source counts as off. It has no Quota link. A key has no quota to read, and nothing runs `agy -p "/usage"`
 (2026-11-26). A runner picked on Antigravity that cannot run (the switch off, no key, or the key resting) shows
-Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
-`bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner off
+Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Each cell is a model picker over an effort picker. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
+`bySize` as `{plan:{…}, build:{…}, review:{…}}`, each cell `{model, effort}` (`set-setting by-size <plan|build|review> <size> <model|effort> <value>`). An old flat bySize is read as the Plan row, and an old string cell as its effort. A runner off
 the subscription, on the API credit or an Antigravity step that runs, spends none of the Claude week, so its lane has no week line and leaves the gate's room (the filter is `off_subscription` in `room.rs`; the dev chat changed it from Antigravity alone on 2026-11-22).
 
 ## The menu bar icon (2026-11-14)

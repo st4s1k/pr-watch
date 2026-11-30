@@ -1,7 +1,7 @@
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{
-    review_model, BySize, Known, LaneSet, Settings, Source, SIZE_EFFORTS,
+    review_model, Known, LaneSet, Settings, Source, BY_SIZE, SIZE_EFFORTS,
 };
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
@@ -66,15 +66,14 @@ fn wide(ui: &Ui) -> Option<Wide> {
     let runners =
         |f: &dyn Fn(&str) -> String| RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>();
     let size = |i: usize| {
-        let mut names = ["plan", "build"]
-            .map(|st| format!("by size {st} {}", SIZES[i].to_lowercase()))
-            .to_vec();
-        if i > 0 {
-            names.extend(
+        let names = ["plan", "build", "review"]
+            .iter()
+            .filter(|st| i > 0 || **st != "review")
+            .flat_map(|st| {
                 ["model", "effort"]
-                    .map(|what| format!("by size review {} {what}", SIZES[i].to_lowercase())),
-            );
-        }
+                    .map(|what| format!("by size {st} {} {what}", SIZES[i].to_lowercase()))
+            })
+            .collect();
         widest(names)
     };
     let runner = LANES
@@ -181,31 +180,41 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     };
     let id = format!("{} {part} {what}", owner(key));
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
+    let got = if what == "model" {
+        &stage.model
+    } else {
+        &stage.effort
+    };
+    let hover = matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE, |p| p == "By size"))
+        .then(|| by_size_hover(s, part));
     if what == "model" {
-        let list = models_for_source(s, lane.source.as_ref().ok());
-        match &stage.model {
-            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &list, &[], None, |label| {
-                run(&model_key(s, label))
-            }),
+        let mut list = models_for_source(s, lane.source.as_ref().ok());
+        list.insert(0, effort(BY_SIZE));
+        match got {
+            Ok(alias) => Controls::pick(
+                ui,
+                b,
+                &id,
+                &model(s, alias),
+                &list,
+                &[],
+                hover.as_deref(),
+                |label| run(&model_key(s, label)),
+            ),
             Err(why) => red_pick(ui, b, &id, why, &list, |label| run(&model_key(s, label))),
         }
     } else {
-        match &stage.effort {
-            Ok(e) => {
-                let shown = effort(e);
-                let by_size = b.picks.get(&id).unwrap_or(&shown) == "By size";
-                let hover = by_size.then(|| by_size_hover(s, part));
-                Controls::pick(
-                    ui,
-                    b,
-                    &id,
-                    &shown,
-                    &EFFORTS.map(effort),
-                    &[],
-                    hover.as_deref(),
-                    |label| run(&effort_value(label)),
-                );
-            }
+        match got {
+            Ok(e) => Controls::pick(
+                ui,
+                b,
+                &id,
+                &effort(e),
+                &EFFORTS.map(effort),
+                &[],
+                hover.as_deref(),
+                |label| run(&effort_value(label)),
+            ),
             Err(why) => red_pick(ui, b, &id, why, &EFFORTS.map(effort), |label| {
                 run(&effort_value(label))
             }),
@@ -224,7 +233,7 @@ pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 
 const BY_SIZE_HEADING: &str =
-    "The effort a plan or build session takes when its runner's effort is By size, for each item size. The Review row holds the model and the effort of the review after an M, L or XL build.";
+    "The model and effort a plan or build session takes when its runner's model or effort is By size, for each item size. The Review row holds the review after an M, L or XL build.";
 
 const BY_SIZE_GAP: f32 = 10.0;
 
@@ -270,33 +279,21 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
             }
         })
         .body(|mut body| {
-            for (stage, name) in [("plan", "Plan"), ("build", "Build")] {
-                body.row(CONTROL_HIGH, |mut row| {
+            for (stage, name) in [("plan", "Plan"), ("build", "Build"), ("review", "Review")] {
+                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
                         ui.label(row_name(name));
                     });
                     for (i, size) in SIZES.into_iter().enumerate() {
-                        row.col(|ui| {
-                            sized(ui, faces[i], |ui| {
-                                size_pick(ui, b, stage, size, s.by_size.row(stage).get(size))
-                            })
-                        });
+                        row.col(|ui| cell_picks(ui, b, s, stage, size, faces[i]));
                     }
                 });
             }
-            body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
-                row.col(|ui| {
-                    ui.label(row_name("Review"));
-                });
-                for (i, size) in SIZES.into_iter().enumerate() {
-                    row.col(|ui| review_cell(ui, b, s, size, faces[i]));
-                }
-            });
         });
 }
 
-fn review_cell(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, wide: f32) {
-    let Some(cell) = s.by_size.review.get(size) else {
+fn cell_picks(ui: &mut Ui, b: &mut Board, s: &Settings, stage: &str, size: &str, wide: f32) {
+    let Some(cell) = s.by_size.row(stage).get(size) else {
         ui.add_space(ui.spacing().button_padding.x);
         ui.label(RichText::new("no review").color(TEXT3))
             .on_hover_text("An S item has no review: its tests, written first, are its check.");
@@ -305,15 +302,23 @@ fn review_cell(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, wide: f32) 
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         sized(ui, wide, |ui| {
-            review_pick(ui, b, s, size, "model", &cell.model);
-            review_pick(ui, b, s, size, "effort", &cell.effort);
+            cell_pick(ui, b, s, stage, size, "model", &cell.model);
+            cell_pick(ui, b, s, stage, size, "effort", &cell.effort);
         });
     });
 }
 
-fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str, got: &Known) {
-    let id = format!("by size review {} {what}", size.to_lowercase());
-    let set = |value: &str| cmd(&["set-setting", "by-size", "review", size, what, value]);
+fn cell_pick(
+    ui: &mut Ui,
+    b: &mut Board,
+    s: &Settings,
+    stage: &str,
+    size: &str,
+    what: &str,
+    got: &Known,
+) {
+    let id = format!("by size {stage} {} {what}", size.to_lowercase());
+    let set = |value: &str| cmd(&["set-setting", "by-size", stage, size, what, value]);
     if what == "effort" {
         match got {
             Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
@@ -321,14 +326,13 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
         }
         return;
     }
-    let (list, never) = (
-        models(s),
-        s.models
-            .iter()
-            .filter(|m| !review_model(&m.alias))
-            .map(|m| m.version.clone())
-            .collect::<Vec<_>>(),
-    );
+    let list = models(s);
+    let never: Vec<String> = s
+        .models
+        .iter()
+        .filter(|m| stage == "review" && !review_model(&m.alias))
+        .map(|m| m.version.clone())
+        .collect();
     match got {
         Ok(alias) => Controls::pick_barred(
             ui,
@@ -348,62 +352,11 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
     }
 }
 
-fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&Known>) {
-    let id = format!("by size {stage} {}", size.to_lowercase());
-    let run = |value: &str| cmd(&["set-setting", "by-size", stage, size, value]);
-    match got
-        .cloned()
-        .unwrap_or_else(|| Ok(default_effort(stage, size)))
-    {
-        Ok(effort) => Controls::pick(ui, b, &id, &effort, &SIZE_EFFORTS, &[], None, run),
-        Err(why) => red_pick(ui, b, &id, &why, &SIZE_EFFORTS, run),
-    }
-}
-
-fn default_effort(stage: &str, size: &str) -> String {
-    BySize::default()
-        .row(stage)
-        .get(size)
-        .and_then(|k| k.clone().ok())
-        .unwrap_or_default()
-}
-
-fn size_effort(s: &Settings, stage: &str, size: &str) -> String {
-    s.by_size
-        .row(stage)
-        .get(size)
-        .and_then(|k| k.clone().ok())
-        .unwrap_or_else(|| default_effort(stage, size))
-}
-
 fn by_size_hover(s: &Settings, stage: &str) -> String {
-    let mut groups: Vec<(String, Vec<&str>)> = vec![];
-    for size in SIZES {
-        let effort = size_effort(s, stage, size);
-        match groups.iter_mut().find(|(e, _)| *e == effort) {
-            Some((_, sizes)) => sizes.push(size),
-            None => groups.push((effort, vec![size])),
-        }
-    }
-    if groups.len() == 1 {
-        return format!(
-            "By size: {} effort for every item size. Set it under the table.",
-            groups[0].0
-        );
-    }
-    let list = |sizes: &[&str]| match sizes.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => sizes[0].to_string(),
-    };
-    let said: Vec<String> = groups
-        .iter()
-        .enumerate()
-        .map(|(i, (effort, sizes))| match (i, sizes.len()) {
-            (0, 1) => format!("{effort} effort for an {} item", sizes[0]),
-            (0, _) => format!("{effort} effort for {} items", list(sizes)),
-            _ => format!("{effort} for {}", list(sizes)),
-        })
-        .collect();
+    let said = SIZES.map(|size| {
+        let (alias, effort) = s.by_size.cell(stage, size);
+        format!("{size} {} {effort}", model(s, &alias))
+    });
     format!("By size: {}. Set it under the table.", said.join(", "))
 }
 
@@ -535,6 +488,9 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
 }
 
 pub(crate) fn model_key(s: &Settings, label: &str) -> String {
+    if label == "By size" {
+        return BY_SIZE.into();
+    }
     s.models
         .iter()
         .find(|m| m.version == label)
@@ -561,6 +517,9 @@ const EFFORTS: [&str; 7] = [
 ];
 
 pub(crate) fn model(s: &Settings, key: &str) -> String {
+    if key == BY_SIZE {
+        return effort(key);
+    }
     s.models
         .iter()
         .find(|m| m.alias == key)

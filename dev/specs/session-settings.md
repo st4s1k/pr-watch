@@ -54,8 +54,10 @@ running session runs on.
   its settings.
 - Workflows on: the build prompt allows one workflow. The review step left the prompt (2026-11-13): the runner runs the review
   itself, so this switch changes nothing for it now.
+- By size: each Plan and Build cell holds a model over an effort too. A runner's Plan or Build model can be "By size",
+  as its effort can; each then takes the cell's value for the item's size.
 - Review row (By size): the model and effort of the review the runner starts after an M, L or XL build, a model over an
-  effort for M, L and XL (M Opus high, L and XL Fable high; S has none: its tests, written first, are its check). Floor: a
+  effort for M, L and XL (till set, M Opus medium. L Opus high. XL Fable high. S has none: its tests, written first, are its check). Floor: a
   review never runs on Sonnet or Haiku (`set-setting by-size review` refuses both and saves nothing; a saved one reads as
   unknown). No floor under the build's model. An M review on Opus under a Fable build stays on Opus. A review
   runs as set, whatever model built (the maintainer, 2026-11-26: "I don't want any under the hood model switching").

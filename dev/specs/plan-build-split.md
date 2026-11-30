@@ -12,7 +12,7 @@ the runner's: two sessions per item.
 
 - The RUNNERS card's SETTINGS card: each runner (runner, bug runner, tools runner) has two lines instead of one:
   `plan   model: Opus 5.5 ▾  effort: by size ▾` and `build  model: Sonnet 5.5 ▾  effort: by size ▾  [ workflows off ]`.
-  The effort list gains "by size" (shown "by size (S medium, else high)"), the default. Every other value stays.
+  The model and effort lists hold "By size". Every other value stays.
 - Each item's row in In flight says its stage: "planning", then "building". Watch's header names the stage, its model
   and effort ("plan · Opus 5.5 · high").
 - queue.log: one line per session as today, the stage in it (`plan session: READY … · opus · high`).
@@ -44,7 +44,7 @@ the runner's: two sessions per item.
    today's path run (stop, park). No retry when the lane's build model is already Opus.
 5. **The runner reviews (2026-11-13).** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md` says the review is none
    there. After a READY M, L or XL build the runner starts a review session itself (`loops/plan.rs`, `runner/prompt-review.md`)
-   on the Review row of By size (Opus high for M, Fable high for L and XL; never Sonnet or Haiku). Its finds go to the build
+   on the Review row of By size (Opus medium for M, Opus high for L, Fable high for XL till set; never Sonnet or Haiku). Its finds go to the build
    session as one fix, two rounds at most. queue.log counts them. S items still skip the review.
 6. **Which stage each session is.** Plan settings: plan, doctor, triage, groom, and the one retry (always Opus high
    unless the plan line says otherwise). Build settings: build, fix, rebase, docs sweep.
@@ -53,9 +53,9 @@ the runner's: two sessions per item.
 
 | Stage | Model | Effort |
 |---|---|---|
-| plan | opus | by size: S medium, M and larger high |
-| build | sonnet | by size: S medium, M and larger high |
-| review (M and larger) | by size: M opus, L and XL fable | high |
+| plan | by size: S sonnet, M and L opus, XL fable | by size: S and M medium, L and XL high |
+| build | by size: S, M and L sonnet, XL opus | by size: S low, M medium, L and XL high |
+| review (M and larger) | by size: M and L opus, XL fable | by size: M medium, L and XL high |
 | retry after a failed build or fix | opus | high |
 
 No xhigh or max by default: xhigh is for long unattended runs, and max costs several times high for little gain.
@@ -75,13 +75,19 @@ still run step 4's review as one workflow (its agents on Opus when the workflow 
 
 New shape, per lane: `{"plan": {"model", "effort"}, "build": {"model", "effort"}, "workflows": bool}`.
 Effort values: default, by-size, low, medium, high, xhigh, max ("by-size" stored, "by size" shown).
-An old one-model lane (`{"model", "effort", "workflows"}`, every file before this) reads as: plan
-`{opus, by-size}`; build `{its model, or sonnet when it said "default"; by-size}`; workflows kept. Its effort goes to
-by-size because the maintainer's "choose apropriate efforts" replaces the one effort set before. The board writes the
-new shape at its next save. A bad or missing value is its stage's default.
+Runner defaults fill only what a file does not say. Each lists plan model, plan effort, build model, build effort.
 
-`runner/settings.py <lane> --stage plan|build --size S|M|L|XL [--says-default]` prints `<model> <effort> <workflows>`
-as today, "by-size" resolved from `bySize`'s row for the stage (plan S medium, M high, L xhigh, XL max; build S medium, M medium, L high, XL xhigh till set; an old flat bySize is the Plan row; no size said: M's), so session.ts's settingsOf is unchanged.
+- Features, Bugs and Refactor. All four are "by-size".
+- Tests. sonnet, medium, sonnet, by-size.
+- Tools. by-size, by-size, sonnet, by-size.
+
+An old one-model lane (`{"model", "effort", "workflows"}`) reads as the default plan. Its build takes the lane's model
+at the default effort, or the default model when it said "default". Workflows are kept. The board writes the new shape at
+its next save. A bad or missing value is its stage's default.
+
+`prw-dev run settings <lane> --stage plan|build --size S|M|L|XL [--says-default]` prints `<model> <effort> <workflows>`.
+A model or effort of "by-size" comes from `bySize`'s cell for the stage and size. The table under "Defaults" holds
+till set. An old flat bySize is the Plan row. With no size said, M's cell counts.
 
 ## Cost and the check after a week
 

@@ -36,7 +36,6 @@ impl Default for FrameLayout {
             draft_open: false,
         };
         frame.normalize();
-        frame.left_top.open = Some(Tool::Repos);
         frame.right_top.open = Some(Tool::Detail);
         frame
     }

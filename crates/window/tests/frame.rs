@@ -359,7 +359,6 @@ fn a_kept_layout_naming_a_tool_this_build_lacks_drops_that_tool() {
 
     let (app, _) = app_at(&file);
     assert_eq!(value(&app.frame), value(&FrameLayout::default()));
-    assert!(app.on_screen(Pane::Sidebar));
     assert!(app.on_screen(Pane::Detail));
 }
 
@@ -511,18 +510,23 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
     harness.run();
     harness.state_mut().focus_pane(Pane::Detail);
     let mut seen = Vec::new();
-    for _ in 0..3 {
+    for _ in 0..4 {
         harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
         settle(&mut harness);
         seen.push(
-            [Pane::Detail, Pane::Queue, Pane::Chat]
+            [Pane::Sidebar, Pane::Detail, Pane::Queue, Pane::Chat]
                 .into_iter()
                 .find(|pane| shown(harness.state(), *pane)),
         );
     }
     assert_eq!(
         seen,
-        [Some(Pane::Queue), Some(Pane::Chat), Some(Pane::Detail)],
+        [
+            Some(Pane::Queue),
+            Some(Pane::Chat),
+            Some(Pane::Sidebar),
+            Some(Pane::Detail)
+        ],
     );
 }
 
@@ -591,12 +595,13 @@ fn tool_slots_never_stack_and_keep_open_state_across_relaunch() {
     harness.state_mut().toggle_tool(Tool::Repos);
     harness.run_steps(2);
     assert!(harness.state().on_screen(Pane::Logs));
-    assert!(!harness.state().on_screen(Pane::Sidebar));
+    assert!(harness.state().on_screen(Pane::Sidebar));
+    assert!(!harness.state().on_screen(Pane::Detail));
 
     let (reopened, _) = app_at(&file);
     assert!(reopened.on_screen(Pane::Logs));
-    assert!(!reopened.on_screen(Pane::Sidebar));
-    assert!(reopened.on_screen(Pane::Detail));
+    assert!(reopened.on_screen(Pane::Sidebar));
+    assert!(!reopened.on_screen(Pane::Detail));
 }
 
 #[test]
@@ -662,6 +667,13 @@ fn settings_opened_over_the_welcome_leaves_it_to_come_back_to() {
     assert!(frame.on_screen(Pane::Settings));
 }
 
+fn with_repos_open_on_the_left() -> FrameLayout {
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::Repos, Slot::LeftTop, 0);
+    frame.open_tool(Tool::Repos);
+    frame
+}
+
 #[test]
 fn the_panel_sizes_are_kept_and_the_panels_open_at_them() {
     let file = fresh("sizes.json");
@@ -672,7 +684,7 @@ fn the_panel_sizes_are_kept_and_the_panels_open_at_them() {
             bottom: 200.0,
             bottom_left: 500.0,
         },
-        ..FrameLayout::default()
+        ..with_repos_open_on_the_left()
     };
     frame.left_bottom.open = Some(Tool::Logs);
     std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
@@ -794,7 +806,7 @@ fn a_smaller_window_cuts_the_panels_without_changing_their_kept_sizes() {
 #[test]
 fn the_bottom_panel_runs_under_both_side_panels() {
     let file = fresh("bottom-wide.json");
-    let mut frame = FrameLayout::default();
+    let mut frame = with_repos_open_on_the_left();
     frame.left_bottom.open = Some(Tool::Logs);
     std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
     let (app, _) = app_at(&file);
@@ -1204,7 +1216,13 @@ fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
     frame.move_tool(Tool::Sessions, Slot::RightTop, 1);
     assert_eq!(
         frame.right_top.tools,
-        [Tool::Detail, Tool::Sessions, Tool::ReviewQueue, Tool::Chat]
+        [
+            Tool::Repos,
+            Tool::Sessions,
+            Tool::Detail,
+            Tool::ReviewQueue,
+            Tool::Chat
+        ]
     );
     assert_eq!(
         frame.left_bottom.tools,
@@ -1218,11 +1236,11 @@ fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
 #[test]
 fn an_open_tool_moves_open_and_a_closed_one_stays_closed() {
     let mut frame = FrameLayout::default();
-    frame.move_tool(Tool::Repos, Slot::RightBottom, 0);
-    assert_eq!(frame.right_bottom.open, Some(Tool::Repos));
-    assert_eq!(frame.left_top.open, None);
+    frame.move_tool(Tool::Detail, Slot::RightBottom, 0);
+    assert_eq!(frame.right_bottom.open, Some(Tool::Detail));
+    assert_eq!(frame.right_top.open, None);
     frame.move_tool(Tool::Logs, Slot::RightTop, 0);
-    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+    assert_eq!(frame.right_top.open, None);
 }
 
 #[test]

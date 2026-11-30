@@ -1396,10 +1396,19 @@ fn is_on(harness: &Harness<'_, App>, name: &str) -> bool {
         .is_some_and(|toggled| toggled == egui::accesskit::Toggled::True)
 }
 
+fn harness_with_repos_open(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
+    let mut harness = harness(name, prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Repos")
+        .click();
+    harness.run_steps(4);
+    harness
+}
+
 #[test]
 fn a_repos_auto_review_switch_sends_its_action_and_does_not_pick_the_repo() {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(watched_world()));
-    let mut harness = harness("repo-auto-review.json", prw);
+    let mut harness = harness_with_repos_open("repo-auto-review.json", prw);
 
     let switch = harness.get_by_label("Auto review, orders");
     assert!(
@@ -1450,7 +1459,7 @@ fn a_repos_switch_shows_the_new_state_at_once_and_goes_back_when_refused() {
         inner,
         held: held.clone(),
     };
-    let mut harness = harness("repo-auto-review-refused.json", prw);
+    let mut harness = harness_with_repos_open("repo-auto-review-refused.json", prw);
 
     harness.get_by_label("Auto review, orders").click();
     harness.run_steps(4);

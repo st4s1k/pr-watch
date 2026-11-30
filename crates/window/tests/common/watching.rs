@@ -791,8 +791,11 @@ pub fn window(name: &str, prw: Watching) -> Harness<'static, App> {
 }
 
 pub fn window_sized(name: &str, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
+    window_on(fresh(name), prw, size)
+}
+
+pub fn window_on(layout: PathBuf, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
     fix_clock();
-    let layout = fresh(name);
     let mut harness = Harness::builder()
         .with_size(size)
         .with_context_setup(Window::setup)

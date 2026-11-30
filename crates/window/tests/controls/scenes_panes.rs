@@ -28,6 +28,7 @@ impl PaneScenes {
             )
             .pressing(Target::label("Sessions: 3 live sessions, 1 rogue"))
             .shows("Refresh Sessions"),
+            Scene::of("Icon bar › Repos", Pane::List, Worlds::prs).shows("All repos"),
             Scene::of("Icon bar › Errors: 2 open", Pane::List, Worlds::prs)
                 .pressing(Target::label("Errors: 2 open"))
                 .shows("Acknowledge all"),

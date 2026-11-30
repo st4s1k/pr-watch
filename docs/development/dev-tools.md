@@ -194,7 +194,7 @@ runner (no tokens) then checks the item and pushes it; each failed check gets on
 parks and the queue goes on. A release waits for the full suite.
 - A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
-  green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
+  green, release is a go"). The bugs queued at the last release finish; refactor items never hold it (2026-11-30). Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
   lane and nothing is cut. The next cut waits for them, then runs the suite again. A test parked after two fixes gets a
   topic in `~/.pr-watch-dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump until the cut.
@@ -431,12 +431,14 @@ A held commit stays in `state/shipping-<folder>.json` and is shipped again once 
 
 It waits only for the bugs queued at the last release (the maintainer, 2026-11-09 19:41: yes to a list kept at each release):
 their ids are the `freeze` list in `state/lane-bugs.json` (`ship/freeze.rs`), reset at each release to the bugs queued then.
-The Refactor queue has the same list in `state/lane-refactor.json` (2026-11-13 03:42); the feature runner waits for bugs only.
-A cut waits for the same bugs and refactor items, one `queue.log` line says "release waits for 1 bug and 2 refactor items
-queued at the last release" (it names only the counts above 0). Two 3-hour
+The Refactor queue keeps no list: a release does not wait for its items (2026-11-30); they ride with the next release.
+A cut waits for the same bugs, one `queue.log` line says "release waits for 2 bugs queued at the last release". A bug held
+by a pause you made does not hold the cut: all the Bugs lane's bugs when the lane is paused (`pause bugs` or `pause`), the
+bugs from the pause mark (the board's ‖) down when the lane has one (`ship/world.rs`, `held_by_hand`; the usage gate's wait is
+no such pause). Two 3-hour
 rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds for over 3 hours, or holds them while the last
 release is 3 hours old. A doctor's `prw-dev run release again` never waits for them: that version was decided. After the wait the cut runs the full suite (the chain above), and waits again for the items a red suite queued. The Bugs
-and Refactor queues draw a teal tag before the first row not in the next release.
+queue draws a teal tag before the first row not in the next release.
 
 ## VIP (2026-10-27)
 

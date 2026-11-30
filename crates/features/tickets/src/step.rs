@@ -89,7 +89,7 @@ fn def(state: Step) -> StateDef {
             limit: None,
             end: true,
         },
-        Step::Over => waits("over", "Over", Owner::You, Limit::Remind),
+        Step::Over => waits("over", "Over", Owner::App, Limit::Remind),
         Step::NotYours => waits("not_yours", "Not yours", Owner::You, Limit::Remind),
         Step::Stopped => waits("stopped", "Stopped", Owner::You, Limit::Remind),
     }

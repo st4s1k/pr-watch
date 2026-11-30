@@ -43,7 +43,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
     JSON, oldest first. The item's text is its `content` field.
   - Per item: plan, build with tests first, review your own diff, check, push. You may start your own sessions for
     these steps (`agy -p`, one at a time), and they follow "A session a runner started" above.
-  - Before a push: `prw-dev run check`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+  - Before a push: `prw-dev run check`, `cargo fmt --check`, `prw-dev run lints <changed workspace folder>` and
     `cargo nextest run -p prw code::` (the board check does not run the code-shape ratchets).
   - Done: `prw-dev run queuedir done <lane> <id> <pushed sha>`. Not done after two tries:
     `prw-dev run queuedir park <lane> <id> "<why>"`, and go on to the next item.

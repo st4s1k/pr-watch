@@ -12,6 +12,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true
+prw-core = { workspace = true, features = ["mocks"] }
 
 [lib]
 doctest = false

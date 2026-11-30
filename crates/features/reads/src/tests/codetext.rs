@@ -1,0 +1,163 @@
+use std::path::PathBuf;
+
+use prw_core::branches::MockBranches;
+use prw_core::checkouts::Checkouts;
+use prw_core::git::MockGit;
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
+use prw_core::wire::Failure;
+
+use super::CodeText;
+
+struct World {
+    folder: PathBuf,
+    state_dir: StateDir,
+    repo: Repo,
+    git: MockGit,
+    branches: MockBranches,
+}
+
+impl World {
+    fn new(name: &str) -> World {
+        let folder = std::env::temp_dir().join(format!("prw-reads-{}-{name}", std::process::id()));
+        World {
+            state_dir: StateDir::new(&folder),
+            folder,
+            repo: Repo {
+                repo: "acme/ledger".into(),
+                name: "ledger".into(),
+                host: String::new(),
+                me: "me".into(),
+                folder: String::new(),
+            },
+            git: MockGit::new(),
+            branches: MockBranches::new(),
+        }
+    }
+
+    fn fetches(mut self) -> World {
+        self.branches.expect_clone_repo().returning(|_, _| Ok(()));
+        self.git.expect_fetch().returning(|_, _| Ok(()));
+        self
+    }
+
+    fn fetches_pr_head(mut self, n: u64) -> World {
+        let head = [format!("+refs/pull/{n}/head:refs/remotes/pr/{n}")];
+        self.branches.expect_clone_repo().returning(|_, _| Ok(()));
+        self.git
+            .expect_fetch()
+            .withf(move |_, refs| refs == head)
+            .times(1)
+            .returning(|_, _| Ok(()));
+        self
+    }
+
+    fn read(&self, read: impl FnOnce(&CodeText) -> Result<String, Failure>) -> Result<String, u8> {
+        let code = CodeText {
+            repo: &self.repo,
+            git: &self.git,
+            checkouts: Checkouts::new(&self.state_dir, &self.git, &self.branches),
+        };
+        read(&code).map_err(|why| why.code)
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[test]
+fn the_log_and_a_search_start_with_the_repos_full_name() {
+    let mut world = World::new("name").fetches();
+    world
+        .git
+        .expect_log()
+        .returning(|_, _, _, _| Ok("abc 2026-01-01 me one".into()));
+    world
+        .git
+        .expect_grep()
+        .returning(|_, _, _| Ok("origin/main:a.txt:1:one\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.log(None)),
+        Ok("gh -R acme/ledger\nabc 2026-01-01 me one\n".into())
+    );
+    assert_eq!(
+        world.read(|code| code.code("no-such-text|one")),
+        Ok("gh -R acme/ledger\na.txt:1:one\n".into())
+    );
+}
+
+#[test]
+fn on_an_enterprise_host_the_full_name_starts_with_the_host() {
+    let mut world = World::new("host").fetches();
+    world.repo.host = "ghe.test".into();
+    world
+        .git
+        .expect_log()
+        .returning(|_, _, _, _| Ok("abc 2026-01-01 me one".into()));
+
+    let log = world.read(|code| code.log(None)).expect("the log");
+    assert!(log.starts_with("gh -R ghe.test/acme/ledger\n"), "{log}");
+}
+
+#[test]
+fn a_search_that_finds_nothing_says_no_match() {
+    let mut world = World::new("nomatch").fetches();
+    world
+        .git
+        .expect_grep()
+        .returning(|_, _, _| Ok(String::new()));
+
+    assert_eq!(
+        world.read(|code| code.pr_grep("190", "nothing")),
+        Ok("gh -R acme/ledger\nno match\n".into())
+    );
+}
+
+#[test]
+fn a_file_is_read_at_the_prs_head() {
+    let mut world = World::new("file").fetches_pr_head(190);
+    world
+        .git
+        .expect_show()
+        .withf(|_, rev, path| rev == "refs/remotes/pr/190" && path == "b.txt")
+        .returning(|_, _, _| Ok("the thing\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.file("190", "b.txt")),
+        Ok("the thing\n".into())
+    );
+}
+
+#[test]
+fn a_range_is_the_diff_between_the_two_commits() {
+    let mut world = World::new("range").fetches_pr_head(190);
+    world
+        .git
+        .expect_diff_range()
+        .withf(|_, old, new| old == "abc1" && new == "def2")
+        .returning(|_, _, _| Ok("+later".into()));
+
+    assert_eq!(
+        world.read(|code| code.range("190", "abc1", "def2")),
+        Ok("+later".into())
+    );
+}
+
+#[test]
+fn a_bad_path_pattern_or_commit_is_refused_before_any_fetch() {
+    let world = World::new("refused");
+
+    assert_eq!(world.read(|code| code.file("190", "../x")), Err(2));
+    assert_eq!(world.read(|code| code.show("-x")), Err(2));
+    assert_eq!(world.read(|code| code.log(Some("../x"))), Err(2));
+    assert_eq!(world.read(|code| code.pr_grep("190", "-x")), Err(2));
+    assert_eq!(world.read(|code| code.code("-x")), Err(2));
+    assert_eq!(
+        world.read(|code| code.range("190", "--output=x", "def2")),
+        Err(2)
+    );
+}

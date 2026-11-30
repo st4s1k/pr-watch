@@ -83,7 +83,7 @@ impl Github {
         self.gh.call(host, args, limit).map(|reply| reply.out)
     }
 
-    pub fn look(&self, host: &str, args: &[&str]) -> Result<String, Failed> {
+    fn look(&self, host: &str, args: &[&str]) -> Result<String, Failed> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         self.read_within(host, &args, LOOK)
     }
@@ -393,6 +393,11 @@ impl PrReads for Github {
         let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
         let mut answer = self.parsed(repo, &args)?;
         Ok(answer["data"]["repository"]["again"].take())
+    }
+
+    fn job_log(&self, repo: &Repo, id: &str) -> Result<String, Error> {
+        let path = format!("repos/{}/actions/jobs/{id}/logs", repo.repo);
+        self.read(repo, &["api", &path, "--allow-escape-sequences"])
     }
 
     fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {
@@ -725,6 +730,16 @@ impl Account for Github {
             ],
         )
         .map_err(brief_error)
+    }
+
+    fn quick_login(&self, host: &str) -> Result<String, Failed> {
+        self.look(host, &["api", "user", "--jq", ".login"])
+    }
+
+    fn quick_repo(&self, host: &str, repo: &str) -> Result<(), Failed> {
+        let path = format!("repos/{repo}");
+        self.look(host, &["api", &path, "--jq", ".full_name"])
+            .map(drop)
     }
 
     fn signed_in(&self, host: &str) -> bool {

@@ -1,6 +1,6 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::gh::Failed;
-use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 
 use crate::problem::Problem;
@@ -14,16 +14,13 @@ fn said(failure: Failed) -> String {
 
 pub(crate) struct Remote<'a> {
     pub(crate) state_dir: &'a StateDir,
+    pub(crate) account: &'a dyn Account,
 }
 
 impl Remote<'_> {
     pub(crate) fn problems(&self) -> Vec<Problem> {
-        let state_dir = self.state_dir;
-        let repos = Settings::of(state_dir).watched();
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => return vec![Problem::new("gh", why.to_string())],
-        };
+        let account = self.account;
+        let repos = Settings::of(self.state_dir).watched();
         let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
         if hosts.is_empty() {
             hosts.push("github.com");
@@ -33,7 +30,7 @@ impl Remote<'_> {
         let mut found = Vec::new();
         let mut out = Vec::new();
         for host in hosts {
-            match github.look(host, &["api", "user", "--jq", ".login"]) {
+            match account.quick_login(host) {
                 Ok(login) if !login.trim().is_empty() => out.push(host),
                 Ok(_) => found.push(Problem::new(
                     &format!("login:{host}"),
@@ -50,18 +47,13 @@ impl Remote<'_> {
             .iter()
             .filter(|repo| out.contains(&repo.host_or_default()))
             .collect();
-        let github = &github;
         let misses: Vec<Option<Problem>> = std::thread::scope(|scope| {
             let looks: Vec<_> = readable
                 .iter()
                 .map(|repo| {
                     scope.spawn(move || {
-                        let path = format!("repos/{}", repo.repo);
-                        github
-                            .look(
-                                repo.host_or_default(),
-                                &["api", &path, "--jq", ".full_name"],
-                            )
+                        account
+                            .quick_repo(repo.host_or_default(), &repo.repo)
                             .err()
                             .map(|why| {
                                 Problem::new(
@@ -86,3 +78,7 @@ impl Remote<'_> {
         found
     }
 }
+
+#[cfg(test)]
+#[path = "tests/github.rs"]
+mod tests;

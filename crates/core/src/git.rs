@@ -37,6 +37,16 @@ pub trait Git: Send + Sync {
         new_head: &str,
     ) -> Result<String, Failed>;
     fn line_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed>;
+    fn diff_range(&self, dir: &Path, old: &str, new: &str) -> Result<String, Failed>;
+    fn show(&self, dir: &Path, rev: &str, path: &str) -> Result<String, Failed>;
+    fn log(
+        &self,
+        dir: &Path,
+        rev: &str,
+        count: usize,
+        path: Option<String>,
+    ) -> Result<String, Failed>;
+    fn grep(&self, dir: &Path, rev: &str, pattern: &str) -> Result<String, Failed>;
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;

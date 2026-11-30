@@ -1,3 +1,4 @@
+use crate::answer::Pull;
 use crate::picture::Picture;
 use crate::Error;
 use prw_core::prkey::PrKey;
@@ -15,18 +16,11 @@ impl<'a> Behind<'a> {
         Behind { repo, pictures }
     }
 
-    pub fn ran(node: &Value) -> Vec<String> {
-        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|context| {
-                ["context", "name"]
-                    .iter()
-                    .filter_map(|key| context[key].as_str())
-                    .map(str::trim)
-                    .find(|name| !name.is_empty())
-            })
+    pub fn ran(pull: &Pull) -> Vec<String> {
+        pull.contexts()
+            .iter()
+            .map(|context| context.name().trim())
+            .filter(|name| !name.is_empty())
             .map(String::from)
             .collect()
     }

@@ -173,7 +173,7 @@ fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
     for (name, value) in extra.as_object().expect("extra") {
         node[name] = value.clone();
     }
-    node
+    crate::common::ghworld::whole_node(node)
 }
 
 fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {

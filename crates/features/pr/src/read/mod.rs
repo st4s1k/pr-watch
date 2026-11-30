@@ -134,8 +134,7 @@ impl Repos {
         match read {
             Ok(got) => {
                 one.prs = got.pictures.len();
-                self.found.extend(got.pictures);
-                self.names.extend(got.names);
+                self.take(&repo.name, got);
                 if let Some(line) = Faillog::of(&repo.name).worked(ctx.conn) {
                     log::action(&line);
                 }
@@ -155,6 +154,17 @@ impl Repos {
             }
         }
         self.timed.push(one);
+    }
+
+    fn take(&mut self, repo: &str, got: Got) {
+        self.found.extend(got.pictures);
+        self.names.extend(got.names);
+        for (number, why) in got.cut {
+            log::action(&format!(
+                "{repo}#{number}: {why}: it waits for the next check"
+            ));
+            self.unread.push((repo.to_string(), number, why));
+        }
     }
 
     pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo]) {

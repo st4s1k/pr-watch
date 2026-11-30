@@ -1,10 +1,82 @@
 use super::*;
-use serde_json::json;
+use crate::answer::Pull;
+use serde_json::{json, Value};
+
+fn pull(fields: Value) -> Pull {
+    let mut node: Value =
+        serde_json::from_str(include_str!("../read/tests/node.json")).expect("the node");
+    for list in ["comments", "reviews", "reviewThreads"] {
+        node[list] = json!({"totalCount": 0, "nodes": []});
+    }
+    for (name, given) in fields.as_object().expect("fields") {
+        let nodes: Vec<Value> = given["nodes"]
+            .as_array()
+            .expect("nodes")
+            .iter()
+            .map(|one| filled(name, one))
+            .collect();
+        node[name] = counted(nodes);
+    }
+    Pull::read(&node).expect("a whole node")
+}
+
+fn counted(nodes: Vec<Value>) -> Value {
+    json!({"totalCount": nodes.len(), "nodes": nodes})
+}
+
+fn over(mut whole: Value, given: &Value) -> Value {
+    for (name, value) in given.as_object().expect("an object") {
+        whole[name] = value.clone();
+    }
+    if let Some(author) = whole["author"].as_object_mut() {
+        author.entry("__typename").or_insert("User".into());
+        author.entry("name").or_insert(Value::Null);
+    }
+    whole
+}
+
+fn said(given: &Value) -> Value {
+    let whole = json!({"databaseId": null, "author": null, "body": "", "url": "", "createdAt": ""});
+    over(whole, given)
+}
+
+fn filled(list: &str, given: &Value) -> Value {
+    let whole = json!({"id": "", "url": "", "createdAt": "", "body": "", "author": null});
+    match list {
+        "comments" => over(over(whole, &json!({"isMinimized": false})), given),
+        "reviews" => {
+            let more = json!({"state": "", "submittedAt": null, "commit": null});
+            over(over(whole, &more), given)
+        }
+        _ => {
+            let mut thread = json!({"id": "", "isResolved": false, "isOutdated": false, "path": "",
+                "line": null, "resolvedBy": null});
+            for (name, value) in given.as_object().expect("a thread") {
+                thread[name] = value.clone();
+            }
+            for (name, first) in [("comments", true), ("last", false)] {
+                let mut says: Vec<Value> = given[name]["nodes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(said)
+                    .collect();
+                says.truncate(if first { 1 } else { 3 });
+                thread[name] = counted(says);
+            }
+            thread
+        }
+    }
+}
+
+fn conversation(pull: &Pull) -> Conversation<'_> {
+    Conversation::of(&pull.talk, &pull.review_threads.nodes, "me")
+}
 
 #[test]
 fn a_say_of_yours_a_bot_or_pr_watch_is_no_teammates_and_a_short_review_is_no_say() {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
-    let pull = json!({
+    let pull = pull(json!({
         "comments": {"nodes": [
             {"id": "a", "body": "Hi there", "createdAt": "1", "author": user("me")},
             {"id": "b", "body": "Hi there", "createdAt": "2", "author": {"login": "ci[bot]", "__typename": "Bot"}},
@@ -17,8 +89,8 @@ fn a_say_of_yours_a_bot_or_pr_watch_is_no_teammates_and_a_short_review_is_no_say
             {"id": "g", "state": "PENDING", "body": "a long text of many many words here", "author": user("ann")},
             {"id": "h", "state": "APPROVED", "body": "Looks good to me, thanks!", "submittedAt": "6", "author": user("ann")},
         ]},
-    });
-    let ids: Vec<String> = Conversation::of(&pull, "me")
+    }));
+    let ids: Vec<String> = conversation(&pull)
         .threads()
         .into_iter()
         .map(|t| t.id)
@@ -29,8 +101,8 @@ fn a_say_of_yours_a_bot_or_pr_watch_is_no_teammates_and_a_short_review_is_no_say
 fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
     let url = "https://h/o/r/pull/1#pullrequestreview-9";
-    let pull = |reply: &str| {
-        json!({
+    let pulled = |reply: &str| {
+        pull(json!({
             "comments": {"nodes": [
                 {"id": "c", "body": reply, "createdAt": "2026-11-05T20:37:00Z", "author": user("me")},
             ]},
@@ -38,23 +110,23 @@ fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
                 {"id": "R", "url": url, "state": "CHANGES_REQUESTED", "body": "## Review: a text of many words here",
                  "submittedAt": "2026-11-05T17:00:06Z", "author": user("ann")},
             ]},
-        })
+        }))
     };
     let reply = format!("> [ann]({url}): ## Review\n\nFixed in 5e7c123.\n\n<sub>🤖 Written by AI. It can be wrong.</sub>");
     assert!(
-        Conversation::of(&pull(&reply), "me").threads()[0].answered,
+        conversation(&pulled(&reply)).threads()[0].answered,
         "a posted reply names the review by its link"
     );
     let note = format!("<!-- pr-watch:push-note -->\n{reply}");
     assert!(
-        !Conversation::of(&pull(&note), "me").threads()[0].answered,
+        !conversation(&pulled(&note)).threads()[0].answered,
         "a marked note of PR Watch answers nothing"
     );
 }
 
 #[test]
 fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
-    let pull = json!({
+    let pull = pull(json!({
         "comments": {"nodes": [
             {"createdAt": "2", "body": "done", "author": {"login": "eve"}},
             {"createdAt": "9", "body": "mine", "author": {"login": "me"}},
@@ -67,8 +139,8 @@ fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
         "reviewThreads": {"nodes": [
             {"last": {"nodes": [{"author": {"login": "eve"}, "createdAt": "6"}]}},
         ]},
-    });
-    let said = Conversation::of(&pull, "me").said();
+    }));
+    let said = conversation(&pull).said();
     let found: Vec<(&str, &str)> = said
         .iter()
         .map(|s| (s.by.as_str(), s.at.as_str()))
@@ -78,14 +150,14 @@ fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
 
 #[test]
 fn a_thread_of_yours_someone_else_resolved_is_listed_with_who() {
-    let pull = json!({"reviewThreads": {"nodes": [
+    let pull = pull(json!({"reviewThreads": {"nodes": [
         {"id": "a", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "me"}}]}},
         {"id": "b", "isResolved": true, "resolvedBy": {"login": "me"}, "comments": {"nodes": [{"author": {"login": "me"}}]}},
         {"id": "c", "isResolved": true, "comments": {"nodes": [{"author": {"login": "me"}}]}},
         {"id": "d", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "bob"}}]}},
         {"id": "e", "isResolved": false, "comments": {"nodes": [{"author": {"login": "me"}}]}},
-    ]}});
-    let found: Vec<(String, String)> = Conversation::of(&pull, "me")
+    ]}}));
+    let found: Vec<(String, String)> = conversation(&pull)
         .resolved()
         .into_iter()
         .map(|one| (one.id, one.by))
@@ -101,11 +173,11 @@ fn a_thread_of_yours_someone_else_resolved_is_listed_with_who() {
 
 #[test]
 fn a_thread_a_bot_opened_is_listed_when_a_teammate_resolves_it() {
-    let pull = json!({"reviewThreads": {"nodes": [
+    let pull = pull(json!({"reviewThreads": {"nodes": [
         {"id": "a", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "bob"}}]}},
         {"id": "b", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "x[bot]", "__typename": "Bot"}}]}},
-    ]}});
-    let found: Vec<String> = Conversation::of(&pull, "me")
+    ]}}));
+    let found: Vec<String> = conversation(&pull)
         .others_resolved()
         .into_iter()
         .map(|one| one.id)

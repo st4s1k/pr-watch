@@ -213,7 +213,8 @@ parks and the queue goes on. A release waits for the full suite.
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
   a defect or says why not. An error whose fix shipped already is "back" (2026-10-12: "not fixing the same thing over
   and over again"). The loop is `prw-dev run errors`, and one call of the error watch is `prw-dev run errorwatch`. Both are
-  in `board-window/src/errors/`.
+  in `board-window/src/errors/`. The errors loop and the health loop look at their own program file between two looks.
+  After a new build, each asks for its restart, the errors loop only after its triage session ends.
 - Session settings (`specs/session-settings.md`). Each session reads its lane's or job's settings (`groom`, `docsweep`,
   `doctor`, `triage`) from `state/sessions.json` as it starts (`set-setting <job> <model|effort|source> <value>`).
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.
@@ -542,7 +543,7 @@ item on main under the ship lock. The tools are the pr-watch repo's `dev/` (2026
 development from any github host or machine, so pr-watch-tools has to become part of the repo"), and their queue is a
 folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item commits on `queue` only, so main never
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
-edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `prw-dev run restart`.
+edits; while it cannot, the item stays Live and the board says why.
 
 The runner is Rust's since 2026-11-11. Its tmux session runs `prw-dev run loop` with LANE `tools`, as every runner's does (`board-window/src/loops/`).
 The loop takes the next item in the order the devboard shows (`board-window/src/reader/order.rs`).

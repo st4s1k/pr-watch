@@ -59,6 +59,10 @@ impl Pass {
         format!("{}:{stamp:?}", program.display())
     }
 
+    pub fn own_code() -> String {
+        std::env::current_exe().map_or(String::new(), |program| Self::stamp_of(&program))
+    }
+
     fn state(&self) -> std::path::PathBuf {
         DevHome::of(&self.waits.ship.q.tools).join("state")
     }
@@ -154,7 +158,7 @@ impl Pass {
     }
 
     pub fn code(&mut self) -> String {
-        std::env::current_exe().map_or(String::new(), |program| Self::stamp_of(&program))
+        Self::own_code()
     }
 
     pub fn restart_me(&mut self) {

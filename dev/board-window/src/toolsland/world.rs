@@ -3,7 +3,6 @@ use super::livewait::LiveWait;
 use super::notes::Notes;
 use super::taken::Taken;
 use super::LandWorld;
-use crate::cmds::devhome::DevHome;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
 use crate::program::Program;
@@ -623,21 +622,6 @@ impl LandWorld for Real {
 
     fn tell_dev(&mut self, line: &str) -> bool {
         self.ship.tell_dev(line).is_none()
-    }
-
-    fn restart(&mut self) -> String {
-        let told = control::World::main(&self.ship.q.tools, &["restart".to_string()], false);
-        self.errors(&told.err);
-        told.out.trim().to_string()
-    }
-
-    fn restarting(&mut self) -> bool {
-        let state = fs::read_dir(DevHome::of(&self.ship.q.tools).join("state"));
-        state.is_ok_and(|names| {
-            names
-                .flatten()
-                .any(|name| name.file_name().to_string_lossy().starts_with(".restart-"))
-        })
     }
 
     fn rebase_on_main(&mut self) -> Option<Vec<String>> {

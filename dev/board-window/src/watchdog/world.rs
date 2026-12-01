@@ -320,7 +320,7 @@ impl WatchWorld for Real {
     }
 
     fn code(&mut self) -> String {
-        std::env::current_exe().map_or(String::new(), |program| Pass::stamp_of(&program))
+        Pass::own_code()
     }
 
     fn again(&mut self) {

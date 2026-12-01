@@ -26,9 +26,6 @@ use world::Real;
 pub const CUT_WAIT: u64 = 1800;
 pub const NAMED: usize = 5;
 
-pub static RUNNER_FILES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^runner/").expect("a fixed pattern"));
-
 pub static NOTES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)")
         .expect("a fixed pattern")
@@ -90,8 +87,6 @@ pub trait LandWorld {
     fn clone_told(&mut self);
     fn clone_free(&mut self);
     fn tell_dev(&mut self, line: &str) -> bool;
-    fn restart(&mut self) -> String;
-    fn restarting(&mut self) -> bool;
     fn rebase_on_main(&mut self) -> Option<Vec<String>>;
     fn stages(&mut self, path: &str) -> [String; 3];
     fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String>;
@@ -363,47 +358,12 @@ impl ToolsLand {
     }
 
     pub fn after_live(w: &mut dyn LandWorld, changed: &[String], flight: &[&str]) {
-        let board = changed.iter().any(|file| file.starts_with("devboard/"));
-        let noted = |w: &mut dyn LandWorld, words: &[&str], note: &str| {
-            w.flight(&[words, &["--note", note]].concat())
-        };
-        if !changed.iter().any(|file| RUNNER_FILES.is_match(file)) {
-            return noted(
-                w,
-                flight,
-                if board {
-                    "the board reloads by itself"
-                } else {
-                    "live in the clone"
-                },
-            );
-        }
-        let said = w.restart();
-        w.say(&format!(
-            "  restart on the new files{}",
-            if said.is_empty() {
-                String::new()
-            } else {
-                format!(" ({said})")
-            }
-        ));
-        let also = if board {
-            "; the board reloads by itself"
+        let note = if changed.iter().any(|file| file.starts_with("devboard/")) {
+            "the board reloads by itself"
         } else {
-            ""
+            "live in the clone"
         };
-        if !w.restarting() {
-            return noted(
-                w,
-                flight,
-                &format!("no runner to restart: each starts on the new files{also}"),
-            );
-        }
-        noted(
-            w,
-            &[&["live"], &flight[1..]].concat(),
-            &format!("waits for the runners' restart, each after its item{also}"),
-        );
+        w.flight(&[flight, &["--note", note]].concat());
     }
 
     fn take_now(w: &mut dyn LandWorld) -> Taken {
@@ -438,18 +398,7 @@ impl ToolsLand {
         if !live.waits.is_empty() {
             return;
         }
-        if !live.moved.is_empty() {
-            return Self::after_live(w, &live.moved, &["done", "--if", "live"]);
-        }
-        if !w.restarting() {
-            w.flight(&[
-                "done",
-                "--if",
-                "live",
-                "--note",
-                "the runners restarted on it",
-            ]);
-        }
+        Self::after_live(w, &live.moved, &["done", "--if", "live"]);
     }
 
     pub fn park_item(w: &mut dyn LandWorld, item: &str, branch: &str, why: &str) {

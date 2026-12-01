@@ -120,15 +120,18 @@ An item is about 10 lines: what you'll see first, then the smallest build; an XL
 pub fn freedom(t: &str, list: &str) -> String {
     let g = format!("{t}/{PROGRAM} run groom");
     format!(
-        "You may change the queues any way you see fit (order, VIP, folds, words, lanes, parks, later, done). \
+        "You may change the queues any way you see fit (order, priorities, folds, words, lanes, parks, later, done). \
          Move items with {g} move {list} \"<title start>\" <to> \"<why>\", where <to> is: \
          queued (a later or parked item whose reason is gone), \
          later (a queued item that disagrees with a decision and is still valuable; the why becomes its Valuable line), \
          parked (waits on the maintainer; name what it waits for), \
          done (shipped on main; the commit sha first, then the proof), \
          or a lane word, queue, bugs, refactor or tools (moves the item to that lane). \
-         To put a queued item first in its lane, mark it VIP: {t}/{PROGRAM} run vip <queue|bugs|testfix|tools|refactor> \"<title start>\". \
-         Order only with a need, VIP or \"Placed: last\". \
+         Each item has a priority, low, medium (a new item), high or urgent, and a lane builds the highest first. \
+         To put a queued item first in its lane, set it high: {t}/{PROGRAM} run priority <queue|bugs|testfix|tools|refactor> \"<title start>\" <low|medium|high>. \
+         Set priorities by kind: in the Tools lane, speed and cost of the dev process are high and quality of life is low; a bug that breaks a lane is high, other bugs are medium. \
+         Never set urgent, and never change a priority the maintainer set. Your order moves stay inside one priority. \
+         Order only with a need, a priority or \"Placed: last\". \
          Rewrite an item's words with {g} words {list} \"<title start>\" <file> (the file has no bold title line; title, tag, needs and Confirmed stay). \
          The one exception: a real cut (an item gone with nothing left holding its words) never deletes. \
          Write the four lines Why:, Replaced by:, Proof: and Lost if deleted: to a file in your scratchpad and run {g} cut {list} \"<title start>\" <file>. \

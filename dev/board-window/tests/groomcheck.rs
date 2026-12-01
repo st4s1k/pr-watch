@@ -1148,22 +1148,28 @@ fn a_lane_whose_items_all_wait_names_the_head_of_their_chain() {
 }
 
 #[test]
-fn tend_marks_the_head_vip_once() {
+fn tend_sets_the_head_high_once_and_leaves_the_maintainers() {
     let t = chain("gc-stuck-pin");
     fake_queue(&t);
     let why = "refactor: 20 queued, none can build, 7 h 40 min idle";
     let out = tend_at(t.path(), &all_up(), T0).unwrap();
-    assert_eq!(calls(&t), ["the groom|vip tools code-shape-guard"]);
+    assert_eq!(calls(&t), ["watchdog|priority tools code-shape-guard high"]);
     assert_eq!(
         out,
-        format!("groom moved: Guard tests hold the code's shape: VIP; {why}")
+        format!("groom moved: Guard tests hold the code's shape: high; {why}")
     );
-    t.file(
-        "state/vip-tools.json",
-        &json!([{"item": "code-shape-guard", "title": GUARD}]).to_string(),
-    );
+    t.priority("tools", "code-shape-guard", "high");
     assert_eq!(tend_at(t.path(), &all_up(), T0).unwrap(), "");
     assert!(calls(&t).is_empty());
+    let yours = chain("gc-stuck-yours");
+    fake_queue(&yours);
+    let head = yours.path().join("queue/tools/code-shape-guard.json");
+    let mut item: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&head).unwrap()).unwrap();
+    item["priority_by"] = "maintainer".into();
+    fs::write(head, item.to_string()).unwrap();
+    assert_eq!(tend_at(yours.path(), &all_up(), T0).unwrap(), "");
+    assert!(calls(&yours).is_empty());
     let b = chain("gc-stuck-built");
     fake_queue(&b);
     log_line(&b, 60, &format!("[tools] start: {GUARD}"));

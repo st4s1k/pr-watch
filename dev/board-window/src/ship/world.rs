@@ -33,10 +33,9 @@ use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
-use crate::queue::vip::Vip;
 use crate::queue::{Queue, BRANCH};
 use crate::reader::holds::pause_id;
-use crate::reader::items::{self, same_title};
+use crate::reader::items::{self, same_title, Priority};
 use crate::reader::order::Order;
 use crate::reader::parts::{self, Parts};
 use crate::reader::queue::{known, text_in, At};
@@ -813,10 +812,16 @@ impl World for Real {
             .collect()
     }
 
-    fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
-        for id in ids {
-            let _ = Vip(&self.q).on(&[folder.into(), id.clone()], who, &Queue::iso_now());
-        }
+    fn mark_high(&mut self, folder: &str, ids: &[String]) {
+        let q = &self.q;
+        let _ = Priority::locked(q, || {
+            for id in ids {
+                if let Ok(title) = Priority::High.put(q, folder, id, "release") {
+                    Priority::High.say(q, folder, &title, "the release");
+                }
+            }
+            q.branch.save("priority high: the release's fixes")
+        });
     }
 
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {

@@ -21,13 +21,8 @@ fn log_start(arguments: &[String]) {
         .map(|name| (name.to_string(), std::env::var(name).ok().into()))
         .collect();
     let line = serde_json::json!({"first": arguments.first(), "env": got});
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(std::path::Path::new(&home).join("claude-starts.jsonl"))
-    {
-        let _ = writeln!(file, "{line}");
-    }
+    let starts = std::path::Path::new(&home).join("claude-starts.jsonl");
+    let _ = testkit::LineLog::at(starts).append(line);
 }
 
 fn main() {
@@ -52,13 +47,7 @@ fn main() {
             "cwd": std::env::current_dir().ok(),
             "env": env,
         });
-        if let Ok(mut file) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(file)
-        {
-            let _ = writeln!(file, "{started}");
-        }
+        let _ = testkit::LineLog::at(file).append(started);
     }
     if arguments.first().is_some_and(|word| word == "-p") {
         let answer = std::env::var_os("FAKE_CLAUDE_ANSWER")
@@ -125,13 +114,7 @@ fn log_line(line: &str) {
     let Some(log) = std::env::var_os("FAKE_TTY_LOG") else {
         return;
     };
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)
-    {
-        let _ = writeln!(file, "{line}");
-    }
+    let _ = testkit::LineLog::at(log).append(line);
 }
 
 #[cfg(unix)]

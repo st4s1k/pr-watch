@@ -1163,7 +1163,7 @@
   },
   "crates/testkit/src/bin/fake-docker.rs": {
     "clippy::cast_precision_loss": 1,
-    "clippy::expect_used": 3
+    "clippy::expect_used": 2
   },
   "crates/testkit/src/bin/fake-gh.rs": {
     "clippy::bool_to_int_with_if": 1

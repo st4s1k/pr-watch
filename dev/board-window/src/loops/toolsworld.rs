@@ -1,3 +1,4 @@
+use super::digs;
 use super::lanequeue::LaneQueue;
 use super::pass::{HasPass, Pass};
 use super::pick::Pick;
@@ -91,6 +92,10 @@ impl ToolsWorld for Real {
 
     fn settle_live(&mut self) {
         ToolsLand::settle_live(&mut self.land);
+    }
+
+    fn dig(&mut self) -> bool {
+        digs::step(&mut digs::Real::at(self.tools()))
     }
 
     fn off_subscription(&mut self) -> bool {

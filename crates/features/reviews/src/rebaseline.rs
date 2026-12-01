@@ -28,16 +28,23 @@ impl RebaseLine {
             Err(why) => return Some(Self::not_compared(&why.to_string())),
         };
         let new = facts.head.as_str();
-        if git
-            .run(&clone, &["cat-file", "-e", &format!("{old}^{{commit}}")])
-            .is_err()
-        {
-            let _ = git.run(&clone, &["fetch", "--quiet", "origin", old]);
+        for head in [old, new] {
+            let commit = format!("{head}^{{commit}}");
+            if git.run(&clone, &["cat-file", "-e", &commit]).is_err() {
+                let _ = git.run(&clone, &["fetch", "--quiet", "origin", head]);
+            }
         }
-        if git
-            .run(&clone, &["merge-base", "--is-ancestor", old, new])
-            .is_ok()
-        {
+        let before = |one: &str, other: &str| {
+            git.run(&clone, &["merge-base", "--is-ancestor", one, other])
+                .is_ok()
+        };
+        let pr_ref = format!("refs/remotes/pr/{number}");
+        if let Ok(now) = git.run(&clone, &["rev-parse", "--verify", &pr_ref]) {
+            if now != new && !before(&now, new) {
+                return Some(Self::moved(repo, number, new, &now));
+            }
+        }
+        if before(old, new) {
             return None;
         }
         let main = format!("refs/remotes/origin/{}", facts.base);
@@ -75,6 +82,14 @@ impl RebaseLine {
             let _ = writeln!(out, "  {line}");
         }
         out
+    }
+
+    fn moved(repo: &Repo, number: u64, locked: &str, now: &str) -> String {
+        format!(
+            "the head moved to {now}: stop reading and end this pass now with `prw review end-pass {} {number} \
+             --head {locked} --no-mark`; the next pass reads the new head\n",
+            repo.name
+        )
     }
 
     fn not_compared(why: &str) -> String {

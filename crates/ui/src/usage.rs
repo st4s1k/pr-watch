@@ -1,4 +1,4 @@
-use crate::parts::{grid, pill, text_width};
+use crate::parts::{grid, pill, pill_width, text_width};
 use crate::theme::{self, board::Tone, regular, semibold, BODY, SMALL};
 use egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
 
@@ -96,7 +96,7 @@ fn cell(ui: &Ui, all: &[Figure]) -> f32 {
             let pill = f
                 .pills
                 .iter()
-                .map(|p| text_width(ctx, &p.words, semibold(SMALL)) + 12.0)
+                .map(|p| pill_width(ctx, &p.words))
                 .fold(0.0, f32::max);
             text_width(ctx, &f.name, regular(BODY))
                 .max(text_width(ctx, &f.value, semibold(BODY)))

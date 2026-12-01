@@ -14,6 +14,7 @@ use eframe::egui::{
     Sense, Ui, UiBuilder, WidgetInfo,
 };
 use egui_commonmark::CommonMarkViewer;
+use prw_ui::parts::pill_width;
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
 pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH;
@@ -35,6 +36,26 @@ impl<'a> Cells<'a> {
             "clean" => Tone::Good,
             w if w.starts_with("fixed") => Tone::Good,
             _ => Tone::Plain,
+        }
+    }
+
+    fn size_pills(&self, ui: &mut Ui, words: &str, tagged: bool) {
+        let ctx = ui.ctx().clone();
+        let gap = ui.spacing().item_spacing.x;
+        let size = (!words.is_empty()).then(|| pill_width(&ctx, words));
+        let tag = tagged.then(|| pill_width(&ctx, self.row.priority.label()));
+        let between = if size.is_some() && tag.is_some() {
+            gap
+        } else {
+            0.0
+        };
+        let total = size.unwrap_or(0.0) + between + tag.unwrap_or(0.0);
+        ui.add_space(((ui.available_width() - total) / 2.0).max(0.0));
+        if size.is_some() {
+            pill(ui, words, Self::pill_tone(words), false);
+        }
+        if tagged {
+            PriorityPill(self.row.priority).show(ui);
         }
     }
 
@@ -215,14 +236,8 @@ impl<'a> Cells<'a> {
                 pill(ui, words, Self::pill_tone(words), false);
             }
             Cell::Pill => {}
-            Cell::Size => {
-                if !words.is_empty() {
-                    pill(ui, words, Self::pill_tone(words), false);
-                }
-                if r.priority.goes_first() {
-                    PriorityPill(r.priority).show(ui);
-                }
-            }
+            Cell::Size => self.size_pills(ui, words, r.priority.goes_first()),
+            Cell::Letter => self.size_pills(ui, words, false),
             Cell::Priority => PriorityPill(r.priority).show(ui),
             Cell::Quiet => {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));

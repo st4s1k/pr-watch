@@ -61,6 +61,12 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     }
 }
 
+const PILL_SIDES: f32 = 12.0;
+
+pub fn pill_width(ctx: &Context, words: &str) -> f32 {
+    text_width(ctx, words, semibold(SMALL)) + PILL_SIDES
+}
+
 pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
     pill_within(ui, words, tone, busy, f32::INFINITY)
 }
@@ -71,13 +77,13 @@ pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) 
     let spin = if busy { SPINNER + 5.0 } else { 0.0 };
     let mut job = LayoutJob::simple_singleline(words.to_string(), semibold(SMALL), colour);
     job.wrap = TextWrapping {
-        max_width: (room - spin - 12.0).max(0.0),
+        max_width: (room - spin - PILL_SIDES).max(0.0),
         max_rows: 1,
         break_anywhere: true,
         overflow_character: Some('…'),
     };
     let galley = ui.painter().layout_job(job);
-    let size = vec2(galley.size().x + spin + 12.0, galley.size().y + 1.0);
+    let size = vec2(galley.size().x + spin + PILL_SIDES, galley.size().y + 1.0);
     let (rect, res) = ui.allocate_exact_size(size, Sense::hover());
     res.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));
     ui.painter()

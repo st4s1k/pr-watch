@@ -256,7 +256,7 @@ impl ToolsLoop {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
             }
             let lifted = w.first_lifted();
-            if !w.off_subscription() && !w.gate() {
+            if !w.off_subscription() && GateWait::shut(w, lifted.as_ref()) {
                 GateWait::run(w);
                 continue;
             }

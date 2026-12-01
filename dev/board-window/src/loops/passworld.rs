@@ -30,6 +30,7 @@ pub trait PassWorld {
     fn came(&mut self) -> bool;
     fn unstop(&mut self);
     fn gate(&mut self) -> bool;
+    fn week_full(&mut self) -> bool;
     fn room(&mut self) -> String;
     fn now(&mut self) -> Zoned;
     fn gate_file(&mut self) -> String;

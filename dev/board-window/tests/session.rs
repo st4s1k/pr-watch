@@ -1691,6 +1691,26 @@ fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_
 }
 
 #[test]
+fn an_urgent_items_session_takes_the_subscription_past_the_gate_with_no_room() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        resting: true,
+        no_room: true,
+        refill: 3,
+        urgent: true,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["claude"])
+    );
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+}
+
+#[test]
 fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
     let mut w = Fake {
         pick: Some(Source::Order),

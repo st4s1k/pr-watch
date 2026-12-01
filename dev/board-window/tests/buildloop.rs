@@ -45,6 +45,7 @@ struct Kit {
     replays: Vec<String>,
     no_park: bool,
     gates: Vec<bool>,
+    weeks: Vec<bool>,
     bug_counts: Vec<usize>,
     lifted: Vec<Pick>,
     hide_shipping: bool,
@@ -210,6 +211,9 @@ impl PassWorld for Kit {
     }
     fn gate(&mut self) -> bool {
         next(&mut self.gates).unwrap_or(true)
+    }
+    fn week_full(&mut self) -> bool {
+        next(&mut self.weeks).unwrap_or(false)
     }
     fn room(&mut self) -> String {
         String::new()
@@ -1570,6 +1574,57 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
         .said
         .iter()
         .any(|l| l.contains("past the shut usage gate")));
+}
+
+fn urgent(title: &str) -> Pick {
+    Pick {
+        level: Priority::Urgent,
+        ..pick(title, "x")
+    }
+}
+
+#[test]
+fn an_urgent_item_builds_next_without_stopping_the_build_in_flight() {
+    let mut w = kit(
+        "",
+        &["First.", "First.", ""],
+        vec![ready("sha1", "First."), ready("sha2", "Second.")],
+    );
+    w.on_session = Some(|w| {
+        if !w.asked {
+            (w.asked, w.lifted) = (true, vec![urgent("Second.")]);
+        }
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["First.", "Second."]);
+    assert!(w.has("ship sha1"), "{:?}", w.steps);
+}
+
+#[test]
+fn an_urgent_item_starts_past_a_shut_gate() {
+    let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
+    (w.lifted, w.gates) = (vec![urgent("C.")], vec![false; 4]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["C."]);
+    assert!(
+        w.said_like(&["paused by the usage gate"]).is_empty(),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn an_urgent_item_waits_when_the_week_is_full() {
+    let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
+    (w.lifted, w.weeks) = (vec![urgent("C.")], vec![true]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    let at = |line: &str| w.said.iter().position(|said| said.starts_with(line));
+    assert!(
+        at("paused by the usage gate") < at("start: C.") && at("paused by the usage gate").is_some(),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.built(), ["C."]);
 }
 
 #[test]

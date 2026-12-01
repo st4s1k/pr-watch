@@ -4,6 +4,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
 use crate::queue::pictures::{drawn, named, Wait, Waits};
+use crate::queue::text::no_dots;
 use crate::queue::Queue;
 use crate::reader::items::{self, Item, Priority};
 use crate::reader::order::Order;
@@ -189,7 +190,21 @@ impl LaneQueue<'_> {
             .find(|pick| pick.level >= Priority::High && !skip(pick))
     }
 
+    pub fn is_urgent(&self, title: &str) -> bool {
+        let want = no_dots(title);
+        self.urgent_items()
+            .iter()
+            .any(|item| no_dots(&item.title) == want)
+    }
+
     pub fn urgent_ids(&self) -> Vec<String> {
+        self.urgent_items()
+            .into_iter()
+            .map(|item| item.id)
+            .collect()
+    }
+
+    fn urgent_items(&self) -> Vec<Item> {
         let mut kept = Kept::default();
         let lifted = priorityneeds::lifted(&mut kept, &self.0.q.tools);
         items::folder(&mut kept, &self.0.q.pairs.root, &self.0.lane.folder)
@@ -199,7 +214,6 @@ impl LaneQueue<'_> {
             .filter(|item| {
                 priorityneeds::level_of(&lifted, &item.id, item.priority()) == Priority::Urgent
             })
-            .map(|item| item.id)
             .collect()
     }
 

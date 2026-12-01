@@ -157,3 +157,15 @@ fn a_high_item_lifts_its_need_unwritten_and_unmarking_sends_it_back() {
     }
     assert_eq!(lifted(&t), []);
 }
+
+#[test]
+fn a_session_finds_its_urgent_item_by_title() {
+    let w = ready("priority-urgent-title");
+    queued(&w, "now", json!({"priority": "urgent"}));
+    queued(&w, "soon", json!({"priority": "high"}));
+    let ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
+    let lane = LaneQueue(&ship);
+    assert!(lane.is_urgent("now."));
+    assert!(lane.is_urgent("now"));
+    assert!(!lane.is_urgent("soon.") && !lane.is_urgent(""));
+}

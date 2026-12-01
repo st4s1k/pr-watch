@@ -1,4 +1,6 @@
 use super::passworld::{PassWorld, GATE_WAIT, STOP_WAIT};
+use super::pick::Pick;
+use crate::reader::items::Priority;
 use crate::session::waits::LOOK;
 use jiff::civil::DateTime;
 use jiff::{Span, Timestamp, Zoned};
@@ -53,6 +55,14 @@ impl GateWait {
         match end {
             Some(end) if end - now <= GATE_WAIT as i64 => end.max(now + LOOK as i64),
             _ => now + GATE_WAIT as i64,
+        }
+    }
+
+    pub fn shut<W: PassWorld + ?Sized>(w: &mut W, lifted: Option<&Pick>) -> bool {
+        if lifted.is_some_and(|pick| pick.level == Priority::Urgent) {
+            w.week_full()
+        } else {
+            !w.gate()
         }
     }
 

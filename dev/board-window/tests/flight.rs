@@ -1,5 +1,7 @@
 use crate::common;
-use common::{at, commit_files, item_of, parts_of, session, tag_head, Lanes, Suite, LOOPS};
+use common::{
+    at, commit_files, item_of, parts_of, plan_ended, session, tag_head, Lanes, Suite, LOOPS,
+};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
@@ -912,7 +914,12 @@ fn a_new_try_resets_the_card() {
         let (s7, lines) = seven(&w, subject);
         let f = item_of(&flights_of(&w, &lines), "queue");
         assert_eq!(f.commit, "", "{subject}");
-        assert_eq!(stage(&f, StageName::Build).detail, "planning · since 03:52");
+        assert_eq!(stage(&f, StageName::Plan).state, Running, "{subject}");
+        assert_eq!(
+            stage(&f, StageName::Build).detail,
+            "after the plan",
+            "{subject}"
+        );
         assert_eq!(
             f.earlier,
             format!("try 1: {s7} not pushed: its item changed since the build began"),
@@ -987,5 +994,69 @@ fn a_pushed_items_release_stage_names_the_tests_job() {
     assert_eq!(
         stage(&f, StageName::Release).detail,
         "the tests job releases it"
+    );
+}
+
+fn building_the_item(name: &str, size: &str) -> (Lanes, String) {
+    let mut w = Lanes::new(name, LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    w.t.item(
+        "app",
+        "the-item",
+        json!({"title": "The item.", "size": size, "kind": "bug"}),
+    );
+    w.sessions.runner = vec![session("", "build", "201", 18, "")];
+    (w, sha)
+}
+
+const REUSED: [&str; 2] = ["10:12 start: The item.", "  part 2 reuses the plan a.md"];
+
+#[test]
+fn a_lanes_ended_plan_is_done_with_its_minutes_and_build_runs() {
+    let (w, _) = building_the_item("plan-ended-lane", "M");
+    plan_ended(&w.t, "app", "The item.");
+    let f = item_of(&w.flights(&["10:00 start: The item."]), "queue");
+    let plan = stage(&f, StageName::Plan);
+    assert_eq!(
+        words(&plan),
+        (Done, "12", "min", "10:00 – 10:12 · Opus 5.5 medium")
+    );
+    assert_eq!(plan.session, "sid-plan");
+    assert_eq!(stage(&f, StageName::Build).state, Running);
+}
+
+#[test]
+fn a_lanes_part_that_reuses_the_plan_shows_reused_and_no_session() {
+    let (w, _) = building_the_item("plan-reused-lane", "M");
+    let f = item_of(&w.flights(&REUSED), "queue");
+    let plan = stage(&f, StageName::Plan);
+    assert_eq!(words(&plan), (Done, "✓", "", "reused the plan"));
+    assert_eq!(plan.session, "");
+}
+
+#[test]
+fn a_lanes_item_of_size_s_has_no_plan_step() {
+    let (w, _) = building_the_item("plan-none-lane", "S");
+    let f = item_of(&w.flights(&REUSED), "queue");
+    assert_eq!(f.stages[0].name, StageName::Build);
+}
+
+#[test]
+fn a_shipped_card_keeps_plan_done_after_its_lane_went_on() {
+    let (w, sha) = building_the_item("plan-shipped-lane", "M");
+    plan_ended(&w.t, "app", "The item.");
+    let lines = [
+        "10:00 start: The item.".to_string(),
+        format!("10:20   {} parses", &sha[..7]),
+        format!("10:21   {} not pushed: 2 bugs queued", &sha[..7]),
+        "10:25 start: Another item.".to_string(),
+    ];
+    let f = item_of(&flights_of(&w, &lines), "queue");
+    assert_eq!(f.commit, sha[..7]);
+    let plan = stage(&f, StageName::Plan);
+    assert_eq!(
+        (plan.state, plan.session.as_str()),
+        (Done, "sid-plan"),
+        "{plan:?}"
     );
 }

@@ -55,18 +55,13 @@ impl Line<'_> {
     }
 
     fn notes(&self) -> Vec<Value> {
-        let bullets = |lines: &Value| -> Vec<String> {
+        let lines = |lines: &Value| -> Vec<String> {
             lines
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
-                .map(|line| {
-                    line.trim_start()
-                        .trim_start_matches(['-', '*'])
-                        .trim()
-                        .to_string()
-                })
+                .map(|line| line.trim_end().to_string())
                 .collect()
         };
         let changes = self.0["changes"].as_array().cloned().unwrap_or_default();
@@ -81,9 +76,9 @@ impl Line<'_> {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .map(|part| json!({"title": part["title"], "lines": bullets(&part["lines"])}))
+                    .map(|part| json!({"title": part["title"], "lines": lines(&part["lines"])}))
                     .collect();
-                json!({"title": title, "lines": bullets(&one["lines"]), "parts": parts})
+                json!({"title": title, "lines": lines(&one["lines"]), "parts": parts})
             })
             .collect();
         let commits: Vec<String> = self.0["commits"]

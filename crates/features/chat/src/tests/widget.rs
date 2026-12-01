@@ -36,6 +36,10 @@ impl Room {
     }
 
     fn press(&mut self, n: i64, source: &str) -> Result<Vec<Value>, Failure> {
+        self.press_as(n, source, source)
+    }
+
+    fn press_as(&mut self, n: i64, source: &str, key: &str) -> Result<Vec<Value>, Failure> {
         let state_dir = StateDir::new(&self.dir);
         let session = ChatSession::of(&state_dir, &self.chat);
         let press = Press {
@@ -43,6 +47,7 @@ impl Room {
             label: "Create it",
             name: "create",
             source,
+            key,
             context: json!({"key": "PRJ-1"}),
         };
         Widget::new(&mut self.conn, &self.chat, 300).act(&session, press)
@@ -260,4 +265,17 @@ fn an_action_on_a_closed_widget_or_an_unknown_component_is_refused() {
     let thread = room.thread();
     assert_eq!(thread.len(), 1);
     assert_eq!(thread[0]["fields"]["acted"], Value::Null);
+}
+
+#[test]
+fn a_press_key_of_another_component_is_refused() {
+    let mut room = Room::new("key");
+    room.keep(&[CREATE]).unwrap();
+
+    let other = room.press_as(1, "create", "title@/items/0").unwrap_err();
+    let longer = room.press_as(1, "create", "create_label").unwrap_err();
+
+    assert_eq!(other.line, "title@/items/0 is no press of create.");
+    assert_eq!(longer.line, "create_label is no press of create.");
+    assert_eq!(room.thread()[0]["fields"]["acted"], Value::Null);
 }

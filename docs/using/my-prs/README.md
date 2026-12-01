@@ -118,6 +118,13 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**,
   **Quote message** and **Select message**; on words you selected, **Copy** and **Quote** of just those words. On a phone, press and hold a message.
 
+#### Widgets in the chat
+
+The session can put a widget in the thread, such as a set of buttons, a small form or a line saying what it changed.
+A press of a widget's button goes back to the session, and the thread shows it as your message. What you typed in the
+widget's fields goes with that press. Each widget closes by one button: **Chat about this** on one that offers a press,
+**Dismiss** on one that only tells. Closing sends nothing, and you go on in the chat.
+
 ![A ticket's chat beside the card, with a criterion quoted above the box](my-prs-chat.png)
 
 ## A card

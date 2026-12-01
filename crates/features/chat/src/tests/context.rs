@@ -104,6 +104,19 @@ fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
 }
 
 #[test]
+fn the_first_prompt_names_the_widget_word_and_its_catalog() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for words in [
+        "prw chat 0a1b2c3d widget '<one A2UI line>'",
+        "prw chat 0a1b2c3d widget --catalog",
+        "\"Chat about this\" or \"Dismiss\"",
+        "one `action` line",
+    ] {
+        assert!(first.contains(words), "{words}: {first}");
+    }
+}
+
+#[test]
 fn the_first_prompt_names_the_jira_parent_and_assign_words() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [

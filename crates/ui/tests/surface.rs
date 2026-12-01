@@ -69,6 +69,7 @@ fn showing(root: Node, pressed: &[&str]) -> Harness<'static, Shown> {
                     pressed: &shown.pressed,
                     busy: None,
                     fault: "",
+                    text: None,
                 };
                 if let Some(go) = view.show(ui) {
                     shown.gone.push(go);
@@ -121,7 +122,7 @@ fn a_pressed_button_and_a_button_with_a_failing_check_give_no_press() {
     harness.run();
     harness.get_by_label("Post it").click();
     harness.run();
-    assert!(harness.state().gone.is_empty());
+    assert_eq!(harness.state().gone, Vec::<SurfaceGo>::new());
 }
 
 #[test]
@@ -179,7 +180,7 @@ fn a_modal_opens_on_its_trigger_and_closes_on_esc() {
     harness.key_press(Key::Escape);
     harness.run_steps(2);
     assert!(harness.query_by_label("Inside the dialog").is_none());
-    assert!(harness.state().gone.is_empty());
+    assert_eq!(harness.state().gone, Vec::<SurfaceGo>::new());
 }
 
 #[test]

@@ -899,7 +899,7 @@ impl App {
         }
     }
 
-    fn chat_go(&mut self, go: Option<ChatGo>) {
+    fn chat_go(&mut self, go: Option<ChatGo>, ctx: &Context) {
         let prw = &*self.prw;
         let tabs = &mut self.state.chats;
         match go {
@@ -922,6 +922,13 @@ impl App {
             Some(ChatGo::End) => chat.act(prw, "/api/chat/close", serde_json::json!({})),
             Some(ChatGo::Undo(n)) => chat.undo(prw, n),
             Some(ChatGo::Card(n, label)) => chat.card(prw, n, &label),
+            Some(ChatGo::Widget(n, id)) => {
+                if let Some(url) = chat.widget(prw, n, &id) {
+                    ctx.open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
+            Some(ChatGo::WidgetWrite(n, id, held)) => chat.write_widget(n, &id, held),
+            Some(ChatGo::CloseWidget(n)) => chat.close_widget(prw, n),
             _ => {}
         }
     }
@@ -1358,7 +1365,7 @@ impl App {
         self.queue_go(asked.queue_go, ctx);
         self.usage_go(asked.usage_go);
         self.recent_go(asked.recent_go);
-        self.chat_go(asked.chat_go);
+        self.chat_go(asked.chat_go, ctx);
         if let Some(read) = asked.tickets_read {
             self.state.tickets.read(&*self.prw, read);
         }

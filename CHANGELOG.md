@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The chat draws the widgets its session puts in the thread
+- **Added** The chat now draws a widget its session puts in the thread, such as a set of buttons or a small form.
+- **Added** A press of a widget's button goes to the session and shows as your message. What you typed in its fields goes with it.
+- **Added** Each widget closes by one button, **Chat about this** or **Dismiss**. Closing sends nothing.
+- **Added** The UI kit pane shows the chat's widgets, each in its five states.
+
 ### A review pass stays on the head it reviews
 
 - **Fixed** In a pass, `prw read pr <repo> <n> file` and `grep` read the head the pass locked, even

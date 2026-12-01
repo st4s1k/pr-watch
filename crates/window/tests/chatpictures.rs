@@ -209,6 +209,29 @@ fn the_working_row_keeps_stop_apart_at_400_and_800() {
 }
 
 #[test]
+fn chat_widget_pictures() {
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+
+    let Some(folder) = folder() else { return };
+    let widgets: Value = serde_json::from_str(include_str!("worlds/chat-widget.json")).unwrap();
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        let (prw, _) = Watching::new();
+        let prw = prw.tool_read_answers(
+            "/api/chat",
+            vec![Told {
+                ok: true,
+                body: widgets.clone(),
+            }],
+        );
+        let mut harness = shown(&format!("chat-widgets-{tone}.json"), prw, false);
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(2);
+        save(&mut harness, &folder, &format!("chat-widgets-{tone}.png"));
+    }
+}
+
+#[test]
 fn chat_dock_pictures() {
     use prw_ui::theme;
     use prw_ui::themes::SPRING;

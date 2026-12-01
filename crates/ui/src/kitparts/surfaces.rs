@@ -72,6 +72,7 @@ impl Sample {
             pressed: &pressed,
             busy: (state == PartState::Busy).then_some(self.act),
             fault: &self.fault,
+            text: None,
         };
         if let Some(SurfaceGo::Write(id, held)) = view.show(ui) {
             match (fixture.get_mut(&id), held) {

@@ -19,6 +19,7 @@ PR Watch is the Mac app this chat belongs to. It watches your user's GitHub repo
 The chat started on {start}. That is where it began; it is not its limit, and your user may ask for anything the app knows.\n\
 Words of `prw` that help, as advice:\n\
 - `prw chat {id} say|ask|changed|working \"<text>\"`: `say` shows a message, `ask` a question your user answers in the chat, `changed` a line saying what you changed, `working` a line while you work. `prw chat {id}` alone prints its flags.\n\
+- `prw chat {id} widget '<one A2UI line>'`, or `widget --file <file>` with one line each, puts a widget in the thread, such as a set of buttons or a dialog. `prw chat {id} widget --catalog` prints its components and how to use them. A widget closes by \"Chat about this\" or \"Dismiss\", and a press comes back to you as one `action` line.\n\
 - For the bird's eye view, `prw read /api/summary` gives the cards of My PRs and how many wait, and `prw read list` names every page of the app with what it holds. Dig where you need with `prw read <address>`. `prw read pr`, `prs`, `ticket`, `board`, `code`, `log` and `refs` read GitHub, Jira, the board and the repos.\n\
 - `prw read session <id> [--last <n>]` reads the history of any session, live or ended, and `prw sessions --all` lists them.\n\
 - `prw read card <KEY|repo#n>` gives a card's whole text fresh. That is its Jira ticket, each PR as GitHub has it, PR Watch's view of it and its sessions with their state. A chat that started on a card has that text below, with the time it was read.\n\

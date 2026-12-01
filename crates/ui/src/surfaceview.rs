@@ -9,6 +9,16 @@ use egui::{
 };
 
 const CHAT_ABOUT: &str = "Chat about this";
+
+pub trait BodyText {
+    fn draw(&self, ui: &mut Ui, words: &str);
+}
+
+impl<F: Fn(&mut Ui, &str)> BodyText for F {
+    fn draw(&self, ui: &mut Ui, words: &str) {
+        self(ui, words);
+    }
+}
 const DISMISS: &str = "Dismiss";
 
 #[derive(Clone, PartialEq, Debug)]
@@ -23,6 +33,7 @@ pub struct SurfaceView<'a> {
     pub pressed: &'a [String],
     pub busy: Option<&'a str>,
     pub fault: &'a str,
+    pub text: Option<&'a dyn BodyText>,
 }
 
 impl SurfaceView<'_> {
@@ -54,7 +65,17 @@ impl SurfaceView<'_> {
 
     fn node(&self, ui: &mut Ui, node: &Node, go: &mut Option<SurfaceGo>) {
         match node {
-            Node::Text { words, caption } => Self::text(ui, words, *caption),
+            Node::Text {
+                words,
+                caption: false,
+            } => match self.text {
+                Some(body) => body.draw(ui, words),
+                None => Self::text(ui, words, false),
+            },
+            Node::Text {
+                words,
+                caption: true,
+            } => Self::text(ui, words, true),
             Node::Row { children, place } => self.row(ui, children, *place, go),
             Node::Column { children, place } => {
                 ui.with_layout(Layout::top_down(Self::align(*place)), |ui| {

@@ -86,6 +86,14 @@ pub struct Fields {
     pub build: String,
     #[serde(deserialize_with = "null_default")]
     pub version: i64,
+    #[serde(rename = "surfaceId", deserialize_with = "null_default")]
+    pub surface_id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub messages: Vec<serde_json::Value>,
+    #[serde(deserialize_with = "null_default")]
+    pub acted: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub closed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -122,11 +130,14 @@ pub enum Form {
     Changed,
     Working,
     Card,
+    Surface,
 }
 
 impl Form {
-    const ALL: [(&'static str, Form); 7] = [
+    const ALL: [(&'static str, Form); 9] = [
         ("say", Form::Says),
+        ("action", Form::Says),
+        ("surface", Form::Surface),
         ("ask", Form::Asks),
         ("status", Form::Status),
         ("changed", Form::Changed),

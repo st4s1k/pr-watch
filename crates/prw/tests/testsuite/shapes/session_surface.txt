@@ -130,6 +130,7 @@ prompts-and-skills prw cards --json
 prompts-and-skills prw change
 prompts-and-skills prw change --finding --why
 prompts-and-skills prw chat
+prompts-and-skills prw chat --catalog
 prompts-and-skills prw check-call
 prompts-and-skills prw check-staged
 prompts-and-skills prw check-staged --note

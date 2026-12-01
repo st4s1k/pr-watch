@@ -3,12 +3,14 @@ use crate::chatinput::ChatInput;
 use crate::chatlook::ChatLook;
 use crate::chatsurface::{ChatSurface, Pressed};
 use crate::draftstate::DraftState;
+use crate::picturedialog::PictureDialog;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
 use prw_ui::surface::Held;
 use prw_ui::tabs::TabMark;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -83,6 +85,8 @@ pub struct ChatState {
     pub scroll_down: bool,
     pub surfaces: BTreeMap<i64, ChatSurface>,
     pub closing: BTreeSet<i64>,
+    pub picture: Option<PictureDialog>,
+    picking: Option<Receiver<Vec<PathBuf>>>,
     reading: Option<Answer>,
     again: bool,
     next: f64,
@@ -110,6 +114,8 @@ impl Default for ChatState {
             scroll_down: false,
             surfaces: BTreeMap::new(),
             closing: BTreeSet::new(),
+            picture: None,
+            picking: None,
             reading: None,
             again: false,
             next: 0.0,
@@ -197,7 +203,24 @@ impl ChatState {
         }
     }
 
+    fn forget_thread(&mut self) {
+        if let Some(thread) = self.thread.take() {
+            self.input.gone.extend(thread.pictures());
+        }
+    }
+
+    pub fn gone(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.input.gone)
+    }
+
+    pub fn let_go(mut self) -> Vec<String> {
+        self.input.clear();
+        self.forget_thread();
+        self.gone()
+    }
+
     fn cleared(&mut self, prw: &dyn Prw, id: &str) {
+        self.forget_thread();
         *self = ChatState {
             using: Some(ChatUse::clean()),
             id: Some(id.to_string()),
@@ -401,6 +424,25 @@ impl ChatState {
         self.thread = Some(Arc::new(thread));
     }
 
+    pub fn pick(&mut self, answer: Receiver<Vec<PathBuf>>) {
+        self.picking = Some(answer);
+    }
+
+    fn picked(&mut self) {
+        let Some(receiver) = &self.picking else {
+            return;
+        };
+        let paths = match receiver.try_recv() {
+            Ok(paths) => paths,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Vec::new(),
+        };
+        self.picking = None;
+        for path in paths {
+            self.input.attach_path(&path);
+        }
+    }
+
     pub fn poll(
         &mut self,
         prw: &dyn Prw,
@@ -408,6 +450,7 @@ impl ChatState {
         look: ChatLook,
         draft_shown: bool,
     ) -> Option<ChatEvent> {
+        self.picked();
         let shown = look.every().is_some();
         self.every = look.every().unwrap_or(READ_EVERY);
         self.viewed = look == ChatLook::Viewed;

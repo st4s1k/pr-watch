@@ -1,12 +1,20 @@
+use crate::picturedialog::PictureDialog;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use eframe::egui::{Color32, ColorImage, ImageSource};
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::{ExtendedColorType, ImageEncoder};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
-pub const LONG: usize = 500;
+pub const LONG: usize = 200;
+pub const PASTED_PICTURE: &str = "pasted picture.png";
 pub const BIGGEST: usize = 8 << 20;
 const PICTURES: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"];
+static ROW_SERIAL: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
@@ -18,7 +26,8 @@ pub enum Row {
     },
     File {
         name: String,
-        b64: String,
+        bytes: Arc<[u8]>,
+        uri: String,
         picture: bool,
     },
 }
@@ -60,6 +69,18 @@ impl Row {
         format!("{grouped} characters")
     }
 
+    pub fn thumb(&self) -> Option<ImageSource<'static>> {
+        match self {
+            Row::File {
+                name, bytes, uri, ..
+            } if PictureDialog::draws(name) => Some(ImageSource::Bytes {
+                uri: uri.clone().into(),
+                bytes: Arc::clone(bytes).into(),
+            }),
+            Row::Text { .. } | Row::File { .. } => None,
+        }
+    }
+
     pub fn remove_name(&self) -> String {
         match self {
             Row::Text { name, .. } if name.is_empty() => "Remove the text".into(),
@@ -81,6 +102,7 @@ pub struct ChatInput {
     pub menu: bool,
     pub adding: Option<AddText>,
     pub why: String,
+    pub gone: Vec<String>,
 }
 
 impl ChatInput {
@@ -101,7 +123,9 @@ impl ChatInput {
             .rows
             .iter()
             .filter_map(|row| match row {
-                Row::File { name, b64, .. } => Some(json!({"name": name, "b64": b64})),
+                Row::File { name, bytes, .. } => {
+                    Some(json!({"name": name, "b64": STANDARD.encode(bytes)}))
+                }
                 Row::Text { .. } => None,
             })
             .collect();
@@ -110,8 +134,23 @@ impl ChatInput {
 
     pub fn clear(&mut self) {
         self.text.clear();
-        self.rows.clear();
+        for row in std::mem::take(&mut self.rows) {
+            self.forget(&row);
+        }
         self.why.clear();
+    }
+
+    pub fn remove(&mut self, at: usize) {
+        if at < self.rows.len() {
+            let row = self.rows.remove(at);
+            self.forget(&row);
+        }
+    }
+
+    fn forget(&mut self, row: &Row) {
+        if let Row::File { uri, .. } = row {
+            self.gone.push(uri.clone());
+        }
     }
 
     pub fn quote(&mut self, said: &str) {
@@ -167,11 +206,33 @@ impl ChatInput {
             .extension()
             .and_then(|ext| ext.to_str())
             .is_some_and(|ext| PICTURES.iter().any(|kind| kind.eq_ignore_ascii_case(ext)));
+        let serial = ROW_SERIAL.fetch_add(1, Ordering::Relaxed);
         self.rows.push(Row::File {
             name: name.to_string(),
-            b64: STANDARD.encode(bytes),
+            bytes: Arc::from(bytes),
+            uri: format!("bytes://chat-row/{serial}/{name}"),
             picture,
         });
+    }
+
+    pub fn attach_picture(&mut self, picture: &ColorImage) {
+        let pixels: Vec<u8> = picture
+            .pixels
+            .iter()
+            .flat_map(Color32::to_srgba_unmultiplied)
+            .collect();
+        let [wide, high] = picture.size;
+        let (Ok(wide), Ok(high)) = (u32::try_from(wide), u32::try_from(high)) else {
+            self.why = "The pasted picture is too big: send it another way.".into();
+            return;
+        };
+        let mut png = Vec::new();
+        let encoder =
+            PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive);
+        match encoder.write_image(&pixels, wide, high, ExtendedColorType::Rgba8) {
+            Ok(()) => self.attach_file(PASTED_PICTURE, &png),
+            Err(why) => self.why = format!("The pasted picture could not be kept: {why}."),
+        }
     }
 
     pub fn attach_path(&mut self, path: &Path) {

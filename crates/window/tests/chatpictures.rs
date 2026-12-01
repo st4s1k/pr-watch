@@ -276,3 +276,88 @@ fn chat_dock_pictures() {
         save(&mut harness, &folder, &format!("chat-tabs-{tone}.png"));
     }
 }
+
+fn loaded(harness: &mut Harness<'static, App>, uris: &[String]) {
+    for _ in 0..50 {
+        let ready = uris.iter().all(|uri| {
+            matches!(
+                harness.ctx.try_load_bytes(uri),
+                Ok(eframe::egui::load::BytesPoll::Ready { .. })
+            )
+        });
+        if ready {
+            return;
+        }
+        harness.run_steps(1);
+    }
+}
+
+#[test]
+fn chat_attachment_pictures() {
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+    use prw_window::chatinput::Row;
+    use prw_window::picturedialog::PictureDialog;
+
+    let Some(folder) = folder() else { return };
+    let shot = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("chat-attachments-shot.png");
+    image::RgbaImage::from_fn(320, 200, |x, y| {
+        image::Rgba([
+            40,
+            u8::try_from(x % 256).unwrap(),
+            u8::try_from(y % 256).unwrap(),
+            255,
+        ])
+    })
+    .save(&shot)
+    .unwrap();
+    let png = std::fs::read(&shot).unwrap();
+    let path = shot.to_string_lossy().to_string();
+    let file = format!("file://{path}");
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        let (prw, _) = Watching::new();
+        let sent = told(|body| {
+            body["messages"][0]["fields"]["attachments"] =
+                json!([{"name": "shot.png", "path": path}]);
+        });
+        let mut harness = shown(
+            &format!("chat-attachments-{tone}.json"),
+            prw.tool_read_answers("/api/chat", vec![sent]),
+            false,
+        );
+        theme::install(&harness.ctx, palette);
+        let chat = harness.state_mut().state.chats.current_mut().unwrap();
+        chat.input
+            .is_pasted_away(&"2026-12-01 build failed at step 4\n".repeat(12));
+        chat.input.attach_file("pasted picture.png", &png);
+        let Some(eframe::egui::ImageSource::Bytes { uri: row, .. }) =
+            chat.input.rows.last().and_then(Row::thumb)
+        else {
+            panic!("the pasted picture has no thumbnail");
+        };
+        harness.run_steps(2);
+        loaded(&mut harness, &[file.clone(), row.to_string()]);
+        harness.run_steps(2);
+        save(
+            &mut harness,
+            &folder,
+            &format!("chat-attachments-{tone}.png"),
+        );
+        harness
+            .state_mut()
+            .state
+            .chats
+            .current_mut()
+            .unwrap()
+            .picture = Some(PictureDialog {
+            name: "shot.png".into(),
+            source: eframe::egui::ImageSource::Uri(file.clone().into()),
+        });
+        harness.run_steps(4);
+        save(
+            &mut harness,
+            &folder,
+            &format!("chat-picture-open-{tone}.png"),
+        );
+    }
+}

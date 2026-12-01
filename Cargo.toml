@@ -45,6 +45,7 @@ version = "0.1.0"
 
 [workspace.dependencies]
 anyhow = "1.0.104"
+arboard = { version = "3.7.0", default-features = false }
 axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "tokio", "json", "query"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
@@ -52,14 +53,14 @@ crossterm = { version = "0.29.0", default-features = false, features = ["windows
 dirs = "7.0.0"
 eframe = "0.37"
 egui = "0.37"
-egui_extras = { version = "0.37", features = ["svg"] }
+egui_extras = { version = "0.37", features = ["svg", "image", "file"] }
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot", "eframe"] }
 egui_plot = "0.38"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 fontique = { version = "0.11.1", features = ["system"] }
 getrandom = { version = "0.3.4", features = ["std"] }
-image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg"] }
 jsonschema = { version = "0.64.0", default-features = false }
 keyring = "4.2.0"
 libc = "0.2.191"
@@ -71,6 +72,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter", "UNError"] }
 block2 = "0.6"
+pollster = "1.0.3"
 portable-pty = "0.9.0"
 proptest = "1.12.0"
 puffin = { version = "0.20", features = ["serialization"] }
@@ -78,6 +80,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["blocking"
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 regex = "1"
 resvg = { version = "0.45.1", default-features = false }
+rfd = "0.15.4"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

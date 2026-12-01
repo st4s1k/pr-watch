@@ -4,6 +4,7 @@ use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
 use crate::chatstate::ChatState;
 use crate::draftrow::DraftRow;
+use crate::picturedialog::PictureDialog;
 use eframe::egui::{Align, Button, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::theme;
@@ -30,6 +31,7 @@ impl ChatTabView<'_> {
             .show_separator_line(false)
             .show(ui, |ui| self.foot(ui, &mut go));
         self.thread(ui, &mut go);
+        PictureDialog::show(ui.ctx(), &mut self.state.picture);
         go
     }
 
@@ -119,8 +121,18 @@ impl ChatTabView<'_> {
             session,
         }
         .show(ui);
-        if boxed == Some(BoxGo::Send) {
-            *go = Some(ChatGo::Send);
+        match boxed {
+            Some(BoxGo::Send) => *go = Some(ChatGo::Send),
+            Some(BoxGo::Pick) => *go = Some(ChatGo::Files),
+            Some(BoxGo::Picture(at)) => {
+                self.state.picture = self.state.input.rows.get(at).and_then(|row| {
+                    row.thumb().map(|source| PictureDialog {
+                        name: row.title(),
+                        source,
+                    })
+                });
+            }
+            None => {}
         }
     }
 
@@ -199,6 +211,14 @@ impl ChatTabView<'_> {
                     *go = Some(ChatGo::WidgetWrite(message.n, id, held));
                 }
                 Some(MessageGo::CloseWidget) => *go = Some(ChatGo::CloseWidget(message.n)),
+                Some(MessageGo::Picture(at)) => {
+                    self.state.picture = message.fields.attachments.get(at).and_then(|one| {
+                        one.thumb().map(|source| PictureDialog {
+                            name: one.name.clone(),
+                            source,
+                        })
+                    });
+                }
                 Some(MessageGo::Quote(words)) => {
                     self.state.input.quote(&words);
                     ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));

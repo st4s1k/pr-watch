@@ -122,6 +122,11 @@ question is answered in words, never by the box itself.
     The catalog is A2UI's basic catalog cut by `Drawn` (prw-core): 13 components and 12 functions, with our
     `a2ui/instructions.md`. `a2ui/SOURCE.md` lists what is left out, with why. The first prompt names the word and
     `widget --catalog`.
+18. The box takes text over 200 characters as a row, and shorter text as typed. A pasted picture becomes the row
+    "pasted picture.png", a PNG with a thumbnail. A file copied in Finder (`arboard`'s file list) and a dropped file
+    attach as a picked one. "Picture or file…" opens the system's file dialog (`rfd`, `SystemDesk` behind `Desk`).
+    A sent picture is drawn from its kept path, read by egui's own loaders. A click on a thumbnail shows the picture
+    large (`PictureDialog`), until Esc, a click outside or its cross.
 
 ## 5. The check that stops "missing permission" bugs
 

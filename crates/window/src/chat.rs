@@ -1,7 +1,9 @@
 use crate::chatlinks::ChatLinks;
 use crate::chattext::{Block, ChatText};
 use crate::myprs::null_default;
+use crate::picturedialog::PictureDialog;
 use crate::sessions::Watch;
+use eframe::egui::ImageSource;
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 
@@ -57,6 +59,14 @@ pub struct Attached {
 impl Attached {
     pub fn is_text(&self) -> bool {
         self.path.ends_with(".txt")
+    }
+
+    pub fn uri(&self) -> Option<String> {
+        PictureDialog::draws(&self.path).then(|| format!("file://{}", self.path))
+    }
+
+    pub fn thumb(&self) -> Option<ImageSource<'static>> {
+        self.uri().map(|uri| ImageSource::Uri(uri.into()))
     }
 }
 
@@ -233,5 +243,12 @@ impl Thread {
 
     pub fn has_draft(&self) -> bool {
         self.messages.iter().any(|message| message.kind == "draft")
+    }
+
+    pub fn pictures(&self) -> impl Iterator<Item = String> + '_ {
+        self.messages
+            .iter()
+            .flat_map(|message| &message.fields.attachments)
+            .filter_map(Attached::uri)
     }
 }

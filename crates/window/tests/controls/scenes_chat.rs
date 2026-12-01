@@ -8,6 +8,7 @@ const SEND_AGAIN: &str = include_str!("../worlds/chat-send-again.json");
 const START_AGAIN: &str = include_str!("../worlds/chat-start-again.json");
 const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
 const WIDGET: &str = include_str!("../worlds/chat-widget.json");
+const SENT_PICTURE: &str = include_str!("../worlds/chat-sent-picture.json");
 
 const OPEN: Target = Target::label("New chat");
 
@@ -23,6 +24,14 @@ impl ChatScenes {
             Scene::of("Chat › Hide Chat", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
                 .hides("Hide Chat"),
+            Scene::of("Chat › Picture or file\u{2026}", Pane::Chat, Worlds::prs)
+                .after(&[OPEN, Target::label("Attach")])
+                .hides("Picture or file\u{2026}"),
+            Scene::of("Chat › Open shot.png", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", SENT_PICTURE)
+            })
+            .after(&[OPEN])
+            .shows("Close the picture"),
             Scene::of("Chat › the thread", Pane::Chat, Worlds::prs)
                 .pressing(OPEN)
                 .sends("GET /api/chat?id=ab12cd34"),

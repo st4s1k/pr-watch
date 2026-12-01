@@ -3,8 +3,8 @@ use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, Context, CornerRadius, Frame, Layout, Margin, OpenUrl, OutputCommand, Plugin,
-    Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    Align, Color32, Context, CornerRadius, Frame, Image, Layout, Margin, OpenUrl, OutputCommand,
+    Plugin, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
 use prw_ui::surface::Held;
@@ -69,6 +69,7 @@ pub enum MessageGo {
     Widget(String),
     WidgetWrite(String, Held),
     CloseWidget,
+    Picture(usize),
 }
 
 pub struct MessageView<'a> {
@@ -257,7 +258,7 @@ impl MessageView<'_> {
         let message = self.message;
         let form = message.form();
         if !message.fields.attachments.is_empty() {
-            Self::attached(ui, &message.fields.attachments);
+            Self::attached(ui, &message.fields.attachments, go);
         }
         if form == Form::Card {
             let label = if message.fields.label.is_empty() {
@@ -325,9 +326,22 @@ impl MessageView<'_> {
         });
     }
 
-    fn attached(ui: &mut Ui, list: &[Attached]) {
+    fn attached(ui: &mut Ui, list: &[Attached], go: &mut Option<MessageGo>) {
         let t = theme::tokens(ui.ctx());
-        for one in list {
+        for (at, one) in list.iter().enumerate() {
+            if let Some(source) = one.thumb() {
+                let opened = ui
+                    .add(
+                        Image::new(source)
+                            .max_size(Vec2::new(ui.available_width(), theme::THUMB_SENT))
+                            .sense(Sense::click())
+                            .alt_text(format!("Open {}", one.name)),
+                    )
+                    .clicked();
+                if opened {
+                    *go = Some(MessageGo::Picture(at));
+                }
+            }
             let mark = if one.is_text() { "Text" } else { "File" };
             ui.label(RichText::new(format!("{mark}: {}", one.name)).color(t.muted));
         }

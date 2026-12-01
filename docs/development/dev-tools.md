@@ -454,6 +454,10 @@ An old `state/vip-<lane>.json` is read once by `queuedir sync`: its queued items
 the file is deleted (`board-window/src/queue/priority.rs`).
 
 A lane builds its highest priority first. Inside one priority the queue order decides (`board-window/src/loops/lanequeue.rs`).
+A drag on the devboard moves a row inside its priority, and only there: `prw-dev run priority-move <lane> <id>
+before|after <id>` keeps that drop in `state/order-<lane>.json`. A drop holds only the dragged row: it goes ahead of the
+rows that were under it, and every other row keeps the queue rule's order, the 72 h jump too. A move across priorities
+is refused, and a drop on another level snaps back. A shipped id leaves the file.
 A high or urgent item skips the Bugs wait, and its build is never called stuck. Your Pause, Pause here, Stop and a red
 health check still hold it. A high item waits for the usage gate like any other (the maintainer, 2026-12-01, "prio-3
 ok"). An urgent item builds next in its lane and never stops the build in flight. It passes the usage gate and the daily

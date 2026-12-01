@@ -30,6 +30,16 @@ impl Press {
         }
     }
 
+    fn moved(q: &mut Listed<QueueRow>, id: &str, side: &str, other: &str) {
+        let Some(at) = q.rows.iter().position(|x| x.id == id) else {
+            return;
+        };
+        let row = q.rows.remove(at);
+        let to = q.rows.iter().position(|x| x.id == other);
+        let to = to.map_or(at, |n| n + usize::from(side == "after"));
+        q.rows.insert(to, row);
+    }
+
     fn gate(read: &mut Value, change: impl FnOnce(&mut Gate)) {
         let mut u = usage(read);
         let before = u.gate.clone();
@@ -94,6 +104,9 @@ impl Press {
                     });
                 }
             }
+            "priority-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
+                Self::moved(q, word(2), word(3), word(4));
+            }),
             "park" | "queuedir" if word(0) == "park" || word(1) == "park" => {
                 for l in LANES {
                     Self::rows(read, l, |q| q.rows.retain(|x| x.title != word(3)));

@@ -106,6 +106,12 @@ impl LaneCmd {
         if let Some(level) = Priority::of_label(what) {
             return cmd(&["priority", lane, title, level.word()]);
         }
+        if let Some((side, other)) = what
+            .strip_prefix("Move ")
+            .and_then(|rest| rest.split_once(' '))
+        {
+            return cmd(&["priority-move", lane, &row.name, side, other]);
+        }
         match what {
             "Yes" if drawn => cmd(&["queuedir", "picture-yes", folder(lane), &row.name]),
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),

@@ -6,10 +6,10 @@ use super::items::{self, dots_off, same_title, Kind, Priority, Size};
 use super::laststep::LastStep;
 use super::partsrow;
 use super::planstep::{self, Plan};
+use super::priorityneeds;
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{self, Stage, StageName};
-use super::priorityneeds;
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
@@ -409,9 +409,9 @@ pub fn read(
     } else {
         ""
     };
-    let parts = file
-        .as_ref()
-        .and_then(|(id, md, _)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));
+    let parts = file.as_ref().and_then(|(id, md, _)| {
+        partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now)
+    });
     Ok(InFlight::Item(Box::new(Flight {
         item: r.item.clone(),
         commit: String::new(),

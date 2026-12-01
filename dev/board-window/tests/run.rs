@@ -1,7 +1,8 @@
 use crate::common;
 use common::{
-    choose, click, click_in, first, fold, hover, open_priority, right_click, running, set, set_here,
-    set_lane_pauses, set_stop, set_top_pause, settle, tall, texts_and_dots, title, wait_for, WIDE,
+    choose, click, click_in, first, fold, hover, open_priority, right_click, running, set,
+    set_here, set_lane_pauses, set_stop, set_top_pause, settle, tall, texts_and_dots, title,
+    wait_for, WIDE,
 };
 use common::{next, saved};
 use eframe::egui::accesskit::Role;

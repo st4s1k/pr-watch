@@ -19,6 +19,7 @@ pub mod flight;
 pub mod fold;
 pub mod gateheld;
 pub mod gaterule;
+pub mod handorder;
 pub mod hang;
 pub mod holds;
 pub mod items;

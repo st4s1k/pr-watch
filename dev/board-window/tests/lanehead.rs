@@ -27,7 +27,7 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         check_logs: vec![],
         parts: None,
         step: None,
-        priority: Default::default(),
+        priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
     }
 }

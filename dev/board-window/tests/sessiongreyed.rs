@@ -78,7 +78,7 @@ fn rust_in_check() -> Flight {
         check_logs: vec![],
         parts: None,
         step: None,
-        priority: Default::default(),
+        priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
     }
 }
@@ -101,7 +101,7 @@ fn rust_in_build() -> Flight {
         check_logs: vec![],
         parts: None,
         step: None,
-        priority: Default::default(),
+        priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
     }
 }

@@ -309,11 +309,7 @@ impl FlightPart {
         ui.add(
             egui::ProgressBar::new(Self::progress(&f.stages))
                 .desired_height(4.0)
-                .fill(if priority.goes_first() {
-                    VIOLET
-                } else {
-                    GREEN
-                }),
+                .fill(if priority.goes_first() { VIOLET } else { GREEN }),
         );
         if !f.earlier.is_empty() {
             quiet(ui, &f.earlier, TEXT3);

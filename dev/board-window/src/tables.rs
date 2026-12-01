@@ -1,9 +1,10 @@
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
+use crate::dragrow::DragRow;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
+use crate::reader::items::Priority;
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
-use crate::reader::items::Priority;
 use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
@@ -213,7 +214,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
-    let mut builder = TableParts::builder(ui, t.key);
+    let mut builder = DragRow::sensed(TableParts::builder(ui, t.key), b, &t);
     let mut names = vec![];
     for (i, c) in t.columns.iter().enumerate() {
         builder = builder.column(column(c, widths[i]));
@@ -358,6 +359,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             .rect_filled(res.rect, 0.0, fill);
                     }
                     RowMenu::menu(res.clone(), b, &t, r);
+                    DragRow::run(&res, b, &t, &rows, i);
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res
                         .ctx

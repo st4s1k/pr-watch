@@ -6,6 +6,7 @@ use crate::cmds::queuedir;
 use crate::queue::pictures::{drawn, named, Wait, Waits};
 use crate::queue::text::no_dots;
 use crate::queue::Queue;
+use crate::reader::handorder::HandOrder;
 use crate::reader::items::{self, Item, Priority};
 use crate::reader::order::Order;
 use crate::reader::queue::{known, text_in, At};
@@ -13,7 +14,6 @@ use crate::reader::{parts, priorityneeds, Kept};
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -142,17 +142,19 @@ impl LaneQueue<'_> {
             Lane::state_of(&ship.lane.env),
         );
         let lifted = priorityneeds::lifted(kept, &ship.q.tools);
-        let level = |at: usize| {
-            priorityneeds::level_of(&lifted, &free[at].id, free[at].priority())
-        };
-        let mut picks = Order {
+        let level = |at: usize| priorityneeds::level_of(&lifted, &free[at].id, free[at].priority());
+        let picks = Order {
             items: free,
             turn,
             now: Timestamp::now(),
         }
         .picks();
-        picks.sort_by_key(|at| Reverse(level(*at)));
-        picks
+        let state = DevHome::of(&ship.q.tools).join("state");
+        let hand = HandOrder::read(kept, &state, &ship.lane.folder);
+        let rows = picks
+            .into_iter()
+            .map(|at| (level(at), free[at].id.clone(), at));
+        hand.arrange(rows.collect())
             .into_iter()
             .map(|at| Pick {
                 level: level(at),

@@ -5,6 +5,7 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
+use std::hash::BuildHasher;
 use std::path::Path;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
@@ -69,7 +70,10 @@ pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
     out
 }
 
-pub fn lifted_of(marked: &[String], items: &HashMap<String, (Vec<String>, String)>) -> Vec<String> {
+pub fn lifted_of<S: BuildHasher>(
+    marked: &[String],
+    items: &HashMap<String, (Vec<String>, String), S>,
+) -> Vec<String> {
     let (mut ids, mut seen) = (vec![], HashSet::new());
     for id in marked {
         visit(id, items, &mut seen, &mut ids);
@@ -77,9 +81,9 @@ pub fn lifted_of(marked: &[String], items: &HashMap<String, (Vec<String>, String
     ids
 }
 
-fn visit(
+fn visit<S: BuildHasher>(
     id: &str,
-    items: &HashMap<String, (Vec<String>, String)>,
+    items: &HashMap<String, (Vec<String>, String), S>,
     seen: &mut HashSet<String>,
     out: &mut Vec<String>,
 ) {

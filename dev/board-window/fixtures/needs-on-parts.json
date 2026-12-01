@@ -12,8 +12,8 @@
     { "name": "a part need of an unknown item waits", "needs": ["z#2"], "done": [], "texts": {}, "unmet": ["z#2"] }
   ],
   "lifted": [
-    { "name": "a VIP lifts the item whose part it needs while that part is unbuilt", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "lifted": ["x", "a"] },
-    { "name": "a VIP lifts no item once the part it needs is built", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 6 built 2026-11-02: six" }, "lifted": ["a"] },
+    { "name": "a high item lifts the item whose part it needs while that part is unbuilt", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "lifted": ["x", "a"] },
+    { "name": "a high item lifts no item once the part it needs is built", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 6 built 2026-11-02: six" }, "lifted": ["a"] },
     { "name": "a bare need lifts the item whatever its parts", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x done", "x": "Built in 2 parts\nPart 1 built a\nPart 2 built b" }, "lifted": ["x", "a"] }
   ]
 }

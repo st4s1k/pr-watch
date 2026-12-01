@@ -23,6 +23,7 @@ use crate::cmds::files;
 use crate::control::builder::LaneBuilder;
 use crate::control::stopworld::RealEnds;
 use crate::reader::building::open_start;
+use crate::reader::handorder::HandOrder;
 use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
 use crate::reader::order::Order;
@@ -388,9 +389,7 @@ impl Queue {
         let top = parts
             .iter()
             .max_by_key(|p| (p.priority(), p.priority_by.as_deref() == Some("maintainer")))
-            .expect("a fold has parts")
-            .clone()
-            .modern();
+            .map(|p| p.clone().modern());
         let made = Item {
             id: id.clone(),
             title: title.to_string(),
@@ -409,8 +408,8 @@ impl Queue {
             parked: None,
             cut: None,
             done: None,
-            priority: top.priority,
-            priority_by: top.priority_by,
+            priority: top.as_ref().and_then(|p| p.priority),
+            priority_by: top.and_then(|p| p.priority_by),
             vip: None,
         };
         self.pairs.write("queued", &made)?;
@@ -880,6 +879,7 @@ impl Queue {
             },
             &format!("done {mark}"),
         )?;
+        HandOrder::forget(&DevHome::of(&self.tools).join("state"), lane, name)?;
         Ok(went)
     }
 

@@ -1,16 +1,17 @@
 use super::buildcosts::{price, Built};
+use super::handorder::HandOrder;
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Priority, Size};
 use super::order::Order;
 use super::parked::waits_on_you;
 use super::parts::{self, Parts};
 use super::partsrow::{self, PartsRow, Where};
+use super::priorityneeds::{self, Lift, Lifter};
 use super::runner::Runner;
 use super::settings::{self, BySize, LaneSet, Settings};
 use super::shipping::StageState;
 use super::stages::StageName;
 use super::tools::Record;
-use super::priorityneeds::{self, Lift, Lifter};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
@@ -19,7 +20,6 @@ use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -286,17 +286,17 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
     }
 }
 
-fn by_priority(rows: Vec<QueueRow>, lifts: &[Lift]) -> Vec<QueueRow> {
+fn by_priority(rows: Vec<QueueRow>, lifts: &[Lift], hand: &HandOrder) -> Vec<QueueRow> {
     let lifted = |mut r: QueueRow| {
         if let Some(l) = lifts.iter().find(|l| l.id == r.id) {
             (r.priority, r.lifted_by) = (l.level, l.by.clone());
         }
         r
     };
-    let (mut building, mut rest): (Vec<_>, Vec<_>) =
+    let (mut building, rest): (Vec<_>, Vec<_>) =
         rows.into_iter().map(lifted).partition(|r| r.building);
-    rest.sort_by_key(|r| Reverse(r.priority));
-    building.append(&mut rest);
+    let rest = rest.into_iter().map(|r| (r.priority, r.id.clone(), r));
+    building.extend(hand.arrange(rest.collect()));
     building
 }
 
@@ -434,7 +434,7 @@ fn lane(
         rows.push(r);
     }
     Listed {
-        rows: by_priority(rows, lifts),
+        rows: by_priority(rows, lifts, &HandOrder::read(kept, &state, ids.0)),
         bad: listed.bad,
     }
 }

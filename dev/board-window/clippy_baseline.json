@@ -164,8 +164,7 @@
     "clippy::needless_for_each": 1
   },
   "src/cmds/queuedir.rs": {
-    "clippy::map_unwrap_or": 2,
-    "clippy::match_same_arms": 1
+    "clippy::map_unwrap_or": 2
   },
   "src/cmds/queuepropose.rs": {
     "clippy::expect_used": 2,

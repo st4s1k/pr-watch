@@ -13,6 +13,7 @@ use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groom, queuedir};
 use crate::control::builder::{LaneBuilder, BUILD_LANES};
+use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
@@ -204,6 +205,7 @@ impl BuildWorld for Real {
     }
 
     fn turn(&mut self, item: &str) {
+        Joined::drop(&DevHome::of(&self.ship.q.tools).join("state"), item);
         let words = [
             "turn".to_string(),
             self.ship

@@ -2,6 +2,7 @@ pub mod all;
 pub mod branch;
 pub mod checks;
 pub mod found;
+pub mod joined;
 pub mod pairs;
 pub mod partfiles;
 pub mod pictures;
@@ -970,6 +971,17 @@ impl Queue {
             (hex && !named.is_empty() && no_dots(named) == no_dots(title)).then(|| sha.to_string())
         };
         log.lines().filter_map(done).collect()
+    }
+
+    pub fn was_done(&self, lane: &str, start: &str) -> bool {
+        let file = Pairs::rel_of("done", lane, start);
+        !self.shipped_shas(lane, start).is_empty()
+            || !self
+                .branch
+                .git(&["log", "-1", "--format=%H", "--", &file])
+                .stdout
+                .trim()
+                .is_empty()
     }
 
     pub fn shipped(&self, lane: &str, name: &str, title: &str) -> Vec<String> {

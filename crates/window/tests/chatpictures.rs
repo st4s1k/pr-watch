@@ -359,6 +359,42 @@ fn chat_head_pictures() {
     }
 }
 
+#[test]
+fn question_pictures() {
+    use common::fixed::{Fixed, ASKS_WORLD, REVIEWS_WORLD, WORLD};
+    use egui_kittest::kittest::Queryable;
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+    use prw_window::myprs::MyPrs;
+    use prw_window::window::Window;
+
+    let Some(folder) = folder() else { return };
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        prs.jira_signed_in = true;
+        let fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
+        let layout = common::watching::fresh(&format!("questions-{tone}.json"));
+        let mut harness = Harness::builder()
+            .with_size(eframe::egui::vec2(1400.0, 900.0))
+            .with_context_setup(Window::setup)
+            .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
+        harness.run_steps(3);
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Tickets);
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(10);
+        save(&mut harness, &folder, &format!("questions-list-{tone}.png"));
+        harness
+            .get_by_label(
+                "Chat about A booking cancelled after check-in: refund the price, or keep the fee?",
+            )
+            .click();
+        harness.run_steps(10);
+        save(&mut harness, &folder, &format!("question-chat-{tone}.png"));
+    }
+}
+
 fn loaded(harness: &mut Harness<'static, App>, uris: &[String]) {
     for _ in 0..50 {
         let ready = uris.iter().all(|uri| {

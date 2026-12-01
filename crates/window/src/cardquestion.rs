@@ -1,17 +1,17 @@
-use crate::answerbox::{AnswerBox, HINT};
+use crate::chatstate::ChatUse;
 use crate::draftfold::DraftFold;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
 use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
+use crate::rowactions::Show;
 use crate::ticketasks::TicketAsks;
+use crate::ticketcard::Pressed;
 use crate::tickets::{CardDialog, CardQuestion, TicketCard, TicketRow};
 use eframe::egui::{RichText, Ui};
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
-
-const FIELD: &str = "Your answer";
-const SEND: &str = "Send your answer";
 
 pub struct CardQuestions<'a> {
     pub row: &'a TicketRow,
@@ -26,17 +26,17 @@ impl CardQuestions<'_> {
         card: &TicketCard,
         folds: &mut Folds,
         asks: &mut TicketAsks,
-    ) -> Option<CardAction> {
+    ) -> Option<Pressed> {
         let mut pressed = None;
         if let Some(dialog) = &card.dialog {
-            pressed = self.dialog(ui, dialog);
+            pressed = self.dialog(ui, dialog).map(Pressed::Ticket);
         }
         if !card.questions.is_empty() {
             Self::heading(ui, "Question");
             let keyed =
                 card.questions.len() > 1 || card.questions.iter().any(|q| q.key != self.row.key);
             for question in &card.questions {
-                if let Some(press) = self.question(ui, question, keyed, folds, asks) {
+                if let Some(press) = Self::question(ui, question, keyed, folds, asks) {
                     pressed = Some(press);
                 }
             }
@@ -100,13 +100,12 @@ impl CardQuestions<'_> {
     }
 
     fn question(
-        &self,
         ui: &mut Ui,
         q: &CardQuestion,
         keyed: bool,
         folds: &mut Folds,
         asks: &mut TicketAsks,
-    ) -> Option<CardAction> {
+    ) -> Option<Pressed> {
         let t = theme::tokens(ui.ctx());
         if keyed {
             ui.label(RichText::new(&q.key).color(t.muted));
@@ -129,18 +128,14 @@ impl CardQuestions<'_> {
             ui.label(RichText::new("Answer the round in its session.").color(t.muted));
             return None;
         }
-        let answer = TicketPress::Answer {
-            text: String::new(),
+        let chat = ChatButton {
+            about: &q.key,
+            words: true,
+            unread: false,
         };
-        let place = InPlace::of(self.pending, &Self::action(&q.key, self.version, answer));
-        if let Some(text) = place.picked() {
-            let line = format!("Your answer: {text} \u{b7} sending\u{2026}");
-            widgets::pending(ui, place.waits(), |ui| {
-                ui.label(RichText::new(line).color(t.muted))
-            });
-            return None;
-        }
-        self.answer_box(ui, q, asks)
+        chat.show(ui)
+            .clicked()
+            .then(|| Pressed::Show(Show::Chat(ChatUse::ticket(&q.key))))
     }
 
     fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion) {
@@ -154,34 +149,5 @@ impl CardQuestions<'_> {
         if !one.recommended.is_empty() || !one.said.is_empty() {
             ui.label(RichText::new(words).color(colour));
         }
-    }
-
-    fn answer_box(
-        &self,
-        ui: &mut Ui,
-        q: &CardQuestion,
-        asks: &mut TicketAsks,
-    ) -> Option<CardAction> {
-        let id = format!("answer {}", q.key);
-        let why = asks.refused_for(&q.key).map(str::to_string);
-        let sent = AnswerBox {
-            field: FIELD,
-            send: SEND,
-            hint: HINT,
-            why: why.as_deref(),
-            busy: false,
-        }
-        .show(ui, asks.text_from(&id, &q.unsent));
-        if !sent {
-            return None;
-        }
-        let text = asks.take_text(&id).trim().to_string();
-        asks.clear_refusal(&q.key);
-        let version = if q.version.is_empty() {
-            self.version
-        } else {
-            &q.version
-        };
-        Some(Self::action(&q.key, version, TicketPress::Answer { text }))
     }
 }

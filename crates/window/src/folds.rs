@@ -47,19 +47,11 @@ impl Folds {
         Fold::of(["draft ", key, "/", name])
     }
 
-    pub fn question<'a>(key: &'a str, id: &'a str) -> Fold<'a> {
-        Fold::of(["question ", key, "/", id])
-    }
-
     pub fn how(which: &str) -> Fold<'_> {
         Fold::of(["claude how ", which, "", ""])
     }
 
     pub fn repo(repo: &str) -> Fold<'_> {
         Fold::of(["repo details ", repo, "", ""])
-    }
-
-    pub fn again(press: &str) -> Fold<'_> {
-        Fold::of(["again ", press, "", ""])
     }
 }

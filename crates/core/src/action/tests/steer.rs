@@ -32,8 +32,8 @@ fn every_ticket_press_has_a_word_or_a_reason() {
         .iter()
         .map(|word| (*word, Steer::ticket(*word)))
         .partition(|(_, said)| said.is_ok());
-    assert_eq!(rows.len(), 10);
-    assert_eq!(reasons.len(), 4);
+    assert_eq!(rows.len(), 11);
+    assert_eq!(reasons.len(), 3);
     let presses = rows
         .iter()
         .filter(|(word, said)| {
@@ -41,7 +41,7 @@ fn every_ticket_press_has_a_word_or_a_reason() {
             said.expect("a row").call.starts_with(&press)
         })
         .count();
-    assert_eq!(presses, 8);
+    assert_eq!(presses, 9);
     for (word, said) in &reasons {
         assert!(!said.expect_err("a reason").is_empty(), "{word:?}");
     }
@@ -53,7 +53,7 @@ fn every_ticket_press_has_a_word_or_a_reason() {
 #[test]
 fn the_lines_name_each_word_once() {
     let lines = Steer::lines();
-    assert_eq!(lines.lines().count(), 32);
+    assert_eq!(lines.lines().count(), 33);
     assert!(lines.lines().all(|line| line.starts_with("- `prw ")));
     assert!(!lines.contains("reveal-log"));
 }

@@ -72,20 +72,11 @@ subtask in two lines: its key, title and status; then where it is, or who acts. 
 for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon (on every ticket and subtask row, at rest; it opens the ticket's chat, and your message starts its session; a blue dot on it says the chat wrote since you last opened the row), **My PRs** (when it
 has a PR or its session runs) and **Stages** (when it has a step kept) sit at the top of the side column. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
-the side column. The card of a ticket shows the question
-with an answer box and **Send** (from the phone too). When the session asks a round of questions, each one shows the
-recommended answer, one line of why and **Accept**, and *Write your own* opens the answer box (**Save**). **Accept all**
-accepts every open question that has a recommendation and never overwrites one you wrote; *N left* counts the open ones.
-An answer shows as *"Accepted: …"* or *"Your answer: …"* and has **Change** until the last question is answered. Your
-answers are kept, a reload shows them, and the session hears nothing until the last question has one: then the whole
-round goes as one message, each question with its answer and whether you accepted it. A question that names a draft, such as a
-`jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
-<name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and Return sends (Shift+Return adds a line)
-it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried
-again, then typed into the session's window, and an answer the session already has is never sent twice. When your answer is a question, the session's reply shows above its question, and the question opens again in the same words. A round keeps the answers you gave, and your next press sends it again. If it did
-not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press
-**Resume**. A story's session that works its subtasks asks under each subtask's key: the
-card shows each question under its key with its own box, and the row says *"You: answer its 2 questions."* in amber. When
+the side column. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
+answer there, in words. A round of questions shows each one with its recommended answer; you answer the round in
+its session. A question that names a draft, such as a `jira-comment-*.md` in the ticket's folder, names it by its file
+name and shows it in a fold under it, *"Draft · <name>"*: open, its text and **Copy**. A story's session that works its subtasks asks under each subtask's key: the
+card shows each question under its key with its own **Chat**, and the row says *"You: answer its 2 questions."* in amber. When
 the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
@@ -138,30 +129,24 @@ line stays until you press **hide**. A session that puts the work in a PR of its
 
 ![A ticket is needed: its three buttons](ticket-needed.png)
 
-**Questions for others** lists, at the top of My tickets, what a ticket's session needs someone else to decide: a rule
-that contradicts another, a gap only the architect can close. Each row shows the ticket, **Blocks the build** in amber
-or **Built as the ticket says** in grey, the question, who decides and its age. Open it to see its parts: the case,
-each rule with its link, what the code does today, the choices one per line, the session's pick and what it blocks.
-**Copy** gives the short form, its code names marked as code for Slack. **Copy for Jira** gives all of it, with bold
-and links. Paste their answer in the box, as it
-is, with the **Link to where it was decided**: Send refuses an answer with no link, as a decision is cited by its link.
-Until the session has read it, the question stays with *"Decided: sent; the session reads it"* and **Answer again**; once the
-session has said what it read, the question leaves the list (the ticket's chat and history keep it). Only a question that
-blocks stops its ticket, and only the criterion it names: the row says *"Waits for a decision · the architect"*, and
-the PR's Ready line counts it at point 5. The session asks with `prw question` and never writes to Jira.
-A row marked **Note** is a pick the session made because the code already does what the ticket asks. It blocks
-nothing, and the ticket never waits for it.
+**Questions** lists, at the top of My tickets, what a ticket's session needs decided: a rule that contradicts another,
+a gap only the architect can close. Each row shows the ticket, the question, **Blocks <what>** in amber or **Note** in
+grey, and the chat icon. The icon opens the chat with the question's parts and its card as the first message: the
+case, each rule with its link, what the code does today, the choices, the session's pick and what it checked. There is
+no answer box: you decide in the chat, in words. The chat's session runs what you decide: it answers the asking session
+with `prw press question`, keeps a decision, turns the question into a note or asks the session to ask again. A
+decision made in the chat needs no link. Once the session has said what it read, the question leaves the list (the
+ticket's chat and history keep it). Only a question that blocks stops its ticket, and only the criterion it names: the
+row says *"Waits for a decision · the architect"*, and the PR's Ready line counts it at point 5. A **Note** is a pick the
+session made because the code already does what the ticket asks. It blocks nothing, and the ticket never waits for it.
+A tab opened by a question is amber while the question is open.
 
-![Questions for others: one opened, with its copies and the answer box](questions-for-others.png)
-
-Questions for others shows only when it holds a question. Each answer is kept as a **decision** of the story, with its
-link. The side column lists them under **Decisions**, newest first, each with its date and link. **Add a decision**,
-under that list, keeps an agreement that answers no question: a thread pasted as it is, with its link, kept on the
-ticket you have open. **Cancel**, or Esc in any of its fields, closes the form and keeps nothing. The private review of each PR of the
-story reads every decision as it reads the ticket, and a new one starts a recheck. When the ticket, the architecture
-and a decision disagree, the newest wins. A decision newer than the architecture keeps the PR ready, with a heads-up
-on its Ready line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against
-it makes the PR not ready, and asks the architect here which holds.
+Each answer is kept as a **decision** of the story, with its link when it has one. The side column lists them under
+**Decisions**, newest first, each with its date and link. The private review of each PR of the story reads every
+decision as it reads the ticket, and a new one starts a recheck. When the ticket, the architecture and a decision
+disagree, the newest wins. A decision newer than the architecture keeps the PR ready, with a heads-up on its Ready
+line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against it makes the PR
+not ready, and asks the architect here which holds.
 
 A session of yours keeps a decision with `prw decision <KEY> "<decision>" [--link <url>]`; one with no link shows without ↗.
 

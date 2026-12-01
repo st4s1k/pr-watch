@@ -145,7 +145,7 @@ impl TicketWords<'_> {
             Ticket::Decided { key, id, read } => {
                 prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
             }
-            Ticket::Decision { key, text } => prw_tickets::Others { key }.noted(
+            Ticket::Decision { key, text } => prw_tickets::Others { key }.decision(
                 &mut conn,
                 text,
                 args.flag("--link").unwrap_or(""),

@@ -2,9 +2,9 @@ use crate::ask::Ask;
 use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::neededcard::NeededCard;
-use crate::othersband::OthersBand;
 use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::questionsband::QuestionsBand;
 use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
@@ -249,10 +249,13 @@ impl MyTickets<'_> {
                     chats,
                     pending,
                 };
-                OthersBand {
+                let asked = QuestionsBand {
                     questions: &answer.questions,
                 }
-                .show(ui, opening.folds, opening.asks);
+                .show(ui);
+                if asked.is_some() {
+                    *opening.show = asked;
+                }
                 opening.needed(ui, "");
                 for group in &answer.groups {
                     opening.group(ui, group);
@@ -408,6 +411,7 @@ impl Opening<'_> {
                 Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),
                 Some(Pressed::Ticket(press)) => *self.pressed = Some(press),
                 Some(Pressed::Watch(session)) => *self.watch = Some(session),
+                Some(Pressed::Show(show)) => *self.show = Some(show),
                 Some(Pressed::Auto(on)) => {
                     *self.pressed = Some(CardAction::Ticket {
                         key: row.key.clone(),

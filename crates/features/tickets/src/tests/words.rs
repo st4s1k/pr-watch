@@ -34,7 +34,7 @@ fn asked(given: &[(&str, Option<&str>)], note: bool) -> (Result<String, Error>, 
         key: "PRJ-2",
     }
     .question(&mut conn, &all, note, 0);
-    let listed = crate::Others::questions(&conn, &["PRJ-2"], "");
+    let listed = crate::Others::questions(&conn, &["PRJ-2"]);
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
     (said, listed)

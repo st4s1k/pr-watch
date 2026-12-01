@@ -106,6 +106,12 @@ impl ChatScenes {
             )
             .sends("POST /api/chat/open"),
             Scene::of("Top bar › Ask", Pane::List, Worlds::prs).sends("POST /api/chat/open"),
+            Scene::of(
+                "My tickets › Chat about A booking cancelled after check-in: refund the price, or keep the fee?",
+                Pane::Tickets,
+                Worlds::asks,
+            )
+            .sends("POST /api/chat/open"),
             Self::chip("Chat › Stand-up"),
             Self::chip("Chat › What waits on whom"),
             Self::chip("Chat › Overnight"),

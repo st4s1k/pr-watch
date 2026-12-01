@@ -1191,9 +1191,6 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
             }
             app.state
                 .folds
-                .keep(&Folds::question("API-301", "q1"), true);
-            app.state
-                .folds
                 .keep(&Folds::draft("API-301", "jira-comment-API-301.md"), true);
             app
         });

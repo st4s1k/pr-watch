@@ -46,6 +46,13 @@ impl ChatUse {
         }
     }
 
+    pub fn question(key: &str, id: &str) -> ChatUse {
+        ChatUse {
+            args: json!({"key": key, "question": id}),
+            title: format!("Question \u{b7} {key}"),
+        }
+    }
+
     pub fn pr(key: &str, ticket: Option<&str>) -> ChatUse {
         let mut args = json!({"pr": key});
         if let Some(ticket) = ticket {

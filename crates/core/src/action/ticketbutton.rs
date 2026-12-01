@@ -156,6 +156,18 @@ impl<'a> TicketButton<'a> {
             (TicketWord::Mark, [key, n, "answer", text]) => {
                 Ok(marked(key, json!({"n": number(n)?, "text": text})))
             }
+            (TicketWord::Question, [key, id, text]) => Ok(TicketButton::Question {
+                key,
+                id,
+                text,
+                link: "",
+            }),
+            (TicketWord::Question, [key, id, text, link]) => Ok(TicketButton::Question {
+                key,
+                id,
+                text,
+                link,
+            }),
             (TicketWord::Choose, [key, id, question, choice]) => Ok(TicketButton::Choose {
                 key,
                 asked: json!({"id": id, "question": number(question)?, "choice": number(choice)?}),

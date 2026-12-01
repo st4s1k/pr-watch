@@ -36,7 +36,7 @@ use crate::pending::{self, Control, Ended, Listed};
 use crate::presence::Presence;
 #[cfg(feature = "dev")]
 use crate::profile::Profiler;
-use crate::prw::{CardAction, Prw, TicketPress};
+use crate::prw::{CardAction, Prw};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
 use crate::raisedialog::RaiseDialog;
@@ -1157,14 +1157,6 @@ impl App {
                         }
                         self.state.reviews.now.refuse(key, why);
                     }
-                    CardAction::Ticket {
-                        key,
-                        press: TicketPress::Answer { text },
-                        ..
-                    } => {
-                        self.state.tickets.asks.unsent(key, text, why.clone());
-                        self.said = why;
-                    }
                     CardAction::Queue { .. } => {}
                     CardAction::AutoFix { .. }
                     | CardAction::AutoPush { .. }
@@ -1467,7 +1459,6 @@ impl App {
             ctx,
             &mut self.state.expand,
             self.state.tickets.answer.as_ref(),
-            &mut self.state.tickets.asks,
         );
         self.state.tickets.asks.flush(&*self.prw);
         let started = StartAsk::show(ctx, &mut self.state.starting);

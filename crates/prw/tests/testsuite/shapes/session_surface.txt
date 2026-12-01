@@ -204,6 +204,7 @@ prompts-and-skills prw press merge-again
 prompts-and-skills prw press mine
 prompts-and-skills prw press pr-push
 prompts-and-skills prw press pr-ready
+prompts-and-skills prw press question
 prompts-and-skills prw press quiet-back
 prompts-and-skills prw press quiet-move
 prompts-and-skills prw press rebase-now --ask
@@ -220,6 +221,7 @@ prompts-and-skills prw question
 prompts-and-skills prw question --blocks --file --for
 prompts-and-skills prw question --blocks --file --for --pr
 prompts-and-skills prw question --file --for --note
+prompts-and-skills prw question --note
 prompts-and-skills prw queue-order --auto
 prompts-and-skills prw read
 prompts-and-skills prw read board

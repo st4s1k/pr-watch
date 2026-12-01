@@ -41,7 +41,11 @@ chat under the same tab. The read of a chat gives `waits`, `unread` and `session
 (`ChatSession::name`, through `Job::name`). A chat on a card also gets `sessions`, the head of the card's sessions
 (`Members::heads`): each one's name, role, whether it is yours, `live`, `busy` and `updated` from Claude's own session
 list (`Listed`), its state, since when and its branch, never its text. The card text's Sessions part ends with your
-session that holds the ticket from outside PR Watch, when there is one (`Owner::holder`). The box speaks only to the chat's own session: a work session's open
+session that holds the ticket from outside PR Watch, when there is one (`Owner::holder`). A chat opened by a question has the args
+`{"key": <KEY>, "question": <id>}`. Its session is its own, `<id>-<repo>-chat` in the ticket's folder, never the
+ticket's chat's session. Its first message holds the question's parts (`Others::question_text`) before the
+card's text, and its read says `waits` while the question has no answer; a ticket's chat says `waits` while the
+ticket's session asks. The chat's session answers with `prw press question <KEY> <id> "<answer>" [<link>]`. The box speaks only to the chat's own session: a work session's open
 question is answered in words, never by the box itself.
 
 ## 3. Messaging

@@ -415,8 +415,6 @@ pub struct CardQuestion {
     pub answer: Option<String>,
     pub reply: Option<String>,
     #[serde(deserialize_with = "null_default")]
-    pub unsent: String,
-    #[serde(deserialize_with = "null_default")]
     pub version: String,
     #[serde(deserialize_with = "null_default")]
     pub drafts: Vec<DraftRef>,
@@ -478,59 +476,7 @@ pub struct OtherQuestion {
     pub at: String,
     #[serde(deserialize_with = "null_default")]
     pub blocks: String,
-    #[serde(deserialize_with = "null_default")]
-    pub parts: QuestionParts,
-    #[serde(deserialize_with = "null_default")]
-    pub copies: Copies,
     pub answer: Option<OtherAnswer>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct QuestionParts {
-    #[serde(deserialize_with = "null_default")]
-    pub why: String,
-    #[serde(rename = "case", deserialize_with = "null_default")]
-    pub case: String,
-    #[serde(deserialize_with = "null_default")]
-    pub rules: Vec<QuestionRule>,
-    #[serde(deserialize_with = "null_default")]
-    pub today: String,
-    #[serde(deserialize_with = "null_default")]
-    pub choices: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub pick: String,
-    #[serde(rename = "pickWhy", deserialize_with = "null_default")]
-    pub pick_why: String,
-    #[serde(deserialize_with = "null_default")]
-    pub checked: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct QuestionRule {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub link: String,
-    #[serde(deserialize_with = "null_default")]
-    pub says: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Copies {
-    #[serde(deserialize_with = "null_default")]
-    pub text: CopyText,
-    #[serde(deserialize_with = "null_default")]
-    pub jira: CopyText,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct CopyText {
-    #[serde(deserialize_with = "null_default")]
-    pub plain: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

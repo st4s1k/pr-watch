@@ -6,7 +6,7 @@ use crate::inplace::InPlace;
 use crate::openterminal::OpenTerminal;
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
-use crate::rowactions::RowAction;
+use crate::rowactions::{RowAction, Show};
 use crate::sessions::Watch;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
@@ -59,6 +59,7 @@ pub enum Pressed {
     Auto(bool),
     Watch(Watch),
     Ticket(CardAction),
+    Show(Show),
 }
 
 pub struct TicketCardView<'a> {
@@ -104,10 +105,7 @@ impl TicketCardView<'_> {
                 self.plan(ui);
                 let auto = self.flow(ui);
                 let foot = self.foot(ui, asking);
-                pressed = asked
-                    .map(Pressed::Ticket)
-                    .or(auto.map(Pressed::Auto))
-                    .or(foot);
+                pressed = asked.or(auto.map(Pressed::Auto)).or(foot);
             });
         });
         ui.add_space(theme::ROW_GAP);

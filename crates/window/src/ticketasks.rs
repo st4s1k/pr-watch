@@ -55,31 +55,13 @@ pub struct Draft {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AskPress {
-    Question {
-        key: String,
-        id: String,
-        text: String,
-        link: String,
-    },
-    Decision {
-        key: String,
-        text: String,
-        link: String,
-    },
-    Open {
-        id: String,
-        how: &'static str,
-    },
-    Dismiss {
-        id: String,
-    },
+    Open { id: String, how: &'static str },
+    Dismiss { id: String },
 }
 
 impl AskPress {
     pub fn id(&self) -> String {
         match self {
-            AskPress::Question { key, id, .. } => format!("question {key}/{id}"),
-            AskPress::Decision { key, .. } => format!("decision {key}"),
             AskPress::Open { id, .. } | AskPress::Dismiss { id } => format!("needed {id}"),
         }
     }
@@ -87,19 +69,6 @@ impl AskPress {
     fn request(&self) -> (&'static str, serde_json::Value) {
         use serde_json::json;
         match self {
-            AskPress::Question {
-                key,
-                id,
-                text,
-                link,
-            } => (
-                "/api/tickets/question",
-                json!({"key": key, "id": id, "text": text, "link": link}),
-            ),
-            AskPress::Decision { key, text, link } => (
-                "/api/tickets/decision",
-                json!({"key": key, "text": text, "link": link}),
-            ),
             AskPress::Open { id, how } => {
                 ("/api/newticket/needed/open", json!({"id": id, "how": how}))
             }
@@ -113,8 +82,6 @@ pub struct TicketAsks {
     pub needed: Feed<NeededAnswer>,
     drafts: BTreeMap<String, Feed<Draft>>,
     to_read: Vec<(String, String)>,
-    typed: BTreeMap<String, String>,
-    refused: BTreeMap<String, String>,
     presses: Presses,
     outbox: Vec<AskPress>,
     opened: Vec<String>,
@@ -127,37 +94,6 @@ impl TicketAsks {
 
     pub fn read_needed(&mut self, prw: &dyn Prw) {
         self.needed.reread(|| prw.tool_read(NEEDED.into()));
-    }
-
-    pub fn text(&mut self, id: &str) -> &mut String {
-        self.typed.entry(id.to_string()).or_default()
-    }
-
-    pub fn text_from(&mut self, id: &str, first: &str) -> &mut String {
-        self.typed
-            .entry(id.to_string())
-            .or_insert_with(|| first.to_string())
-    }
-
-    pub fn take_text(&mut self, id: &str) -> String {
-        self.typed.remove(id).unwrap_or_default()
-    }
-
-    pub fn unsent(&mut self, key: &str, text: &str, why: String) {
-        self.typed.insert(format!("answer {key}"), text.to_string());
-        self.refused.insert(key.to_string(), why);
-    }
-
-    pub fn refuse(&mut self, id: &str, why: String) {
-        self.refused.insert(id.to_string(), why);
-    }
-
-    pub fn clear_refusal(&mut self, id: &str) {
-        self.refused.remove(id);
-    }
-
-    pub fn refused_for(&self, key: &str) -> Option<&str> {
-        self.refused.get(key).map(String::as_str)
     }
 
     pub fn press(&mut self, press: AskPress) {
@@ -236,8 +172,6 @@ impl TicketAsks {
             ) {
                 self.opened.push(ask.to_string());
             }
-            self.typed.remove(&format!("{id} text"));
-            self.typed.remove(&format!("{id} link"));
         }
         if went {
             self.read_needed(prw);

@@ -119,7 +119,7 @@ impl Question {
     ) -> Result<(), Error> {
         Self::advance(reg, conn, key, QuestionEvent::Answer, Who::You, now)?;
         keep::Keep::on(conn).note_del(Self::REPLY, key)?;
-        crate::answer::Answer::clear_unsent(conn, key)
+        Ok(())
     }
 
     pub fn advance(

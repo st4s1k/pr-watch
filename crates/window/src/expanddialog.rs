@@ -1,6 +1,4 @@
-use crate::decisionbox::DecisionBox;
 use crate::expand::{Adf, Block, BlockKind, Comment, Comments, ExpandView, Run};
-use crate::ticketasks::TicketAsks;
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow, Tickets};
 use eframe::egui::{
@@ -17,12 +15,7 @@ const INDENT: f32 = 18.0;
 pub struct ExpandDialog;
 
 impl ExpandDialog {
-    pub fn show(
-        ctx: &Context,
-        slot: &mut Option<ExpandView>,
-        tickets: Option<&Tickets>,
-        asks: &mut TicketAsks,
-    ) {
+    pub fn show(ctx: &Context, slot: &mut Option<ExpandView>, tickets: Option<&Tickets>) {
         let Some(view) = slot.as_mut() else {
             return;
         };
@@ -35,32 +28,26 @@ impl ExpandDialog {
         };
         view.poll();
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
-        let modal = Modal::new(Id::unique("prw-expand"))
-            .show(ctx, |ui| Self::body(ui, view, row, size, asks));
+        let modal =
+            Modal::new(Id::unique("prw-expand")).show(ctx, |ui| Self::body(ui, view, row, size));
         if modal.inner || modal.should_close() {
             *slot = None;
         }
     }
 
-    fn body(
-        ui: &mut Ui,
-        view: &mut ExpandView,
-        row: &TicketRow,
-        size: Vec2,
-        asks: &mut TicketAsks,
-    ) -> bool {
+    fn body(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow, size: Vec2) -> bool {
         let margin = f32::from(theme::KIT_CARD_PAD);
         Frame::new()
             .inner_margin(Margin::same(theme::KIT_CARD_PAD))
             .show(ui, |ui| {
                 ui.set_width(size.x - 2.0 * margin);
                 ui.set_height(size.y - 2.0 * margin);
-                Self::content(ui, view, row, asks)
+                Self::content(ui, view, row)
             })
             .inner
     }
 
-    fn content(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow, asks: &mut TicketAsks) -> bool {
+    fn content(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut closed = false;
         Sides::new().shrink_left().truncate().show(
@@ -92,11 +79,6 @@ impl ExpandDialog {
                 Self::facts(ui, t, row);
                 if let Some(side) = &row.side {
                     Self::decisions(ui, t, &side.decisions);
-                    DecisionBox {
-                        key: &row.key,
-                        adding: &mut view.adding,
-                    }
-                    .show(ui, asks);
                     if !side.doc.is_null() {
                         Self::heading(ui, t, "Description");
                         Self::blocks(ui, t, &Adf::blocks(&side.doc));

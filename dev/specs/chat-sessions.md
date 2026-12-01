@@ -108,7 +108,9 @@ question is answered in words, never by the box itself.
     `/api/chat/widget/close` closes a widget and sends nothing.
     Left out of A2UI: the A2A extension, the capabilities messages, function calls both ways and `sendDataModel`.
     The values a session needs come in the action's `context`.
-    The window draws widgets from part 11 of the one chat item. Until then the first prompt does not name the word.
+    The toolkit draws a widget (`SurfaceView` in prw-ui), and the UI kit pane shows four in their five states.
+    The window draws widgets in the thread from part 12 of the one chat item. Until then the first prompt does not
+    name the word.
 
 ## 5. The check that stops "missing permission" bugs
 

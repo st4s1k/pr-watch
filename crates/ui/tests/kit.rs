@@ -72,6 +72,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::stop_link", "link"),
     ("widgets.rs::main_button", "main-button"),
     ("stepbar.rs::step_bar", "step-bar"),
+    ("surfaceview.rs::show", "widget-buttons"),
     ("widgets.rs::fold_header", "fold-header"),
     ("widgets.rs::selectable", "selectable-text"),
 ];
@@ -100,6 +101,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "widgets.rs::truncated",
     "tabs.rs::of",
     "tabs.rs::is_dim",
+    "surface.rs::offers_act",
 ];
 
 fn public_fns_in_ui() -> BTreeSet<String> {
@@ -420,4 +422,21 @@ fn a_tab_marks_amber_before_blue_before_the_dots_and_dims_a_stopped_and_an_ended
     assert_eq!((stopped, ended), (TabMark::Stopped, TabMark::Ended));
     assert!(stopped.is_dim() && ended.is_dim());
     assert!(!TabMark::Unread.is_dim());
+}
+
+#[test]
+fn each_widget_part_shows_its_five_states() {
+    let catalog = Catalog::toolkit();
+    for id in [
+        "widget-buttons",
+        "widget-dialog",
+        "widget-switch",
+        "widget-jira-comment",
+    ] {
+        let part = catalog.by_id(id).unwrap_or_else(|| panic!("no part {id}"));
+        assert_eq!(part.kind(), PartKind::Card, "{id}");
+        for (state, entry) in part.states().entries() {
+            assert_eq!(entry, StateEntry::Shown, "{id} {state:?}");
+        }
+    }
 }

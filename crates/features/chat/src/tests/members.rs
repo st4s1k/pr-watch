@@ -54,7 +54,7 @@ fn kept(name: &str, rows: &[Row]) -> (std::path::PathBuf, Connection) {
     let dir = std::env::temp_dir().join(format!("prw-members-{name}-{}", std::process::id()));
     let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
     for (n, one) in rows.iter().enumerate() {
-        let at = 100 + n as i64;
+        let at = 100 + i64::try_from(n).unwrap_or(i64::MAX);
         conn.execute(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
              VALUES (?1, ?2, ?3, ?4, ?2, ?1, ?5, ?6, ?7, '', ?6, 'secret words')",

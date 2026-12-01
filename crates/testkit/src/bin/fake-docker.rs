@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::path::Path;
 use std::time::Duration;
 
@@ -53,5 +54,8 @@ fn prune() {
     for id in &gone {
         println!("deleted: sha256:{id}");
     }
-    println!("\nTotal reclaimed space: {:.1}GB", gone.len() as f64 * 1.5);
+    println!(
+        "\nTotal reclaimed space: {:.1}GB",
+        gone.len().to_f64().unwrap_or_default() * 1.5
+    );
 }

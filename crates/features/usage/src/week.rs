@@ -1,3 +1,5 @@
+use num_traits::ToPrimitive;
+use prw_core::whole::Whole;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
@@ -48,8 +50,8 @@ impl<'a> Group<'a> {
             .map(|group| {
                 let used: Vec<f64> = group.used.iter().flatten().copied().collect();
                 let spent: f64 = used.iter().sum();
-                let units = (!used.is_empty()).then(|| (spent / used.len() as f64).round() as i64);
-                let share = (total > 0.0).then(|| (spent * 100.0 / total).round() as i64);
+                let units = (!used.is_empty()).then(|| Whole::of((spent / used.len().to_f64().unwrap_or_default()).round()));
+                let share = (total > 0.0).then(|| Whole::of((spent * 100.0 / total).round()));
                 json!({
                     "kind": group.kind, "label": kind_label(group.kind), "model": group.model,
                     "passes": group.used.len(), "found": null, "missed": null, "units": units, "share": share,

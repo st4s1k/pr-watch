@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::collections::HashSet;
 
 use serde_json::{json, Value};
@@ -114,7 +115,12 @@ impl Lit<'_> {
                 keys.len(),
             );
             if count > 0 {
-                low = low.max(bottom + KEY_DROP + KEY_LINE * (count - 1) as f64 + KEY_ROOM);
+                low = low.max(
+                    bottom
+                        + KEY_DROP
+                        + KEY_LINE * (count - 1).to_f64().unwrap_or_default()
+                        + KEY_ROOM,
+                );
             }
             one["mark"] = json!(if count > 0 { "holds" } else { "plain" });
             one["keys"] = json!(keys);

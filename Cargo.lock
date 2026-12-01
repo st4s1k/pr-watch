@@ -4314,6 +4314,7 @@ dependencies = [
 name = "prw"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "portable-pty",
  "prw-activity",
  "prw-cards",
@@ -4369,6 +4370,7 @@ dependencies = [
 name = "prw-cards"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "prw-core",
  "prw-pr",
  "prw-reviews",
@@ -4401,6 +4403,7 @@ dependencies = [
  "keyring",
  "libc",
  "mockall",
+ "num-traits",
  "portable-pty",
  "proptest",
  "reqwest",
@@ -4516,6 +4519,7 @@ dependencies = [
 name = "prw-loop"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "prw-core",
  "prw-errors",
  "prw-pr",
@@ -4557,6 +4561,7 @@ dependencies = [
 name = "prw-pr"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "proptest",
  "prw-core",
  "serde",
@@ -4673,6 +4678,7 @@ dependencies = [
 name = "prw-settings"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "prw-core",
  "prw-errors",
  "serde_json",
@@ -4685,6 +4691,7 @@ name = "prw-switch"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "num-traits",
  "prw-core",
  "prw-install",
  "prw-pr",
@@ -4739,6 +4746,7 @@ name = "prw-usage"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "num-traits",
  "prw-core",
  "prw-errors",
  "serde_json",
@@ -4777,6 +4785,7 @@ dependencies = [
 name = "prw-writing"
 version = "0.1.0"
 dependencies = [
+ "num-traits",
  "prw-core",
  "serde_json",
 ]
@@ -5981,6 +5990,7 @@ name = "testkit"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "num-traits",
  "proptest",
  "serde_json",
  "tokio",

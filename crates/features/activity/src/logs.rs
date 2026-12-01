@@ -69,7 +69,7 @@ impl Ask {
         let repos = settings.watched();
         let path = state_dir.log(log::EVENTS);
         let bytes = fs::read(&path).unwrap_or_default();
-        let size = bytes.len() as i64;
+        let size = Self::offset_of(bytes.len());
         let mut answer = json!({"name": "events", "file": "events.log", "path": path, "lines": [], "end": 0, "older": false});
         let mut after = self.after;
         if after.is_some_and(|after| after > size) {
@@ -81,7 +81,8 @@ impl Ask {
             .before
             .map_or(size, |before| before.min(size))
             .max(start);
-        let data = &bytes[start as usize..stop as usize];
+        let byte = |offset: i64| usize::try_from(offset).unwrap_or(usize::MAX);
+        let data = &bytes[byte(start)..byte(stop)];
         let whole = &data[..data
             .iter()
             .rposition(|b| *b == b'\n')
@@ -95,9 +96,9 @@ impl Ask {
             if LogFile::is_entry(&line) {
                 found.push((offset, line));
             }
-            offset += raw.len() as i64;
+            offset += Self::offset_of(raw.len());
         }
-        answer["end"] = json!(start + whole.len() as i64);
+        answer["end"] = json!(start + Self::offset_of(whole.len()));
         if after.is_none() {
             if found.len() <= self.limit {
                 let past: Vec<String> = LogFile {
@@ -105,11 +106,11 @@ impl Ask {
                     name: log::EVENTS,
                 }
                 .archived(settings.keep_logs_days(), now);
-                let count = past.len() as i64;
+                let count = Self::offset_of(past.len());
                 let archived = past
                     .into_iter()
                     .enumerate()
-                    .map(|(at, line)| (at as i64 - count, line));
+                    .map(|(at, line)| (Self::offset_of(at) - count, line));
                 let before = self.before;
                 let mut all: Vec<(i64, String)> = archived
                     .filter(|(n, _)| before.is_none_or(|b| *n < b))
@@ -137,6 +138,10 @@ impl Ask {
             })
             .collect();
         Ok(answer)
+    }
+
+    fn offset_of(bytes: usize) -> i64 {
+        i64::try_from(bytes).unwrap_or(i64::MAX)
     }
 
     fn errors(&self, state_dir: &StateDir, conn: &Connection) -> Result<Value, Error> {

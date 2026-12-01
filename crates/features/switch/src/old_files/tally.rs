@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::path::{Path, PathBuf};
 
 use prw_core::log;
@@ -17,8 +18,8 @@ impl Tally {
     pub fn size(bytes: u64) -> String {
         match bytes {
             0..=1023 => format!("{bytes} B"),
-            1024..=1_048_575 => format!("{:.1} KB", bytes as f64 / 1024.0),
-            _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+            1024..=1_048_575 => format!("{:.1} KB", bytes.to_f64().unwrap_or_default() / 1024.0),
+            _ => format!("{:.1} MB", bytes.to_f64().unwrap_or_default() / 1_048_576.0),
         }
     }
 

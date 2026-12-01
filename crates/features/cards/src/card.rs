@@ -18,6 +18,7 @@ use serde_json::{json, Map, Value};
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
 use crate::push_notes::PushNotes;
+use crate::ready::tally;
 use crate::review_notes::ReviewNotes;
 
 pub const PR: &str = "pr";
@@ -177,7 +178,7 @@ impl Card {
             let push = PushNotes::of(conn, &kept.key)?;
             let ended_fixes = Self::ended_fixes(conn, &kept.key)?;
             let fix_starts = (!ended_fixes.is_empty())
-                .then_some(ended_fixes.len() as u32)
+                .then_some(tally(ended_fixes.len()))
                 .or(Self::fix_starts(conn, &kept.key)?);
             cards.push(Card {
                 claim: claimed::Claims(conn).holder(&pic.ticket),

@@ -77,8 +77,8 @@ impl TicketPrint {
             .collect();
         let total = fields["comment"]["total"]
             .as_i64()
-            .unwrap_or(listed.len() as i64);
-        let count = total - (listed.len() - kept.len()) as i64;
+            .unwrap_or(i64::try_from(listed.len()).unwrap_or(i64::MAX));
+        let count = total - i64::try_from(listed.len() - kept.len()).unwrap_or(i64::MAX);
         let parent = if fields["issuetype"]["subtask"] == true {
             fields["parent"]["key"].clone()
         } else {

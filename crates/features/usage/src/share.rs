@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::path::PathBuf;
 
 use prw_core::keep;
@@ -133,10 +134,11 @@ impl Passes {
             .iter()
             .filter_map(|(pass, _)| {
                 let ended = pass.ended.filter(|ended| *ended >= since)?;
-                Some((ended - pass.began) as f64 / 60.0)
+                Some((ended - pass.began).to_f64().unwrap_or_default() / 60.0)
             })
             .collect();
-        (!spans.is_empty()).then(|| spans.iter().sum::<f64>() / spans.len() as f64)
+        (!spans.is_empty())
+            .then(|| spans.iter().sum::<f64>() / spans.len().to_f64().unwrap_or_default())
     }
 
     pub fn units_of(&self, pass: &Pass) -> f64 {

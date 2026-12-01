@@ -252,7 +252,7 @@ impl Ctx<'_> {
         .unwrap_or(u32::MAX);
         picture.findings = picture
             .findings
-            .max(ItemRow::open_findings(self, key)?.len() as u32);
+            .max(u32::try_from(ItemRow::open_findings(self, key)?.len()).unwrap_or(u32::MAX));
         let debating = crate::debate::Debate::of(key).debating(self)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.debate_unread = debating.iter().any(|(_, unread)| *unread);

@@ -11,14 +11,14 @@ fn history(steps: &[(&str, &str, i64)]) -> (Connection, Kept) {
     for (n, (from, to, at)) in steps.iter().enumerate() {
         conn.execute(
                 "INSERT INTO moves (tbl, key, frm, \"to\", at, version, refused) VALUES ('pr', 'r#1', ?1, ?2, ?3, ?4, 0)",
-                params![from, to, at, n as i64 + 1],
+                params![from, to, at, i64::try_from(n).unwrap_or(i64::MAX) + 1],
             )
             .expect("move");
     }
     let (_, last, at) = steps[steps.len() - 1];
     let kept = Kept {
         state: last.into(),
-        version: steps.len() as i64,
+        version: i64::try_from(steps.len()).unwrap_or(i64::MAX),
         since: at,
         job: String::new(),
         parked: false,

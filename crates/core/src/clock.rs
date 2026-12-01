@@ -2,8 +2,10 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};
+use num_traits::ToPrimitive;
 
 use crate::clocks::{Clock, Sleeping};
+use crate::whole::Whole;
 
 pub const DAY: i64 = 86_400;
 
@@ -237,9 +239,17 @@ pub fn when(secs: i64, now: i64) -> String {
         0 => at,
         1 => format!("yesterday {at}"),
         -1 => format!("tomorrow {at}"),
-        far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[(day + 3).rem_euclid(7) as usize]),
+        far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[weekday(day)]),
         _ => format!("{} {at}", dated(day, then)),
     }
+}
+
+fn weekday(day: i64) -> usize {
+    usize::try_from((day + 3).rem_euclid(7)).unwrap_or_default()
+}
+
+fn month_name(month: i64) -> &'static str {
+    MONTHS[usize::try_from(month).unwrap_or_default() - 1]
 }
 
 fn dated(day: i64, then: i64) -> String {
@@ -254,7 +264,7 @@ fn dated(day: i64, then: i64) -> String {
     } else {
         String::new()
     };
-    format!("{number} {}{year}", MONTHS[month as usize - 1])
+    format!("{number} {}{year}", month_name(month))
 }
 
 pub fn day_name(secs: i64, now: i64) -> String {
@@ -263,11 +273,7 @@ pub fn day_name(secs: i64, now: i64) -> String {
     match then - day {
         0 => "Today".into(),
         1 => "Yesterday".into(),
-        _ => format!(
-            "{} {}",
-            WEEKDAYS_LONG[(day + 3).rem_euclid(7) as usize],
-            dated(day, then)
-        ),
+        _ => format!("{} {}", WEEKDAYS_LONG[weekday(day)], dated(day, then)),
     }
 }
 
@@ -279,8 +285,8 @@ pub fn long(secs: i64) -> String {
     } = Civil::of_days(day);
     format!(
         "{} {number} {} {}",
-        WEEKDAYS[(day + 3).rem_euclid(7) as usize],
-        MONTHS[month as usize - 1],
+        WEEKDAYS[weekday(day)],
+        month_name(month),
         clock_of(moment)
     )
 }
@@ -296,12 +302,13 @@ pub fn span(secs: i64) -> String {
         return format!("{secs} s");
     }
     for (size, unit, top) in [(60, "min", 60), (3600, "h", 24), (86400, "d", 7)] {
-        let count = (secs as f64 / size as f64 + 0.5) as i64;
+        let count = Whole::of(secs.to_f64().unwrap_or_default() / f64::from(size) + 0.5);
         if count < top {
             return format!("{count} {unit}");
         }
     }
-    format!("{} w", (secs as f64 / 604_800.0 + 0.5) as i64)
+    let weeks = Whole::of(secs.to_f64().unwrap_or_default() / 604_800.0 + 0.5);
+    format!("{weeks} w")
 }
 
 pub fn held(secs: i64) -> String {

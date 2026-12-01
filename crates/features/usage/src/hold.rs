@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -52,7 +53,7 @@ fn mean<'a>(rows: impl Iterator<Item = &'a (String, KindRow)>) -> f64 {
     if passes == 0 {
         0.0
     } else {
-        units / passes as f64
+        units / passes.to_f64().unwrap_or_default()
     }
 }
 

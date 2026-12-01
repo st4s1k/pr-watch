@@ -1,7 +1,9 @@
+use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::usagelimits::UsageChoices;
+use prw_core::whole::Whole;
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
 
@@ -15,7 +17,7 @@ use crate::words::{UsageWords, SPEND};
 
 fn number(value: f64) -> Value {
     if value.fract() == 0.0 && value.abs() < 1e12 {
-        json!(value as i64)
+        json!(Whole::of(value))
     } else {
         json!(value)
     }
@@ -59,7 +61,7 @@ impl<'a> Answer<'a> {
             "week": set(limits.week), "window": set(limits.window), "stop_week": set(limits.stop_week),
             "stop_window": set(limits.stop_window), "resume": limits.resume, "gap": set(gap), "resumeAt": set(resume),
             "shares": UsageChoices::SHARES, "stops": UsageChoices::STOPS,
-            "gaps": UsageChoices::SHARES.iter().map(|budget| (budget.to_string(), number(limits::default_gap(*budget as f64)))).collect::<serde_json::Map<_, _>>(),
+            "gaps": UsageChoices::SHARES.iter().map(|budget| (budget.to_string(), number(limits::default_gap(budget.to_f64().unwrap_or_default())))).collect::<serde_json::Map<_, _>>(),
         })
     }
 

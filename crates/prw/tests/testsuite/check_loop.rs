@@ -1,4 +1,6 @@
 use crate::common;
+use num_traits::ToPrimitive;
+use prw_core::whole::Whole;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -162,14 +164,14 @@ fn ms(stamp: &Value) -> i64 {
 fn whole_steps(steps: &Value) {
     let list = steps["steps"].as_array().unwrap();
     let last = list.last().unwrap();
-    let took = ms(&last["startedAt"]) + (last["seconds"].as_f64().unwrap() * 1000.0) as i64
+    let took = ms(&last["startedAt"]) + Whole::of(last["seconds"].as_f64().unwrap() * 1000.0)
         - ms(&list[0]["startedAt"]);
     let sum: f64 = list
         .iter()
         .map(|step| step["seconds"].as_f64().unwrap())
         .sum();
     assert!(
-        sum * 1000.0 <= took as f64 + 1.0,
+        sum * 1000.0 <= took.to_f64().unwrap() + 1.0,
         "{sum} s of steps in {took} ms"
     );
     for pair in list.windows(2) {

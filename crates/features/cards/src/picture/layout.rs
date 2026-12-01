@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::fmt::Write;
 
 use prw_core::html::Html;
@@ -80,7 +81,7 @@ impl Place {
             );
         }
         for (number, note) in self.notes.iter().enumerate() {
-            let at = y + first_note(owner.is_some()) + 16.0 * number as f64;
+            let at = y + first_note(owner.is_some()) + 16.0 * number.to_f64().unwrap_or_default();
             let _ = write!(
                 out,
                 "<text class=\"s\" x=\"{}\" y=\"{}\">{}</text>",

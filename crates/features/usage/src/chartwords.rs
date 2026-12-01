@@ -1,11 +1,12 @@
 use crate::words::UsageWords;
 use crate::zigzag::{Turn, Zig, HOUR};
+use prw_core::whole::Whole;
 
 fn hours(span: f64) -> String {
     if span < 1.0 {
         "under 1 h".into()
     } else {
-        format!("about {} h", span.round_ties_even() as i64)
+        format!("about {} h", Whole::of(span.round_ties_even()))
     }
 }
 
@@ -16,7 +17,7 @@ fn per_hour(rate: f64) -> String {
             .trim_end_matches('.')
             .into()
     } else {
-        format!("{}", rate.round_ties_even() as i64)
+        format!("{}", Whole::of(rate.round_ties_even()))
     }
 }
 
@@ -85,7 +86,7 @@ pub fn room(fits: bool, one: f64, minutes: Option<f64>) -> String {
     let long = minutes
         .filter(|minutes| *minutes > 0.0)
         .map_or_else(String::new, |minutes| {
-            format!(" · {} min", minutes.round_ties_even() as i64)
+            format!(" · {} min", Whole::of(minutes.round_ties_even()))
         });
     format!(
         "next pass {} · about {} %{long} · {} the budget line",

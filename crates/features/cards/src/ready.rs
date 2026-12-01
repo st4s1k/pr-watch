@@ -8,6 +8,10 @@ use prw_pr::pr::Pr;
 use crate::card::Card;
 use crate::minefold::SESSION_CALL;
 
+pub(crate) fn tally(len: usize) -> u32 {
+    u32::try_from(len).unwrap_or(u32::MAX)
+}
+
 pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
@@ -311,18 +315,14 @@ impl<'a> Ready<'a> {
         let comments = if self.card.pic.threads.is_empty() {
             self.card.pic.teammate_comments
         } else {
-            self.card
-                .pic
-                .threads
-                .iter()
-                .filter(|thread| thread.open())
-                .count() as u32
+            let open = self.card.pic.threads.iter().filter(|thread| thread.open());
+            tally(open.count())
         };
         if self.card.state != Pr::YourCall || comments == 0 {
             return plain(7, "calls", BARE_CALL, "you");
         }
         let count = (!self.card.ended_fixes.is_empty())
-            .then_some(self.card.ended_fixes.len() as u32)
+            .then_some(tally(self.card.ended_fixes.len()))
             .or(self.card.fix_starts);
         let ended = match count {
             Some(count) => format!("{} ended", plural(count, "fix session")),

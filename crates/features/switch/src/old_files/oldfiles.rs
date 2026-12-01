@@ -89,7 +89,7 @@ impl<'a> OldFiles<'a> {
                     .filter(|meta| meta.is_file())
                     .and_then(|meta| meta.modified().ok())
                     .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                    .is_some_and(|age| now - age.as_secs() as i64 >= KEPT_SECS)
+                    .is_some_and(|age| now - age.as_secs().cast_signed() >= KEPT_SECS)
             })
             .map(|entry| entry.path())
             .collect();

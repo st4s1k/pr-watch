@@ -299,10 +299,15 @@ impl<'a> ReposTool<'a> {
         self.save(&form, false, &rekey)
     }
 
+    fn asked_row(request: &Value) -> Option<usize> {
+        let row = request["n"].as_u64()?;
+        Some(usize::try_from(row).unwrap_or(usize::MAX))
+    }
+
     fn rule_save(&self, raw: &Value, request: &Value) -> Done {
         let mut rows = rules::listed(raw);
         let mut row = Self::rule_row(request);
-        match request["n"].as_u64().map(|n| n as usize) {
+        match Self::asked_row(request) {
             Some(n) if n < rows.len() => rows[n] = row,
             _ => {
                 row.new = true;
@@ -323,11 +328,7 @@ impl<'a> ReposTool<'a> {
 
     fn rule_drop(&self, raw: &Value, request: &Value) -> Done {
         let mut rows = rules::listed(raw);
-        let Some(n) = request["n"]
-            .as_u64()
-            .map(|n| n as usize)
-            .filter(|n| *n < rows.len())
-        else {
+        let Some(n) = Self::asked_row(request).filter(|n| *n < rows.len()) else {
             return refused("no such rule".into());
         };
         rows.remove(n);
@@ -339,11 +340,7 @@ impl<'a> ReposTool<'a> {
         let mut rows = rules::listed(raw);
         let groups = &raw["groups"];
         let up = string(request, "dir") == "up";
-        let Some(n) = request["n"]
-            .as_u64()
-            .map(|n| n as usize)
-            .filter(|n| *n < rows.len())
-        else {
+        let Some(n) = Self::asked_row(request).filter(|n| *n < rows.len()) else {
             return refused("no such rule".into());
         };
         let other = if up { n.checked_sub(1) } else { Some(n + 1) };

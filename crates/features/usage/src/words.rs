@@ -1,4 +1,6 @@
+use num_traits::ToPrimitive;
 use prw_core::clock;
+use prw_core::whole::Whole;
 
 use crate::reading::Reading;
 use crate::share::KindRow;
@@ -12,7 +14,7 @@ pub struct UsageWords;
 impl UsageWords {
     pub fn percent(value: f64) -> String {
         if value >= 1.0 {
-            format!("{}", (value + 0.5) as i64)
+            format!("{}", Whole::of(value + 0.5))
         } else if value <= 0.0 {
             "0".into()
         } else if value >= 0.05 {
@@ -35,9 +37,9 @@ impl UsageWords {
 
     fn units(count: f64) -> String {
         if count < 1000.0 {
-            format!("{} units", count.round() as i64)
+            format!("{} units", Whole::of(count.round()))
         } else if count < 1_000_000.0 {
-            format!("{} K units", (count / 1000.0).round() as i64)
+            format!("{} K units", Whole::of((count / 1000.0).round()))
         } else {
             format!("{:.1} M units", count / 1_000_000.0)
         }
@@ -46,7 +48,8 @@ impl UsageWords {
     pub fn week_facts(passes: usize, units: Option<i64>, share: Option<i64>) -> String {
         let facts = [
             Some(Self::passes(passes)),
-            units.map(|units| format!("{} a pass", Self::units(units as f64))),
+            units
+                .map(|units| format!("{} a pass", Self::units(units.to_f64().unwrap_or_default()))),
             share.map(|share| format!("{share} % of the use")),
         ];
         facts.into_iter().flatten().collect::<Vec<_>>().join(" · ")

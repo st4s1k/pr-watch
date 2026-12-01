@@ -450,6 +450,10 @@ fn unmatched(world: &World, rule: &Value) -> String {
     }
 }
 
+fn place(rank: i64) -> usize {
+    usize::try_from(rank).unwrap_or(usize::MAX)
+}
+
 fn won(winner: i64, loser: i64) -> String {
     let whose = |r: i64| {
         [
@@ -459,7 +463,7 @@ fn won(winner: i64, loser: i64) -> String {
             "a login's",
             "a repo and group",
             "a repo and login",
-        ][r as usize]
+        ][place(r)]
     };
     if winner == loser {
         "it sits higher in its group".into()
@@ -736,8 +740,8 @@ pub fn refused(rank: i64, to: i64) -> String {
         let (winner, loser) = if rank > to { (rank, to) } else { (to, rank) };
         format!(
             "{} always wins over {}: it stays in {}. {how}",
-            capital(kind[winner as usize]),
-            kind[loser as usize],
+            capital(kind[place(winner)]),
+            kind[place(loser)],
             stays(rank)
         )
     }

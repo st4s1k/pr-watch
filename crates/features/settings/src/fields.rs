@@ -1,3 +1,4 @@
+use prw_core::whole::Whole;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::AT_ONCE_MOST;
@@ -190,12 +191,9 @@ pub fn field(key: &str) -> Option<&'static Field> {
 
 pub fn whole(value: &Value) -> Option<i64> {
     match value {
-        Value::Number(number) => number.as_i64().or_else(|| {
-            number
-                .as_f64()
-                .filter(|n| n.fract() == 0.0)
-                .map(|n| n as i64)
-        }),
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().filter(|n| n.fract() == 0.0).map(Whole::of)),
         Value::String(text) => text.trim().parse().ok(),
         _ => None,
     }

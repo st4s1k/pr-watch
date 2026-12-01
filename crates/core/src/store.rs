@@ -96,7 +96,7 @@ ALTER TABLE errors ADD COLUMN came_back_at INTEGER;
 ALTER TABLE sessions ADD COLUMN pass TEXT NOT NULL DEFAULT '';
 "];
 
-pub const SCHEMA: u32 = STEPS.len() as u32;
+pub const SCHEMA: usize = STEPS.len();
 
 pub struct Info {
     pub journal_mode: String,

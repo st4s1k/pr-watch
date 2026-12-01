@@ -1,4 +1,5 @@
 use prw_core::usagelimits::UsageChoices;
+use prw_core::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::fields::whole;
@@ -83,7 +84,7 @@ impl UsageKey {
                     return Err(RULE);
                 }
                 Ok(if gap.fract() == 0.0 {
-                    json!(gap as i64)
+                    json!(Whole::of(gap))
                 } else {
                     json!(gap)
                 })

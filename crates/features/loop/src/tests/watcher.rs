@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -61,7 +62,7 @@ impl Clock for Stepped {
         let slept = Arc::clone(&self.slept);
         Box::pin(async move {
             tokio::task::yield_now().await;
-            slept.fetch_add(secs as u64, Ordering::SeqCst);
+            slept.fetch_add(secs.to_u64().unwrap_or_default(), Ordering::SeqCst);
         })
     }
 }

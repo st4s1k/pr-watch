@@ -39,7 +39,12 @@ impl<'a> Parts<'a> {
             .filter_map(Value::as_str)
             .chain(std::iter::once(ELSE))
             .enumerate()
-            .map(|(at, choice)| format!("{}) {choice}", char::from(b'a' + (at % 26) as u8)))
+            .map(|(at, choice)| {
+                format!(
+                    "{}) {choice}",
+                    char::from(b'a' + u8::try_from(at % 26).unwrap_or_default())
+                )
+            })
             .collect();
         Parts {
             key: question["key"].as_str().unwrap_or(""),

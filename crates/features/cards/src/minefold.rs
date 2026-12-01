@@ -242,8 +242,8 @@ impl<'a> MineFold<'a> {
         let say = text(&point["say"]);
         let ends = format!(" · {}", text(&point["owner"]));
         let bare = say.strip_suffix(ends.as_str()).unwrap_or(say);
-        let comments = self.pr.open_comments().len() as u32;
-        let sessions = list(&self.pr["endedFix"]).len() as u32;
+        let comments = crate::ready::tally(self.pr.open_comments().len());
+        let sessions = crate::ready::tally(list(&self.pr["endedFix"]).len());
         let ended_word = || format!("{} ended", crate::ready::plural(sessions, "fix session"));
         let title = if comments > 0 && (sessions > 0 || bare.contains("ended")) {
             let ended = if sessions > 0 {
@@ -297,7 +297,7 @@ impl<'a> MineFold<'a> {
                 .filter_map(|point| point["point"].as_i64()),
         );
         let clear = NAMES.iter().enumerate().filter(|(at, _)| {
-            let number = *at as i64 + 1;
+            let number = i64::try_from(*at).unwrap_or(i64::MAX) + 1;
             !open.contains(&number) && !(*at == 5 && not_required > 0)
         });
         let names: Vec<&str> = clear.map(|(_, name)| *name).collect();

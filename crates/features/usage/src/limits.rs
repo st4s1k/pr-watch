@@ -1,3 +1,5 @@
+use num_traits::ToPrimitive;
+use prw_core::whole::Whole;
 use serde_json::Value;
 
 const CORNER: f64 = 1.0;
@@ -42,7 +44,8 @@ fn softmin(a: f64, b: f64, roundness: f64) -> f64 {
 }
 
 fn calendar(start: i64, reset: i64, at: i64) -> f64 {
-    (at - start) as f64 / (reset - start) as f64 * 100.0
+    let seconds = |until: i64| (until - start).to_f64().unwrap_or_default();
+    seconds(at) / seconds(reset) * 100.0
 }
 
 pub fn line_at(budget: f64, cal: f64) -> f64 {
@@ -66,16 +69,16 @@ fn first(test: impl Fn(i64) -> bool, low: i64, high: i64) -> Option<i64> {
     if !test(high) {
         return None;
     }
-    let (mut near, mut far) = (0.0_f64, (high - low) as f64);
+    let (mut near, mut far) = (0.0_f64, (high - low).to_f64().unwrap_or_default());
     while far - near > 0.01 {
         let mid = (near + far) / 2.0;
-        if test(low + mid as i64) {
+        if test(low + Whole::of(mid)) {
             far = mid;
         } else {
             near = mid;
         }
     }
-    Some(low + far.ceil() as i64)
+    Some(low + Whole::of(far.ceil()))
 }
 
 pub fn until_line(budget: f64, start: i64, reset: i64, need: f64) -> i64 {

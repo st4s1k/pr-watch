@@ -1,4 +1,5 @@
 use prw_core::clock;
+use prw_core::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::did::Did;
@@ -251,7 +252,7 @@ impl<'a> ReviewCard<'a> {
         if until.is_none_or(|until| until <= self.now) {
             return "review: next in the background".to_string();
         }
-        let count = |key: &str| queued[key].as_f64().unwrap_or(0.0) as i64;
+        let count = |key: &str| Whole::of(queued[key].as_f64().unwrap_or(0.0));
         let (unanswered, open) = (count("unanswered"), count("open"));
         let at = said(&queued["quietUntil"], self.now);
         let what = match (unanswered, open) {
@@ -358,7 +359,7 @@ impl<'a> ReviewCard<'a> {
         let said = [
             took.map(clock::span),
             counted(finished, "step"),
-            counted(actions as usize, "action"),
+            counted(usize::try_from(actions).unwrap_or_default(), "action"),
         ];
         let said = said.into_iter().flatten().collect::<Vec<_>>().join(", ");
         (!said.is_empty()).then_some(said)

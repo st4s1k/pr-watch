@@ -1172,7 +1172,7 @@ mod session_now {
         for (n, (who, kind)) in thread.iter().enumerate() {
             db.execute(
                 "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('0a1b2c3d', ?1, 0, ?2, ?3, 't', '{}')",
-                rusqlite::params![n as i64 + 1, who, kind],
+                rusqlite::params![i64::try_from(n).unwrap() + 1, who, kind],
             )
             .unwrap();
         }

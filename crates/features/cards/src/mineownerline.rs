@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, said, span, text, truthy, Entry};
+use crate::mineentry::{list, minutes_since, said, span, text, truthy, Entry};
 
 const ACTS: [(&str, &str, &str); 2] = [
     (
@@ -30,11 +30,6 @@ impl<'a> OwnerLine<'a> {
         &self.pr.0["thread"]["tell"]
     }
 
-    fn minutes(&self, since: &Value) -> i64 {
-        let at = since.as_str().and_then(prw_core::clock::parse);
-        ((self.now - at.unwrap_or(0)).max(0) as f64 / 60.0).round() as i64
-    }
-
     fn nudged(&self, owner: &Value) -> String {
         match truthy(&owner["nudged"]) {
             true => format!(" · nudged at {}", said(&owner["nudged"], self.now)),
@@ -49,7 +44,7 @@ impl<'a> OwnerLine<'a> {
             |who: &str| json!({"kind": "session", "text": who}),
         );
         let at = || said(&owner["at"], self.now);
-        let stuck = || format!("Stuck {} min: ", self.minutes(&owner["since"]));
+        let stuck = || format!("Stuck {} min: ", minutes_since(&owner["since"], self.now));
         Some(match text(&owner["kind"]) {
             "sent" => (
                 vec![

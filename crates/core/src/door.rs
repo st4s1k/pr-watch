@@ -513,7 +513,10 @@ impl MoveRow {
             ))
             .map_err(broken)?;
         let rows = query
-            .query_map(params![tbl, key, count as i64], move_row)
+            .query_map(
+                params![tbl, key, i64::try_from(count).unwrap_or(i64::MAX)],
+                move_row,
+            )
             .map_err(broken)?;
         let mut moves = rows.collect::<Result<Vec<_>, _>>().map_err(broken)?;
         moves.reverse();

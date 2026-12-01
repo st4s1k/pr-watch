@@ -10,5 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+num-traits.workspace = true
 prw-core.workspace = true
 serde_json.workspace = true

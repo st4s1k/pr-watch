@@ -1,9 +1,11 @@
 use std::ops::Deref;
 
+use num_traits::ToPrimitive;
 use prw_core::clock;
+use prw_core::whole::Whole;
 use serde_json::Value;
 
-use crate::ready::plural;
+use crate::ready::{plural, tally};
 
 pub(crate) struct Entry<'a>(pub(crate) &'a Value);
 
@@ -96,9 +98,15 @@ pub(crate) fn said(stamp: &Value, now: i64) -> String {
     at.map_or_else(String::new, |at| clock::when(at, now))
 }
 
+pub(crate) fn minutes_since(since: &Value, now: i64) -> i64 {
+    let at = since.as_str().and_then(clock::parse);
+    let seconds = (now - at.unwrap_or(0)).max(0).to_f64().unwrap_or_default();
+    Whole::of((seconds / 60.0).round())
+}
+
 pub(crate) fn findings_word(open: &[&Value]) -> String {
     let critical = |finding: &&&Value| finding["severity"] == "critical";
-    let count = plural(open.len() as u32, "finding");
+    let count = plural(tally(open.len()), "finding");
     match open.iter().filter(critical).count() {
         0 => count,
         critical => format!("{count} · {critical} critical"),

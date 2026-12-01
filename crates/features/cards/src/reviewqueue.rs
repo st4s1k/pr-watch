@@ -156,12 +156,14 @@ impl Order {
         let Some(at) = own.iter().position(|one| *one == key) else {
             return Value::Null;
         };
-        let to = at as i64 + by;
-        if to < 0 || to >= own.len() as i64 {
+        let to = isize::try_from(by)
+            .ok()
+            .and_then(|by| at.checked_add_signed(by));
+        let Some(to) = to.filter(|to| *to < own.len()) else {
             return Value::Null;
-        }
+        };
         let mut moved = own.clone();
-        moved.swap(at, to as usize);
+        moved.swap(at, to);
         let first = (moved[0] == key).then(|| key.clone());
         let order: Vec<&String> = match line.mine {
             true => self.theirs.iter().chain(&moved).collect(),
@@ -324,7 +326,7 @@ impl ReviewQueue<'_> {
             (0, queued) => (format!("{queued} queued"), "muted"),
             (running, _) => (format!("{running} running"), "blue"),
         };
-        let number = plural(most.max(0) as u32, "worker");
+        let number = plural(u32::try_from(most.max(0)).unwrap_or(u32::MAX), "worker");
         let tip = format!(
             "{number}: {busy} busy, {} free. Each worker is one Claude session on the {}, side by side; each one uses usage at the same time",
             (most - busy).max(0),
@@ -360,7 +362,10 @@ impl ReviewQueue<'_> {
         };
         let what = format!("{} #{}", text(&pr["repo"]), pr["number"]);
         let what = match pr["lines"].as_u64() {
-            Some(lines) => format!("{what} · {}", plural(lines as u32, "line")),
+            Some(lines) => format!(
+                "{what} · {}",
+                plural(u32::try_from(lines).unwrap_or(u32::MAX), "line")
+            ),
             None => what,
         };
         let tone = if line.running && line.held() {

@@ -2,7 +2,7 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text};
-use crate::ready::plural;
+use crate::ready::{plural, tally};
 
 const BOOK: &str = "pr-watch bookkeeping";
 
@@ -54,11 +54,11 @@ impl Did {
             .map(|step| step["actions"].as_i64().unwrap_or(0))
             .sum();
         let (finished, skipped) = (count("done"), count("skipped"));
-        let mut said = vec![format!("{} done", plural(finished as u32, "step"))];
+        let mut said = vec![format!("{} done", plural(tally(finished), "step"))];
         if skipped > 0 {
             said.push(format!("{skipped} skipped"));
         }
-        said.push(plural(actions as u32, "action"));
+        said.push(plural(u32::try_from(actions).unwrap_or_default(), "action"));
         said
     }
 
@@ -81,7 +81,7 @@ impl Did {
         };
         json!({
             "name": name, "state": step["state"], "says": says,
-            "count": step["actions"].as_i64().map_or(String::new(), |n| plural(n as u32, "action")),
+            "count": step["actions"].as_i64().map_or(String::new(), |n| plural(u32::try_from(n).unwrap_or_default(), "action")),
             "rows": own, "empty": empty,
         })
     }

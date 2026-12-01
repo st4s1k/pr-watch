@@ -5,6 +5,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use num_traits::ToPrimitive;
 use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::myprs::{FoldRow, MyPrs};
@@ -370,8 +371,8 @@ fn check_calm_button(harness: &mut Harness<'static, App>, button_label: &str) {
     let rect = harness.get_by_label(button_label).rect();
     let green = prw_ui::theme::tokens(&harness.ctx).green.to_array();
     let ppp = harness.ctx.pixels_per_point();
-    let x = ((rect.left() + 3.0) * ppp) as u32;
-    let y = (rect.center().y * ppp) as u32;
+    let x = ((rect.left() + 3.0) * ppp).to_u32().unwrap_or_default();
+    let y = (rect.center().y * ppp).to_u32().unwrap_or_default();
     let image = harness.render().expect("render rebase question");
     assert_eq!(
         image.get_pixel(x, y).0,

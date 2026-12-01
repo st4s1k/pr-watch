@@ -1,6 +1,7 @@
 use crate::parts::{grid, pill, pill_width, text_width};
 use crate::theme::{self, board::Tone, regular, semibold, BODY, SMALL};
 use egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
+use num_traits::ToPrimitive;
 
 const CELL_GAP: f32 = 48.0;
 
@@ -108,7 +109,7 @@ fn cell(ui: &Ui, all: &[Figure]) -> f32 {
 }
 
 fn row(ui: &Ui, all: &[Figure]) -> f32 {
-    let n = all.len() as f32;
+    let n = all.len().to_f32().unwrap_or_default();
     n * cell(ui, all) + (n - 1.0) * CELL_GAP
 }
 
@@ -184,15 +185,15 @@ fn paint(ui: &Ui, s: &Swatch, r: egui::Rect) {
             );
         }
         Mark::Dashed => {
-            for i in 0..3 {
-                let x = r.left() + i as f32 * 5.0;
+            for i in 0..3u8 {
+                let x = r.left() + f32::from(i) * 5.0;
                 p.line_segment([egui::pos2(x, y), egui::pos2(x + 3.0, y)], (2.0, s.colour));
             }
         }
         Mark::Dotted => {
-            for i in 0..5 {
+            for i in 0..5u8 {
                 p.circle_filled(
-                    egui::pos2(r.left() + 1.0 + i as f32 * 3.0, y),
+                    egui::pos2(r.left() + 1.0 + f32::from(i) * 3.0, y),
                     0.5,
                     s.colour,
                 );

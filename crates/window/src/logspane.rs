@@ -35,7 +35,7 @@ impl LogsPane<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::symmetric(theme::KIT_MARGIN, theme::TIGHT_GAP as i8))
+            .inner_margin(Margin::symmetric(theme::KIT_MARGIN, theme::TIGHT_MARGIN))
             .show(ui, |ui| {
                 if self.bar(ui, &mut go) {
                     self.state.to_newest();

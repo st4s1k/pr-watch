@@ -366,13 +366,16 @@ fn themes_all_picture() {
         return;
     };
     let (cols, wide, high) = (3u32, 800u32, 450u32);
-    let rows = (Scheme::ALL.len() as u32).div_ceil(cols);
+    let rows = u32::try_from(Scheme::ALL.len())
+        .unwrap_or(u32::MAX)
+        .div_ceil(cols);
     let mut sheet = RgbaImage::new(cols * wide, rows * high);
     for (i, scheme) in Scheme::ALL.iter().enumerate() {
         let picture = frame_in(scheme);
         let small = imageops::resize(&picture, wide, high, imageops::FilterType::Lanczos3);
-        let (x, y) = (i as u32 % cols * wide, i as u32 / cols * high);
-        imageops::overlay(&mut sheet, &small, x as i64, y as i64);
+        let i = u32::try_from(i).unwrap_or(u32::MAX);
+        let (x, y) = (i % cols * wide, i / cols * high);
+        imageops::overlay(&mut sheet, &small, i64::from(x), i64::from(y));
     }
     std::fs::create_dir_all(&folder).unwrap();
     sheet

@@ -273,7 +273,7 @@ impl UpdateDialog {
             Frame::new()
                 .fill(t.raised)
                 .corner_radius(theme::corner())
-                .inner_margin(Margin::same(theme::SMALL_GAP as i8))
+                .inner_margin(Margin::same(theme::SMALL_MARGIN))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(RichText::new(warning).color(t.amber));

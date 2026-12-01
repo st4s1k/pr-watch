@@ -1,6 +1,7 @@
 use egui::{vec2, Context, FontDefinitions, FontFamily, Key};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
+use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
@@ -112,8 +113,8 @@ fn a_calm_question_uses_the_main_button_and_keeps_cancel_focused() {
     let rect = harness.get_by_label("Stop").rect();
     let green = theme::tokens(&harness.ctx).green.to_array();
     let ppp = harness.ctx.pixels_per_point();
-    let x = ((rect.left() + 3.0) * ppp) as u32;
-    let y = (rect.center().y * ppp) as u32;
+    let x = ((rect.left() + 3.0) * ppp).to_u32().unwrap_or_default();
+    let y = (rect.center().y * ppp).to_u32().unwrap_or_default();
     let image = harness.render().expect("render calm question");
     assert_eq!(image.get_pixel(x, y).0, green);
     harness.get_by_label("Stop").click();

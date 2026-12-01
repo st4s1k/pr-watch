@@ -1,5 +1,6 @@
 use crate::theme::{self, Tone};
 use egui::{self, CornerRadius, Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo};
+use num_traits::ToPrimitive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seg {
@@ -32,10 +33,10 @@ pub fn step_bar(ui: &mut Ui, what: &str, segs: &[Seg]) -> Response {
     if segs.is_empty() || !ui.is_rect_visible(rect) {
         return response;
     }
-    let gaps = theme::STEP_BAR_GAP * (segs.len() - 1) as f32;
-    let each = ((rect.width() - gaps) / segs.len() as f32).max(0.0);
+    let gaps = theme::STEP_BAR_GAP * (segs.len() - 1).to_f32().unwrap_or_default();
+    let each = ((rect.width() - gaps) / segs.len().to_f32().unwrap_or_default()).max(0.0);
     for (at, seg) in segs.iter().enumerate() {
-        let left = rect.left() + at as f32 * (each + theme::STEP_BAR_GAP);
+        let left = rect.left() + at.to_f32().unwrap_or_default() * (each + theme::STEP_BAR_GAP);
         let part =
             Rect::from_min_size(Pos2::new(left, rect.top()), egui::vec2(each, rect.height()));
         let corner = CornerRadius::same(theme::STEP_BAR_CORNER);

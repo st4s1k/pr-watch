@@ -1,6 +1,7 @@
 use crate::prw::Prw;
 use crate::settings::{SettingsAsk, SettingsState};
 use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
+use num_traits::ToPrimitive;
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
@@ -248,9 +249,12 @@ impl AppearanceSection<'_> {
             egui::StrokeKind::Inside,
         );
         let dots = [p.text, p.blue, p.green, p.amber, p.red];
-        let step = rect.width() / (dots.len() as f32 + 1.0);
+        let step = rect.width() / (dots.len().to_f32().unwrap_or_default() + 1.0);
         for (i, colour) in dots.into_iter().enumerate() {
-            let at = egui::pos2(rect.left() + step * (i as f32 + 1.0), rect.center().y);
+            let at = egui::pos2(
+                rect.left() + step * (i.to_f32().unwrap_or_default() + 1.0),
+                rect.center().y,
+            );
             painter.circle_filled(at, theme::SWATCH_DOT, colour);
         }
     }

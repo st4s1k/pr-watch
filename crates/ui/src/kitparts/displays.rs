@@ -10,6 +10,7 @@ use crate::tabs::{TabMark, TabStrip};
 use crate::theme::{self, board::Tone as BoardTone, Tone};
 use crate::widgets::{self, Mark};
 use egui::{Rect, Sense, Ui};
+use num_traits::ToPrimitive;
 
 pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![
@@ -703,7 +704,12 @@ impl Part for StepBarPart {
     }
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
-        let done = (fixture.number("done").max(0.0) as usize).min(STEP_PARTS);
+        let done = fixture
+            .number("done")
+            .max(0.0)
+            .to_usize()
+            .unwrap_or(usize::MAX)
+            .min(STEP_PARTS);
         let running = if state != PartState::Busy && fixture.bool("held") {
             Seg::Held
         } else {

@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use eframe::egui::Vec2;
+use num_traits::ToPrimitive;
 use prw_ui::theme;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -229,7 +230,7 @@ impl Zoom {
     }
 
     pub fn percent(&self) -> u32 {
-        (self.level * 100.0).round() as u32
+        (self.level * 100.0).round().to_u32().unwrap_or_default()
     }
 }
 

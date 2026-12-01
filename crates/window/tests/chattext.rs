@@ -1,5 +1,6 @@
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
+use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
 use prw_window::chat::{Message, Thread};
@@ -240,6 +241,10 @@ fn a_run_of_text_is_named_by_its_plain_words() {
     harness.get_by_label("See the ticket, now\nand later");
 }
 
+fn pixel_at(at: f32) -> u32 {
+    at.to_u32().unwrap_or_default()
+}
+
 fn bubble_harness(
     who: &str,
     text: &str,
@@ -343,8 +348,8 @@ fn code_background_differs_from_claudes_and_your_bubbles() {
         let image = harness.render().expect("render code block");
         let pixel = image
             .get_pixel(
-                ((rect.left() - 2.0) * ppp) as u32,
-                (rect.center().y * ppp) as u32,
+                pixel_at((rect.left() - 2.0) * ppp),
+                pixel_at(rect.center().y * ppp),
             )
             .0;
         assert_ne!(
@@ -387,8 +392,8 @@ fn inline_code_renders_on_a_background_different_from_the_bubble() {
     let image = harness.render().expect("render inline code");
     let pixel = image
         .get_pixel(
-            ((rect.left() + run_w + 4.0) * ppp) as u32,
-            (rect.center().y * ppp) as u32,
+            pixel_at((rect.left() + run_w + 4.0) * ppp),
+            pixel_at(rect.center().y * ppp),
         )
         .0;
     assert_ne!(

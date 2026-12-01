@@ -194,7 +194,8 @@ pub struct Roles {
 }
 
 pub const fn hex(v: u32) -> Color32 {
-    Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+    let [_, r, g, b] = v.to_be_bytes();
+    Color32::from_rgb(r, g, b)
 }
 
 const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
@@ -206,11 +207,16 @@ const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
 }
 
 const fn part(x: u8, y: u8, pct: u32) -> u8 {
-    ((x as u32 * (100 - pct) + y as u32 * pct + 50) / 100) as u8
+    let [.., low] = ((x as u32 * (100 - pct) + y as u32 * pct + 50) / 100).to_be_bytes();
+    low
+}
+
+const fn luma(c: Color32) -> u32 {
+    c.r() as u32 * 299 + c.g() as u32 * 587 + c.b() as u32 * 114
 }
 
 const fn on(fill: Color32) -> Color32 {
-    let light = fill.r() as u32 * 299 + fill.g() as u32 * 587 + fill.b() as u32 * 114 > 140_000;
+    let light = luma(fill) > 140_000;
     if light {
         hex(0x10_14_10)
     } else {
@@ -222,7 +228,7 @@ impl Palette {
     pub const fn from_roles(r: Roles) -> Palette {
         let fill = mix(r.raised, r.text, 10);
         let press = mix(r.raised, r.text, 16);
-        let dark = r.bg.r() as u32 * 299 + r.bg.g() as u32 * 587 + r.bg.b() as u32 * 114 < 128_000;
+        let dark = luma(r.bg) < 128_000;
         let code_bg = if dark {
             mix(r.bg, hex(0x00_00_00), 28)
         } else {
@@ -348,6 +354,11 @@ pub const NO_GAP: f32 = 0.0;
 pub const NO_MARGIN: i8 = 0;
 pub const PANE_TIGHT_PAD: egui::Margin = egui::Margin::symmetric(8, 2);
 pub const PANE_TEXT_PAD: egui::Margin = egui::Margin::symmetric(8, 0);
+pub const PAD_MARGIN: i8 = 8;
+pub const SECTION_MARGIN: i8 = 8;
+pub const SMALL_MARGIN: i8 = 6;
+pub const ROW_MARGIN: i8 = 4;
+pub const TIGHT_MARGIN: i8 = 2;
 pub const TIGHT_GAP: f32 = 2.0;
 pub const SMALL_GAP: f32 = 6.0;
 pub const WIDE_GAP: f32 = 12.0;
@@ -531,8 +542,7 @@ pub fn tokens(ctx: &Context) -> &'static Palette {
 }
 
 pub fn is_dark(palette: &Palette) -> bool {
-    let g = palette.bg;
-    g.r() as u32 * 299 + g.g() as u32 * 587 + g.b() as u32 * 114 < 128_000
+    luma(palette.bg) < 128_000
 }
 
 pub fn install(ctx: &Context, palette: &'static Palette) {

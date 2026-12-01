@@ -1,6 +1,7 @@
 use egui::vec2;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use num_traits::ToPrimitive;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
 
@@ -56,8 +57,11 @@ fn each_part_is_painted_in_its_colour() {
     ];
     let each = (ROOM - 2.0 * MARGIN - STEP_BAR_GAP * 4.0) / 5.0;
     for (at, colour) in wanted.iter().enumerate() {
-        let x = MARGIN + at as f32 * (each + STEP_BAR_GAP) + each / 2.0;
-        let pixel = image.get_pixel(x as u32, (MARGIN + 2.0) as u32);
+        let x = MARGIN + at.to_f32().unwrap_or_default() * (each + STEP_BAR_GAP) + each / 2.0;
+        let pixel = image.get_pixel(
+            x.to_u32().unwrap_or_default(),
+            (MARGIN + 2.0).to_u32().unwrap_or_default(),
+        );
         assert_eq!(pixel.0, colour.to_array(), "part {at}");
     }
 }

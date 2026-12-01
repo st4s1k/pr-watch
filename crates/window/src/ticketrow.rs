@@ -5,6 +5,7 @@ use eframe::egui::{
     self, text::LayoutJob, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role,
     Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
+use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette};
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
@@ -67,7 +68,7 @@ impl RowView<'_> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let under = self.under(t);
-        let high = theme::ROW * (1 + under.len()) as f32;
+        let high = theme::ROW * (1 + under.len()).to_f32().unwrap_or_default();
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {

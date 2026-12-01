@@ -4717,6 +4717,7 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "egui_plot",
+ "num-traits",
 ]
 
 [[package]]
@@ -4756,6 +4757,7 @@ dependencies = [
  "fontique",
  "image",
  "libc",
+ "num-traits",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",

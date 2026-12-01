@@ -67,7 +67,7 @@ impl DraftRow<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.raised)
-            .inner_margin(Margin::same(theme::SMALL_GAP as i8))
+            .inner_margin(Margin::same(theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(

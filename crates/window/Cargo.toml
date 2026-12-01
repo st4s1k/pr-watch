@@ -20,6 +20,7 @@ egui_extras.workspace = true
 egui_plot.workspace = true
 fontique.workspace = true
 image.workspace = true
+num-traits.workspace = true
 prw-core.workspace = true
 prw-ui.workspace = true
 puffin = { workspace = true, optional = true }

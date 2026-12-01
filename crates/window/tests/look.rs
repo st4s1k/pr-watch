@@ -6,6 +6,7 @@ use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use image::{Rgba, RgbaImage};
+use num_traits::ToPrimitive;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::AddRepo;
 use prw_window::app::App;
@@ -972,16 +973,22 @@ fn settings_all_picture() {
     ];
     let tall = columns
         .iter()
-        .map(|column| column.iter().map(|(_, height)| *height as u32).sum::<u32>())
+        .map(|column| {
+            column
+                .iter()
+                .map(|(_, height)| height.to_u32().unwrap_or_default())
+                .sum::<u32>()
+        })
         .max()
         .unwrap_or(0);
     let mut sheet = RgbaImage::from_pixel(2000, tall, Rgba([0x14, 0x16, 0x1a, 0xff]));
     for (at, column) in columns.iter().enumerate() {
         let mut y = 0;
+        let left = i64::try_from(at).unwrap_or(i64::MAX) * 1000;
         for (section, height) in *column {
             let shot = settings_section_shot(*section, *height);
-            image::imageops::overlay(&mut sheet, &shot, at as i64 * 1000, y as i64);
-            y += *height as i64 as u32;
+            image::imageops::overlay(&mut sheet, &shot, left, i64::from(y));
+            y += height.to_u32().unwrap_or_default();
         }
     }
     std::fs::create_dir_all(&folder).unwrap();

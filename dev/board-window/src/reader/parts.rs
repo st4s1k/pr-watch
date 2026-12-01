@@ -264,6 +264,14 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     part_title(&head, n, total, &words)
 }
 
+pub fn running(item: &str, md: &str) -> String {
+    if parts_left(md) > 1 {
+        head_of(item)
+    } else {
+        in_flight(item, md, None)
+    }
+}
+
 fn list_of(md: &str) -> Option<String> {
     let mut lines = md[TOTAL.find(md)?.end()..].lines();
     let mut list = lines.next().unwrap_or("").to_string();

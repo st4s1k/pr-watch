@@ -602,7 +602,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
             parts: &parts,
         }
         .building(c.lines)
-        .unwrap_or_else(|| parts::in_flight(&item, first, None)),
+        .unwrap_or_else(|| parts::running(&item, first)),
         commit: String::new(),
         pushed: None,
         size,

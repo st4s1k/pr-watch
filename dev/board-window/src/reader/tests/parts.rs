@@ -244,3 +244,16 @@ fn a_plan_names_the_size_of_each_part_in_its_heading() {
         HashMap::from([(1, "S".to_string()), (2, "XL".to_string())])
     );
 }
+
+#[test]
+fn a_running_build_s_title_names_no_part() {
+    let md = |built: u32| {
+        format!("Built in 13 parts.\nPart {built} built 2026-10-27.\nNext, part 13: the top.\n")
+    };
+    let title = "The oak table is sanded";
+    assert_eq!(running(title, &md(5)), title);
+    assert_eq!(
+        running(title, &md(12)),
+        "The oak table is sanded, part 13 of 13: the top"
+    );
+}

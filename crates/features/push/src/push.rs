@@ -3,6 +3,15 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
+use crate::carry::Carry;
+use crate::lease::Sent;
+use crate::local::Local;
+use crate::note::PushNote;
+use crate::post::Post;
+use crate::settleword::{SessionsHear, SettleWord};
+use crate::treeread::TreeRead;
+use crate::yourcall::YourCall;
+use crate::Error;
 use prw_core::git::{said, Git};
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
@@ -12,19 +21,9 @@ use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
+use prw_pr::items::ItemRow;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
-use prw_sessions::tell::Tell;
-
-use crate::carry::Carry;
-use crate::lease::Sent;
-use crate::local::Local;
-use crate::note::PushNote;
-use crate::post::Post;
-use crate::treeread::TreeRead;
-use crate::yourcall::YourCall;
-use crate::Error;
-use prw_pr::items::ItemRow;
 use prw_pr::request::PullRequest;
 
 pub struct Push<'a> {
@@ -61,8 +60,6 @@ impl Outcome {
 pub const HOLD: &str = "pushhold";
 
 pub const LOST: &str = "pushlost";
-
-const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
 impl<'a> Push<'a> {
     pub fn of(git: &'a dyn Git, writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Push<'a> {
@@ -168,7 +165,10 @@ impl<'a> Push<'a> {
                         head,
                         job,
                     );
-                    Self::tell_pushed(ctx, state_dir, key, head, &ids);
+                    SettleWord {
+                        hears: &SessionsHear::of(state_dir),
+                    }
+                    .after_push(ctx.conn, key, head, &ids);
                 }
                 outcome
             }
@@ -255,31 +255,6 @@ impl<'a> Push<'a> {
             Outcome::Refused(_) => {}
         }
         Ok(())
-    }
-
-    fn pushed_text(key: &PrKey, head: &str, ids: &[String]) -> String {
-        let (repo, number) = (key.repo(), key.number());
-        let fixes = if ids.is_empty() {
-            String::new()
-        } else {
-            format!(", which fixes {}", ids.join(", "))
-        };
-        format!(
-            "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `prw threads {repo} {number}` lists them with their ids.",
-            head.get(..7).unwrap_or(head)
-        )
-    }
-
-    fn tell_pushed(ctx: &Ctx, state_dir: &StateDir, key: &str, head: &str, ids: &[String]) {
-        let (Some(session), Ok(named)) = (Tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
-            return;
-        };
-        if let Err(why) = Tell::send(state_dir, &session, &Self::pushed_text(&named, head, ids)) {
-            log::action(&format!(
-                "{key}: the session {} was not told of the push: {why}",
-                session.id
-            ));
-        }
     }
 }
 

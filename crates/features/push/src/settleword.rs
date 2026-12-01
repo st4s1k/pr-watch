@@ -1,0 +1,161 @@
+use std::collections::BTreeMap;
+
+use prw_core::keep::{self, Standing};
+use prw_core::log;
+use prw_core::prkey::PrKey;
+use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
+use prw_sessions::tell::Tell;
+
+use crate::error::Error;
+
+const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
+
+const TOLD: &str = "settle-told";
+
+pub trait Hears {
+    fn tell(&self, session: &Record, text: &str) -> Result<(), Error>;
+    fn reopen(&self, session: &Record, text: &str) -> Result<(), Error>;
+}
+
+pub struct SessionsHear<'a> {
+    state_dir: &'a StateDir,
+}
+
+impl<'a> SessionsHear<'a> {
+    pub fn of(state_dir: &'a StateDir) -> SessionsHear<'a> {
+        SessionsHear { state_dir }
+    }
+}
+
+impl Hears for SessionsHear<'_> {
+    fn tell(&self, session: &Record, text: &str) -> Result<(), Error> {
+        Tell::send(self.state_dir, session, text).map_err(Error::from)
+    }
+
+    fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
+        Ok(session.go_on(self.state_dir, text)?)
+    }
+}
+
+struct Claimed {
+    thread: String,
+    before: Option<String>,
+}
+
+pub struct SettleWord<'a> {
+    pub hears: &'a dyn Hears,
+}
+
+impl SettleWord<'_> {
+    pub fn after_push(&self, conn: &Connection, key: &str, head: &str, ids: &[String]) {
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        if let Err(why) = self.say(conn, &named, head, ids) {
+            log::action(&format!("{key}: no session was told of the push: {why}"));
+        }
+    }
+
+    fn say(
+        &self,
+        conn: &Connection,
+        named: &PrKey,
+        head: &str,
+        ids: &[String],
+    ) -> Result<(), Error> {
+        let key = named.to_string();
+        let holder = Tell::holder(conn, &key);
+        let claimed = Self::claim(conn, &key)?;
+        if holder.is_none() && claimed.is_empty() {
+            return Ok(());
+        }
+        let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
+        let text = Self::text(named, head, ids, &open);
+        let said = match holder {
+            Some(session) => self.hears.tell(&session, &text),
+            None => self.reopen(conn, &key, &text),
+        };
+        if said.is_err() {
+            Self::unclaim(conn, &key, &claimed)?;
+        }
+        said
+    }
+
+    fn reopen(&self, conn: &Connection, key: &str, text: &str) -> Result<(), Error> {
+        let session = Record::last_of_pr(conn, key, Kind::Fix)?
+            .ok_or_else(|| Error::Refused("it has no fix session".into()))?;
+        self.hears.reopen(&session, text)
+    }
+
+    fn unresolved(conn: &Connection, key: &str) -> BTreeMap<String, i64> {
+        let open = Picture::kept(conn, key)
+            .map(|picture| picture.threads)
+            .unwrap_or_default();
+        keep::Replies::on(conn)
+            .of(key)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(reply, standing)| {
+                *standing == Standing::Posted
+                    && open
+                        .iter()
+                        .any(|one| one.id == reply.thread && one.kind.is_empty())
+            })
+            .map(|(reply, _)| (reply.thread, reply.id))
+            .collect()
+    }
+
+    fn claim(conn: &Connection, key: &str) -> Result<Vec<Claimed>, Error> {
+        let notes = keep::Keep::on(conn);
+        let mut claimed = Vec::new();
+        for (thread, reply) in Self::unresolved(conn, key) {
+            let note = format!("{key}/{thread}");
+            let fresh = notes.note_claim(TOLD, &note, &reply.to_string())?;
+            if let Some(before) = fresh {
+                claimed.push(Claimed { thread, before });
+            }
+        }
+        Ok(claimed)
+    }
+
+    fn unclaim(conn: &Connection, key: &str, claimed: &[Claimed]) -> Result<(), Error> {
+        let notes = keep::Keep::on(conn);
+        for one in claimed {
+            let note = format!("{key}/{}", one.thread);
+            match &one.before {
+                Some(reply) => notes.note_put(TOLD, &note, reply),
+                None => notes.note_del(TOLD, &note),
+            }?;
+        }
+        Ok(())
+    }
+
+    fn text(key: &PrKey, head: &str, ids: &[String], open: &[&str]) -> String {
+        let (repo, number) = (key.repo(), key.number());
+        let fixes = if ids.is_empty() {
+            String::new()
+        } else {
+            format!(", which fixes {}", ids.join(", "))
+        };
+        let named = if open.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " Threads with your reply and no resolve: {}.",
+                open.join(", ")
+            )
+        };
+        format!(
+            "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `prw threads {repo} {number}` lists them with their ids.{named}",
+            head.get(..7).unwrap_or(head)
+        )
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/settleword.rs"]
+mod tests;

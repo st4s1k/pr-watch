@@ -1,0 +1,168 @@
+use std::cell::RefCell;
+
+use prw_core::keep;
+use prw_core::session::Kind;
+use prw_pr::picture::{Picture, Thread};
+use prw_pr::pr::Pr;
+use prw_sessions::record::Record;
+
+use crate::pushworld::{picture, World, KEY};
+
+use super::*;
+
+#[derive(Default)]
+struct Heard {
+    told: RefCell<Vec<String>>,
+    reopened: RefCell<Vec<(String, String)>>,
+}
+
+impl Hears for Heard {
+    fn tell(&self, _session: &Record, text: &str) -> Result<(), Error> {
+        self.told.borrow_mut().push(text.into());
+        Ok(())
+    }
+
+    fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
+        self.reopened
+            .borrow_mut()
+            .push((session.id.clone(), text.into()));
+        Ok(())
+    }
+}
+
+fn pushed(name: &str, resolved: &[&str]) -> World {
+    let mut world = World::new(name);
+    let resolved_threads = resolved
+        .iter()
+        .map(|id| Thread {
+            id: (*id).into(),
+            ..Thread::default()
+        })
+        .collect();
+    let threads = ["thread-one", "thread-two", "a-comment"]
+        .iter()
+        .filter(|id| !resolved.contains(id))
+        .map(|id| Thread {
+            id: (*id).into(),
+            kind: if *id == "a-comment" {
+                "conversation".into()
+            } else {
+                String::new()
+            },
+            ..Thread::default()
+        })
+        .collect();
+    let pushed = Picture {
+        threads,
+        resolved_threads,
+        ..picture("pushed")
+    };
+    world.pr(KEY, Pr::WaitsForGitHub, pushed);
+    world.session("fix-1", Kind::Fix);
+    for thread in ["thread-one", "thread-two"] {
+        post(&world, thread);
+    }
+    world
+}
+
+fn post(world: &World, thread: &str) {
+    world.reply(KEY, thread, "Fixed.");
+    let id = world.written(KEY).last().unwrap().id;
+    keep::Replies::on(&world.conn).posted(id).unwrap();
+}
+
+fn closed(name: &str, resolved: &[&str]) -> World {
+    let world = pushed(name, resolved);
+    world.end("fix-1");
+    world
+}
+
+fn word(world: &World, heard: &Heard) {
+    word_at(world, heard, "pushed");
+}
+
+fn word_at(world: &World, heard: &Heard, head: &str) {
+    SettleWord { hears: heard }.after_push(&world.conn, KEY, head, &[]);
+}
+
+#[test]
+fn a_closed_fix_session_is_reopened_once_with_the_threads_to_resolve() {
+    let world = closed("settle-reopen", &[]);
+    let heard = Heard::default();
+    word(&world, &heard);
+
+    let reopened = heard.reopened.borrow();
+    assert_eq!(reopened.len(), 1);
+    let (session, text) = &reopened[0];
+    assert_eq!(session, "fix-1");
+    assert!(
+        text.contains("thread-one") && text.contains("thread-two"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_same_push_told_twice_reopens_nothing_the_second_time() {
+    let world = closed("settle-twice", &[]);
+    let heard = Heard::default();
+    word(&world, &heard);
+    word(&world, &heard);
+
+    assert_eq!(heard.reopened.borrow().len(), 1);
+}
+
+#[test]
+fn a_resolved_thread_is_not_named_and_none_left_reopens_nothing() {
+    let one = closed("settle-one-resolved", &["thread-one"]);
+    let heard = Heard::default();
+    word(&one, &heard);
+    let text = heard.reopened.borrow()[0].1.clone();
+    assert!(
+        !text.contains("thread-one") && text.contains("thread-two"),
+        "{text}"
+    );
+
+    let all = closed("settle-all-resolved", &["thread-one", "thread-two"]);
+    let heard = Heard::default();
+    word(&all, &heard);
+    assert!(heard.reopened.borrow().is_empty());
+}
+
+#[test]
+fn a_live_holder_is_told_and_nothing_is_reopened() {
+    let world = pushed("settle-live", &[]);
+    let heard = Heard::default();
+    word(&world, &heard);
+
+    assert_eq!(heard.told.borrow().len(), 1);
+    assert!(heard.reopened.borrow().is_empty());
+}
+
+#[test]
+fn a_posted_reply_to_a_conversation_comment_reopens_nothing() {
+    let world = closed("settle-comment", &["thread-one", "thread-two"]);
+    post(&world, "a-comment");
+    let heard = Heard::default();
+    word(&world, &heard);
+
+    assert!(heard.reopened.borrow().is_empty());
+}
+
+#[test]
+fn a_later_push_reopens_only_for_a_reply_not_yet_named() {
+    let world = closed("settle-later", &[]);
+    let heard = Heard::default();
+    word(&world, &heard);
+    word_at(&world, &heard, "a-later-head");
+    assert_eq!(heard.reopened.borrow().len(), 1);
+
+    post(&world, "thread-two");
+    word_at(&world, &heard, "a-third-head");
+    let reopened = heard.reopened.borrow();
+    assert_eq!(reopened.len(), 2);
+    let text = &reopened[1].1;
+    assert!(
+        !text.contains("thread-one") && text.contains("thread-two"),
+        "{text}"
+    );
+}

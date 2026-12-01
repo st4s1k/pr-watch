@@ -421,6 +421,10 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
         ) && fix.contains("No other skill loads"),
         "pr-fix's list of skills"
     );
+    assert!(
+        fix.contains("reopens it with this word"),
+        "pr-fix says what a closed session hears after the push"
+    );
 
     let s = Sandbox::new(PRW);
     for kind in ["fix", "check", "build"] {

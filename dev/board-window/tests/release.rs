@@ -927,12 +927,7 @@ fn a_red_suite_makes_its_new_fixes_high() {
         failed: vec!["prw::a::b".into()],
     }];
     ReleaseCut::cut(&mut w);
-    assert_eq!(
-        w.steps_of("high "),
-        ["high tests bug-new"],
-        "{:?}",
-        w.steps
-    );
+    assert_eq!(w.steps_of("high "), ["high tests bug-new"], "{:?}", w.steps);
 }
 
 #[test]

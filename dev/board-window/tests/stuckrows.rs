@@ -325,7 +325,7 @@ fn a_stuck_stage_in_the_lanes_flight_makes_it_down() {
         since: String::new(),
         by: None,
         release_eta: String::new(),
-        priority: Default::default(),
+        priority: prw_dev::reader::items::Priority::Medium,
         check_logs: vec![],
         parts: None,
         step: None,

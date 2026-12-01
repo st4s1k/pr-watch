@@ -142,7 +142,7 @@ fn right_click_on_a_runner_row_ends_its_session() {
 
 #[test]
 fn pause_here_on_the_runners_own_mark_places_a_pause_and_a_second_unpauses() {
-    let mut r = read();
+    let r = read();
     let (id0, first0) = (
         title(&next(&r, "queue", 0)["id"]),
         first(&next(&r, "queue", 0)),
@@ -267,7 +267,7 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
     common::queue(&mut r, "queue", |q| {
         q.rows
             .iter_mut()
-            .for_each(|x| x.parts = Some(parts.clone()))
+            .for_each(|x| x.parts = Some(parts.clone()));
     });
     for open in 0..3 {
         let mut h = running(r.clone(), &Recorder::new(), WIDE);
@@ -380,7 +380,11 @@ fn an_open_menu_shows_only_its_entrys_text() {
     let mut h = running(r.clone(), &rec, WIDE);
     right_click(&mut h, &first(&next(&r, "queue", 0)));
     hover_node(&mut h, "Pause here", Role::Button, 0);
-    assert_eq!(tips_shown(&h), 1, "more than one hover text over Pause here");
+    assert_eq!(
+        tips_shown(&h),
+        1,
+        "more than one hover text over Pause here"
+    );
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
@@ -418,6 +422,47 @@ fn the_mark_of_a_lifted_row_says_why_and_a_marked_rows_does_not() {
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
+fn dragged(h: &mut common::H, from: &str, to: &str) {
+    let at = |h: &common::H, words: &str| h.get_by_label_contains(words).rect().center();
+    let (from, to) = (at(h, from), at(h, to));
+    h.drag_at(from);
+    h.run_steps(2);
+    h.hover_at(to);
+    h.run_steps(2);
+    h.drop_at(to);
+    settle(h);
+}
+
+#[test]
+fn a_drag_moves_a_row_inside_its_priority_only() {
+    let mut r = read();
+    common::queue(&mut r, "queue", |q| {
+        q.rows
+            .iter_mut()
+            .filter(|x| !x.building)
+            .enumerate()
+            .for_each(|(n, x)| {
+                x.priority = if n < 2 {
+                    Priority::High
+                } else {
+                    Priority::Medium
+                }
+            });
+    });
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    let row = |n: usize| first(&next(&r, "queue", n));
+    let id = |n: usize| title(&next(&r, "queue", n)["id"]);
+    dragged(&mut h, &row(2), &row(0));
+    dragged(&mut h, &row(0), &row(1));
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(
+        rec.calls(),
+        [format!("priority-move queue {} after {}", id(0), id(1))],
+        "a drop on another priority does nothing"
+    );
+}
+
 #[test]
 fn queue_table_has_a_priority_column_and_its_menu() {
     let mut r = read();
@@ -427,7 +472,7 @@ fn queue_table_has_a_priority_column_and_its_menu() {
             .iter_mut()
             .filter(|x| !x.building)
             .zip(levels.iter())
-            .for_each(|(x, level)| x.priority = *level)
+            .for_each(|(x, level)| x.priority = *level);
     });
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);

@@ -105,9 +105,7 @@ impl Topic {
     }
 
     fn rank(&self) -> Priority {
-        self.level()
-            .filter(|_| !self.closed())
-            .unwrap_or_default()
+        self.level().filter(|_| !self.closed()).unwrap_or_default()
     }
 }
 

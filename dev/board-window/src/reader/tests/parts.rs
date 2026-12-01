@@ -42,7 +42,10 @@ fn the_shared_need_cases() {
             (id, (needs, md))
         });
         assert_eq!(
-            lifted_of(&strings(&c["marked"]), &items.collect()),
+            lifted_of(
+                &strings(&c["marked"]),
+                &items.collect::<std::collections::HashMap<_, _>>()
+            ),
             strings(&c["lifted"]),
             "{}",
             c["name"]

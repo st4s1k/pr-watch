@@ -174,7 +174,7 @@ fn items(name: &str, lane: &str) -> World {
 }
 
 fn set(q: &Queue, args: &[&str], setter: &Setter) -> Told {
-    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     Priority::set(q, &args, setter)
 }
 
@@ -257,7 +257,11 @@ fn a_lane_line_has_its_tag_and_tests_is_testfix() {
         let id = format!("{lane}-first");
         put(&w.q, "queued", lane, &id, "First item.", json!({}), true);
     }
-    for args in [["bugs", "second-other"], ["tests", "first"], ["tools", "first"]] {
+    for args in [
+        ["bugs", "second-other"],
+        ["tests", "first"],
+        ["tools", "first"],
+    ] {
         let told = set(&w.q, &[args[0], args[1], "high"], &agent("groom"));
         assert_eq!(told.code, 0, "{told:?}");
     }
@@ -280,7 +284,10 @@ fn no_item_two_hits_or_a_wrong_lane_write_nothing() {
     };
     assert_eq!(
         refused(&["queue", "Nothing here", "high"]),
-        (2, "no item called \"Nothing here\" in the runner's queue\n".into())
+        (
+            2,
+            "no item called \"Nothing here\" in the runner's queue\n".into()
+        )
     );
     assert_eq!(
         refused(&["queue", "Second", "high"]),
@@ -319,6 +326,39 @@ fn a_fold_takes_the_highest_priority_of_its_parts() {
 }
 
 #[test]
+fn a_move_inside_a_level_changes_order_only_there_and_across_is_refused() {
+    let w = ready("priority-move");
+    for id in ["h1", "h2"] {
+        queued(&w, id, json!({"priority": "high"}));
+    }
+    for id in ["m1", "m2"] {
+        queued(&w, id, json!({}));
+    }
+    assert!(w.q.branch.save("added"));
+    let moved = |args: [&str; 4]| {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        Priority::move_row(&w.q, &args, &Setter::Maintainer)
+    };
+    assert_eq!(order(&w), ["h1", "h2", "m1", "m2"]);
+    assert_eq!(moved(["tools", "h2", "before", "h1"]).code, 0);
+    assert_eq!(order(&w), ["h2", "h1", "m1", "m2"]);
+    let across = moved(["tools", "m2", "before", "h1"]);
+    assert_eq!(
+        (across.code, across.out.as_str()),
+        (
+            2,
+            "\"m2\" is medium, \"h1\" is high: a row moves inside its own priority\n"
+        )
+    );
+    assert_eq!(order(&w), ["h2", "h1", "m1", "m2"]);
+    assert_eq!(moved(["tools", "m1", "after", "m2"]).code, 0);
+    assert_eq!(order(&w), ["h2", "h1", "m2", "m1"]);
+    w.q.done("tools", "h2", "abc1234").unwrap();
+    let kept = fs::read_to_string(w.q.tools.join("state/order-tools.json")).unwrap();
+    assert!(!kept.contains("h2") && kept.contains("m1"), "{kept}");
+}
+
+#[test]
 fn a_session_finds_its_urgent_item_by_title() {
     let w = ready("priority-urgent-title");
     queued(&w, "now", json!({"priority": "urgent"}));
@@ -328,4 +368,18 @@ fn a_session_finds_its_urgent_item_by_title() {
     assert!(lane.is_urgent("now."));
     assert!(lane.is_urgent("now"));
     assert!(!lane.is_urgent("soon.") && !lane.is_urgent(""));
+}
+
+#[test]
+fn a_drag_pins_one_row_and_a_later_72_h_jump_still_moves_the_others() {
+    let w = ready("priority-one-row");
+    for id in ["m1", "m2", "m3"] {
+        queued(&w, id, json!({"queued": Queue::now()}));
+    }
+    assert!(w.q.branch.save("added"));
+    let args: Vec<String> = ["tools", "m3", "before", "m1"].map(String::from).into();
+    assert_eq!(Priority::move_row(&w.q, &args, &Setter::Maintainer).code, 0);
+    assert_eq!(order(&w), ["m3", "m1", "m2"]);
+    queued(&w, "m2", json!({"queued": "2026-01-01 00:00"}));
+    assert_eq!(order(&w), ["m3", "m2", "m1"]);
 }

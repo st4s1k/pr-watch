@@ -695,9 +695,6 @@
     "clippy::expect_used": 2,
     "clippy::implicit_hasher": 1
   },
-  "src/queue/vip.rs": {
-    "clippy::expect_used": 1
-  },
   "src/read.rs": {
     "clippy::map_unwrap_or": 1
   },
@@ -799,9 +796,7 @@
   },
   "src/reader/queue.rs": {
     "clippy::assigning_clones": 1,
-    "clippy::expect_used": 1,
-    "clippy::needless_pass_by_value": 1,
-    "clippy::struct_excessive_bools": 1
+    "clippy::expect_used": 1
   },
   "src/reader/runner.rs": {
     "clippy::expect_used": 1
@@ -881,9 +876,6 @@
   },
   "src/reader/usage.rs": {
     "clippy::redundant_closure_for_method_calls": 2
-  },
-  "src/reader/vipneeds.rs": {
-    "clippy::implicit_hasher": 1
   },
   "src/reader/watchdog.rs": {
     "clippy::redundant_closure_for_method_calls": 1
@@ -1115,9 +1107,6 @@
     "clippy::needless_for_each": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 2
-  },
-  "src/topics.rs": {
-    "clippy::nonminimal_bool": 1
   },
   "src/tray/app.rs": {
     "clippy::expect_used": 1
@@ -1611,9 +1600,6 @@
     "clippy::expect_used": 1,
     "clippy::unwrap_used": 7
   },
-  "tests/rowmenu.rs": {
-    "clippy::semicolon_if_nothing_returned": 2
-  },
   "tests/run.rs": {
     "clippy::assert_is_empty": 2,
     "clippy::cast_precision_loss": 1,
@@ -1887,10 +1873,6 @@
     "clippy::cast_possible_truncation": 1,
     "clippy::cast_precision_loss": 1,
     "clippy::unwrap_used": 6
-  },
-  "tests/vip.rs": {
-    "clippy::redundant_closure_for_method_calls": 1,
-    "clippy::unwrap_used": 3
   },
   "tests/waiting.rs": {
     "clippy::assert_is_empty": 1,

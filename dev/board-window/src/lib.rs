@@ -23,6 +23,7 @@ pub mod devchat;
 pub mod diskfull;
 pub mod dockpath;
 pub mod donebutton;
+mod dragrow;
 pub mod error;
 pub mod errors;
 mod flight;

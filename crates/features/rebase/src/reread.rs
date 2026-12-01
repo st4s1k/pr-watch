@@ -14,6 +14,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
+use prw_pr::call::REREAD_WHY;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::Pictures;
 use prw_pr::pr::Pr;
@@ -102,11 +103,11 @@ impl Reread<'_> {
         );
         let mut looking = false;
         if let Some(to) = found.to {
-            let why = format!("read again at its limit: {}", found.words);
+            let why = format!("{REREAD_WHY}{}", found.words);
             let mut moved = pr.enter(ctx, to, Who::App, &why)?;
             PullRequest::take_waiting(ctx, key, &mut moved)?;
             if to == Pr::YourCall {
-                YourCall::note_the_fact(ctx, key)?;
+                YourCall::note_the_fact(ctx, key, world.unsaved > 0)?;
             }
             let _ = write!(line, ", moved to {}", ctx.word(to.id()));
         } else if !world.owner_alive {

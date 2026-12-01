@@ -13,6 +13,7 @@ use prw_core::state::State;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
+use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -203,7 +204,7 @@ impl Act {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
         if started >= STARTS {
-            let because = format!("{started} fix sessions ended with work waiting");
+            let because = format!("{started} {ENDED_FIXES}");
             log::action(&format!("{key}: {because}"));
             YourCall {
                 key,
@@ -288,7 +289,7 @@ impl Act {
         if !has_call {
             return Ok(());
         }
-        let because = "the open work waits for your call";
+        let because = WAITS_FOR_CALL;
         log::action(&format!("{key}: {because}"));
         YourCall {
             key,

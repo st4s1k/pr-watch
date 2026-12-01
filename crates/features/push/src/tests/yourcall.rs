@@ -1,4 +1,6 @@
 use super::*;
+use crate::pushworld::{picture, World, KEY, NOW};
+use prw_pr::picture::Picture;
 
 fn call(moves: bool) -> YourCall<'static> {
     YourCall {
@@ -55,4 +57,27 @@ fn a_state_with_no_row_to_your_call_for_the_app_is_refused_and_one_with_a_row_is
     ] {
         assert!(YourCall::has_a_row(table, state.id()), "{}", state.id());
     }
+}
+
+#[test]
+fn the_apps_call_for_open_comments_notes_findings_and_one_with_unsaved_files_does_not() {
+    let mut world = World::new("called-for-findings");
+    let open = Picture {
+        teammate_comments: 1,
+        ..picture("h")
+    };
+    world.pr(KEY, Pr::YourCall, open);
+    let since = PullRequest::load(&world.ctx(NOW), KEY)
+        .unwrap()
+        .kept()
+        .since;
+
+    YourCall::note_the_fact(&mut world.ctx(NOW), KEY, true).unwrap();
+    assert_eq!(Fact::noted(&world.conn, CALLED_FOR, KEY, since), Ok(None));
+
+    YourCall::note_the_fact(&mut world.ctx(NOW), KEY, false).unwrap();
+    assert_eq!(
+        Fact::noted(&world.conn, CALLED_FOR, KEY, since),
+        Ok(Some(Fact::Findings))
+    );
 }

@@ -363,3 +363,77 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+struct Left {
+    picture: Picture,
+    conn: Connection,
+    folder: std::path::PathBuf,
+}
+
+impl Left {
+    fn alone(name: &str, kind: &str) -> Left {
+        let folder =
+            std::env::temp_dir().join(format!("prw-picture-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let conn = prw_core::store::open(&prw_core::statedir::StateDir::new(&folder).db()).unwrap();
+        let key = "acme-orders#197";
+        let note = format!("{key}/R-1");
+        let store = keep::Keep::on(&conn);
+        store
+            .note_put("said", &note, "not changed: answered in the threads")
+            .unwrap();
+        store.note_put(Thread::SAID_FOR, &note, "R-1").unwrap();
+        let picture = Picture {
+            key: key.into(),
+            teammate_comments: 1,
+            threads: vec![Thread {
+                id: "R-1".into(),
+                kind: kind.into(),
+                ..Thread::default()
+            }],
+            ..mine()
+        };
+        Left {
+            picture,
+            conn,
+            folder,
+        }
+    }
+
+    fn settle(&mut self) {
+        self.picture.settle_closed(&self.conn);
+    }
+}
+
+impl Drop for Left {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[test]
+fn a_review_note_left_not_changed_with_no_reply_is_settled() {
+    let mut left = Left::alone("note", "review");
+    left.settle();
+    assert!(left.picture.threads[0].closed);
+    assert_eq!(left.picture.teammate_comments, 0);
+}
+
+#[test]
+fn an_inline_note_left_not_changed_waits_for_its_reply_to_post() {
+    let mut left = Left::alone("inline", "");
+    left.settle();
+    assert!(!left.picture.threads[0].closed);
+    assert_eq!(left.picture.teammate_comments, 1);
+}
+
+#[test]
+fn a_push_whose_only_open_thing_was_a_review_note_left_not_changed_waits_for_github() {
+    let mut left = Left::alone("push", "review");
+    left.settle();
+    left.picture.private_head = left.picture.head.clone();
+    assert_eq!(
+        Pr::Pushing.next(Outcome::Pushed, &left.picture),
+        Some(Pr::WaitsForGitHub)
+    );
+}

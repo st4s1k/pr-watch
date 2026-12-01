@@ -1,9 +1,36 @@
+use prw_core::checkouts;
 use prw_core::keep;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde::{Deserialize, Serialize};
 
+use crate::jobs::Job;
+use crate::outcome::Outcome;
+
 const CALL: &str = "call";
+
+pub const REREAD_WHY: &str = "read again at its limit: ";
+pub const ENDED_FIXES: &str = "fix sessions ended with work waiting";
+pub const WAITS_FOR_CALL: &str = "the open work waits for your call";
+
+pub fn for_open_work(why: &str) -> bool {
+    let unsaved = why.contains("unsaved file") || why.contains(checkouts::UNSAVED);
+    let no_fix = format!("no {} session lives", Kind::Fix.word());
+    let reread = why
+        .strip_prefix(REREAD_WHY)
+        .is_some_and(|found| found.starts_with(&no_fix));
+    let own_end = why.split_once(' ').is_some_and(|(job, said)| {
+        Job::of_id(job) == Some(Job::Fix)
+            && said.strip_prefix("done: ") == Some(Outcome::FixYourCall.word())
+    });
+    !unsaved
+        && (reread
+            || own_end
+            || why.starts_with(checkouts::FIX_STOPPED)
+            || why.contains(ENDED_FIXES)
+            || why.starts_with(WAITS_FOR_CALL))
+}
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 #[serde(default)]

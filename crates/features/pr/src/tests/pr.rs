@@ -713,3 +713,56 @@ fn a_rebase_of_others_pr_stays_unchanged() {
         Some(Pr::InReview)
     );
 }
+
+fn noted_for_findings() -> Picture {
+    Picture {
+        called_for: Some(Fact::Findings),
+        approvals: 1,
+        retry_merge: true,
+        ..mine()
+    }
+}
+
+fn left_after_two_checks(first: Picture) -> Option<Pr> {
+    let second = Picture {
+        last_fact: Some(Fact::first(&first)),
+        ..first
+    };
+    Pr::YourCall.moved_by(&second)
+}
+
+#[test]
+fn your_call_noted_for_findings_leaves_for_merging_after_two_clean_checks() {
+    assert_eq!(Pr::YourCall.moved_by(&noted_for_findings()), None);
+    assert_eq!(
+        left_after_two_checks(noted_for_findings()),
+        Some(Pr::Merging)
+    );
+}
+
+#[test]
+fn your_call_noted_for_findings_stays_while_a_comment_is_open() {
+    let open = Picture {
+        teammate_comments: 1,
+        ..noted_for_findings()
+    };
+    assert_eq!(left_after_two_checks(open), None);
+}
+
+#[test]
+fn your_call_noted_for_findings_with_auto_merge_off_leaves_for_waits_for_github() {
+    let off = Picture {
+        hold_merge: true,
+        ..noted_for_findings()
+    };
+    assert_eq!(left_after_two_checks(off), Some(Pr::WaitsForGitHub));
+}
+
+#[test]
+fn your_call_with_a_merge_refused_at_its_head_stays() {
+    let refused = Picture {
+        retry_merge: false,
+        ..noted_for_findings()
+    };
+    assert_eq!(left_after_two_checks(refused), None);
+}

@@ -205,6 +205,11 @@ pub struct ReviewNode {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ReviewOf {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Say {
     #[serde(deserialize_with = "Option::deserialize")]
@@ -214,6 +219,8 @@ pub struct Say {
     pub body: String,
     pub url: String,
     pub created_at: String,
+    #[serde(default)]
+    pub pull_request_review: Option<ReviewOf>,
 }
 
 #[derive(Debug, Deserialize)]

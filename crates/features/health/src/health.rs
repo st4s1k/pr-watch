@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::sync::Mutex;
 
 use prw_core::clock;
@@ -139,8 +140,10 @@ impl Health {
         }
         self.problems
             .iter()
-            .map(|problem| format!("{}\n", problem.line()))
-            .collect()
+            .fold(String::new(), |mut out, problem| {
+                let _ = writeln!(out, "{}", problem.line());
+                out
+            })
     }
 
     pub fn check(

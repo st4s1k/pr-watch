@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
@@ -170,8 +171,10 @@ impl<'a> ConfigFile<'a> {
                 .into_iter()
                 .flatten()
                 .filter_map(|repo| repo["repo"].as_str())
-                .map(|repo| format!("{}\n", repo.rsplit('/').next().unwrap_or("")))
-                .collect());
+                .fold(String::new(), |mut out, repo| {
+                    let _ = writeln!(out, "{}", repo.rsplit('/').next().unwrap_or(""));
+                    out
+                }));
         }
         let value = match key {
             "state_dir" => Value::String(self.state_dir.to_string_lossy().into_owned()),
@@ -201,8 +204,10 @@ impl<'a> ConfigFile<'a> {
             Value::Array(list) if list.iter().all(Value::is_string) => list
                 .iter()
                 .filter_map(Value::as_str)
-                .map(|item| format!("{item}\n"))
-                .collect(),
+                .fold(String::new(), |mut out, item| {
+                    let _ = writeln!(out, "{item}");
+                    out
+                }),
             Value::String(text) => format!("{text}\n"),
             other => format!("{other}\n"),
         })

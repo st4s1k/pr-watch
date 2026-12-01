@@ -1,4 +1,5 @@
 use std::fmt::Display;
+use std::fmt::Write as _;
 
 use prw_core::branches::Branches;
 use prw_core::check::Round;
@@ -107,7 +108,7 @@ impl Reread<'_> {
             if to == Pr::YourCall {
                 YourCall::note_the_fact(ctx, key)?;
             }
-            line.push_str(&format!(", moved to {}", ctx.word(to.id())));
+            let _ = write!(line, ", moved to {}", ctx.word(to.id()));
         } else if !world.owner_alive {
             let (said, again) = self.look(ctx, key, &kept.state, &found.words);
             line.push_str(&said);

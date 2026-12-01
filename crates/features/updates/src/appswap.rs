@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -84,8 +85,10 @@ impl AppSwap<'_> {
     pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
         Sha256::digest(bytes)
             .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+            .fold(String::new(), |mut out, byte| {
+                let _ = write!(out, "{byte:02x}");
+                out
+            })
     }
 
     fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {

@@ -2,6 +2,7 @@ use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::programs::{Fix, Programs};
 use prw_core::statedir::StateDir;
+use std::fmt::Write as _;
 
 use crate::release::Release;
 use crate::skills::Skills;
@@ -182,7 +183,7 @@ impl<'a> Check<'a> {
                 State::Optional => "optional",
             };
             missing |= item.state == State::Missing;
-            out.push_str(&format!("  {word:<9} {}\n", item.text));
+            let _ = writeln!(out, "  {word:<9} {}", item.text);
             let fix = item.fix.as_ref().map(Fix::text).or_else(|| match item.key {
                 "login" => Some("gh auth login --web".into()),
                 "config" => Some("prw install".into()),
@@ -190,7 +191,7 @@ impl<'a> Check<'a> {
                 _ => None,
             });
             if let Some(fix) = fix.filter(|_| item.state != State::Ok) {
-                out.push_str(&format!("            fix: {fix}\n"));
+                let _ = writeln!(out, "            fix: {fix}");
             }
         }
         (out, missing)

@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
@@ -57,8 +58,10 @@ impl History {
         let from = all.len().saturating_sub(wanted);
         all[from..]
             .iter()
-            .map(|(who, text)| format!("{who}: {text}\n"))
-            .collect()
+            .fold(String::new(), |mut out, (who, text)| {
+                let _ = writeln!(out, "{who}: {text}");
+                out
+            })
     }
 }
 

@@ -85,10 +85,7 @@ impl LaneHead {
     }
 
     fn lane_cost(l: &Lane) -> f64 {
-        l.queue
-            .rows
-            .iter()
-            .fold(0.0, |sum, x| sum + x.left_cost())
+        l.queue.rows.iter().fold(0.0, |sum, x| sum + x.left_cost())
     }
 
     fn week_fact(cost: f64, r: &serde_json::Value) -> Option<Fact> {

@@ -286,7 +286,7 @@ pub fn read(
         .filter(|l| l.mark == PartMark::Hand)
         .map(|l| l.n);
     let first = hands.next();
-    let last = hands.last().unwrap_or(0);
+    let last = hands.next_back().unwrap_or(0);
     let part = first.unwrap_or_else(|| parts.hand_n());
     Some(PartsRow {
         part,

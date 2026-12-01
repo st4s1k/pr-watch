@@ -19,3 +19,5 @@ while it waits (the dev chat added this on 2026-12-01, and the same day changed 
 built, since one session builds all the parts). The Lanes title adds up the lanes' sums and
 shows them the same way.
 
+
+Then (2026-12-01, 04:00). One session builds all parts left, so a building item counts its parts after the running one at one build each, and a waiting one counts every part left. The review is not counted yet, since no log keeps its cost per size.

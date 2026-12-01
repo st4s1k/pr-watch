@@ -246,14 +246,14 @@ fn scan(
         .process_group(0)
         .spawn()
         .at("npx")?;
-    guard.scan = Some(child.id() as i32);
+    guard.scan = Some(child.id().cast_signed());
     loop {
         if let Ok(Some(status)) = child.try_wait() {
             guard.scan = None;
             return Ok(Some(status.success()));
         }
         if KILLED.load(Ordering::SeqCst) {
-            unsafe { libc::kill(-(child.id() as i32), libc::SIGTERM) };
+            unsafe { libc::kill(-child.id().cast_signed(), libc::SIGTERM) };
             let _ = child.wait();
             guard.scan = None;
             return Ok(None);

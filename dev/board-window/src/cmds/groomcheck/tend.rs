@@ -12,6 +12,7 @@ use crate::reader::priorityneeds;
 use crate::reader::{runner, runners, Kept};
 use crate::Error;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::SystemTime;
@@ -127,7 +128,10 @@ fn highs(w: &World, now: i64, lifted: &[String]) -> Vec<Move> {
             continue;
         }
         let idle = l.idle.map_or("idle unknown".into(), |i| {
-            format!("{} idle", hours_minutes(i as f64 / 60.0))
+            format!(
+                "{} idle",
+                hours_minutes(i.to_f64().unwrap_or_default() / 60.0)
+            )
         });
         out.push(Move::High {
             folder: h.folder,

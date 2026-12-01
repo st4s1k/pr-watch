@@ -1,5 +1,6 @@
 use crate::queueworld;
 use crate::shipkit;
+use num_traits::ToPrimitive;
 use prw_dev::error::Error;
 use prw_dev::ship::docs::Docs;
 use prw_dev::ship::freeze::Freeze;
@@ -187,7 +188,7 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
         .as_second();
     let waits = MacWait {
         pid: 4242,
-        since: Some(since as f64),
+        since: since.to_f64(),
         folder: "/w/ABC-101".into(),
         key: Some("ABC-101".into()),
     };

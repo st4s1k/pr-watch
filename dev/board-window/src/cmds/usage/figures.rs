@@ -6,6 +6,7 @@ use super::week::{Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
 use crate::reader::gaterule::{Gate, Mode};
 use crate::Error;
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::fmt::Write as _;
@@ -142,7 +143,10 @@ impl Figures {
             extra_used: extra.as_ref().map(|e| e.used),
             extra_limit: extra.and_then(|e| e.limit),
             left_a_day: Some(Figures::whole(
-                (100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01),
+                (100.0 - r.week)
+                    / ((r.week_reset - now).to_f64().unwrap_or_default()
+                        / DAY.to_f64().unwrap_or_default())
+                    .max(0.01),
             )),
         };
         Ok((figures, r.used, r.week_reset))

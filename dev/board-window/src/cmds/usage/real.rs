@@ -2,6 +2,7 @@ use super::extra::Extra;
 use super::falls::Falls;
 use super::week::Reading;
 use super::{World, MINUTE, WEEK};
+use crate::whole::Whole;
 use serde_json::{json, Map, Value};
 
 pub struct Real {
@@ -89,7 +90,7 @@ impl Real {
         } else {
             now
         };
-        json!({"at": World::iso(up), "to": week as i64})
+        json!({"at": World::iso(up), "to": Whole::of(week)})
     }
 
     pub fn live(w: &World, now: i64) -> Option<Real> {

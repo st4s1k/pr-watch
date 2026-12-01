@@ -1193,6 +1193,7 @@ name = "ticketboard"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "num-traits",
  "reqwest",
  "serde_json",
  "sha2",

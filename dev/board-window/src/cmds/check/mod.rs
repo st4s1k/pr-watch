@@ -138,7 +138,7 @@ impl Check {
             Duration::MAX,
             &Self::stopped,
             &mut |child| {
-                unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+                unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
             },
         );
         (ended.status == 0, ended.log)
@@ -295,7 +295,7 @@ impl Check {
 
     fn left_behind(part: &str, tmp: &Path) -> bool {
         let procs = Leftovers::now();
-        let left = procs.inside(&tmp.display().to_string(), std::process::id() as i32);
+        let left = procs.inside(&tmp.display().to_string(), std::process::id().cast_signed());
         let commands: Vec<String> = left.iter().map(|p| p.command.clone()).collect();
         let with_inside = |name: String| {
             let inside = names(&tmp.join(&name));
@@ -390,7 +390,10 @@ impl Drop for RunFolder {
     fn drop(&mut self) {
         let procs = Leftovers::now();
         procs
-            .inside(&self.0.display().to_string(), std::process::id() as i32)
+            .inside(
+                &self.0.display().to_string(),
+                std::process::id().cast_signed(),
+            )
             .iter()
             .for_each(|p| Self::kill(p.pid));
         let _ = fs::remove_dir_all(&self.0);

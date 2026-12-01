@@ -17,7 +17,8 @@ impl Extra {
         let part = answer
             .get("extra_usage")
             .filter(|p| p["is_enabled"] == json!(true))?;
-        let unit = 10f64.powi(part["decimal_places"].as_i64().unwrap_or(2) as i32);
+        let places = part["decimal_places"].as_i64().unwrap_or(2);
+        let unit = 10f64.powi(i32::try_from(places).unwrap_or(i32::MAX));
         Some(Extra {
             used: part["used_credits"].as_f64()? / unit,
             limit: part["monthly_limit"].as_f64().map(|l| l / unit),

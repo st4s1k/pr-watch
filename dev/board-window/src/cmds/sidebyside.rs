@@ -119,7 +119,7 @@ fn shown(data: &str, width: u32, height: u32, part: Option<Clip>) -> String {
 }
 
 fn side_width(name: &str, width: u32) -> u32 {
-    width.max((name.chars().count() * LETTER) as u32)
+    width.max(u32::try_from(name.chars().count() * LETTER).unwrap_or(u32::MAX))
 }
 
 pub struct Figure<'a> {

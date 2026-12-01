@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::io::Read;
@@ -40,7 +41,7 @@ impl SizeReminder {
         let size_mb = if path.is_empty() {
             0.0
         } else {
-            fs::metadata(path).map_or(0.0, |m| m.len() as f64 / 1e6)
+            fs::metadata(path).map_or(0.0, |m| m.len().to_f64().unwrap_or_default() / 1e6)
         };
         if size_mb < FIRST_MB {
             return None;

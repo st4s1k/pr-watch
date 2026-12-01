@@ -1,5 +1,6 @@
 use prw_dev::errors::world::Real;
 use prw_dev::errors::{ErrorsLoop, ErrorsWorld, NAP, SAID};
+use prw_dev::loops::passworld::NEW_CODE;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::World as _;
 use serde_json::{json, Value};
@@ -33,6 +34,8 @@ struct Made {
     calls: Vec<String>,
     sessions: Vec<(String, String)>,
     naps: Vec<u64>,
+    codes: VecDeque<&'static str>,
+    restarts: u32,
 }
 
 fn world() -> Made {
@@ -48,6 +51,8 @@ fn world() -> Made {
         calls: vec![],
         sessions: vec![],
         naps: vec![],
+        codes: VecDeque::new(),
+        restarts: 0,
     }
 }
 
@@ -102,6 +107,12 @@ impl ErrorsWorld for Made {
     }
     fn say(&mut self, line: &str) {
         self.said.push(line.into());
+    }
+    fn code(&mut self) -> String {
+        self.codes.pop_front().unwrap_or("built").into()
+    }
+    fn restart_me(&mut self) {
+        self.restarts += 1;
     }
 }
 
@@ -257,7 +268,7 @@ fn stop_ends_the_loop_at_its_top_first_what_a_stopped_loop_took_is_given_back() 
         stopped: true,
         ..world()
     };
-    ErrorsLoop::run(&mut w);
+    ErrorsLoop::run(&mut w, "built");
     assert_eq!(w.calls, ["untake"]);
     assert_eq!(w.said, ["stopped by you"]);
     assert!(w.naps.is_empty());
@@ -270,7 +281,7 @@ fn the_loop_naps_2_min_between_looks_until_stop() {
         stop_after: 2,
         ..world()
     };
-    ErrorsLoop::run(&mut w);
+    ErrorsLoop::run(&mut w, "built");
     assert_eq!(w.naps, [NAP, NAP]);
     assert_eq!(NAP, 120);
     assert_eq!(
@@ -278,6 +289,31 @@ fn the_loop_naps_2_min_between_looks_until_stop() {
         ["untake", "take", "settle e1 e2", "lines e1 e2", "take"]
     );
     assert_eq!(w.said.last().unwrap(), "stopped by you");
+}
+
+#[test]
+fn new_code_between_two_looks_asks_for_the_restart_once_after_the_triage_and_ends_the_loop() {
+    let mut w = Made {
+        stop_after: 5,
+        codes: VecDeque::from(["built", "built again"]),
+        ..world()
+    };
+    ErrorsLoop::run(&mut w, "built");
+    assert_eq!(w.restarts, 1);
+    assert_eq!(w.naps, [NAP, NAP]);
+    assert_eq!(
+        w.calls,
+        ["untake", "take", "settle e1 e2", "lines e1 e2", "take"]
+    );
+    assert_eq!(w.said.last().unwrap(), NEW_CODE);
+
+    let mut same = Made {
+        stop_after: 3,
+        ..world()
+    };
+    ErrorsLoop::run(&mut same, "built");
+    assert_eq!(same.restarts, 0);
+    assert_eq!(same.naps.len(), 3);
 }
 
 #[test]

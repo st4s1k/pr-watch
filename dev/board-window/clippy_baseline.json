@@ -1027,8 +1027,7 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/toolsland/mod.rs": {
-    "clippy::expect_used": 2,
-    "clippy::semicolon_if_nothing_returned": 1
+    "clippy::expect_used": 1
   },
   "src/toolsland/versionclash.rs": {
     "clippy::comparison_chain": 1,

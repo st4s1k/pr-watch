@@ -53,14 +53,11 @@ tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program 
    spec commit landed on main). A first check, a check after a fix, and any other file: checked again.
 6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
    in progress there: it waits). The worktree and the branch go.
-7. Runner files merged (`RUNNER_FILES`, board-window/src/toolsland/mod.rs): `prw-dev run restart`; each runner that runs
-   (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
-   `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). One
-   whose stop (in the holds) was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:
-   it ends after its item and stays stopped, and a stop while the restart waits takes its mark away. The line names
-   both: "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs". The item stays Live until every
-   marked runner restarted, then Done; none marked: Done at once (a runner started later runs the new files). Board-only items: Done at once, "the board reloads by
-   itself".
+7. No restart after a merge. Each runner, the tests job, the watchdog, the errors loop and the health loop watch their
+   own program file. A new build makes each one start again by itself. A runner does it after its item. The errors loop
+   does it after its triage session. Their marks are `.restart-<tmux session>`, and `restart-wait` runs in its own tmux
+   session. Session prompts under `runner/` are read at each session start. The item is Done as soon as the clone has it.
+   Its note is "live in the clone", or "the board reloads by itself" for a board change.
 
 Parked: the item moves under work.md's "Waiting for the maintainer" (made after the Queue when missing), committed on
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.

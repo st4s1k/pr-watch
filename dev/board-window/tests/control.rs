@@ -1150,6 +1150,34 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     );
 }
 
+#[test]
+fn restart_wait_starts_the_errors_and_health_loops_again_never_one_switched_off() {
+    let asked = |name: &str| {
+        let lab = Lab::new(name, &["pr-watch-errors", "pr-watch-health"]);
+        lab.put(".restart-pr-watch-errors", "");
+        lab.put(".restart-pr-watch-health", "");
+        lab.on_sleep(|lab| {
+            lab.tmux.kill("pr-watch-errors");
+            lab.tmux.kill("pr-watch-health");
+        });
+        lab
+    };
+    let on = asked("wait-loops");
+    on.run(&["restart-wait"]);
+    let started = on.started();
+    for name in ["pr-watch-errors", "pr-watch-health"] {
+        assert!(started.contains(&name.to_string()), "{name}: {started:?}");
+        assert!(!on.state(&format!(".restart-{name}")).exists());
+    }
+    let off = asked("wait-loops-off");
+    off.put(
+        "holds.json",
+        &json!({"waiting": {"errors": "switched off: start turns it on"}}).to_string(),
+    );
+    off.run(&["restart-wait"]);
+    assert!(!off.started().contains(&"pr-watch-errors".to_string()));
+}
+
 const LOOPS: [&str; 8] = [
     "pr-watch-queue",
     "pr-watch-bugs",

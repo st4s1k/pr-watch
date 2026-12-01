@@ -279,6 +279,11 @@ the personal and company strings of the strings check (`prw-dev run strings`; it
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
 
+The Features lane shows as App features and the Bugs lane as App bugs; their folders stay `app` and `bugs`. The maintainer,
+2026-11-28: "tool bugs go into the tool lane". A dev tools bug goes to the tools lane. Its paths under the `Files` line are all in `dev/`, `.claude/` or the runners' code
+(`board-window/src/queue/devbug.rs`). `queue-add` with no `--lane` puts it there. `--lane bugs` refuses it, `--force` too.
+Errors triage is told the same.
+
 After the add is saved, queue-add asks one short Sonnet session a question. The question runs in Rust, in queue-add's own
 process (`prw-dev run queue-propose`, `board-window/src/cmds/queuepropose.rs`), and a Pause is not waited for. Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
@@ -443,7 +448,8 @@ It waits only for the bugs queued at the last release (the maintainer, 2026-11-0
 their ids are the `freeze` list in `state/lane-bugs.json` (`ship/freeze.rs`), reset at each release to the bugs queued then.
 The Refactor queue keeps no list: a release does not wait for its items (2026-11-30); they ride with the next release.
 A cut waits for the same bugs, one `queue.log` line says "release waits for 2 bugs queued at the last release". A bug held
-by a pause you made does not hold the cut: all the Bugs lane's bugs when the lane is paused (`pause bugs` or `pause`), the
+by a pause you made does not hold the cut. When the lane is paused (`pause bugs` or `pause`), that is every App bugs item.
+Otherwise it is the
 bugs from the pause mark (the board's ‖) down when the lane has one (`ship/world.rs`, `held_by_hand`; the usage gate's wait is
 no such pause). Two 3-hour
 rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds for over 3 hours, or holds them while the last
@@ -522,7 +528,7 @@ The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queu
 `crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
 on main's head, never before a ship (above). A commit that changes a Rust or Cargo file of `dev/board-window/` or `dev/ticketboard/crates/ticketboard/` also checks that crate. It runs `cargo fmt --check` and clippy, by `--manifest-path`, before the tests. The replay check runs them too. Clippy runs through the lint gate (`prw-dev run lints <folder>`, `board-window/src/ship/lints.rs`): it fails on a warning that the folder's `clippy_baseline.json` does not count, on a count above today's, and on a count above `origin/main`'s. With no file, every warning fails. It never counts `unwrap_used` and `expect_used` in a file under a `tests/` folder. The strict lints are the tables in the root `Cargo.toml`, `dev/board-window/Cargo.toml` and `dev/ticketboard/crates/ticketboard/Cargo.toml`. `prw-dev run check` runs the gate for a changed devboard or ticket board. A commit that changes any `.rs` file under `dev/` also runs the baseline and UI rule tests in `ship`. Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take a cargo slot on this Mac (`~/.cargo/prw-test.lock` or `.2`, DECISIONS "At most two cargo builds at once on this Mac"): two cargo builds at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
-Builders (2026-11-04; the maintainer, 2026-11-03: "go with A"; 2026-11-08: "any lane, any count"): every build lane (Features, Bugs, Tests,
+Builders (2026-11-04; the maintainer, 2026-11-03: "go with A"; 2026-11-08: "any lane, any count"): every build lane (App features, App bugs, Tests,
 Refactor) runs `<lane>.builders` builders, 1 when `state/sessions.json` says nothing (`"bugs": {"builders": 3}`). Builder 1 keeps the
 lane's names. Builder n (2 or more) adds n: its tmux session `pr-watch-bugs-3`, its folders `bugs-3` and `bugs-3-fix`, its queue.log
 lines `[bugs 3] `, its mark `bugs3`. One rule in `board-window/src/control/builder.rs` names them. `state/builders-<lane>.json` holds the titles each

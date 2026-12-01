@@ -550,7 +550,7 @@ fn a_state_the_window_has_no_word_for_is_red_and_counted() {
     );
     assert_eq!(
         flight::unread(&flights),
-        ["In flight: Features: Push: no word for held"]
+        ["In flight: App features: Push: no word for held"]
     );
 }
 

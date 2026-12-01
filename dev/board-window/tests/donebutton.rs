@@ -49,8 +49,8 @@ fn rows_are_in_lane_order_with_marks_in_words() {
     assert_eq!(
         said,
         [
-            ("Features", Some(2), "since 09:30"),
-            ("Bugs", Some(0), "since 11-18 17:05"),
+            ("App features", Some(2), "since 09:30"),
+            ("App bugs", Some(0), "since 11-18 17:05"),
             ("Tests", Some(1), "never marked"),
             ("Tools", Some(3), "never marked"),
             ("Refactor", Some(0), "never marked"),

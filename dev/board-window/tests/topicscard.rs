@@ -158,7 +158,7 @@ fn no_topics_says_so_and_no_tools_folder_draws_nothing() {
 fn the_queues_title_folds_the_group_and_each_lane_keeps_its_own_fold() {
     let w = World::new("queues");
     let mut h = board(&w);
-    let lane = |h: &H| h.query_by_label("fold Features").is_some();
+    let lane = |h: &H| h.query_by_label("fold App features").is_some();
     assert!(lane(&h), "the lanes are not under an open Lanes");
     fold(&mut h, "Lanes");
     assert!(!lane(&h), "the lanes stay after Lanes folds");
@@ -169,7 +169,7 @@ fn the_queues_title_folds_the_group_and_each_lane_keeps_its_own_fold() {
     assert!(h.get_by_label("Lanes").rect().min.y < card(&h, "TOPICS").frame.min.y);
     fold(&mut h, "Lanes");
     assert!(lane(&h), "the lanes do not come back");
-    fold(&mut h, "Features");
+    fold(&mut h, "App features");
     assert!(
         !h.state().folded.contains("FEATURES"),
         "the lane's own fold does not open"

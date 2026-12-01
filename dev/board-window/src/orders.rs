@@ -19,7 +19,6 @@ use std::ops::Range;
 
 const SOURCES: [&str; 3] = ["API credit", "Antigravity", "Subscription"];
 const WORDS: [&str; 3] = ["api", "antigravity", "subscription"];
-const LANE_NAMES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 const NOT_LISTED: &str = "agy does not list this model, so it is skipped";
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
@@ -238,7 +237,7 @@ impl OrdersTable {
     }
 
     fn skip_runners(s: &Settings, out: &mut Vec<String>) {
-        for ((key, _), lane_name) in RUNNERS.iter().zip(LANE_NAMES) {
+        for (key, lane_name) in &RUNNERS {
             let Some(lane) = s.lanes.get(*key) else {
                 continue;
             };

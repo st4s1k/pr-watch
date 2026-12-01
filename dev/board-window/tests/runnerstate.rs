@@ -447,7 +447,7 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     assert_eq!(lines.len(), 5);
     assert_eq!(
         lines[0],
-        "Runners: Features: ps: exit 1: operation not permitted"
+        "Runners: App features: ps: exit 1: operation not permitted"
     );
     let gone = Case::new(BOTH);
     let bare = Tools::new("nolog");

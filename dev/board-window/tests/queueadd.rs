@@ -708,3 +708,29 @@ fn an_item_of_a_plain_or_missing_topic_is_medium() {
     let read = w.q.pairs.read("tools/gone.json").unwrap();
     assert_eq!(read.priority, Some(Priority::Medium));
 }
+
+#[test]
+fn a_dev_tools_bug_goes_to_the_tools_lane_and_app_bugs_refuses_it() {
+    let w = ready("add-dev-bug");
+    let dev = item(
+        "A board bug.",
+        "S",
+        "bug",
+        "Files.\n- `dev/board-window/src/lane.rs`, `.claude/agents/item.md`.\n- `docs/development/dev-tools.md`.\n",
+    );
+    let (code, _, err) = add(&w, "dev", &dev, &["--lane", "bugs", "--force"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("--lane tools"), "{err}");
+    let (_, out, err) = add(&w, "dev", &dev, &["--dry-run"]);
+    assert!(out.starts_with("tools place"), "{out}{err}");
+    let mixed = item(
+        "An app bug.",
+        "S",
+        "bug",
+        "Files: `crates/prw/src/app.rs`, `dev/board-window/src/lane.rs`.\n",
+    );
+    for app in [mixed, bug("No files named.")] {
+        let (_, out, err) = add(&w, "app", &app, &["--dry-run"]);
+        assert!(out.starts_with("bugs place"), "{out}{err}");
+    }
+}

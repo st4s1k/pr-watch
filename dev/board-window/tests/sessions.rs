@@ -258,7 +258,7 @@ fn a_session_no_answer_file_names_has_ended_and_leaves_every_list() {
 #[test]
 fn a_runner_session_is_named_by_its_lane_or_job() {
     use prw_dev::runners::session_name;
-    assert_eq!(session_name("", "build"), "Features build");
+    assert_eq!(session_name("", "build"), "App features build");
     assert_eq!(session_name("refactor2", "fix"), "Refactor fix");
     assert_eq!(session_name("tools", "plan"), "Tools plan");
     assert_eq!(session_name("errors", "triage"), "Errors triage");
@@ -928,7 +928,7 @@ fn runs_on_names_the_review_after_the_build() {
 fn a_features_builder_session_is_named_for_its_lane() {
     assert_eq!(
         prw_dev::runners::session_name("queue2", "build"),
-        "Features build"
+        "App features build"
     );
 }
 

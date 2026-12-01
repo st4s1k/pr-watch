@@ -136,16 +136,23 @@ impl<'a> NewTicketApi<'a> {
                 let mut shown = Self::preview(&found);
                 shown["change"] = Chat::newest(conn, &id, "changed")
                     .map_or(Value::Null, |one| Self::change_of(&one));
-                let busy = Chat::get(conn, &id)
-                    .and_then(|chat| ChatSession::live(conn, &chat))
-                    .is_some_and(|record| record.state == "working");
+                let messages = Chat::messages(conn, &id, 0);
+                let row = Draft::since_written(&messages)
+                    .iter()
+                    .rfind(|one| one["kind"] == "draft");
+                let unshown = row.is_some_and(|row| {
+                    found["version"].as_i64() > row["fields"]["version"].as_i64()
+                });
+                let busy = unshown
+                    && Chat::get(conn, &id)
+                        .and_then(|chat| ChatSession::live(conn, &chat))
+                        .is_some_and(|record| record.state == "working");
                 let titled = !found["fields"]["summary"]
                     .as_str()
                     .unwrap_or("")
                     .trim()
                     .is_empty();
-                shown["ready"] =
-                    json!(!busy && titled && Chat::newest(conn, &id, "draft").is_some());
+                shown["ready"] = json!(!busy && titled && row.is_some());
                 (200, shown)
             }
             None => Self::missing(NOT_THERE),

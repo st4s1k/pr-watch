@@ -1068,50 +1068,170 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     server.stop();
 }
 
-#[test]
-fn draft_is_ready_only_when_titled_and_session_turn_ended() {
-    let (w, _jira) = setup_new();
-    let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Chat", json!({"about": "retry"}));
+fn started_chat(w: &World, server: &common::server::Server) -> (String, &'static str) {
+    let id = open_started(server, "Chat", json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     assert!(
         common::wait(|| w.session(session).is_some()),
         "chat session exists"
     );
+    (id, session)
+}
+
+fn titled_draft(w: &World, id: &str, session: &str) {
+    let run = |words: &[&str]| say(w, (session, "nt"), words);
+    assert_eq!(
+        run(&[
+            "ticket-draft",
+            id,
+            "set",
+            "type=Sub-task",
+            "project=PRJ",
+            "parent=PRJ-2121",
+            "like=PRJ-2121",
+            "summary=A task"
+        ])
+        .code,
+        0
+    );
+    assert_eq!(run(&["ticket-draft", id, "show"]).code, 0);
+}
+
+#[test]
+fn create_tells_the_chats_session_the_key_once() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], true, "{made}");
+    let needle = format!("{} is created in Jira", made["key"].as_str().unwrap());
+    assert!(common::wait(|| typed_lines(&w, &needle) == 1));
+
+    let again = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(again["ok"], false, "{again}");
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, &needle), 1, "one press, one message");
+    server.stop();
+}
+
+#[test]
+fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+    let hosts = w.s.state().join("sessions");
+    let away = w.s.state().join("sessions.away");
+    std::fs::rename(&hosts, &away).unwrap();
+
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    std::fs::rename(&away, &hosts).unwrap();
+    assert_eq!(made["ok"], true, "{made}");
+    let key = made["key"].as_str().unwrap();
+    let said = format!("Its session did not take the key {key}");
+    assert!(
+        of_kind(&server, &id, "status")
+            .iter()
+            .any(|row| row["text"].as_str().unwrap().starts_with(&said)),
+        "{:?}",
+        of_kind(&server, &id, "status")
+    );
+
+    let needle = format!("{key} is created in Jira");
+    common::ticketworld::check(&w, T0);
+    assert!(common::wait(|| typed_lines(&w, &needle) == 1));
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, &needle), 1, "and only once");
+    server.stop();
+}
+
+#[test]
+fn a_failed_create_tells_the_session_nothing() {
+    let (w, _jira) = setup_people(&[("POST /rest/api/3/issue", r#"400 {"errors":{}}"#)]);
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], false, "{made}");
+    assert_eq!(typed_lines(&w, "is created in Jira"), 0);
+    server.stop();
+}
+
+#[test]
+fn create_with_no_live_session_still_creates() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+    let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
+    assert_eq!(stopped["ok"], true, "{stopped}");
+
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], true, "{made}");
+    assert_eq!(typed_lines(&w, "is created in Jira"), 0);
+    server.stop();
+}
+
+#[test]
+fn a_show_after_create_adds_no_draft_row() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], true, "{made}");
+
+    let shown = say(&w, (session, "nt"), &["ticket-draft", &id, "show"]);
+    assert_eq!(shown.code, 0, "{}", shown.err);
+    assert!(shown.out.contains("no draft to show"), "{}", shown.out);
+    assert_eq!(of_kind(&server, &id, "draft").len(), 1);
+    let read = get(&server, &format!("/api/newticket/draft?chat={id}"));
+    assert_eq!(read["ok"], false, "no draft is made by looking: {read}");
+
+    titled_draft(&w, &id, session);
+    assert_eq!(
+        of_kind(&server, &id, "draft").len(),
+        2,
+        "the next draft gets its own row, though it counts from 1 again"
+    );
+    server.stop();
+}
+
+#[test]
+fn draft_is_ready_once_shown_and_hidden_while_edited() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let event = |kind: &str| {
         let out = w.s.prw(&["event", session, kind]);
         assert_eq!(out.code, 0, "{}", out.err);
     };
+    let path = format!("/api/newticket/draft?chat={id}");
+    let ready = || get(&server, &path)["ready"].clone();
 
     assert_eq!(run(&["ticket-draft", &id, "set", "type=Task"]).code, 0);
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
     event("idle");
-    let path = format!("/api/newticket/draft?chat={id}");
-    assert_eq!(
-        get(&server, &path)["ready"],
-        false,
-        "empty title is not ready"
-    );
+    assert_eq!(ready(), false, "empty title is not ready");
+
+    event("prompt");
+    titled_draft(&w, &id, session);
+    assert_eq!(ready(), true, "shown, and the session works on other work");
+    event("idle");
+    assert_eq!(ready(), true, "shown and idle");
 
     event("prompt");
     assert_eq!(
-        run(&["ticket-draft", &id, "set", "summary=Add the retry flag"]).code,
+        run(&["ticket-draft", &id, "set", "summary=Another"]).code,
         0
     );
-    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
-    assert_eq!(
-        get(&server, &path)["ready"],
-        false,
-        "running turn is not ready"
-    );
-
+    assert_eq!(ready(), false, "edited, not yet shown");
     event("idle");
-    assert_eq!(
-        get(&server, &path)["ready"],
-        true,
-        "titled and idle is ready"
-    );
+    assert_eq!(ready(), true, "a session that is not working");
     assert!(
         chat(&server, &id)["chat"]["buttons"]["draft"].is_null(),
         "{}",

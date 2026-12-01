@@ -609,7 +609,6 @@
   "crates/features/newticket/src/words.rs": {
     "clippy::format_collect": 1,
     "clippy::format_push_string": 2,
-    "clippy::ignored_unit_patterns": 1,
     "clippy::uninlined_format_args": 1
   },
   "crates/features/pr/src/answer.rs": {

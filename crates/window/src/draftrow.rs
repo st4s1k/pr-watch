@@ -53,7 +53,7 @@ impl DraftRow<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<DraftGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        if let Some(said) = self.state.said.as_ref().filter(|said| said.ok) {
+        if let Some(said) = self.state.said.as_ref().filter(|_| self.state.is_created()) {
             ui.horizontal_wrapped(|ui| {
                 prw_ui::controls::dot(ui, t.green, true);
                 ui.label(RichText::new(&said.message).color(t.text));
@@ -90,7 +90,7 @@ impl DraftRow<'_> {
                     .state
                     .said
                     .as_ref()
-                    .filter(|said| !said.message.is_empty())
+                    .filter(|said| !said.ok && !said.message.is_empty())
                 {
                     ui.label(RichText::new(&said.message).color(t.red));
                 }

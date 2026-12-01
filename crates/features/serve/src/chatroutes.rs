@@ -48,12 +48,12 @@ impl ChatRoutes {
 
     async fn read(app: State<App>, Query(ask): Ask) -> Response {
         app.0
-            .on_db(move |_, conn| {
+            .on_db(move |shared, conn| {
                 let since = ask
                     .get("since")
                     .and_then(|since| since.parse().ok())
                     .unwrap_or(0);
-                View::of(conn).read(
+                View::of(&shared.state_dir, conn).read(
                     ask.get("id").map_or("", String::as_str),
                     since,
                     clock::now(),
@@ -211,14 +211,14 @@ impl ChatRoutes {
 
     async fn ticket_chats(app: State<App>, Query(ask): Ask) -> Response {
         app.0
-            .on_db(move |_, conn| {
+            .on_db(move |shared, conn| {
                 let keys = ask.get("keys").cloned().unwrap_or_default();
                 let wanted: Vec<&str> = keys
                     .split(',')
                     .map(str::trim)
                     .filter(|key| !key.is_empty())
                     .collect();
-                (200, View::of(conn).ticket_chats(&wanted))
+                (200, View::of(&shared.state_dir, conn).ticket_chats(&wanted))
             })
             .await
     }

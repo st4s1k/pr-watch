@@ -36,7 +36,7 @@ impl DraftState {
     }
 
     pub fn is_created(&self) -> bool {
-        self.said.as_ref().is_some_and(|said| said.ok)
+        self.said.as_ref().is_some_and(|said| said.ok) && !self.is_ready()
     }
 
     pub fn is_ready(&self) -> bool {
@@ -45,10 +45,6 @@ impl DraftState {
 
     pub fn is_shown(&self) -> bool {
         self.said.is_some() || self.is_ready()
-    }
-
-    pub fn forget(&mut self) {
-        *self = DraftState::default();
     }
 
     pub fn note_opened(&mut self) {
@@ -143,7 +139,7 @@ impl DraftState {
             }
         }
         let Some(chat) = chat else { return };
-        let due = shown && !self.is_created() && now >= self.next;
+        let due = shown && now >= self.next;
         if (self.again || due) && self.reading.is_none() {
             self.again = false;
             self.read(prw, chat);
@@ -157,7 +153,7 @@ impl DraftState {
         if self.again {
             return Some(0.0);
         }
-        (shown && !self.is_created()).then(|| (self.next - now).max(0.0))
+        shown.then(|| (self.next - now).max(0.0))
     }
 
     fn took(&mut self, told: &Told) {
@@ -179,9 +175,22 @@ impl DraftState {
         self.shown = Some(Arc::new(draft));
     }
 
+    fn written(&mut self) {
+        self.reading = None;
+        self.version = None;
+        if let Some(draft) = &mut self.shown {
+            Arc::make_mut(draft).ready = false;
+        }
+    }
+
     fn answered(&mut self, doing: &Doing, told: &Told) {
         match doing {
-            Doing::Write => self.said = Some(Said::of(told)),
+            Doing::Write => {
+                self.said = Some(Said::of(told));
+                if told.ok {
+                    self.written();
+                }
+            }
             Doing::Unlink => {}
             Doing::Title(kept) => match (&mut self.shown, told.ok) {
                 (Some(draft), true) => Arc::make_mut(draft).summary = kept.clone(),

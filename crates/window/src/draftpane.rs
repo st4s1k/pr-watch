@@ -82,7 +82,7 @@ impl DraftPane<'_> {
         {
             ui.label(RichText::new(&said.message).color(t.red));
         }
-        if let Some(said) = self.state.said.as_ref().filter(|said| said.ok) {
+        if let Some(said) = self.state.said.as_ref().filter(|_| self.state.is_created()) {
             ui.horizontal_wrapped(|ui| {
                 prw_ui::controls::dot(ui, t.green, true);
                 ui.label(RichText::new(&said.message).color(t.text));

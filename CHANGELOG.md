@@ -11,6 +11,19 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat session hears when Create made its ticket, and links open
+
+- **Fixed** After **Create it** makes a ticket, the chat's session hears the new key and Jira
+  link once. It goes on by itself and does not ask you to press Create again.
+- **Fixed** If the session does not take the key, the chat says so. PR Watch sends it again.
+- **Fixed** An empty draft no longer makes a `Draft 0` card in the chat.
+- **Fixed** The working spinner, its words and **Stop** stand on one row, also in a narrow pane.
+- **Fixed** A web address, a Jira key and `repo#n` of a watched repo in a message open on click.
+  Code keeps its text.
+- **Fixed** A new draft made after Create shows its own **Create it** row and its own card.
+- **Fixed** The **Create it** row hides only while the session edits the draft. It stays while the
+  session builds or pushes.
+
 ### A review session takes the model row of its pass
 
 - **Fixed** A recheck, your first review, your recheck and the description pass now start on their

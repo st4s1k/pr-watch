@@ -1,5 +1,8 @@
 use prw_core::chat::{Chat, ENDED};
 use prw_core::clock;
+use prw_core::config::Settings;
+use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -14,12 +17,29 @@ const ENDS: [&str; 2] = ["status", "pr-ready"];
 pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 
 pub struct View<'a> {
+    state_dir: &'a StateDir,
     conn: &'a Connection,
 }
 
 impl<'a> View<'a> {
-    pub fn of(conn: &'a Connection) -> Self {
-        Self { conn }
+    pub fn of(state_dir: &'a StateDir, conn: &'a Connection) -> Self {
+        Self { state_dir, conn }
+    }
+
+    fn links(&self) -> Value {
+        let repos: serde_json::Map<String, Value> = Settings::of(self.state_dir)
+            .watched()
+            .into_iter()
+            .flat_map(|repo| {
+                let host = Some(repo.host.as_str())
+                    .filter(|host| !host.is_empty())
+                    .unwrap_or("github.com");
+                let url = json!(format!("https://{host}/{}", repo.repo));
+                let short = repo.repo.rsplit('/').next().unwrap_or("").to_string();
+                [(short, url.clone()), (repo.name, url)]
+            })
+            .collect();
+        json!({"jira": Jira::site_of(self.state_dir), "repos": repos})
     }
 
     fn said(message: &Value) -> String {
@@ -113,7 +133,7 @@ impl<'a> View<'a> {
             200,
             json!({"ok": true, "chat": public, "messages": messages, "live": live, "busy": busy,
                 "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
-                "terminal": terminal}),
+                "terminal": terminal, "links": self.links()}),
         )
     }
 

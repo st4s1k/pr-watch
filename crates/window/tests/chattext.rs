@@ -456,3 +456,50 @@ fn an_indented_fence_under_a_list_item_becomes_a_code_block() {
         ]
     );
 }
+
+#[test]
+fn bare_addresses_keys_and_repo_numbers_become_links() {
+    use prw_window::chatlinks::ChatLinks;
+    let links = ChatLinks {
+        jira: "https://j.example".into(),
+        repos: [("accounts".into(), "https://github.com/o/accounts".into())].into(),
+    };
+    let linked = |line: &str| -> Vec<(String, String)> {
+        links
+            .spans(ChatText::spans(line))
+            .into_iter()
+            .filter_map(|span| span.link.map(|link| (span.text, link)))
+            .collect()
+    };
+    let pair = |text: &str, link: &str| (text.to_string(), link.to_string());
+    assert_eq!(
+        linked("See https://example.com/a?b=1."),
+        [pair(
+            "https://example.com/a?b=1",
+            "https://example.com/a?b=1"
+        )]
+    );
+    assert_eq!(
+        linked("API-8167 and (accounts#197)."),
+        [
+            pair("API-8167", "https://j.example/browse/API-8167"),
+            pair("accounts#197", "https://github.com/o/accounts/pull/197"),
+        ]
+    );
+    let none = Vec::<(String, String)>::new();
+    assert_eq!(linked("`https://example.com API-8167 accounts#197`"), none);
+    assert_eq!(linked("other#197 feature/API-8167 API-8167-fix"), none);
+    assert_eq!(
+        linked("[API-8167](https://a.example)"),
+        [pair("API-8167", "https://a.example")]
+    );
+    let no_jira = ChatLinks::default();
+    assert_eq!(
+        no_jira.spans(ChatText::spans("API-8167")),
+        [plain("API-8167")]
+    );
+    let mut blocks = ChatText::blocks("```\nAPI-8167\n```\n- API-8167");
+    links.blocks(&mut blocks);
+    assert_eq!(blocks[0], Block::Code(vec!["API-8167".into()]));
+    assert!(matches!(&blocks[1], Block::Bullets(items) if items[0][0].link.is_some()));
+}

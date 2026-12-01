@@ -329,6 +329,23 @@ impl ToolsLand {
         }
     }
 
+    fn built_before(w: &mut dyn LandWorld, item: &str, branch: &str) -> bool {
+        let path = w.part_path(item);
+        if w.ahead(branch) > 0 || !Parts::all_built(&w.read(&path)) {
+            return false;
+        }
+        let wt = w.wt();
+        let sha = short(&w.head(&wt));
+        w.hold();
+        w.say(&format!(
+            "  \"{item}\": every part is already on main: it leaves the queue"
+        ));
+        Self::queue_after(w, item, &sha);
+        w.drop_tree(branch);
+        w.let_go();
+        true
+    }
+
     pub fn queue_after(w: &mut dyn LandWorld, item: &str, sha: &str) {
         let part = w.part_path(item);
         let new = w.read(&part);
@@ -513,6 +530,9 @@ impl ToolsLand {
             DevHome::of(&t).display(),
             branch.strip_prefix("tools/").unwrap_or(branch)
         );
+        if Self::built_before(w, item, branch) {
+            return;
+        }
         let (mut fixes, mut last, mut passed) = (0, false, String::new());
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);

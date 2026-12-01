@@ -75,6 +75,7 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).
 - queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or decisions/, or a bold title in DECISIONS.md. It refuses with "name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"; `--force` passes it (2026-11-09).
 - `~/.pr-watch-dev/topics` is git-ignored: a builder's worktree has none of it. An item names a topic file by its full path or carries the facts, and a commit leaves the topic file out (2026-11-15 cron-settings).
+- A brief to the item agent carries the maintainer's yes word for word, or in away mode the line "Dev chat pick, maintainer away, <date>, topic <name>". Without it the agent stops with "FAILED no yes" (2026-12-01 plans-cost).
 
 ## Which lanes matter
 

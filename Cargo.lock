@@ -4558,6 +4558,7 @@ dependencies = [
  "num-traits",
  "portable-pty",
  "proptest",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",

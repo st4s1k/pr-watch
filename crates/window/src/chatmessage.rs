@@ -1,11 +1,14 @@
 use crate::chat::{Attached, Form, Message, Source};
-use crate::chattext::ChatView;
+use crate::chatsurface::ChatSurface;
+use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
     Align, Color32, Context, CornerRadius, Frame, Layout, Margin, OpenUrl, OutputCommand, Plugin,
     Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
+use prw_ui::surface::Held;
+use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 
@@ -57,23 +60,31 @@ impl ChatSelection {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum MessageGo {
     Undo(i64),
     Quote(String),
     Card(String),
     Again,
+    Widget(String),
+    WidgetWrite(String, Held),
+    CloseWidget,
 }
 
 pub struct MessageView<'a> {
     pub message: &'a Message,
     pub last: bool,
     pub run: bool,
+    pub widget: Option<&'a ChatSurface>,
 }
 
 impl MessageView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<MessageGo> {
         crate::profile_fn!();
+        let widget = self.widget.filter(|_| !self.message.fields.closed);
+        if self.message.form() == Form::Surface && widget.is_none() {
+            return None;
+        }
         let gap = if self.run {
             theme::TIGHT_GAP
         } else {
@@ -84,8 +95,48 @@ impl MessageView<'_> {
             Form::Status => self.status(ui),
             Form::Changed => self.changed(ui),
             Form::Working => None,
+            Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
             Form::Says | Form::Asks | Form::Card => self.bubble(ui),
         }
+    }
+
+    fn surface(&self, ui: &mut Ui, shown: &ChatSurface) -> Option<MessageGo> {
+        let t = theme::tokens(ui.ctx());
+        let (fill, stroke) = self.paint(t);
+        let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
+        let root = shown.node();
+        let text = |ui: &mut Ui, words: &str| {
+            let blocks = ChatText::blocks(words);
+            ChatView { blocks: &blocks }.show(ui);
+        };
+        let view = SurfaceView {
+            root: &root,
+            pressed: &self.message.fields.acted,
+            busy: shown.sending.as_deref(),
+            fault: "",
+            text: Some(&text),
+        };
+        ui.push_id(self.message.n, |ui| {
+            Frame::new()
+                .fill(fill)
+                .stroke(stroke)
+                .corner_radius(CornerRadius::same(theme::CARD_CORNER))
+                .inner_margin(Margin::symmetric(
+                    theme::SMALL_MARGIN,
+                    theme::TIGHT_MARGIN * 2,
+                ))
+                .show(ui, |ui| {
+                    ui.set_max_width(wide);
+                    view.show(ui)
+                })
+                .inner
+        })
+        .inner
+        .map(|go| match go {
+            SurfaceGo::Press(id) => MessageGo::Widget(id),
+            SurfaceGo::Write(id, held) => MessageGo::WidgetWrite(id, held),
+            SurfaceGo::Close => MessageGo::CloseWidget,
+        })
     }
 
     fn status(&self, ui: &mut Ui) -> Option<MessageGo> {
@@ -134,7 +185,7 @@ impl MessageView<'_> {
         let edge = |colour: Color32| Stroke::new(theme::KIT_STROKE, colour);
         match self.message.form() {
             Form::Asks => (t.raised, edge(t.amber)),
-            Form::Card => (t.bg, edge(t.edge)),
+            Form::Card | Form::Surface => (t.bg, edge(t.edge)),
             Form::Says if self.message.is_yours() => (t.blue_wash, edge(t.blue_edge)),
             Form::Says | Form::Status | Form::Changed | Form::Working => (t.raised, Stroke::NONE),
         }

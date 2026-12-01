@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use jsonschema::{Draft, Registry, Validator};
-use prw_core::a2ui::{Fault, Message, UserAction};
+use prw_core::a2ui::{Drawn, Fault, Message, UserAction};
 use serde_json::{json, Value};
 
 use crate::Error;
@@ -11,7 +11,8 @@ const BASE: &str = "https://a2ui.org/specification/v1_0/";
 const TO_RENDERER: &str = "agent_to_renderer.json";
 const TO_AGENT: &str = "renderer_to_agent.json";
 const CATALOG: &str = "catalog_definition.json";
-const OURS: &str = include_str!("../a2ui/catalog.json");
+const BASIC: &str = include_str!("../a2ui/catalog.json");
+const INSTRUCTIONS: &str = include_str!("../a2ui/instructions.md");
 const SCHEMAS: [&str; 12] = [
     include_str!("../a2ui/json/agent_capabilities.json"),
     include_str!("../a2ui/json/agent_to_renderer.json"),
@@ -46,16 +47,21 @@ pub struct Check {
 impl Check {
     pub fn ours() -> Result<&'static Check, Fault> {
         static OUR_CHECK: OnceLock<Result<Check, Error>> = OnceLock::new();
-        OUR_CHECK
-            .get_or_init(|| Self::with(OURS))
-            .as_ref()
-            .map_err(|why| {
-                Fault::invalid(
-                    "",
-                    "",
-                    format!("PR Watch's A2UI check did not build: {why}"),
-                )
-            })
+        OUR_CHECK.get_or_init(Self::cut).as_ref().map_err(|why| {
+            Fault::invalid(
+                "",
+                "",
+                format!("PR Watch's A2UI check did not build: {why}"),
+            )
+        })
+    }
+
+    fn cut() -> Result<Check, Error> {
+        let basic: Value = serde_json::from_str(BASIC)?;
+        Self::with(&serde_json::to_string_pretty(&Drawn::catalog(
+            basic,
+            INSTRUCTIONS,
+        ))?)
     }
 
     pub fn with(catalog: &str) -> Result<Check, Error> {

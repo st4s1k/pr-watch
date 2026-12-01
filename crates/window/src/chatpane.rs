@@ -4,6 +4,7 @@ use crate::chattabview::ChatTabView;
 use crate::draftrow::DraftGo;
 use crate::sessions::Watch;
 use eframe::egui::{Frame, RichText, Ui};
+use prw_ui::surface::Held;
 use prw_ui::tabs::{TabGo, TabStrip};
 use prw_ui::theme;
 
@@ -20,6 +21,9 @@ pub enum ChatGo {
     End,
     Undo(i64),
     Card(i64, String),
+    Widget(i64, String),
+    WidgetWrite(i64, String, Held),
+    CloseWidget(i64),
     Terminal(Watch),
     Draft(DraftGo),
 }

@@ -1,0 +1,147 @@
+{
+ "ok": true,
+ "chat": {
+  "id": "ab12cd34",
+  "spec": "Chat",
+  "state": "started",
+  "hold": "",
+  "view": "",
+  "buttons": {},
+  "settles": [],
+  "borrowed": false
+ },
+ "messages": [
+  {
+   "n": 1,
+   "at": "2026-11-23T14:31:00Z",
+   "who": "you",
+   "kind": "say",
+   "run": false,
+   "settled": false,
+   "buttons": [],
+   "text": "Rename the PR, please.",
+   "fields": {}
+  },
+  {
+   "n": 2,
+   "at": "2026-11-23T14:32:00Z",
+   "who": "session",
+   "kind": "surface",
+   "run": false,
+   "settled": false,
+   "buttons": [],
+   "text": "",
+   "fields": {
+    "surfaceId": "rename",
+    "messages": [
+     {
+      "version": "1.0",
+      "createSurface": {
+       "surfaceId": "rename",
+       "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+       "components": [
+        {
+         "id": "root",
+         "component": "Card",
+         "child": "form"
+        },
+        {
+         "id": "form",
+         "component": "Column",
+         "children": [
+          "ask",
+          "title",
+          "post"
+         ]
+        },
+        {
+         "id": "ask",
+         "component": "Text",
+         "text": "Rename orders #186?"
+        },
+        {
+         "id": "title",
+         "component": "TextField",
+         "label": "Title",
+         "value": {
+          "@path": "/form/title"
+         }
+        },
+        {
+         "id": "post-text",
+         "component": "Text",
+         "text": "Post the note"
+        },
+        {
+         "id": "post",
+         "component": "Button",
+         "child": "post-text",
+         "variant": "primary",
+         "action": {
+          "event": {
+           "name": "rename",
+           "context": {
+            "pr": "orders#186",
+            "title": {
+             "@path": "/form/title"
+            }
+           }
+          }
+         }
+        }
+       ],
+       "dataModel": {
+        "form": {
+         "title": "Void the payment check"
+        }
+       }
+      }
+     }
+    ],
+    "acted": []
+   }
+  },
+  {
+   "n": 3,
+   "at": "2026-11-23T14:33:00Z",
+   "who": "session",
+   "kind": "surface",
+   "run": false,
+   "settled": false,
+   "buttons": [],
+   "text": "",
+   "fields": {
+    "surfaceId": "switch",
+    "messages": [
+     {
+      "version": "1.0",
+      "createSurface": {
+       "surfaceId": "switch",
+       "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+       "components": [
+        {
+         "id": "root",
+         "component": "Text",
+         "text": {
+          "@path": "/line"
+         }
+        }
+       ],
+       "dataModel": {
+        "line": "Auto-fix is on for orders #186."
+       }
+      }
+     }
+    ],
+    "acted": []
+   }
+  }
+ ],
+ "live": null,
+ "busy": false,
+ "now": "",
+ "nowSince": "",
+ "noAnswer": false,
+ "seen": 3,
+ "working": ""
+}

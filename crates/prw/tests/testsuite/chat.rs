@@ -1154,4 +1154,46 @@ mod chat_widgets {
         assert_eq!(acts[0]["fields"]["a2ui"]["action"]["surfaceId"], "draft");
         server.stop();
     }
+
+    const ROWS: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"repos","components":[{"id":"root","component":"List","children":{"componentId":"pick","path":"/items"}},{"id":"pick","component":"Button","child":"label","action":{"event":{"name":"pick","context":{"repo":{"@path":"name"}}}}},{"id":"label","component":"Text","text":{"@path":"name"}}],"dataModel":{"items":[{"name":"orders"},{"name":"billing"}]}}}"#;
+
+    #[test]
+    fn each_row_of_a_list_of_buttons_is_pressed_once_on_its_own() {
+        let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
+        let server = serve_at(&w, "rows", T0);
+        let id = open_started(&server, "Chat", json!({"about": "repos"}));
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()), "its own session");
+        let kept = say(&w, (mine, "rows"), &["chat", &id, "widget", ROWS]);
+        assert_eq!(kept.code, 0, "{}", kept.err);
+        let n = of_kind(&server, &id, "surface")[0]["n"].clone();
+        let press = |row: usize, repo: &str| {
+            json!({"id": id, "n": n, "label": repo, "key": format!("pick@/items/{row}"),
+                "action": {"name": "pick", "sourceComponentId": "pick", "context": {"repo": repo}}})
+        };
+
+        let answers = [
+            post(&server, "/api/chat/widget", &press(0, "orders")),
+            post(&server, "/api/chat/widget", &press(1, "billing")),
+            post(&server, "/api/chat/widget", &press(0, "orders")),
+        ];
+
+        for answer in &answers {
+            assert_eq!(answer["ok"], true, "{answer}");
+        }
+        let needle = r#""sourceComponentId":"pick""#;
+        assert!(
+            wait(|| sent(&w, "rows", needle).len() == 2),
+            "one action line per row"
+        );
+        let acts = of_kind(&server, &id, "action");
+        let said: Vec<&str> = acts.iter().filter_map(|one| one["text"].as_str()).collect();
+        assert_eq!(said, ["orders", "billing"]);
+        let shown = of_kind(&server, &id, "surface");
+        assert_eq!(
+            shown[0]["fields"]["acted"],
+            json!(["pick@/items/0", "pick@/items/1"])
+        );
+        server.stop();
+    }
 }

@@ -104,13 +104,18 @@ question is answered in words, never by the box itself.
     changes in place. `deleteSurface` closes it, and the id is free again.
     A press posts `/api/chat/widget`. It adds an `action` message, your bubble with the button's label, and types one
     A2UI `action` line into the session. The message keeps that line in `fields.a2ui`, since the window reads
-    `fields.action` as text. A second press of the same button sends nothing.
+    `fields.action` as text. A second press of the same button sends nothing. A button of a list's row is kept
+    with its row (`key`, `pick@/items/1`), so each row is pressed on its own.
     `/api/chat/widget/close` closes a widget and sends nothing.
     Left out of A2UI: the A2A extension, the capabilities messages, function calls both ways and `sendDataModel`.
     The values a session needs come in the action's `context`.
     The toolkit draws a widget (`SurfaceView` in prw-ui), and the UI kit pane shows four in their five states.
-    The window draws widgets in the thread from part 12 of the one chat item. Until then the first prompt does not
-    name the word.
+    The window draws each open widget in the thread (`ChatSurface` in prw-window) and resolves its bindings, templates
+    and checks with `Dynamic` (prw-core). Text typed in a widget stays across a read. A press posts the event with its
+    `context` resolved; an `openUrl` press opens the address and sends nothing.
+    The catalog is A2UI's basic catalog cut by `Drawn` (prw-core): 13 components and 12 functions, with our
+    `a2ui/instructions.md`. `a2ui/SOURCE.md` lists what is left out, with why. The first prompt names the word and
+    `widget --catalog`.
 
 ## 5. The check that stops "missing permission" bugs
 

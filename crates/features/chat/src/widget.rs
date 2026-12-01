@@ -17,6 +17,7 @@ pub struct Press<'p> {
     pub label: &'p str,
     pub name: &'p str,
     pub source: &'p str,
+    pub key: &'p str,
     pub context: Value,
 }
 
@@ -152,6 +153,11 @@ impl<'a> Widget<'a> {
         Ok(())
     }
 
+    fn presses(key: &str, source: &str) -> bool {
+        key.strip_prefix(source)
+            .is_some_and(|scope| scope.is_empty() || scope.starts_with('@'))
+    }
+
     pub fn act(&mut self, session: &ChatSession, press: Press) -> Result<Vec<Value>, Failure> {
         let check = Check::ours()?;
         let shown = self.surface(press.n)?;
@@ -172,8 +178,14 @@ impl<'a> Widget<'a> {
                 press.source
             )));
         }
+        if !Self::presses(press.key, press.source) {
+            return Err(refused(format!(
+                "{} is no press of {}.",
+                press.key, press.source
+            )));
+        }
         let acted: Vec<Value> = fields["acted"].as_array().cloned().unwrap_or_default();
-        if acted.iter().any(|one| one == press.source) {
+        if acted.iter().any(|one| one == press.key) {
             return Ok(Vec::new());
         }
         let context = if press.context.is_object() {
@@ -191,7 +203,7 @@ impl<'a> Widget<'a> {
         check.action(&action)?;
         let (conn, chat, now) = (&mut *self.conn, self.chat, self.now);
         let mut pressed = acted.clone();
-        pressed.push(json!(press.source));
+        pressed.push(json!(press.key));
         Chat::mark(conn, &chat.id, press.n, "acted", json!(pressed));
         session
             .act(conn, press.label, &action, now)

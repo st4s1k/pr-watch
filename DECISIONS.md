@@ -551,7 +551,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The window's controls list is its feature map: one test presses each listed control by label](decisions/the-windows-controls-list-is-its-feature-map-one.md)** — 2026-11-23
 - **[The devboard's ship runs fmt and clippy like the app's](decisions/the-devboards-ship-runs-fmt-and-clippy-like-the.md)** — 2026-11-23
 - **[The window never goes through a command: it calls the Rust code in its own process (2026-12-01).](decisions/the-window-never-goes-through-a-prw-command.md)** — 2026-11-23
-- **[Two tools, kept apart in the code: `prw` reviews, `dlvr` delivers (2026-12-01).](decisions/two-tools-prw-reviews-others-prs-dlvr-delivers-yours.md)** — 2026-12-01
+- **[Two tools, kept apart in the code: `pr-watch` reviews, `ticket-workflow` delivers; both ship inside the app, never on PATH (2026-12-01).](decisions/two-tools-prw-reviews-others-prs-dlvr-delivers-yours.md)** — 2026-12-01
 - **[There is no server: the app is one process that holds the window and the loops (2026-12-01).](decisions/there-is-no-server-the-app-is-one-process-that.md)** — 2026-12-01
 - **[The runners' cargo builds on a disk of its own, whose fsevents log is off](decisions/the-runners-cargo-builds-on-a-disk-of-its-own.md)** — 2026-11-24
 - **[At most two cargo builds at once on this Mac](decisions/at-most-two-cargo-builds-at-once-on-this-mac.md)** — 2026-11-24

@@ -621,46 +621,6 @@ mod chats {
             listed.out
         );
 
-        assert_eq!(
-            say(
-                &w,
-                (story_id, "tell"),
-                &["ask", "PRJ-2121", "Which", "flag?"]
-            )
-            .code,
-            0
-        );
-        let asked = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "The void flag"}),
-        );
-        assert_eq!(asked["ok"], true, "{asked}");
-        assert!(
-            wait(|| log_lines(&w, "tell", "The void flag") >= 1),
-            "{asked} {:?}",
-            thread(&server, &id)
-        );
-        assert_eq!(
-            log_lines(&w, "tell", "The void flag"),
-            1,
-            "once, to the story's session"
-        );
-        assert_eq!(of_kind(&server, &id, "say")[0]["text"], "The void flag");
-        assert_eq!(of_kind(&server, &id, "say")[0]["who"], "you");
-        let more = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "And a second thing"}),
-        );
-        assert_eq!(more["ok"], true, "{more}");
-        assert!(wait(|| log_lines(&w, "tell", "And a second thing") >= 1));
-        assert_eq!(
-            log_lines(&w, "tell", "And a second thing"),
-            1,
-            "no question is open now: it goes to the chat's own session"
-        );
-
         let logs = w.s.home().join(".claude/projects/story");
         std::fs::create_dir_all(&logs).unwrap();
         let lines = [
@@ -763,6 +723,41 @@ mod chats {
         assert_eq!(outside.code, 2, "{}", outside.out);
         let nobody = run(&["sessions", &id, "tell", "fix#999", "x"]);
         assert_eq!(nobody.code, 2, "{}", nobody.out);
+        server.stop();
+    }
+
+    #[test]
+    fn a_message_typed_while_a_work_sessions_question_is_open_goes_to_the_chats_own_session() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "own", T0);
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
+        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
+        assert!(wait(|| w.session(mine).is_some()), "the chat's own session");
+        let asked = say(
+            &w,
+            (story_id, "own"),
+            &["ask", "PRJ-2121", "Which", "flag?"],
+        );
+        assert_eq!(asked.code, 0, "{}", asked.err);
+
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "The void flag"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        assert!(wait(|| log_lines(&w, "own", "The void flag") >= 1));
+
+        let yours = of_kind(&server, &id, "say");
+        assert_eq!(yours.len(), 1, "{yours:?}");
+        assert_eq!(yours[0]["who"], "you");
+        assert_eq!(
+            yours[0]["fields"]["sent"], true,
+            "sent to the chat's own session, not taken as the ticket's answer: {sent}"
+        );
         server.stop();
     }
 

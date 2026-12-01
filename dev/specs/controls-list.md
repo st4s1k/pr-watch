@@ -101,13 +101,15 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Chats (side column)
 - Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: Chat › the thread · sends GET /api/chat?id=ab12cd34
-- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New ticket · window: My tickets › Chat
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat
 - Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: Chat › Undo
 - Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: Chat › the end of the thread
 - Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop · at once: Stopping…
 - Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own · window: Chat › End chat session · at once: Ending…
+- Chat, Clear: ends the tab's session and opens a clean chat in the same tab (button) · `POST /api/chat/clear` · rust-chat · test: chats · window: Chat › Clear · at once: Clearing…
+- Chat, a tab's title picks it and its × hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat
 - Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat, new messages · sends POST /api/chat/open
 - New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: Chat › the draft · sends GET /api/newticket/draft?chat=ab12cd34
 - New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: Chat › Create it

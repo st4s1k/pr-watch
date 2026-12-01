@@ -14,11 +14,22 @@ pub struct ChatBox<'a> {
     pub input: &'a mut ChatInput,
     pub off: &'a str,
     pub busy: bool,
+    pub session: &'a str,
 }
 
 impl ChatBox<'_> {
     pub fn id() -> Id {
         Id::unique("chat_box_field")
+    }
+
+    pub fn hint(off: &str, session: &str) -> String {
+        if !off.is_empty() {
+            off.to_string()
+        } else if session.is_empty() {
+            "Message".to_string()
+        } else {
+            format!("Message {session}")
+        }
     }
 
     pub fn show(&mut self, ui: &mut Ui) -> Option<BoxGo> {
@@ -51,11 +62,7 @@ impl ChatBox<'_> {
                 go = Some(BoxGo::Send);
             }
         }
-        let hint = if self.off.is_empty() {
-            "Message"
-        } else {
-            self.off
-        };
+        let hint = Self::hint(self.off, self.session);
         ui.add(
             TextEdit::multiline(&mut self.input.text)
                 .id(id)

@@ -1,0 +1,213 @@
+mod common;
+
+use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_window::app::App;
+use prw_window::chatbox::ChatBox;
+use prw_window::chatstate::ChatUse;
+use prw_window::pane::Pane;
+use prw_window::prw::Told;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+const OLD: &str = "We agreed the void should close the payment check. Make a ticket for it.";
+
+fn dock(prw: Watching) -> Harness<'static, App> {
+    let mut harness = window("chattabs.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness
+}
+
+fn opened(harness: &mut Harness<'static, App>, using: ChatUse) {
+    harness.state_mut().open_chat(using);
+    harness.run_steps(10);
+}
+
+fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
+    seen.lock()
+        .unwrap()
+        .tool_posts
+        .iter()
+        .filter(|(at, _)| at == path)
+        .map(|(_, body)| body.clone())
+        .collect()
+}
+
+fn tabs(harness: &Harness<'static, App>) -> usize {
+    harness.state().state.chats.tabs.len()
+}
+
+fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
+    harness.query_all_by_label(label).next().is_some()
+}
+
+fn clean_thread() -> Told {
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    body["chat"]["id"] = json!("ef56ab78");
+    body["messages"] = json!([]);
+    Told { ok: true, body }
+}
+
+#[test]
+fn opening_a_chat_twice_gives_one_tab() {
+    let (prw, seen) = Watching::new();
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    assert_eq!(tabs(&harness), 1);
+    assert_eq!(posted(&seen, "/api/chat/open").len(), 1);
+}
+
+#[test]
+fn hiding_a_tab_posts_nothing_and_the_cards_chat_brings_it_back() {
+    let (prw, seen) = Watching::new();
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    harness.get_by_label("Hide Chat \u{b7} SHOP-4664").click();
+    harness.run_steps(4);
+    assert_eq!(tabs(&harness), 0);
+    assert_eq!(posted(&seen, "/api/chat/close"), [] as [Value; 0]);
+    assert_eq!(posted(&seen, "/api/chat/stop"), [] as [Value; 0]);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    assert_eq!(tabs(&harness), 1);
+    let back = harness.state().state.chats.current().unwrap();
+    assert_eq!(back.id.as_deref(), Some("ab12cd34"));
+    assert!(shown(&harness, OLD), "its thread is back");
+}
+
+#[test]
+fn clear_gives_a_clean_chat_in_the_same_tab_and_shows_no_old_bubble() {
+    let (prw, seen) = Watching::new();
+    let cleared = Told {
+        ok: true,
+        body: json!({"ok": true, "chat": {"id": "ef56ab78", "state": "stopped"}}),
+    };
+    let first = Watching::tool_world("/api/chat");
+    let prw = prw
+        .tool_post_answers("/api/chat/clear", vec![cleared])
+        .tool_read_answers("/api/chat", vec![first, clean_thread()]);
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    assert!(shown(&harness, OLD));
+    harness.get_by_label("Clear").click();
+    harness.run_steps(10);
+    assert_eq!(
+        posted(&seen, "/api/chat/clear"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+    assert_eq!(tabs(&harness), 1);
+    let tab = harness.state().state.chats.current().unwrap();
+    assert_eq!(tab.id.as_deref(), Some("ef56ab78"));
+    assert_eq!(tab.using, Some(ChatUse::clean()));
+    assert!(!shown(&harness, OLD), "no old bubble");
+}
+
+#[test]
+fn plus_opens_a_new_tab_with_no_context() {
+    let (prw, seen) = Watching::new();
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    harness.get_by_label("New chat").click();
+    harness.run_steps(10);
+    assert_eq!(tabs(&harness), 2);
+    assert_eq!(harness.state().state.chats.picked, 1);
+    assert_eq!(
+        posted(&seen, "/api/chat/open").last(),
+        Some(&json!({"args": {}}))
+    );
+    harness.get_by_label("New chat").click();
+    harness.run_steps(10);
+    assert_eq!(tabs(&harness), 3, "a clean chat always opens a tab");
+}
+
+#[test]
+fn the_placeholder_names_the_session_before_it_starts() {
+    let mut named: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    named["session"] = json!("SHOP-4664-ticket-chat");
+    let (prw, _seen) = Watching::new();
+    let prw = prw.tool_read_answers(
+        "/api/chat",
+        vec![Told {
+            ok: true,
+            body: named,
+        }],
+    );
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    let tab = harness.state().state.chats.current().unwrap();
+    let session = &tab.thread.as_ref().unwrap().session;
+    assert_eq!(ChatBox::hint("", session), "Message SHOP-4664-ticket-chat");
+    assert_eq!(ChatBox::hint("", ""), "Message");
+    assert_eq!(
+        ChatBox::hint("Its session starts in the new repo", session),
+        "Its session starts in the new repo"
+    );
+}
+
+#[test]
+fn opening_a_chat_shows_the_hidden_chat_panel() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = dock(prw);
+    harness.state_mut().close_pane(Pane::Chat);
+    harness.run_steps(2);
+    assert!(!harness.state().on_screen(Pane::Chat));
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    assert!(harness.state().on_screen(Pane::Chat));
+}
+
+#[test]
+fn a_message_that_arrives_in_a_tab_behind_is_not_seen_until_you_pick_it() {
+    let mut newer: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    newer["messages"] = json!([{"n": 5, "at": "2026-11-23T14:40:00Z", "who": "session", "kind": "say",
+        "run": false, "settled": false, "buttons": [], "fields": {}, "text": "The check is closed now."}]);
+    newer["seen"] = json!(4);
+    newer["unread"] = json!(true);
+    let newer = Told {
+        ok: true,
+        body: newer,
+    };
+    let first = Watching::tool_world("/api/chat");
+    let opened_as = |id: &str| Told {
+        ok: true,
+        body: json!({"ok": true, "chat": {"id": id, "state": "stopped"}}),
+    };
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![opened_as("ab12cd34"), opened_as("ef56ab78")],
+        )
+        .tool_read_answers(
+            "/api/chat",
+            vec![first, clean_thread(), newer.clone(), newer.clone(), newer],
+        );
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    opened(&mut harness, ChatUse::clean());
+    let told = |seen: &Arc<Mutex<Seen>>| {
+        posted(seen, "/api/chat/seen")
+            .into_iter()
+            .filter(|body| body["id"] == "ab12cd34")
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(&seen), vec![json!({"id": "ab12cd34", "n": 4})]);
+    let later = harness.ctx.input(|i| i.time) + 31.0;
+    harness.input_mut().time = Some(later);
+    harness.run_steps(6);
+    let behind = &harness.state().state.chats.tabs[0];
+    assert_eq!(
+        behind.thread.as_ref().unwrap().last(),
+        5,
+        "the tab behind was read"
+    );
+    assert_eq!(told(&seen).len(), 1, "a tab behind never posts seen");
+    harness.state_mut().state.chats.pick(0);
+    harness.run_steps(4);
+    assert_eq!(
+        told(&seen).last(),
+        Some(&json!({"id": "ab12cd34", "n": 5})),
+        "picked and shown, it is seen"
+    );
+}

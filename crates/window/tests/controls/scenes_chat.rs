@@ -8,14 +8,20 @@ const SEND_AGAIN: &str = include_str!("../worlds/chat-send-again.json");
 const START_AGAIN: &str = include_str!("../worlds/chat-start-again.json");
 const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
 
-const OPEN: Target = Target::label("New ticket");
+const OPEN: Target = Target::label("New chat");
 
 pub struct ChatScenes;
 
 impl ChatScenes {
     pub fn all() -> Vec<Scene> {
         vec![
-            Scene::of("Chat › New ticket", Pane::Chat, Worlds::prs).sends("POST /api/chat/open"),
+            Scene::of("Chat › New chat", Pane::Chat, Worlds::prs).sends("POST /api/chat/open"),
+            Scene::of("Chat › Clear", Pane::Chat, Worlds::prs)
+                .after(&[OPEN])
+                .sends("POST /api/chat/clear"),
+            Scene::of("Chat › Hide Chat", Pane::Chat, Worlds::prs)
+                .after(&[OPEN])
+                .hides("Hide Chat"),
             Scene::of("Chat › the thread", Pane::Chat, Worlds::prs)
                 .pressing(OPEN)
                 .sends("GET /api/chat?id=ab12cd34"),

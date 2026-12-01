@@ -89,6 +89,10 @@ impl<'a> View<'a> {
             );
         };
         let doing = ChatSession::live(self.conn, &chat);
+        let session = doing.as_ref().map_or_else(
+            || ChatSession::of(self.state_dir, &chat).name(self.conn),
+            |record| record.id.clone(),
+        );
         let public = Spec::public(&chat);
         let mut all = Chat::messages(self.conn, &chat.id, 0);
         Thread::worded(&public, &mut all);
@@ -102,6 +106,8 @@ impl<'a> View<'a> {
                     && clock::parse(last["at"].as_str().unwrap_or(""))
                         .is_some_and(|at| Ask::unanswered(at, now))
             });
+        let waits = Self::line_of(&all).1;
+        let unread = Self::unread(&all, chat.seen);
         let messages: Vec<Value> = all
             .into_iter()
             .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
@@ -133,7 +139,7 @@ impl<'a> View<'a> {
             200,
             json!({"ok": true, "chat": public, "messages": messages, "live": live, "busy": busy,
                 "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
-                "terminal": terminal, "links": self.links()}),
+                "terminal": terminal, "waits": waits, "unread": unread, "session": session, "links": self.links()}),
         )
     }
 
@@ -157,3 +163,7 @@ impl<'a> View<'a> {
         json!({"ok": true, "chats": found})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/view.rs"]
+mod tests;

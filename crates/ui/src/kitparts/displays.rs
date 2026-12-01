@@ -6,6 +6,7 @@ use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateE
 use crate::parts;
 use crate::spin::Spin;
 use crate::stepbar::{step_bar, Seg};
+use crate::tabs::{TabMark, TabStrip};
 use crate::theme::{self, board::Tone as BoardTone, Tone};
 use crate::widgets::{self, Mark};
 use egui::{Rect, Sense, Ui};
@@ -26,6 +27,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(InlinePiecesPart),
         Box::new(CodeBlockPart),
         Box::new(StepBarPart),
+        Box::new(ChatTabPart),
     ]
 }
 
@@ -768,5 +770,66 @@ impl Part for CodeBlockPart {
             ui.set_max_width(theme::KIT_INLINE_WIDTH);
             let _ = crate::codeblock::CodeBlock::show(ui, &code);
         });
+    }
+}
+
+pub struct ChatTabPart;
+
+impl Part for ChatTabPart {
+    fn id(&self) -> &'static str {
+        "chat-tab"
+    }
+
+    fn title(&self) -> &'static str {
+        "Chat tab"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Bar
+    }
+
+    fn note(&self) -> &'static str {
+        "The chat dock's tab strip: a mark, the title and a hide cross per tab, then New chat."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["dot", "icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "title",
+            "Chat \u{b7} PRJ-7",
+            "The tab's title.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Shown,
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let mark = match state {
+            PartState::Normal => TabMark::Unread,
+            PartState::Hover => TabMark::Waits,
+            PartState::Disabled => TabMark::Stopped,
+            PartState::Busy => TabMark::Working,
+            PartState::Error => TabMark::Ended,
+        };
+        let tabs = [
+            (fixture.text("title").to_string(), mark),
+            ("Chat".to_string(), TabMark::None),
+        ];
+        TabStrip {
+            tabs: &tabs,
+            picked: 0,
+        }
+        .show(ui);
     }
 }

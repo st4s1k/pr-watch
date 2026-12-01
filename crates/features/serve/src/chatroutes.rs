@@ -35,6 +35,7 @@ impl ChatRoutes {
             )
             .route("/api/chat/stop", post(Self::stop))
             .route("/api/chat/close", post(Self::close))
+            .route("/api/chat/clear", post(Self::clear))
             .route("/api/chat/undo", post(Self::undo))
             .route("/api/chat/seen", post(Self::seen))
             .route("/api/ticketchat", get(Self::ticket_chats))
@@ -88,42 +89,6 @@ impl ChatRoutes {
             .await
     }
 
-    fn ticket_answer(
-        shared: &Shared,
-        conn: &mut Connection,
-        request: &Value,
-        now: i64,
-    ) -> Option<(u16, Value)> {
-        let chat = Chat::get(conn, request["id"].as_str()?)?;
-        let text = request["text"]
-            .as_str()
-            .filter(|text| !text.trim().is_empty())?;
-        let messages = Chat::messages(conn, &chat.id, 0);
-        let asked = messages.iter().rev().find(|one| one["kind"] == "ask")?;
-        let key = asked["fields"]["key"].as_str()?;
-        let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let open = prw_tickets::question::Question::asked(conn, key)
-            .filter(|open| *open == line(asked["text"].as_str().unwrap_or("")))?;
-        let _ = open;
-        let said = prw_tickets::Answer { key, text }.send(
-            &shared.state_dir,
-            &shared.registry,
-            conn,
-            &Value::Null,
-            now,
-        );
-        Some(match said {
-            Ok(message) => {
-                let n = Chat::add(conn, &chat.id, "you", "say", text, &json!({}), now).unwrap_or(0);
-                (
-                    200,
-                    json!({"ok": true, "message": message, "messages": Chat::messages(conn, &chat.id, n - 1)}),
-                )
-            }
-            Err(why) => (409, json!({"ok": false, "message": why.to_string()})),
-        })
-    }
-
     fn card_text(shared: &Shared, id: &str) -> String {
         let Ok(conn) = shared.reader() else {
             return String::new();
@@ -155,11 +120,9 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let now = clock::now();
-                Self::ticket_answer(shared, conn, &request, now).unwrap_or_else(|| {
-                    Api::new(&shared.state_dir, conn, now)
-                        .with_card(&card)
-                        .send(&request)
-                })
+                Api::new(&shared.state_dir, conn, now)
+                    .with_card(&card)
+                    .send(&request)
             })
             .await
     }
@@ -189,6 +152,16 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let answer = Api::new(&shared.state_dir, conn, clock::now()).close(&request);
+                Self::finish(shared, conn, &request);
+                answer
+            })
+            .await
+    }
+
+    async fn clear(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                let answer = Api::new(&shared.state_dir, conn, clock::now()).clear(&request);
                 Self::finish(shared, conn, &request);
                 answer
             })

@@ -127,6 +127,20 @@ impl<'a> Api<'a> {
         }
     }
 
+    pub fn clear(&mut self, request: &Value) -> (u16, Value) {
+        let chat = match self.chat_of(request) {
+            Ok(chat) => chat,
+            Err(missing) => return missing,
+        };
+        if let Err(why) = ChatSession::of(self.state_dir, &chat).close(self.conn, self.now) {
+            return Self::answer(409, &why.to_string());
+        }
+        match Chat::open_record(self.conn, &json!({}), self.now) {
+            Ok(clean) => (200, json!({"ok": true, "chat": Spec::public(&clean)})),
+            Err(why) => Self::answer(500, &why.to_string()),
+        }
+    }
+
     pub fn undo(
         &mut self,
         request: &Value,

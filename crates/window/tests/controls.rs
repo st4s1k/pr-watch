@@ -347,7 +347,7 @@ mod walk {
         walked(
             "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending\u{2026}",
             Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
-                .after(&[Target::label("New ticket")])
+                .after(&[Target::label("New chat")])
                 .sends("POST /api/chat/close"),
         )
         .expect("End chat session shows Ending… at once before any answer");

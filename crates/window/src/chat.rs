@@ -5,9 +5,6 @@ use crate::sessions::Watch;
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 
-pub const NEW_TICKET: &str = "New ticket";
-pub const TICKET: &str = "Ticket";
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ChatRecord {
@@ -191,6 +188,19 @@ pub struct Thread {
     pub terminal: Option<Watch>,
     #[serde(deserialize_with = "null_default")]
     pub links: ChatLinks,
+    #[serde(flatten)]
+    pub marks: Marks,
+    #[serde(deserialize_with = "null_default")]
+    pub session: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Marks {
+    #[serde(deserialize_with = "null_default")]
+    pub waits: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub unread: bool,
 }
 
 impl Thread {

@@ -91,8 +91,13 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   **Stop** on the ticket's card stays. The session is named `<ticket>-<repo>-ticket-chat`
   (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session on its ticket.
 - What you paste in a message reaches the session as you typed it: nothing is cut out of it.
-- When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
-  it, so an answer is sent once, wherever you typed it.
+- Each chat is a tab of the Chat panel. A mark on a tab says it waits for you (amber), has news (blue) or works
+  (three dots); a stopped or ended chat is dim. **×** hides the tab and its session runs on; the card's Chat brings it
+  back. **+** opens a clean chat. **Clear** ends the tab's session and starts a clean chat in the same tab; the old
+  thread stays kept but is no longer shown. The box's placeholder names the session it speaks to, and the box speaks
+  only to that session.
+- When a work session asks a question, tell the chat what you decide. The chat's own session passes it on; the box
+  never answers the work session by itself.
 - A session the chat messaged can ask you a question in the chat. Your next message goes to that session.
 - Ask for what a button of the card does, in words: "rebase it now" or "pause the review". The chat presses that button for you
   with `prw press <button>`, and `prw press` alone lists the buttons. A press PR Watch refuses says why.

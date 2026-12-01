@@ -92,6 +92,7 @@ pub struct Fake {
     pub cloud_tips: VecDeque<Option<(&'static str, &'static str)>>,
     pub cloud_tasks: Vec<String>,
     pub cloud_blocks: Vec<String>,
+    pub rams: VecDeque<u64>,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -141,6 +142,7 @@ pub fn world(runs: &[Run]) -> Fake {
         cloud_tips: VecDeque::new(),
         cloud_tasks: vec![],
         cloud_blocks: vec![],
+        rams: VecDeque::new(),
     }
 }
 
@@ -353,6 +355,9 @@ impl World for Fake {
     }
     fn cloud_blocked(&mut self, why: &str) {
         self.cloud_blocks.push(why.to_string());
+    }
+    fn ram_used(&mut self) -> Option<u64> {
+        self.rams.pop_front()
     }
     fn usage(&mut self, sids: &[String]) -> String {
         format!("$0.42 of [{}]", sids.join(","))

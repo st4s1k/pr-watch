@@ -449,8 +449,8 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     });
                     row.col(|ui| {
                         sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                            runs_on_pick(ui, b, s, key)
-                        })
+                            runs_on_pick(ui, b, s, key);
+                        });
                     });
                     row.col(|ui| {
                         ui.add_space(ui.spacing().button_padding.x);
@@ -509,7 +509,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                                 Sources::pick(ui, b, s, key)
                             });
                             sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                                runs_on_pick(ui, b, s, key)
+                                runs_on_pick(ui, b, s, key);
                             });
                             ui.horizontal(|ui| {
                                 ui.add_space(ui.spacing().button_padding.x);

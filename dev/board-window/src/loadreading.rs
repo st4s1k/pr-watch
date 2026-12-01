@@ -25,14 +25,7 @@ impl Texts {
         Texts {
             ps: Self::run("ps", &["-Ao", "pid,pcpu,rss,ucomm,args"]),
             vm_stat: Self::run("vm_stat", &[]),
-            sysctl: Self::run(
-                "sysctl",
-                &[
-                    "hw.memsize",
-                    "vm.swapusage",
-                    "kern.memorystatus_vm_pressure_level",
-                ],
-            ),
+            sysctl: Self::run("sysctl", &Memory::SYSCTL),
             df_main: Self::run("df", &["-k", "/"]),
             df_builds: builds
                 .mounted()
@@ -40,7 +33,7 @@ impl Texts {
         }
     }
 
-    fn run(program: &str, args: &[&str]) -> String {
+    pub(crate) fn run(program: &str, args: &[&str]) -> String {
         let out = Command::new(program).args(args).env("LC_ALL", "C").output();
         out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
             .unwrap_or_default()

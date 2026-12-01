@@ -75,6 +75,7 @@ struct Kit {
     names_parts: bool,
     cloud: bool,
     tries: usize,
+    compare: String,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -537,6 +538,9 @@ impl BuildWorld for Kit {
     }
     fn cloud_prompt(&mut self) -> String {
         "CLOUD PROMPT".into()
+    }
+    fn cloud_compare(&mut self) -> Option<String> {
+        (!self.compare.is_empty()).then(|| self.compare.clone())
     }
     fn review_on(&mut self, size: &str) -> String {
         (if size == "M" {
@@ -2791,4 +2795,21 @@ fn only_the_build_session_of_a_cloud_lane_gets_a_cloud_task_with_the_next_branch
     (mac.raw_work, mac.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
     run(&mut mac);
     assert!(mac.asks.iter().all(|(_, ask)| ask.cloud.is_none()));
+}
+
+#[test]
+fn a_shipped_item_says_the_cloud_comparison_when_the_world_has_one() {
+    let mut w = kit("testfix", &["First.", ""], vec![ready("sha1", "First.")]);
+    w.compare = "  cloud vs Mac, last 5 each: 18 min vs 31 min an item".into();
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("cloud vs Mac, last 5 each")),
+        "{:?}",
+        w.said
+    );
+    let mut quiet = kit("testfix", &["First.", ""], vec![ready("sha1", "First.")]);
+    run(&mut quiet);
+    assert!(quiet.said.iter().all(|l| !l.contains("cloud vs Mac")));
 }

@@ -80,6 +80,7 @@ pub(crate) fn cell_model(stage: &str, m: &str) -> bool {
 }
 
 pub type Known = Result<String, String>;
+pub type Placed = Result<RunsWhere, String>;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 pub enum Source {
@@ -97,6 +98,16 @@ pub enum RunsWhere {
     Cloud,
 }
 
+impl RunsWhere {
+    pub fn named(word: &str) -> Option<RunsWhere> {
+        match word {
+            "mac" => Some(RunsWhere::Mac),
+            "cloud" => Some(RunsWhere::Cloud),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Stage {
     pub model: Known,
@@ -110,7 +121,7 @@ pub struct LaneSet {
     pub workflows: bool,
     pub source: Result<Source, String>,
     #[serde(default = "mac")]
-    pub runs_on: Result<RunsWhere, String>,
+    pub runs_on: Placed,
     #[serde(default = "one")]
     pub builders: u32,
 }
@@ -119,8 +130,8 @@ fn one() -> u32 {
     1
 }
 
-fn mac() -> Result<RunsWhere, String> {
-    Ok(RunsWhere::Mac)
+fn mac() -> Placed {
+    RunsWhere::named("mac").ok_or_else(|| "no place".to_string())
 }
 
 fn on() -> bool {
@@ -333,15 +344,15 @@ fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
 }
 
 fn runs_on(got: &Map<String, Value>, id: &str) -> Result<RunsWhere, Error> {
-    match field(got, "runs_on") {
-        None => Ok(RunsWhere::Mac),
-        Some(Value::String(s)) if s == "mac" => Ok(RunsWhere::Mac),
-        Some(Value::String(s)) if s == "cloud" => Ok(RunsWhere::Cloud),
-        Some(v) => Err(Error::Unread(format!(
+    let Some(v) = field(got, "runs_on") else {
+        return Ok(RunsWhere::Mac);
+    };
+    v.as_str().and_then(RunsWhere::named).ok_or_else(|| {
+        Error::Unread(format!(
             "{FILE}: {id} runs_on \"{}\" is not a place",
             shown(v)
-        ))),
-    }
+        ))
+    })
 }
 
 pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {

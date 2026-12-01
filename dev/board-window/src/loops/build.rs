@@ -81,6 +81,9 @@ pub trait BuildWorld: PassWorld {
     fn cloud_wait(&mut self) -> f64 {
         30.0
     }
+    fn cloud_compare(&mut self) -> Option<String> {
+        None
+    }
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;
     fn ready(&mut self) -> bool;
     fn over(&mut self) -> Option<u32> {

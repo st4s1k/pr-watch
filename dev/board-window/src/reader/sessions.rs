@@ -352,7 +352,7 @@ fn cloud_sessions(dirs: &Dirs, models: &[ModelRow], now: Timestamp) -> Vec<Runne
             Some(RunnerSession {
                 label: label.into(),
                 pid: "cloud".into(),
-                minutes: ((now.as_second() - started).max(0) / 60) as u64,
+                minutes: u64::try_from((now.as_second() - started) / 60).unwrap_or(0),
                 lane: if lane == "runner" {
                     String::new()
                 } else {

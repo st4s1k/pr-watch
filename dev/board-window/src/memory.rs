@@ -1,3 +1,5 @@
+use crate::loadreading::Texts;
+
 const MB: f64 = 1024.0 * 1024.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,6 +37,12 @@ pub struct Memory {
 }
 
 impl Memory {
+    pub const SYSCTL: [&'static str; 3] = [
+        "hw.memsize",
+        "vm.swapusage",
+        "kern.memorystatus_vm_pressure_level",
+    ];
+
     pub fn parse(vm_stat: &str, sysctl: &str) -> Option<Memory> {
         let page = vm_stat
             .split("page size of ")
@@ -63,6 +71,13 @@ impl Memory {
             swap_used: Self::megabytes(swap, "used"),
             swap_total: Self::megabytes(swap, "total"),
         })
+    }
+
+    pub fn now() -> Option<Memory> {
+        Self::parse(
+            &Texts::run("vm_stat", &[]),
+            &Texts::run("sysctl", &Self::SYSCTL),
+        )
     }
 
     pub fn free(&self) -> u64 {

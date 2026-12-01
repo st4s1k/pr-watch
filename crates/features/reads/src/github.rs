@@ -104,12 +104,12 @@ impl<'a> GitHubRead<'a> {
         self.source(|code| code.range(n, old, new))
     }
 
-    pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
-        self.source(|code| code.file(n, path))
+    pub fn pr_file(&self, n: &str, path: &str, at: Option<&str>) -> Result<String, Failure> {
+        self.source(|code| code.file(n, path, at))
     }
 
-    pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
-        self.source(|code| code.pr_grep(n, pattern))
+    pub fn pr_grep(&self, n: &str, pattern: &str, at: Option<&str>) -> Result<String, Failure> {
+        self.source(|code| code.pr_grep(n, pattern, at))
     }
 
     pub fn log(&self, path: Option<&str>) -> Result<String, Failure> {

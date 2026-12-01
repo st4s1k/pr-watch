@@ -7,6 +7,7 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
 use prw_core::wire::{refused, usage, Failure};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
@@ -46,6 +47,17 @@ impl SessionWords {
         Claim::held(ctx.conn, key, ctx.now)?
             .filter(|claim| claim.session == session)
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
+    }
+
+    pub fn pass_head(conn: &Connection, key: &str, session: &str, now: i64) -> Option<String> {
+        if session.is_empty() {
+            return None;
+        }
+        Claim::held(conn, key, now)
+            .ok()
+            .flatten()
+            .filter(|claim| claim.session == session)
+            .map(|claim| claim.head)
     }
 
     fn reviewable(
@@ -488,3 +500,7 @@ impl SessionWords {
         prw_errors::Record::recovered(state_dir, &Self::lock_error_source(key));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/session.rs"]
+mod tests;

@@ -25,22 +25,18 @@ pub(crate) struct CodeText<'a> {
 impl CodeText<'_> {
     pub(crate) fn range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {
         let n = Arg(n).number()?;
-        for sha in [old, new] {
-            if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err(usage(format!("{sha:?} is not a commit")));
-            }
-        }
+        let (old, new) = (Self::commit(old)?, Self::commit(new)?);
         let clone = self.pr_clone(n)?;
         self.git
             .diff_range(&clone, old, new)
             .map_err(|why| usage(said(why)))
     }
 
-    pub(crate) fn file(&self, n: &str, path: &str) -> Result<String, Failure> {
+    pub(crate) fn file(&self, n: &str, path: &str, at: Option<&str>) -> Result<String, Failure> {
         let (n, path) = (Arg(n).number()?, Arg(path).path()?);
-        let clone = self.pr_clone(n)?;
+        let (clone, rev) = self.pr_rev(n, at)?;
         self.git
-            .show(&clone, &format!("refs/remotes/pr/{n}"), path)
+            .show(&clone, &rev, path)
             .map_err(|why| usage(said(why)))
     }
 
@@ -60,10 +56,15 @@ impl CodeText<'_> {
         self.grep(&clone, "origin/main", pattern, path)
     }
 
-    pub(crate) fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
+    pub(crate) fn pr_grep(
+        &self,
+        n: &str,
+        pattern: &str,
+        at: Option<&str>,
+    ) -> Result<String, Failure> {
         let (n, pattern) = (Arg(n).number()?, Arg(pattern).pattern()?);
-        let clone = self.pr_clone(n)?;
-        self.grep(&clone, &format!("refs/remotes/pr/{n}"), pattern, None)
+        let (clone, rev) = self.pr_rev(n, at)?;
+        self.grep(&clone, &rev, pattern, None)
     }
 
     pub(crate) fn show(&self, path: &str) -> Result<String, Failure> {
@@ -76,6 +77,30 @@ impl CodeText<'_> {
 
     fn pr_clone(&self, n: u64) -> Result<PathBuf, Failure> {
         self.checkouts.clone_fetch_pr(self.repo, n).map_err(usage)
+    }
+
+    fn pr_rev(&self, n: u64, at: Option<&str>) -> Result<(PathBuf, String), Failure> {
+        let at = at.map(Self::commit).transpose()?;
+        let clone = self.pr_clone(n)?;
+        let Some(at) = at else {
+            return Ok((clone, format!("refs/remotes/pr/{n}")));
+        };
+        if !self.git.has_commit(&clone, at) {
+            self.git.fetch(&clone, &[at.to_string()]).map_err(|why| {
+                usage(format!(
+                    "the pass's head {at} is gone from GitHub: {}",
+                    said(why)
+                ))
+            })?;
+        }
+        Ok((clone, at.to_string()))
+    }
+
+    fn commit(sha: &str) -> Result<&str, Failure> {
+        if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(usage(format!("{sha:?} is not a commit")));
+        }
+        Ok(sha)
     }
 
     fn main_clone(&self) -> Result<PathBuf, Failure> {

@@ -127,7 +127,7 @@ fn a_search_that_finds_nothing_says_no_match() {
         .returning(|_, _, _, _| Ok(String::new()));
 
     assert_eq!(
-        world.read(|code| code.pr_grep("190", "nothing")),
+        world.read(|code| code.pr_grep("190", "nothing", None)),
         Ok("gh -R acme/ledger\nno match\n".into())
     );
 }
@@ -142,7 +142,60 @@ fn a_file_is_read_at_the_prs_head() {
         .returning(|_, _, _| Ok("the thing\n".into()));
 
     assert_eq!(
-        world.read(|code| code.file("190", "b.txt")),
+        world.read(|code| code.file("190", "b.txt", None)),
+        Ok("the thing\n".into())
+    );
+}
+
+#[test]
+fn a_pass_reads_a_file_at_its_locked_head_after_the_pr_moves() {
+    let mut world = World::new("lockedfile").fetches_pr_head(190);
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_show()
+        .withf(|_, rev, path| rev == "aaaa111" && path == "b.txt")
+        .returning(|_, _, _| Ok("the locked thing\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.file("190", "b.txt", Some("aaaa111"))),
+        Ok("the locked thing\n".into())
+    );
+}
+
+#[test]
+fn a_pass_searches_at_its_locked_head_after_the_pr_moves() {
+    let mut world = World::new("lockedgrep").fetches_pr_head(190);
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_grep()
+        .withf(|_, rev, _, _| rev == "aaaa111")
+        .returning(|_, _, _, _| Ok("aaaa111:b.txt:3:x\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.pr_grep("190", "x", Some("aaaa111"))),
+        Ok("gh -R acme/ledger\nb.txt:3:x\n".into())
+    );
+}
+
+#[test]
+fn a_locked_head_missing_from_the_clone_is_fetched_by_its_sha() {
+    let mut world = World::new("lockedfetch").fetches_pr_head(190);
+    world.git.expect_has_commit().return_const(false);
+    world
+        .git
+        .expect_fetch()
+        .withf(|_, refs| refs == ["aaaa111".to_string()])
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world
+        .git
+        .expect_show()
+        .returning(|_, _, _| Ok("the thing\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.file("190", "b.txt", Some("aaaa111"))),
         Ok("the thing\n".into())
     );
 }
@@ -166,10 +219,10 @@ fn a_range_is_the_diff_between_the_two_commits() {
 fn a_bad_path_pattern_or_commit_is_refused_before_any_fetch() {
     let world = World::new("refused");
 
-    assert_eq!(world.read(|code| code.file("190", "../x")), Err(2));
+    assert_eq!(world.read(|code| code.file("190", "../x", None)), Err(2));
     assert_eq!(world.read(|code| code.show("-x")), Err(2));
     assert_eq!(world.read(|code| code.log(Some("../x"))), Err(2));
-    assert_eq!(world.read(|code| code.pr_grep("190", "-x")), Err(2));
+    assert_eq!(world.read(|code| code.pr_grep("190", "-x", None)), Err(2));
     assert_eq!(world.read(|code| code.code("-x", None)), Err(2));
     assert_eq!(world.read(|code| code.code("one", Some("../x"))), Err(2));
     assert_eq!(

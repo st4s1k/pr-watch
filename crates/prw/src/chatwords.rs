@@ -2,11 +2,13 @@ use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_core::clock;
+use prw_core::prkey::PrKey;
 use prw_core::wire::{usage, Args, Reply};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
+use prw_reviews::SessionWords;
 use prw_serve::cardsources::CardSources;
 use prw_sessions::history::History;
 use prw_sessions::record::Record;
@@ -134,6 +136,14 @@ impl ChatWords<'_> {
         }
     }
 
+    fn pass_head(&self, repo: &str, n: &str) -> Option<String> {
+        let conn = self.app.open().ok()?;
+        let key = PrKey::said(&self.app.watched(repo).ok()?.name, n)
+            .ok()?
+            .to_string();
+        SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
+    }
+
     pub fn read(&self, said: Option<Read>) -> Reply {
         let state_dir = self.app.state_dir();
         let Some(said) = said else {
@@ -161,12 +171,12 @@ impl ChatWords<'_> {
                 state_dir,
                 name: repo,
             }
-            .pr_file(n, path),
+            .pr_file(n, path, self.pass_head(repo, n).as_deref()),
             Read::PrGrep { repo, n, pattern } => GitHubRead {
                 state_dir,
                 name: repo,
             }
-            .pr_grep(n, pattern),
+            .pr_grep(n, pattern, self.pass_head(repo, n).as_deref()),
             Read::Prs(which) => GitHubRead::prs(state_dir, which.unwrap_or("all")),
             Read::Ticket(key) => JiraRead { state_dir }.ticket(key),
             Read::Board(words) => JiraRead { state_dir }.board(words),

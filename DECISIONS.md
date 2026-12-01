@@ -265,6 +265,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 
 - **[VIP is the one mark that puts a queue item first (2026-11-21).](decisions/vip-is-the-one-mark-that-puts-an-item-first.md)** — 2026-11-21
 - **[A VIP item with parts left goes before a plain item (2026-11-23).](decisions/a-vip-item-with-parts-left-goes-before-a-plain.md)** — 2026-11-23
+- **[A queue item has a priority: low, medium, high or urgent; it replaces VIP (2026-12-01).](decisions/a-queue-item-has-a-priority-low-medium-high-or.md)** — 2026-12-01
 - **[Part N+1 of an item starts from part N's checked commit while part N is still in its checks (2026-11-23).](decisions/part-n-1-of-an-item-starts-from-part-ns-checked.md)** — 2026-11-23
 - **[An item built in parts is planned once, and its later parts reuse the plan (2026-11-26).](decisions/an-item-built-in-parts-is-planned-once.md)** — 2026-11-26
 - **[A part stopped in its review's fix goes on from its built commit (2026-11-26).](decisions/a-part-stopped-in-its-fix-goes-on-from-its-commit.md)** — 2026-11-26

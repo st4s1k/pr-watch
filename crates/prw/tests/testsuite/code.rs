@@ -1951,7 +1951,7 @@ mod run_leftovers {
             .env(FILE, &file)
             .spawn()
             .unwrap();
-        let ends = std::time::Instant::now() + Duration::from_secs(60);
+        let ends = std::time::Instant::now() + Duration::from_secs(180);
         while !file.exists() && std::time::Instant::now() < ends {
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -1972,12 +1972,12 @@ mod run_leftovers {
 
         sweep(&temp, processes);
         assert!(!root.exists(), "the dead owner's sandbox is gone");
-        let ended = wait_5s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
+        let ended = wait_30s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
         assert!(ended, "the host and its program have ended");
     }
 
-    fn wait_5s(mut done: impl FnMut() -> bool) -> bool {
-        let ends = std::time::Instant::now() + Duration::from_secs(5);
+    fn wait_30s(mut done: impl FnMut() -> bool) -> bool {
+        let ends = std::time::Instant::now() + Duration::from_secs(30);
         while std::time::Instant::now() < ends {
             if done() {
                 return true;

@@ -26,8 +26,7 @@ use crate::loops::gate::GateAsk;
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
-use crate::reader::record;
-use crate::reader::settings::{job, lane, Source, JOBS, LANES as LANES_OF};
+use crate::reader::settings::{job, LaneSet, Source, JOBS};
 use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::when::When;
 use crate::ship::lane::Lane;
@@ -47,6 +46,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 const PROBE_LIMIT: Duration = Duration::from_secs(90);
+const CLOUD_START_LIMIT: Duration = Duration::from_secs(180);
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
 
 pub struct Real {
@@ -539,12 +539,7 @@ impl World for Real {
         if JOBS.iter().any(|(key, ..)| *key == stage) {
             return job(&all, stage).source.unwrap_or_default();
         }
-        let (key, id) = LANES_OF
-            .iter()
-            .find(|(key, _)| *key == self.ship.lane.env)
-            .copied()
-            .unwrap_or(LANES_OF[0]);
-        lane(&record(all.get(id).or_else(|| all.get(key))), id)
+        LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env)
             .source
             .unwrap_or_default()
     }
@@ -665,6 +660,55 @@ impl World for Real {
             self.ship.work.join(&self.ship.lane.dev),
         ];
         self.commit_in(&dirs, sha)
+    }
+
+    fn cloud_start(&mut self, task: &str) -> String {
+        let main = self.tools().parent().unwrap_or(self.tools()).to_path_buf();
+        let on = self
+            .ship
+            .q
+            .branch
+            .run(&main, &["branch", "--show-current"], "");
+        if on.stdout.trim() != "main" {
+            return "Not uploading: the main checkout is not on main".to_string();
+        }
+        let mut claude = Command::new(Self::bin("claude"));
+        claude.args(["--cloud", task]).current_dir(&main);
+        match Process::output_within(&mut claude, CLOUD_START_LIMIT) {
+            Ok(Some(ran)) => format!(
+                "{}{}",
+                String::from_utf8_lossy(&ran.stdout),
+                String::from_utf8_lossy(&ran.stderr)
+            ),
+            _ => String::new(),
+        }
+    }
+
+    fn cloud_tip(&mut self, branch: &str) -> Option<(String, String)> {
+        let (git, dir) = (&self.ship.q.branch, self.dir.clone());
+        let found = git.run(
+            &dir,
+            &["ls-remote", "origin", &format!("refs/heads/{branch}")],
+            "",
+        );
+        if !found.ok() || found.stdout.trim().is_empty() {
+            return None;
+        }
+        if !git.run(&dir, &["fetch", "origin", branch], "").ok() {
+            return None;
+        }
+        let tip = git.run(&dir, &["log", "-1", "--format=%P%x00%B", "FETCH_HEAD"], "");
+        let (parent, message) = tip.stdout.split_once('\0')?;
+        let parent = parent.split_whitespace().next().unwrap_or("").to_string();
+        if message.trim().ends_with("READY") && !parent.is_empty() {
+            git.run(&dir, &["checkout", "-B", branch, &parent], "");
+        }
+        Some((parent, message.to_string()))
+    }
+
+    fn cloud_blocked(&mut self, why: &str) {
+        files::say(self.tools(), &format!("{}{why}", self.ship.lane.tag));
+        self.tell(why);
     }
 
     fn usage(&mut self, sids: &[String]) -> String {

@@ -1,3 +1,4 @@
+use super::plan::PlanBuild;
 use crate::program::PROGRAM;
 
 pub const CARGO_NOTE: &str = " Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder root: `cargo fmt --check`, `{TOOLS}/board-window/target/release/prw-dev run lints <folder>` (each workspace folder you changed: `.`, `dev/board-window`, `dev/ticketboard/crates/ticketboard`) and `cargo nextest run <each test you wrote, by name>` must pass, never the whole suite (the runner's check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run after each release, on main's head (board-window/src/cmds/systemsday.rs), never before a ship; if you must test on Linux, only through `prw-dev run linux-test <your build folder>` (one named container, always removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.";
@@ -110,6 +111,18 @@ impl On<'_> {
             Self::lane_note(lane),
             Self::builder_note(dev),
             Self::test_note(lane, tests)
+        )
+    }
+
+    pub fn cloud_prompt(prompt: &str, item: &str, plan: &str, branch: &str) -> String {
+        let plan = if plan.is_empty() {
+            String::new()
+        } else {
+            PlanBuild::note(plan, "FAILED ")
+        };
+        format!(
+            "{}\n\nYour item: {item}{plan}\n\nYour branch: {branch}",
+            prompt.trim_end()
         )
     }
 

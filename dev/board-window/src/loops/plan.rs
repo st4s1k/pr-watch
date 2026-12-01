@@ -3,6 +3,7 @@ use super::kept::Kept;
 use super::pick::Pick;
 use super::planfit::PlanFit;
 use super::prompts::On;
+use crate::session::cloud::CloudTask;
 use crate::session::{End, Session};
 use crate::ship::short;
 
@@ -10,6 +11,7 @@ use crate::ship::short;
 pub struct Ask {
     pub plans: Vec<String>,
     pub before: Vec<String>,
+    pub cloud: Option<CloudTask>,
 }
 
 pub trait Plans {
@@ -32,6 +34,10 @@ pub trait Build: Plans {
     fn review_file(&mut self) -> String;
     fn review_task(&mut self, file: &str, sha: &str) -> String;
     fn review_on(&mut self, size: &str) -> String;
+    fn cloud_task(&mut self, plan: &str) -> Option<CloudTask> {
+        let _ = plan;
+        None
+    }
     fn reviewed(&self, size: &str) -> bool {
         Session::reviewed(size)
     }
@@ -191,7 +197,11 @@ impl PlanBuild {
             }
             b.stage("building");
             let task = b.build_task(&plan);
-            let mut end = b.session(&task, "build", &size, &ask);
+            let asked = Ask {
+                cloud: b.cloud_task(&plan),
+                ..ask.clone()
+            };
+            let mut end = b.session(&task, "build", &size, &asked);
             let why = EndWords(&end.result).wrong_plan();
             if !why.is_empty() && !plan.is_empty() && first {
                 b.say(&format!(

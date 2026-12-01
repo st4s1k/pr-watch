@@ -2,6 +2,7 @@ pub mod agy;
 pub mod agylog;
 mod asked;
 pub mod chain;
+pub mod cloud;
 pub mod cmd;
 pub mod company;
 mod end;
@@ -35,6 +36,7 @@ use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
+use cloud::{Cloud, CloudEnd, BLOCKER};
 use ends::Ends;
 use goeson::GoesOn;
 use jiff::Timestamp;
@@ -117,6 +119,17 @@ pub trait World {
     fn agy_ok(&mut self);
     fn credit_used_up(&mut self, next: &str);
     fn commit_of(&mut self, sha: &str) -> String;
+    fn cloud_start(&mut self, task: &str) -> String {
+        let _ = task;
+        String::new()
+    }
+    fn cloud_tip(&mut self, branch: &str) -> Option<(String, String)> {
+        let _ = branch;
+        None
+    }
+    fn cloud_blocked(&mut self, why: &str) {
+        let _ = why;
+    }
     fn usage(&mut self, sids: &[String]) -> String;
 }
 
@@ -187,6 +200,7 @@ impl Session {
         let mut result;
         let mut cuts = 0;
         let mut on_agy;
+        let mut in_cloud;
         let mut out_till = 0;
         let (order, pick, masters, excluded, equal) = (
             w.order(stage),
@@ -359,6 +373,14 @@ impl Session {
                     &format!("{folder}\n{}\n", opts.item),
                 );
             }
+            in_cloud = if step == Step::Subscription && label == "build" {
+                match Self::in_the_cloud(w, &mut opts, &answer) {
+                    Ok(ran) => ran,
+                    Err(end) => return end,
+                }
+            } else {
+                false
+            };
             if let Step::Agy(model) = &step {
                 if w.agy_key() {
                     let told = if sid.is_empty() {
@@ -375,7 +397,7 @@ impl Session {
                 } else {
                     w.say("  Antigravity: no Gemini key read from the keychain, agy not started");
                 }
-            } else {
+            } else if !in_cloud {
                 let (guard, mcp) = (w.guard(), w.mcp());
                 w.claude(
                     &answer,
@@ -526,11 +548,14 @@ impl Session {
                     .parse()
                     .unwrap_or(0),
             )
+        } else if in_cloud {
+            "usage not counted (cloud)".to_string()
         } else {
             w.usage(&sids)
         };
         let shown = match &step {
             Step::Agy(_) => ran_of(&agy_model, &step_s.effort),
+            _ if in_cloud => "Cloud · default model".to_string(),
             _ => ran_of(&step_s.model, &step_s.effort),
         };
         let said = if result.is_empty() {
@@ -565,6 +590,37 @@ impl Session {
             model,
             stopped: false,
         }
+    }
+
+    fn in_the_cloud(w: &mut dyn World, opts: &mut Opts, answer: &str) -> Result<bool, End> {
+        let Some(cloud) = opts.cloud.take() else {
+            return Ok(false);
+        };
+        if w.company(&cloud.task) {
+            w.say("  build session: runs on the Mac, the prompt names a company or the config is unread");
+            return Ok(false);
+        }
+        let item = opts.item.as_str();
+        match Cloud::run(w, &cloud, (answer, &opts.ends, item)) {
+            CloudEnd::Built(sha) => w.write(answer, &format!("READY {sha} {item}\n")),
+            CloudEnd::Failed(why) if Cloud::names_macos(&why) => {
+                w.say(&format!(
+                    "  build session: the cloud build needs macOS ({why}): it builds on the Mac"
+                ));
+                return Ok(false);
+            }
+            CloudEnd::Failed(why) => w.write(answer, &format!("FAILED {item} · {why}\n")),
+            CloudEnd::Blocked => {
+                w.say(&format!(
+                    "  build session: no cloud session started: {BLOCKER}"
+                ));
+                w.cloud_blocked(BLOCKER);
+                return Ok(false);
+            }
+            CloudEnd::Silent => return Ok(false),
+            CloudEnd::Stopped => return Err(End::stopped(answer.to_string())),
+        }
+        Ok(true)
     }
 
     pub fn stage_of(label: &str) -> &str {

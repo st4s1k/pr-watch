@@ -4,6 +4,7 @@ use super::nap::Nap;
 use super::passworld::{LockGate, LoopEnd, PassWorld, BETWEEN};
 use super::pick::Pick;
 use super::plan::Ask;
+use crate::reader::settings::RunsWhere;
 use crate::session::End;
 use crate::ship::short;
 
@@ -67,6 +68,19 @@ pub trait BuildWorld: PassWorld {
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
     fn review_prompt(&mut self) -> String;
     fn review_on(&mut self, size: &str) -> String;
+    fn runs_on(&mut self) -> RunsWhere {
+        RunsWhere::Mac
+    }
+    fn cloud_tries(&mut self, prefix: &str) -> usize {
+        let _ = prefix;
+        0
+    }
+    fn cloud_prompt(&mut self) -> String {
+        String::new()
+    }
+    fn cloud_wait(&mut self) -> f64 {
+        30.0
+    }
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;
     fn ready(&mut self) -> bool;
     fn over(&mut self) -> Option<u32> {

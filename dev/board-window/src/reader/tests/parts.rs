@@ -248,7 +248,8 @@ fn a_plan_names_the_size_of_each_part_in_its_heading() {
 #[test]
 fn a_running_build_s_title_names_no_part() {
     let md = |built: u32| {
-        format!("Built in 13 parts.\nPart {built} built 2026-10-27.\nNext, part 13: the top.\n")
+        let next = built + 1;
+        format!("Built in 13 parts.\nPart {built} built 2026-10-27.\nNext, part {next}: the top.\n")
     };
     let title = "The oak table is sanded";
     assert_eq!(running(title, &md(5)), title);
@@ -256,4 +257,69 @@ fn a_running_build_s_title_names_no_part() {
         running(title, &md(12)),
         "The oak table is sanded, part 13 of 13: the top"
     );
+}
+
+fn marks(md: &str) -> Vec<PartMark> {
+    lines_of(md).into_iter().map(|l| l.mark).collect()
+}
+
+fn built_and_hand(md: &str) -> (u32, u32) {
+    let p = parts_of(md).unwrap();
+    (p.built, p.hand_n())
+}
+
+#[test]
+fn the_repos_item_reads_built_4_next_5() {
+    use PartMark::{Done, Hand, ToCome};
+    let md = "Built in 6 parts: 1 mockup of the frame (built); 2 IntelliJ frame with no tabs (built); 3 standalone windows and Mac menus (built); 4 drag tool buttons (built); 5 The Repos button is the first button of the right icon bar by default; 6 Review queue ux-check, user docs and window pictures.\n\
+        Next, part 5: The Repos button is the first button of the right icon bar by default.\n";
+    assert_eq!(built_and_hand(md), (4, 5));
+    assert_eq!(Parts::hand(md), 5);
+    assert_eq!(parts_left(md), 2);
+    assert_eq!(marks(md), [Done, Done, Done, Done, Hand, ToCome]);
+    assert_eq!(lines_of(md)[0].words, "mockup of the frame");
+}
+
+#[test]
+fn built_marks_with_no_next_line() {
+    let md = "Built in 4 parts: 1 the oak (built); 2 the elm (built); 3 the ash; 4 the fir.\n";
+    assert_eq!(built_and_hand(md), (2, 3));
+    assert_eq!(marks(md)[2], PartMark::Hand);
+}
+
+#[test]
+fn both_mark_kinds_mixed() {
+    let md = "Built in 3 parts: 1 the oak (built); 2 the elm (built); 3 the ash.\n\
+        Part 1 built 2026-11-20: legs.\n";
+    assert_eq!(built_and_hand(md), (2, 3));
+    let first = &lines_of(md)[0];
+    assert_eq!(
+        (first.words.as_str(), first.when.as_str()),
+        ("legs", "11-20")
+    );
+}
+
+#[test]
+fn a_next_line_not_above_built_is_ignored() {
+    let md = "Built in 5 parts.\nPart 3 built 2026-11-20: x.\nNext, part 2: x\n";
+    assert_eq!(built_and_hand(md), (3, 4));
+}
+
+#[test]
+fn quoted_marks_do_not_count() {
+    let md = "Built in 2 parts.\nIt read \"Part 3 built 2026-11-20: x\" there, \u{201c}Next, part 2: y\u{201d} and `Part 2 built`.\n> Part 2 built 2026-11-20: x\n```\nPart 3 built 2026-11-20: x\n```\n";
+    assert_eq!(built_and_hand(md), (0, 1));
+}
+
+#[test]
+fn a_built_line_keeps_its_code_names() {
+    let md = "Built in 2 parts.\nPart 1 built 2026-11-20: the `Clock` seam.\n";
+    assert_eq!(built_words(md, 1).as_deref(), Some("the `Clock` seam"));
+}
+
+#[test]
+fn no_list_and_no_mark_gives_no_parts() {
+    let md = "Why: a plain item.\n";
+    assert_eq!(parts_of(md), None);
+    assert!(lines_of(md).is_empty());
 }

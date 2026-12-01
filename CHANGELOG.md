@@ -9,31 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### One chat, docked on the right of the window with tabs, part 17: questions
-- **Added** The list at the top of My tickets is **Questions**. A row's chat icon opens the chat with the question's
-  parts and its card, and you decide there in words.
-- **Changed** A card's question shows **Chat** in place of its answer box. The answer boxes, **Copy**, **Copy for
-  Jira** and **Add a decision** are gone.
-- **Changed** A decision made in the chat needs no link. `prw press question <KEY> <id> "<answer>" [<link>]` answers a
-  question for the session that asked.
-
-### One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips
-- **Added** A card's chat lists the card's sessions at its top, yours first, each with "live" or "idle 33 min", since
-  when and its branch. More than four fold.
-- **Added** **Ask** in the top bar and in the search opens a clean chat. An empty clean chat offers five questions, such
-  as **Stand-up**, and a card's chat offers **Why is it stuck?**.
-- **Changed** A chat's card text names your own session that holds the ticket from outside PR Watch.
-
-### One chat, docked on the right of the window with tabs, part 15: entries, the Chat icon on every row
-- **Added** A chat icon on every repo, PR, story and subtask row, and "Ask ›" on a Not ready row. Its hover says
-  what it opens, such as "Chat about api#221". A second press selects the open tab.
-- **Changed** My tickets shows Chat as an icon, with a blue dot for new words until you open the row. Chat is first in
-  a PR card's bar.
-
 ## 2026-12
 
+- [v1.393.0](changelog/v1.393.0.md) · 2026-12-02 · One chat, docked on the right of the window with tabs, part 17: questions; One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips; One chat, docked on the right of the window with tabs, part 15: entries, the Chat icon on every row
 - [v1.392.1](changelog/v1.392.1.md) · 2026-12-01 · One chat, docked on the right of the window with tabs, part 14: attachments; One chat, docked on the right of the window with tabs, part 13: widgets, the draft row, the Jira comment and a typed "create it"; The chat draws the widgets its session puts in the thread; A review pass stays on the head it reviews; The session viewer scrolls back and opens at the dialog's size; A private review can read the staged fix it is told about; Your PR goes on to merge after the fix session's push; A chat's session can keep a widget in its thread; start-pass fetches the head it locked before it compares a rebase; The chat panel has a tab per chat, a New chat button and Clear; A chat moves and assigns a ticket, and a session raises a note; A chat edits a PR and PR Watch's own comment, with Undo; A chat's switches show Undo, and a chat tells any session; A refused git option that writes a file shows in Errors as info; A Jira request with no answer no longer records an error; Draw lag counts only the time the window could show the change; A chat session hears when Create made its ticket, and links open; A review session takes the model row of its pass; A session is told which call reads a ticket's description; The watch log names the day and each start; The review skill names `"existing": true` before the post; A ticket whose Jira move has no way goes to Your call; A refused bare `prw heartbeat` names `prw review heartbeat`; `prw read refs grep` reads `a|b` as either word; A review can edit its own inline comment; A mistyped `prw read` names only the missing reads; `end-pass --no-mark` says the head stays unmarked; A review held by a fix session says so; One error when origin cannot be read for many repos
 
 ## 2026-11

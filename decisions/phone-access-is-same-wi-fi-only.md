@@ -2,10 +2,10 @@
 name: phone-access-is-same-wi-fi-only
 date: 2026-09-30
 section: product
-state: in force
+state: retired
 ---
 
-# Phone access is Same Wi-Fi only.
+# (Retired 2026-12-01) Phone access is Same Wi-Fi only.
 
 While the switch is on, the dashboard also listens on the Mac's local network
 address (never a VPN's, never every interface). It answers only devices of that network, and the token is still
@@ -21,3 +21,5 @@ The phone gets a page again only on the maintainer's word. The later item "The p
 old behaviour as its reference. That is the deleted `dashboard/` at commit 08de67952 and this entry. This entry stays in force
 for then. Only the listener and the section are off meanwhile. Why: the maintainer, 2026-11-23, from the live try of
 the egui window, "no phone for now, move it into later".
+Retired 2026-12-01: the server and its phone listener go away ("There is no server"). A phone app, if it comes, gets a
+separate server that reads the same SQLite.

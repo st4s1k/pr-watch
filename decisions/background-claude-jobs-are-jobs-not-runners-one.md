@@ -73,3 +73,4 @@ own entry. Was: the heading said "each has its own cron line, model, effort and 
 changed, and a box showed a gate as the schedule. Groom said "At 12:15" and ran 19 times at other hours on
 2026-11-14. The maintainer, 2026-11-15 01:06, "these crons are confusing", then "your picks" at 15:03. Topic
 cron-settings.
+Then (2026-12-01): a dig is a job too, with its own Jobs row, started by the watchdog. The Tools runner no longer runs digs between items. See DECISIONS "The devboard needs no chat".

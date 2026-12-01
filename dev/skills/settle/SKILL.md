@@ -12,9 +12,7 @@ decisions before clear". This settles the topic, then /handover saves it, the ch
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `~/.pr-watch-dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as /handover does. Say so in one line and go on with the open topic.
 A topic that names a block is written "State: waiting, high (<the block>)" without asking. A block is one of three things. One is an item a runner parked that no runner check brings back. One is a lane that cannot build. One is a red main or a waiting release. The maintainer's word marks one too. A new high topic opens at once, and the open topic goes back to waiting. The high word stays on the State line when the topic settles.
-Then start its dig at once with the Agent tool: subagent_type `dig`, model `sonnet` (the maintainer, 2026-11-16 16:13: three Fable digs at once ate the week too fast). It writes the facts, cause, queued items, options, pick
-and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
-topic's turn. Before running /handover, wait for the digs still running.
+Then queue its dig: `prw-dev run dig-add <name> "<what to find>"`, and say in one line that it is queued. The tools runner runs it on Sonnet when the gate is open. It writes the facts, cause, queued items, options, pick and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the topic's turn.
 
 Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 

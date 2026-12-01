@@ -1,11 +1,14 @@
 use super::*;
+use std::fmt::Write as _;
 
 const LIST: &str = "**Parts.** *(M · bug)* Built in 3 parts: 1 a; 2 b; 3 c.";
 const PLAN: &str = "shared `dev/x/all.rs`\n## Part 1: a\nA1 `dev/x/one.rs:12`\n## Part 2: b\nB2 `dev/x/two.rs`\n## Part 3: c\nC3";
 
 fn part(n: u32) -> PlanFit {
     let mut text = LIST.to_string();
-    (1..n).for_each(|k| text += &format!("\nPart {k} built 2026-11-26: x."));
+    (1..n).for_each(|k| {
+        let _ = write!(text, "\nPart {k} built 2026-11-26: x.");
+    });
     PlanFit::of(&Pick {
         title: "Parts: the plan".into(),
         text,

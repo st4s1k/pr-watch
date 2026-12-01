@@ -5,6 +5,7 @@ use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
+use std::fmt::Write as _;
 
 pub struct UsageWords<'a> {
     u: &'a Usage,
@@ -107,11 +108,10 @@ impl UsageWords<'_> {
         };
         format!(
             "builds pause past {ahead}{}",
-            parts
-                .iter()
-                .skip(1)
-                .map(|p| format!(", {p}"))
-                .collect::<String>()
+            parts.iter().skip(1).fold(String::new(), |mut out, p| {
+                let _ = write!(out, ", {p}");
+                out
+            })
         )
     }
 

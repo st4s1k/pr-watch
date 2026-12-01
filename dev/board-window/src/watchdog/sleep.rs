@@ -1,6 +1,7 @@
 use super::dark::{Dark, DARK_FILE};
 use super::WatchWorld;
 use crate::reader::hang::{notes, Note};
+use std::fmt::Write as _;
 
 pub const SLEEP_FILE: &str = ".mac-sleep";
 const KEEP: i64 = 24 * 3600;
@@ -29,9 +30,10 @@ impl Sleep {
     }
 
     pub fn text(list: &[Note]) -> String {
-        list.iter()
-            .map(|n| format!("{} {}\n", n.at, n.slept))
-            .collect()
+        list.iter().fold(String::new(), |mut out, n| {
+            let _ = writeln!(out, "{} {}", n.at, n.slept);
+            out
+        })
     }
 
     pub fn note(w: &mut dyn WatchWorld) -> Vec<Note> {

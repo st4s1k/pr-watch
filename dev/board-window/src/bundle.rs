@@ -3,6 +3,7 @@ use crate::program::Program;
 use crate::Error;
 use icns::{IconFamily, IconType, PixelFormat};
 use image::imageops::{resize, FilterType};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -38,10 +39,10 @@ impl Bundle {
             ("CFBundlePackageType", "APPL"),
             ("CFBundleVersion", "1"),
         ];
-        let body: String = pairs
-            .iter()
-            .map(|(k, v)| format!("<key>{k}</key><string>{v}</string>\n"))
-            .collect();
+        let body: String = pairs.iter().fold(String::new(), |mut out, (k, v)| {
+            let _ = writeln!(out, "<key>{k}</key><string>{v}</string>");
+            out
+        });
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{body}<key>NSHighResolutionCapable</key><true/>\n</dict>\n</plist>\n"
         )

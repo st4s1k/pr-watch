@@ -13,6 +13,7 @@ use prw_dev::reader::Kept;
 use prw_dev::Board;
 use prw_dev::Error;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -73,7 +74,10 @@ impl World {
             .chars()
             .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
             .collect();
-        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        let text: String = lines.iter().fold(String::new(), |mut out, l| {
+            let _ = writeln!(out, "{l}");
+            out
+        });
         self.claude_file(&format!("projects/{folder}/{sid}.jsonl"), &text);
         self.claude.join(format!("projects/{folder}/{sid}.jsonl"))
     }
@@ -492,9 +496,10 @@ fn an_idle_session_named_by_hand_is_not_in_clean_up() {
         &w.home,
         json!({"name": "pr-watch-h2", "nameSource": "derived"}),
     );
-    let table = (700..705)
-        .map(|p| format!("  {p}     1    02:00 claude\n"))
-        .collect::<String>();
+    let table = (700..705).fold(String::new(), |mut out, p| {
+        let _ = writeln!(out, "  {p}     1    02:00 claude");
+        out
+    });
     let got = seen(&w, &table, Timestamp::from_second(1_100).unwrap());
     let ended: Vec<(&str, &str)> = got
         .cleanup
@@ -511,7 +516,7 @@ fn the_log_shows_30_lines_newest_first_cut_at_240() {
         .parse()
         .unwrap();
     let mut lines: Vec<String> = (0..40)
-        .map(|i| format!("2026-10-31 08:{:02} line {i}", i))
+        .map(|i| format!("2026-10-31 08:{i:02} line {i}"))
         .collect();
     lines.insert(5, "no stamp on this one".into());
     lines.push(format!("2026-10-30 23:50 {}", "x".repeat(300)));

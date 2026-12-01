@@ -10,6 +10,7 @@ use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::LandWorld;
 use queueworld::{git, log, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
 
 const BRANCH: &str = "tools/first-item";
@@ -230,7 +231,7 @@ fn lifted_picked(ship: &Ship) -> Option<Pick> {
 fn draw_line(ship: &Ship, id: &str, brief: &str) -> bool {
     let file = ship.home.join("draws.txt");
     let mut text = fs::read_to_string(&file).unwrap_or_default();
-    text.push_str(&format!("{id}: {}\n", brief.lines().next().unwrap_or("")));
+    let _ = writeln!(text, "{id}: {}", brief.lines().next().unwrap_or(""));
     fs::write(&file, text).unwrap();
     true
 }

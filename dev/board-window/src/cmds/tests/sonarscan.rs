@@ -1,4 +1,5 @@
 use super::*;
+use std::fmt::Write as _;
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
@@ -42,7 +43,10 @@ fn a_failed_scan_prints_its_first_error_and_the_last_five_else_the_last_twenty()
         failure_lines(with_error),
         words(&["ERROR first", "d", "e", "f", "g", "h"])
     );
-    let long: String = (1..=30).map(|n| format!("line {n}\n")).collect();
+    let long: String = (1..=30).fold(String::new(), |mut out, n| {
+        let _ = writeln!(out, "line {n}");
+        out
+    });
     let tail = failure_lines(&long);
     assert_eq!(
         (tail.len(), tail[0].as_str(), tail[19].as_str()),

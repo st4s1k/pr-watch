@@ -16,7 +16,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/bundle.rs": {
-    "clippy::format_collect": 1,
     "clippy::map_unwrap_or": 1
   },
   "src/cards.rs": {
@@ -49,10 +48,6 @@
     "clippy::cast_possible_wrap": 3,
     "clippy::needless_for_each": 2
   },
-  "src/cmds/check/window.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 1
-  },
   "src/cmds/devmove.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
@@ -63,9 +58,6 @@
   },
   "src/cmds/devsetup/builds.rs": {
     "clippy::semicolon_if_nothing_returned": 1
-  },
-  "src/cmds/devsetup/exclude.rs": {
-    "clippy::format_collect": 1
   },
   "src/cmds/devsetup/folders.rs": {
     "clippy::needless_for_each": 1
@@ -112,7 +104,6 @@
   },
   "src/cmds/eguiversion.rs": {
     "clippy::expect_used": 2,
-    "clippy::format_collect": 1,
     "clippy::if_not_else": 1
   },
   "src/cmds/endsession.rs": {
@@ -123,7 +114,6 @@
     "clippy::map_unwrap_or": 1
   },
   "src/cmds/groom.rs": {
-    "clippy::format_push_string": 1,
     "clippy::map_unwrap_or": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -149,9 +139,6 @@
   "src/cmds/groomcheck/world.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },
-  "src/cmds/groomrun.rs": {
-    "clippy::format_collect": 1
-  },
   "src/cmds/healthcheck.rs": {
     "clippy::bool_to_int_with_if": 1,
     "clippy::cast_precision_loss": 1,
@@ -170,24 +157,13 @@
   "src/cmds/livestream.rs": {
     "clippy::cast_possible_truncation": 1,
     "clippy::expect_used": 1,
-    "clippy::format_push_string": 1,
     "clippy::semicolon_if_nothing_returned": 2,
     "clippy::unnested_or_patterns": 1
-  },
-  "src/cmds/mergedrivers.rs": {
-    "clippy::format_push_string": 1
   },
   "src/cmds/mode.rs": {
     "clippy::needless_for_each": 1
   },
-  "src/cmds/overlap.rs": {
-    "clippy::format_collect": 1
-  },
-  "src/cmds/queueadd.rs": {
-    "clippy::format_push_string": 1
-  },
   "src/cmds/queuedir.rs": {
-    "clippy::format_push_string": 1,
     "clippy::map_unwrap_or": 2,
     "clippy::match_same_arms": 1
   },
@@ -199,18 +175,13 @@
     "clippy::cast_possible_truncation": 1,
     "clippy::cast_sign_loss": 1,
     "clippy::expect_used": 1,
-    "clippy::format_collect": 1,
     "clippy::map_unwrap_or": 1,
     "clippy::semicolon_if_nothing_returned": 1,
     "clippy::single_match_else": 1
   },
-  "src/cmds/replycheck.rs": {
-    "clippy::format_collect": 1
-  },
   "src/cmds/screenguard.rs": {
     "clippy::default_trait_access": 1,
-    "clippy::expect_used": 1,
-    "clippy::single_char_pattern": 1
+    "clippy::expect_used": 1
   },
   "src/cmds/setsetting.rs": {
     "clippy::ignored_unit_patterns": 1
@@ -228,10 +199,9 @@
   "src/cmds/sidebyside.rs": {
     "clippy::cast_lossless": 5,
     "clippy::cast_possible_truncation": 1,
-    "clippy::format_push_string": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1,
-    "clippy::semicolon_if_nothing_returned": 2,
+    "clippy::semicolon_if_nothing_returned": 1,
     "clippy::single_match_else": 1,
     "clippy::unwrap_used": 1
   },
@@ -254,7 +224,6 @@
   },
   "src/cmds/splitchangelog.rs": {
     "clippy::expect_used": 4,
-    "clippy::format_push_string": 4,
     "clippy::redundant_closure_for_method_calls": 3
   },
   "src/cmds/splitdecisions.rs": {
@@ -283,7 +252,6 @@
     "clippy::struct_excessive_bools": 1
   },
   "src/cmds/tests/sonarscan.rs": {
-    "clippy::format_collect": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/cmds/told.rs": {
@@ -302,7 +270,6 @@
   "src/cmds/usage/figures.rs": {
     "clippy::cast_precision_loss": 2,
     "clippy::float_cmp": 1,
-    "clippy::format_push_string": 5,
     "clippy::struct_excessive_bools": 1
   },
   "src/cmds/usage/gate.rs": {
@@ -372,7 +339,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/control/mod.rs": {
-    "clippy::format_collect": 1,
     "clippy::map_unwrap_or": 2,
     "clippy::needless_pass_by_value": 1
   },
@@ -464,11 +430,9 @@
   },
   "src/gatewords.rs": {
     "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 2,
-    "clippy::uninlined_format_args": 1
+    "clippy::cast_precision_loss": 2
   },
   "src/githooks.rs": {
-    "clippy::format_collect": 1,
     "clippy::map_unwrap_or": 1
   },
   "src/guard.rs": {
@@ -560,7 +524,6 @@
     "clippy::expect_used": 2
   },
   "src/loops/tests/planfit.rs": {
-    "clippy::format_push_string": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/loops/tests/prompts.rs": {
@@ -624,8 +587,6 @@
     "clippy::manual_is_variant_and": 1
   },
   "src/progress/jobwords.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 1,
     "clippy::if_not_else": 1
   },
   "src/progress/lanerow.rs": {
@@ -642,7 +603,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/progress/usagewords.rs": {
-    "clippy::format_collect": 1,
     "clippy::if_not_else": 1
   },
   "src/queue/branch.rs": {
@@ -650,13 +610,11 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/queue/checks.rs": {
-    "clippy::expect_used": 1,
-    "clippy::format_push_string": 1
+    "clippy::expect_used": 1
   },
   "src/queue/mod.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 3,
     "clippy::expect_used": 2,
-    "clippy::format_collect": 1,
     "clippy::ignored_unit_patterns": 1,
     "clippy::map_unwrap_or": 3,
     "clippy::needless_for_each": 1
@@ -829,7 +787,6 @@
   },
   "src/reader/suitelog.rs": {
     "clippy::expect_used": 1,
-    "clippy::manual_string_new": 1,
     "clippy::redundant_closure_for_method_calls": 2
   },
   "src/reader/systems.rs": {
@@ -907,7 +864,6 @@
     "clippy::expect_used": 2
   },
   "src/session/world.rs": {
-    "clippy::manual_string_new": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -919,8 +875,6 @@
     "clippy::semicolon_if_nothing_returned": 5
   },
   "src/settle.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 4,
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/ship/cargo.rs": {
@@ -1112,22 +1066,14 @@
   "src/watchdog/moves.rs": {
     "clippy::cast_precision_loss": 1
   },
-  "src/watchdog/seen.rs": {
-    "clippy::format_collect": 1
-  },
   "src/watchdog/signal.rs": {
     "clippy::cast_possible_truncation": 1
   },
-  "src/watchdog/sleep.rs": {
-    "clippy::format_collect": 1
-  },
   "src/watchdog/trouble.rs": {
     "clippy::cast_precision_loss": 1,
-    "clippy::expect_used": 1,
-    "clippy::format_collect": 1
+    "clippy::expect_used": 1
   },
   "src/watchdog/watch.rs": {
-    "clippy::format_collect": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/watchdog/world.rs": {
@@ -1172,14 +1118,10 @@
     "clippy::float_cmp": 7,
     "clippy::semicolon_if_nothing_returned": 3
   },
-  "tests/bugitems.rs": {
-    "clippy::format_collect": 1
-  },
   "tests/buildloop.rs": {
     "clippy::assert_is_empty": 6,
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::cast_possible_truncation": 6,
-    "clippy::format_push_string": 3,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 2,
     "clippy::struct_excessive_bools": 1
@@ -1201,9 +1143,6 @@
   "tests/check.rs": {
     "clippy::duration_suboptimal_units": 2
   },
-  "tests/checklog.rs": {
-    "clippy::format_collect": 1
-  },
   "tests/checklogview.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -1222,9 +1161,6 @@
     "clippy::map_unwrap_or": 1,
     "clippy::needless_pass_by_value": 1
   },
-  "tests/common/progress.rs": {
-    "clippy::format_collect": 1
-  },
   "tests/common/queueworld.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1235,7 +1171,6 @@
     "clippy::struct_excessive_bools": 1
   },
   "tests/common/shipkit.rs": {
-    "clippy::format_collect": 2,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/common/watchkit.rs": {
@@ -1296,7 +1231,6 @@
   },
   "tests/groom.rs": {
     "clippy::assert_is_empty": 4,
-    "clippy::format_collect": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/groomcheck.rs": {
@@ -1350,9 +1284,6 @@
     "clippy::assert_is_empty": 3,
     "clippy::cast_possible_wrap": 1
   },
-  "tests/live.rs": {
-    "clippy::uninlined_format_args": 1
-  },
   "tests/livestream.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1385,8 +1316,7 @@
   },
   "tests/partsheet.rs": {
     "clippy::items_after_statements": 1,
-    "clippy::map_unwrap_or": 1,
-    "clippy::needless_raw_string_hashes": 1
+    "clippy::map_unwrap_or": 1
   },
   "tests/partslist.rs": {
     "clippy::explicit_iter_loop": 1
@@ -1440,7 +1370,6 @@
   },
   "tests/runnerstate.rs": {
     "clippy::default_trait_access": 1,
-    "clippy::format_collect": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/sectioncounts.rs": {
@@ -1461,14 +1390,9 @@
     "clippy::nonminimal_bool": 1,
     "clippy::semicolon_if_nothing_returned": 2
   },
-  "tests/sessionreal.rs": {
-    "clippy::uninlined_format_args": 1
-  },
   "tests/sessions.rs": {
     "clippy::assert_is_empty": 1,
-    "clippy::format_collect": 2,
-    "clippy::needless_pass_by_value": 1,
-    "clippy::uninlined_format_args": 1
+    "clippy::needless_pass_by_value": 1
   },
   "tests/sessionview.rs": {
     "clippy::float_cmp": 1,
@@ -1507,7 +1431,6 @@
   "tests/sidebyside.rs": {
     "clippy::assert_is_empty": 1,
     "clippy::cast_precision_loss": 3,
-    "clippy::format_push_string": 1,
     "clippy::redundant_closure_for_method_calls": 2
   },
   "tests/slow.rs": {
@@ -1533,9 +1456,6 @@
   },
   "tests/status.rs": {
     "clippy::float_cmp": 3
-  },
-  "tests/string_errors.rs": {
-    "clippy::needless_raw_string_hashes": 1
   },
   "tests/systemsday.rs": {
     "clippy::assert_is_empty": 2
@@ -1578,7 +1498,6 @@
     "clippy::struct_field_names": 1
   },
   "tests/toolslandreal.rs": {
-    "clippy::format_push_string": 1,
     "clippy::needless_for_each": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::stable_sort_primitive": 1
@@ -1590,8 +1509,7 @@
     "clippy::struct_excessive_bools": 1
   },
   "tests/toolsloopreal.rs": {
-    "clippy::assert_is_empty": 2,
-    "clippy::format_push_string": 1
+    "clippy::assert_is_empty": 2
   },
   "tests/top.rs": {
     "clippy::items_after_statements": 1,

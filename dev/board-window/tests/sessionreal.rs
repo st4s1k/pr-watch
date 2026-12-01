@@ -618,8 +618,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
     sources.sort();
     assert!(
         sources.contains(&format!(
-            r#"{{"source":"claude","model":"opus","effort":"max","out_till":{}}}"#,
-            until
+            r#"{{"source":"claude","model":"opus","effort":"max","out_till":{until}}}"#
         )),
         "{sources:?}"
     );

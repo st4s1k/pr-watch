@@ -3,6 +3,7 @@ use crate::error::Error;
 use crate::reader::donegit::git;
 use crate::reader::{items, Kept};
 use std::collections::{BTreeSet, HashSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -93,10 +94,10 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         .collect();
     let (all, bad) = queued(tools);
     let notread = |lines: &[String]| {
-        lines
-            .iter()
-            .map(|b| format!("\nnot read: {b}"))
-            .collect::<String>()
+        lines.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "\nnot read: {b}");
+            out
+        })
     };
     let named: Vec<&Queued> = match all
         .iter()

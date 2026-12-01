@@ -31,6 +31,7 @@ use crate::reader::parts::{lines_of, need_of, total_of_item};
 use crate::reader::Kept;
 use crate::Error;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -164,8 +165,10 @@ impl Queue {
     fn no_parts_line(text: &str) -> String {
         text.lines()
             .filter(|l| !(l.starts_with("Built in ") && l.contains(" parts")))
-            .map(|l| format!("{l}\n"))
-            .collect()
+            .fold(String::new(), |mut out, l| {
+                let _ = writeln!(out, "{l}");
+                out
+            })
     }
 
     fn part_of(old: &Item, part: &str) -> Result<String, Error> {

@@ -1,4 +1,5 @@
 use crate::reader::testsjob::{JobState, Outcome, Queued, TestsJob};
+use std::fmt::Write as _;
 
 pub struct JobWords<'a>(pub &'a TestsJob);
 
@@ -57,7 +58,7 @@ impl JobWords<'_> {
                     .collect::<Vec<_>>()
                     .join(", ");
                 if b.failed.len() > 4 {
-                    names.push_str(&format!(" and {} more", b.failed.len() - 4));
+                    let _ = write!(names, " and {} more", b.failed.len() - 4);
                 }
                 let already = b
                     .failed
@@ -83,7 +84,10 @@ impl JobWords<'_> {
                 format!(
                     "{} failed{took}{tests}{}",
                     b.tag,
-                    notes.iter().map(|n| format!("; {n}")).collect::<String>()
+                    notes.iter().fold(String::new(), |mut out, n| {
+                        let _ = write!(out, "; {n}");
+                        out
+                    })
                 )
             }
             None => String::new(),

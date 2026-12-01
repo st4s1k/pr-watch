@@ -15,7 +15,6 @@
     "clippy::single_match_else": 1
   },
   "src/ci.rs": {
-    "clippy::format_push_string": 2,
     "clippy::if_not_else": 1
   },
   "src/counts.rs": {
@@ -69,8 +68,7 @@
   },
   "src/tests/board.rs": {
     "clippy::assert_is_empty": 1,
-    "clippy::needless_pass_by_value": 1,
-    "clippy::needless_raw_string_hashes": 2
+    "clippy::needless_pass_by_value": 1
   },
   "src/tests/checks.rs": {
     "clippy::assert_is_empty": 2
@@ -100,9 +98,6 @@
   },
   "src/tests/words.rs": {
     "clippy::assert_is_empty": 1
-  },
-  "src/words.rs": {
-    "clippy::format_collect": 1
   },
   "src/work.rs": {
     "clippy::needless_for_each": 1

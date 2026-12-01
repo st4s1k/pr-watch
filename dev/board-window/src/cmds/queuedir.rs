@@ -7,6 +7,7 @@ use crate::queue::priority::Priorities;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
 use crate::Error;
+use std::fmt::Write as _;
 use std::path::Path;
 
 pub const VERBS: [&str; 16] = [
@@ -286,9 +287,10 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                         md.push('\n');
                     }
                     for path in &missing {
-                        md.push_str(&format!(
-                            "Picture: the maintainer, {now}, yes to the redrawn {path}.\n"
-                        ));
+                        let _ = writeln!(
+                            md,
+                            "Picture: the maintainer, {now}, yes to the redrawn {path}."
+                        );
                     }
                     q.replace(lane, &name, &md, state)?;
                     let _ = Waits::drop(&state_dir, &name);

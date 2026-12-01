@@ -3,6 +3,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
 use crate::program::Program;
 use crate::ship::cargo::{Cargo, GUARD_TESTS};
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -27,10 +28,10 @@ impl WindowTests {
     }
 
     fn flaky_lines(at: &str, sha: &str, tests: &[String]) -> String {
-        tests
-            .iter()
-            .map(|test| format!("{at} {sha} {test}\n"))
-            .collect()
+        tests.iter().fold(String::new(), |mut out, test| {
+            let _ = writeln!(out, "{at} {sha} {test}");
+            out
+        })
     }
 
     fn name_flaky(tools: &Path, tests: &[String]) {
@@ -80,7 +81,7 @@ impl WindowTests {
                 .map(|test| Cargo::nextest_filter(test))
                 .collect::<Vec<_>>()
                 .join(" | ");
-            said += &format!("rerunning {} failed test(s) alone\n", tests.len());
+            let _ = writeln!(said, "rerunning {} failed test(s) alone", tests.len());
             let (alone, again) =
                 Check::command(&mut nextest(&["--no-fail-fast", "-E", &filter]), tmp);
             said += &again;

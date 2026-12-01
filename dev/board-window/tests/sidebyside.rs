@@ -6,6 +6,7 @@ use prw_dev::pictures::pngdpi::PngDpi;
 use prw_dev::pictures::realwords::RealWords;
 use serde_json::json;
 use std::cell::RefCell;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -72,7 +73,7 @@ impl Made {
                 let m = m.unwrap();
                 let at = text[..m.start()].chars().count() as f64;
                 let word = json!({"word": m.as_str(), "x": x + 10.0 * at, "y": y, "w": 10.0 * m.as_str().chars().count() as f64, "h": 20});
-                out += &format!("{word}\n");
+                let _ = writeln!(out, "{word}");
             }
         }
         Ok(out)

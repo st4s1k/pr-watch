@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{drawn_from, open_status, set_build_lock, settle, status, H, WIDE};
 use eframe::egui::{Order, Rect};

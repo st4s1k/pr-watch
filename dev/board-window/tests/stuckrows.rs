@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
 use prw_dev::reader::doctors::{self, Down, Full};

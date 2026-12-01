@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{card, drawn_from, running, settle, H};
 use eframe::egui::{self, accesskit::Role, Key};

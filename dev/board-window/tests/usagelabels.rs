@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{board, card, picture, settle, H};
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::NodeT;

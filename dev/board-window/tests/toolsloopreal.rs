@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::loops::lanequeue::LaneQueue;
 use prw_dev::loops::pass::Pass;

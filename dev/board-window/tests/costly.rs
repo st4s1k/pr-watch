@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{card, click, drawn_from, fold, item, quiet, settle, texts_and_dots, H, WIDE};
 use egui_kittest::kittest::Queryable;

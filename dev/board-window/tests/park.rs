@@ -1,7 +1,5 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
-#[path = "common/shipkit.rs"]
-mod shipkit;
+use crate::queueworld;
+use crate::shipkit;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::park::Park;
 use prw_dev::ship::world::Real;

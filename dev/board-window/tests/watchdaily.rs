@@ -1,7 +1,5 @@
-#[path = "common/shipkit.rs"]
-mod shipkit;
-#[path = "common/watchkit.rs"]
-mod watchkit;
+use crate::shipkit;
+use crate::watchkit;
 use prw_dev::cmds::docsweep::sweep::DOCS_SWEEP;
 use prw_dev::reader::jobclock;
 use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};

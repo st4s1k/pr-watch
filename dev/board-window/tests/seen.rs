@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE};
 use egui_kittest::kittest::Queryable;
 use prw_dev::reader::releases::{Made, Release};

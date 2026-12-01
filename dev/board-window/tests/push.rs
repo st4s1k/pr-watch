@@ -1,7 +1,5 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
-#[path = "common/shipkit.rs"]
-mod shipkit;
+use crate::queueworld;
+use crate::shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::lane::Lane;

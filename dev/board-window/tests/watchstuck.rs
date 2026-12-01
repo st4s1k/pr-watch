@@ -1,5 +1,4 @@
-#[path = "common/watchkit.rs"]
-mod watchkit;
+use crate::watchkit;
 use jiff::Timestamp;
 use prw_dev::reader::hang::Note;
 use prw_dev::reader::procs::Proc;

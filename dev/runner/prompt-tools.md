@@ -34,7 +34,7 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    - Rust only (DECISIONS "Rust for everything but UI"). A pure function decides, and the world beside it reads
      and writes. A command is `prw-dev run <name>` in board-window/src/cmds/. No new .py under dev/: the check's
      readers part fails on any not in specs/ts-kept.txt.
-   - A test where a break stops a runner or loses work (the queue, the gate, the ship). None for the board's or the runner's looks. They are board-window/tests/*.rs
+   - A test where a break stops a runner or loses work (the queue, the gate, the ship). None for the board's or the runner's looks. They are board-window/tests/*.rs, one binary (a new file needs its `mod name;` line in tests/all.rs; a test names a missing one)
      (made-up worlds, temp folders), and settle-mod/tests/*.test.ts for the settle mod. Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).

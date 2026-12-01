@@ -7,7 +7,7 @@ use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::testsjob::JobState;
 use prw_dev::{drawn, Board, Drawn};
 
-mod common;
+use crate::common;
 use common::{
     board, card, click, click_in, fold, hover, painted, picture, running, settle, tall, wait_for,
     WIDE,

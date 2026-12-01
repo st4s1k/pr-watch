@@ -1,5 +1,4 @@
-#[path = "common/watchkit.rs"]
-mod watchkit;
+use crate::watchkit;
 use prw_dev::control::holds::Stop;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::watchdog::doctor::Doctor;

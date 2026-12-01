@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 

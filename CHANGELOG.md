@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The review skill names `"existing": true` before the post
+
+- **Fixed** A review now marks a finding on unchanged code before it posts it. `prw-pr-review` says
+  `"existing": true` next to the review JSON and in the findings file's rules.
+
 ### A ticket whose Jira move has no way goes to Your call
 
 - **Fixed** A ticket whose Jira move has no way now goes to **Your call**, not to wait in Moving in Jira.

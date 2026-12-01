@@ -523,7 +523,10 @@ impl ReviewsState {
     }
 
     pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
-        (shown && self.reading.is_none()).then(|| (self.next - now).max(0.0))
+        shown.then(|| match self.reading {
+            Some(_) => REVIEWS_EVERY,
+            None => (self.next - now).max(0.0),
+        })
     }
 
     pub fn read_after_press(&mut self, prw: &dyn Prw) {

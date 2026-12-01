@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Draw lag counts only the time the window could show the change
+
+- **Fixed** The window no longer reports a change as late when it happened while you
+  could not see Reviews.
+- **Fixed** That covers another pane on screen, a hidden, minimized or covered
+  window, and a sleeping Mac. A slow draw on a watched pane still reports.
+
 ### A chat session hears when Create made its ticket, and links open
 
 - **Fixed** After **Create it** makes a ticket, the chat's session hears the new key and Jira

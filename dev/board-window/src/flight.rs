@@ -75,19 +75,19 @@ impl FlightPart {
                     Some(x),
                 ) = (&l.runner, &l.flight, building)
                 {
-                    return Self::building_row(ui, l.key, x, x.vip);
+                    return Self::building_row(ui, l.key, x, x.priority.goes_first());
                 }
                 match (&l.runner, &l.flight) {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
-                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.vip) {
+                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.priority.goes_first()) {
                             b.press_stage(l.key, name, f);
                         }
                         if let Some(x) = building
                             .filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item))
                         {
-                            Self::building_row(ui, l.key, x, x.vip);
+                            Self::building_row(ui, l.key, x, x.priority.goes_first());
                         }
                     }
                     (_, Ok(InFlight::Released { version, at })) => {

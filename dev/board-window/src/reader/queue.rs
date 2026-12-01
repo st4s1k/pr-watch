@@ -1,6 +1,6 @@
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
-use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
+use super::items::{self, dots_off, same_title, Item, Kind, Listed, Priority, Size};
 use super::order::Order;
 use super::parked::waits_on_you;
 use super::parts::{self, Parts};
@@ -10,7 +10,7 @@ use super::settings::{self, BySize, LaneSet, Settings};
 use super::shipping::StageState;
 use super::stages::StageName;
 use super::tools::Record;
-use super::vipneeds::{self, Lift, Lifter};
+use super::priorityneeds::{self, Lift, Lifter};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
@@ -19,7 +19,7 @@ use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -36,7 +36,7 @@ pub struct QueueRow {
     pub size: Option<Size>,
     pub kind: Option<Kind>,
     pub building: bool,
-    pub vip: bool,
+    pub priority: Priority,
     pub lifted_by: Option<Lifter>,
     pub waits: String,
     pub waits_short: String,
@@ -280,52 +280,24 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
         size: Some(item.size),
         kind: Some(item.kind.clone()),
         md: md.to_string(),
+        priority: item.priority(),
         spec: spec.map_or(String::new(), |p| p.display().to_string()),
         ..QueueRow::default()
     }
 }
 
-pub(super) fn vip_ids(
-    kept: &mut Kept,
-    state: &Path,
-    moved: bool,
-    (id, name): (&str, &str),
-) -> Vec<String> {
-    let marks = kept.json(&state.join(format!("vip-{}.json", if moved { id } else { name })));
-    let items = marks
-        .as_ref()
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten();
-    items
-        .filter_map(|m| m["item"].as_str())
-        .filter(|t| !t.is_empty())
-        .map(String::from)
-        .collect()
-}
-
-fn with_vips(rows: Vec<QueueRow>, vip: &[Lift]) -> Vec<QueueRow> {
-    let lift = |id: &str| vip.iter().find(|l| l.id == id);
-    let marked: Vec<usize> = vip
-        .iter()
-        .filter_map(|l| rows.iter().position(|r| !r.building && r.id == l.id))
-        .collect();
-    let building = rows.iter().filter(|r| r.building).map(|r| QueueRow {
-        vip: lift(&r.id).is_some(),
-        lifted_by: lift(&r.id).and_then(|l| l.by.clone()),
-        ..r.clone()
-    });
-    let vips = marked.iter().map(|i| QueueRow {
-        vip: true,
-        lifted_by: lift(&rows[*i].id).and_then(|l| l.by.clone()),
-        ..rows[*i].clone()
-    });
-    let rest = rows
-        .iter()
-        .enumerate()
-        .filter(|(i, r)| !r.building && !marked.contains(i))
-        .map(|(_, r)| r.clone());
-    building.chain(vips).chain(rest).collect()
+fn by_priority(rows: Vec<QueueRow>, lifts: &[Lift]) -> Vec<QueueRow> {
+    let lifted = |mut r: QueueRow| {
+        if let Some(l) = lifts.iter().find(|l| l.id == r.id) {
+            (r.priority, r.lifted_by) = (l.level, l.by.clone());
+        }
+        r
+    };
+    let (mut building, mut rest): (Vec<_>, Vec<_>) =
+        rows.into_iter().map(lifted).partition(|r| r.building);
+    rest.sort_by_key(|r| Reverse(r.priority));
+    building.append(&mut rest);
+    building
 }
 
 fn building_row(
@@ -366,7 +338,7 @@ fn lane(
     known_of: &mut Option<Known>,
     ids: (&str, &str),
     (building, out): (Option<&str>, &[&str]),
-    vip: &[Lift],
+    lifts: &[Lift],
     now: Timestamp,
 ) -> Listed<QueueRow> {
     let (queue, state) = (
@@ -462,7 +434,7 @@ fn lane(
         rows.push(r);
     }
     Listed {
-        rows: with_vips(rows, vip),
+        rows: by_priority(rows, lifts),
         bad: listed.bad,
     }
 }
@@ -477,7 +449,7 @@ pub fn read(
 ) -> Vec<(&'static str, Listed<QueueRow>)> {
     let mut known_of = None;
     let mut out = vec![];
-    let vip = vipneeds::lift(kept, tools);
+    let lifts = priorityneeds::lift(kept, tools);
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
         let usual = prices
             .usual
@@ -499,7 +471,7 @@ pub fn read(
                 &mut known_of,
                 (id, name),
                 (building, &out),
-                &vip,
+                &lifts,
                 now,
             );
             price(
@@ -543,7 +515,7 @@ pub fn read(
                 &mut known_of,
                 (id, name),
                 (building.map(|b| b.item.as_str()), &others),
-                &vip,
+                &lifts,
                 now,
             );
             for r in listed

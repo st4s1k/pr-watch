@@ -1107,7 +1107,7 @@ impl ShipWorld for Real {
     }
 
     fn bugs_queued(&mut self) -> usize {
-        if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
+        if std::env::var("LIFTED").is_ok_and(|lifted| lifted == "1") {
             return 0;
         }
         let Some(left) = Freeze::left(self, "bugs") else {

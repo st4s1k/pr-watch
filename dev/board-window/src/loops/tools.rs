@@ -35,8 +35,7 @@ pub trait ToolsWorld: PassWorld {
     fn groom(&mut self, added: &[String]);
     fn turn(&mut self, item: &str);
     fn first_item(&mut self) -> Option<Pick>;
-    fn vip_item(&mut self) -> Option<Pick>;
-    fn vip_done(&mut self, name: &str);
+    fn first_lifted(&mut self) -> Option<Pick>;
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         let _ = pick;
         true
@@ -256,7 +255,7 @@ impl ToolsLoop {
             if w.came() {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
             }
-            let vip = w.vip_item();
+            let lifted = w.first_lifted();
             if !w.off_subscription() && !w.gate() {
                 GateWait::run(w);
                 continue;
@@ -267,8 +266,8 @@ impl ToolsLoop {
             }
             let added = w.new_items();
             w.groom(&added);
-            let pick = if vip.is_some() {
-                vip.clone()
+            let pick = if lifted.is_some() {
+                lifted.clone()
             } else {
                 w.first_item()
             };
@@ -285,7 +284,7 @@ impl ToolsLoop {
                 continue;
             };
             w.set_idle(false);
-            if vip.is_none() && built.stuck(&pick.text) {
+            if lifted.is_none() && built.stuck(&pick.text) {
                 w.say(&format!(
                     "no progress on \"{}\" twice: stopping",
                     pick.title
@@ -299,7 +298,7 @@ impl ToolsLoop {
             if !w.ready() {
                 continue;
             }
-            if w.vip_item().map(|now| now.name) != vip.as_ref().map(|vip| vip.name.clone()) {
+            if w.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone()) {
                 continue;
             }
             if !w.picture_ready(&pick) {
@@ -307,9 +306,6 @@ impl ToolsLoop {
                 continue;
             }
             let done = Self::build_item(w, &pick);
-            if vip.is_some() && done == Built::Built {
-                w.vip_done(&pick.name);
-            }
             if done == Built::Stopping {
                 return LoopEnd::Stopping;
             }

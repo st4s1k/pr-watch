@@ -49,7 +49,7 @@ impl QueueCard {
     }
 
     pub(crate) fn gate_row(next: &[&QueueRow]) -> Option<usize> {
-        next.iter().position(|x| !x.vip && x.picture.is_empty())
+        next.iter().position(|x| !x.priority.goes_first() && x.picture.is_empty())
     }
 
     pub(crate) fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
@@ -64,7 +64,7 @@ impl QueueCard {
         let key = format!("{} QUEUE", l.title);
         let next = QueueRow::by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
         let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
-        let vips = next.iter().filter(|x| x.vip).count();
+        let vips = next.iter().filter(|x| x.priority.goes_first()).count();
         if vips > 0 {
             facts.push(Fact {
                 lit: true,
@@ -79,7 +79,7 @@ impl QueueCard {
         let left_out = holds(&b.read).left_out(l.key, &ids);
         let marked: Vec<&str> = next
             .iter()
-            .filter(|x| x.vip && x.lifted_by.is_none())
+            .filter(|x| x.priority.goes_first() && x.lifted_by.is_none())
             .map(|x| x.id.as_str())
             .collect();
         let first = Self::gate_row(&next);
@@ -129,7 +129,7 @@ impl QueueCard {
                     note,
                     warn: !x.picture.is_empty(),
                     building: x.building,
-                    vip: x.vip,
+                    vip: x.priority.goes_first(),
                     lifter: x.lifted_by.clone(),
                     under: String::new(),
                     more: Self::queued(x),

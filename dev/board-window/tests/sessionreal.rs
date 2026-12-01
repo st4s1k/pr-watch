@@ -108,7 +108,7 @@ fn home(name: &str) -> Home {
     program(&h.top.join("bin/security"), SECURITY);
     program(&h.top.join("bin/ant"), ANT);
     program(&h.top.join("bin/agy"), AGY);
-    let record = serde_json::json!({"pid": std::process::id(), "name": "a-topic", "cwd": h.repo, "messagingSocketPath": "/t/dev.sock", "updatedAt": 1});
+    let record = serde_json::json!({"pid": std::process::id(), "name": "pr-watch-dev", "cwd": h.repo, "messagingSocketPath": "/t/dev.sock", "updatedAt": 1});
     fs::create_dir_all(h.top.join(".claude/sessions")).unwrap();
     fs::write(h.top.join(".claude/sessions/1.json"), record.to_string()).unwrap();
     h

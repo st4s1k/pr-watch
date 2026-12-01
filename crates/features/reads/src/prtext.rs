@@ -2,6 +2,7 @@ use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::wire::{usage, Failure};
 use serde_json::Value;
+use std::fmt::Write as _;
 
 use crate::arg::Arg;
 
@@ -39,19 +40,21 @@ impl PrText<'_> {
     }
 
     fn files(pr: &Value) -> String {
-        let lines: String = pr["files"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|file| {
-                format!(
-                    "  {} +{} -{}\n",
-                    text(file, "path"),
-                    file["additions"].as_i64().unwrap_or(0),
-                    file["deletions"].as_i64().unwrap_or(0)
-                )
-            })
-            .collect();
+        let lines: String =
+            pr["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .fold(String::new(), |mut out, file| {
+                    let _ = writeln!(
+                        out,
+                        "  {} +{} -{}",
+                        text(file, "path"),
+                        file["additions"].as_i64().unwrap_or(0),
+                        file["deletions"].as_i64().unwrap_or(0)
+                    );
+                    out
+                });
         format!("\nchanged files:\n{lines}")
     }
 
@@ -94,7 +97,7 @@ impl PrText<'_> {
             .view(self.repo, n, fields)
             .map_err(|e| usage(e.to_string()))?;
         let mut out = self.head(&pr, n);
-        out.push_str(&format!("\n{}\n", text(&pr, "body").trim()));
+        let _ = writeln!(out, "\n{}", text(&pr, "body").trim());
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::checks(&pr));
         if let Ok(diff) = self.reads.diff(self.repo, n) {
@@ -103,11 +106,12 @@ impl PrText<'_> {
         }
         out.push_str("\ncomments:\n");
         for comment in pr["comments"].as_array().into_iter().flatten() {
-            out.push_str(&format!(
-                "  {}: {}\n",
+            let _ = writeln!(
+                out,
+                "  {}: {}",
                 login(comment),
                 text(comment, "body").trim()
-            ));
+            );
         }
         for review in pr["reviews"]
             .as_array()
@@ -115,22 +119,24 @@ impl PrText<'_> {
             .flatten()
             .filter(|one| !text(one, "body").is_empty())
         {
-            out.push_str(&format!(
-                "  {} ({}): {}\n",
+            let _ = writeln!(
+                out,
+                "  {} ({}): {}",
                 login(review),
                 text(review, "state"),
                 text(review, "body").trim()
-            ));
+            );
         }
         out.push_str("\nthreads:\n");
         for line in self.reads.line_comments(self.repo, n).unwrap_or_default() {
-            out.push_str(&format!(
-                "  {}:{} {}: {}\n",
+            let _ = writeln!(
+                out,
+                "  {}:{} {}: {}",
                 text(&line, "path"),
                 line["line"].as_i64().unwrap_or(0),
                 login(&line),
                 text(&line, "body").trim()
-            ));
+            );
         }
         Ok(out)
     }
@@ -147,20 +153,17 @@ impl PrText<'_> {
         out.push_str(&Self::checks(&pr));
         out.push_str("\nreviews:\n");
         for review in pr["reviews"].as_array().into_iter().flatten() {
-            out.push_str(&format!(
-                "  {} ({})\n",
-                login(review),
-                text(review, "state")
-            ));
+            let _ = writeln!(out, "  {} ({})", login(review), text(review, "state"));
         }
         out.push_str("\nthreads:\n");
         for line in self.reads.line_comments(self.repo, n).unwrap_or_default() {
-            out.push_str(&format!(
-                "  {}:{} {}\n",
+            let _ = writeln!(
+                out,
+                "  {}:{} {}",
                 text(&line, "path"),
                 line["line"].as_i64().unwrap_or(0),
                 login(&line)
-            ));
+            );
         }
         Ok(out)
     }
@@ -168,21 +171,25 @@ impl PrText<'_> {
     fn page(&self, diff: &str, from: usize, n: u64) -> String {
         let name = self.name;
         let lines: Vec<&str> = diff.lines().collect();
-        let mut out: String = lines
-            .iter()
-            .skip(from - 1)
-            .take(DIFF_LINES)
-            .map(|line| format!("{line}\n"))
-            .collect();
+        let mut out: String =
+            lines
+                .iter()
+                .skip(from - 1)
+                .take(DIFF_LINES)
+                .fold(String::new(), |mut out, line| {
+                    let _ = writeln!(out, "{line}");
+                    out
+                });
         let next = from + DIFF_LINES;
         if lines.len() >= next {
-            out.push_str(&format!(
-            "[cut at {} of {} lines; read the rest with `prw read pr {name} {n} diff {next}`]\n",
-            next - 1,
-            lines.len()
-        ));
+            let _ = writeln!(
+                out,
+                "[cut at {} of {} lines; read the rest with `prw read pr {name} {n} diff {next}`]",
+                next - 1,
+                lines.len()
+            );
         } else if from > 1 {
-            out.push_str(&format!("[end of the diff ({} lines)]\n", lines.len()));
+            let _ = writeln!(out, "[end of the diff ({} lines)]", lines.len());
         }
         out
     }

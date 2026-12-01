@@ -5,6 +5,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use std::fmt::Write as _;
 
 use crate::short::Kind;
 
@@ -67,15 +68,13 @@ impl ChecksPass {
         file.display()
     );
         for row in rows {
-            out.push_str(&format!(
-                "=== {}\nfailed at {}: {}\n",
-                row.name, row.at, row.url
-            ));
+            let _ = writeln!(out, "=== {}\nfailed at {}: {}", row.name, row.at, row.url);
             if let Some(run) = row.run() {
-                out.push_str(&format!(
-                    "its logs: `gh run view {run} -R {} --log-failed`\n",
+                let _ = writeln!(
+                    out,
+                    "its logs: `gh run view {run} -R {} --log-failed`",
                     repo.gh_arg()
-                ));
+                );
             }
             out.push('\n');
         }

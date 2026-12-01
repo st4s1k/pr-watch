@@ -478,17 +478,7 @@
     "clippy::assert_is_empty": 3,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/features/jira/src/attachments.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/features/jira/src/changes.rs": {
-    "clippy::format_push_string": 6
-  },
-  "crates/features/jira/src/create.rs": {
-    "clippy::format_push_string": 3
-  },
   "crates/features/jira/src/export.rs": {
-    "clippy::format_push_string": 7,
     "clippy::single_match_else": 1
   },
   "crates/features/jira/src/filing.rs": {
@@ -496,15 +486,6 @@
   },
   "crates/features/jira/src/line.rs": {
     "clippy::unused_self": 1
-  },
-  "crates/features/jira/src/render.rs": {
-    "clippy::format_push_string": 7
-  },
-  "crates/features/jira/src/search.rs": {
-    "clippy::format_collect": 1
-  },
-  "crates/features/jira/src/transition.rs": {
-    "clippy::format_push_string": 2
   },
   "crates/features/jira/src/xml.rs": {
     "clippy::map_unwrap_or": 1,
@@ -653,41 +634,15 @@
   "crates/features/push/src/yourcall.rs": {
     "clippy::unused_self": 1
   },
-  "crates/features/reads/src/addresses.rs": {
-    "clippy::format_collect": 1
-  },
   "crates/features/reads/src/cardtext.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 2,
     "clippy::needless_pass_by_value": 1
   },
   "crates/features/reads/src/cardview.rs": {
     "clippy::match_bool": 1,
     "clippy::needless_pass_by_value": 2
   },
-  "crates/features/reads/src/cardwaits.rs": {
-    "clippy::format_collect": 1
-  },
-  "crates/features/reads/src/codetext.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 1
-  },
-  "crates/features/reads/src/jira.rs": {
-    "clippy::format_collect": 1,
-    "clippy::format_push_string": 3
-  },
-  "crates/features/reads/src/openprs.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/features/reads/src/prtext.rs": {
-    "clippy::format_collect": 2,
-    "clippy::format_push_string": 8
-  },
   "crates/features/reads/src/tests/cardtext.rs": {
     "clippy::needless_pass_by_value": 2
-  },
-  "crates/features/reads/src/tests/prtext.rs": {
-    "clippy::format_collect": 1
   },
   "crates/features/rebase/src/conflict.rs": {
     "clippy::if_not_else": 1
@@ -711,16 +666,14 @@
     "clippy::unwrap_used": 1
   },
   "crates/features/reviews/src/checkspass.rs": {
-    "clippy::expect_used": 1,
-    "clippy::format_push_string": 2
+    "clippy::expect_used": 1
   },
   "crates/features/reviews/src/claim.rs": {
     "clippy::needless_pass_by_value": 1,
     "clippy::single_match_else": 1
   },
   "crates/features/reviews/src/conflictpass.rs": {
-    "clippy::expect_used": 1,
-    "clippy::format_push_string": 1
+    "clippy::expect_used": 1
   },
   "crates/features/reviews/src/criteria.rs": {
     "clippy::needless_pass_by_value": 1,
@@ -729,21 +682,8 @@
   "crates/features/reviews/src/endpass.rs": {
     "clippy::match_bool": 2
   },
-  "crates/features/reviews/src/findings.rs": {
-    "clippy::format_push_string": 2
-  },
-  "crates/features/reviews/src/lockbody.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/features/reviews/src/lockqa.rs": {
-    "clippy::format_push_string": 1
-  },
   "crates/features/reviews/src/mine.rs": {
-    "clippy::format_push_string": 8,
     "clippy::match_bool": 1
-  },
-  "crates/features/reviews/src/newslines.rs": {
-    "clippy::format_push_string": 1
   },
   "crates/features/reviews/src/passsteps.rs": {
     "clippy::needless_for_each": 1,
@@ -758,15 +698,6 @@
   "crates/features/reviews/src/queue.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "crates/features/reviews/src/rebaseline.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/features/reviews/src/reread.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/features/reviews/src/session.rs": {
-    "clippy::format_push_string": 2
-  },
   "crates/features/reviews/src/tests/lockbody.rs": {
     "clippy::elidable_lifetime_names": 1
   },
@@ -780,12 +711,8 @@
     "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/features/reviews/src/textpass.rs": {
-    "clippy::format_push_string": 5
-  },
   "crates/features/reviews/src/ticketprint.rs": {
-    "clippy::cast_possible_wrap": 2,
-    "clippy::format_collect": 1
+    "clippy::cast_possible_wrap": 2
   },
   "crates/features/reviews/src/view.rs": {
     "clippy::expect_used": 1
@@ -1179,17 +1106,8 @@
     "clippy::duration_suboptimal_units": 1,
     "clippy::unused_self": 1
   },
-  "crates/prw/src/buttonwords.rs": {
-    "clippy::format_collect": 1
-  },
   "crates/prw/src/errorwords.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "crates/prw/src/fixwords.rs": {
-    "clippy::uninlined_format_args": 1
-  },
-  "crates/prw/src/flowwords.rs": {
-    "clippy::format_collect": 1
   },
   "crates/prw/src/follow.rs": {
     "clippy::ignored_unit_patterns": 1
@@ -1197,22 +1115,8 @@
   "crates/prw/src/help.rs": {
     "clippy::unnested_or_patterns": 1
   },
-  "crates/prw/src/installwords.rs": {
-    "clippy::format_push_string": 1
-  },
-  "crates/prw/src/reviewwords.rs": {
-    "clippy::format_collect": 1
-  },
-  "crates/prw/src/sessions.rs": {
-    "clippy::format_collect": 2
-  },
   "crates/prw/src/settingswords.rs": {
-    "clippy::format_collect": 1,
     "clippy::unnecessary_wraps": 2
-  },
-  "crates/prw/src/state.rs": {
-    "clippy::format_collect": 2,
-    "clippy::format_push_string": 1
   },
   "crates/prw/src/tests/acts.rs": {
     "clippy::redundant_closure_for_method_calls": 1
@@ -1231,22 +1135,15 @@
   "crates/prw/src/windowwords.rs": {
     "clippy::needless_pass_by_value": 5
   },
-  "crates/prw/src/words.rs": {
-    "clippy::format_push_string": 7
-  },
   "crates/prw/tests/testsuite/cards.rs": {
     "clippy::assert_is_empty": 5,
     "clippy::match_bool": 1,
     "clippy::needless_pass_by_value": 35
   },
-  "crates/prw/tests/testsuite/chat.rs": {
-    "clippy::format_collect": 1
-  },
   "crates/prw/tests/testsuite/check_loop.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::cast_possible_truncation": 1,
     "clippy::cast_precision_loss": 1,
-    "clippy::format_collect": 2,
     "clippy::needless_for_each": 1
   },
   "crates/prw/tests/testsuite/code.rs": {
@@ -1258,7 +1155,6 @@
     "clippy::map_unwrap_or": 1,
     "clippy::match_same_arms": 1,
     "clippy::naive_bytecount": 1,
-    "clippy::needless_raw_string_hashes": 2,
     "clippy::redundant_closure_for_method_calls": 4,
     "clippy::ref_option_ref": 1
   },
@@ -1269,7 +1165,6 @@
     "clippy::needless_pass_by_value": 1
   },
   "crates/prw/tests/testsuite/common/ghworld.rs": {
-    "clippy::format_collect": 1,
     "clippy::needless_pass_by_value": 3
   },
   "crates/prw/tests/testsuite/common/gitworld.rs": {
@@ -1292,11 +1187,7 @@
     "clippy::needless_pass_by_value": 1
   },
   "crates/prw/tests/testsuite/common/server.rs": {
-    "clippy::format_push_string": 2,
     "clippy::struct_field_names": 1
-  },
-  "crates/prw/tests/testsuite/common/switchworld.rs": {
-    "clippy::format_collect": 1
   },
   "crates/prw/tests/testsuite/controls.rs": {
     "clippy::assert_is_empty": 1
@@ -1311,22 +1202,18 @@
   },
   "crates/prw/tests/testsuite/guard.rs": {
     "clippy::assert_is_empty": 2,
-    "clippy::items_after_statements": 1,
-    "clippy::single_char_pattern": 1
+    "clippy::items_after_statements": 1
   },
   "crates/prw/tests/testsuite/jira.rs": {
     "clippy::assert_is_empty": 2,
-    "clippy::format_collect": 1,
     "clippy::needless_pass_by_value": 2
   },
   "crates/prw/tests/testsuite/merge.rs": {
-    "clippy::format_collect": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
   "crates/prw/tests/testsuite/pr.rs": {
     "clippy::assert_is_empty": 6,
-    "clippy::format_collect": 1,
     "clippy::needless_pass_by_value": 2
   },
   "crates/prw/tests/testsuite/push.rs": {
@@ -1344,9 +1231,7 @@
   "crates/prw/tests/testsuite/reviews.rs": {
     "clippy::assert_is_empty": 12,
     "clippy::needless_pass_by_value": 13,
-    "clippy::needless_raw_string_hashes": 1,
-    "clippy::semicolon_if_nothing_returned": 2,
-    "clippy::uninlined_format_args": 1
+    "clippy::semicolon_if_nothing_returned": 2
   },
   "crates/prw/tests/testsuite/serve.rs": {
     "clippy::assert_is_empty": 6,
@@ -1374,14 +1259,10 @@
   },
   "crates/prw/tests/testsuite/tickets.rs": {
     "clippy::assert_is_empty": 9,
-    "clippy::format_push_string": 3,
     "clippy::map_unwrap_or": 1,
     "clippy::needless_pass_by_value": 6,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unnecessary_wraps": 1
-  },
-  "crates/prw/tests/testsuite/updates.rs": {
-    "clippy::format_collect": 2
   },
   "crates/testkit/src/bin/fake-claude.rs": {
     "clippy::expect_used": 1

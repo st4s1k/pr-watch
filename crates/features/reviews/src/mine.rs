@@ -3,6 +3,7 @@ use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::gitcli::GitCli;
@@ -231,16 +232,16 @@ impl PrivateReview {
                     decided_at.is_some(),
                     !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
                 ) {
-                    said.push_str(&format!("{line}\n"));
+                    let _ = writeln!(said, "{line}");
                 }
             }
             let again = changed.is_some() && decided_at.is_none();
             for line in Criteria::start_lines(ctx, key, &picture.ticket, again) {
-                said.push_str(&format!("{line}\n"));
+                let _ = writeln!(said, "{line}");
             }
         }
         for line in ticket_lines(ctx.conn, &picture.ticket, pr_key.repo()) {
-            said.push_str(&format!("{line}\n"));
+            let _ = writeln!(said, "{line}");
         }
         if let Some(say) = changed {
             let line = if decided_at.is_some() {
@@ -251,26 +252,27 @@ impl PrivateReview {
             said.push_str(&format!("{line}\n").replace("{say}", &say));
         }
         if let Some((true, ref line)) = refs_due {
-            said.push_str(&format!("{line}\n"));
+            let _ = writeln!(said, "{line}");
         }
         if text_only {
             said.push_str(&TextPass::start_lines(ctx, key, &earlier)?);
         } else if short {
-            said.push_str(&format!(
-            "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"\n",
-            earlier.len()
-        ));
+            let _ = writeln!(
+                said,
+                "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"",
+                earlier.len()
+            );
         } else if earlier.is_empty() {
             said.push_str("earlier findings: none\n");
         } else {
             said.push_str("earlier findings:\n");
             for row in earlier {
-                said.push_str(&format!("{}\n", Found::line(ctx, key, row)?));
+                let _ = writeln!(said, "{}", Found::line(ctx, key, row)?);
             }
         }
         said.push_str(&Found::debating_lines(ctx, key)?);
         if let Some((false, ref line)) = refs_due {
-            said.push_str(&format!("{line}\n"));
+            let _ = writeln!(said, "{line}");
         }
         let places = Self::places(ctx, key, &rows)?;
         if places.is_empty() {
@@ -289,7 +291,7 @@ impl PrivateReview {
                 .map(|staged| staged.head.as_str());
             let (change, cut) = Self::change_in(&place, base);
             whole &= !cut;
-            said.push_str(&format!("staged work in {place}:\n{change}\n"));
+            let _ = writeln!(said, "staged work in {place}:\n{change}");
         }
         match GitCli::find() {
             Ok(git) => TreeRead::begin(ctx, &git, key, &picture.head, whole)?,

@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 
 use prw_core::jira::{adf, Fail};
@@ -323,17 +324,11 @@ impl Create<'_> {
         );
         if self.dry_run {
             let shown = serde_json::to_string_pretty(&fields["description"]).unwrap_or_default();
-            out.push_str(&format!(
-                "{}\n",
-                shown.chars().take(4000).collect::<String>()
-            ));
+            let _ = writeln!(out, "{}", shown.chars().take(4000).collect::<String>());
             return Ok(out);
         }
         if let Some(key) = self.made_already(parent.as_deref()).map_err(failure)? {
-            out.push_str(&format!(
-                "Already there {key} {}/browse/{key}\n",
-                self.rest.site()
-            ));
+            let _ = writeln!(out, "Already there {key} {}/browse/{key}", self.rest.site());
             return Ok(out);
         }
         let made = self
@@ -354,10 +349,7 @@ impl Create<'_> {
             )
             .map_err(failure)?;
         }
-        out.push_str(&format!(
-            "created {key} {}/browse/{key}\n",
-            self.rest.site()
-        ));
+        let _ = writeln!(out, "created {key} {}/browse/{key}", self.rest.site());
         Ok(out)
     }
 }

@@ -8,6 +8,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use std::fmt::Write as _;
 
 use crate::short::Kind;
 
@@ -142,8 +143,7 @@ impl ConflictPass {
                 .map_err(|why| refused(said(why)))?;
             let merged = git_text(&["show", &format!("{tree}:{name}")]).unwrap_or_default();
             let hunk = Self::hunks(&merged);
-            out.push_str(&format!(
-            "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- main's change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n\n",
+            let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- main's change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
             &base[..base.len().min(7)],
             &head[..head.len().min(7)],
             Self::or_none(Self::cut(&theirs)),
@@ -154,8 +154,7 @@ impl ConflictPass {
                 "(the file itself conflicts: deleted on one side, or added on both)".to_string()
             } else {
                 Self::cut(&hunk)
-            },
-        ));
+            });
         }
         Ok(out)
     }

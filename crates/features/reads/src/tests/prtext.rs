@@ -1,5 +1,6 @@
 use prw_core::prreads::MockPrReads;
 use prw_core::settings::Repo;
+use std::fmt::Write as _;
 
 use super::PrText;
 
@@ -15,9 +16,12 @@ fn orders() -> Repo {
 
 fn long_diff() -> MockPrReads {
     let mut reads = MockPrReads::new();
-    reads
-        .expect_diff()
-        .returning(|_, _| Ok((1..=728).map(|n| format!("+line {n}\n")).collect()));
+    reads.expect_diff().returning(|_, _| {
+        Ok((1..=728).fold(String::new(), |mut out, n| {
+            let _ = writeln!(out, "+line {n}");
+            out
+        }))
+    });
     reads
 }
 

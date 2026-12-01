@@ -2200,7 +2200,7 @@ mod leftovers_guard {
         let dollar = run("gh api x --jq \".[] | select(.id == $n)\"");
         assert!(refused(&dollar), "{}", dollar.err);
         assert!(
-            dollar.err.contains("$") && !dollar.err.contains("no pipe"),
+            dollar.err.contains('$') && !dollar.err.contains("no pipe"),
             "{}",
             dollar.err
         );

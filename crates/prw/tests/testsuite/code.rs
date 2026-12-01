@@ -1010,21 +1010,21 @@ mod code_comments {
         found
     }
 
-    const COMMENTED: &str = r#"// one
+    const COMMENTED: &str = r"// one
 /// two
 fn a() {} // three
 //! four
 /* five
 six */
 fn b() {} // seven
-"#;
+";
 
-    const CLEAN: &str = r##"#![allow(dead_code)]
+    const CLEAN: &str = r#"#![allow(dead_code)]
 const A: &str = "http://x";
 const B: &str = r"//";
 const C: char = '/';
 #[test]
-"##;
+"#;
 
     #[test]
     fn a_planted_comment_is_counted() {

@@ -1,4 +1,5 @@
 use prw_pr::picture::Told;
+use std::fmt::Write as _;
 
 const MOST: usize = 10;
 
@@ -44,7 +45,7 @@ impl NewsLines<'_> {
             out.push('\n');
         }
         if all.len() > MOST {
-            out.push_str(&format!("and {} more\n", all.len() - MOST));
+            let _ = writeln!(out, "and {} more", all.len() - MOST);
         }
         out
     }

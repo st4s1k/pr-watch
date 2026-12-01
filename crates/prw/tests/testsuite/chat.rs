@@ -2,6 +2,7 @@ mod chats {
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
+    use std::fmt::Write as _;
 
     use common::chatworld::{
         chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, story,
@@ -307,7 +308,10 @@ mod chats {
         let jira = jira_with_create(&mine);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
-        let diff: String = (1..=500).map(|n| format!("+line {n}\n")).collect();
+        let diff: String = (1..=500).fold(String::new(), |mut out, n| {
+            let _ = writeln!(out, "+line {n}");
+            out
+        });
         w.s.world(
         &json!({"answers": [
             answer(&["pr", "view", "169"], &[], pr_view()),

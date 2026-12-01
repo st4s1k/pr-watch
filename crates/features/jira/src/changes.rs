@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -131,11 +132,11 @@ impl Changes<'_> {
                             item["fromString"].as_str().unwrap_or(""),
                             item["toString"].as_str().unwrap_or(""),
                         );
-                        out.push_str(&if diff.is_empty() {
-                            format!("{head}: whitespace or formatting only\n")
+                        let _ = if diff.is_empty() {
+                            writeln!(out, "{head}: whitespace or formatting only")
                         } else {
-                            format!("{head}:\n{diff}\n")
-                        });
+                            writeln!(out, "{head}:\n{diff}")
+                        };
                     } else {
                         let word = |name: &str| {
                             item[name]
@@ -144,11 +145,12 @@ impl Changes<'_> {
                                 .unwrap_or("-")
                                 .to_string()
                         };
-                        out.push_str(&format!(
-                            "{head}: {} -> {}\n",
+                        let _ = writeln!(
+                            out,
+                            "{head}: {} -> {}",
                             word("fromString"),
                             word("toString")
-                        ));
+                        );
                     }
                 }
             }
@@ -195,7 +197,7 @@ impl Changes<'_> {
         let mut out = String::new();
         for key in keys {
             let Some(fields) = current.get(key) else {
-                out.push_str(&format!("{key}  not found or no access\n"));
+                let _ = writeln!(out, "{key}  not found or no access");
                 continue;
             };
             let updated = moment(fields["updated"].as_str().unwrap_or(""));
@@ -209,10 +211,11 @@ impl Changes<'_> {
             };
             if let (Some(base), Some(now)) = (baseline, updated) {
                 if now <= base {
-                    out.push_str(&format!(
-                        "{key}  unchanged since {}Z ({source}) · {status}\n",
+                    let _ = writeln!(
+                        out,
+                        "{key}  unchanged since {}Z ({source}) · {status}",
                         base.format("%Y-%m-%d %H:%M")
-                    ));
+                    );
                     continue;
                 }
             }
@@ -225,9 +228,7 @@ impl Changes<'_> {
                 .chars()
                 .take(70)
                 .collect();
-            out.push_str(&format!(
-                "{key}  CHANGED since {since} · now {status} · {title}\n"
-            ));
+            let _ = writeln!(out, "{key}  CHANGED since {since} · now {status} · {title}");
             out.push_str(&self.changelog(key, baseline, &me)?);
             let comments = self
                 .rest
@@ -250,10 +251,11 @@ impl Changes<'_> {
                 let stamp = when.map_or(String::new(), |when| {
                     when.format("%Y-%m-%d %H:%M").to_string()
                 });
-                out.push_str(&format!(
-                    "  {stamp}Z  {}  comment\n",
+                let _ = writeln!(
+                    out,
+                    "  {stamp}Z  {}  comment",
                     Self::who(&comment["author"], &me)
-                ));
+                );
             }
             if self.mark {
                 seen.insert(key.clone(), fields["updated"].as_str().unwrap_or("").into());

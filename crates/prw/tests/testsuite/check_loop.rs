@@ -1537,6 +1537,7 @@ mod phone_switch {
 
 mod refs_docs_folder {
     use crate::common;
+    use std::fmt::Write as _;
 
     use std::fs;
 
@@ -1570,10 +1571,16 @@ mod refs_docs_folder {
         assert_eq!(first["kind"], "docs");
         assert_eq!(first["branch"], Value::Null);
         let file = Sha256::digest(b"start with the queue\n");
-        let file: String = file.iter().map(|b| format!("{b:02x}")).collect();
+        let file: String = file.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        });
         let mut sum = Sha256::new();
         sum.update(format!("guides/onboarding.md\0{file}\n"));
-        let expected: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        let expected: String = sum.finalize().iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        });
         assert_eq!(first["sha"], json!(expected));
 
         fs::write(notes.join(".more"), "x").unwrap();

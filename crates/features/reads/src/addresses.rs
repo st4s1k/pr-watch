@@ -1,4 +1,5 @@
 use prw_core::wire::{usage, Failure};
+use std::fmt::Write as _;
 
 use crate::cut::Cut;
 
@@ -152,8 +153,10 @@ impl Address<'_> {
     pub fn list() -> String {
         ADDRESSES
             .iter()
-            .map(|(address, what)| format!("{address}  {what}\n"))
-            .collect()
+            .fold(String::new(), |mut out, (address, what)| {
+                let _ = writeln!(out, "{address}  {what}");
+                out
+            })
     }
 
     pub fn checked(&self) -> Result<&str, Failure> {

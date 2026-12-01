@@ -1,4 +1,5 @@
 use crate::common;
+use std::fmt::Write as _;
 
 use std::fs;
 use std::io::Write;
@@ -38,10 +39,10 @@ fn changelog(newest: &str) -> Vec<(String, String)> {
     } else {
         old.to_vec()
     };
-    let lines: String = releases
-        .iter()
-        .map(|(v, day, _)| format!("- [{v}](changelog/{v}.md) · {day} · x\n"))
-        .collect();
+    let lines: String = releases.iter().fold(String::new(), |mut out, (v, day, _)| {
+        let _ = writeln!(out, "- [{v}](changelog/{v}.md) · {day} · x");
+        out
+    });
     let mut files = vec![(
         "CHANGELOG.md".to_string(),
         format!("{LOG}## 2026-10\n\n{lines}"),
@@ -119,10 +120,13 @@ fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf) {
         zip.write_all(text.as_bytes()).unwrap();
     }
     zip.finish().unwrap();
-    let digest: String = Sha256::digest(fs::read(&archive).unwrap())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let digest: String =
+        Sha256::digest(fs::read(&archive).unwrap())
+            .iter()
+            .fold(String::new(), |mut out, byte| {
+                let _ = write!(out, "{byte:02x}");
+                out
+            });
     let digest = if wrong { "0".repeat(64) } else { digest };
     let sha = folder.join("PR-Watch-v1.1.0.zip.sha256");
     fs::write(&sha, format!("{digest}  PR-Watch-v1.1.0.zip\n")).unwrap();

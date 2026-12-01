@@ -5,6 +5,7 @@ use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::findings::Found;
 use crate::ticketprint::TicketPrint;
@@ -88,12 +89,13 @@ impl TextPass {
         if shown.is_empty() {
             said.push_str("description: (empty)\n");
         } else {
-            said.push_str(&format!("description:\n{shown}\n"));
+            let _ = writeln!(said, "description:\n{shown}");
         }
         if body.chars().count() > LONGEST {
-            said.push_str(&format!(
-                "… cut at {LONGEST} characters: gh pr view shows the rest\n"
-            ));
+            let _ = writeln!(
+                said,
+                "… cut at {LONGEST} characters: gh pr view shows the rest"
+            );
         }
         let (mut text, mut code) = (Vec::new(), Vec::new());
         for row in earlier {
@@ -106,17 +108,18 @@ impl TextPass {
         }
         let head = &picture.head[..picture.head.len().min(7)];
         if code.is_empty() {
-            said.push_str(&format!("the code, reviewed at {head}: no findings\n"));
+            let _ = writeln!(said, "the code, reviewed at {head}: no findings");
         } else {
-            said.push_str(&format!("the code, reviewed at {head}: its findings stay as they are (pr-watch keeps them; for reference, never name them):\n{}\n", code.join("\n")));
+            let _ = writeln!(said, "the code, reviewed at {head}: its findings stay as they are (pr-watch keeps them; for reference, never name them):\n{}", code.join("\n"));
         }
         if text.is_empty() {
             said.push_str("earlier findings about the text: none\n");
         } else {
-            said.push_str(&format!(
-                "earlier findings about the text:\n{}\n",
+            let _ = writeln!(
+                said,
+                "earlier findings about the text:\n{}",
                 text.join("\n")
-            ));
+            );
         }
         Ok(said)
     }

@@ -936,6 +936,7 @@ mod act_merge_guards {
 
 mod merged_list {
     use crate::common;
+    use std::fmt::Write as _;
 
     use common::ghworld::{answer, node, world_for};
     use common::server::Server;
@@ -977,11 +978,13 @@ mod merged_list {
     }
 
     fn github(s: &Sandbox, prs: &[(u32, Value)]) {
-        let open: String = prs
-            .iter()
-            .filter(|(_, node)| node["merged"] != true)
-            .map(|(number, _)| format!("{number}\n"))
-            .collect();
+        let open: String = prs.iter().filter(|(_, node)| node["merged"] != true).fold(
+            String::new(),
+            |mut out, (number, _)| {
+                let _ = writeln!(out, "{number}");
+                out
+            },
+        );
         s.world(
             &json!({"answers": [
                 answer(&["api", "user"], &[], "me\n".into()),

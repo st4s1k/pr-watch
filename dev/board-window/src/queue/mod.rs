@@ -16,7 +16,7 @@ use self::branch::Branch;
 use self::found::Found;
 use self::pairs::Pairs;
 use self::partfiles::PartFiles;
-use self::priority::Setter;
+use self::priority::{Priorities, Setter};
 use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
@@ -730,7 +730,7 @@ impl Queue {
         )?;
         if raised {
             let title = self.title_in(lane, name, "queued");
-            Priority::High.say(self, lane, &title, by.name());
+            Priorities::of(self).say(Priority::High, lane, &title, by.name());
         }
         Ok(went)
     }

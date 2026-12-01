@@ -31,6 +31,7 @@ use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
+use crate::queue::priority::Priorities;
 use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{Queue, BRANCH};
@@ -814,10 +815,11 @@ impl World for Real {
 
     fn mark_high(&mut self, folder: &str, ids: &[String]) {
         let q = &self.q;
-        let _ = Priority::locked(q, || {
+        let priorities = Priorities::of(q);
+        let _ = priorities.locked(|| {
             for id in ids {
-                if let Ok(title) = Priority::High.put(q, folder, id, "release") {
-                    Priority::High.say(q, folder, &title, "the release");
+                if let Ok(title) = priorities.put(Priority::High, folder, id, "release") {
+                    priorities.say(Priority::High, folder, &title, "the release");
                 }
             }
             q.branch.save("priority high: the release's fixes")

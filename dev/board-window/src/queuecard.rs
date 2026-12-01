@@ -4,6 +4,7 @@ use crate::lane::Lanes;
 use crate::lanecmd::LaneCmd;
 use crate::links::Links;
 use crate::parts::{fact, Fact};
+use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, holds, Lane};
 use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
@@ -72,7 +73,7 @@ impl QueueCard {
             if count > 0 {
                 facts.push(Fact {
                     lit: true,
-                    ..fact(count, level.word(), level.tone())
+                    ..fact(count, level.word(), PriorityPill(level).tone())
                 });
             }
         }

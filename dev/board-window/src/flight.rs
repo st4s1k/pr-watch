@@ -3,6 +3,7 @@ use crate::controls::{web_link, Controls, Kind};
 use crate::icons::Icon;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
+use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::items::Priority;
@@ -167,7 +168,7 @@ impl FlightPart {
                             TEXT,
                         );
                         if priority.goes_first() {
-                            priority.pill(ui);
+                            PriorityPill(priority).show(ui);
                         }
                     },
                 );
@@ -288,7 +289,7 @@ impl FlightPart {
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
             if priority.goes_first() {
-                priority.pill(ui);
+                PriorityPill(priority).show(ui);
             }
         });
         let labels = Widths::text(ui.ctx(), "This build", regular(BODY));

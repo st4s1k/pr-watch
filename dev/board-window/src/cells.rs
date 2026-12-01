@@ -1,5 +1,6 @@
 use crate::icons::Icon;
 use crate::parts::{cut, pill};
+use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
@@ -219,10 +220,10 @@ impl<'a> Cells<'a> {
                     pill(ui, words, Self::pill_tone(words), false);
                 }
                 if r.priority.goes_first() {
-                    r.priority.pill(ui);
+                    PriorityPill(r.priority).show(ui);
                 }
             }
-            Cell::Priority => r.priority.pill(ui),
+            Cell::Priority => PriorityPill(r.priority).show(ui),
             Cell::Quiet => {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
             }

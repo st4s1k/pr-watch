@@ -2,7 +2,7 @@ use crate::common::Tools;
 use crate::queueworld::{git, log, put, queue_of, ready, World};
 use prw_dev::cmds::told::Told;
 use prw_dev::loops::lanequeue::LaneQueue;
-use prw_dev::queue::priority::Setter;
+use prw_dev::queue::priority::{Priorities, Setter};
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::{check, Item, Priority};
 use prw_dev::reader::priorityneeds::{lift, Lifter};
@@ -93,7 +93,7 @@ fn a_vip_mark_file_and_a_vip_field_read_as_high_once() {
         json!([{"item": "marked", "title": "marked.", "who": "you", "at": ""}]).to_string(),
     )
     .unwrap();
-    Priority::convert(&w.q).unwrap();
+    Priorities::of(&w.q).convert().unwrap();
     let marked = read(&w, "tools/marked.json");
     assert_eq!(
         (marked.priority, marked.priority_by.as_deref()),
@@ -103,7 +103,7 @@ fn a_vip_mark_file_and_a_vip_field_read_as_high_once() {
     assert_eq!(read(&w, "tools/plain.json").priority, None);
     assert!(!file.exists(), "the mark file is gone");
     let head = git(&w.q.pairs.root, &["rev-parse", "HEAD"]);
-    Priority::convert(&w.q).unwrap();
+    Priorities::of(&w.q).convert().unwrap();
     assert_eq!(git(&w.q.pairs.root, &["rev-parse", "HEAD"]), head);
     assert_eq!(git(&w.q.pairs.root, &["status", "--porcelain"]), "");
 }
@@ -175,7 +175,7 @@ fn items(name: &str, lane: &str) -> World {
 
 fn set(q: &Queue, args: &[&str], setter: &Setter) -> Told {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Priority::set(q, &args, setter)
+    Priorities::of(q).set(&args, setter)
 }
 
 fn agent(name: &str) -> Setter {
@@ -337,7 +337,7 @@ fn a_move_inside_a_level_changes_order_only_there_and_across_is_refused() {
     assert!(w.q.branch.save("added"));
     let moved = |args: [&str; 4]| {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        Priority::move_row(&w.q, &args, &Setter::Maintainer)
+        Priorities::of(&w.q).move_row(&args, &Setter::Maintainer)
     };
     assert_eq!(order(&w), ["h1", "h2", "m1", "m2"]);
     assert_eq!(moved(["tools", "h2", "before", "h1"]).code, 0);
@@ -378,7 +378,12 @@ fn a_drag_pins_one_row_and_a_later_72_h_jump_still_moves_the_others() {
     }
     assert!(w.q.branch.save("added"));
     let args: Vec<String> = ["tools", "m3", "before", "m1"].map(String::from).into();
-    assert_eq!(Priority::move_row(&w.q, &args, &Setter::Maintainer).code, 0);
+    assert_eq!(
+        Priorities::of(&w.q)
+            .move_row(&args, &Setter::Maintainer)
+            .code,
+        0
+    );
     assert_eq!(order(&w), ["m3", "m1", "m2"]);
     queued(&w, "m2", json!({"queued": "2026-01-01 00:00"}));
     assert_eq!(order(&w), ["m3", "m2", "m1"]);

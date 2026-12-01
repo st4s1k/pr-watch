@@ -59,18 +59,15 @@ impl Setter {
     }
 }
 
-impl Item {
-    pub(crate) fn with_priority(self, level: Priority, by: &str) -> Item {
-        Item {
-            priority: Some(level),
-            priority_by: Some(by.to_string()),
-            vip: None,
-            ..self
-        }
-    }
+pub struct Priorities<'q> {
+    q: &'q Queue,
 }
 
-impl Priority {
+impl<'q> Priorities<'q> {
+    pub fn of(q: &'q Queue) -> Priorities<'q> {
+        Priorities { q }
+    }
+
     pub(crate) fn lane_of(word: &str) -> Option<LaneRow> {
         let rows = &LANES[..RUNNERS];
         let word = if word == "features" { "app" } else { word };
@@ -85,17 +82,17 @@ impl Priority {
         no_dots(&text.split_whitespace().collect::<Vec<_>>().join(" ")).to_lowercase()
     }
 
-    pub(crate) fn resolve(q: &Queue, lane: LaneRow, start: &str) -> Result<Found, Told> {
-        let want = Priority::plain(start);
+    pub(crate) fn resolve(&self, lane: LaneRow, start: &str) -> Result<Found, Told> {
+        let want = Priorities::plain(start);
         let file_name = start.trim().trim_end_matches(".item");
-        let all = q.items_in("queued", lane.0);
+        let all = self.q.items_in("queued", lane.0);
         let (exact, others): (Vec<Found>, Vec<Found>) = all
             .into_iter()
-            .partition(|i| i.name == file_name || Priority::plain(&i.title) == want);
+            .partition(|i| i.name == file_name || Priorities::plain(&i.title) == want);
         let mut hits = if exact.is_empty() {
             others
                 .into_iter()
-                .filter(|i| !want.is_empty() && Priority::plain(&i.title).starts_with(&want))
+                .filter(|i| !want.is_empty() && Priorities::plain(&i.title).starts_with(&want))
                 .collect()
         } else {
             exact
@@ -115,25 +112,31 @@ impl Priority {
         Ok(hits.remove(0))
     }
 
-    pub(crate) fn say(self, q: &Queue, folder: &str, title: &str, who: &str) {
-        let tag = Priority::lane_of(folder).map_or(String::new(), |lane| tag_of(lane.1));
+    pub(crate) fn say(&self, level: Priority, folder: &str, title: &str, who: &str) {
+        let tag = Priorities::lane_of(folder).map_or(String::new(), |lane| tag_of(lane.1));
         files::say(
-            &q.tools,
-            &format!("{tag}priority {}: {title} (by {who})", self.word()),
+            &self.q.tools,
+            &format!("{tag}priority {}: {title} (by {who})", level.word()),
         );
     }
 
-    pub(crate) fn put(self, q: &Queue, folder: &str, id: &str, by: &str) -> Result<String, Error> {
-        let state = q.where_is(folder, id, &["queued", "later"]);
-        let item = q.pairs.read(&Pairs::rel_of(state, folder, id))?;
+    pub(crate) fn put(
+        &self,
+        level: Priority,
+        folder: &str,
+        id: &str,
+        by: &str,
+    ) -> Result<String, Error> {
+        let state = self.q.where_is(folder, id, &["queued", "later"]);
+        let item = self.q.pairs.read(&Pairs::rel_of(state, folder, id))?;
         let title = item.title.clone();
-        q.pairs.write(state, &item.with_priority(self, by))?;
+        self.q.pairs.write(state, &item.with_priority(level, by))?;
         Ok(title)
     }
 
-    pub(crate) fn locked<T>(q: &Queue, work: impl FnOnce() -> T) -> Result<T, Error> {
+    pub(crate) fn locked<T>(&self, work: impl FnOnce() -> T) -> Result<T, Error> {
         with_lock(
-            &DevHome::of(&q.tools).join("state/queue-folder.lock.d"),
+            &DevHome::of(&self.q.tools).join("state/queue-folder.lock.d"),
             work,
         )
     }
@@ -142,22 +145,26 @@ impl Priority {
         Told::failed(2, format!("usage: prw-dev run priority {ARGS}"))
     }
 
-    pub fn set(q: &Queue, args: &[String], setter: &Setter) -> Told {
+    pub fn set(&self, args: &[String], setter: &Setter) -> Told {
         let Some((word, [lane, start @ ..])) = args.split_last() else {
-            return Priority::usage();
+            return Priorities::usage();
         };
         let Some(level) = Priority::of_word(word).filter(|_| !start.is_empty()) else {
-            return Priority::usage();
+            return Priorities::usage();
         };
-        let Some(row) = Priority::lane_of(lane) else {
+        let Some(row) = Priorities::lane_of(lane) else {
             let names: Vec<&str> = LANES[..RUNNERS].iter().map(|l| l.1).collect();
             return refused(format!("no build loop {lane}: {}", names.join(", ")));
         };
-        let hit = match Priority::resolve(q, row, &start.join(" ")) {
+        let hit = match self.resolve(row, &start.join(" ")) {
             Ok(hit) => hit,
             Err(why) => return why,
         };
-        let item = match q.pairs.read(&Pairs::rel_of("queued", row.0, &hit.name)) {
+        let item = match self
+            .q
+            .pairs
+            .read(&Pairs::rel_of("queued", row.0, &hit.name))
+        {
             Ok(item) => item,
             Err(why) => return Told::failed(1, why.to_string()),
         };
@@ -167,28 +174,31 @@ impl Priority {
         if item.priority() == level && item.priority_by.as_deref() == Some(setter.name()) {
             return Told::said(format!("\"{}\" is already {word}\n", hit.title));
         }
-        let wrote = Priority::locked(q, || {
-            let title = level.put(q, row.0, &hit.name, setter.name())?;
-            level.say(q, row.0, &title, setter.name());
-            q.branch.save(&format!("priority {word}: {}", hit.title));
-            Ok::<(), Error>(())
-        })
-        .and_then(|done| done);
+        let wrote = self
+            .locked(|| {
+                let title = self.put(level, row.0, &hit.name, setter.name())?;
+                self.say(level, row.0, &title, setter.name());
+                self.q
+                    .branch
+                    .save(&format!("priority {word}: {}", hit.title));
+                Ok::<(), Error>(())
+            })
+            .and_then(|done| done);
         match wrote {
             Ok(()) => Told::said(format!("\"{}\" is now {word}\n", hit.title)),
             Err(why) => Told::failed(1, why.to_string()),
         }
     }
 
-    fn shown(q: &Queue, row: LaneRow) -> Vec<(String, Priority)> {
-        let state = DevHome::of(&q.tools).join("state");
+    fn shown(&self, row: LaneRow) -> Vec<(String, Priority)> {
+        let state = DevHome::of(&self.q.tools).join("state");
         let mut kept = Kept::default();
-        let items: Vec<Item> = items::folder(&mut kept, &q.pairs.root, row.0)
+        let items: Vec<Item> = items::folder(&mut kept, &self.q.pairs.root, row.0)
             .rows
             .into_iter()
             .map(|(item, ..)| item)
             .collect();
-        let lifted = priorityneeds::lifted(&mut kept, &q.tools);
+        let lifted = priorityneeds::lifted(&mut kept, &self.q.tools);
         let level =
             |at: usize| priorityneeds::level_of(&lifted, &items[at].id, items[at].priority());
         let hand = HandOrder::read(&mut kept, &state, row.0);
@@ -206,14 +216,14 @@ impl Priority {
         hand.arrange(rows.collect())
     }
 
-    pub fn move_row(q: &Queue, args: &[String], setter: &Setter) -> Told {
+    pub fn move_row(&self, args: &[String], setter: &Setter) -> Told {
         let [lane, id, side, other] = args else {
-            return Priority::move_usage();
+            return Priorities::move_usage();
         };
-        let (Some(row), "before" | "after") = (Priority::lane_of(lane), side.as_str()) else {
-            return Priority::move_usage();
+        let (Some(row), "before" | "after") = (Priorities::lane_of(lane), side.as_str()) else {
+            return Priorities::move_usage();
         };
-        let order = Priority::shown(q, row);
+        let order = self.shown(row);
         let level_of = |id: &str| {
             order
                 .iter()
@@ -235,15 +245,14 @@ impl Priority {
         if id == other {
             return Told::said(format!("\"{id}\" stays where it is\n"));
         }
-        let wrote = Priority::locked(q, || {
-            Priority::keep_drop(q, row.0, &order, level, (id, side, other))
-        })
-        .and_then(|done| done);
+        let wrote = self
+            .locked(|| self.keep_drop(row.0, &order, level, (id, side, other)))
+            .and_then(|done| done);
         if let Err(why) = wrote {
             return Told::failed(1, why.to_string());
         }
         files::say(
-            &q.tools,
+            &self.q.tools,
             &format!(
                 "{}priority order: {id} {side} {other} (by {})",
                 tag_of(row.1),
@@ -254,7 +263,7 @@ impl Priority {
     }
 
     fn keep_drop(
-        q: &Queue,
+        &self,
         folder: &str,
         order: &[(String, Priority)],
         level: Priority,
@@ -271,21 +280,21 @@ impl Priority {
             level,
             ahead_of: rest.split_off(at + usize::from(side == "after")),
         };
-        HandOrder::add(&DevHome::of(&q.tools).join("state"), folder, drop)
+        HandOrder::add(&DevHome::of(&self.q.tools).join("state"), folder, drop)
     }
 
     fn move_usage() -> Told {
         Told::failed(2, format!("usage: prw-dev run priority-move {MOVE_ARGS}"))
     }
 
-    pub fn convert(q: &Queue) -> Result<(), Error> {
-        let state = DevHome::of(&q.tools).join("state");
+    pub fn convert(&self) -> Result<(), Error> {
+        let state = DevHome::of(&self.q.tools).join("state");
         let mut written = vec![];
         for (id, name, ..) in &LANES[..RUNNERS] {
             for word in [id, name] {
                 let file = state.join(format!("vip-{word}.json"));
                 if file.is_file() {
-                    written.extend(Priority::convert_file(q, id, &file)?);
+                    written.extend(self.convert_file(id, &file)?);
                 }
             }
         }
@@ -294,20 +303,22 @@ impl Priority {
         }
         let mut add = vec!["add", "--"];
         add.extend(written.iter().map(String::as_str));
-        q.branch.git(&add);
-        q.branch.commit("queue: VIP marks are now priority high");
+        self.q.branch.git(&add);
+        self.q
+            .branch
+            .commit("queue: VIP marks are now priority high");
         Ok(())
     }
 
-    fn convert_file(q: &Queue, lane: &str, file: &Path) -> Result<Vec<String>, Error> {
+    fn convert_file(&self, lane: &str, file: &Path) -> Result<Vec<String>, Error> {
         let text = fs::read_to_string(file).at(file.display().to_string())?;
         let marks: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
         let mut written = vec![];
-        for item in q.pairs.in_dir(lane) {
+        for item in self.q.pairs.in_dir(lane) {
             if marks.iter().any(|m| m["item"] == item.id.as_str()) {
                 let level = item.priority().max(Priority::High);
                 let high = item.with_priority(level, MAINTAINER);
-                written.push(q.pairs.write("queued", &high)?);
+                written.push(self.q.pairs.write("queued", &high)?);
             }
         }
         fs::remove_file(file).at(file.display().to_string())?;

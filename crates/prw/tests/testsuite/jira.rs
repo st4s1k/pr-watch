@@ -451,6 +451,7 @@ mod jira_time {
 
 mod jira_words {
     use crate::common;
+    use std::fmt::Write as _;
 
     use common::ghworld::answer;
     use common::jiraworld::SEARCH;
@@ -471,10 +472,10 @@ mod jira_words {
         } else {
             format!("<parent id=\"9\">{parent}</parent>")
         };
-        let subs: String = subtasks
-            .iter()
-            .map(|k| format!("<subtask id=\"1\">{k}</subtask>"))
-            .collect();
+        let subs: String = subtasks.iter().fold(String::new(), |mut out, k| {
+            let _ = write!(out, "<subtask id=\"1\">{k}</subtask>");
+            out
+        });
         format!(
         "<rss><channel><item><title>[{key}] Title of {key}</title><key id=\"1\">{key}</key><summary>Title of {key}</summary>\
          <type id=\"5\">{kind}</type><status id=\"1\">{status}</status>{parent}<subtasks>{subs}</subtasks>\

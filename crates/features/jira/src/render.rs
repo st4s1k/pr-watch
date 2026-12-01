@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 
 use prw_core::wire::{usage, Reply};
@@ -30,42 +31,39 @@ impl Render<'_> {
         ] {
             let shown = value(tag);
             if !shown.is_empty() && !shown.eq_ignore_ascii_case("unassigned") {
-                out.push_str(&format!("{tag:<8}: {shown}\n"));
+                let _ = writeln!(out, "{tag:<8}: {shown}");
             }
         }
         let subtasks = it.subtasks();
         if !subtasks.is_empty() {
-            out.push_str(&format!("subtasks: {}\n", subtasks.join(", ")));
+            let _ = writeln!(out, "subtasks: {}", subtasks.join(", "));
         }
         let mut links = it.links();
         links.sort();
         links.dedup();
         if !links.is_empty() {
-            out.push_str(&format!("links   : {}\n", links.join(", ")));
+            let _ = writeln!(out, "links   : {}", links.join(", "));
         }
         let description = value("description");
         if !args.has("--no-desc") {
-            out.push_str(&format!("\n{}\n", "-".repeat(72)));
+            let _ = writeln!(out, "\n{}", "-".repeat(72));
             if description.is_empty() {
                 out.push_str("(The export has an empty description, a known export problem. Read the comments below,\n and ask for a new export before you quote the ticket.)\n");
             } else {
-                out.push_str(&format!("{description}\n"));
+                let _ = writeln!(out, "{description}");
             }
         }
         let comments = it.comments();
         if (args.has("--comments") || description.is_empty()) && !comments.is_empty() {
-            out.push_str(&format!(
-                "\n{}\nCOMMENTS ({})\n",
-                "=".repeat(72),
-                comments.len()
-            ));
+            let _ = writeln!(out, "\n{}\nCOMMENTS ({})", "=".repeat(72), comments.len());
             for (author, created, body) in comments {
-                out.push_str(&format!(
-                    "\n--- {} · {}\n{}\n",
+                let _ = writeln!(
+                    out,
+                    "\n--- {} · {}\n{}",
                     IssueXml::text(&author),
                     IssueXml::text(&created),
                     IssueXml::text(&body)
-                ));
+                );
             }
         }
         Ok(out)

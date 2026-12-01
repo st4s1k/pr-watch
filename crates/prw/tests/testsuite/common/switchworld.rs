@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -66,8 +67,10 @@ impl Old {
     pub fn tmux(&self, sessions: &[(&str, &str)]) {
         let rows: String = sessions
             .iter()
-            .map(|(name, screen)| format!("{name}\t{screen}\n"))
-            .collect();
+            .fold(String::new(), |mut out, (name, screen)| {
+                let _ = writeln!(out, "{name}\t{screen}");
+                out
+            });
         write(&self.s.root().join("tmux-sessions"), &rows);
     }
 

@@ -1,5 +1,6 @@
 use prw_core::clock;
 use prw_settings::refs::Kind;
+use std::fmt::Write as _;
 
 use crate::lock::STEPS;
 use crate::lockqa::{Plan, Source};
@@ -56,10 +57,11 @@ impl Running<'_> {
         );
         let mut line = words.join(" · ");
         if !self.waiting.is_empty() {
-            line.push_str(&format!(
+            let _ = write!(
+                line,
                 "  \n⏳ **Waiting for:** {}",
                 Plan::plain(self.waiting)
-            ));
+            );
         }
         line
     }

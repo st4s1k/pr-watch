@@ -9,6 +9,7 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
 use prw_pr::request::PullRequest;
 use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
 
 use crate::closes::Close;
 use crate::press::{Press, Said};
@@ -95,16 +96,16 @@ impl Found {
             let said = keep::Keep::on(ctx.conn)
                 .note_get("said", &format!("{key}/{id}"))?
                 .unwrap_or_default();
-            text.push_str(&format!(
-                "{id} {} {}: your session said: {}\n",
+            let _ = writeln!(
+                text,
+                "{id} {} {}: your session said: {}",
                 found.place(),
                 found.title,
                 said.split_whitespace().collect::<Vec<_>>().join(" ")
-            ));
+            );
         }
-        text.push_str(&format!(
-        "settle each with `prw review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)\n"
-    ));
+        let _ = writeln!(text, "settle each with `prw review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)"
+    );
         text.push_str(
         "one you agree on: name it again in the findings file (`earlier`) while the head still has it; leave it out once its fix is in the head\n",
     );

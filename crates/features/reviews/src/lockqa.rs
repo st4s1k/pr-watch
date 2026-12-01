@@ -5,6 +5,7 @@ use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_settings::refs::{Kind, RefRepos};
 use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
 
 const PLAN: &str = "review-plan";
 
@@ -27,7 +28,7 @@ impl Question {
         let now = if checking_now { " · checking now" } else { "" };
         let mut said = self.answer.clone();
         if let (Some(false), Some(link)) = (self.ok, &self.link) {
-            said.push_str(&format!(" [See the comment]({link})."));
+            let _ = write!(said, " [See the comment]({link}).");
         }
         let first = format!("{mark} **{}** · {}{now}", self.q, self.source);
         if said.is_empty() {

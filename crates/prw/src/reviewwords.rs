@@ -1,6 +1,7 @@
 use prw_core::action::{Parsed, ReviewQueue};
 use prw_core::wire::{refused, Reply};
 use prw_reviews::{Press, Said};
+use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -25,10 +26,14 @@ impl ReviewWords<'_> {
             ReviewQueue::Now(pr) => Self::line(Press::now(&mut ctx, state_dir, &pr)),
             ReviewQueue::Stop(pr) => Self::line(Press::stop(&mut ctx, state_dir, &pr)),
             ReviewQueue::Reset => Self::line(Press::order(&mut ctx, state_dir, &[], true, None)),
-            ReviewQueue::Listed => Ok(Press::listed(&ctx, state_dir)
-                .iter()
-                .map(|key| format!("{key}\n"))
-                .collect()),
+            ReviewQueue::Listed => {
+                Ok(Press::listed(&ctx, state_dir)
+                    .iter()
+                    .fold(String::new(), |mut out, key| {
+                        let _ = writeln!(out, "{key}");
+                        out
+                    }))
+            }
             ReviewQueue::Order(keys) => {
                 Self::line(Press::order(&mut ctx, state_dir, keys, false, None))
             }

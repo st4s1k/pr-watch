@@ -2,6 +2,7 @@ use prw_core::action::{Parsed, State};
 use prw_core::clock;
 use prw_core::door::{self, Call, Moved};
 use prw_core::wire::{self, usage, Args, Reply};
+use std::fmt::Write as _;
 
 use serde_json::json;
 
@@ -41,23 +42,22 @@ impl StateWords<'_> {
                 Ok(if args.json() {
                     wire::json(json!({"states": states}))
                 } else {
-                    states
-                        .iter()
-                        .map(|s| {
-                            let mut parked = if s.parked {
-                                format!(" · PARKED: {}", s.why)
-                            } else {
-                                String::new()
-                            };
-                            if !s.waiting.is_empty() {
-                                parked.push_str(&format!(" · {}", s.waiting));
-                            }
-                            format!(
-                                "{} {}: {} v{} · {} · by {}{parked}\n",
-                                s.tbl, s.key, s.word, s.version, s.owner, s.by
-                            )
-                        })
-                        .collect()
+                    states.iter().fold(String::new(), |mut out, s| {
+                        let mut parked = if s.parked {
+                            format!(" · PARKED: {}", s.why)
+                        } else {
+                            String::new()
+                        };
+                        if !s.waiting.is_empty() {
+                            let _ = write!(parked, " · {}", s.waiting);
+                        }
+                        let _ = writeln!(
+                            out,
+                            "{} {}: {} v{} · {} · by {}{parked}",
+                            s.tbl, s.key, s.word, s.version, s.owner, s.by
+                        );
+                        out
+                    })
                 })
             }
             State::Moves => {
@@ -71,16 +71,15 @@ impl StateWords<'_> {
                 Ok(if args.json() {
                     wire::json(json!({"moves": moves}))
                 } else {
-                    moves
-                        .iter()
-                        .map(|m| {
-                            let refused = if m.refused { " (refused)" } else { "" };
-                            format!(
-                                "{} {} {} {}: {} → {} by {}{refused}\n",
-                                m.at, m.tbl, m.key, m.event, m.from, m.to, m.by
-                            )
-                        })
-                        .collect()
+                    moves.iter().fold(String::new(), |mut out, m| {
+                        let refused = if m.refused { " (refused)" } else { "" };
+                        let _ = writeln!(
+                            out,
+                            "{} {} {} {}: {} → {} by {}{refused}",
+                            m.at, m.tbl, m.key, m.event, m.from, m.to, m.by
+                        );
+                        out
+                    })
                 })
             }
             State::Forget { tbl, key } => {

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -90,7 +91,7 @@ impl<'a> Export<'a> {
                 }
                 note = format!("(parent {parent} is {parent_kind})");
             }
-            out.push_str(&format!("{key:<10} {kind:<10} -> {root:<10} {note}\n"));
+            let _ = writeln!(out, "{key:<10} {kind:<10} -> {root:<10} {note}");
         }
         Ok(out)
     }
@@ -188,12 +189,13 @@ impl<'a> Export<'a> {
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            out.push_str(&format!(
-                "  {name:<12} {:<10} {:<12} {}\n",
+            let _ = writeln!(
+                out,
+                "  {name:<12} {:<10} {:<12} {}",
                 Self::value(&text, "type"),
                 Self::value(&text, "status"),
                 Self::value(&text, "summary")
-            ));
+            );
         }
         if !dir.join("WORK.md").is_file() {
             out.push_str(
@@ -218,18 +220,20 @@ impl<'a> Export<'a> {
                 .map_err(failure)?;
             let fields = &issue["fields"];
             let description = adf::plain(&fields["description"]);
-            out.push_str(&format!(
-                "===== {} | {} | {}\n",
+            let _ = writeln!(
+                out,
+                "===== {} | {} | {}",
                 issue["key"].as_str().unwrap_or(key),
                 fields["status"]["name"].as_str().unwrap_or(""),
                 fields["summary"].as_str().unwrap_or("")
-            ));
-            out.push_str(&format!(
-                "description chars: {}\n",
+            );
+            let _ = writeln!(
+                out,
+                "description chars: {}",
                 description.trim().chars().count()
-            ));
-            out.push_str(&format!("{}\n", Self::clip(description.trim(), 3000)));
-            out.push_str(&format!("comments: {}\n", fields["comment"]["total"]));
+            );
+            let _ = writeln!(out, "{}", Self::clip(description.trim(), 3000));
+            let _ = writeln!(out, "comments: {}", fields["comment"]["total"]);
             for comment in fields["comment"]["comments"]
                 .as_array()
                 .into_iter()
@@ -238,14 +242,15 @@ impl<'a> Export<'a> {
                 let reply = crate::parent_of(comment)
                     .map(|parent| format!(", reply to {parent}"))
                     .unwrap_or_default();
-                out.push_str(&format!(
-                    "--- comment {} by {} {}{}\n{}\n",
+                let _ = writeln!(
+                    out,
+                    "--- comment {} by {} {}{}\n{}",
                     comment["id"].as_str().unwrap_or(""),
                     comment["author"]["displayName"].as_str().unwrap_or(""),
                     comment["created"].as_str().unwrap_or(""),
                     reply,
                     Self::clip(adf::plain(&comment["body"]).trim(), 2000)
-                ));
+                );
             }
         }
         Ok(out)

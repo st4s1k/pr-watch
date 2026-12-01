@@ -1,6 +1,7 @@
 use prw_core::jirarest::JiraRest;
 use prw_core::wire::Reply;
 use serde_json::json;
+use std::fmt::Write as _;
 
 use crate::{failure, Word};
 
@@ -27,20 +28,20 @@ impl Search<'_> {
             .rest
             .search(&json!({"jql": jql, "fields": ["summary", "status"], "maxResults": MOST}))
             .map_err(failure)?;
-        let lines: String = found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|issue| {
+        let lines: String = found["issues"].as_array().into_iter().flatten().fold(
+            String::new(),
+            |mut out, issue| {
                 let fields = &issue["fields"];
-                format!(
-                    "{} · {} · {}\n",
+                let _ = writeln!(
+                    out,
+                    "{} · {} · {}",
                     issue["key"].as_str().unwrap_or(""),
                     fields["status"]["name"].as_str().unwrap_or(""),
                     fields["summary"].as_str().unwrap_or("")
-                )
-            })
-            .collect();
+                );
+                out
+            },
+        );
         Ok(if lines.is_empty() {
             format!("no ticket in Jira holds \"{}\"\n", self.text)
         } else {

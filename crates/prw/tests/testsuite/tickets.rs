@@ -8113,6 +8113,7 @@ mod tickets_parts {
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
+    use std::fmt::Write as _;
 
     use common::ghworld::{answer, node, open_prs_with, world_for};
     use common::gitworld::git;
@@ -8150,10 +8151,9 @@ mod tickets_parts {
         let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
         let config = w.s.home().join(".gitconfig");
         let mut text = std::fs::read_to_string(&config).unwrap();
-        text.push_str(&format!(
-        "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n\tinsteadOf = git@github.com:acme/ops.git\n",
+        let _ = writeln!(text, "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n\tinsteadOf = git@github.com:acme/ops.git",
         remote.dir.display()
-    ));
+    );
         std::fs::write(&config, text).unwrap();
         let server = serve(&w, "story");
         assert_eq!(
@@ -8304,10 +8304,9 @@ mod tickets_parts {
         let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
         let config = w.s.home().join(".gitconfig");
         let mut text = std::fs::read_to_string(&config).unwrap();
-        text.push_str(&format!(
-            "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n\tinsteadOf = git@github.com:acme/ops.git\n",
+        let _ = writeln!(text, "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n\tinsteadOf = git@github.com:acme/ops.git",
             remote.dir.display()
-        ));
+        );
         std::fs::write(&config, text).unwrap();
         let server = serve(&w, "story");
         assert_eq!(
@@ -8380,10 +8379,11 @@ mod tickets_parts {
         let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
         let config = w.s.home().join(".gitconfig");
         let mut text = std::fs::read_to_string(&config).unwrap();
-        text.push_str(&format!(
-            "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git\n",
+        let _ = writeln!(
+            text,
+            "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/ops.git",
             remote.dir.display()
-        ));
+        );
         std::fs::write(&config, text).unwrap();
         let server = serve(&w, "story");
         assert_eq!(

@@ -4,6 +4,7 @@ use prw_core::table::{Limit, StateDef, TableDef};
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, open, paths, store};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -68,28 +69,24 @@ impl Words<'_> {
         }
         let mut out = String::new();
         for table in registry.tables() {
-            out.push_str(&format!("{}\n", table.name));
+            let _ = writeln!(out, "{}", table.name);
             for state in &table.states {
                 let limit = Self::limit_words(state, &settings);
                 let end = if state.end { " · end" } else { "" };
-                out.push_str(&format!(
-                    "  {}: {} · {} · {limit}{end}\n",
+                let _ = writeln!(
+                    out,
+                    "  {}: {} · {} · {limit}{end}",
                     state.id,
                     state.word,
                     state.owner.word()
-                ));
+                );
                 for row in table.next_from(state.id) {
                     let by: Vec<&str> = row.by.iter().map(|who| who.word()).collect();
-                    out.push_str(&format!(
-                        "    {} → {} ({})\n",
-                        row.event,
-                        row.to,
-                        by.join(", ")
-                    ));
+                    let _ = writeln!(out, "    {} → {} ({})", row.event, row.to, by.join(", "));
                 }
             }
         }
-        out.push_str(&format!("Move log: {}\n", moves.display()));
+        let _ = writeln!(out, "Move log: {}", moves.display());
         out
     }
 
@@ -163,28 +160,31 @@ impl Words<'_> {
         }
         let mut out = String::new();
         for group in answer["groups"].as_array().into_iter().flatten() {
-            out.push_str(&format!(
-                "{} · {}\n",
+            let _ = writeln!(
+                out,
+                "{} · {}",
                 group["title"].as_str().unwrap_or(""),
                 group["note"].as_str().unwrap_or("")
-            ));
+            );
             for row in group["rows"].as_array().into_iter().flatten() {
-                out.push_str(&format!(
-                    "  {} {} · {}\n",
+                let _ = writeln!(
+                    out,
+                    "  {} {} · {}",
                     row["key"].as_str().unwrap_or(""),
                     row["status"].as_str().unwrap_or(""),
                     row["title"].as_str().unwrap_or("")
-                ));
+                );
             }
         }
         if out.is_empty() {
-            out.push_str(&format!(
-                "{}\n",
+            let _ = writeln!(
+                out,
+                "{}",
                 answer["note"]
                     .as_str()
                     .filter(|n| !n.is_empty())
                     .unwrap_or("No tickets read yet: the check reads Jira.")
-            ));
+            );
         }
         Ok(out)
     }

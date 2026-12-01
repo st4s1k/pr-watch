@@ -1,7 +1,7 @@
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
 use crate::control::builder::LaneBuilder;
-use crate::reader::hang::hours_minutes;
+use crate::reader::hang::{self, hours_minutes};
 use crate::reader::items::{self, dots_off};
 use crate::reader::{lanes, parts};
 use regex::Regex;
@@ -22,11 +22,23 @@ pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
         .max()
 }
 
-pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
-    let runners = lanes::split(log);
-    let mine = runners
+fn lane_lines(log: &[String], state: &str) -> Vec<Vec<String>> {
+    lanes::split(log)
+        .into_iter()
+        .filter(|(k, _)| *k == state || LaneBuilder::of_key(k).is_some_and(|b| b.row.1 == state))
+        .map(|(_, lines)| lines)
+        .collect()
+}
+
+fn waits_for_room(log: &[String], state: &str) -> bool {
+    lane_lines(log, state)
         .iter()
-        .filter(|(k, _)| *k == state || LaneBuilder::of_key(k).is_some_and(|b| b.row.1 == state));
+        .filter_map(|lines| lines.last())
+        .max_by_key(|l| lanes::stamp_at(l))
+        .is_some_and(|l| hang::room_wait(l))
+}
+
+pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
     let last = |lines: &Vec<String>| {
         lines
             .iter()
@@ -39,7 +51,9 @@ pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
                 ))
             })
     };
-    mine.filter_map(|(_, lines)| last(lines))
+    lane_lines(log, state)
+        .iter()
+        .filter_map(last)
         .max_by_key(|(_, at)| *at)
 }
 
@@ -67,6 +81,8 @@ fn hold(w: &World, folder: &str, state: &str) -> Option<String> {
         Some("stops after its item".into())
     } else if h.off.iter().any(|o| o == folder) {
         Some("switched off".into())
+    } else if waits_for_room(&w.log, state) {
+        Some("waits for quota room".into())
     } else {
         w.waits.get(folder).cloned()
     }

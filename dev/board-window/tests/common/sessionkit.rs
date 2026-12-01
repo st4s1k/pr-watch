@@ -321,7 +321,7 @@ impl World for Fake {
     fn no_room(&mut self) -> bool {
         self.no_room || self.slept.len() < self.no_room_looks
     }
-    fn waits_for_room(&mut self, back: Option<i64>, full: bool) {
+    fn waits_for_room(&mut self, _label: &str, back: Option<i64>, full: bool) {
         self.full_waits.push(full);
         self.room_waits.push(back);
     }

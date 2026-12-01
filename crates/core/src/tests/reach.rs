@@ -71,3 +71,10 @@ fn a_call_stopped_with_its_check_is_not_the_network() {
     assert!(!says_network("HTTP 504: Gateway Timeout"));
     assert!(!says_network("API rate limit exceeded"));
 }
+
+#[test]
+fn a_jira_request_with_no_answer_may_have_landed() {
+    let why = "no answer from https://x.atlassian.net: error sending request for url (https://x.atlassian.net/rest/api/3/myself)";
+    assert_eq!(reach(why), Reach::Lost);
+    assert!(says_network(why));
+}

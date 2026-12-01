@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Jira request with no answer no longer records an error
+
+- **Fixed** When Jira gives no answer at all, My tickets shows `Jira did not answer`
+  and adds nothing to Errors. It reads again at the next check.
+
 ### Draw lag counts only the time the window could show the change
 
 - **Fixed** The window no longer reports a change as late when it happened while you

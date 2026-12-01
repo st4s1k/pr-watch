@@ -8,6 +8,7 @@ use prw_jira::{Match, Unnamed};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
+use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::plan::Plan;
 
@@ -255,6 +256,41 @@ impl<'a> DraftWords<'a> {
         Ok(format!("editing {key}\n"))
     }
 
+    fn press(&mut self, id: &str, update: bool, anyway: bool) -> Result<String, Failure> {
+        let request = json!({"chat": id, "anyway": anyway});
+        let found = Draft::new(self.conn, id).load();
+        let mut api = NewTicketApi::new(self.state_dir, self.conn, self.now);
+        let (status, answer) = match (found, update) {
+            (None, _) => {
+                let (_, gone) = api.read(&request);
+                return match gone["written"]["message"].as_str() {
+                    Some(said) => Ok(format!("{said} Nothing was sent again.\n")),
+                    None => Err(usage(gone["message"].as_str().unwrap_or(""))),
+                };
+            }
+            (Some(found), false) if found["mode"] == "edit" => {
+                return Err(usage(format!(
+                    "this draft changes {}: run `update`",
+                    found["key"].as_str().unwrap_or("")
+                )));
+            }
+            (Some(found), true) if found["mode"] == "create" => {
+                return Err(usage("this draft makes a new ticket: run `create`"));
+            }
+            (Some(_), false) => api.make(&request),
+            (Some(_), true) => api.change(&request),
+        };
+        let message = answer["message"].as_str().unwrap_or("");
+        if status == 200 {
+            Ok(format!(
+                "{message} {}\n",
+                answer["link"].as_str().unwrap_or("")
+            ))
+        } else {
+            Err(usage(message))
+        }
+    }
+
     pub fn run(&mut self, said: Parsed<TicketDraft>, me: &str) -> Result<String, Failure> {
         let TicketDraft { chat: id, asks } = said?;
         let chat = Chat::get(self.conn, id)
@@ -327,6 +363,8 @@ impl<'a> DraftWords<'a> {
                 shape?;
                 Ok(self.show(&chat))
             }
+            DraftWord::Create { anyway } => self.press(id, false, anyway),
+            DraftWord::Update => self.press(id, true, false),
         }
     }
 }

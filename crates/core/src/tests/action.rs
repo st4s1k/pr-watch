@@ -140,7 +140,13 @@ fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
         Action::TicketDraft(Ok(TicketDraft { asks, .. })) => match asks {
             Ok(DraftWord::Body(text)) => text.as_ref().err(),
             Ok(DraftWord::Edit { shape, .. } | DraftWord::Show(shape)) => shape.as_ref().err(),
-            Ok(DraftWord::Set(_) | DraftWord::Like(_) | DraftWord::Needs) => None,
+            Ok(
+                DraftWord::Set(_)
+                | DraftWord::Like(_)
+                | DraftWord::Needs
+                | DraftWord::Create { .. }
+                | DraftWord::Update,
+            ) => None,
             Err(how) => Some(how),
         },
         Action::TicketDraft(said) => said.as_ref().err(),

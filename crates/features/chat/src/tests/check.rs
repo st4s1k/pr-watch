@@ -107,17 +107,20 @@ fn a_component_the_window_does_not_draw_is_refused_and_the_error_lists_the_rest(
 }
 
 #[test]
-fn the_instructions_example_passes_our_check() {
-    let example = INSTRUCTIONS
+fn every_instructions_example_passes_our_check() {
+    let examples: Vec<&str> = INSTRUCTIONS
         .split("```json")
-        .nth(1)
-        .and_then(|rest| rest.split("```").next())
-        .unwrap_or_default();
-    let lines: Vec<Value> = serde_json::from_str(example).unwrap_or_default();
+        .skip(1)
+        .filter_map(|rest| rest.split("```").next())
+        .collect();
 
-    assert_ne!(lines, Vec::<Value>::new());
-    for line in lines {
-        assert!(ours().message(&line.to_string()).is_ok(), "{line}");
+    assert_eq!(examples.len(), 2);
+    for example in examples {
+        let lines: Vec<Value> = serde_json::from_str(example).unwrap_or_default();
+        assert_ne!(lines, Vec::<Value>::new(), "{example}");
+        for line in lines {
+            assert!(ours().message(&line.to_string()).is_ok(), "{line}");
+        }
     }
 }
 

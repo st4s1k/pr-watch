@@ -12,7 +12,7 @@ use testkit::FakeJira;
 
 const BODY: &str = "# Add the retry flag\n\nOne paragraph.\n\nSecond paragraph.\n\n## Acceptance criteria\n\n1. Given a retry, when it fails, then it stops.\n";
 
-fn setup_new() -> (World, FakeJira) {
+pub(crate) fn setup_new() -> (World, FakeJira) {
     let mine = [
         story("PRJ-2121", "Add the void flag to orders"),
         story("PRJ-2122", "Another story"),
@@ -1068,7 +1068,7 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     server.stop();
 }
 
-fn started_chat(w: &World, server: &common::server::Server) -> (String, &'static str) {
+pub(crate) fn started_chat(w: &World, server: &common::server::Server) -> (String, &'static str) {
     let id = open_started(server, "Chat", json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     assert!(
@@ -1078,7 +1078,7 @@ fn started_chat(w: &World, server: &common::server::Server) -> (String, &'static
     (id, session)
 }
 
-fn titled_draft(w: &World, id: &str, session: &str) {
+pub(crate) fn titled_draft(w: &World, id: &str, session: &str) {
     let run = |words: &[&str]| say(w, (session, "nt"), words);
     assert_eq!(
         run(&[

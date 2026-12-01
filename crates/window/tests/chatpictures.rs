@@ -232,6 +232,29 @@ fn chat_widget_pictures() {
 }
 
 #[test]
+fn chat_draft_row_pictures() {
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+
+    let Some(folder) = folder() else { return };
+    let draft: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        let (prw, _) = Watching::new();
+        let reads = (0..50)
+            .map(|_| Told {
+                ok: true,
+                body: draft.clone(),
+            })
+            .collect();
+        let prw = prw.tool_read_answers("/api/newticket/draft", reads);
+        let mut harness = shown(&format!("chat-draft-row-{tone}.json"), prw, false);
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(2);
+        save(&mut harness, &folder, &format!("chat-draft-row-{tone}.png"));
+    }
+}
+
+#[test]
 fn chat_dock_pictures() {
     use prw_ui::theme;
     use prw_ui::themes::SPRING;

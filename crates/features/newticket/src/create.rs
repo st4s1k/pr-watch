@@ -1,5 +1,7 @@
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
+use prw_core::clock::LOCK_STUCK;
+use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -126,12 +128,21 @@ impl<'a> Press<'a> {
         undone
     }
 
+    fn held(lock: &Value, now: i64) -> bool {
+        let owner = lock["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok());
+        let fresh = lock["at"]
+            .as_i64()
+            .is_some_and(|at| now.saturating_sub(at) < LOCK_STUCK);
+        fresh && owner.is_some_and(Computer::alive)
+    }
+
     fn take(&mut self) -> Result<Value, (u16, Value)> {
+        let (now, me) = (self.now, std::process::id());
         let (found, taken) = Draft::new(self.conn, self.chat)
             .update(|one| {
-                let free = one["pressing"] != true;
+                let free = !Self::held(&one["pressing"], now);
                 if free {
-                    one["pressing"] = json!(true);
+                    one["pressing"] = json!({"pid": me, "at": now});
                 }
                 free
             })
@@ -144,21 +155,21 @@ impl<'a> Press<'a> {
     }
 
     fn release(&mut self) {
-        let _ = Draft::new(self.conn, self.chat).update(|one| one["pressing"] = json!(false));
+        let _ = Draft::new(self.conn, self.chat).update(|one| one["pressing"] = Value::Null);
     }
 
-    fn finish(&mut self, line: &str, link: &str) -> Option<i64> {
-        let said = Chat::add(
+    fn finish(&mut self, line: &str, link: &str, said: &str) -> Option<i64> {
+        let added = Chat::add(
             self.conn,
             self.chat,
             "app",
             "status",
             line,
-            &json!({"link": link}),
+            &json!({"link": link, "said": said}),
             self.now,
         );
         Draft::new(self.conn, self.chat).remove();
-        said.ok()
+        added.ok()
     }
 
     fn asked_for(&mut self, key: &str, yours: bool) {
@@ -248,12 +259,13 @@ impl<'a> Press<'a> {
         } else {
             format!(" · not linked: {}", undone.join("; "))
         };
-        if let Some(n) = self.finish(&format!("{key} created · {link}{more}"), &link) {
+        let said = format!("{key} created.");
+        if let Some(n) = self.finish(&format!("{key} created · {link}{more}"), &link, &said) {
             self.told_chat(&key, &link, n);
         }
         Self::answer(
             200,
-            &format!("{key} created."),
+            &said,
             json!({"key": key, "link": link, "notLinked": undone}),
         )
     }
@@ -360,21 +372,9 @@ impl<'a> Press<'a> {
         match sent {
             Ok(None) => {
                 let link = format!("{}/browse/{key}", jira.site());
-                Draft::new(self.conn, self.chat).remove();
-                let _ = Chat::add(
-                    self.conn,
-                    self.chat,
-                    "app",
-                    "status",
-                    &format!("{key} updated · {link}"),
-                    &json!({"link": link}),
-                    self.now,
-                );
-                Self::answer(
-                    200,
-                    &format!("{key} updated."),
-                    json!({"key": key, "link": link}),
-                )
+                let said = format!("{key} updated.");
+                self.finish(&format!("{key} updated · {link}"), &link, &said);
+                Self::answer(200, &said, json!({"key": key, "link": link}))
             }
             Ok(Some(refused)) => {
                 self.release();

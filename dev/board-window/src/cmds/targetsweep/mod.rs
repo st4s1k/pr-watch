@@ -11,10 +11,12 @@ use disk::Disk;
 use crate::buildsdisk::{COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
+use crate::loops::cmd::LoopCmd;
 use crate::ship::cargo::Cargo;
 use crate::Error;
 use std::fs;
 use std::io::Read;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -27,6 +29,8 @@ const IDLE: u64 = 24 * HOUR;
 const LOW_GB: f64 = 30.0;
 const GB: u64 = 1_000_000_000;
 const GONE: &str = ".gone";
+const SKIP_SAID: &str = "state/builds-skip-said.at";
+pub const NET_FAILED: &str = "target-net.failed";
 const TARGETS: [&str; 4] = [
     "target",
     "dev/board-window/target",
@@ -42,19 +46,19 @@ impl TargetSweep {
         match words.as_slice() {
             ["stamp", folder] => Self::stamp(
                 &Cargo::home(),
-                &Real.builds_disk(),
+                &Real::here().builds_disk(),
                 tools,
                 Path::new(folder),
             ),
             ["used", folder] => Self::used(
                 tools,
                 &Cargo::home(),
-                &Real.builds_disk(),
+                &Real::here().builds_disk(),
                 Path::new(folder),
             ),
             ["drop", "--hook"] => Ok(Self::drop_hook(tools)),
-            ["drop", folder] => Ok(Self::drop_at(&Real, tools, Path::new(folder))),
-            ["net"] => Ok(Self::net_at(&Real, tools, &Self::places(tools))),
+            ["drop", folder] => Ok(Self::drop_at(&Real::here(), tools, Path::new(folder))),
+            ["net"] => Ok(Self::net_at(&Real::here(), tools, &Self::places(tools))),
             _ => Err(Error::Usage(ARGS.into())),
         }
     }
@@ -260,7 +264,7 @@ impl TargetSweep {
         let mut text = String::new();
         let _ = std::io::stdin().read_to_string(&mut text);
         if let Some(tree) = Self::hook_tree(tools, &text) {
-            Self::drop_at(&Real, tools, &tree);
+            Self::drop_at(&Real::here(), tools, &tree);
         }
         String::new()
     }
@@ -270,12 +274,25 @@ impl TargetSweep {
         let wanted = want.exists();
         if !w.builds_mounted() {
             let _ = fs::remove_file(&want);
-            return None;
+            let image = w.builds_image_gb();
+            let home = std::env::var("HOME").unwrap_or_else(|_| "unset".into());
+            let line = format!(
+                "builds disk: not compacted: not mounted at {} (HOME {home}), image {image:.0} GB",
+                w.builds_disk().display()
+            );
+            return (image > WASTE_GB)
+                .then(|| Self::skipped(w, tools, line))
+                .flatten();
         }
         let mark = DevHome::of(tools).join("state/builds-compact.at");
         let waste = w.builds_waste_gb();
-        if !wanted && (Self::within_the_hour(&mark, w.now()) || waste < WASTE_GB) {
-            return None;
+        let tried = Self::within_the_hour(&mark, w.now());
+        if !wanted && (tried || waste < WASTE_GB) {
+            let line =
+                format!("builds disk: not compacted: tried under an hour ago, {waste:.0} GB waste");
+            return (waste >= WASTE_GB)
+                .then(|| Self::skipped(w, tools, line))
+                .flatten();
         }
         if !wanted {
             let _ = fs::write(&want, "");
@@ -310,6 +327,29 @@ impl TargetSweep {
         };
         say(tools, &line);
         Some(line)
+    }
+
+    fn skipped(w: &dyn World, tools: &Path, line: String) -> Option<String> {
+        let mark = DevHome::of(tools).join(SKIP_SAID);
+        if Self::within_the_hour(&mark, w.now()) {
+            return None;
+        }
+        let _ = fs::write(&mark, "");
+        say(tools, &line);
+        Some(line)
+    }
+
+    pub fn net_kept(tools: &Path, net: impl FnOnce() -> Result<String, Error>) {
+        let failed = DevHome::of(tools).join("state").join(NET_FAILED);
+        let said = match catch_unwind(AssertUnwindSafe(net)) {
+            Ok(Ok(_)) => {
+                let _ = fs::remove_file(&failed);
+                return;
+            }
+            Ok(Err(why)) => why.to_string(),
+            Err(panic) => LoopCmd::panic_line(panic.as_ref()),
+        };
+        let _ = fs::write(&failed, said);
     }
 
     fn within_the_hour(mark: &Path, now: SystemTime) -> bool {

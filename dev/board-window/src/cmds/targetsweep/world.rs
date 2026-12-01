@@ -20,31 +20,41 @@ pub trait World {
     fn compact_builds(&self) -> Result<(), Error>;
 }
 
-pub struct Real;
+pub struct Real {
+    pub disk: BuildsDisk,
+}
+
+impl Real {
+    pub fn here() -> Real {
+        Real {
+            disk: BuildsDisk::here(),
+        }
+    }
+}
 
 impl World for Real {
     fn builds_disk(&self) -> PathBuf {
-        BuildsDisk::here().mount().to_path_buf()
+        self.disk.mount().to_path_buf()
     }
 
     fn builds_mounted(&self) -> bool {
-        BuildsDisk::here().mounted()
+        self.disk.mounted()
     }
 
     fn builds_waste_gb(&self) -> f64 {
-        BuildsDisk::here().waste_gb()
+        self.disk.waste_gb()
     }
 
     fn builds_image_gb(&self) -> f64 {
-        BuildsDisk::here().image_gb()
+        self.disk.image_gb()
     }
 
     fn builds_want(&self) -> PathBuf {
-        BuildsDisk::here().want()
+        self.disk.want()
     }
 
     fn compact_builds(&self) -> Result<(), Error> {
-        BuildsDisk::here().compact_again()
+        self.disk.compact_again()
     }
 
     fn procs(&self) -> Result<Vec<Proc>, Error> {

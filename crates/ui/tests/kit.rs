@@ -43,6 +43,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("parts.rs::grid_least", "facts-grid"),
     ("parts.rs::row", "facts-grid"),
     ("question.rs::body", "question"),
+    ("tabs.rs::show", "chat-tab"),
     ("question.rs::show", "question"),
     ("spin.rs::spinner", "spinner"),
     ("spin.rs::paint", "spinner"),
@@ -97,6 +98,8 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "usage.rs::ring",
     "usage.rs::band",
     "widgets.rs::truncated",
+    "tabs.rs::of",
+    "tabs.rs::is_dim",
 ];
 
 fn public_fns_in_ui() -> BTreeSet<String> {
@@ -403,4 +406,18 @@ fn plot_parts_clamp_width_to_available_width() {
             "{part_id} expanded past available width cap ({measured} > {cap})"
         );
     }
+}
+
+#[test]
+fn a_tab_marks_amber_before_blue_before_the_dots_and_dims_a_stopped_and_an_ended_chat() {
+    use prw_ui::tabs::TabMark;
+    assert_eq!(TabMark::of(true, true, true, "started"), TabMark::Waits);
+    assert_eq!(TabMark::of(false, true, true, "started"), TabMark::Unread);
+    assert_eq!(TabMark::of(false, false, true, "started"), TabMark::Working);
+    assert_eq!(TabMark::of(false, false, false, "started"), TabMark::None);
+    let stopped = TabMark::of(false, false, false, "stopped");
+    let ended = TabMark::of(false, false, false, "ended");
+    assert_eq!((stopped, ended), (TabMark::Stopped, TabMark::Ended));
+    assert!(stopped.is_dim() && ended.is_dim());
+    assert!(!TabMark::Unread.is_dim());
 }

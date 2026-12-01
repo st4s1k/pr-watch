@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The chat panel has a tab per chat, a New chat button and Clear
+
+- **Added** Each chat opens as a tab of the Chat panel. A tab's mark says it waits for you, has news or works.
+- **Added** **+** opens a clean chat. **×** hides a tab, and its session runs on.
+- **Added** **Clear** ends the tab's session and starts a clean chat in the same tab.
+- **Changed** The message box names its session, such as `Message PRJ-7-orders-ticket-chat`.
+- **Changed** What you type in a chat goes to the chat's own session, also while a work session asks.
+- **Changed** **End chat session** keeps the tab open.
+
 ### A chat moves and assigns a ticket, and a session raises a note
 
 - **Added** `prw jira parent <KEY> <PARENT>` moves a ticket under a parent and prints the new parent.

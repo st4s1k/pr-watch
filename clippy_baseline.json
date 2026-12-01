@@ -1274,9 +1274,6 @@
   "crates/window/src/chatmessage.rs": {
     "clippy::cast_possible_truncation": 2
   },
-  "crates/window/src/chatpane.rs": {
-    "clippy::cast_possible_truncation": 6
-  },
   "crates/window/src/chatstate.rs": {
     "clippy::needless_pass_by_value": 2,
     "clippy::struct_excessive_bools": 1

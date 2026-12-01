@@ -106,7 +106,7 @@ subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds,
 of yours on the ticket it goes to PR open and PR Watch looks after the PR again; with none, PR Watch plans it again. A teammate's PR or a branch on origin still refuses.
 
 **New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
-sheet on a phone. **×** or **End chat session** gives back the ticket shown before. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads
+sheet on a phone. Each chat is a tab: **×** hides it, and **End chat session** ends its session and keeps the tab. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads
 it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure
 of, and drafts. It fills the ticket from the newest ticket of the epic, a Task with no assignee and no sprint. Tell it
 what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one

@@ -1,0 +1,95 @@
+use crate::chatlook::ChatLook;
+use crate::chatstate::{ChatEvent, ChatState, ChatUse};
+use crate::prw::Prw;
+use prw_ui::tabs::TabMark;
+
+#[derive(Default)]
+pub struct ChatTabs {
+    pub tabs: Vec<ChatState>,
+    pub picked: usize,
+}
+
+impl ChatTabs {
+    pub fn current(&self) -> Option<&ChatState> {
+        self.tabs.get(self.picked)
+    }
+
+    pub fn current_mut(&mut self) -> Option<&mut ChatState> {
+        self.tabs.get_mut(self.picked)
+    }
+
+    pub fn open(&mut self, prw: &dyn Prw, using: ChatUse) {
+        let same = (!using.is_clean())
+            .then(|| {
+                self.tabs
+                    .iter()
+                    .position(|tab| tab.using.as_ref() == Some(&using))
+            })
+            .flatten();
+        if let Some(at) = same {
+            self.pick(at);
+        } else {
+            self.tabs.push(ChatState::opening(prw, using));
+            self.picked = self.tabs.len() - 1;
+        }
+    }
+
+    pub fn pick(&mut self, at: usize) {
+        if at < self.tabs.len() {
+            self.picked = at;
+        }
+    }
+
+    pub fn hide(&mut self, at: usize) {
+        if at >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(at);
+        if self.picked > at || self.picked >= self.tabs.len() {
+            self.picked = self.picked.saturating_sub(1);
+        }
+    }
+
+    pub fn title(&self) -> String {
+        self.current()
+            .map_or_else(|| "Chat".to_string(), ChatState::title)
+    }
+
+    pub fn marks(&self) -> Vec<(String, TabMark)> {
+        self.tabs
+            .iter()
+            .map(|tab| (tab.title(), tab.mark()))
+            .collect()
+    }
+
+    fn look(&self, at: usize, shown: bool) -> ChatLook {
+        ChatLook::of(at == self.picked, shown)
+    }
+
+    pub fn poll(
+        &mut self,
+        prw: &dyn Prw,
+        now: f64,
+        shown: bool,
+        draft_shown: bool,
+    ) -> Option<ChatEvent> {
+        let mut event = None;
+        for at in 0..self.tabs.len() {
+            let look = self.look(at, shown);
+            let draft = draft_shown && at == self.picked;
+            event = self.tabs[at].poll(prw, now, look, draft).or(event);
+        }
+        event
+    }
+
+    pub fn next_wait(&self, now: f64, shown: bool, draft_shown: bool) -> Option<f64> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter_map(|(at, tab)| {
+                let draft = draft_shown && at == self.picked;
+                tab.next_wait(now, self.look(at, shown), draft)
+            })
+            .reduce(f64::min)
+    }
+}

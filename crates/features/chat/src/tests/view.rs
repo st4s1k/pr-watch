@@ -1,0 +1,36 @@
+use super::*;
+use prw_core::store;
+
+#[test]
+fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
+    let read = |conn: &Connection| View::of(&state_dir, conn).read(&chat.id, 0, 300).1;
+
+    let quiet = read(&conn);
+    assert_eq!(
+        (&quiet["waits"], &quiet["unread"], &quiet["session"]),
+        (&json!(false), &json!(false), &json!("PRJ-7-ticket-chat"))
+    );
+    Chat::add(
+        &mut conn,
+        &chat.id,
+        "session",
+        "ask",
+        "Which flag?",
+        &json!({}),
+        200,
+    )
+    .unwrap();
+    let asked = read(&conn);
+    assert_eq!(
+        (&asked["waits"], &asked["unread"]),
+        (&json!(true), &json!(true))
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

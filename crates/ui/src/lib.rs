@@ -10,6 +10,7 @@ pub mod question;
 pub mod spin;
 pub mod stepbar;
 pub mod tables;
+pub mod tabs;
 pub mod theme;
 pub mod themes;
 pub mod usage;

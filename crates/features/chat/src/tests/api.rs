@@ -2,6 +2,41 @@ use super::*;
 use prw_core::store;
 
 #[test]
+fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-clear-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let old = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
+    Chat::add(
+        &mut conn,
+        &old.id,
+        "you",
+        "say",
+        "Why is it stuck?",
+        &json!({}),
+        100,
+    )
+    .unwrap();
+
+    let (status, answer) = Api::new(&state_dir, &mut conn, 200).clear(&json!({"id": old.id}));
+
+    assert_eq!(status, 200, "{answer}");
+    let clean = answer["chat"]["id"].as_str().unwrap();
+    assert_ne!(clean, old.id);
+    assert_eq!(Chat::get(&conn, clean).unwrap().args, json!({}));
+    assert_eq!(Chat::messages(&conn, clean, 0), [] as [Value; 0]);
+    assert_eq!(Chat::get(&conn, &old.id).unwrap().state, "ended");
+    assert_eq!(
+        Chat::messages(&conn, &old.id, 0)[0]["text"],
+        "Why is it stuck?"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
     let dir = std::env::temp_dir().join(format!("prw-chat-undo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

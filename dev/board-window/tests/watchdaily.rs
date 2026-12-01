@@ -55,13 +55,13 @@ fn a_sweep_running_already_or_the_sessions_held_is_not_started_again() {
     let mut running = groom("sweep due: daily");
     running.tmux.insert(SWEEP.into());
     Daily::groom_look(&mut running);
-    assert!(running.started.is_empty());
+    assert_eq!(running.started, Vec::<String>::new());
     let mut held = Made {
         held: true,
         ..groom("sweep due: daily")
     };
     Daily::groom_look(&mut held);
-    assert!(held.started.is_empty());
+    assert_eq!(held.started, Vec::<String>::new());
 }
 
 const MOVES: [&str; 3] = [
@@ -85,10 +85,10 @@ fn the_ticks_moves_and_starts_are_told_to_the_dev_chat_in_one_message() {
     );
     Daily::groom_look(&mut w);
     assert_eq!(w.told, [MOVES.join("\n")]);
-    assert!(w.said.is_empty());
+    assert_eq!(w.said, Vec::<String>::new());
     let mut none = groom("rust · Other item: needs x: no such item\n1 flagged, 0 other notes");
     Daily::groom_look(&mut none);
-    assert!(none.told.is_empty());
+    assert_eq!(none.told, Vec::<String>::new());
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn a_cut_that_would_wait_starts_nothing_and_says_why_once() {
     };
     Daily::cut_left(&mut w);
     Daily::cut_left(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     assert_eq!(
         w.said,
         ["watchdog: release waits for 1 bug queued at the last release"]
@@ -297,7 +297,7 @@ fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
     );
     Daily::cut_left(&mut young_fix);
     Daily::cut_left(&mut young_fix);
-    assert!(young_fix.started.is_empty());
+    assert_eq!(young_fix.started, Vec::<String>::new());
     assert_eq!(
         young_fix.said,
         ["watchdog: release waits: a fix waits until it is 24 h old"]
@@ -320,7 +320,7 @@ fn a_paused_finder_starts_nothing() {
         &format!("{}\n", NOW - 3 * DAY.cast_signed()),
     );
     Daily::finder_due(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     w.holds.paused.clear();
     Daily::finder_due(&mut w);
     assert_eq!(w.started.len(), 1);
@@ -340,7 +340,7 @@ fn a_paused_systems_check_waits_for_resume() {
         &format!("{}\n", NOW - 3 * DAY.cast_signed()),
     );
     Daily::systems_due(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     w.holds.paused.clear();
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
@@ -386,7 +386,7 @@ fn a_run_going_starts_no_second() {
     let mut w = systems_world(NOW - 3600);
     w.tmux.insert(SYSTEMS.into());
     Daily::systems_due(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     w.tmux.remove(SYSTEMS);
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);

@@ -1163,7 +1163,7 @@ fn rerun_passes_alone_is_flaky() {
     let mut once = Runs::of("once", &[0], "tests strings");
     assert!(once.go(&["tests", "strings"]));
     assert_eq!(once.runs, ["tests strings"]);
-    assert!(once.flakes.is_empty());
+    assert_eq!(once.flakes, Vec::<String>::new());
 
     let mut w = Runs::of("flaky", &[1, 0], "tests strings");
     assert!(w.go(&["tests", "types", "strings"]));
@@ -1191,7 +1191,7 @@ fn rerun_passes_alone_is_flaky() {
 fn rerun_fails_twice_fails() {
     let mut w = Runs::of("twice", &[1, 1], "tests strings");
     assert!(!w.go(&["tests", "strings"]));
-    assert!(w.flakes.is_empty());
+    assert_eq!(w.flakes, Vec::<String>::new());
     assert!(
         fs::read_to_string(&w.log)
             .unwrap()
@@ -1202,7 +1202,10 @@ fn rerun_fails_twice_fails() {
     let mut left = Runs::of("left", &[1], "tests-left-behind");
     assert!(!left.go(&["tests", "strings"]));
     assert_eq!(left.runs.len(), 1);
-    assert!(CheckParts::failed("FAILED: tests-left-behind").is_empty());
+    assert_eq!(
+        CheckParts::failed("FAILED: tests-left-behind"),
+        Vec::<String>::new()
+    );
     assert_eq!(
         CheckParts::failed("FAILED: tests\nok\nFAILED: types window\n"),
         ["types", "window"]

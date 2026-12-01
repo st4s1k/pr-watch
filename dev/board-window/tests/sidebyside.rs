@@ -168,7 +168,7 @@ fn a_built_half_with_a_teams_key_is_refused_and_blur_built_blurs_it() {
         refused.contains("side-by-side: The picture still shows real words, and PR Watch's tracked files keep none:\n  XYZ-1, in the built half\nA word in the built half"),
         "{refused}"
     );
-    assert!(looks(&w).is_empty());
+    assert_eq!(looks(&w), Vec::<String>::new());
     let done = call(&w, &built, &["--blur-built"], &made, "").unwrap();
     assert_eq!(done, w.out.to_str().unwrap());
     assert_eq!(*made.blurred.borrow(), vec!["200,160,50,20".to_string()]);

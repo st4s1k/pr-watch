@@ -174,7 +174,7 @@ fn no_lock_is_taken_while_stopped_says_now() {
         (slept.len(), there.get(), text(&lock, "pid").as_str()),
         (3, true, "77\n")
     );
-    assert!(said.is_empty());
+    assert_eq!(said, Vec::<String>::new());
 
     let after = lock_at("stopped-after");
     let (_, slept) = take(&after, &QUEUE_CHANGE, &[], &|_| {}, &|_| {

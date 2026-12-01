@@ -645,5 +645,5 @@ fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
     w.replays = vec![String::new()];
     assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
     assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go"]);
-    assert!(w.steps_of("wait for source").is_empty());
+    assert_eq!(w.steps_of("wait for source"), Vec::<&str>::new());
 }

@@ -149,7 +149,7 @@ fn written_orders_read_back() {
     let (empty, why) = Orders::read(&state);
     assert_eq!(why, None);
     assert!(empty.excluded.is_empty());
-    assert!(empty.equal.is_empty());
+    assert_eq!(empty.equal, []);
 }
 
 #[test]

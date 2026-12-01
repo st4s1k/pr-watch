@@ -82,7 +82,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         w.written,
         [("/t/sessions/syntax-abc1234.log".to_string(), String::new())]
     );
-    assert!(w.flights.is_empty());
+    assert_eq!(w.flights, []);
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn a_log_with_the_linkers_errno_28_line_is_a_full_disk_not_a_failing_test() {
         &mut |tests| flakes.extend_from_slice(tests),
     );
     assert_eq!(bad, ["disk full"]);
-    assert!(flakes.is_empty());
+    assert_eq!(flakes, Vec::<String>::new());
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
         cargo_steps(&["dev/mockups/egui-app/src/z.rs"]),
         ["cargo guard abc1234def"]
     );
-    assert!(cargo_steps(&["dev/scripts/x.sh"]).is_empty());
+    assert_eq!(cargo_steps(&["dev/scripts/x.sh"]), Vec::<String>::new());
 }
 
 #[test]
@@ -265,7 +265,7 @@ fn the_ticket_boards_crate_runs_only_its_own_fmt_and_clippy() {
 #[test]
 fn an_app_or_doc_commit_runs_none_of_the_devboards_steps() {
     assert_eq!(cargo_steps(&[RUST_FILE]), ["cargo abc1234def"]);
-    assert!(cargo_steps(&["docs/x.md"]).is_empty());
+    assert_eq!(cargo_steps(&["docs/x.md"]), Vec::<String>::new());
 }
 
 #[test]
@@ -394,7 +394,7 @@ fn still_failing_after_the_fix_parks_with_the_checks_words() {
     );
     assert_eq!(w.steps_of("retry session"), ["retry session on fixed01"]);
     assert_eq!(w.steps_of("park"), ["park First item. · its cargo check still fails after a fix session (clippy; log /t/sessions/cargo-fixed02.log) · fixed02"]);
-    assert!(w.steps_of("push").is_empty());
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
     assert_eq!(w.steps.last().unwrap(), "flight app none");
 
     let mut opus = cargo_fails(&[&["clippy"], &["clippy"]]);
@@ -671,7 +671,7 @@ fn a_resumed_ship_keeps_its_record_and_judges_an_edit_by_the_recorded_text() {
     w.texts = vec![Some("New.".into())];
     assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
-    assert!(w.steps_of("push").is_empty());
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
 }
 
 #[test]
@@ -905,7 +905,7 @@ fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
         ["dashboard/ui/chat/chat.js (no changed test names it)"]
     );
     let mut named = changed(&[(UI, "export {}\n"), (TEST, "// draws ui/chat/chat.js\n")]);
-    assert!(Covered::check(&mut named, "", SHA).is_empty());
+    assert_eq!(Covered::check(&mut named, "", SHA), Vec::<String>::new());
     assert_eq!(named.said, ["  abc1234 is covered by its own tests"]);
     for lane in ["bugs", "testfix", "tools", "refactor"] {
         assert!(
@@ -941,7 +941,10 @@ fn a_bug_commit_is_refused_a_page_test() {
         Covered::check(&mut changed(&page), "", SHA).is_empty(),
         "a feature may add one"
     );
-    assert!(Covered::check(&mut changed(&[(PAGE, "fn plain() {}\n")]), "bugs", SHA).is_empty());
+    assert_eq!(
+        Covered::check(&mut changed(&[(PAGE, "fn plain() {}\n")]), "bugs", SHA),
+        Vec::<String>::new()
+    );
 
     let mut w = changed(&page);
     w.ends = vec![ended("", "opus")];
@@ -1394,10 +1397,12 @@ fn each_failed_test_is_named_with_the_line_after_its_panic() {
         "FAIL prw-core::slow: (no error line)",
     ];
     assert_eq!(Cargo::nextest_failures(&log), named);
-    assert!(Cargo::nextest_failures(
-        "     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n"
-    )
-    .is_empty());
+    assert_eq!(
+        Cargo::nextest_failures(
+            "     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n"
+        ),
+        Vec::<String>::new()
+    );
     assert_eq!(
         Cargo::alone_of("prw-core::t"),
         "cargo nextest run -E 'package(=prw-core) & (test(=t))'"
@@ -1420,7 +1425,7 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
     w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())];
     assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
-    assert!(w.steps_of("push").is_empty());
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
     assert!(
         w.steps_of("syntax").is_empty() && w.steps_of("cargo").is_empty(),
         "{:?}",

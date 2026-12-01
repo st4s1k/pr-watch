@@ -224,7 +224,7 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     const { assert!(!QUEUE_FIX_ITEMS) };
     let mut off = made(["failure", "failure", "success"]);
     systems_day(&mut off, QUEUE_FIX_ITEMS);
-    assert!(off.added.is_empty());
+    assert_eq!(off.added, []);
     assert_eq!(
         off.said
             .iter()
@@ -339,7 +339,7 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
     day.see(&first);
     assert_eq!(day.changed(&head), ["crates/prw/b.rs", "dev/y.ts"]);
     day.see(&head);
-    assert!(day.changed(&head).is_empty());
+    assert_eq!(day.changed(&head), Vec::<String>::new());
     day.see("0123456789abcdef0123456789abcdef01234567");
     assert_eq!(day.changed(&head), ["crates/a.rs", "crates/prw/b.rs"]);
     assert_eq!(

@@ -147,7 +147,7 @@ fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
     h.get_by_label_contains("A sweep runs now");
     groom_run_now(&h).click();
     h.run();
-    assert!(rec.calls().is_empty());
+    assert_eq!(rec.calls(), Vec::<String>::new());
 }
 
 #[test]

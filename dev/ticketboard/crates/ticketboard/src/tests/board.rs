@@ -142,7 +142,7 @@ fn acceptance_grouped_the_bar_legend_next_waits_and_status_line_the_buttons_and_
             "Publish revision from invoices.revision"
         )]
     );
-    assert!(sub(&b, "ABC-103").prs.is_empty());
+    assert_eq!(sub(&b, "ABC-103").prs, []);
 }
 
 #[test]

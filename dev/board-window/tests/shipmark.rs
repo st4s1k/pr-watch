@@ -289,7 +289,7 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
         Flight::resumable(&mut good, "app"),
         good.flights.pop().map(|(_, record)| record)
     );
-    assert!(good.said.is_empty());
+    assert_eq!(good.said, Vec::<String>::new());
 }
 
 #[test]

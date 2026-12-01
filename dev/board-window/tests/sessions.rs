@@ -348,7 +348,7 @@ fn a_record_whose_pid_runs_no_claude_is_not_listed() {
         vec!["mine"],
         "701 runs vim; 702 is a later claude than its record"
     );
-    assert!(got.bad.is_empty());
+    assert_eq!(got.bad, Vec::<String>::new());
 }
 
 #[test]

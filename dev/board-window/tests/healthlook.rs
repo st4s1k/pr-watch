@@ -51,7 +51,7 @@ fn watchdog_and_tools_problems_are_not_told() {
         ..world()
     };
     HealthLook::run(&mut w);
-    assert!(w.told.is_empty());
+    assert_eq!(w.told, Vec::<String>::new());
     assert_eq!(told_len(&w), 0);
 }
 
@@ -96,7 +96,7 @@ fn a_look_within_10_min_does_nothing() {
     w.dev = vec![problem("left", "x", "maintainer")];
     w.now += 300;
     HealthLook::run(&mut w);
-    assert!(w.told.is_empty());
+    assert_eq!(w.told, Vec::<String>::new());
     assert_eq!(w.healthlook()["at"], first);
 }
 
@@ -135,7 +135,7 @@ fn a_failed_read_says_one_line_and_changes_nothing() {
             .count(),
         1
     );
-    assert!(w.told.is_empty());
+    assert_eq!(w.told, Vec::<String>::new());
     assert_eq!(told_len(&w), 0);
 }
 

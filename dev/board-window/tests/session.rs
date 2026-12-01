@@ -372,7 +372,7 @@ fn a_background_task_stopped_goes_on_at_once() {
         words(&["-p", BACKGROUND_PROMPT, "--resume", "s7"])
     );
     assert!(BACKGROUND_PROMPT.contains("Run it again, in the foreground (run_in_background false)"));
-    assert!(w.slept.is_empty());
+    assert_eq!(w.slept, Vec::<u64>::new());
     assert_eq!(w.said[0], "  build session ended while its background task ran (claude -p stopped it): it goes on in the same session when it is green");
     assert_eq!(end.result, "READY abc build");
 
@@ -395,7 +395,7 @@ fn a_background_task_stopped_goes_on_at_once() {
     ]);
     run(&mut both, "x", "build");
     assert_eq!(both.calls[1].args[1], BACKGROUND_PROMPT);
-    assert!(both.slept.is_empty());
+    assert_eq!(both.slept, Vec::<u64>::new());
 }
 
 #[test]
@@ -551,7 +551,7 @@ fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
             "  build session: the API credit ran out: it goes on at once on the subscription"
         ]
     );
-    assert!(w.slept.is_empty());
+    assert_eq!(w.slept, Vec::<u64>::new());
 
     let mut afresh = Fake {
         pick: Some(Source::Api),
@@ -776,7 +776,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
             ..Opts::default()
         },
     );
-    assert!(own.asked.is_empty());
+    assert_eq!(own.asked, []);
     assert_eq!(
         (
             after(&own.calls[0], "--model"),
@@ -966,7 +966,7 @@ fn a_build_goes_neon_then_claude_code() {
         ),
         (vec!["agy", "claude"], Some("sonnet"))
     );
-    assert!(refused_flash.slept.is_empty());
+    assert_eq!(refused_flash.slept, Vec::<u64>::new());
     let mut refused_triage = Fake {
         agy: true,
         settings: "gemini-3.8-flash high off",
@@ -1636,7 +1636,7 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
         "{:?}",
         w.said
     );
-    assert!(w.slept.is_empty());
+    assert_eq!(w.slept, Vec::<u64>::new());
 }
 
 #[test]
@@ -2174,7 +2174,7 @@ fn equal_mapped_claude_model_respects_exclusions() {
             ["agy"],
             "Subscription running mapped opus must be dropped when {excluded_name} is excluded"
         );
-        assert!(end.result.is_empty());
+        assert_eq!(end.result, "");
         assert!(
             w.said
                 .iter()

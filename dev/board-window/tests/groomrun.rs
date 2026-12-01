@@ -197,7 +197,7 @@ fn a_held_lock_keeps_the_wants_and_runs_no_session() {
     let mut w = world("queues");
     w.locked = true;
     assert_eq!(groom_on(&mut w, "Bugs", &titles(&["A bug."])), 0);
-    assert!(w.steps.is_empty());
+    assert_eq!(w.steps, Vec::<String>::new());
     assert_eq!(w.wants, ["Bugs\tA bug."]);
     assert!(w.locked);
 }
@@ -334,7 +334,7 @@ fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
     let mut idle = world("queues");
     idle.summary = "0 to later · 0 deleted";
     groom_on(&mut idle, "Bugs", &titles(&["A bug."]));
-    assert!(idle.told.is_empty());
+    assert_eq!(idle.told, Vec::<String>::new());
     assert!(idle
         .steps
         .contains(&"say groom: 0 to later · 0 deleted".to_string()));

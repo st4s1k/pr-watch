@@ -162,7 +162,7 @@ fn an_old_groom_json_adds_nothing_to_needs() {
     );
     t.file("state/groom.json", "{ not json");
     assert_eq!(needs_of(&t).len(), 2);
-    assert!(waiting_in(&t).unread().is_empty());
+    assert_eq!(waiting_in(&t).unread(), Vec::<String>::new());
 }
 
 #[test]

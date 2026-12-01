@@ -118,7 +118,7 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
     };
     all.holds.paused.insert("all".into(), String::new());
     assert!(!Watch::look_once(&mut all));
-    assert!(all.tasks.is_empty());
+    assert_eq!(all.tasks, Vec::<String>::new());
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn the_tests_job_paused_by_you_is_left_alone_and_under_the_headers_pause_it_is_s
         .paused
         .insert("suite".into(), "2026-10-15T03:18:00".into());
     assert!(!Watch::look_once(&mut own));
-    assert!(own.started.is_empty());
+    assert_eq!(own.started, Vec::<String>::new());
     let mut all = world();
     all.alive(&[]);
     all.set(".watchdog-up", "pr-watch-tests\n");
@@ -147,7 +147,7 @@ fn a_stop_before_it_started_is_settled_by_whoever_started_it() {
         ..world()
     };
     Watch::run(&mut w);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(
         w.mark("runner", "seen"),
         format!("{}\n", ago(5, "stopping: x"))
@@ -182,7 +182,7 @@ fn a_handled_trouble_is_remembered_by_its_line_so_the_same_log_split_another_way
     };
     old.set_mark("runner", "seen", "2\n");
     Watch::run(&mut old);
-    assert!(old.tasks.is_empty());
+    assert_eq!(old.tasks, Vec::<String>::new());
     assert_eq!(old.mark("runner", "seen"), format!("{failed}\n"));
 }
 
@@ -344,7 +344,7 @@ fn a_check_at_4_h_is_stuck_and_one_doctor_ends_its_hung_process() {
             "watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 102); the bug runner ships it again"
         ]
     );
-    assert!(w.killed.is_empty());
+    assert_eq!(w.killed, Vec::<String>::new());
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn a_fourth_hang_in_12_h_is_left_for_the_maintainer_said_once() {
     );
     Watch::look_once(&mut w);
     Watch::look_once(&mut w);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.said, ["watchdog: the bug runner Check stuck 4 h (usually under 1 min): left for the maintainer (the 4th in 12 h)"]);
 }
 
@@ -573,7 +573,7 @@ fn a_lane_that_stopped_while_the_login_fails_gets_no_doctor_and_starts_again_to_
     watching(&mut w, |w| {
         w.log = vec![ago(1, "stopping: the build session did not finish")]
     });
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.started, ["pr-watch-queue FIRST="]);
     assert_eq!(w.said, ["watchdog: the runner stopped (stopping: the build session did not finish): the login fails, no doctor; started again, it waits for the login"]);
     assert_eq!(w.mark("runner", "tries"), "");
@@ -856,7 +856,7 @@ fn the_tests_job_gone_starts_again_at_one_look_though_never_seen_up_and_one_turn
     off.alive(&[]);
     off.holds.waiting.insert("suite".into(), OFF.into());
     Watch::look_once(&mut off);
-    assert!(off.started.is_empty());
+    assert_eq!(off.started, Vec::<String>::new());
 }
 
 #[test]
@@ -886,7 +886,7 @@ fn a_runner_gone_while_a_step_runs_by_hand_is_looked_at_again_once_it_ended() {
     };
     w.set(".watchdog-up", "pr-watch-queue\n");
     Watch::look_once(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     w.hand = |_| false;
     Watch::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-queue"]);
@@ -1006,7 +1006,7 @@ fn an_antigravity_session_whose_steps_stopped_is_ended_with_no_doctor() {
     w.procs[3] = proc("103", "101", 18, "agy -p # Who does what");
     w.steps.insert(ANSWER.into(), live(18, 18, "run    tests"));
     assert!(Watch::look_once(&mut w));
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.ended, ["103"]);
     assert_eq!(
         w.said,
@@ -1035,7 +1035,7 @@ fn a_build_whose_steps_went_on_after_its_doctor_gets_a_doctor_again_when_they_st
     w.steps.insert(ANSWER.into(), live(40, 20, "run    tests"));
     assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor", "doctor"]);
-    assert!(w.killed.is_empty());
+    assert_eq!(w.killed, Vec::<String>::new());
 }
 
 fn suite(minutes: i64) -> Made {
@@ -1106,7 +1106,7 @@ fn a_suite_slowed_by_47_min_of_dark_wake_gets_no_doctor_and_the_same_47_min_awak
         w
     };
     let dark = looks(true);
-    assert!(dark.tasks.is_empty());
+    assert_eq!(dark.tasks, Vec::<String>::new());
     assert!(dark
         .file(".mac-sleep")
         .ends_with(&format!("\n{NOW} {}\n", 600 + 47 * 60)));
@@ -1148,7 +1148,7 @@ fn a_release_not_checked_out_ends_its_run_so_no_suite_is_stuck_and_no_doctor_com
     let mut w = suite(60);
     w.log.push(ago(48, "tests v1.80.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists."));
     assert!(!Watch::look_once(&mut w));
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
 }
 
 #[test]
@@ -1160,7 +1160,7 @@ fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doc
     };
     assert!(!Watch::look_once(&mut w));
     assert!(!Watch::look_once(&mut w));
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(
         w.said
             .iter()
@@ -1282,7 +1282,7 @@ fn with_no_file_yet_the_first_look_starts_the_systems_run_and_after_stop_none_st
     };
     stopped.files.clear();
     Watch::run(&mut stopped);
-    assert!(stopped.started.is_empty());
+    assert_eq!(stopped.started, Vec::<String>::new());
 }
 
 #[test]
@@ -1350,7 +1350,7 @@ fn the_lanes_it_saw_running_are_kept_and_a_planned_restart_is_left_to_start_itse
     w.alive(&["pr-watch-tests"]);
     w.set(".restart-pr-watch-bugs", "");
     assert!(!Watch::look_once(&mut w), "the restart starts it itself");
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     w.files.remove(".restart-pr-watch-bugs");
     assert!(Watch::look_once(&mut w));
     assert_eq!(names(&w.started), ["pr-watch-bugs"]);

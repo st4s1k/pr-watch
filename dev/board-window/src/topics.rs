@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::digadd;
 use crate::reader::items::Priority;
 use serde_json::{json, Value};
 use std::cmp::Reverse;
@@ -29,7 +30,7 @@ fn parse(stem: &str, text: &str) -> Topic {
             if line.is_empty() && at > 0 {
                 line = l[..at].trim().to_string();
             }
-        } else if line.is_empty() {
+        } else if line.is_empty() && l != digadd::MARK {
             line = l.to_string();
         }
     }

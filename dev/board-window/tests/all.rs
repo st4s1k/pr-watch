@@ -40,6 +40,7 @@ mod devhealth;
 mod devhome;
 mod devmove;
 mod devsetup;
+mod digs;
 mod dockpath;
 mod docsweep;
 mod done;

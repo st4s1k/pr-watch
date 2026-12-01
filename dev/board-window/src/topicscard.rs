@@ -1,5 +1,6 @@
 use crate::cards::{part, section, Head};
 use crate::parts::{fact, Fact};
+use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
 use crate::theme::{
     regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3,
@@ -35,7 +36,7 @@ impl TopicsCard {
                     .count();
                 (count > 0).then(|| Fact {
                     lit: true,
-                    ..fact(count, level.word(), level.tone())
+                    ..fact(count, level.word(), PriorityPill(level).tone())
                 })
             });
         levels
@@ -128,7 +129,7 @@ impl TopicsCard {
         );
         inner.spacing_mut().item_spacing.x = 10.0;
         if let Some(level) = t.level().filter(|_| !t.closed()) {
-            level.pill(&mut inner);
+            PriorityPill(level).show(&mut inner);
         }
         inner.add(
             Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT))

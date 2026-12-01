@@ -5,9 +5,9 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
+use crate::queue::priority::Priorities;
 use crate::queue::Queue;
 use crate::reader::holds::{iso, JOB_PAUSES};
-use crate::reader::items::Priority;
 use crate::reader::settings::{JOBS, TIMERS};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -314,11 +314,11 @@ impl Pauses<'_> {
             self.clear_here(lane);
             String::new()
         } else {
-            let Some(row) = Priority::lane_of(lane) else {
+            let Some(row) = Priorities::lane_of(lane) else {
                 return refused(format!("no runner {lane}"));
             };
             let q = Queue::at(self.w.tools);
-            let hit = match Priority::resolve(&q, row, asked) {
+            let hit = match Priorities::of(&q).resolve(row, asked) {
                 Ok(hit) => hit,
                 Err(why) => return why,
             };

@@ -3,9 +3,9 @@ use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::loops::handholds::HandHolds;
 use crate::queue::pictures::Waits;
+use crate::queue::priority::Priorities;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
-use crate::reader::items::Priority;
 use crate::Error;
 use std::path::Path;
 
@@ -92,7 +92,7 @@ fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
 }
 
 fn synced(q: &Queue) -> Went {
-    if let Err(why) = Priority::convert(q) {
+    if let Err(why) = Priorities::of(q).convert() {
         q.not_queued(&format!("queue check: VIP marks not converted: {why}"));
     }
     if q.sync() {

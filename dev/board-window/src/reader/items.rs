@@ -132,6 +132,15 @@ impl Item {
         })
     }
 
+    pub(crate) fn with_priority(self, level: Priority, by: &str) -> Item {
+        Item {
+            priority: Some(level),
+            priority_by: Some(by.to_string()),
+            vip: None,
+            ..self
+        }
+    }
+
     pub(crate) fn modern(mut self) -> Item {
         if self.vip.take() == Some(true) {
             self.priority.get_or_insert(Priority::High);

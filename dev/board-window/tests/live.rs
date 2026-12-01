@@ -9,6 +9,7 @@ use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn n(r: Reading) -> i64 {
@@ -66,7 +67,7 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     use std::sync::{Arc, Mutex};
     let w = World::new("gap");
     let times = Arc::new(Mutex::new(Vec::<Instant>::new()));
-    let seen = times.clone();
+    let seen = Arc::clone(&times);
     let timed = move |_: &Path, _: &mut Kept| -> Reading {
         let mut all = seen.lock().unwrap();
         all.push(Instant::now());
@@ -181,7 +182,7 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
     use std::sync::{Arc, Mutex};
     let mut h = common::drawn_from(Board::new(json!({})), 1100.0);
     let soonest = Arc::new(Mutex::new(Duration::MAX));
-    let seen = soonest.clone();
+    let seen = Arc::clone(&soonest);
     h.ctx.set_request_repaint_callback(move |i| {
         let mut s = seen.lock().unwrap();
         *s = (*s).min(i.delay);
@@ -194,7 +195,7 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
     );
     let mut busy = common::board(1100.0);
     let turning = Arc::new(Mutex::new(Duration::MAX));
-    let seen = turning.clone();
+    let seen = Arc::clone(&turning);
     busy.ctx.set_request_repaint_callback(move |i| {
         let mut s = seen.lock().unwrap();
         *s = (*s).min(i.delay);
@@ -210,7 +211,7 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
 #[test]
 fn the_read_is_shared_not_copied_each_frame() {
     let mut h = common::board(1100.0);
-    let before = h.state().read.clone();
+    let before = Arc::clone(&h.state().read);
     h.hover_at(egui::pos2(300.0, 300.0));
     h.run_steps(10);
     assert!(
@@ -255,7 +256,7 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
     use std::sync::{Arc, Mutex};
     let w = World::new("gap-slow");
     let starts = Arc::new(Mutex::new(Vec::<Instant>::new()));
-    let seen = starts.clone();
+    let seen = Arc::clone(&starts);
     let slow = move |_: &Path, _: &mut Kept| -> Reading {
         let mut all = seen.lock().unwrap();
         all.push(Instant::now());

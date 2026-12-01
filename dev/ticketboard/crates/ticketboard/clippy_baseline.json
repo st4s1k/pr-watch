@@ -75,9 +75,6 @@
   "src/tests/checks.rs": {
     "clippy::assert_is_empty": 2
   },
-  "src/tests/fakejira.rs": {
-    "clippy::clone_on_ref_ptr": 2
-  },
   "src/tests/jirasync.rs": {
     "clippy::needless_pass_by_value": 3
   },
@@ -114,14 +111,5 @@
     "clippy::map_unwrap_or": 1,
     "clippy::return_self_not_must_use": 1,
     "clippy::single_match_else": 1
-  },
-  "tests/../src/tests/module.rs": {
-    "clippy::expect_used": 2
-  },
-  "tests/../src/tests/temp.rs": {
-    "clippy::expect_used": 6
-  },
-  "tests/binary.rs": {
-    "clippy::expect_used": 2
   }
 }

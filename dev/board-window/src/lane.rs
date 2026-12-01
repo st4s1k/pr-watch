@@ -19,6 +19,7 @@ use crate::theme::{Tone, RED};
 use crate::topicscard::TopicsCard;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
+use std::sync::Arc;
 
 const LANE_GAP: f32 = 10.0;
 
@@ -45,7 +46,7 @@ pub struct Lanes;
 
 impl Lanes {
     pub fn show(ui: &mut Ui, b: &mut Board) {
-        let r = b.read.clone();
+        let r = Arc::clone(&b.read);
         let unit = usage(&r).week_unit;
         section(
             ui,

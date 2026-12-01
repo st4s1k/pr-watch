@@ -8,6 +8,7 @@ use crate::Board;
 use eframe::egui::{
     pos2, Align, Context, Id, Label, Layout, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
 };
+use std::sync::Arc;
 
 #[derive(Clone, Default)]
 struct Seen {
@@ -99,7 +100,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
             .unwrap_or_default(),
     );
     let frame_of = |key: &str| cards.iter().find(|d| d.key == key);
-    let read = b.read.clone();
+    let read = Arc::clone(&b.read);
     let Some((l, lane)) = lanes(&read).into_iter().find_map(|l| {
         let d = frame_of(l.title)?;
         (d.frame.min.y < view.top() && d.frame.max.y > view.top()).then_some((d.frame, l))

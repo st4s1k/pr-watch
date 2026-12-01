@@ -67,7 +67,7 @@ impl<'a> Run<'a> {
         }
         let text = self.w.item_text(&item);
         let (more, newest) = self.parts_of_ship(&item, &text);
-        self.shipping_title = item.clone();
+        self.shipping_title.clone_from(&item);
         self.parts_left = more;
         self.newest = newest;
         self.keep(&item, more);
@@ -406,7 +406,7 @@ impl<'a> Run<'a> {
                 .chain(work.iter_mut())
                 .filter(|p| same_title(&p.title, &title))
             {
-                pick.text = newest.clone();
+                pick.text.clone_from(&newest);
             }
         }
         if !std::mem::replace(&mut self.seeded, true)

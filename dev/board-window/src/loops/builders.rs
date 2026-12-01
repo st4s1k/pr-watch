@@ -57,7 +57,7 @@ impl Builder {
     fn note(&self) {
         if let Some((file, me)) = &self.claims {
             let _ = update_record(file, |record| {
-                drop(record.insert(me.to_string(), json!(self.held(&self.building))))
+                drop(record.insert(me.clone(), json!(self.held(&self.building))))
             });
         }
     }
@@ -96,7 +96,7 @@ impl Builder {
             let _ = update_record(file, |record| {
                 ok = !Self::taken_by(record, me, item);
                 if ok {
-                    record.insert(me.to_string(), json!(self.held(item)));
+                    record.insert(me.clone(), json!(self.held(item)));
                 }
             });
         }

@@ -589,7 +589,7 @@ impl Queue {
         let pair = self.pair_at(from, lane, name)?;
         let mut title = name.to_string();
         let went = self.pairs.move_to(&pair, to, |i| {
-            title = i.title.clone();
+            title.clone_from(&i.title);
             change(i)
         })?;
         self.moved(lane, &title, from, to, why);

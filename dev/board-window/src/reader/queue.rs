@@ -424,7 +424,7 @@ fn lane(
             }
         }
         if let Some(w) = pic_waits.get(&item.id) {
-            r.picture = w.missing.clone();
+            r.picture.clone_from(&w.missing);
             r.drawn = drawn(w, &home);
             r.no_agent = !w.agent;
             if r.waits.is_empty() {

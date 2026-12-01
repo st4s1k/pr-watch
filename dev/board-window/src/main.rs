@@ -113,7 +113,7 @@ fn main() -> eframe::Result {
             board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(
                 std::sync::Mutex::new(Some(cc.egui_ctx.clone())),
             )));
-            let newer = board.restart.newer.clone();
+            let newer = Arc::clone(&board.restart.newer);
             live.slow = Some(slow::start(
                 &tools,
                 slow::Calls::of(&tools),

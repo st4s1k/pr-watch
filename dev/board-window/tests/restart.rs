@@ -4,6 +4,7 @@ use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Newer, Restart}
 use prw_dev::stamp::Stamp;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -436,7 +437,7 @@ fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
 fn a_fetch_that_changes_newer_wakes_the_idle_window() {
     let ctx = eframe::egui::Context::default();
     let wakes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let counted = wakes.clone();
+    let counted = Arc::clone(&wakes);
     ctx.set_request_repaint_callback(move |_| {
         counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     });

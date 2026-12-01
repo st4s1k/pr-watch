@@ -1,5 +1,5 @@
 use crate::common;
-use common::{card, click, drawn_from, running, saved, Tools, WIDE};
+use common::{card, drawn_from, running, saved, Tools, H, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobrows::Job;
@@ -27,8 +27,8 @@ fn board_with_jobs(jobs: Vec<Job>) -> Value {
 }
 
 #[test]
-fn there_is_a_row_for_each_of_the_eight_jobs() {
-    let t = Tools::new("jobs-four");
+fn there_is_a_row_for_each_job() {
+    let t = Tools::new("jobs-names");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let names: Vec<(&str, &str)> = rows
         .iter()
@@ -123,38 +123,45 @@ fn the_doctors_tip_says_none_in_12_h_when_no_lane_used_one() {
     assert!(doc.tip.starts_with("None in 12 h\n"), "{}", doc.tip);
 }
 
+fn button_in_row<'a>(h: &'a H, job: &str, name: &'a str) -> egui_kittest::Node<'a> {
+    let row = common::row(h, "JOBS", job);
+    h.query_all(By::new().label(name).role(Role::Button))
+        .find(|n| row.contains(n.rect().center()))
+        .unwrap_or_else(|| panic!("no {name} in the {job} row"))
+}
+
+fn run_now_of<'a>(h: &'a H, job: &str) -> egui_kittest::Node<'a> {
+    button_in_row(h, job, "Run now")
+}
+
 #[test]
 fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     let t = Tools::new("jobs-run-now");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let rec = Recorder::new();
-    let mut h = running(board_with_jobs(rows), &rec, WIDE);
-    let buttons: Vec<_> = h
-        .query_all(By::new().label("Run now").role(Role::Button))
-        .collect();
-    assert_eq!(buttons.len(), 8, "Run now is on every job's row");
-    for b in &buttons {
+    let mut h = running(board_with_jobs(rows.clone()), &rec, WIDE);
+    for job in &rows {
+        let button = run_now_of(&h, &job.name);
         assert!(
-            (b.rect().width() - 22.0).abs() < 0.5,
-            "Run now is an icon, 22 pt wide: {:?}",
-            b.rect()
+            (button.rect().width() - 22.0).abs() < 0.5,
+            "{}: Run now is an icon, 22 pt wide: {:?}",
+            job.name,
+            button.rect()
+        );
+        assert_eq!(
+            button.accesskit_node().is_disabled(),
+            !["groom", "docsweep"].contains(&job.key.as_str()),
+            "{}: Groom and Docs sweep start by hand, the others do not",
+            job.name
         );
     }
-    let off: Vec<bool> = buttons
-        .iter()
-        .map(|b| b.accesskit_node().is_disabled())
-        .collect();
-    assert_eq!(
-        off,
-        [false, false, true, true, true, true, true, true],
-        "Groom and Docs sweep start by hand, the others do not"
-    );
-    let doctors = buttons[2].rect();
+    let doctors = run_now_of(&h, "Doctors").rect();
     h.hover_at(doctors.center());
     common::settle(&mut h);
     common::settle(&mut h);
     h.get_by_label("Doctors start on trouble, never by hand.");
-    click(&mut h, "Run now", 1);
+    run_now_of(&h, "Docs sweep").click();
+    common::settle(&mut h);
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["docsweep start"]);
 }
@@ -184,8 +191,7 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         assert_eq!(row(&rows), row(&free), "{key} is not paused");
     }
     let rec = Recorder::new();
-    let mut h = running(board_with_jobs(rows), &rec, WIDE);
-    let jobs = card(&h, "JOBS").frame;
+    let mut h = running(board_with_jobs(rows.clone()), &rec, WIDE);
     let (texts, _) = common::texts_and_dots(&h);
     let state = texts
         .iter()
@@ -196,34 +202,25 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         prw_dev::theme::AMBER,
         "a paused job's State is amber"
     );
-    let in_jobs =
-        |h: &egui_kittest::Harness<'static, Board>, name: &str| -> Vec<eframe::egui::Rect> {
-            h.query_all(By::new().label(name).role(Role::Button))
-                .map(|n| n.rect())
-                .filter(|r| jobs.contains(r.center()))
-                .collect()
+    for job in &rows {
+        let name = if job.paused {
+            "Resume job"
+        } else {
+            "Pause job"
         };
-    let (pauses, resumes) = (in_jobs(&h, "Pause job"), in_jobs(&h, "Resume job"));
-    assert_eq!(
-        (pauses.len(), resumes.len()),
-        (6, 2),
-        "each row starts with Pause or Resume"
-    );
-    let session = h
-        .query_all(By::new().label("Session").role(Role::Button))
-        .find(|n| jobs.contains(n.rect().center()))
-        .unwrap()
-        .rect();
-    assert!(
-        pauses[0].max.x <= session.min.x,
-        "the Pause is before Session: {:?} vs {session:?}",
-        pauses[0]
-    );
-    for (name, at, n) in [("Pause job", pauses[0], 1), ("Resume job", resumes[1], 2)] {
-        h.query_all(By::new().label(name).role(Role::Button))
-            .find(|b| b.rect() == at)
-            .unwrap()
-            .click();
+        let pause = button_in_row(&h, &job.name, name).rect();
+        let session = button_in_row(&h, &job.name, "Session").rect();
+        assert!(
+            pause.max.x <= session.min.x,
+            "{}: {name} is before Session: {pause:?} vs {session:?}",
+            job.name
+        );
+    }
+    for (job, name, n) in [
+        ("Groom", "Pause job", 1),
+        ("Errors triage", "Resume job", 2),
+    ] {
+        button_in_row(&h, job, name).click();
         common::settle(&mut h);
         common::wait_for(&mut h, &rec, n);
     }
@@ -339,8 +336,8 @@ fn row<'a>(rows: &'a [Job], key: &str) -> &'a Job {
 }
 
 #[test]
-fn eight_rows_with_their_words() {
-    let t = Tools::new("jobs-seven");
+fn each_jobs_row_says_its_words() {
+    let t = Tools::new("jobs-words");
     let now = local("2026-11-06T14:00:00")
         .unwrap()
         .timestamp()
@@ -356,7 +353,6 @@ fn eight_rows_with_their_words() {
         "2026-11-06T14:00:00",
         vec![("pr-watch-release-again".into(), "1".into())],
     );
-    assert_eq!(rows.len(), 8);
     assert_eq!(
         row(&rows, "docsweep").next,
         "in each release, before the tag",

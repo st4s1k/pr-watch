@@ -1,5 +1,5 @@
 use super::buildcosts::round;
-use super::lanes::{stamp_at, text};
+use super::lanes::{hold_wait, stamp_at, text};
 use super::ship::ShipTimes;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -27,9 +27,6 @@ static CLASHES: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} clashes with mai
 static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its changed files' tests"));
 static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
 static CARGO_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs cargo"));
-static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"  waits for the (?:\w+ )?runner's (?:cargo tests|devboard window tests|release suite)")
-});
 static JOB_WAIT: LazyLock<Regex> =
     LazyLock::new(|| re(r"  waits for the runner's tests job run of"));
 static ROOM_WAIT: LazyLock<Regex> = LazyLock::new(|| {
@@ -238,6 +235,14 @@ pub fn room_again(said: &str) -> bool {
     said.contains(crate::session::ROOM_AGAIN)
 }
 
+pub fn turn(l: &str) -> bool {
+    l.contains(crate::ship::hold::TURN)
+}
+
+pub fn waited_at(mark: &str) -> Option<Timestamp> {
+    Timestamp::from_second(mark.trim().parse().ok()?).ok()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Usual {
     pub build: f64,
@@ -279,10 +284,30 @@ pub struct Running {
     pub since: Timestamp,
     pub usual: f64,
     pub session: Option<&'static str>,
+    pub waiting: Waiting,
+    pub first: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Waiting {
     pub queued: bool,
     pub job: bool,
     pub room: bool,
-    pub first: bool,
+}
+
+impl Running {
+    fn marked(mut self, mark: impl FnOnce(&mut Waiting)) -> Self {
+        mark(&mut self.waiting);
+        self
+    }
+
+    fn resumed(self, at: Timestamp, mark: impl FnOnce(&mut Waiting)) -> Self {
+        Self {
+            since: at,
+            first: false,
+            ..self.marked(mark)
+        }
+    }
 }
 
 pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Running> {
@@ -292,9 +317,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
         since: start,
         usual: u.check,
         session: None,
-        queued: false,
-        job: false,
-        room: false,
+        waiting: Waiting::default(),
         first: true,
     });
     for l in lines {
@@ -307,23 +330,16 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
                 since: at,
                 usual,
                 session,
-                queued: false,
-                job: false,
-                room: false,
+                waiting: Waiting::default(),
                 first: false,
             })
         };
         if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
             r = now(Step::Check, u.fix, Some("fix"));
         } else if room_wait(l) {
-            r = r.map(|x| Running { room: true, ..x });
+            r = r.map(|x| x.marked(|w| w.room = true));
         } else if room_again(l) {
-            r = r.map(|x| Running {
-                since: at,
-                room: false,
-                first: false,
-                ..x
-            });
+            r = r.map(|x| x.resumed(at, |w| w.room = false));
         } else if l.contains("  fix session: ") {
             r = now(Step::Check, u.check, None);
         } else if CLASHES.is_match(l) {
@@ -334,10 +350,12 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Check, SYSTEMS_MINUTES, None);
         } else if CARGO_RUN.is_match(l) {
             r = now(Step::Check, u.cargo, None);
-        } else if CARGO_WAIT.is_match(l) {
-            r = r.map(|x| Running { queued: true, ..x });
         } else if JOB_WAIT.is_match(l) {
-            r = r.map(|x| Running { job: true, ..x });
+            r = r.map(|x| x.marked(|w| w.job = true));
+        } else if hold_wait(l) {
+            r = r.map(|x| x.marked(|w| w.queued = true));
+        } else if turn(l) {
+            r = r.map(|x| x.resumed(at, |w| (w.queued, w.job) = (false, false)));
         } else if CHECKED_ON.is_match(l) {
             r = now(Step::Push, u.push, None);
         } else if ShipTimes::pushed_sha(l).is_some() {
@@ -350,11 +368,11 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
 }
 
 pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
-    (r.session.is_some() && held)
-        || (theirs && r.step != Step::Check)
-        || (r.queued && cargo)
-        || r.job
-        || r.room
+    (r.session.is_some() && held) || lock_waits(r, theirs, cargo) || r.waiting.room
+}
+
+pub fn lock_waits(r: &Running, theirs: bool, cargo: bool) -> bool {
+    (theirs && r.step != Step::Check) || (r.waiting.queued && cargo) || r.waiting.job
 }
 
 pub fn gave_up(log: &[String], name: &str) -> bool {

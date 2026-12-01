@@ -19,6 +19,7 @@ use super::vipneeds;
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::lanemark::LaneMark;
 use crate::control::builder::LaneBuilder;
 use crate::ship::cargo::Cargo;
 use crate::Error;
@@ -183,6 +184,7 @@ pub(super) struct Ctx<'a> {
     pub(super) held: bool,
     pub(super) theirs: bool,
     pub(super) cargo: bool,
+    pub(super) waited: Option<Timestamp>,
     pub(super) asleep: Vec<Note>,
     pub(super) vip: &'a [String],
 }
@@ -222,6 +224,7 @@ impl Ctx<'_> {
             r.session
                 .and_then(|s| self.steps().get(s).copied().flatten()),
         );
+        let life = hang::newest(life, self.waited);
         if hang::waits(&r, self.held, self.theirs, self.cargo)
             || !hang::stuck(self.now, r.since, life, r.usual, &self.asleep)
         {
@@ -321,6 +324,10 @@ pub fn read(
         let cargo = cargo_lock
             .iter()
             .any(|pid| procs::holds_elsewhere(with.table, own, pid));
+        let state = DevHome::of(with.tools).join("state");
+        let waited = kept
+            .json(&state.join(LaneMark::file_name(&state, row.key)))
+            .and_then(|marks| hang::waited_at(marks.get("waited")?.as_str()?));
         let c = Ctx {
             row,
             with,
@@ -330,6 +337,7 @@ pub fn read(
             held,
             theirs,
             cargo,
+            waited,
             asleep: asleep.clone(),
             vip: &vip,
         };

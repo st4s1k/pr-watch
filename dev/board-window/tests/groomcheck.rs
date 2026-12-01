@@ -1256,6 +1256,9 @@ fn a_lane_waiting_for_quota_room_or_at_a_pause_here_mark_is_not_flagged() {
     );
     assert!(!idle(&room));
     let marked = idle_tools("gc-idle-mark");
-    marked.file("state/lane-tools.json", &json!({"pause-here": "x\n"}).to_string());
+    marked.file(
+        "state/lane-tools.json",
+        &json!({"pause-here": "x\n"}).to_string(),
+    );
     assert!(!idle(&marked));
 }

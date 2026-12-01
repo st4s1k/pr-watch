@@ -4,7 +4,7 @@ use super::stuck::Stuck;
 use super::WatchWorld;
 use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
-use crate::reader::hang::{self, Note, Step};
+use crate::reader::hang::{self, Note, Running, Step};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
 use crate::reader::procs::{self, Proc};
@@ -47,17 +47,27 @@ pub struct Look<'a> {
     pub yields: bool,
     pub held_at: Option<Timestamp>,
     pub born: Option<Timestamp>,
+    pub waited_at: Option<Timestamp>,
 }
 
 impl<'a> Look<'a> {
     pub(crate) fn at(w: &mut dyn WatchWorld, l: &Lane, s: &'a Seen) -> Look<'a> {
         let world = RefCell::new(w);
-        Look::of(
+        let mut look = Look::of(
             l,
             s,
             &mut |answer| world.borrow_mut().steps(answer),
             &mut |path| world.borrow_mut().mtime(path),
-        )
+        );
+        let w = world.into_inner();
+        let in_line = look
+            .ship_now(l)
+            .is_some_and(|(_, _, r)| hang::lock_waits(&r, look.their_lock, look.their_cargo));
+        if in_line {
+            w.set_lane_mark(l.key, "waited", &s.now.as_second().to_string());
+        }
+        look.waited_at = hang::waited_at(&w.lane_mark(l.key, "waited"));
+        look
     }
 
     pub fn of(
@@ -105,6 +115,7 @@ impl<'a> Look<'a> {
             yields: s.yields,
             held_at: s.held_at,
             born,
+            waited_at: None,
         }
     }
 
@@ -238,12 +249,18 @@ impl<'a> Look<'a> {
         self.steps.get(label).copied().flatten()
     }
 
-    fn shipping(&self, lane: &Lane) -> Option<Stuck> {
+    fn ship_now(&self, lane: &Lane) -> Option<(String, String, Running)> {
         let (sha, secs, pid) =
             procs::ship_run(self.table, &self.tree).filter(|_| lane.key != "tools")?;
         let start = hang::since(self.now, secs);
-        let r = hang::ship_stage(self.lines, start, &hang::usuals(self.lines, self.log))
-            .filter(|r| !hang::waits(r, self.held, self.their_lock, self.their_cargo))?;
+        let r = hang::ship_stage(self.lines, start, &hang::usuals(self.lines, self.log))?;
+        Some((sha, pid, r))
+    }
+
+    fn shipping(&self, lane: &Lane) -> Option<Stuck> {
+        let (sha, pid, r) = self
+            .ship_now(lane)
+            .filter(|(_, _, r)| !hang::waits(r, self.held, self.their_lock, self.their_cargo))?;
         let stage = match r.step {
             Step::Check => "Check",
             Step::Tests => "Tests",
@@ -357,6 +374,7 @@ impl<'a> Look<'a> {
             when(&["suite", "Tests", "Push"], self.report),
             when(&["Push", "Check"], self.born),
             when(&["triage", "Build"], self.held_at),
+            when(&["Check", "Tests", "Push", "Release"], self.waited_at),
         ];
         signs.into_iter().flatten().max()
     }

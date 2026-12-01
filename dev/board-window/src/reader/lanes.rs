@@ -247,7 +247,11 @@ pub fn lock_wait(lines: &[String]) -> bool {
         .iter()
         .rev()
         .find(|l| !NOT_A_LANE.is_match(l))
-        .is_some_and(|l| WAITS.is_match(text(l)))
+        .is_some_and(|l| hold_wait(l))
+}
+
+pub(crate) fn hold_wait(line: &str) -> bool {
+    WAITS.is_match(text(line))
 }
 
 #[cfg(test)]

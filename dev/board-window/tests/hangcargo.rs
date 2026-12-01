@@ -10,7 +10,7 @@ fn at(t: &str) -> Timestamp {
 }
 
 fn night() -> Vec<String> {
-    ["04:14  216f2fa parses", "04:14  216f2fa runs cargo", "04:17  waits for the Refactor runner's cargo tests of 7966db8 (since 04:17), then runs cargo tests of 216f2fa"]
+    ["04:14  216f2fa parses", "04:14  216f2fa runs cargo", "04:17   waits for the Refactor runner's cargo tests of 7966db8 (since 04:17), then runs cargo tests of 216f2fa"]
         .iter()
         .map(|l| format!("2026-11-04 {l}"))
         .collect()
@@ -22,7 +22,7 @@ fn runs_cargo_is_the_check_and_a_line_for_the_cargo_lock_waits_while_its_holder_
     let u = hang::usuals(&lines, &lines);
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert_eq!(r.step, Step::Check);
-    assert!(r.queued);
+    assert!(r.waiting.queued);
     let now = at("05:40");
     assert!(
         hang::stuck(now, r.since, None, r.usual, &[]),
@@ -46,10 +46,10 @@ fn a_line_for_the_release_suite_or_the_tools_runners_window_tests_waits_in_line(
     ] {
         let mut lines = night();
         lines[2] =
-            format!("2026-11-04 04:17  {wait} (since 04:17), then runs cargo tests of 216f2fa");
+            format!("2026-11-04 04:17   {wait} (since 04:17), then runs cargo tests of 216f2fa");
         let u = hang::usuals(&lines, &lines);
         let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
-        assert!(r.queued, "{wait}");
+        assert!(r.waiting.queued, "{wait}");
         assert!(hang::waits(&r, false, false, true), "{wait}");
     }
 }
@@ -88,17 +88,17 @@ fn a_lane_with_no_release_takes_the_usual_release_time_of_every_lane() {
 #[test]
 fn a_line_for_the_tests_job_run_waits_until_the_next_line_starts_the_clock_again() {
     let mut lines = night();
-    lines[2] = "2026-11-04 04:17  waits for the runner's tests job run of 705b1fd (since 04:17), then runs cargo tests of 216f2fa".into();
+    lines[2] = "2026-11-04 04:17   waits for the runner's tests job run of 705b1fd (since 04:17), then runs cargo tests of 216f2fa".into();
     let u = hang::usuals(&lines, &lines);
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert!(
-        r.job && hang::waits(&r, false, false, false),
+        r.waiting.job && hang::waits(&r, false, false, false),
         "the tests job runs: not stuck"
     );
     lines.push("2026-11-04 04:40  216f2fa runs cargo".into());
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert!(
-        !r.job && !hang::waits(&r, false, false, false),
+        !r.waiting.job && !hang::waits(&r, false, false, false),
         "the next line: its own clock"
     );
 }
@@ -119,12 +119,29 @@ fn a_fix_or_rebase_session_waiting_for_quota_room_waits_and_its_clock_starts_at_
             ];
             let u = hang::usuals(&lines, &lines);
             let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
-            assert!(r.room, "{wait}");
+            assert!(r.waiting.room, "{wait}");
             assert!(hang::waits(&r, false, false, false), "{wait}");
             lines.push(format!("2026-11-04 04:40   {label} session: {ROOM_AGAIN}"));
             let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
-            assert_eq!((r.since, r.room), (at("04:40"), false), "{wait}");
-            assert!(hang::stuck(at("06:40"), r.since, None, r.usual, &[]), "{wait}");
+            assert_eq!((r.since, r.waiting.room), (at("04:40"), false), "{wait}");
+            assert!(
+                hang::stuck(at("06:40"), r.since, None, r.usual, &[]),
+                "{wait}"
+            );
         }
     }
+}
+
+#[test]
+fn any_wait_behind_a_cargo_slot_holder_waits_and_the_turn_line_starts_the_clock_again() {
+    let mut lines = night();
+    lines[2] = "2026-11-04 04:17   waits for the bug runner's cargo of 190b0e5 (since 02:34), then runs its cargo checks".into();
+    let u = hang::usuals(&lines, &lines);
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert!(r.waiting.queued);
+    assert!(hang::waits(&r, false, false, true));
+    lines.push("2026-11-04 04:40   waited its turn and now runs its cargo checks".into());
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert_eq!((r.since, r.waiting.queued), (at("04:40"), false));
+    assert!(hang::stuck(at("06:40"), r.since, None, r.usual, &[]));
 }

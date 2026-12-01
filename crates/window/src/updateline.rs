@@ -1,3 +1,4 @@
+use crate::chattext::{ChatText, ChatView};
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use eframe::egui::{
@@ -308,18 +309,24 @@ impl UpdateDialog {
             .show(ui, |ui| {
                 for note in notes {
                     ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
-                    for line in &note.lines {
-                        ui.label(line);
-                    }
+                    Self::marked(ui, &note.lines);
                     for part in &note.parts {
                         ui.label(RichText::new(&part.title).color(t.muted));
-                        for line in &part.lines {
-                            ui.label(line);
-                        }
+                        Self::marked(ui, &part.lines);
                     }
                     ui.add_space(theme::SMALL_GAP);
                 }
             });
+    }
+
+    fn marked(ui: &mut Ui, lines: &[String]) {
+        if lines.is_empty() {
+            return;
+        }
+        ChatView {
+            blocks: &ChatText::blocks(&lines.join("\n")),
+        }
+        .show(ui);
     }
 
     fn foot(ui: &mut Ui, install: &Install, first: bool) -> Answer {

@@ -3,7 +3,7 @@ mod panelled;
 
 use eframe::egui::{self, Role};
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
+    kittest::{By, NodeT, Queryable},
     Harness,
 };
 use panelled::{Asked, Panelled};
@@ -239,6 +239,14 @@ fn the_version_button_opens_whats_new_with_the_notes_of_that_version() {
     harness.get_by_label("Version v1.261.16");
     harness.get_by_label("The window stays in the menu bar");
     harness.get_by_label("Closing it hides it.");
+    for marks in ["**", "`"] {
+        assert!(harness
+            .query_all(By::new().label_contains(marks))
+            .next()
+            .is_none());
+    }
+    harness.get_by_label_contains("Added");
+    harness.get_by_label_contains("prw press question <KEY>");
     button(&harness, "Close", true).click();
     harness.run_steps(3);
     assert!(harness.query_by_label("Version v1.261.16").is_none());

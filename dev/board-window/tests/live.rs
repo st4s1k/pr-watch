@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{settle, Tools, World};
 use eframe::egui;
 use egui_kittest::Harness;

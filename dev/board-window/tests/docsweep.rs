@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::docsweep::sweep::{
     docs_day, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP,
 };

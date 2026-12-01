@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::lane::Lane;

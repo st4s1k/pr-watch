@@ -1,7 +1,5 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
-#[path = "common/shipkit.rs"]
-mod shipkit;
+use crate::queueworld;
+use crate::shipkit;
 use prw_dev::error::Error;
 use prw_dev::ship::docs::Docs;
 use prw_dev::ship::freeze::Freeze;

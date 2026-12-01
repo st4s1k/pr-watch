@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{
     card, choose, fold, picture, running, saved, set, settle, texts_and_dots, wait_for, H, WIDE,
 };

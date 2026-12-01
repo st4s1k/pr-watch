@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::Tools;
 use prw_dev::reader::procs::{ps_by, ps_lines};
 use prw_dev::reader::watchdog;

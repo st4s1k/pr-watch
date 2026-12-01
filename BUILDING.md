@@ -62,7 +62,9 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
   The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
 - Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
-  board), never the whole suite: the runner's check runs it. The app has no Python tests any more
+  board), never the whole suite: the runner's check runs it. The dev board's tests build into one binary,
+  `dev/board-window/tests/all.rs`: a new test file needs its `mod name;` line there (a test fails naming a missing one), and a file's tests run alone by
+  `-E 'test(/^name::/)'`. The app has no Python tests any more
   (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
   The runner's check does the same (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").

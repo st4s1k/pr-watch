@@ -1,5 +1,4 @@
-#[path = "common/sessionkit.rs"]
-mod sessionkit;
+use crate::sessionkit;
 use prw_dev::session::waits::{Waits, PAUSED_WHY, STOP_WHY};
 use sessionkit::{world, Fake};
 

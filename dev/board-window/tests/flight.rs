@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{at, commit_files, item_of, parts_of, session, tag_head, Lanes, Suite, LOOPS};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};

@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::told::Told;
 use prw_dev::queue::vip::Vip;
 use prw_dev::queue::Queue;

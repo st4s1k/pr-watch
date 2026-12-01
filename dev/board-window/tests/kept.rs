@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{fold, settle, tall, WIDE};
 use eframe::Storage;

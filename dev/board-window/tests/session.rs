@@ -1,5 +1,4 @@
-#[path = "common/sessionkit.rs"]
-mod sessionkit;
+use crate::sessionkit;
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;

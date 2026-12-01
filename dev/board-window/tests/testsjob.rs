@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{commit_files, drawn_from, settle, tag_head, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;

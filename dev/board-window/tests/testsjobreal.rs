@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
@@ -373,7 +372,7 @@ fn the_run_ends_with_the_job() {
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(&tmp).unwrap();
     let mut job = Command::new(std::env::current_exe().unwrap());
-    job.args(["--exact", "the_run_ends_with_the_job", "--nocapture"])
+    job.args(["--exact", "testsjobreal::the_run_ends_with_the_job", "--nocapture"])
         .env(AS_JOB, &tmp)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -61,12 +61,11 @@ impl<'a> Context<'a> {
                     Some("you") => "You",
                     _ => one["fields"]["from"].as_str().unwrap_or("Session"),
                 };
-                let text: String = one["text"]
-                    .as_str()
-                    .unwrap_or("")
-                    .chars()
-                    .take(longest)
-                    .collect();
+                let said = match &one["fields"]["a2ui"] {
+                    Value::Null => one["text"].as_str().unwrap_or("").to_string(),
+                    action => action.to_string(),
+                };
+                let text: String = said.chars().take(longest).collect();
                 let attachments = one["fields"]["attachments"]
                     .as_array()
                     .map_or(&[][..], Vec::as_slice);

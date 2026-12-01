@@ -3,6 +3,7 @@ pub mod ask;
 pub mod attach;
 pub mod card;
 pub mod card_words;
+pub mod check;
 mod context;
 mod error;
 pub mod members;
@@ -12,6 +13,7 @@ pub mod spec;
 pub mod thread;
 pub mod undo;
 pub mod view;
+pub mod widget;
 pub mod words;
 
 pub use error::Error;

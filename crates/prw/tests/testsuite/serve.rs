@@ -3052,6 +3052,8 @@ mod json_answers {
         "/api/chat/send",
         "/api/chat/stop",
         "/api/chat/undo",
+        "/api/chat/widget",
+        "/api/chat/widget/close",
         "/api/config",
         "/api/config/rollback",
         "/api/errors/acknowledge",

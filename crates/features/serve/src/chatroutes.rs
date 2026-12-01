@@ -38,6 +38,8 @@ impl ChatRoutes {
             .route("/api/chat/clear", post(Self::clear))
             .route("/api/chat/undo", post(Self::undo))
             .route("/api/chat/seen", post(Self::seen))
+            .route("/api/chat/widget", post(Self::widget))
+            .route("/api/chat/widget/close", post(Self::widget_close))
             .route("/api/ticketchat", get(Self::ticket_chats))
             .route("/api/newticket/draft", get(Self::draft))
             .route("/api/newticket/create", post(Self::create))
@@ -123,6 +125,25 @@ impl ChatRoutes {
                 Api::new(&shared.state_dir, conn, now)
                     .with_card(&card)
                     .send(&request)
+            })
+            .await
+    }
+
+    async fn widget(app: State<App>, Json(request): Json<Value>) -> Response {
+        let card = Self::card_of(&app, &request).await;
+        app.0
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now())
+                    .with_card(&card)
+                    .widget_action(&request)
+            })
+            .await
+    }
+
+    async fn widget_close(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now()).widget_close(&request)
             })
             .await
     }

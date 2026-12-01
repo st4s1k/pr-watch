@@ -5,7 +5,7 @@ use prw_core::wire::{usage, Failure};
 use serde_json::{json, Map, Value};
 
 use crate::ask::Ask;
-use crate::session::ChatSession;
+use crate::widget::Widget;
 
 const MAX_FILE: u64 = 8 << 20;
 
@@ -15,6 +15,7 @@ pub struct Flags<'a> {
     pub new: Option<&'a str>,
     pub undo: Option<&'a str>,
     pub sources: Vec<&'a str>,
+    pub catalog: bool,
 }
 
 impl Flags<'_> {
@@ -77,6 +78,30 @@ impl<'a> ChatWord<'a> {
         out
     }
 
+    fn widget(
+        &self,
+        conn: &mut Connection,
+        chat: &Chat,
+        text: Option<&str>,
+    ) -> Result<String, Failure> {
+        if self.flags.catalog {
+            return Widget::catalog();
+        }
+        let read;
+        let lines: Vec<&str> = match (self.flags.file, text) {
+            (Some(path), None) => {
+                read =
+                    std::fs::read_to_string(path).map_err(|why| usage(format!("{path}: {why}")))?;
+                read.lines().collect()
+            }
+            (None, Some(line)) => vec![line],
+            _ => return Err(usage(
+                "a widget takes one A2UI message, --file with one message per line, or --catalog",
+            )),
+        };
+        Widget::new(conn, chat, self.now).keep(&lines)
+    }
+
     pub fn run(&self, conn: &mut Connection, said: Parsed<ChatPost>) -> Result<String, Failure> {
         let (me, now) = (self.me, self.now);
         let ChatPost {
@@ -84,8 +109,6 @@ impl<'a> ChatWord<'a> {
             kind,
             text,
         } = said?;
-        let text = text.map(Self::breaks).unwrap_or_default();
-        let mut fields = self.flags.fields();
         let chat = Chat::get(conn, id)
             .filter(|chat| chat.state != ENDED)
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
@@ -97,6 +120,11 @@ impl<'a> ChatWord<'a> {
             ));
         }
         let kind = kind?;
+        if kind == ChatTool::Widget {
+            return self.widget(conn, &chat, text);
+        }
+        let text = text.map(Self::breaks).unwrap_or_default();
+        let mut fields = self.flags.fields();
         if let Some(path) = fields
             .remove("file")
             .and_then(|path| path.as_str().map(String::from))
@@ -125,7 +153,6 @@ impl<'a> ChatWord<'a> {
             now,
         )
         .map_err(usage)?;
-        let _ = ChatSession::live(conn, &chat);
         Ok(format!("kept {} #{n}\n", kind.as_str()))
     }
 }

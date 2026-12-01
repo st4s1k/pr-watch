@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's session can keep a widget in its thread
+- **Added** A chat's session can put a widget in the thread with `prw chat <id> widget`, in A2UI v1.0 messages.
+  PR Watch checks each message against A2UI's schemas and refuses a wrong one with A2UI's `error`.
+  The window draws these widgets from the next release.
+
 ### start-pass fetches the head it locked before it compares a rebase
 - **Fixed** A PR pushed again while `prw review start-pass` ran no longer ends in `not a valid commit name`.
   `start-pass` now fetches the head it locked.

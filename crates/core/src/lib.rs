@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod account;
 pub mod action;
 pub mod branches;

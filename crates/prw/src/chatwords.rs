@@ -55,6 +55,7 @@ impl ChatWords<'_> {
             new: args.flag("--new"),
             undo: args.flag("--undo"),
             sources: args.all("--source"),
+            catalog: args.has("--catalog"),
         };
         ChatWord::new(flags, &Self::session(), clock::now()).run(&mut self.app.open()?, said)
     }

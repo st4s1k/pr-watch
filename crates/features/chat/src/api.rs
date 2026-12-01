@@ -8,6 +8,7 @@ use crate::origin::Origin;
 use crate::session::ChatSession;
 use crate::spec::Spec;
 use crate::undo::Undo;
+use crate::widget::{Press, Widget};
 
 pub struct Api<'a> {
     state_dir: &'a StateDir,
@@ -96,6 +97,50 @@ impl<'a> Api<'a> {
                 )
             }
             Err(why) => Self::answer(409, &why.to_string()),
+        }
+    }
+
+    pub fn widget_action(&mut self, request: &Value) -> (u16, Value) {
+        let chat = match self.chat_of(request) {
+            Ok(chat) => chat,
+            Err(missing) => return missing,
+        };
+        let action = &request["action"];
+        let (Some(n), Some(name), Some(source)) = (
+            request["n"].as_i64(),
+            action["name"].as_str(),
+            action["sourceComponentId"].as_str(),
+        ) else {
+            return Self::answer(
+                400,
+                "send {\"id\", \"n\", \"label\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
+            );
+        };
+        let press = Press {
+            n,
+            label: request["label"].as_str().unwrap_or(name),
+            name,
+            source,
+            context: action["context"].clone(),
+        };
+        let session = ChatSession::of(self.state_dir, &chat).with_card(self.card);
+        match Widget::new(self.conn, &chat, self.now).act(&session, press) {
+            Ok(added) => (200, json!({"ok": true, "messages": added})),
+            Err(why) => Self::answer(409, why.line.trim_end()),
+        }
+    }
+
+    pub fn widget_close(&mut self, request: &Value) -> (u16, Value) {
+        let chat = match self.chat_of(request) {
+            Ok(chat) => chat,
+            Err(missing) => return missing,
+        };
+        let Some(n) = request["n"].as_i64() else {
+            return Self::answer(400, "send {\"id\", \"n\"}");
+        };
+        match Widget::new(self.conn, &chat, self.now).close(n) {
+            Ok(()) => (200, json!({"ok": true})),
+            Err(why) => Self::answer(409, why.line.trim_end()),
         }
     }
 

@@ -60,6 +60,7 @@ flate2 = { version = "1.1.10", default-features = false, features = ["rust_backe
 fontique = { version = "0.11.1", features = ["system"] }
 getrandom = { version = "0.3.4", features = ["std"] }
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+jsonschema = { version = "0.64.0", default-features = false }
 keyring = "4.2.0"
 libc = "0.2.191"
 mockall = "0.15.0"

@@ -157,6 +157,21 @@ fn the_thread_so_far_skips_app_lines_and_keeps_the_newest_40() {
 }
 
 #[test]
+fn the_thread_so_far_gives_an_action_as_its_a2ui_line() {
+    let action = serde_json::json!({"version": "1.0", "action": {"name": "create", "surfaceId": "draft",
+        "sourceComponentId": "create", "timestamp": "2026-12-01T10:00:00Z", "context": {}}});
+    let thread = [
+        serde_json::json!({"who": "you", "kind": "action", "text": "Create it",
+        "fields": {"a2ui": action}}),
+    ];
+
+    let said = Context::so_far(&thread);
+
+    assert!(said.ends_with(&format!("You: {action}\n")), "{said}");
+    assert!(!said.contains("Create it"), "{said}");
+}
+
+#[test]
 fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
     let long = "x".repeat(2000);
     let thread: Vec<Value> = [&long, &long]

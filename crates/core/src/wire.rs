@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use serde_json::{Map, Value};
 
+use crate::a2ui::Fault;
 use crate::prkey::NotAKey;
 
 pub const VERSION: u32 = 1;
@@ -66,8 +67,9 @@ const VALUED: [&str; 58] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 34] = [
+const PLAIN: [&str; 35] = [
     "--app",
+    "--catalog",
     "--ask",
     "--always",
     "--none",
@@ -128,6 +130,12 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
 impl From<NotAKey> for Failure {
     fn from(bad: NotAKey) -> Failure {
         refused(bad.to_string())
+    }
+}
+
+impl From<Fault> for Failure {
+    fn from(fault: Fault) -> Failure {
+        refused(fault.line())
     }
 }
 

@@ -62,6 +62,10 @@ impl Parts {
         self.total.unwrap_or(0).saturating_sub(self.built)
     }
 
+    pub fn all_built(text: &str) -> bool {
+        parts_of(text).is_some_and(|p| p.total.is_some() && p.left() == 0)
+    }
+
     pub fn more(text: &str) -> bool {
         parts_left(text) > 0
     }

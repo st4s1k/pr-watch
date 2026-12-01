@@ -10,6 +10,7 @@ pub mod world;
 
 use crate::cmds::devhome::DevHome;
 use crate::diskfull::DiskFull;
+use crate::queue::text::title_of_text;
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
@@ -296,17 +297,23 @@ impl ToolsLand {
 
     pub fn queue_after(w: &mut dyn LandWorld, item: &str, sha: &str) {
         let part = w.part_path(item);
-        let replaced = !w.read(&part).is_empty();
+        let new = w.read(&part);
+        let replaced = !new.is_empty();
         if !replaced && Parts::not_last(&w.item_text(item)) {
             w.say(&format!(
                 "  \"{item}\" has parts left and its build wrote no part text: it stays queued"
             ));
             return w.drop_part(item);
         }
-        let took = if replaced {
-            w.queue_part(item, &part, sha)
-        } else {
+        let took = if !replaced {
             w.queue_done(item, sha)
+        } else if !w.queue_part(item, &part, sha) {
+            false
+        } else if Parts::all_built(&new) {
+            let title = title_of_text(&new);
+            w.queue_done(if title.is_empty() { item } else { &title }, sha)
+        } else {
+            true
         };
         w.drop_part(item);
         if !took {

@@ -1,5 +1,5 @@
 use super::boards::Boards;
-use super::donegit::git;
+use super::donegit::{git, kept_git, MAIN};
 use super::kept::save;
 use super::lanes::stamp_at;
 use super::when::When;
@@ -51,6 +51,7 @@ fn title(subject: &str) -> String {
 }
 
 struct Subjects<'a> {
+    git: &'a mut Kept,
     repo: &'a Path,
     file: std::path::PathBuf,
     kept: Map<String, Value>,
@@ -60,10 +61,12 @@ struct Subjects<'a> {
 
 impl Subjects<'_> {
     fn tags(&mut self) -> &Result<BTreeMap<String, String>, Error> {
-        let repo = self.repo;
+        let (repo, kept) = (self.repo, &mut *self.git);
         self.tags.get_or_insert_with(|| {
-            let refs = git(
+            let refs = kept_git(
+                kept,
                 repo,
+                MAIN,
                 &[
                     "for-each-ref",
                     "refs/tags",
@@ -161,6 +164,7 @@ fn app(
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
     let mut subjects = Subjects {
+        git: kept,
         repo: tools.parent().unwrap_or(tools),
         file,
         kept: held,
@@ -226,7 +230,9 @@ pub fn since(
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
+    let mut own = Kept::default();
     let mut subjects = Subjects {
+        git: &mut own,
         repo: tools.parent().unwrap_or(tools),
         file,
         kept: held,

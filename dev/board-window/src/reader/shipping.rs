@@ -1,7 +1,8 @@
-use super::donegit::git;
+use super::donegit::{commit_git, kept_git, subject_of, MAIN};
 use super::lanes::stamp_at;
 use super::runners::Releasing;
 use super::ship::ShipTimes;
+use super::Kept;
 use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
@@ -109,12 +110,8 @@ pub(crate) fn title(subject: &str) -> String {
 
 pub type ShipRun = (String, u64, String);
 
-fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
-    let subject = git(
-        repo,
-        &["log", "-1", "--format=%s", &run.0],
-        "git log of the commit being shipped",
-    )?;
+fn checking(kept: &mut Kept, repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
+    let subject = subject_of(kept, repo, &run.0, "git log of the commit being shipped")?;
     let commit = run.0.chars().take(7).collect();
     Ok(Ship {
         step: "scripts".into(),
@@ -144,8 +141,9 @@ fn step_of(rest: &[String], sha: &str) -> String {
     }
 }
 
-fn only_building_md(repo: &Path, sha: &str) -> Result<bool, Error> {
-    let said = git(
+fn only_building_md(kept: &mut Kept, repo: &Path, sha: &str) -> Result<bool, Error> {
+    let said = commit_git(
+        kept,
         repo,
         &["show", "--name-only", "--format=", sha],
         "git show of the pushed commit",
@@ -187,6 +185,7 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
 }
 
 pub fn read(
+    kept: &mut Kept,
     repo: &Path,
     lines: &[String],
     release_now: Option<&Releasing>,
@@ -202,7 +201,7 @@ pub fn read(
                 < began.div_euclid(60_000) * 60_000
         };
         if checked.is_none_or(older) {
-            return checking(repo, run).map(Some);
+            return checking(kept, repo, run).map(Some);
         }
     }
     let Some(at) = checked else { return Ok(None) };
@@ -212,11 +211,7 @@ pub fn read(
     let sha = found.map_or("", |m| m.as_str()).to_string();
     let rest = &lines[at..];
     let has = |re: &Regex| rest.iter().any(|l| re.is_match(l));
-    let subject = git(
-        repo,
-        &["log", "-1", "--format=%s", &sha],
-        "git log of the shipped commit",
-    )?;
+    let subject = subject_of(kept, repo, &sha, "git log of the shipped commit")?;
     let check = check_of(rest, &sha, run.is_some());
     let mut ship = Ship {
         checked: lines[at].trim_end().to_string(),
@@ -257,20 +252,18 @@ pub fn read(
     if let Some(p) =
         pushed.filter(|_| matches!(ship.release, StageState::Failed | StageState::Waits))
     {
-        let tags = git(
+        let tags = kept_git(
+            kept,
             repo,
+            MAIN,
             &["tag", "--contains", &p, "--sort=v:refname"],
             "git tag of the pushed commit",
         )?;
         if let Some(tag) = tags.split_whitespace().find(|t| RELEASE.is_match(t)) {
             (ship.release, ship.version) = (StageState::Done, tag.to_string());
-        } else if has(&NOTHING) && only_building_md(repo, &p)? {
+        } else if has(&NOTHING) && only_building_md(kept, repo, &p)? {
             (ship.release, ship.nothing) = (StageState::Done, true);
-            let said = git(
-                repo,
-                &["log", "-1", "--format=%s", &p],
-                "git log of the pushed commit",
-            )?;
+            let said = subject_of(kept, repo, &p, "git log of the pushed commit")?;
             ship.shipped_in = ALREADY.captures(&said).map(|c| c[1].to_string());
         } else if !releases || has(&NOTHING) {
             (ship.release, ship.later) = (StageState::Waits, true);

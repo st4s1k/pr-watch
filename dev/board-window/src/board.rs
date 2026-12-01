@@ -21,6 +21,7 @@ use egui_system_font_provider::SystemFontProvider;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -51,6 +52,7 @@ pub struct Board {
     pub stage: Option<(String, StageName)>,
     pub later_seen: HashSet<String>,
     pub read_failed: bool,
+    pub read_ms: Option<u64>,
     pub session_high: Option<f32>,
     pub marks: egui_commonmark::CommonMarkCache,
     jobs: Sender<Job>,
@@ -139,6 +141,7 @@ impl Board {
             stage: None,
             later_seen: HashSet::new(),
             read_failed: false,
+            read_ms: None,
             session_high: None,
             marks: Default::default(),
             jobs,
@@ -224,6 +227,11 @@ impl Board {
         while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
             self.reading(reading);
         }
+        self.read_ms = self
+            .live
+            .as_ref()
+            .map(|l| l.took.load(Ordering::Relaxed))
+            .filter(|ms| *ms > 0);
         while let Ok(d) = self.answers.try_recv() {
             let old = self.undo.remove(&d.what);
             if d.then == Then::Restart {

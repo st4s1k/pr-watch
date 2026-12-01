@@ -1,7 +1,7 @@
 use crate::common;
-use common::World;
+use common::{ago, commit_files, git, tag_head, tagged_repo, Tools, World};
 use prw_dev::reader::log::PastLog;
-use prw_dev::reader::{Kept, Moment};
+use prw_dev::reader::{git_runs, Kept, Moment};
 use serde_json::json;
 use std::fs;
 use std::process::Command;
@@ -65,4 +65,47 @@ fn queue_log_with_its_archive_days() {
         kept.reads, first,
         "nothing changed: nothing read, nothing unzipped"
     );
+}
+
+#[test]
+fn a_warm_read_spawns_no_git_until_a_ref_moves() {
+    let t = Tools::new("reader-warm");
+    let first = tagged_repo(&t, ("a.txt", "First"), &[]).remove(0);
+    commit_files(&t, "Release v1.2.4", &[("b.txt", "b")]);
+    tag_head(&t, "v1.2.4");
+    let sha = commit_files(&t, "The item", &[("c.txt", "c")]);
+    let (own, other) = (&sha[..7], &first[..7]);
+    for name in [
+        "refs/remotes/origin/main",
+        "refs/heads/queue",
+        "refs/remotes/origin/queue",
+    ] {
+        git(
+            t.path().parent().unwrap(),
+            &ago(0),
+            &["update-ref", name, "HEAD"],
+        );
+    }
+    t.file(
+        "state/queue.log",
+        &format!(
+            "2026-10-30 10:00   build session: READY {other} Other\n\
+             2026-10-30 10:05   released v1.2.4\n\
+             2026-10-30 10:10   {own} parses\n"
+        ),
+    );
+    let mut kept = Kept::default();
+    let mut read = || {
+        let mut out = json!({});
+        Moment::made_up(t.path(), t.path()).overlay(&mut kept, &mut out);
+        out
+    };
+    read();
+    let n = git_runs();
+    let warm = read();
+    assert_eq!(git_runs(), n, "no ref moved: no git spawned");
+    assert_eq!(warm["flights"]["queue"]["Ok"]["Item"]["commit"], own);
+    tag_head(&t, "v1.2.5");
+    read();
+    assert!(git_runs() > n, "a new tag asks git again");
 }

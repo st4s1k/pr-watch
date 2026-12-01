@@ -22,6 +22,7 @@ impl LaneHead {
             "bugs" => Icon::Bug,
             "testfix" => Icon::Flask,
             "tools" => Icon::Wrench,
+            "digs" => Icon::Log,
             _ => Icon::Cog,
         }
     }

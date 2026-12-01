@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
@@ -6,12 +5,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Ok(log) = std::env::var("FAKE_DOCKER_LOG") {
         let host = std::env::var("DOCKER_HOST").unwrap_or_default();
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-            .expect("the call log opens");
-        writeln!(file, "{} host={host}", args.join(" ")).expect("the call log is written");
+        let call = format!("{} host={host}", args.join(" "));
+        testkit::LineLog::at(log)
+            .append(call)
+            .expect("the call log is written");
     }
     if args.first().map(String::as_str) == Some("image") {
         prune();

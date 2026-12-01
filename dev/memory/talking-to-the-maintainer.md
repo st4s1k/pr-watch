@@ -95,3 +95,7 @@ A look complaint names one spot, not every case. Before cutting a line or a part
 Never label a line "Weaker:". Say "The downside of my pick is that" and then the cost in one plain sentence with its case. With a colon after "my pick", the writing check flags the line (2026-11-17 pr-watch-data).
 
 **Why:** the maintainer, 2026-11-12 12:40, "I don't understand Weaker". The word is the ux-check skill's own label, and it means nothing outside that table.
+
+Before I name another tool as an example of how a design works, I check how that tool really works. Before I offer a product or command name, I search the web for tools that already use it.
+
+**Why:** 2026-12-01, topic split-three-clis. I said Docker Desktop runs as one process with no server. It has a daemon, and its window and its CLI are both clients of it; I corrected this only when the maintainer asked. I offered Galley, Kiln, Loom, Mint and Ticket Flow with no search. The maintainer asked for a plagiarism check, and Galley and Gaffer were near copies of PR Watch.

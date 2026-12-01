@@ -82,6 +82,8 @@ pub struct Fake {
     pub equal: Option<Vec<EqualRow>>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
+    pub no_room_looks: usize,
+    pub full_waits: Vec<bool>,
     pub held: &'static str,
     pub week_full_looks: usize,
     pub refill: usize,
@@ -132,6 +134,8 @@ pub fn world(runs: &[Run]) -> Fake {
         equal: None,
         catalog: None,
         no_room: false,
+        no_room_looks: 0,
+        full_waits: vec![],
         held: "",
         week_full_looks: 0,
         refill: usize::MAX,
@@ -315,9 +319,10 @@ impl World for Fake {
         self.slept.len() < self.week_full_looks
     }
     fn no_room(&mut self) -> bool {
-        self.no_room
+        self.no_room || self.slept.len() < self.no_room_looks
     }
-    fn waits_for_room(&mut self, back: Option<i64>) {
+    fn waits_for_room(&mut self, back: Option<i64>, full: bool) {
+        self.full_waits.push(full);
         self.room_waits.push(back);
     }
     fn agy_key(&mut self) -> bool {

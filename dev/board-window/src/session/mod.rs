@@ -116,7 +116,7 @@ pub trait World {
     fn week_full(&mut self) -> bool {
         false
     }
-    fn waits_for_room(&mut self, back: Option<i64>);
+    fn waits_for_room(&mut self, back: Option<i64>, full: bool);
     fn agy_missed(&mut self) -> u32;
     fn agy_ok(&mut self);
     fn credit_used_up(&mut self, next: &str);
@@ -255,6 +255,7 @@ impl Session {
             ));
         }
         let steps = Chain::of(&src, pick, masters, &base_set, label);
+        let late = Chain::credit_after_subscription(&src, pick, masters, &base_set, label);
         if steps.is_empty() {
             w.say(&format!(
                 "  {label} session: no step left to run, every step is excluded"
@@ -301,12 +302,12 @@ impl Session {
                 continue;
             }
             let mut sub_passed = false;
-            while at < steps.len() && !Self::can_take(w, &steps, &steps[at]) {
+            while at < steps.len() && !Self::can_take(w, &steps, &steps[at], late) {
                 sub_passed |= steps[at] == Step::Subscription;
                 at += 1;
             }
             if sub_passed && steps.get(at) == Some(&Step::Api) {
-                w.say("  the Claude week has no room: the session goes on to the API credit");
+                w.say("  the Claude week is full: the session goes on to the API credit");
             }
             if at >= steps.len() && Self::held_for_room(w, &steps) {
                 if !held.is_empty() || opts.no_source_wait {
@@ -320,7 +321,8 @@ impl Session {
                 }
                 if !told {
                     let back = Self::refill(w, &steps);
-                    w.waits_for_room(back);
+                    let full = w.week_full();
+                    w.waits_for_room(back, full);
                     told = true;
                 }
                 w.sleep(ROOM_LOOK);
@@ -438,7 +440,7 @@ impl Session {
             }
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true;
-                let next_at = Self::next_ready(w, &steps, &tried);
+                let next_at = Self::next_ready(w, &steps, &tried, late);
                 if next_at.is_none() && Self::held_for_room(w, &steps) {
                     w.credit_used_up("on a source once it opens");
                     w.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
@@ -475,7 +477,7 @@ impl Session {
                 && !Settings::is_fable(&step_s.model)
             {
                 tried[at] = true;
-                if let Some(next_at) = Self::next_ready(w, &steps, &tried) {
+                if let Some(next_at) = Self::next_ready(w, &steps, &tried, late) {
                     at = next_at;
                     w.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(&steps[next_at])));
                     if !sid_text.is_empty() {
@@ -522,7 +524,7 @@ impl Session {
                 w.agy_refused(&line, out_till);
             }
             tried[at] = true;
-            let Some(next_at) = Self::next_ready(w, &steps, &tried) else {
+            let Some(next_at) = Self::next_ready(w, &steps, &tried, late) else {
                 if Self::held_for_room(w, &steps) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
@@ -748,15 +750,17 @@ impl Session {
         serde_json::json!({ "mcpServers": kept }).to_string()
     }
 
-    fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool]) -> Option<usize> {
-        (0..steps.len()).find(|at| !tried[*at] && Self::can_take(w, steps, &steps[*at]))
+    fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool], late: bool) -> Option<usize> {
+        (0..steps.len()).find(|at| !tried[*at] && Self::can_take(w, steps, &steps[*at], late))
     }
 
-    fn can_take(w: &mut dyn World, steps: &[Step], step: &Step) -> bool {
-        if *step == Step::Subscription {
-            !Self::held_for_room(w, steps) && !(steps.contains(&Step::Api) && w.week_full())
-        } else {
-            w.ready(step)
+    fn can_take(w: &mut dyn World, steps: &[Step], step: &Step, late: bool) -> bool {
+        match step {
+            Step::Subscription => {
+                !Self::held_for_room(w, steps) && !(steps.contains(&Step::Api) && w.week_full())
+            }
+            Step::Api if late && Self::held_for_room(w, steps) && !w.week_full() => false,
+            _ => w.ready(step),
         }
     }
 

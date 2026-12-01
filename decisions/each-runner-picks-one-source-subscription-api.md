@@ -134,6 +134,8 @@ want everything to stop when claude usage is consumed, there should be auto chec
 something fails mid session".
 
 Then (2026-11-22): The subscription is no longer always last. A source order may put steps after it, and the session walks the
+
+Then (2026-12-01): Only a full Claude week sends a session to an API credit placed after the subscription, never a wait of the usage gate. With a gate wait the session waits for room or a pool. A credit placed before the subscription runs as before, whether the subscription is excluded or not. Why: on 2026-11-23 six sessions took the credit with the week near 10 %.
 order as written: Antigravity Claude, Neon, Argon, the subscription, then the API credit. The subscription runs when the usage gate gives room in
 the Claude week; with no room the session goes on to the API credit at once and says so in queue.log. Only when nothing after
 the subscription can run does it wait for a source, as before. An order with no subscription step still ends on one, and Add

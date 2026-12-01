@@ -2223,7 +2223,7 @@ fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
 }
 
 #[test]
-fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
+fn with_no_room_and_a_full_week_the_session_goes_on_to_the_api_credit() {
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
@@ -2231,6 +2231,7 @@ fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
         agy: true,
         resting: true,
         no_room: true,
+        week_full_looks: 99,
         ..world(&[answered(READY)])
     };
     let end = run(&mut w, "Do it.", "build");
@@ -2245,8 +2246,7 @@ fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
     assert!(
         w.said
             .iter()
-            .any(|line| line
-                == "  the Claude week has no room: the session goes on to the API credit"),
+            .any(|line| line == "  the Claude week is full: the session goes on to the API credit"),
         "{:?}",
         w.said
     );
@@ -2258,22 +2258,83 @@ fn with_no_room_and_nothing_after_the_subscription_able_to_run_the_session_waits
         pick: Some(Source::Order),
         order: Some(neon_sub_api()),
         api_ready: false,
-        api_back: 2,
         agy: true,
         resting: true,
-        no_room: true,
+        no_room_looks: 2,
         ..world(&[answered(READY)])
     };
     let end = run(&mut w, "Do it.", "build");
     assert_eq!(
         (end.result.as_str(), bins(&w)),
-        ("READY abc1234 build", vec!["api"])
+        ("READY abc1234 build", vec!["claude"])
     );
     assert_eq!(
         (w.slept.len(), w.room_waits.len()),
         (2, 1),
-        "it waited until the credit was back, and said so once"
+        "it waited until the gate had room, and said so once"
     );
+}
+
+#[test]
+fn a_gate_wait_with_the_week_not_full_waits_and_never_takes_the_api_credit() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(neon_sub_api()),
+        api_ready: true,
+        agy: true,
+        resting: true,
+        no_room_looks: 2,
+        ..world(&[answered(READY)])
+    };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.slept.len(), 2);
+    assert_eq!(w.full_waits, [false]);
+    assert!(
+        w.said
+            .iter()
+            .all(|line| !line.contains("goes on to the API credit")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_gate_wait_with_a_pool_that_becomes_ready_starts_on_the_pool() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(neon_sub_api()),
+        api_ready: true,
+        agy: true,
+        resting: true,
+        no_room: true,
+        refill: 2,
+        ..world(&[answered(READY)])
+    };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["agy"]);
+}
+
+#[test]
+fn a_gate_wait_with_the_subscription_excluded_never_takes_a_late_api_credit() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(neon_sub_api()),
+        api_ready: true,
+        agy: true,
+        resting: true,
+        no_room: true,
+        refill: 3,
+        settings: "sonnet high off",
+        excluded: Some(std::collections::BTreeMap::from([(
+            "subscription".to_string(),
+            vec!["sonnet".to_string()],
+        )])),
+        ..world(&[answered(READY)])
+    };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["agy"]);
+    assert_eq!(w.slept.len(), 3);
 }
 
 #[test]

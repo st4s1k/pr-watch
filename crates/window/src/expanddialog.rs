@@ -6,6 +6,7 @@ use crate::tickets::{Decision, Side, TicketRow, Tickets};
 use eframe::egui::{
     self, containers::Sides, Context, Frame, Id, Margin, Modal, RichText, ScrollArea, Ui, Vec2,
 };
+use num_traits::ToPrimitive;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
@@ -258,7 +259,7 @@ impl ExpandDialog {
                     };
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::NO_GAP;
-                        ui.add_space(INDENT * depth as f32);
+                        ui.add_space(INDENT * depth.to_f32().unwrap_or_default());
                         if !block.marker.is_empty() {
                             ui.label(RichText::new(format!("{} ", block.marker)).color(t.muted));
                         }

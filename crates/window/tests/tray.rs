@@ -14,7 +14,7 @@ mod status_item {
 
     impl Item for FakeItem {
         fn set_icon(&self, rgba: Vec<u8>, side: u32, template: bool) {
-            assert_eq!(rgba.len() as u32, side * side * 4);
+            assert_eq!(u32::try_from(rgba.len()), Ok(side * side * 4));
             self.0
                 .borrow_mut()
                 .push(format!("icon template={template}"));

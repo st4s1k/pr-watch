@@ -8,6 +8,7 @@ use eframe::egui::{
     CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Margin, Modal, Panel, RichText,
     Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, Vec2, WidgetInfo,
 };
+use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, Palette};
@@ -188,10 +189,7 @@ impl ScreenDialog {
                 .as_ref()
                 .map(|why| format!(" A key did not reach the session. {why}"))
                 .unwrap_or_default();
-            format!(
-                "{keys} Every {} s while open.{sized}{unsent}",
-                SCREEN_EVERY as u32
-            )
+            format!("{keys} Every {SCREEN_EVERY} s while open.{sized}{unsent}")
         } else {
             "The session ended. This is its last screen.".into()
         })
@@ -206,7 +204,12 @@ impl ScreenDialog {
         let (width, height) =
             ui.fonts_mut(|fonts| (fonts.glyph_width(&font, 'm'), fonts.row_height(&font)));
         let space = ui.available_size();
-        ((space.x / width) as u16, (space.y / height) as u16)
+        let cells = |fit: f32| {
+            fit.clamp(0.0, f32::from(u16::MAX))
+                .to_u16()
+                .unwrap_or_default()
+        };
+        (cells(space.x / width), cells(space.y / height))
     }
 
     fn screen(ui: &mut Ui, view: &mut ScreenView) {

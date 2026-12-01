@@ -34,7 +34,7 @@ impl DraftPane<'_> {
             });
             return None;
         };
-        let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_GAP as i8);
+        let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_MARGIN);
         Frame::new().inner_margin(margin).show(ui, |ui| {
             self.head(ui, &draft, &mut go);
             Panel::bottom("draft_foot")

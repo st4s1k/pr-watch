@@ -54,7 +54,7 @@ impl PanelChip {
     pub fn next_change(&self, now: i64) -> Option<Duration> {
         let age = now - self.at?;
         let wait = if age < 60 { 1 } else { 60 - (age + 30) % 60 };
-        Some(Duration::from_secs(wait as u64))
+        Some(Duration::from_secs(wait.cast_unsigned()))
     }
 }
 

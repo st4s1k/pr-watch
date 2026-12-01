@@ -11,6 +11,7 @@ use eframe::egui::{
     Align, CursorIcon, Layout, Pos2, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, Vec2,
     WidgetInfo,
 };
+use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
@@ -46,7 +47,7 @@ impl QueueRowView<'_> {
                 galley.size().x
             })
             .sum();
-        words + drawn.len().saturating_sub(1) as f32 * theme::WIDE_GAP
+        words + drawn.len().saturating_sub(1).to_f32().unwrap_or_default() * theme::WIDE_GAP
     }
 
     fn press_texts(&self, press: &FoldPress) -> impl Iterator<Item = String> {

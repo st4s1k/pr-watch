@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 fn contrast(a: Color32, b: Color32) -> f32 {
     let lum = |c: Color32| {
         let channel = |v: u8| {
-            let v = v as f32 / 255.0;
+            let v = f32::from(v) / 255.0;
             if v <= 0.03928 {
                 v / 12.92
             } else {

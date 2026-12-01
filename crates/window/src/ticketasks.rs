@@ -199,7 +199,7 @@ impl TicketAsks {
                 if c.is_ascii_alphanumeric() || "-_.".contains(c) {
                     c.to_string()
                 } else {
-                    format!("%{:02X}", c as u32 as u8)
+                    format!("%{:02X}", u32::from(c).to_le_bytes()[0])
                 }
             })
             .collect();

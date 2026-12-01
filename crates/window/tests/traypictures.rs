@@ -5,6 +5,7 @@ mod panelled;
 use eframe::egui;
 use egui_kittest::Harness;
 use image::{imageops, RgbaImage};
+use num_traits::ToPrimitive;
 use prw_window::menuicon::{Badge, IconLook, Ink, MenuIcon};
 use prw_window::panelstate::{PanelGo, PanelState};
 use prw_window::panelview::PanelView;
@@ -36,8 +37,12 @@ fn panel_picture(world: &str, go: Option<PanelGo>) -> RgbaImage {
         });
     harness.run_steps(6);
     let full = harness.render().expect("draw the panel");
-    let scale = full.width() as f32 / 300.0;
-    let high = ((height.get() * scale).ceil() as u32).min(full.height());
+    let scale = full.width().to_f32().unwrap_or_default() / 300.0;
+    let high = (height.get() * scale)
+        .ceil()
+        .to_u32()
+        .unwrap_or(u32::MAX)
+        .min(full.height());
     imageops::crop_imm(&full, 0, 0, full.width(), high).to_image()
 }
 
@@ -52,7 +57,8 @@ fn menu_panel_picture() {
         panel_picture(WORLD, Some(PanelGo::Power)),
     ];
     let pad = 24u32;
-    let width = panels.iter().map(|p| p.width()).sum::<u32>() + pad * (panels.len() as u32 + 1);
+    let width = panels.iter().map(|p| p.width()).sum::<u32>()
+        + pad * (u32::try_from(panels.len()).unwrap_or(u32::MAX) + 1);
     let height = panels.iter().map(|p| p.height()).max().unwrap() + pad * 2;
     let mut sheet = RgbaImage::from_pixel(width, height, image::Rgba([22, 24, 30, 255]));
     let mut x = pad;
@@ -156,12 +162,13 @@ fn tray_icon_picture() {
     }
     let pad = 16u32;
     let columns = 2u32;
-    let rows = names.len() as u32;
+    let rows = u32::try_from(names.len()).unwrap_or(u32::MAX);
     let width = pad + columns * (cell + pad);
     let height = pad + rows * (cell + pad);
     let mut sheet = RgbaImage::from_pixel(width, height, image::Rgba([22, 24, 30, 255]));
     for (n, (_, image)) in cells.iter().enumerate() {
-        let (col, row) = (n as u32 % columns, n as u32 / columns);
+        let n = u32::try_from(n).unwrap_or(u32::MAX);
+        let (col, row) = (n % columns, n / columns);
         imageops::overlay(
             &mut sheet,
             image,

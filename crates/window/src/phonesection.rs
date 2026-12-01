@@ -1,6 +1,7 @@
 use crate::icon::AppIcon;
 use crate::phone::{PhoneAnswer, PhoneState};
 use eframe::egui::{self, ColorImage, Context, Id, RichText, TextureHandle, TextureOptions, Ui};
+use num_traits::ToPrimitive;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -79,7 +80,7 @@ impl PhoneSection<'_> {
         if let Some(kept) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
             return Some(kept);
         }
-        let side = (QR_SIDE * 2.0) as u32;
+        let side = (QR_SIDE * 2.0).to_u32().unwrap_or_default();
         let rgba = AppIcon::render_rgba(&phone.qr, side).ok()?;
         let image = ColorImage::from_rgba_unmultiplied([side as usize; 2], &rgba);
         let texture = ctx.load_texture("phone-qr", image, TextureOptions::NEAREST);

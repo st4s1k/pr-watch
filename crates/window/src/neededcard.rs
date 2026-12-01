@@ -33,10 +33,7 @@ impl NeededCard<'_> {
         let ask = self.ask;
         let id = AskPress::Dismiss { id: ask.id.clone() }.id();
         Frame::new()
-            .inner_margin(Margin::symmetric(
-                theme::COVER_PAD_X,
-                theme::SECTION_GAP as i8,
-            ))
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::SECTION_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if !ask.is_open() {

@@ -1,6 +1,7 @@
 use egui::{vec2, Color32, FontFamily};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use num_traits::ToPrimitive;
 use prw_ui::parts::{code_job, cut, grid, time_tail};
 use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
 use std::rc::Rc;
@@ -47,7 +48,7 @@ fn a_small_grid_paints_no_stripe_on_its_second_row() {
         });
     h.run();
     let img = h.render().expect("render");
-    let band = |n: f32| (CONTROL_HIGH * (n + 0.5)) as u32 + 8;
+    let band = |n: f32| (CONTROL_HIGH * (n + 0.5)).to_u32().unwrap_or_default() + 8;
     let ground = *img.get_pixel(20, band(0.0));
     assert_eq!(*img.get_pixel(20, band(2.0)), ground);
     let mid = band(1.0);

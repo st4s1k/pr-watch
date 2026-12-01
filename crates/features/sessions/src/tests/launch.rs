@@ -209,3 +209,10 @@ fn a_resumed_recheck_keeps_the_recheck_row() {
     }}}));
     assert_eq!(Options::model(&job, &settings).name, "m-recheck");
 }
+
+#[test]
+fn only_a_review_s_guard_reads_the_places_its_session_is_handed() {
+    let guard = |kind| settings_of(kind, "", "201")["hooks"]["PreToolUse"].to_string();
+    assert!(guard(Kind::Review).contains("orders-chat.reads"));
+    assert!(!guard(Kind::Fix).contains("orders-chat.reads"));
+}

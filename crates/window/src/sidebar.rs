@@ -1,8 +1,11 @@
 use crate::addrepo::AddRepo;
+use crate::chatstate::ChatUse;
 use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
+use crate::rowactions::Show;
 use crate::state::State;
 use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -37,7 +40,7 @@ impl Sidebar<'_> {
             });
         });
         let picked = self.state.repo_filter.is_none();
-        let (rect, response) = Self::item(ui, "All repos", picked);
+        let (rect, response) = Self::item(ui, "All repos", picked, theme::NO_GAP);
         Icon::Repos.paint(
             ui,
             Rect::from_center_size(
@@ -54,6 +57,7 @@ impl Sidebar<'_> {
             repo_filter,
             repo_switch,
             pending,
+            show,
             ..
         } = &mut *self.state;
         let watched = my_prs
@@ -64,6 +68,7 @@ impl Sidebar<'_> {
                 ui,
                 &repo.name,
                 repo_filter.as_deref() == Some(repo.name.as_str()),
+                theme::ICON_BUTTON.x,
             );
             let dot = match (repo.error.is_empty(), repo.waiting) {
                 (false, _) => t.red,
@@ -75,6 +80,26 @@ impl Sidebar<'_> {
                 Pos2::new(rect.right() - 22.0, rect.center().y),
                 egui::vec2(28.0, 16.0),
             );
+            let chat_rect = Rect::from_center_size(
+                Pos2::new(
+                    switch_rect.left() - theme::WIDE_GAP - theme::ICON_BUTTON.x / 2.0,
+                    rect.center().y,
+                ),
+                theme::ICON_BUTTON,
+            );
+            let chat = ChatButton {
+                about: &repo.name,
+                words: false,
+                unread: false,
+            };
+            let chatted = ui
+                .scope_builder(UiBuilder::new().max_rect(chat_rect), |ui| {
+                    chat.show(ui).clicked()
+                })
+                .inner;
+            if chatted {
+                *show = Some(Show::Chat(ChatUse::repo(&repo.name)));
+            }
             let mut on = match pending.intent(&Control::RepoAutoReview, &repo.repo) {
                 Some(Intent::On(on)) => on,
                 _ => repo.auto_review,
@@ -93,7 +118,7 @@ impl Sidebar<'_> {
                     repo: repo.repo.clone(),
                     on,
                 });
-            } else if response.clicked() {
+            } else if response.clicked() && !chatted {
                 *repo_filter = Some(repo.name.clone());
             }
             if !repo.error.is_empty() {
@@ -110,7 +135,7 @@ impl Sidebar<'_> {
         }
     }
 
-    fn item(ui: &mut Ui, name: &str, picked: bool) -> (Rect, egui::Response) {
+    fn item(ui: &mut Ui, name: &str, picked: bool, keep: f32) -> (Rect, egui::Response) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
@@ -126,7 +151,7 @@ impl Sidebar<'_> {
         } else {
             theme::regular(theme::BODY)
         };
-        let room = rect.width() - theme::SIDEBAR_INDENT - theme::PAD;
+        let room = rect.width() - theme::SIDEBAR_INDENT - theme::PAD - keep;
         let galley = widgets::truncated(ui, name, font, t.text, room);
         let at = Pos2::new(
             rect.left() + theme::SIDEBAR_INDENT,

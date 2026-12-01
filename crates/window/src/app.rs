@@ -1006,9 +1006,16 @@ impl App {
                 self.state.stages = None;
                 self.state.expand = Some(ExpandView::open(&*self.prw, key));
             }
-            Show::Chat(key) => {
+            Show::Chat(using) => {
                 self.state.tickets.chats.refresh();
-                self.open_chat(ChatUse::ticket(&key));
+                self.open_chat(using);
+            }
+            Show::Ask(using, row) => {
+                self.state.tickets.chats.refresh();
+                self.open_chat(using);
+                if let Some(chat) = self.state.chats.current_mut() {
+                    chat.input.quote(&row);
+                }
             }
         }
     }

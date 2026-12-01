@@ -20,6 +20,7 @@ fn set_up(ctx: &Context) {
 
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
+    ("chatbutton.rs::show", "chat-button"),
     ("codeblock.rs::show", "code-block"),
     ("draftrow.rs::show", "widget-draft-row"),
     ("controls.rs::button_face", "plain-button"),
@@ -79,6 +80,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
 ];
 
 const NON_VISUAL_HELPERS: &[&str] = &[
+    "chatbutton.rs::name",
     "controls.rs::colour",
     "controls.rs::face_width",
     "controls.rs::widest_face",

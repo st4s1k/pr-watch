@@ -18,7 +18,7 @@ const READ_EVERY: f64 = 3.0;
 
 type Answer = Receiver<Told>;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChatUse {
     pub args: Value,
     pub title: String,
@@ -43,6 +43,24 @@ impl ChatUse {
         ChatUse {
             args: json!({"key": key}),
             title: format!("Chat \u{b7} {key}"),
+        }
+    }
+
+    pub fn pr(key: &str, ticket: Option<&str>) -> ChatUse {
+        let mut args = json!({"pr": key});
+        if let Some(ticket) = ticket {
+            args["key"] = json!(ticket);
+        }
+        ChatUse {
+            args,
+            title: format!("Chat \u{b7} {key}"),
+        }
+    }
+
+    pub fn repo(name: &str) -> ChatUse {
+        ChatUse {
+            args: json!({"repo": name}),
+            title: format!("Chat \u{b7} {name}"),
         }
     }
 

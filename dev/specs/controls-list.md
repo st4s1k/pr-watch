@@ -101,7 +101,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Chats (side column)
 - Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: Chat › the thread · sends GET /api/chat?id=ab12cd34
-- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask ›
 - Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, a widget's button (button) · `POST /api/chat/widget` · rust-chat · test: chat · window: Chat › Post the note
@@ -114,7 +114,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, a tab's title picks it and its × hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat
 - Chat, Picture or file… opens the system's file dialog and attaches every file picked (button) · no request · rust-chat · test: chatattach · window: Chat › Picture or file…
 - Chat, a picture's thumbnail shows it large until Esc or a click outside (button) · no request · rust-chat · test: chatattach · window: Chat › Open shot.png
-- Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat, new messages · sends POST /api/chat/open
+- Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat about API-31, new messages · sends POST /api/chat/open
 - New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: Chat › the draft · sends GET /api/newticket/draft?chat=ab12cd34
 - New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: Chat › Create it
 - New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket · window: Chat › Update

@@ -8,8 +8,6 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 const AGAIN: f64 = 30.0;
 
-pub const NEW_MESSAGES: &str = "Chat, new messages";
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TicketChat {
@@ -23,11 +21,14 @@ pub struct TicketChat {
     pub waits: bool,
     #[serde(deserialize_with = "null_default")]
     pub unread: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub last: i64,
 }
 
 #[derive(Default)]
 pub struct TicketChats {
     chats: BTreeMap<String, TicketChat>,
+    looked: BTreeMap<String, i64>,
     reading: Option<Receiver<Told>>,
     read_for: String,
     read_at: Option<f64>,
@@ -46,13 +47,20 @@ impl TicketChats {
         self.read_at = None;
     }
 
-    pub fn label(&self, actions: &mut [RowAction], key: &str) {
-        if !self.of(key).is_some_and(|chat| chat.unread) {
+    pub fn look(&mut self, key: &str) {
+        if let Some(chat) = self.chats.get(key) {
+            self.looked.insert(key.to_string(), chat.last);
+        }
+    }
+
+    pub fn mark(&self, actions: &mut [RowAction], key: &str) {
+        let Some(chat) = self.of(key).filter(|chat| chat.unread) else {
+            return;
+        };
+        if self.looked.get(key) == Some(&chat.last) {
             return;
         }
-        for action in actions.iter_mut().filter(|action| action.is_chat()) {
-            action.label = NEW_MESSAGES;
-        }
+        actions.iter_mut().for_each(RowAction::unread);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, asked: &str) {

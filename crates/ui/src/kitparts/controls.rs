@@ -143,6 +143,7 @@ impl Part for FoldHeaderPart {
             lead: fixture.text("lead"),
             warm: fixture.bool("warm"),
             rest: fixture.text("note"),
+            ..widgets::FoldNote::default()
         };
         let link = Some((fixture.text("link"), fixture.text("url")))
             .filter(|(words, _)| !words.is_empty());

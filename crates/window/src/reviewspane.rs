@@ -153,6 +153,7 @@ impl ReviewsPane<'_> {
             } else {
                 ""
             },
+            ..FoldNote::default()
         };
         widgets::fold_header(ui, &band.title, &band.count_words(), note, None, &mut open);
         if open != before {

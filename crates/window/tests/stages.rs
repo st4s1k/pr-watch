@@ -71,7 +71,13 @@ fn a_row_with_a_step_kept_has_stages_and_every_row_has_expand() {
         "Expand ticket".to_string(),
         Weight::Icon(prw_ui::icons::Icon::Expand),
     );
-    let chat = ("Chat".to_string(), Weight::Word);
+    let chat = (
+        "Chat".to_string(),
+        Weight::Chat {
+            words: false,
+            unread: false,
+        },
+    );
     assert_eq!(
         views("API-212"),
         [

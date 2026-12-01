@@ -1,5 +1,6 @@
 use crate::ask::Ask;
 use crate::cardouts::Outs;
+use crate::chatstate::ChatUse;
 use crate::inplace::InPlace;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, Tell, TellMove, TicketStop};
@@ -8,6 +9,7 @@ use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::{RowAction, Show};
 use crate::waitform::WaitForm;
 use eframe::egui::{self, Response, RichText, Ui};
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -79,6 +81,14 @@ impl CardBar {
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+            let chat = ChatButton {
+                about: &card.key,
+                words: true,
+                unread: false,
+            };
+            if chat.show(ui).clicked() {
+                *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
+            }
             action = Self::go(ui, card, outs.pending);
             if card.send_all {
                 let tip = "The open findings not told yet, to the PR's ticket's Claude session in one message";

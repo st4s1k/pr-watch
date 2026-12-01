@@ -14,7 +14,9 @@ context: the ticket's folder, your folder of the PR's repo, or the chat's own fo
 card's whole text and the time it was read: the Jira ticket, each PR as GitHub has it, PR Watch's view of the card,
 why its review waits (the Review queue's words, `/api/queue`) and the card's sessions with their state, as facts and
 never a diff or a comment's text (`prw read card <KEY|repo#n>` gives the same text fresh). It is named as every session
-is, with its stage last: `<ticket>-<repo>-ticket-chat`, `<ticket>-<repo>-<number>-pr-chat` or `<id>-chat`. The name is
+is, with its stage last: `<ticket>-<repo>-ticket-chat`, `<ticket>-<repo>-<number>-pr-chat`, `<id>-<repo>-chat` or
+`<id>-chat`. A chat opened on a repo has the args `{"repo": <name>}` and starts in your folder of that repo, or in its
+own folder when you have none. The name is
 only a name: Start, a claim, Auto-fix and the owner's clock never count a chat as a session on the card. A chat that
 stopped takes up its own ended session, by its id, so a chat from before these names goes on under its old name; a new
 session is named by its job. A new chat on the card never takes up an earlier chat's. The app's own first words (a

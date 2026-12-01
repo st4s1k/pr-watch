@@ -91,7 +91,10 @@ impl<'a> Context<'a> {
             (Some(pr), None, _) => format!("the PR {pr}"),
             (None, Some(key), _) => format!("the ticket {key}"),
             (None, None, true) => "a ticket that a session says is needed".to_string(),
-            (None, None, false) => "the app alone, with no card".to_string(),
+            (None, None, false) => match args["repo"].as_str() {
+                Some(repo) => format!("the repo {repo}"),
+                None => "the app alone, with no card".to_string(),
+            },
         }
     }
 

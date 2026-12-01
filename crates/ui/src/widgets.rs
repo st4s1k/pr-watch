@@ -261,6 +261,7 @@ pub struct FoldNote<'a> {
     pub lead: &'a str,
     pub warm: bool,
     pub rest: &'a str,
+    pub room: f32,
 }
 
 pub fn fold_header(
@@ -270,7 +271,7 @@ pub fn fold_header(
     note: FoldNote,
     link: Option<(&str, &str)>,
     open: &mut bool,
-) {
+) -> Rect {
     let t = theme::tokens(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), theme::HEAD_ROW),
@@ -293,9 +294,10 @@ pub fn fold_header(
         *open,
     );
     let x = rect.left() + theme::PAD + theme::CARET + 2.0;
-    let mut right = rect.right() - theme::PAD;
+    let kept = Rect::from_min_max(Pos2::new(rect.right() - note.room, rect.top()), rect.max);
+    let mut right = kept.left() - theme::PAD;
     if let Some((words, url)) = link {
-        right -= head_link(ui, rect, words, url) + theme::PAD;
+        right -= head_link(ui, rect, right, words, url) + theme::PAD;
     }
     let meta = head_meta(ui, count, &note, (right - x).max(0.0));
     let name_room = (right - x - meta.size().x - theme::PAD).max(0.0);
@@ -306,6 +308,7 @@ pub fn fold_header(
     let meta_x = x + name.size().x + theme::PAD;
     ui.painter().galley(at(&name, x), name, t.text);
     ui.painter().galley(at(&meta, meta_x), meta, t.muted);
+    kept
 }
 
 fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Arc<egui::Galley> {
@@ -331,16 +334,13 @@ fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Ar
     ui.painter().layout_job(job)
 }
 
-fn head_link(ui: &mut Ui, head: Rect, words: &str, url: &str) -> f32 {
+fn head_link(ui: &mut Ui, head: Rect, right: f32, words: &str, url: &str) -> f32 {
     let t = theme::tokens(ui.ctx());
     let size = ui
         .painter()
         .layout_no_wrap(words.to_owned(), theme::regular(theme::BODY), t.blue)
         .size();
-    let at = Pos2::new(
-        head.right() - theme::PAD - size.x,
-        head.center().y - size.y / 2.0,
-    );
+    let at = Pos2::new(right - size.x, head.center().y - size.y / 2.0);
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(Rect::from_min_size(at, size))

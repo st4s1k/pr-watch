@@ -68,13 +68,12 @@ parts of a PR's card, so its text sizes are the same.
 
 ### A ticket's chat
 
-A ticket PR Watch's own session works on has a **Chat** button in the bar of its card (and of each PR's card of a
-ticket with several). A blue dot on it means the session wrote something since you last looked, also after a reload or on
-your phone. A ticket with no chat and no session has no button.
+Every PR row, story row and subtask row of My PRs has a small chat icon at rest, and so has each repo in Repos. Its hover
+says what it opens, such as *Chat about api#221*. A PR's chat starts on the PR and its ticket, a story's or a subtask's on
+the ticket, and a repo's on the repo. On an opened card **Chat** is first in the bar, as an icon and the word. A row of
+the Not ready fold shows **Ask ›** while the pointer is on it. It opens the PR's chat with the row quoted in the box.
 
-Press **Chat** and the chat opens beside the card, in the place of the side column (Review queue, Repos and Recent hide
-while it is open). The card stays where you were. One chat is open at a time; pressing another card's **Chat** switches to
-it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept for next time.
+The chat opens as a tab of the Chat panel. A second press on the same thing selects its tab and opens no second chat.
 
 - Ask the session anything about the ticket. It answers in the chat. It is your own Claude session, the same as the one you
   start on a ticket: it runs any command and reads anything, and nothing in the chat is guarded or filtered. You are

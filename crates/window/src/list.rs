@@ -1,3 +1,4 @@
+use crate::chatstate::ChatUse;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
 use crate::merged::Which;
@@ -5,11 +6,13 @@ use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
+use crate::rowactions::Show;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
     Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts;
@@ -26,6 +29,36 @@ pub enum ListAction {
 
 pub struct List<'a> {
     pub state: &'a mut State,
+}
+
+struct Picks<'a> {
+    selected: &'a mut Option<String>,
+    show: &'a mut Option<Show>,
+}
+
+impl Picks<'_> {
+    fn chat(&mut self, ui: &mut Ui, cell: Rect, about: &str, using: impl FnOnce() -> ChatUse) {
+        let button = ChatButton {
+            about,
+            words: false,
+            unread: false,
+        };
+        let pressed = ui
+            .scope_builder(egui::UiBuilder::new().max_rect(cell), |ui| {
+                button.show(ui).clicked()
+            })
+            .inner;
+        if pressed {
+            *self.show = Some(Show::Chat(using()));
+        }
+    }
+
+    fn cell(right: f32, cy: f32) -> Rect {
+        Rect::from_center_size(
+            Pos2::new(right - theme::ICON_BUTTON.x / 2.0, cy),
+            theme::ICON_BUTTON,
+        )
+    }
 }
 
 impl List<'_> {
@@ -62,8 +95,10 @@ impl List<'_> {
             folds,
             merged,
             pending,
+            show,
             ..
         } = &mut *self.state;
+        let mut picks = Picks { selected, show };
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -75,7 +110,7 @@ impl List<'_> {
                     .and_then(|answer| answer.list(Which::Mine));
                 let go = ui
                     .scope(|ui| {
-                        Self::cards(ui, my_prs, read_failed, selected, folds, pending);
+                        Self::cards(ui, my_prs, read_failed, &mut picks, folds, pending);
                         yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
@@ -159,7 +194,7 @@ impl List<'_> {
         ui: &mut Ui,
         my_prs: &Option<MyPrs>,
         read_failed: &Option<String>,
-        selected: &mut Option<String>,
+        picks: &mut Picks,
         folds: &mut Folds,
         pending: &Pending,
     ) {
@@ -171,7 +206,7 @@ impl List<'_> {
                 }
             }
             Some(data) => {
-                Self::band(ui, &data.band, selected, folds, pending);
+                Self::band(ui, &data.band, picks, folds, pending);
             }
             None if read_failed.is_none() => {
                 Self::empty(ui, "Reading My PRs…");
@@ -281,22 +316,16 @@ impl List<'_> {
             });
     }
 
-    fn band(
-        ui: &mut Ui,
-        band: &Band,
-        selected: &mut Option<String>,
-        folds: &mut Folds,
-        pending: &Pending,
-    ) {
+    fn band(ui: &mut Ui, band: &Band, picks: &mut Picks, folds: &mut Folds, pending: &Pending) {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
             for card in &band.cards {
-                Self::row(ui, card, num_w, selected, pending);
+                Self::row(ui, card, num_w, picks, pending);
             }
             return;
         }
         for group in &band.groups {
-            Self::group(ui, band, group, num_w, selected, folds, pending);
+            Self::group(ui, band, group, num_w, picks, folds, pending);
         }
     }
 
@@ -322,12 +351,12 @@ impl List<'_> {
         band: &Band,
         group: &Group,
         num_w: f32,
-        selected: &mut Option<String>,
+        picks: &mut Picks,
         folds: &mut Folds,
         pending: &Pending,
     ) {
         if !group.fold {
-            Self::rows(ui, band, &group.cards, num_w, selected, pending);
+            Self::rows(ui, band, &group.cards, num_w, picks, pending);
             return;
         }
         let key = Folds::group(&group.key);
@@ -337,15 +366,17 @@ impl List<'_> {
             lead: &group.owner,
             warm: group.needs,
             rest: &group.say,
+            room: theme::ICON_BUTTON.x,
         };
         let words = format!("{} ↗", group.key);
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
-        widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
+        let room = widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
+        picks.chat(ui, room, &group.key, || ChatUse::ticket(&group.key));
         if open {
-            Self::rows(ui, band, &group.cards, num_w, selected, pending);
+            Self::rows(ui, band, &group.cards, num_w, picks, pending);
             for sub in &group.subs {
-                Self::sub_line(ui, sub);
-                Self::rows(ui, band, &sub.cards, num_w, selected, pending);
+                Self::sub_line(ui, sub, picks);
+                Self::rows(ui, band, &sub.cards, num_w, picks, pending);
             }
         }
         if open != kept {
@@ -358,15 +389,15 @@ impl List<'_> {
         band: &Band,
         keys: &[String],
         num_w: f32,
-        selected: &mut Option<String>,
+        picks: &mut Picks,
         pending: &Pending,
     ) {
         for card in keys.iter().filter_map(|key| band.card(key)) {
-            Self::row(ui, card, num_w, selected, pending);
+            Self::row(ui, card, num_w, picks, pending);
         }
     }
 
-    fn sub_line(ui: &mut Ui, sub: &Sub) {
+    fn sub_line(ui: &mut Ui, sub: &Sub, picks: &mut Picks) {
         let t = theme::tokens(ui.ctx());
         let (rect, _) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
@@ -375,12 +406,14 @@ impl List<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
+        let cell = Picks::cell(rect.right() - theme::PAD, rect.center().y);
+        picks.chat(ui, cell, &sub.key, || ChatUse::ticket(&sub.key));
         let inside = Rect::from_min_max(
             Pos2::new(
                 rect.left() + theme::PAD + theme::CARET + theme::TIGHT_GAP,
                 rect.top(),
             ),
-            rect.max,
+            Pos2::new(cell.left() - theme::WIDE_GAP, rect.bottom()),
         );
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -404,17 +437,17 @@ impl List<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, card: &Card, num_w: f32, selected: &mut Option<String>, pending: &Pending) {
+    fn row(ui: &mut Ui, card: &Card, num_w: f32, picks: &mut Picks, pending: &Pending) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let is_selected = selected.as_deref() == Some(card.key.as_str());
+        let is_selected = picks.selected.as_deref() == Some(card.key.as_str());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
         response.widget_info(|| {
             WidgetInfo::selected(egui::Role::Button, true, is_selected, card.title.as_str())
         });
         if response.clicked() {
-            *selected = Some(card.key.clone());
+            *picks.selected = Some(card.key.clone());
         }
         let bg_slot = ui.painter().add(egui::Shape::Noop);
         ui.painter().hline(
@@ -427,7 +460,11 @@ impl List<'_> {
         let mark_x = rect.left() + theme::PAD + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
-        let mut right = rect.right() - theme::PAD;
+        let cell = Picks::cell(rect.right() - theme::PAD, cy);
+        picks.chat(ui, cell, &card.key, || {
+            ChatUse::pr(&card.key, card.ticket.as_deref())
+        });
+        let mut right = cell.left() - theme::WIDE_GAP;
         let left = mark_x + theme::CARET;
         if let Some(calls) = card.calls_words() {
             let galley = ui

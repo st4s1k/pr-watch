@@ -212,7 +212,6 @@ impl MyTickets<'_> {
             chats,
             ..
         } = &mut *self.state;
-        let chats = &*chats;
         let pending = self.pending;
         let (folds, asking, starting, pressed, watch, show) = (
             &mut *self.folds,
@@ -362,7 +361,7 @@ struct Opening<'a> {
     start_full: bool,
     stale: bool,
     scroll: bool,
-    chats: &'a TicketChats,
+    chats: &'a mut TicketChats,
     pending: &'a Pending,
 }
 
@@ -391,7 +390,7 @@ impl Opening<'_> {
         let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
         let mut actions = RowActions::of(row, version);
-        self.chats.label(&mut actions, &row.key);
+        self.chats.mark(&mut actions, &row.key);
         self.row(ui, row, indent, &actions, &key);
         if !(row.opens() && self.folds.open(&key, false)) {
             self.needed(ui, &row.key);
@@ -519,6 +518,9 @@ impl Opening<'_> {
             if row.opens() {
                 let open = self.folds.open(fold, false);
                 self.folds.keep(fold, !open);
+                if !open {
+                    self.chats.look(&row.key);
+                }
             }
         }
     }

@@ -1,4 +1,5 @@
 pub mod area;
+pub mod chatbutton;
 pub mod codeblock;
 pub mod controls;
 pub mod draftrow;

@@ -188,7 +188,7 @@ impl TicketCardView<'_> {
                 pressed = Some(Pressed::Watch(shown));
             }
             for (n, action) in self.actions.iter().enumerate() {
-                if action.show(ui, self.pending) {
+                if action.worded().show(ui, self.pending) {
                     pressed = Some(Pressed::Action(n));
                 }
             }

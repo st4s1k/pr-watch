@@ -4,28 +4,36 @@ use std::path::{Path, PathBuf};
 
 use prw_core::config::Settings;
 
-use prw_core::gitcli::GitCli;
-use prw_core::jira::{adf, Jira};
+use prw_core::git::Git;
+use prw_core::jira::adf;
+use prw_core::jirarest::JiraRest;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
 
-use crate::{failure, Filing, IssueXml, Word};
+use crate::{failure, Filing, IssueXml};
 
 pub(crate) struct Export<'a> {
-    word: &'a Word<'a>,
-    jira: Jira,
+    rest: &'a dyn JiraRest,
+    git: Option<&'a dyn Git>,
+    state_dir: &'a StateDir,
 }
 
 impl<'a> Export<'a> {
-    pub(crate) fn open(word: &'a Word<'a>) -> Result<Self, Failure> {
-        Ok(Self {
-            word,
-            jira: word.open()?,
-        })
+    pub(crate) fn new(
+        rest: &'a dyn JiraRest,
+        git: Option<&'a dyn Git>,
+        state_dir: &'a StateDir,
+    ) -> Self {
+        Self {
+            rest,
+            git,
+            state_dir,
+        }
     }
 
     fn xml(&self, key: &str) -> Result<String, Failure> {
         let text = self
-            .jira
+            .rest
             .text(
                 &format!("/si/jira.issueviews:issue-xml/{key}/{key}.xml"),
                 "application/xml",
@@ -87,19 +95,15 @@ impl<'a> Export<'a> {
         Ok(out)
     }
 
-    fn service_of(named: Option<&str>, root: &str, key: &str) -> Result<String, Failure> {
+    fn service_of(&self, named: Option<&str>, root: &str, key: &str) -> Result<String, Failure> {
         if let Some(named) = named {
             return Ok(named.to_string());
         }
         let here = std::env::current_dir().unwrap_or_default();
-        let top = GitCli::find()
-            .ok()
-            .and_then(|git| git.run(&here, &["rev-parse", "--show-toplevel"]).ok())
-            .and_then(|top| {
-                Path::new(&top)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-            });
+        let top = self
+            .git
+            .and_then(|git| git.top_level(&here))
+            .and_then(|top| top.file_name().map(|n| n.to_string_lossy().into_owned()));
         top.filter(|name| !name.is_empty()).ok_or_else(|| {
             usage(format!(
                 "cannot tell which service {root} belongs to: run it inside the service's repo, or name the repo: prw jira sync {key} <service-repo-name>"
@@ -132,9 +136,9 @@ impl<'a> Export<'a> {
                 }
             }
         }
-        let service = Self::service_of(service, &root, key)?;
+        let service = self.service_of(service, &root, key)?;
         let root_xml = get(&root)?;
-        let settings = Settings::of(self.word.state_dir());
+        let settings = Settings::of(self.state_dir);
         let listed: Vec<String> = settings
             .watched()
             .iter()
@@ -207,7 +211,7 @@ impl<'a> Export<'a> {
         let mut out = String::new();
         for key in keys {
             let issue = self
-                .jira
+                .rest
                 .get(&format!(
                     "/rest/api/3/issue/{key}?fields=summary,description,comment,status"
                 ))
@@ -247,3 +251,7 @@ impl<'a> Export<'a> {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/export.rs"]
+mod tests;

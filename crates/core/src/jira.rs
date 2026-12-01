@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::clock;
 use crate::computer::Computer;
+use crate::jirarest::JiraRest;
 use crate::statedir::StateDir;
 
 pub mod adf;
@@ -298,6 +299,48 @@ impl Jira {
                     && adf::plain(&one["comment"]).trim() == words.trim()
             })
             .map(|one| one["id"].as_str().unwrap_or_default().to_string()))
+    }
+}
+
+impl JiraRest for Jira {
+    fn site(&self) -> String {
+        self.site().to_string()
+    }
+
+    fn me(&self) -> Result<String, Fail> {
+        self.me()
+    }
+
+    fn get(&self, path: &str) -> Result<Value, Fail> {
+        self.get(path)
+    }
+
+    fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
+        self.text(path, accept)
+    }
+
+    fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
+        self.bytes(path)
+    }
+
+    fn search(&self, body: &Value) -> Result<Value, Fail> {
+        self.search(body)
+    }
+
+    fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        self.post(path, body)
+    }
+
+    fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        self.put(path, body)
+    }
+
+    fn log_work(&self, key: &str, work: &Worklog<'_>) -> Result<Wrote, Fail> {
+        self.log_work(key, work)
+    }
+
+    fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
+        self.log_request(key, request)
     }
 }
 

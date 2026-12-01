@@ -2,21 +2,24 @@ use std::fs;
 use std::ops::Range;
 
 use prw_core::jira::adf;
+use prw_core::store::{self, Connection};
 use prw_core::wire::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
 
 use crate::mention::Mentions;
 use crate::row::squeezed;
 use crate::status::Status;
-use crate::Word;
+use crate::{JiraTracker, Tracker, Word};
 
 const EMPTY: &str = "Nothing.";
 
 pub(crate) struct Line<'a> {
-    pub key: &'a str,
-    pub section: &'a str,
-    pub old: &'a str,
-    pub file: Option<&'a str>,
+    tracker: &'a dyn Tracker,
+    conn: &'a Connection,
+    key: &'a str,
+    section: &'a str,
+    old: &'a str,
+    dry_run: bool,
 }
 
 pub(crate) type Place = (usize, Option<usize>);
@@ -102,10 +105,63 @@ impl Section<'_> {
     }
 }
 
-impl Line<'_> {
-    fn new_line(text: &str, jira: &prw_core::jira::Jira) -> Result<Value, Failure> {
+impl<'a> Line<'a> {
+    pub(crate) fn run(
+        word: &Word,
+        key: &str,
+        section: &str,
+        old: &str,
+        file: Option<&str>,
+    ) -> Reply {
+        let remove = word.args().has("--remove");
+        let text = match (file, remove) {
+            (Some(file), false) => {
+                Some(fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?)
+            }
+            (None, true) => None,
+            _ => {
+                return Err(usage(
+                    "line <KEY> <section> <old-line-match> <file>|--remove [--dry-run]",
+                ))
+            }
+        };
+        let jira = word.open()?;
+        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let line = Line {
+            tracker: &JiraTracker::of(&jira),
+            conn: &conn,
+            key,
+            section,
+            old,
+            dry_run: word.args().has("--dry-run"),
+        };
+        match text {
+            Some(text) => line.replace(&text),
+            None => line.remove(),
+        }
+    }
+
+    fn status(&self) -> Status<'a> {
+        Status {
+            tracker: self.tracker,
+            conn: self.conn,
+            dry_run: self.dry_run,
+        }
+    }
+
+    fn replace(&self, text: &str) -> Reply {
+        let line = self.new_line(text)?;
+        self.status()
+            .edit(self.key, |doc| self.with_line(doc, line))
+    }
+
+    fn remove(&self) -> Reply {
+        self.status().edit(self.key, |doc| self.without_line(doc))
+    }
+
+    fn new_line(&self, text: &str) -> Result<Value, Failure> {
         let mut doc = adf::to_adf(text);
-        Mentions::of(jira).fill(&mut doc)?;
+        Mentions::of(self.tracker).fill(&mut doc)?;
         match doc["content"].as_array().map(Vec::as_slice) {
             Some([one]) if one["type"] == "paragraph" => Ok(one.clone()),
             _ => Err(usage("the file holds one line: a single paragraph")),
@@ -147,24 +203,8 @@ impl Line<'_> {
         let (nodes, place, bounds) = self.found(doc)?;
         Ok(Section::without(nodes, &[place], bounds))
     }
-
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let remove = word.args().has("--remove");
-        match (self.file, remove) {
-            (Some(file), false) => {
-                let text =
-                    fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
-                let jira = word.open()?;
-                let line = Self::new_line(&text, &jira)?;
-                Status { word, jira: &jira }.edit(self.key, |doc| self.with_line(doc, line))
-            }
-            (None, true) => {
-                let jira = word.open()?;
-                Status { word, jira: &jira }.edit(self.key, |doc| self.without_line(doc))
-            }
-            _ => Err(usage(
-                "line <KEY> <section> <old-line-match> <file>|--remove [--dry-run]",
-            )),
-        }
-    }
 }
+
+#[cfg(test)]
+#[path = "tests/line.rs"]
+mod tests;

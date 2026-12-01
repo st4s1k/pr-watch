@@ -1,13 +1,23 @@
 use std::fs;
 
-use prw_core::jira::{adf, Fail, Jira};
+use prw_core::jira::{adf, Fail};
+use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
 use crate::{failure, Word};
 
 pub(crate) struct Create<'a> {
-    pub file: &'a str,
+    rest: &'a dyn JiraRest,
+    project: String,
+    kind: String,
+    sibling: String,
+    summary: String,
+    text: String,
+    parent: Option<&'a str>,
+    labels: Option<&'a str>,
+    relates: Option<&'a str>,
+    dry_run: bool,
 }
 
 const SKIP: [&str; 14] = [
@@ -169,12 +179,12 @@ pub fn markdown_to_adf(text: &str) -> Value {
 }
 
 impl Create<'_> {
-    fn story_assignee(jira: &Jira, parent: Option<&str>) -> (Option<String>, &'static str) {
+    fn story_assignee(&self, parent: Option<&str>) -> (Option<String>, &'static str) {
         let Some(parent) = parent else {
             return (None, "assignee: nobody (no story)");
         };
         let account = |path: &str| {
-            jira.get(path).ok().and_then(|one| {
+            self.rest.get(path).ok().and_then(|one| {
                 one["accountId"].as_str().map(String::from).or_else(|| {
                     one["fields"]["assignee"]["accountId"]
                         .as_str()
@@ -196,17 +206,13 @@ impl Create<'_> {
             .ok_or_else(|| usage(format!("prw jira create needs {name}")))
     }
 
-    fn made_already(
-        jira: &Jira,
-        project: &str,
-        parent: Option<&str>,
-        summary: &str,
-    ) -> Result<Option<String>, Fail> {
+    fn made_already(&self, parent: Option<&str>) -> Result<Option<String>, Fail> {
+        let (project, summary) = (&self.project, &self.summary);
         let place = parent.map_or_else(
             || format!("project = {project}"),
             |key| format!("parent = {key}"),
         );
-        let found = jira.search(&json!({
+        let found = self.rest.search(&json!({
             "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
             "fields": ["summary", "parent"],
             "maxResults": 50,
@@ -216,7 +222,7 @@ impl Create<'_> {
             .into_iter()
             .flatten()
             .find(|one| {
-                one["fields"]["summary"] == summary
+                one["fields"]["summary"] == summary.as_str()
                     && parent.is_none_or(|key| {
                         one["fields"]["parent"]["key"]
                             .as_str()
@@ -226,8 +232,8 @@ impl Create<'_> {
             .and_then(|one| one["key"].as_str().map(String::from)))
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let (file, args) = (self.file, word.args());
+    pub(crate) fn run(word: &Word, file: &str) -> Reply {
+        let args = word.args();
         let (project, kind, sibling) = (
             Self::needed(args, "--project")?,
             Self::needed(args, "--type")?,
@@ -240,7 +246,26 @@ impl Create<'_> {
             .ok_or_else(|| usage("the body must start with a \"# <title>\" line"))?;
         let (summary, text) = (title.0.trim().to_string(), unwrap(title.1));
         let jira = word.open()?;
-        let types = jira
+        Create {
+            rest: &jira,
+            project,
+            kind,
+            sibling,
+            summary,
+            text,
+            parent: args.flag("--parent"),
+            labels: args.flag("--labels"),
+            relates: args.flag("--relates"),
+            dry_run: args.has("--dry-run"),
+        }
+        .make()
+    }
+
+    fn make(&self) -> Reply {
+        let (project, kind, sibling) = (&self.project, &self.kind, &self.sibling);
+        let (summary, text) = (&self.summary, &self.text);
+        let types = self
+            .rest
             .get(&format!(
                 "/rest/api/3/issue/createmeta/{project}/issuetypes"
             ))
@@ -253,19 +278,21 @@ impl Create<'_> {
             .and_then(|one| one["id"].as_str())
             .ok_or_else(|| usage(format!("{project} has no issue type {kind}")))?
             .to_string();
-        let meta = jira
+        let meta = self
+            .rest
             .get(&format!(
                 "/rest/api/3/issue/createmeta/{project}/issuetypes/{type_id}?maxResults=200"
             ))
             .map_err(failure)?;
-        let like = jira
+        let like = self
+            .rest
             .get(&format!("/rest/api/3/issue/{sibling}"))
             .map_err(failure)?["fields"]
             .clone();
         let mut fields = json!({"project": {"key": project}, "issuetype": {"id": type_id}, "summary": summary,
-            "description": adf::to_adf(&text)});
-        let parent = args
-            .flag("--parent")
+            "description": adf::to_adf(text)});
+        let parent = self
+            .parent
             .map(String::from)
             .or_else(|| like["parent"]["key"].as_str().map(String::from));
         if let Some(parent) = &parent {
@@ -276,15 +303,12 @@ impl Create<'_> {
         if let Some(all) = fields.as_object_mut() {
             all.extend(copied_fields);
         }
-        let (kept, dropped) = pick_labels(
-            &like["labels"],
-            &format!("{summary}\n{text}"),
-            args.flag("--labels"),
-        );
+        let (kept, dropped) =
+            pick_labels(&like["labels"], &format!("{summary}\n{text}"), self.labels);
         if !kept.is_empty() {
             fields["labels"] = json!(kept);
         }
-        let (me, assignee_line) = Self::story_assignee(&jira, parent.as_deref());
+        let (me, assignee_line) = self.story_assignee(parent.as_deref());
         if let Some(me) = me {
             fields["assignee"] = json!({"accountId": me});
         }
@@ -297,7 +321,7 @@ impl Create<'_> {
             kept.join(", "),
             dropped.join(", ")
         );
-        if args.has("--dry-run") {
+        if self.dry_run {
             let shown = serde_json::to_string_pretty(&fields["description"]).unwrap_or_default();
             out.push_str(&format!(
                 "{}\n",
@@ -305,33 +329,39 @@ impl Create<'_> {
             ));
             return Ok(out);
         }
-        if let Some(key) =
-            Self::made_already(&jira, &project, parent.as_deref(), &summary).map_err(failure)?
-        {
+        if let Some(key) = self.made_already(parent.as_deref()).map_err(failure)? {
             out.push_str(&format!(
                 "Already there {key} {}/browse/{key}\n",
-                jira.site()
+                self.rest.site()
             ));
             return Ok(out);
         }
-        let made = jira
+        let made = self
+            .rest
             .post("/rest/api/3/issue", &json!({"fields": fields}))
             .map_err(failure)?;
         let key = made["key"].as_str().unwrap_or("").to_string();
-        for other in args
-            .flag("--relates")
+        for other in self
+            .relates
             .unwrap_or("")
             .split(',')
             .map(str::trim)
             .filter(|k| !k.is_empty())
         {
-            jira.post(
+            self.rest.post(
                 "/rest/api/3/issueLink",
                 &json!({"type": {"name": "Relates"}, "inwardIssue": {"key": key}, "outwardIssue": {"key": other}}),
             )
             .map_err(failure)?;
         }
-        out.push_str(&format!("created {key} {}/browse/{key}\n", jira.site()));
+        out.push_str(&format!(
+            "created {key} {}/browse/{key}\n",
+            self.rest.site()
+        ));
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/create.rs"]
+mod tests;

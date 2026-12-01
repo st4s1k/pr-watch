@@ -1,31 +1,35 @@
 use prw_core::wire::Reply;
 
-use crate::{failure, Issue, Word};
+use crate::{failure, JiraTracker, Tracker, Word};
 
 pub(crate) struct Transition<'a> {
-    pub key: &'a str,
-    pub id: Option<&'a str>,
+    tracker: &'a dyn Tracker,
+    key: &'a str,
 }
 
 impl Transition<'_> {
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let (key, id) = (self.key, self.id);
+    pub(crate) fn run(word: &Word, key: &str, id: Option<&str>) -> Reply {
         let jira = word.open()?;
+        Transition {
+            tracker: &JiraTracker::of(&jira),
+            key,
+        }
+        .moves(id)
+    }
+
+    fn moves(&self, id: Option<&str>) -> Reply {
+        let (tracker, key) = (self.tracker, self.key);
         let mut out = String::new();
         if let Some(id) = id {
-            Issue::of(&jira, key).transition(id).map_err(failure)?;
+            tracker.move_to(key, id).map_err(failure)?;
             out.push_str("applied 204\n");
         }
-        let issue = jira
-            .get(&format!("/rest/api/3/issue/{key}?fields=status"))
-            .map_err(failure)?;
+        let issue = tracker.story(key, "status").map_err(failure)?;
         out.push_str(&format!(
             "{key} status: {}\n",
             issue["fields"]["status"]["name"].as_str().unwrap_or("")
         ));
-        let moves = jira
-            .get(&format!("/rest/api/3/issue/{key}/transitions"))
-            .map_err(failure)?;
+        let moves = tracker.transitions(key).map_err(failure)?;
         for one in moves["transitions"].as_array().into_iter().flatten() {
             out.push_str(&format!(
                 "  {}: {} -> {}\n",
@@ -37,3 +41,7 @@ impl Transition<'_> {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/transition.rs"]
+mod tests;

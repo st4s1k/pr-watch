@@ -1,15 +1,15 @@
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
 use crate::line::Section;
 use crate::status::Writer;
-use crate::{failure, Issue};
+use crate::{failure, JiraTracker, Tracker};
 
 const SECTIONS: [&str; 2] = ["Waiting on", "Not changed"];
 
 pub struct MergedSubtask<'a> {
-    pub jira: &'a Jira,
+    pub jira: &'a dyn JiraRest,
     pub conn: &'a Connection,
 }
 
@@ -24,9 +24,8 @@ fn names(text: &str, key: &str) -> bool {
 
 impl MergedSubtask<'_> {
     pub fn take_lines(&self, story: &str, key: &str, open: &[&str]) -> Result<bool, Failure> {
-        let found = Issue::of(self.jira, story)
-            .status_comment()
-            .map_err(failure)?;
+        let tracker = JiraTracker::of(self.jira);
+        let found = tracker.status_comment(story).map_err(failure)?;
         let Some(comment) = found else {
             return Ok(false);
         };
@@ -55,7 +54,7 @@ impl MergedSubtask<'_> {
         let body = serde_json::json!({"type": "doc", "version": 1, "content": nodes});
         let id = comment["id"].as_str().unwrap_or_default();
         Writer {
-            jira: self.jira,
+            tracker: &tracker,
             conn: self.conn,
         }
         .put(story, id, &body)?;

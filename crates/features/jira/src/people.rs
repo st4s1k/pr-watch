@@ -1,5 +1,8 @@
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use serde_json::Value;
+
+use crate::{JiraTracker, Tracker};
 
 pub enum Match {
     One(Value),
@@ -8,9 +11,13 @@ pub enum Match {
 }
 
 impl Match {
-    pub fn find(jira: &Jira, after: &str) -> Result<Match, Fail> {
+    pub fn find(jira: &dyn JiraRest, after: &str) -> Result<Match, Fail> {
+        Self::on(&JiraTracker::of(jira), after)
+    }
+
+    pub(crate) fn on(tracker: &dyn Tracker, after: &str) -> Result<Match, Fail> {
         let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        let found = jira.get(&format!("/rest/api/3/user/search?query={word}"))?;
+        let found = tracker.people(&word)?;
         let people: Vec<&Value> = found
             .as_array()
             .into_iter()

@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, FixedOffset};
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Failure, Reply};
 use serde_json::Value;
 
@@ -19,7 +19,10 @@ const TEXT_FIELDS: [&str; 4] = [
 const MOST: usize = 40;
 
 pub(crate) struct Changes<'a> {
-    pub keys: &'a [&'a str],
+    rest: &'a dyn JiraRest,
+    tickets: &'a Path,
+    keys: Vec<String>,
+    mark: bool,
 }
 
 impl Changes<'_> {
@@ -94,7 +97,7 @@ impl Changes<'_> {
     }
 
     fn changelog(
-        jira: &Jira,
+        &self,
         key: &str,
         since: Option<DateTime<FixedOffset>>,
         me: &str,
@@ -102,7 +105,8 @@ impl Changes<'_> {
         let mut out = String::new();
         let mut start = 0;
         loop {
-            let page = jira
+            let page = self
+                .rest
                 .get(&format!(
                     "/rest/api/3/issue/{key}/changelog?startAt={start}&maxResults=100"
                 ))
@@ -155,21 +159,31 @@ impl Changes<'_> {
         }
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let args = word.args();
-        let keys: Vec<String> = self.keys.iter().map(|key| key.to_uppercase()).collect();
+    pub(crate) fn run(word: &Word, keys: &[&str]) -> Reply {
         let jira = word.open()?;
-        let tickets = Filing::of(word.state_dir())?.dir().to_path_buf();
-        let me = jira.get("/rest/api/3/myself").map_err(failure)?["accountId"]
+        let filing = Filing::of(word.state_dir())?;
+        Changes {
+            rest: &jira,
+            tickets: filing.dir(),
+            keys: keys.iter().map(|key| key.to_uppercase()).collect(),
+            mark: word.args().has("--mark"),
+        }
+        .report()
+    }
+
+    fn report(&self) -> Reply {
+        let (keys, tickets) = (&self.keys, self.tickets);
+        let me = self.rest.get("/rest/api/3/myself").map_err(failure)?["accountId"]
             .as_str()
             .unwrap_or("")
             .to_string();
-        let mut seen: BTreeMap<String, String> = fs::read_to_string(Self::seen_file(&tickets))
+        let mut seen: BTreeMap<String, String> = fs::read_to_string(Self::seen_file(tickets))
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let jql: String = keys.join(",").replace(' ', "");
-        let found = jira
+        let found = self
+            .rest
             .get(&format!("/rest/api/3/search/jql?jql=key%20in%20({jql})&fields=updated,summary,status&maxResults={}", keys.len()))
             .map_err(failure)?;
         let current: BTreeMap<String, Value> = found["issues"]
@@ -179,7 +193,7 @@ impl Changes<'_> {
             .filter_map(|issue| Some((issue["key"].as_str()?.to_string(), issue["fields"].clone())))
             .collect();
         let mut out = String::new();
-        for key in &keys {
+        for key in keys {
             let Some(fields) = current.get(key) else {
                 out.push_str(&format!("{key}  not found or no access\n"));
                 continue;
@@ -188,7 +202,7 @@ impl Changes<'_> {
             let status = fields["status"]["name"].as_str().unwrap_or("");
             let (baseline, source) = match seen.get(key) {
                 Some(mark) => (moment(mark), "last --mark".to_string()),
-                None => Self::export_updated(&tickets, key)
+                None => Self::export_updated(tickets, key)
                     .map_or((None, "no baseline".into()), |(when, from)| {
                         (Some(when), from)
                     }),
@@ -214,8 +228,9 @@ impl Changes<'_> {
             out.push_str(&format!(
                 "{key}  CHANGED since {since} · now {status} · {title}\n"
             ));
-            out.push_str(&Self::changelog(&jira, key, baseline, &me)?);
-            let comments = jira
+            out.push_str(&self.changelog(key, baseline, &me)?);
+            let comments = self
+                .rest
                 .get(&format!(
                     "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=50"
                 ))
@@ -240,17 +255,21 @@ impl Changes<'_> {
                     Self::who(&comment["author"], &me)
                 ));
             }
-            if args.has("--mark") {
+            if self.mark {
                 seen.insert(key.clone(), fields["updated"].as_str().unwrap_or("").into());
             }
         }
-        if args.has("--mark") {
+        if self.mark {
             let text = serde_json::to_string_pretty(&seen).unwrap_or_default();
-            fs::create_dir_all(&tickets)
+            fs::create_dir_all(tickets)
                 .map_err(|why| usage(format!("{}: {why}", tickets.display())))?;
-            fs::write(Self::seen_file(&tickets), text)
-                .map_err(|why| usage(format!("{}: {why}", Self::seen_file(&tickets).display())))?;
+            fs::write(Self::seen_file(tickets), text)
+                .map_err(|why| usage(format!("{}: {why}", Self::seen_file(tickets).display())))?;
         }
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/changes.rs"]
+mod tests;

@@ -1,20 +1,23 @@
 use std::fs;
 
 use prw_core::jira::adf;
+use prw_core::store::{self, Connection};
 use prw_core::wire::{usage, Reply};
 use serde_json::Value;
 
 use crate::mention::Mentions;
 use crate::status::Status;
-use crate::Word;
+use crate::{JiraTracker, Tracker, Word};
 
 pub(crate) const HEADING: &str = "For QA";
 
 pub const NOT_YET: &str = "No: not yet";
 
 pub(crate) struct Qa<'a> {
-    pub key: &'a str,
-    pub file: &'a str,
+    tracker: &'a dyn Tracker,
+    conn: &'a Connection,
+    key: &'a str,
+    dry_run: bool,
 }
 
 impl Qa<'_> {
@@ -60,13 +63,31 @@ impl Qa<'_> {
         nodes
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let (key, file) = (self.key, self.file);
+    pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
         let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
-        let mut note = adf::to_adf(&text);
         let jira = word.open()?;
-        Mentions::of(&jira).fill(&mut note)?;
+        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        Qa {
+            tracker: &JiraTracker::of(&jira),
+            conn: &conn,
+            key,
+            dry_run: word.args().has("--dry-run"),
+        }
+        .write(adf::to_adf(&text))
+    }
+
+    fn write(&self, mut note: Value) -> Reply {
+        Mentions::of(self.tracker).fill(&mut note)?;
         let note = note["content"].as_array().cloned().unwrap_or_default();
-        Status { word, jira: &jira }.edit(key, |doc| Ok(Self::with_note(doc, note)))
+        Status {
+            tracker: self.tracker,
+            conn: self.conn,
+            dry_run: self.dry_run,
+        }
+        .edit(self.key, |doc| Ok(Self::with_note(doc, note)))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/qa.rs"]
+mod tests;

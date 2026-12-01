@@ -1,6 +1,8 @@
 use std::io::{self, BufRead, Write};
 
 use prw_core::action::{JiraWord, Parsed};
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::jira::{self, Fail, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
@@ -54,39 +56,40 @@ impl<'a> Word<'a> {
         serde_json::to_string_pretty(value).unwrap_or_default()
     }
 
+    fn export(&self, said: impl FnOnce(&Export) -> Reply) -> Reply {
+        let jira = self.open()?;
+        let git = GitCli::find().ok();
+        let git = git.as_ref().map(|git| git as &dyn Git);
+        said(&Export::new(&jira, git, self.state_dir))
+    }
+
     pub fn run(&self, said: Parsed<JiraWord>) -> Reply {
         match said? {
             JiraWord::Login => Self::login(),
-            JiraWord::Fetch { key, file } => Export::open(self)?.fetch(key, file),
-            JiraWord::Root(keys) => Export::open(self)?.root(keys),
+            JiraWord::Fetch { key, file } => self.export(|export| export.fetch(key, file)),
+            JiraWord::Root(keys) => self.export(|export| export.root(keys)),
             JiraWord::Sync { key, service } => {
                 let filing = Filing::of(self.state_dir)?;
-                Export::open(self)?.sync(&filing, key, service)
+                self.export(|export| export.sync(&filing, key, service))
             }
-            JiraWord::Text(keys) => Export::open(self)?.text(keys),
-            JiraWord::Search(text) => Search { text }.run(self),
-            JiraWord::Comment { key, file } => Comment { key, file }.run(self),
-            JiraWord::Qa { key, file } => Qa { key, file }.run(self),
-            JiraWord::Row { key, pr, file } => Row { key, pr, file }.run(self),
+            JiraWord::Text(keys) => self.export(|export| export.text(keys)),
+            JiraWord::Search(text) => Search::run(self, text),
+            JiraWord::Comment { key, file } => Comment::run(self, key, file),
+            JiraWord::Qa { key, file } => Qa::run(self, key, file),
+            JiraWord::Row { key, pr, file } => Row::run(self, key, pr, file),
             JiraWord::Line {
                 key,
                 section,
                 old,
                 file,
-            } => Line {
-                key,
-                section,
-                old,
-                file,
-            }
-            .run(self),
-            JiraWord::Create(file) => Create { file }.run(self),
-            JiraWord::DescriptionGet { key, file } => Description { key, file }.get(self),
-            JiraWord::DescriptionPut { key, file } => Description { key, file }.put(self),
-            JiraWord::Transition { key, id } => Transition { key, id }.run(self),
-            JiraWord::Worklog { key, time } => Worklog { key, time }.run(self),
-            JiraWord::Changes(keys) => Changes { keys }.run(self),
-            JiraWord::Attachments { key, dir } => Attachments { key, dir }.run(self),
+            } => Line::run(self, key, section, old, file),
+            JiraWord::Create(file) => Create::run(self, file),
+            JiraWord::DescriptionGet { key, file } => Description::get(self, key, file),
+            JiraWord::DescriptionPut { key, file } => Description::put(self, key, file),
+            JiraWord::Transition { key, id } => Transition::run(self, key, id),
+            JiraWord::Worklog { key, time } => Worklog::run(self, key, time),
+            JiraWord::Changes(keys) => Changes::run(self, keys),
+            JiraWord::Attachments { key, dir } => Attachments::run(self, key, dir),
             JiraWord::Render(file) => Render { file }.run(self),
         }
     }

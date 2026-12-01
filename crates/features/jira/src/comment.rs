@@ -1,6 +1,9 @@
 use std::fs;
 
-use prw_core::jira::{adf, Jira};
+use prw_core::github::Github;
+use prw_core::jira::adf;
+use prw_core::prreads::PrReads;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{keep, store};
 use serde_json::{json, Value};
@@ -8,21 +11,53 @@ use serde_json::{json, Value};
 use crate::mention::Mentions;
 use crate::qa::Qa;
 use crate::states::StatusTable;
-use crate::{failure, Issue, Word};
+use crate::{failure, JiraTracker, Tracker, Word};
 
 pub const OWN: &str = "jira-own";
 
 pub(crate) struct Comment<'a> {
-    pub key: &'a str,
-    pub file: &'a str,
+    tracker: &'a dyn Tracker,
+    state_dir: &'a StateDir,
+    key: &'a str,
+    update: Option<&'a str>,
+    reply_to: Option<&'a str>,
+    dry_run: bool,
 }
 
 impl Comment<'_> {
-    fn thread_root(&self, jira: &Jira, id: &str) -> Result<i64, Failure> {
-        let key = self.key;
-        let target = jira
-            .get(&format!("/rest/api/3/issue/{key}/comment/{id}"))
-            .map_err(failure)?;
+    pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
+        let args = word.args();
+        let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
+        let github = Github::find().ok();
+        let reads = github.as_ref().map(|github| github as &dyn PrReads);
+        let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
+        let body = Self::draft(&text, reads, update.is_none() && reply_to.is_none());
+        let dry_run = args.has("--dry-run");
+        if dry_run && reply_to.is_none() && !Mentions::asked(&body) {
+            return Ok(format!("{}\n", Word::pretty(&body)));
+        }
+        let jira = word.open()?;
+        Comment {
+            tracker: &JiraTracker::of(&jira),
+            state_dir: word.state_dir(),
+            key,
+            update,
+            reply_to,
+            dry_run,
+        }
+        .send(body)
+    }
+
+    fn draft(markdown: &str, reads: Option<&dyn PrReads>, first: bool) -> Value {
+        let mut body = adf::to_adf(&StatusTable::of(markdown, reads).filled());
+        if first {
+            Qa::first(&mut body);
+        }
+        body
+    }
+
+    fn thread_root(&self, id: &str) -> Result<i64, Failure> {
+        let target = self.tracker.comment_by_id(self.key, id).map_err(failure)?;
         let number = |value: &Value| {
             value
                 .as_str()
@@ -34,11 +69,12 @@ impl Comment<'_> {
             .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
     }
 
-    fn posted_already(&self, jira: &Jira, body: &Value) -> Result<Option<String>, Failure> {
-        let me = jira.get("/rest/api/3/myself").map_err(failure)?;
+    fn posted_already(&self, body: &Value) -> Result<Option<String>, Failure> {
+        let me = self.tracker.myself().map_err(failure)?;
         let words = adf::plain(body);
-        Ok(Issue::of(jira, self.key)
-            .comments()
+        Ok(self
+            .tracker
+            .comments(self.key)
             .map_err(failure)?
             .iter()
             .find(|one| {
@@ -48,45 +84,34 @@ impl Comment<'_> {
             .and_then(|one| one["id"].as_str().map(String::from)))
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let (key, file, args) = (self.key, self.file, word.args());
-        let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
-        let mut body = adf::to_adf(&StatusTable::of(&text).filled());
-        let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
-        if update.is_none() && reply_to.is_none() {
-            Qa::first(&mut body);
-        }
-        if args.has("--dry-run") && reply_to.is_none() && !Mentions::asked(&body) {
-            return Ok(format!("{}\n", Word::pretty(&body)));
-        }
-        let jira = word.open()?;
-        Mentions::of(&jira).fill(&mut body)?;
+    fn send(&self, mut body: Value) -> Reply {
+        let (key, update) = (self.key, self.update);
+        Mentions::of(self.tracker).fill(&mut body)?;
         let mut payload = json!({"body": body});
-        if let Some(target) = reply_to {
-            payload["parentId"] = json!(self.thread_root(&jira, target)?);
+        if let Some(target) = self.reply_to {
+            payload["parentId"] = json!(self.thread_root(target)?);
         }
-        if args.has("--dry-run") {
+        if self.dry_run {
             return Ok(format!(
                 "{}\n",
-                Word::pretty(if reply_to.is_some() { &payload } else { &body })
+                Word::pretty(if self.reply_to.is_some() {
+                    &payload
+                } else {
+                    &body
+                })
             ));
         }
         if update.is_none() {
-            if let Some(id) = self.posted_already(&jira, &body)? {
+            if let Some(id) = self.posted_already(&body)? {
                 return Ok(format!(
                     "Already there {id} {}/browse/{key}?focusedCommentId={id}\n",
-                    jira.site()
+                    self.tracker.site()
                 ));
             }
         }
-        let path = format!(
-            "/rest/api/3/issue/{key}/comment{}",
-            update.map_or(String::new(), |id| format!("/{id}"))
-        );
-        let said = if update.is_some() {
-            jira.put(&path, &payload)
-        } else {
-            jira.post(&path, &payload)
+        let said = match update {
+            Some(id) => self.tracker.edit_comment(key, id, &payload),
+            None => self.tracker.comment(key, &payload),
         }
         .map_err(failure)?;
         let id = said["id"]
@@ -94,14 +119,18 @@ impl Comment<'_> {
             .map(String::from)
             .or_else(|| update.map(String::from))
             .unwrap_or_default();
-        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         keep::Keep::on(&conn).note_put(OWN, &format!("{key} {id}"), "1")?;
         let thread = said["parentId"]
             .as_str()
             .map_or(String::new(), |parent| format!(" in thread {parent}"));
         Ok(format!(
             "200 {id} {}/browse/{key}?focusedCommentId={id}{thread}\n",
-            jira.site()
+            self.tracker.site()
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/comment.rs"]
+mod tests;

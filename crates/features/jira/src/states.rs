@@ -1,4 +1,4 @@
-use prw_core::github::{Github, PrState};
+use prw_core::github::PrState;
 use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 
@@ -9,11 +9,12 @@ const UNKNOWN: &str = "Unknown";
 
 pub(crate) struct StatusTable<'a> {
     markdown: &'a str,
+    reads: Option<&'a dyn PrReads>,
 }
 
 impl<'a> StatusTable<'a> {
-    pub(crate) fn of(markdown: &'a str) -> Self {
-        Self { markdown }
+    pub(crate) fn of(markdown: &'a str, reads: Option<&'a dyn PrReads>) -> Self {
+        Self { markdown, reads }
     }
 
     fn merged(oid: &str) -> String {
@@ -46,7 +47,6 @@ impl<'a> StatusTable<'a> {
 
     pub fn filled(&self) -> String {
         let lines: Vec<&str> = self.markdown.split('\n').collect();
-        let mut github = None;
         let mut out: Vec<String> = Vec::new();
         let (mut at, mut fenced) = (0, false);
         while at < lines.len() {
@@ -76,10 +76,10 @@ impl<'a> StatusTable<'a> {
                 let pull = row.get(pulls).and_then(|cell| Repo::pull_of(cell));
                 if let (false, Some((repo, number))) = (rule, pull) {
                     row.resize(row.len().max(state + 1), String::new());
-                    row[state] = match github.get_or_insert_with(Github::find) {
-                        Ok(github) => Self::words(&github.state(&repo, number)),
-                        Err(_) => UNKNOWN.into(),
-                    };
+                    row[state] = self.reads.map_or_else(
+                        || UNKNOWN.into(),
+                        |reads| Self::words(&reads.state(&repo, number)),
+                    );
                     out.push(format!("| {} |", row.join(" | ")));
                 } else {
                     out.push(lines[at].to_string());

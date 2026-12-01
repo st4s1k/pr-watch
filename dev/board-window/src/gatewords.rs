@@ -43,7 +43,7 @@ impl GateWords {
     }
 
     fn whole(n: f64) -> String {
-        format!("{:.0}\u{a0}%", n)
+        format!("{n:.0}\u{a0}%")
     }
 
     fn free_words(u: &Usage) -> String {

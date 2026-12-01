@@ -8,6 +8,7 @@ use super::trouble::Trouble;
 use super::world::Real;
 use super::WatchWorld;
 use crate::loops::cmd::{LoopCmd, UntilStop};
+use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
@@ -90,9 +91,10 @@ impl Watch {
             }
             w.write(
                 UP,
-                &up.iter()
-                    .map(|name| format!("{name}\n"))
-                    .collect::<String>(),
+                &up.iter().fold(String::new(), |mut out, name| {
+                    let _ = writeln!(out, "{name}");
+                    out
+                }),
             );
             let acted = (l.runner && l.key != "tools" && Trouble::release(w, &l, &k))
                 || (!running && Trouble::down(w, &l, &k, was_up))

@@ -104,7 +104,7 @@ fn count(file: &str, text: &str) -> Vec<String> {
 
 #[test]
 fn a_planted_string_error_is_counted() {
-    let text = r#"
+    let text = r"
 fn e() -> Result<(), String> {}
 fn f(
     x: u8,
@@ -114,7 +114,7 @@ fn h() -> io::Result<String> {}
 impl Thing { fn m(&self) -> Result<u8, String> {} }
 #[cfg(test)]
 mod t { fn x() -> Result<(), String> {} }
-"#;
+";
     assert_eq!(count("x.rs", text), vec!["x.rs e", "x.rs f", "x.rs m"]);
 }
 

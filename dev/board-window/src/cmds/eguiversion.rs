@@ -2,6 +2,7 @@ use crate::error::Error;
 use crate::program::PROGRAM;
 use regex::Regex;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -161,7 +162,10 @@ impl EguiVersion {
                 .collect();
             fs::write(
                 &stamp,
-                stamps.iter().map(|s| format!("{s}\n")).collect::<String>(),
+                stamps.iter().fold(String::new(), |mut out, s| {
+                    let _ = writeln!(out, "{s}");
+                    out
+                }),
             )?;
             return Ok(format!(
                 "egui skill: references stamped for {}",

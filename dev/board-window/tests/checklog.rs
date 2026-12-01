@@ -1,5 +1,6 @@
 use prw_dev::reader::checklog::read;
 use prw_dev::reader::stagelog::Opens;
+use std::fmt::Write as _;
 use std::path::Path;
 
 struct Dir(std::path::PathBuf);
@@ -35,7 +36,10 @@ fn logs(pairs: &[(&str, &str)]) -> Opens {
 }
 
 fn numbered(n: usize) -> String {
-    (1..=n).map(|i| format!("line {i}\n")).collect()
+    (1..=n).fold(String::new(), |mut out, i| {
+        let _ = writeln!(out, "line {i}");
+        out
+    })
 }
 
 #[test]

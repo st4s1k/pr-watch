@@ -8,6 +8,7 @@ use crate::reader::gaterule::{Gate, Mode};
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::fmt::Write as _;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Figures {
@@ -202,7 +203,8 @@ impl Figures {
             self.week,
             self.week_resets
         );
-        s += &format!(
+        let _ = write!(
+            s,
             "{:.0} % a day left to spend; calendar {:.1} %, {}",
             self.left_a_day.unwrap_or_default(),
             self.calendar.unwrap_or_default(),
@@ -210,15 +212,16 @@ impl Figures {
         );
         s += &self.builds_part(g);
         if !self.back.is_empty() {
-            s += &format!(", on pace again about {}", self.back);
+            let _ = write!(s, ", on pace again about {}", self.back);
         }
         if self.free {
             s += ", no pause now (the week's last 12 h)";
         } else if !self.opens.is_empty() {
-            s += &format!(", no pause from {}", self.opens);
+            let _ = write!(s, ", no pause from {}", self.opens);
         }
         if let Some(used) = self.week_used {
-            s += &format!(
+            let _ = write!(
+                s,
                 ", {used} % with this Mac's use since it reached {:.0} %",
                 self.week
             );
@@ -226,7 +229,7 @@ impl Figures {
         if !self.estimated {
             s += " (live, from Anthropic)";
         } else if !self.read_at.is_empty() {
-            s += &format!(" (from the reading of {} on)", self.read_at);
+            let _ = write!(s, " (from the reading of {} on)", self.read_at);
         }
         s
     }

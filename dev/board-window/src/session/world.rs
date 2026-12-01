@@ -84,7 +84,7 @@ impl Real {
         LANES
             .iter()
             .find(|l| l.1 == state)
-            .map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
+            .map_or(String::new(), |l| LaneBuilder::tmux(l.4, lane.builder))
     }
 
     fn gemini_key(&mut self) -> &str {

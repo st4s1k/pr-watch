@@ -5,6 +5,7 @@ use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::procs;
 use crate::Error;
+use std::fmt::Write as _;
 use std::io::Read;
 use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
@@ -31,7 +32,10 @@ impl GitHooks {
         while kept.last().is_some_and(|l| l.trim().is_empty()) {
             kept.pop();
         }
-        kept.iter().map(|l| format!("{l}\n")).collect()
+        kept.iter().fold(String::new(), |mut out, l| {
+            let _ = writeln!(out, "{l}");
+            out
+        })
     }
 
     pub fn commit_msg(file: &Path) -> i32 {

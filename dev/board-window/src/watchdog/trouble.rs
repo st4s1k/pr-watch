@@ -13,6 +13,7 @@ use crate::reader::procs::labels;
 use crate::ship::short;
 use jiff::Timestamp;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::path::Path;
 
 const SEEN_STUCK: &str = ".watchdog-stuck";
@@ -209,8 +210,10 @@ impl Trouble {
         let kept = had[had.len().saturating_sub(20)..]
             .iter()
             .chain([&key])
-            .map(|line| format!("{line}\n"))
-            .collect::<String>();
+            .fold(String::new(), |mut out, line| {
+                let _ = writeln!(out, "{line}");
+                out
+            });
         w.write(SEEN_STUCK, &kept);
         let ran = |at: &Look| hours_minutes(awake(s.since, at.now, at.asleep));
         let what = format!("{} stuck {} ({})", s.stage, ran(k), usually(s.usual));

@@ -5,6 +5,7 @@ use crate::pictures::pngdpi::PngDpi;
 use crate::pictures::realwords::RealWords;
 use crate::pictures::swifttool::SwiftTool;
 use base64::Engine;
+use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 pub const DESCRIPTION: &str = r#"prw-dev run side-by-side <built.png> <mockup.png> --out <picture.png>: the built part next to its accepted
@@ -194,7 +195,9 @@ fn quote(path: &str) -> String {
         if b.is_ascii_alphanumeric() || b"/_.-~".contains(&b) {
             out.push(b as char)
         } else {
-            out += &format!("%{b:02X}")
+            {
+                let _ = write!(out, "%{b:02X}");
+            }
         }
         out
     })

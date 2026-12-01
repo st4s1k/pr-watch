@@ -2,6 +2,7 @@ use super::{commit_at, git, Tools};
 use prw_dev::reader::moment::fill;
 use prw_dev::reader::{Kept, Moment};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -194,8 +195,10 @@ impl Case {
             .unwrap()
             .lines()
             .filter(|l| change(l))
-            .map(|l| format!("{l}\n"))
-            .collect();
+            .fold(String::new(), |mut out, l| {
+                let _ = writeln!(out, "{l}");
+                out
+            });
         let file = self.path().join("ps-own.txt");
         fs::write(&file, text).unwrap();
         self.ps = Some(file);

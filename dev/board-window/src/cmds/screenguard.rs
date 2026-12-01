@@ -30,7 +30,7 @@ static DOCKER: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 static WINDOW: LazyLock<Regex> = LazyLock::new(|| {
-    let words = NoWindow::WORDS.join("|").replace("-", "\\-");
+    let words = NoWindow::WORDS.join("|").replace('-', "\\-");
     ScreenGuard::rx(&format!(
         r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"
     ))

@@ -10,6 +10,7 @@ use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
 use crate::session::{End, Opts, World as _};
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -407,8 +408,10 @@ impl GroomWorld for Real {
             let _ = file.write_all(
                 lines
                     .iter()
-                    .map(|l| format!("{l}\n"))
-                    .collect::<String>()
+                    .fold(String::new(), |mut out, l| {
+                        let _ = writeln!(out, "{l}");
+                        out
+                    })
                     .as_bytes(),
             );
         }

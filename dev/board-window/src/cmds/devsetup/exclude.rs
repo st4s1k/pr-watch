@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -36,11 +37,13 @@ impl Exclude {
             return;
         };
         if text.lines().any(|l| l == line) {
-            let kept: String = text
-                .lines()
-                .filter(|l| *l != line)
-                .map(|l| format!("{l}\n"))
-                .collect();
+            let kept: String =
+                text.lines()
+                    .filter(|l| *l != line)
+                    .fold(String::new(), |mut out, l| {
+                        let _ = writeln!(out, "{l}");
+                        out
+                    });
             let _ = fs::write(&file, kept);
         }
     }

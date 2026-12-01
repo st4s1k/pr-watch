@@ -172,7 +172,7 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     let mut whole: Vec<String> = full.iter().map(|l| l.to_string()).collect();
     if let Some(r) = rerun.as_ref().filter(|r| !r.is_empty()) {
         whole.extend([
-            "".to_string(),
+            String::new(),
             format!("── the rerun of the failed tests {}", "─".repeat(40)),
         ]);
         whole.extend(r.iter().map(|l| l.to_string()));

@@ -12,6 +12,7 @@ use crate::ship::world::Real as Ship;
 use crate::ship::World;
 use serde_json::Value;
 use std::cmp::Reverse;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -182,16 +183,14 @@ pub fn worst_crates(measures: &[Measure]) -> Vec<(String, Vec<Measure>)> {
 }
 
 pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -> String {
-    let named: String = crates
-        .iter()
-        .map(|(name, found)| {
-            let each: Vec<String> = found
-                .iter()
-                .map(|m| format!("{} {}: {}", ask(m).0, m.what, m.number))
-                .collect();
-            format!("- {name}: {}\n", each.join("; "))
-        })
-        .collect();
+    let named: String = crates.iter().fold(String::new(), |mut out, (name, found)| {
+        let each: Vec<String> = found
+            .iter()
+            .map(|m| format!("{} {}: {}", ask(m).0, m.what, m.number))
+            .collect();
+        let _ = writeln!(out, "- {name}: {}", each.join("; "));
+        out
+    });
     format!(
         "You are the finder's weekly read, and nobody is watching. The measures name these crates:\n{named}\n\
          Read these crates' code in {repo} and find what counts miss: a wrong owner, bug-prone code, a rule written twice. Read \

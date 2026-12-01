@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -219,7 +220,10 @@ impl Words {
 
     pub fn hash(text: &str) -> String {
         let sum = Sha256::digest(text.as_bytes());
-        sum.iter().map(|byte| format!("{byte:02x}")).collect()
+        sum.iter().fold(String::new(), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
     }
 
     pub fn basename(path: &Path) -> String {

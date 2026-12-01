@@ -11,6 +11,7 @@ use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 const NET_WAIT: u64 = 300;
 const HALF_HOUR: u64 = 1800;
@@ -2088,13 +2089,17 @@ fn a_high_item_with_no_parts_built_between_keeps_the_half_built_item() {
 
 fn two_parts(built: u32) -> String {
     let mut body = "Built in 2 parts: (1) one; (2) two.".to_string();
-    (1..=built).for_each(|n| body += &format!("\nPart {n} built 2026-11-24: x."));
+    (1..=built).for_each(|n| {
+        let _ = write!(body, "\nPart {n} built 2026-11-24: x.");
+    });
     body
 }
 
 fn three_parts(built: u32) -> String {
     let mut body = "Built in 3 parts: (1) one; (2) two; (3) three.".to_string();
-    (1..=built).for_each(|n| body += &format!("\nPart {n} built 2026-11-24: x."));
+    (1..=built).for_each(|n| {
+        let _ = write!(body, "\nPart {n} built 2026-11-24: x.");
+    });
     body
 }
 
@@ -2416,7 +2421,9 @@ const PLAN_FILE: &str = "/t/state/plans/x-parts.md";
 
 fn sized_parts(size: &str, built: u32) -> Pick {
     let mut body = "Built in 3 parts: 1 a; 2 b; 3 c.".to_string();
-    (1..=built).for_each(|n| body += &format!("\nPart {n} built."));
+    (1..=built).for_each(|n| {
+        let _ = write!(body, "\nPart {n} built.");
+    });
     Pick {
         text: format!("**Parts.** *({size} · bug)* {body}"),
         size: size.into(),

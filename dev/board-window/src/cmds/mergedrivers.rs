@@ -1,5 +1,6 @@
 use crate::error::{Error, IoAt};
 use serde_json::{Map, Number, Value};
+use std::fmt::Write as _;
 use std::fs;
 
 pub struct MergeDriver;
@@ -11,7 +12,7 @@ impl MergeDriver {
             quoted.chars().fold(String::new(), |mut out, c| {
                 if c as u32 >= 0x7f {
                     for unit in c.encode_utf16(&mut [0; 2]) {
-                        out.push_str(&format!("\\u{unit:04x}"));
+                        let _ = write!(out, "\\u{unit:04x}");
                     }
                 } else {
                     out.push(c);

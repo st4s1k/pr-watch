@@ -91,7 +91,7 @@ fn every_shared_part_is_in_the_sheet() {
 
 #[test]
 fn re_exported_parts_are_found_and_types_are_skipped() {
-    let sample = r#"
+    let sample = r"
 pub use prw_ui::controls::{
     checkbox, dot, switch as toggle, Barred, Kind,
 };
@@ -99,7 +99,7 @@ pub use prw_ui::parts::pill;
 impl Controls {
     pub fn action() {}
 }
-"#;
+";
     assert_eq!(
         exported_fns(sample),
         ["action", "checkbox", "dot", "toggle", "pill"]

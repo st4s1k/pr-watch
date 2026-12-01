@@ -19,6 +19,7 @@ use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
 use jiff::Zoned;
+use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
@@ -236,7 +237,10 @@ pub(crate) fn id_of(name: &str) -> String {
 }
 
 pub(crate) fn lines(said: &[String]) -> Told {
-    Told::said(said.iter().map(|l| format!("{l}\n")).collect())
+    Told::said(said.iter().fold(String::new(), |mut out, l| {
+        let _ = writeln!(out, "{l}");
+        out
+    }))
 }
 
 pub(crate) fn refused(line: String) -> Told {

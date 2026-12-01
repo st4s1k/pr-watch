@@ -11,6 +11,7 @@ use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::Kept;
 use prw_dev::Error;
 use serde_json::json;
+use std::fmt::Write as _;
 
 const BOTH: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
@@ -593,12 +594,13 @@ fn the_second_refactor_builder_builds_on_its_own() {
 fn a_loop_the_program_started_runs() {
     let t = Tools::new("program-loop");
     let pids = ["200", "300", "400", "500", "600", "700"];
-    let table: String = pids
-        .iter()
-        .map(|pid| {
-            format!("  {pid}     1    10:00 /x/board-window/target/release/prw-dev run loop\n")
-        })
-        .collect();
+    let table: String = pids.iter().fold(String::new(), |mut out, pid| {
+        let _ = writeln!(
+            out,
+            "  {pid}     1    10:00 /x/board-window/target/release/prw-dev run loop"
+        );
+        out
+    });
     let mut case = Case::new(&table);
     for (tmux, pid) in [
         ("pr-watch-testfix", "500"),

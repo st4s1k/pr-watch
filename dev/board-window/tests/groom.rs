@@ -2,6 +2,7 @@ use crate::queueworld;
 use prw_dev::cmds::groom;
 use queueworld::*;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
 
 fn run(w: &World, args: &[&str]) -> (i32, String, String) {
@@ -475,11 +476,13 @@ fn cut_refuses_a_file_missing_a_line() {
     let w = ready("groom-cut-missing");
     states(&w);
     for key in ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"] {
-        let body: String = FOUR
-            .lines()
-            .filter(|l| !l.starts_with(key))
-            .map(|l| format!("{l}\n"))
-            .collect();
+        let body: String =
+            FOUR.lines()
+                .filter(|l| !l.starts_with(key))
+                .fold(String::new(), |mut out, l| {
+                    let _ = writeln!(out, "{l}");
+                    out
+                });
         let file = write_four(&w, "bad.txt", &body);
         let res = run(&w, &["cut", "tools", "Now", &file]);
         assert!(res.0 == 1 && res.2.contains(key), "{key}: {res:?}");

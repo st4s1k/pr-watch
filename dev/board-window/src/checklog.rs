@@ -64,9 +64,9 @@ impl Open {
         let live = Arc::new(AtomicBool::new(want.live));
         let (tools, again, mine, flag) = (
             b.tools.clone(),
-            b.ctx.clone(),
+            Arc::clone(&b.ctx),
             want.opens.clone(),
-            live.clone(),
+            Arc::clone(&live),
         );
         std::thread::spawn(move || loop {
             let got = tools

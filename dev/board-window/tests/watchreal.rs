@@ -78,7 +78,7 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     ];
     fs::write(state.join("queue.log"), log.join("\n") + "\n").unwrap();
     let calls = Rc::new(RefCell::new(vec![]));
-    let mut w = Real::with(&tools, Box::new(AllUp(calls.clone())));
+    let mut w = Real::with(&tools, Box::new(AllUp(Rc::clone(&calls))));
     (w.ps, w.panes) = (Vec::new, Vec::new);
     Watch::first_marks(&mut w);
     assert_eq!(

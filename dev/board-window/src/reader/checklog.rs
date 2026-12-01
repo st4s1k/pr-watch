@@ -79,8 +79,8 @@ pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog>
     failed.extend(failures(&lines, ""));
     let from = lines.len().saturating_sub(LAST);
     Some(CheckLog {
-        steps: have.iter().map(|(s, _)| s.to_string()).collect(),
-        step: step.to_string(),
+        steps: have.iter().map(|(s, _)| (*s).clone()).collect(),
+        step: (*step).clone(),
         failed,
         log: lines[from..].iter().map(|l| l.to_string()).collect(),
         cut: from,

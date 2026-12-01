@@ -618,7 +618,7 @@ fn words(h: &Harness<'static, Board>) -> Vec<String> {
     h.query_all(By::new())
         .filter_map(|n| {
             let a = n.accesskit_node();
-            a.value().or(a.label()).map(|w| w.to_string())
+            a.value().or(a.label())
         })
         .collect()
 }
@@ -650,7 +650,7 @@ fn one_look_per_kind() {
         assert!(buttons.len() > 20, "too few buttons");
         for n in buttons {
             let r = n.rect();
-            let name = n.accesskit_node().label().unwrap_or_default().to_string();
+            let name = n.accesskit_node().label().unwrap_or_default();
             let inner_arrow = name.ends_with(" up") || name.ends_with(" down");
             assert!(
                 inner_arrow || (r.height() - 22.0).abs() <= 0.5,
@@ -681,7 +681,7 @@ fn settings_show_the_read_s_source() {
     fold(&mut h, "Settings");
     let sources = |h: &Harness<'static, Board>| -> Vec<String> {
         h.query_all(By::new().label_contains("source ").role(Role::ComboBox))
-            .map(|n| n.accesskit_node().value().unwrap_or_default().to_string())
+            .map(|n| n.accesskit_node().value().unwrap_or_default())
             .collect()
     };
     assert_eq!(

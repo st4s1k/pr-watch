@@ -27,7 +27,7 @@ impl LaneRow<'_> {
         match (self.state, self.stopped, &self.idle) {
             ("stopped", Some(s), _) => state = LaneRow::stopped_words(s),
             ("off", _, _) if by_you => state = "stopped by you".into(),
-            ("waiting", _, Some(idle)) => state = idle.clone(),
+            ("waiting", _, Some(idle)) => state.clone_from(idle),
             ("paused", _, _) => state = LaneRow::room_wait(self.paused),
             _ => {}
         }

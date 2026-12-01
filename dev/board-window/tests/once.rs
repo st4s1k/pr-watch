@@ -79,7 +79,7 @@ fn a_restart_whose_old_window_stays_stops_it_and_opens() {
     let old = Arc::new(Mutex::new(opened(start(&t, false))));
     std::fs::write(t.join("state").join("prw-dev.pid"), "4242").unwrap();
     let mut stopped = vec![];
-    let held = old.clone();
+    let held = Arc::clone(&old);
     let res = start_with(&t, Some(Duration::from_millis(50)), |pid| {
         stopped.push(pid);
         *held.lock().unwrap() = None;

@@ -25,7 +25,7 @@ fn the_day_chart_grows_with_the_day() {
     let day = |high: f64| serde_json::json!({"from": 0.0, "to": 24.0, "high": high, "start": 1, "base": 0.0});
     let d = Rc::new(RefCell::new(day(1.9)));
     let top = Rc::new(Cell::new(0.0));
-    let (seen, shown) = (d.clone(), top.clone());
+    let (seen, shown) = (Rc::clone(&d), Rc::clone(&top));
     let mut h = egui_kittest::Harness::builder()
         .with_size(egui::vec2(600.0, 400.0))
         .with_context_setup(crate::fonts::Fonts::install)

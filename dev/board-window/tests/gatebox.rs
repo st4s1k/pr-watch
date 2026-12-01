@@ -62,7 +62,7 @@ fn each_choice_shows_its_controls_with_the_reads_numbers() {
                         .toggled()
                         .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
                 })
-                .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
+                .map(|n| n.accesskit_node().label().unwrap_or_default())
                 .collect();
             assert_eq!(on, ["Free from Fri"], "the lit day");
             let hour = h.get_by_label("no limit at");

@@ -67,7 +67,7 @@ fn the_limit_follows_the_setting() {
 #[test]
 fn drawing_it_asks_for_no_frame() {
     let asked = Arc::new(AtomicUsize::new(0));
-    let count = asked.clone();
+    let count = Arc::clone(&asked);
     let mut h = Harness::builder()
         .allow_missing_glyphs()
         .with_size(vec2(600.0, 40.0))

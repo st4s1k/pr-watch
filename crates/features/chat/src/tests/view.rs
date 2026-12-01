@@ -67,3 +67,32 @@ fn the_ticket_chats_give_the_newest_message_number() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_questions_chat_leaves_the_ticket_row_to_the_tickets_own_chat() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-view-question-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let own = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
+    let question =
+        Chat::open_record(&mut conn, &json!({"key": "PRJ-7", "question": "q1"}), 200).unwrap();
+    Chat::add(
+        &mut conn,
+        &question.id,
+        "session",
+        "text",
+        "Which flag?",
+        &json!({}),
+        300,
+    )
+    .unwrap();
+    let row = View::of(&state_dir, &conn).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"].clone();
+    assert_eq!(
+        (&row["id"], &row["unread"]),
+        (&json!(own.id), &json!(false))
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -153,9 +153,10 @@ PR Watch lists it at the top of My tickets, "Questions for others", where your u
   for the columns `void_reason` and `voided_at`, and migration `V12` already added both. Keep the columns, raise a
   note that names `V12`, and go on. Why: the maintainer, 2026-11-12, a session stopped on a question the code had
   already answered.
-- Their answer comes back as PR Watch's message, with the link to where it was decided. Run `prw decided $KEY <id>
-  "<what you read, one line>"`, then put the decision, with its link, in `plan.md`, the PR's description and the
-  story's status comment.
+- The answer comes back from your user's chat, where they decide the question, as PR Watch's message. Run
+  `prw decided $KEY <id> "<what you read, one line>"`, then put the decision in `plan.md`, the PR's description and the
+  story's status comment, with its link when it has one. An answer decided in the chat may have no link. Why: the
+  maintainer, 2026-11-22, a question opens the chat and your user decides it there.
 
 Example: `{"title": "A booking cancelled after check-in: refund the price, or keep the fee?", "why": "The two rules
 say opposite things after check-in.", "case": "Booking 4471, price 10.00, fee 5.00, checked in. The guest cancels an
@@ -409,7 +410,7 @@ Nothing else is written anywhere.
 | A ticket the work needs | PR Watch's line "<NEW> is created" | nothing in Jira; one ask, then you go on | `prw ticket-needed $KEY --what "<line>" --why "<line>"` |
 | An ask for a ticket whose work went into a PR of your ticket | — | the ask leaves My tickets | `prw ticket-needed-done $KEY <id> --why "<line>"` |
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `prw ask $KEY "<question>"`; an answer that is a question: `prw ask $KEY --again "<reply>"` |
-| A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `prw question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `prw decided $KEY <id> "<what you read>"` |
+| A question for someone else | the answer from your user's chat, as PR Watch's message, its link if any | one question in parts; then what you read of the answer | `prw question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `prw decided $KEY <id> "<what you read>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `prw unask $KEY "<why>"` |
 | The repo | the one PR Watch picked | another when the ticket, story or parent PRs point to one; ask only when it cannot be inferred; a question gets your reply with `--again`; then stop | `prw repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |

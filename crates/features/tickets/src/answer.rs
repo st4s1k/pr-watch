@@ -1,11 +1,10 @@
 use crate::Error;
 use crate::InstructionsError;
 use prw_core::config::Settings;
-use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::question::Question;
 use crate::repomove::{RepoMove, Restart};
@@ -13,7 +12,6 @@ use crate::ticket::Ticket;
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
 const FILE: &str = "answer.md";
-const UNSENT: &str = "ticket-unsent";
 
 pub struct Answer<'a> {
     pub key: &'a str,
@@ -83,12 +81,7 @@ impl Answer<'_> {
                 };
                 Ticket::of(conn, key).tell(state_dir, conn, &told)
             })
-            .map_err(|why| {
-                Error::Refused(match self.keep_unsent(conn, &question) {
-                    Ok(()) => format!("Its session did not get your answer: {why}"),
-                    Err(kept) => format!("Its session did not get your answer: {why} ({kept})"),
-                })
-            })?;
+            .map_err(|why| Error::Refused(format!("Its session did not get your answer: {why}")))?;
         Question::answered(reg, conn, key, now)?;
         Ok(format!("Sent to {id}"))
     }
@@ -110,28 +103,6 @@ impl Answer<'_> {
             "their answer is long, so it is in {}: read all of it.",
             path.display()
         ))
-    }
-
-    pub fn keep_unsent(&self, conn: &mut Connection, question: &str) -> Result<(), Error> {
-        let kept = json!({"question": question, "text": self.text}).to_string();
-        keep::Keep::on(conn)
-            .note_put(UNSENT, self.key, &kept)
-            .map_err(Error::from)
-    }
-
-    pub fn unsent(conn: &Connection, key: &str, question: &str) -> Option<String> {
-        let kept: Value =
-            serde_json::from_str(&keep::Keep::on(conn).note_get(UNSENT, key).ok().flatten()?)
-                .ok()?;
-        (kept["question"] == question)
-            .then(|| kept["text"].as_str().map(String::from))
-            .flatten()
-    }
-
-    pub fn clear_unsent(conn: &mut Connection, key: &str) -> Result<(), Error> {
-        keep::Keep::on(conn)
-            .note_del(UNSENT, key)
-            .map_err(Error::from)
     }
 }
 

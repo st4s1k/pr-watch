@@ -52,8 +52,13 @@ impl Origin {
                 first,
             };
         }
+        let holder = if chat.args["question"].is_string() {
+            chat.id.clone()
+        } else {
+            key.into()
+        };
         Origin {
-            ticket: key.into(),
+            ticket: holder,
             repo: Self::repo_of_ticket(conn, chat, key),
             pr: String::new(),
             folder: state_dir.ticket_work(key),

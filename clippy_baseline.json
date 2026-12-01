@@ -126,7 +126,6 @@
   "crates/core/src/tests/table.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/core/tests/adapters/gitcli.rs": {},
   "crates/core/tests/adapters/github.rs": {
     "clippy::needless_pass_by_value": 3
   },
@@ -256,7 +255,6 @@
   "crates/features/cards/src/tests/panelbar.rs": {
     "clippy::needless_pass_by_value": 1
   },
-  "crates/features/cards/src/tests/recent.rs": {},
   "crates/features/cards/src/tests/reviewband.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -279,7 +277,6 @@
     "clippy::if_not_else": 1,
     "clippy::return_self_not_must_use": 1
   },
-  "crates/features/chat/src/tests/members.rs": {},
   "crates/features/firstrun/src/login.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -298,7 +295,6 @@
   "crates/features/fix/src/taken.rs": {
     "clippy::unused_self": 1
   },
-  "crates/features/fix/src/tests/press.rs": {},
   "crates/features/fix/src/thread.rs": {
     "clippy::unnested_or_patterns": 1
   },
@@ -333,7 +329,6 @@
   "crates/features/health/src/problem.rs": {
     "clippy::return_self_not_must_use": 2
   },
-  "crates/features/health/src/tests/changed.rs": {},
   "crates/features/health/src/tests/github.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -356,7 +351,6 @@
   "crates/features/install/src/skills.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "crates/features/install/src/tests/merge.rs": {},
   "crates/features/install/src/tests/skills.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -397,7 +391,6 @@
   "crates/features/loop/src/tests/changes.rs": {
     "clippy::default_trait_access": 2
   },
-  "crates/features/loop/src/tests/reviewing.rs": {},
   "crates/features/loop/src/tests/schedule.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -453,7 +446,6 @@
   "crates/features/pr/src/read/repo.rs": {
     "clippy::struct_field_names": 1
   },
-  "crates/features/pr/src/read/tests/batch.rs": {},
   "crates/features/pr/src/read/tests/behind.rs": {
     "clippy::match_bool": 2
   },
@@ -463,11 +455,9 @@
   "crates/features/pr/src/tests/conversation.rs": {
     "clippy::needless_pass_by_value": 2
   },
-  "crates/features/pr/src/tests/named.rs": {},
   "crates/features/pr/src/tests/picture.rs": {
     "clippy::inconsistent_struct_constructor": 1
   },
-  "crates/features/pr/src/tests/pictures.rs": {},
   "crates/features/push/src/carry.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -538,7 +528,6 @@
   "crates/features/reviews/src/tests/plan.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/features/reviews/src/tests/runs.rs": {},
   "crates/features/reviews/src/tests/wrongs.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -629,7 +618,6 @@
   "crates/features/sessions/src/tests/history.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/features/sessions/src/tests/judge.rs": {},
   "crates/features/sessions/src/watch.rs": {
     "clippy::single_match_else": 1,
     "clippy::struct_excessive_bools": 1
@@ -754,10 +742,6 @@
   "crates/features/tickets/src/prs.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },
-  "crates/features/tickets/src/questioncopy.rs": {
-    "clippy::redundant_closure_for_method_calls": 1,
-    "clippy::single_match_else": 1
-  },
   "crates/features/tickets/src/read.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -773,8 +757,6 @@
   "crates/features/tickets/src/tests/flow.rs": {
     "clippy::elidable_lifetime_names": 1
   },
-  "crates/features/tickets/src/tests/remind.rs": {},
-  "crates/features/tickets/src/tests/statuses.rs": {},
   "crates/features/tickets/src/tests/statusfolds.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -913,7 +895,6 @@
   "crates/prw/tests/testsuite/common/server.rs": {
     "clippy::struct_field_names": 1
   },
-  "crates/prw/tests/testsuite/controls.rs": {},
   "crates/prw/tests/testsuite/errors.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1055,9 +1036,6 @@
   "crates/window/src/claudetool.rs": {
     "clippy::needless_pass_by_value": 1
   },
-  "crates/window/src/decisionbox.rs": {
-    "clippy::manual_is_variant_and": 1
-  },
   "crates/window/src/diddialog.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -1180,17 +1158,12 @@
   "crates/window/src/welcome.rs": {
     "clippy::single_match_else": 1
   },
-  "crates/window/tests/activity.rs": {},
-  "crates/window/tests/addrepo.rs": {},
-  "crates/window/tests/answerbox.rs": {},
   "crates/window/tests/appearance.rs": {
     "clippy::unnecessary_wraps": 1
   },
   "crates/window/tests/chat.rs": {
     "clippy::manual_midpoint": 1
   },
-  "crates/window/tests/chatdraft.rs": {},
-  "crates/window/tests/chattext.rs": {},
   "crates/window/tests/common/fixed.rs": {
     "clippy::default_trait_access": 1,
     "clippy::match_same_arms": 1
@@ -1210,9 +1183,6 @@
   "crates/window/tests/controls/shown.rs": {
     "clippy::unnecessary_semicolon": 1
   },
-  "crates/window/tests/drawlag.rs": {},
-  "crates/window/tests/errors.rs": {},
-  "crates/window/tests/fields.rs": {},
   "crates/window/tests/frame.rs": {
     "clippy::items_after_statements": 4,
     "clippy::manual_midpoint": 2,
@@ -1221,11 +1191,9 @@
   "crates/window/tests/keys.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "crates/window/tests/logs.rs": {},
   "crates/window/tests/look.rs": {
     "clippy::default_trait_access": 1
   },
-  "crates/window/tests/merged.rs": {},
   "crates/window/tests/minepictures.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1246,27 +1214,18 @@
     "clippy::semicolon_if_nothing_returned": 4,
     "clippy::unnecessary_semicolon": 1
   },
-  "crates/window/tests/queue.rs": {},
   "crates/window/tests/reviewgo.rs": {
     "clippy::filter_map_next": 1
   },
-  "crates/window/tests/reviews.rs": {},
-  "crates/window/tests/search.rs": {},
-  "crates/window/tests/sessions.rs": {},
   "crates/window/tests/settings.rs": {
     "clippy::default_trait_access": 1
   },
   "crates/window/tests/settingsrepos.rs": {
     "clippy::needless_pass_by_value": 2
   },
-  "crates/window/tests/settingstools.rs": {},
-  "crates/window/tests/settingsuninstall.rs": {},
-  "crates/window/tests/shell.rs": {},
-  "crates/window/tests/stages.rs": {},
   "crates/window/tests/traypictures.rs": {
     "clippy::redundant_closure_for_method_calls": 2
   },
-  "crates/window/tests/usage.rs": {},
   "crates/window/tests/welcome.rs": {
     "clippy::nonminimal_bool": 1
   }

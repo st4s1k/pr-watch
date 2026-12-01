@@ -55,7 +55,9 @@ fn a_chat_is_a_tickets_own_only_when_it_began_on_the_ticket_alone() {
     let pr_of_ticket = on(json!({"pr": "orders#186", "key": "API-5110"}), &mut conn);
     let pr = on(json!({"pr": "orders#186"}), &mut conn);
     let clean = on(json!({}), &mut conn);
+    let question = on(json!({"key": "API-5110", "question": "q1"}), &mut conn);
     assert_eq!(ticket.ticket(), Some("API-5110"));
+    assert_eq!(question.ticket(), None);
     assert_eq!(pr_of_ticket.ticket(), None);
     assert_eq!(pr.ticket(), None);
     assert_eq!(clean.ticket(), None);

@@ -761,17 +761,6 @@ mod subtasks {
         )
     }
 
-    fn asked_about_code() -> (World, Server, FakeJira) {
-        asked_with(
-            json!({"title": "How long is market_type_code?", "why": "The ticket does not say.",
-        "case": "Ticket PRJ-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.",
-        "rules": [{"name": "Orders rule", "link": "https://docs.example.test/r1", "says": "A code column is VARCHAR(50)."}],
-        "today": "The order_legs table has market_type_code as VARCHAR(20).",
-        "choices": ["Keep VARCHAR(20)", "Widen market_type_code to VARCHAR(50)"],
-        "pick": "b", "pickWhy": "it matches order_legs.", "checked": "The rules and the code."}),
-        )
-    }
-
     fn asked_with(one: Value) -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
@@ -802,92 +791,6 @@ mod subtasks {
             .get(&format!("/api/tickets?t={}", server.token))
             .json()["questions"][0]
             .clone()
-    }
-
-    #[test]
-    fn a_question_for_others_has_its_short_copy_for_pasting_anywhere() {
-        let (_w, server, _jira) = asked();
-        let plain = listed(&server)["copies"]["text"]["plain"].clone();
-        let want = "PRJ-2121: Nullable flag\nThe ticket does not say.\nAn old order has no flag.\n\
-- Orders rule (https://docs.example.test/r1): Flags default to false.\nToday: The flag is a plain boolean.\n\n\
-Which one?\na) Nullable\nb) Default false\nc) Something else\n\nMy pick is b, it matches the rule.";
-        assert_eq!(
-            plain,
-            json!(want),
-            "the question as listed: {}",
-            listed(&server)
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn a_question_for_others_has_its_copy_for_jira_in_wiki_markup() {
-        let (_w, server, _jira) = asked();
-        let plain = listed(&server)["copies"]["jira"]["plain"].clone();
-        let text = plain.as_str().unwrap_or("");
-        assert!(
-        text.starts_with("*Question for the architect: Nullable flag* ([PRJ-2121|")
-            && text.contains("*What the rules say*\n* [Orders rule|https://docs.example.test/r1]: Flags default to false.")
-            && text.contains("*Waits on this*\nthe build"),
-        "the Jira copy is {plain}"
-    );
-        server.stop();
-    }
-
-    #[test]
-    fn the_short_copy_marks_each_code_name_with_backticks_in_plain_text() {
-        let (_w, server, _jira) = asked_about_code();
-        let plain = listed(&server)["copies"]["text"]["plain"].clone();
-        let want = "PRJ-2121: How long is `market_type_code`?\nThe ticket does not say.\n\
-Ticket PRJ-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.\n\
-- Orders rule (https://docs.example.test/r1): A code column is `VARCHAR(50)`.\n\
-Today: The `order_legs` table has `market_type_code` as `VARCHAR(20)`.\n\n\
-Which one?\na) Keep `VARCHAR(20)`\nb) Widen `market_type_code` to `VARCHAR(50)`\nc) Something else\n\n\
-My pick is b, it matches `order_legs`.";
-        assert_eq!(plain, json!(want));
-        server.stop();
-    }
-
-    #[test]
-    fn the_short_copy_marks_each_code_name_as_code_in_rich_text() {
-        let (_w, server, _jira) = asked_about_code();
-        let html = listed(&server)["copies"]["text"]["html"].clone();
-        let text = html.as_str().unwrap_or("");
-        let marked = [
-            "How long is <code>market_type_code</code>?",
-            "keeps <code>order_legs</code> rows, see https://docs.example.test/a_b first.",
-            "A code column is <code>VARCHAR(50)</code>.",
-            "b) Widen <code>market_type_code</code> to <code>VARCHAR(50)</code><br>",
-        ];
-        let missing: Vec<&str> = marked
-            .into_iter()
-            .filter(|one| !text.contains(one))
-            .collect();
-        assert!(
-            missing.is_empty() && !text.contains('`'),
-            "the rich text lacks {missing:?}: {text}"
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn the_jira_copy_marks_no_code_name() {
-        let (_w, server, _jira) = asked_about_code();
-        let jira = listed(&server)["copies"]["jira"].clone();
-        let (plain, html) = (
-            jira["plain"].as_str().unwrap_or(""),
-            jira["html"].as_str().unwrap_or(""),
-        );
-        assert!(
-        plain.contains(
-            "*What the code does today*\nThe order_legs table has market_type_code as VARCHAR(20)."
-        ) && plain.contains("keeps `order_legs` rows")
-            && html.contains("The order_legs table has market_type_code as VARCHAR(20).<br>")
-            && html.contains("keeps `order_legs` rows")
-            && !html.contains("<code>"),
-        "the Jira copy is {jira}"
-    );
-        server.stop();
     }
 
     #[test]
@@ -7555,7 +7458,7 @@ mod tickets_others {
         assert_eq!(tab["questions"][0]["answer"], json!(null));
 
         for body in [
-            json!({"key": "PRJ-2121", "id": "q1", "text": "No, it is not", "link": ""}),
+            json!({"key": "PRJ-2121", "id": "q1", "text": "No, it is not", "link": "not a link"}),
             json!({"key": "PRJ-2121", "id": "q1", "text": "  ", "link": LINK}),
             json!({"key": "PRJ-2121", "id": "q9", "text": "No", "link": LINK}),
         ] {
@@ -9250,7 +9153,7 @@ mod tickets_unsent {
     }
 
     #[test]
-    fn an_answer_the_session_did_not_get_stays_in_the_box_and_the_question_stays_open() {
+    fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidden_copy() {
         let (w, _jira) = setup(&[ticket("PRJ-3002", "Add the void flag")]);
         let server = serve(&w, "unsent");
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3002"}));
@@ -9282,7 +9185,11 @@ mod tickets_unsent {
             shown["text"], "Which flag?",
             "the question stays open: {shown}"
         );
-        assert_eq!(shown["unsent"], "the nullable one", "{shown}");
+        assert_eq!(
+            shown["unsent"],
+            Value::Null,
+            "no screen shows a kept copy: {shown}"
+        );
         server.stop();
     }
 }
@@ -12468,6 +12375,32 @@ mod tickets_new_comment {
         assert_eq!(from_jira(&on_ticket), 1, "the ticket's own chat names it");
         server.stop();
         assert!(!amber(&w, KEY), "opening the ticket's chat clears it");
+    }
+
+    #[test]
+    fn a_questions_chat_leaves_the_comment_for_the_ticket_chat() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        let server = serve_at(&w, "chat", T1);
+        let from_jira = |id: &str| {
+            thread(&server, id)
+                .iter()
+                .filter(|one| one["fields"]["from"] == "Jira")
+                .count()
+        };
+        let on_question = open(&server, "Chat", json!({"key": KEY, "question": "q1"}));
+        assert_eq!(
+            from_jira(&on_question),
+            0,
+            "a question's chat is not the ticket's"
+        );
+        server.stop();
+        assert!(
+            amber(&w, KEY),
+            "the comment waits for the ticket's own chat"
+        );
     }
 
     #[test]

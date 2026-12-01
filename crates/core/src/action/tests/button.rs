@@ -600,7 +600,7 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     assert!(said(&["reveal-log"]).contains("it shows a file"));
     assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
     let all = said(&[]);
-    assert_eq!(all.lines().count(), 33, "{all}");
+    assert_eq!(all.lines().count(), 34, "{all}");
     assert_eq!(said(&["no-such-button"]), all);
 }
 

@@ -59,7 +59,7 @@ parts of a PR's card, so its text sizes are the same.
   plan has); the current one is amber with *"yours"* or blue with *"working"*.
 - **Plan** is a line like a PR card's **Review**: with no PR yet it lists its criteria with their status. When Claude
   Code asks in its own window, **In its window** shows the question; answer it there. When its session asks you,
-  **Question** shows the question with an answer box and **Send**, as on My tickets.
+  **Question** shows the question with **Chat**, as on My tickets: you answer in the ticket's chat.
 - At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac, while its session runs) in blue, and **Stop**
   in red, which asks first. **Stop** shows only while it reads, plans, builds or tests. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
   session and keeps its branch, worktree and plan; **Resume** is on My tickets. The link says *Stopping…* at once, dim,

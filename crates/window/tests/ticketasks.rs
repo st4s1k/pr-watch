@@ -1,17 +1,11 @@
 mod common;
 
 use common::*;
-use egui_kittest::{
-    kittest::{NodeT, Queryable},
-    Harness,
-};
+use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
-use prw_window::linkfield::MISSING;
-use prw_window::prw::{CardAction, TicketPress, Told};
+use prw_window::prw::{CardAction, TicketPress};
 use prw_window::tickets::Tickets;
 use serde_json::{json, Value};
-
-const OTHERS: &str = "A booking cancelled after check-in: refund the price, or keep the fee?";
 
 fn world() -> Tickets {
     Tickets::parse(ASKS_WORLD).expect("a valid asks world")
@@ -27,12 +21,6 @@ fn click(harness: &mut Harness<'static, App>, label: &str) {
     harness.run_steps(3);
     first(harness, label).click();
     harness.run_steps(6);
-}
-
-fn type_into(harness: &mut Harness<'static, App>, label: &str, words: &str) {
-    click(harness, label);
-    harness.get_by_label(label).type_text(words);
-    harness.run_steps(3);
 }
 
 fn has(harness: &Harness<'static, App>, label: &str) -> bool {
@@ -111,49 +99,6 @@ fn a_choice_of_the_dialog_sends_the_dialog_the_question_and_the_choice() {
 }
 
 #[test]
-fn your_answer_says_it_is_sending_until_prw_answers_and_a_refusal_brings_the_box_back_with_its_words(
-) {
-    let (mut harness, handles) = window("asks-answer.json");
-    *handles.answer.lock().unwrap() = None;
-    click(&mut harness, "Refund after check-in");
-    type_into(&mut harness, "Your answer", "Both, Voided and Cancelled");
-    click(&mut harness, "Send your answer");
-    assert_eq!(
-        actions(&handles),
-        vec![ticket(
-            "API-301",
-            "1.1",
-            TicketPress::Answer {
-                text: "Both, Voided and Cancelled".into()
-            }
-        )]
-    );
-    assert!(
-        has(
-            &harness,
-            "Your answer: Both, Voided and Cancelled \u{b7} sending\u{2026}"
-        ),
-        "its words stand in the box's place"
-    );
-    assert!(!has(&harness, "Send your answer"));
-
-    handles.answer_first_held(Err(
-        "Its session did not get your answer: the session is gone".into(),
-    ));
-    harness.run_steps(6);
-    assert!(has(&harness, "Send your answer"), "the box is back");
-    assert!(has(
-        &harness,
-        "Its session did not get your answer: the session is gone"
-    ));
-    assert_eq!(
-        harness.get_by_label("Your answer").accesskit_node().value(),
-        Some("Both, Voided and Cancelled".to_string()),
-        "with what was written"
-    );
-}
-
-#[test]
 fn a_draft_is_read_when_its_fold_opens_and_once() {
     let (mut harness, handles) = window("asks-draft.json");
     click(&mut harness, "Refund after check-in");
@@ -177,94 +122,6 @@ fn a_draft_is_read_when_its_fold_opens_and_once() {
     click(&mut harness, "Draft \u{b7} jira-comment-API-301.md");
     click(&mut harness, "Draft \u{b7} jira-comment-API-301.md");
     assert_eq!(drafts(&handles), 1, "opened again, it is not read again");
-}
-
-#[test]
-fn a_question_for_others_needs_its_link_before_it_is_sent() {
-    let (mut harness, handles) = window("asks-others-link.json");
-    click(&mut harness, OTHERS);
-    type_into(&mut harness, "Their answer", "Both, per ADR-012");
-    click(&mut harness, "Send to the session");
-    assert!(posts(&handles).is_empty(), "nothing is sent without a link");
-    assert!(has(&harness, MISSING));
-}
-
-#[test]
-fn a_question_for_others_sends_its_words_and_its_link() {
-    let (mut harness, handles) = window("asks-others-send.json");
-    click(&mut harness, OTHERS);
-    type_into(&mut harness, "Their answer", "Both, per ADR-012");
-    type_into(
-        &mut harness,
-        "Link to where it was decided",
-        "https://example.org/thread/1",
-    );
-    click(&mut harness, "Send to the session");
-    assert_eq!(
-        posts(&handles),
-        vec![(
-            "/api/tickets/question".to_string(),
-            json!({"key": "API-301", "id": "q1", "text": "Both, per ADR-012", "link": "https://example.org/thread/1"})
-        )]
-    );
-}
-
-#[test]
-fn a_refused_question_says_why_and_keeps_what_was_written() {
-    let (mut harness, handles) = window("asks-others-refused.json");
-    *handles.told.lock().unwrap() = Told {
-        ok: false,
-        body: json!({"ok": false, "message": "No session of PR Watch's took your answer: no process of it runs"}),
-    };
-    click(&mut harness, OTHERS);
-    type_into(&mut harness, "Their answer", "Both, per ADR-012");
-    type_into(
-        &mut harness,
-        "Link to where it was decided",
-        "https://example.org/thread/1",
-    );
-    click(&mut harness, "Send to the session");
-    harness.run_steps(4);
-    assert!(has(
-        &harness,
-        "No session of PR Watch's took your answer: no process of it runs"
-    ));
-    assert_eq!(
-        harness
-            .get_by_label("Their answer")
-            .accesskit_node()
-            .value(),
-        Some("Both, per ADR-012".to_string())
-    );
-}
-
-#[test]
-fn a_decision_is_kept_on_the_ticket_with_its_link() {
-    let (mut harness, handles) = window("asks-decision.json");
-    click(&mut harness, "Expand ticket");
-    click(&mut harness, "Add a decision");
-    type_into(
-        &mut harness,
-        "Decision",
-        "A refund never exceeds the amount captured.",
-    );
-    type_into(
-        &mut harness,
-        "Link to where it was decided",
-        "https://example.org/thread/2",
-    );
-    click(&mut harness, "Decide");
-    assert_eq!(
-        posts(&handles),
-        vec![(
-            "/api/tickets/decision".to_string(),
-            json!({"key": "API-301", "text": "A refund never exceeds the amount captured.", "link": "https://example.org/thread/2"})
-        )]
-    );
-    assert!(
-        has(&harness, "Kept on API-301: its PRs' reviews read it."),
-        "the box closes and says where it was kept"
-    );
 }
 
 #[test]

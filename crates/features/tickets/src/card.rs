@@ -4,7 +4,6 @@ use prw_core::store::Connection;
 use prw_core::table::Who;
 use serde_json::{json, Value};
 
-use crate::answer::Answer;
 use crate::autofix::AutoFix;
 use crate::dialog::Dialog;
 use crate::drafts::Drafts;
@@ -91,9 +90,6 @@ impl Card<'_> {
                     question["pieces"] = json!(inline(words));
                 }
             }
-        }
-        if let Some(unsent) = Answer::unsent(conn, key, &text) {
-            one["unsent"] = json!(unsent);
         }
         Some(one)
     }

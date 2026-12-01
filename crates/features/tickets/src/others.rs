@@ -9,10 +9,12 @@ use serde_json::{json, Value};
 use crate::answer::Answer;
 use crate::prs::Pr;
 use crate::question::Question;
+use crate::questioncopy::QuestionCopy;
 use crate::read;
 use crate::ticket::Ticket;
 
-const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
+const BAD_LINK: &str =
+    "A link to where it was decided starts with http:// or https:// and has no spaces";
 
 pub struct Others<'a> {
     pub key: &'a str,
@@ -46,7 +48,7 @@ impl Others<'_> {
         found
     }
 
-    fn listed(mut one: Value, key: &str, site: &str) -> Value {
+    fn listed(mut one: Value, key: &str) -> Value {
         one["key"] = json!(key);
         let blocks = Question::blocks_of(&one).to_string();
         one["kind"] = json!(match (one["note"] == true, blocks.is_empty()) {
@@ -58,18 +60,34 @@ impl Others<'_> {
         one["title"] = one["parts"]["title"].clone();
         one["role"] = one["for"].clone();
         one["at"] = one["asked"].clone();
-        one["copies"] = crate::questioncopy::copies(&one, site);
         one
     }
 
-    pub fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
+    pub fn question_text(conn: &Connection, key: &str, id: &str) -> Option<String> {
+        let mut one = Question::all(conn, key)
+            .into_iter()
+            .find(|one| one["id"] == id)?;
+        one["key"] = json!(key);
+        Some(QuestionCopy::of(&one).text())
+    }
+
+    pub fn waits(conn: &Connection, key: &str, id: Option<&str>) -> bool {
+        match id {
+            Some(id) => Question::all(conn, key)
+                .iter()
+                .any(|one| one["id"] == id && one["answer"].is_null() && one["decided"].is_null()),
+            None => Question::asked(conn, key).is_some(),
+        }
+    }
+
+    pub fn questions(conn: &Connection, keys: &[&str]) -> Vec<Value> {
         let mut found: Vec<Value> = keys
             .iter()
             .flat_map(|key| {
                 Question::all(conn, key)
                     .into_iter()
                     .filter(|one| one["decided"].is_null())
-                    .map(move |one| Self::listed(one, key, site))
+                    .map(move |one| Self::listed(one, key))
             })
             .collect();
         found.sort_by(|a, b| b["asked"].as_str().cmp(&a["asked"].as_str()));
@@ -89,29 +107,18 @@ impl Others<'_> {
         let linked = (link.starts_with("http://") || link.starts_with("https://"))
             && !link.contains(char::is_whitespace);
         if !linked {
-            return Err(Error::Refused(NO_LINK.into()));
+            return Err(Error::Refused(BAD_LINK.into()));
         }
         Ok(link.into())
     }
 
-    fn checked(text: &str, link: &str) -> Result<(String, String), Error> {
-        Ok((Self::text_of(text)?, Self::link_of(link)?))
-    }
-
-    pub fn noted(
-        &self,
-        conn: &mut Connection,
-        text: &str,
-        link: &str,
-        now: i64,
-    ) -> Result<String, Error> {
-        let text = Self::text_of(text)?;
-        let link = if link.is_empty() {
+    fn maybe_linked(text: &str, link: &str) -> Result<(String, String), Error> {
+        let link = if link.trim().is_empty() {
             String::new()
         } else {
             Self::link_of(link)?
         };
-        self.keep(conn, &text, &link, now)
+        Ok((Self::text_of(text)?, link))
     }
 
     pub fn decision(
@@ -121,7 +128,7 @@ impl Others<'_> {
         link: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let (text, link) = Self::checked(text, link)?;
+        let (text, link) = Self::maybe_linked(text, link)?;
         self.keep(conn, &text, &link, now)
     }
 
@@ -153,7 +160,7 @@ impl Others<'_> {
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
-        let (text, link) = Self::checked(text, link)?;
+        let (text, link) = Self::maybe_linked(text, link)?;
         let mut all = Question::all(conn, key);
         let one = all
             .iter_mut()
@@ -164,8 +171,13 @@ impl Others<'_> {
             })?;
         let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
         let said = Answer { key, text: &text }.carried(state_dir, &format!("answer-{id}.md"))?;
+        let place = if link.is_empty() {
+            String::new()
+        } else {
+            format!("\nWhere it was decided: {link}")
+        };
         let told = format!(
-            "Your user answered question {id} for the {} ({title}): {said}\nWhere it was decided: {link}\nRead it, then \
+            "Your user answered question {id} for the {} ({title}): {said}{place}\nRead it, then \
              say what you read with `prw decided {key} {id} \"<what you read>\"`.",
             one["for"].as_str().unwrap_or("others")
         );
@@ -188,3 +200,7 @@ impl Others<'_> {
         Ok(format!("Sent to {sent}"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/others.rs"]
+mod tests;

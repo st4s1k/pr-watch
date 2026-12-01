@@ -74,7 +74,7 @@ impl Chat {
     pub fn ticket(&self) -> Option<&str> {
         self.args["key"]
             .as_str()
-            .filter(|_| !self.args["pr"].is_string())
+            .filter(|_| !self.args["pr"].is_string() && self.args["question"].is_null())
     }
 
     pub fn card(&self) -> Option<&str> {

@@ -32,10 +32,6 @@
         "pickWhy": "a cancel undoes the booking.",
         "checked": "API-301's notes and Jira comments. Not answered there."
       },
-      "copies": {
-        "text": { "html": "<p>Short</p>", "plain": "Short form of the question" },
-        "jira": { "html": "<p>Whole</p>", "plain": "Whole form of the question" }
-      },
       "answer": null
     }
   ],

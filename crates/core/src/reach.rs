@@ -14,7 +14,7 @@ impl Reach {
     }
 }
 
-const LOST: [&str; 10] = [
+const LOST: [&str; 11] = [
     "timed out",
     "i/o timeout",
     "client.timeout",
@@ -25,6 +25,7 @@ const LOST: [&str; 10] = [
     "rpc failed",
     "was cut off",
     "error decoding response body",
+    "no answer from",
 ];
 
 const OFFLINE: [&str; 10] = [

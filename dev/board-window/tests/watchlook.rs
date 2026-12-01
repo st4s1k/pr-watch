@@ -725,10 +725,34 @@ fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
         "the feature runner holds the cargo tests lock"
     );
     w.cargo = vec![];
+    assert!(
+        !Watch::look_once(&mut w),
+        "the lock just freed: its turn comes"
+    );
+    w.now += 2 * 3600;
+    w.results = [doc("READY - doctor · ended it")].into();
+    assert!(Watch::look_once(&mut w), "nobody held it for 2 h: stuck");
+}
+
+#[test]
+fn a_hung_push_is_stuck_while_another_lane_holds_a_cargo_slot() {
+    let mut w = hung();
+    w.pane("pr-watch-queue", "700");
+    w.procs.extend([
+        proc(
+            "700",
+            "1",
+            600,
+            "/t/board-window/target/release/prw-dev run loop",
+        ),
+        proc("777", "700", 60, "cargo nextest run"),
+    ]);
+    w.log.push(ago(238, "[bugs]   3cf1224 passes cargo"));
+    w.cargo = vec!["777".into()];
     w.results = [doc("READY - doctor · ended it")].into();
     assert!(
         Watch::look_once(&mut w),
-        "nobody holds it: the line is no reason to wait"
+        "its push waits for no cargo: another lane's slot is no sign of life"
     );
 }
 

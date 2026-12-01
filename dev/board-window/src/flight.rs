@@ -21,6 +21,7 @@ use eframe::egui::{self, Color32, Label, RichText, Ui};
 
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
+const PLAN_HOVER: &str = "Opens the plan session under In flight";
 const BUILD_HOVER: &str = "Shows the session's steps under this card.";
 const PUSH_OPEN_HOVER: &str = "Shows the queue log's lines for this commit under this card.";
 const RELEASE_HOVER: &str = "Shows the release's suite and cut logs under this card.";
@@ -325,8 +326,9 @@ impl FlightPart {
                     StageName::Live => Some(LIVE_HOVER),
                     _ => None,
                 };
-                let build = s.name == StageName::Build && (steps || !s.session.is_empty());
-                let linked = opens || build;
+                let sessioned = matches!(s.name, StageName::Plan | StageName::Build)
+                    && (!s.session.is_empty() || (steps && s.state == StageState::Running));
+                let linked = opens || sessioned;
                 let cell = ui.scope(|ui| {
                     ui.horizontal(|ui| {
                         match mark {
@@ -352,6 +354,7 @@ impl FlightPart {
                                     .min_size(egui::vec2(0.0, 22.0)),
                             );
                             match s.name {
+                                StageName::Plan => button.clone().on_hover_text(PLAN_HOVER),
                                 StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
                                 StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
                                 StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),

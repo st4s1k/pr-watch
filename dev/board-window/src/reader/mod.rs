@@ -38,6 +38,7 @@ pub mod originlock;
 pub mod parked;
 pub mod parts;
 pub mod partsrow;
+pub mod planstep;
 pub mod procs;
 pub mod queue;
 pub mod releases;

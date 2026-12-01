@@ -104,7 +104,7 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
     cards
 }
 
-const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
+const LANES: [&str; 5] = ["App features", "App bugs", "Tests", "Tools", "Refactor"];
 
 const FOLDED: [&str; 6] = [
     "Settings",
@@ -292,7 +292,7 @@ fn every_card_is_drawn_in_reading_order() {
         h.query_all_by_label_contains("Bug queued: ").count() > 0,
         "no triage line under an error"
     );
-    for title in ["Runners", "Features", "Bugs", "Tests", "Tools"] {
+    for title in ["Runners", "App features", "App bugs", "Tests", "Tools"] {
         fold(&mut h, title);
     }
     tall(&mut h);
@@ -781,7 +781,7 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
     let mut h = board(WIDE);
     let runners = card(&h, "RUNNERS").frame;
     let name = h
-        .query_all_by_label("Bugs")
+        .query_all_by_label("App bugs")
         .map(|n| n.rect())
         .find(|r| runners.contains(r.center()))
         .unwrap();

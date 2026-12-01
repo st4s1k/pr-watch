@@ -5,6 +5,7 @@ use super::procs::{self, Proc};
 use super::runner::{Runner, State};
 use super::runners::planned;
 use super::Kept;
+use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::Error;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -30,7 +31,7 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
         "runner",
         "the runner",
         "pr-watch-queue",
-        "Features",
+        APP_FEATURES,
     ),
     (
         "bugs",
@@ -38,7 +39,7 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
         "bugs",
         "the bug runner",
         "pr-watch-bugs",
-        "Bugs",
+        APP_BUGS,
     ),
     (
         "tests",

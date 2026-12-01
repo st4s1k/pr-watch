@@ -23,9 +23,12 @@ use egui_extras::{Column, TableBuilder};
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
+pub const APP_FEATURES: &str = "App features";
+pub const APP_BUGS: &str = "App bugs";
+
 pub const RUNNERS: [(&str, &str); 5] = [
-    ("", "Features"),
-    ("bugs", "Bugs"),
+    ("", APP_FEATURES),
+    ("bugs", APP_BUGS),
     ("testfix", "Tests"),
     ("tools", "Tools"),
     ("refactor", "Refactor"),

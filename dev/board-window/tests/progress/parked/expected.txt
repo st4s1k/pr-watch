@@ -17,7 +17,7 @@ Running now
            watchdog: the bug runner has not moved for 40 min, restarted it (11:10)
   Tests    not running: new releases go untested (the watchdog starts it again)
   Tools    stopped by you
-  Bugs     stopped by you
+  App bugs stopped by you
            at 09:15: not queued: a bug that is already queued
   Fixes    stopped by you
   Refactor stopped by you

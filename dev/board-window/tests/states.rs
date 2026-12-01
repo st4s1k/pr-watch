@@ -15,7 +15,7 @@ const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
 const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 
 const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
-const NAMES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
+const NAMES: [&str; 5] = ["App features", "App bugs", "Tests", "Tools", "Refactor"];
 
 fn read() -> Value {
     saved()
@@ -79,8 +79,8 @@ fn the_maintainers_case_reads_paused_by_you_in_amber() {
         });
     }
     let h = rows(r, WIDE);
-    says(&h, "Features", "Paused by you · 17:48", AMBER);
-    says(&h, "Bugs", "Paused by you · 00:37", AMBER);
+    says(&h, "App features", "Paused by you · 17:48", AMBER);
+    says(&h, "App bugs", "Paused by you · 00:37", AMBER);
     says(&h, "Tests", "Paused by you · 00:37", AMBER);
     assert!(h.query_by_label("Waiting for an item").is_none());
     assert!(h.query_by_label("Stopping").is_none());
@@ -94,8 +94,8 @@ fn without_its_pause_a_stopping_runner_reads_stopping() {
         (x.state, x.paused) = (State::Stopping, None)
     });
     let h = rows(r, WIDE);
-    says(&h, "Bugs", "Stopping", AMBER);
-    says(&h, "Features", "Stopping", AMBER);
+    says(&h, "App bugs", "Stopping", AMBER);
+    says(&h, "App features", "Stopping", AMBER);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
     set_top_pause(&mut r, "09:00");
     set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let h = rows(r, WIDE);
-    for name in ["Features", "Bugs", "Tests", "Refactor"] {
+    for name in ["App features", "App bugs", "Tests", "Refactor"] {
         says(&h, name, "Paused by you · 09:00", AMBER);
     }
     says(&h, "Tools", "Paused by you · 08:15", AMBER);
@@ -131,19 +131,19 @@ fn each_state_has_one_colour() {
     for (state, words, colour) in cases {
         let mut r = read();
         common::runner(&mut r, "bugs", |x| (x.state, x.paused) = (state, None));
-        says(&rows(r, WIDE), "Bugs", words, colour);
+        says(&rows(r, WIDE), "App bugs", words, colour);
     }
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Paused);
-    says(&rows(r, WIDE), "Bugs", "Waits for room · 17:35", TEXT2);
+    says(&rows(r, WIDE), "App bugs", "Waits for room · 17:35", TEXT2);
     let mut r = read();
     common::runner(&mut r, "queue", |x| {
         (x.state, x.paused) = (State::Waiting, None)
     });
-    says(&rows(r, WIDE), "Features", "Waiting for an item", TEXT2);
+    says(&rows(r, WIDE), "App features", "Waiting for an item", TEXT2);
     says(
         &rows(read(), WIDE),
-        "Features",
+        "App features",
         "Waits for room · 17:35",
         TEXT2,
     );
@@ -151,13 +151,13 @@ fn each_state_has_one_colour() {
     common::runner(&mut r, "queue", |x| {
         (x.state, x.paused) = (State::Restarting, None)
     });
-    says(&rows(r, WIDE), "Features", "Restarting", AMBER);
+    says(&rows(r, WIDE), "App features", "Restarting", AMBER);
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.running = false);
-    says(&rows(r, WIDE), "Bugs", "Not running", AMBER);
+    says(&rows(r, WIDE), "App bugs", "Not running", AMBER);
     let mut r = read();
     set_lane_pauses(&mut r, &[("bugs", "10:00")]);
-    says(&rows(r, WIDE), "Bugs", "Paused by you · 10:00", AMBER);
+    says(&rows(r, WIDE), "App bugs", "Paused by you · 10:00", AMBER);
 }
 
 #[test]
@@ -186,7 +186,7 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
     says(&h, "Refactor", "state/queue.log is not there", red);
-    says(&h, "Bugs", "Waits for room · 17:35", TEXT2);
+    says(&h, "App bugs", "Waits for room · 17:35", TEXT2);
     h.get_by_label_contains("Not read");
 }
 
@@ -316,7 +316,7 @@ fn waits_in_lane_headings_are_grey() {
         *f = prw_dev::reader::flight::InFlight::Nothing
     });
     let h = rows(r, WIDE);
-    assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
+    assert_eq!(colour_of(&h, "Waits for App bugs"), TEXT2);
     let h = rows(read(), WIDE);
     assert_eq!(colour_of(&h, "Waits for room · 17:35"), TEXT2);
 }
@@ -364,7 +364,7 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     click(&mut h, "Resume", 1);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["resume bugs"]);
-    says(&h, "Bugs", "Waits for room · 17:35", TEXT2);
+    says(&h, "App bugs", "Waits for room · 17:35", TEXT2);
     says(&h, "Tests", "Paused by you · 09:00", AMBER);
     says(&h, "Tools", "Paused by you · 08:15", AMBER);
 }

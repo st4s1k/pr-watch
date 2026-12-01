@@ -4,6 +4,7 @@ use super::strings::Strings;
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::queue::checks::Checks;
+use crate::queue::devbug::DevBug;
 use crate::queue::priority::Priorities;
 use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
@@ -16,7 +17,7 @@ use std::path::Path;
 pub const ARGS: &str =
     "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 const BY: &str = "queue-add";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 #[derive(Default)]
 pub struct Said {
@@ -39,16 +40,17 @@ impl Said {
     }
 }
 
-fn lane_of(flag: &str, text: &str) -> String {
-    if !flag.is_empty() {
-        return flag.to_string();
+fn lane_of(flag: &str, text: &str) -> Result<String, &'static str> {
+    let bug = Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug");
+    let dev = bug && DevBug::is(text);
+    Ok(match flag {
+        "bugs" if dev => return Err("not queued: a dev tools bug (its files are all the dev tools') goes to the tools lane, never to App bugs: use --lane tools"),
+        "" if dev => "tools",
+        "" if bug => "bugs",
+        "" => "app",
+        named => named,
     }
-    if Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug") {
-        "bugs"
-    } else {
-        "app"
-    }
-    .to_string()
+    .to_string())
 }
 
 fn topic_of(text: &str) -> Option<&str> {
@@ -155,7 +157,10 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
             return told.fail(1, "not queued: name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
         }
     }
-    let lane = lane_of(flag, &text);
+    let lane = match lane_of(flag, &text) {
+        Ok(lane) => lane,
+        Err(why) => return told.fail(1, why),
+    };
     if lane == "refactor" && !force {
         if Checks::tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
             return told.fail(1, "not queued: a refactor item is kind refactor, not behaviour (the tag says *(S · refactor)*)");

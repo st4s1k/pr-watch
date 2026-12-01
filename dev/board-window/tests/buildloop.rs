@@ -1298,7 +1298,7 @@ fn an_item_built_on_a_held_one_is_kept_too() {
     w.ships = vec!["held".into()];
     run(&mut w);
     assert_eq!(w.starting("ship"), ["ship sha1", "ship sha2"]);
-    assert!(w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
+    assert!(w.says("  sha2 kept, not shipped: the item before it waits for the App bugs queue"));
     assert!(w.has("follow sha2 Second."), "{:?}", w.steps);
 }
 
@@ -1316,7 +1316,7 @@ fn an_item_that_does_not_replay_onto_a_held_one_is_said_and_built_again() {
         "{:?}",
         w.steps
     );
-    assert!(!w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
+    assert!(!w.says("  sha2 kept, not shipped: the item before it waits for the App bugs queue"));
 }
 
 fn lift(pick: Pick) -> Pick {

@@ -1,3 +1,4 @@
+use crate::runners::{APP_BUGS, APP_FEATURES};
 use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::items::Priority;
@@ -42,8 +43,8 @@ pub(crate) fn name(key: &str) -> &'static str {
         return LaneBuilder::kept(format!("{} {n}", name(lane.1)));
     }
     match key {
-        "queue" => "Features",
-        "bugs" => "Bugs",
+        "queue" => APP_FEATURES,
+        "bugs" => APP_BUGS,
         "testfix" => "Tests",
         "tools" => "Tools",
         _ => "Refactor",

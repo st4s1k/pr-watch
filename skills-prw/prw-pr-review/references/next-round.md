@@ -6,6 +6,8 @@ Read before step 7 of SKILL.md.
 
 A pass for news prints, after its usual lines, `since:` (the head and time of the last pass), one `new:` line per new
 word (who, kind, time, link; at most 10, then `and N more`) and, after a teammate's rebase, an `after the rebase:` line.
+A `the head moved to <sha>` line in its place means the PR left the locked head: read nothing more and run the
+`end-pass … --no-mark` it names.
 Decide only those words. Every earlier decision stands: never ask or answer again a thread an earlier pass decided.
 
 A push, a reply, or a new PR in the same story can change an old comment's truth. An event

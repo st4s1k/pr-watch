@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### start-pass fetches the head it locked before it compares a rebase
+- **Fixed** A PR pushed again while `prw review start-pass` ran no longer ends in `not a valid commit name`.
+  `start-pass` now fetches the head it locked.
+- **Changed** When the PR has already left that head, `start-pass` says `the head moved to <sha>`. It tells the session
+  to end with `--no-mark`, after a rebase only.
+
 ### The chat panel has a tab per chat, a New chat button and Clear
 
 - **Added** Each chat opens as a tab of the Chat panel. A tab's mark says it waits for you, has news or works.

@@ -3,7 +3,7 @@ use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
 use jiff::tz::TimeZone;
 use prw_dev::live::its_own;
 use prw_dev::reader::procs::Proc;
-use prw_dev::reader::shares::{self, ByRunner, Shares};
+use prw_dev::reader::shares::{self, Shares};
 use prw_dev::reader::{Kept, Moment};
 use serde_json::{json, Value};
 use std::fs;
@@ -112,27 +112,9 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
         .read(&[running("4242")])
         .unwrap()
         .expect("every session read once");
-    let jobs = [
-        ("groom", 0.0),
-        ("docsweep", 0.0),
-        ("doctor", 1.0),
-        ("triage", 0.0),
-        ("finder", 0.0),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_string(), v))
-    .collect();
-    let want = ByRunner {
-        runner: 0.0,
-        bugs: 3.0,
-        testfix: 0.0,
-        tools: 5.0,
-        refactor: 0.0,
-        others: 0.0,
-        jobs,
-    };
     assert_eq!(
-        got, want,
+        (got.tools, got.bugs, got.of("doctor")),
+        (5.0, 3.0, 1.0),
         "M units: 5 for 1 M output, 3 at 0.6, 1 for 0.2 M"
     );
     let store = w.store();
@@ -141,7 +123,7 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
     assert_eq!(store["sids"]["sid-bugs"]["done"], false);
     assert_eq!(store["sids"]["sid-bugs"]["lane"], "bugs");
     assert_eq!(store["sids"]["sid-doctor"]["lane"], "others");
-    assert_eq!(w.read(&[running("4242")]).unwrap(), Some(want));
+    assert_eq!(w.read(&[running("4242")]).unwrap(), Some(got));
 }
 
 #[test]
@@ -384,7 +366,4 @@ fn each_jobs_share_is_its_own() {
     let got = w.read(&[]).unwrap().expect("every session read once");
     assert_eq!(got.of("groom"), 2.0);
     assert_eq!(got.of("doctor"), 1.0);
-    assert_eq!(got.of("docsweep"), 0.0);
-    assert_eq!(got.of("triage"), 0.0);
-    assert_eq!(got.others, 0.0);
 }

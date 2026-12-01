@@ -93,8 +93,8 @@ fn figures_fit_in_one_row_when_wide_and_stack_when_narrow() {
 fn week_plot_draws_series_and_reports_hover() {
     let rect = Rc::new(Cell::new(Rect::NOTHING));
     let hovered = Rc::new(RefCell::new(None));
-    let rect_out = rect.clone();
-    let hovered_out = hovered.clone();
+    let rect_out = Rc::clone(&rect);
+    let hovered_out = Rc::clone(&hovered);
     let mut h = Harness::builder()
         .with_size(vec2(640.0, 260.0))
         .with_context_setup(set_up)
@@ -154,7 +154,7 @@ fn week_plot_draws_series_and_reports_hover() {
 #[test]
 fn week_plot_restores_the_prior_text_color_override() {
     let after = Rc::new(Cell::new(None));
-    let after_out = after.clone();
+    let after_out = Rc::clone(&after);
     let mut h = Harness::builder()
         .with_size(vec2(640.0, 260.0))
         .with_context_setup(|ctx| {

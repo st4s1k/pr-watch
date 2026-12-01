@@ -76,7 +76,7 @@ impl Last {
         last.state = "skipped".into();
         last.why = skip.why.into();
         last.text = format!("not rebased: {}", skip.text);
-        last.detail = skip.detail.clone();
+        last.detail.clone_from(&skip.detail);
         Self::put(ctx, &picture.key, &last)?;
         let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
             "PR Watch tries again at its next check"

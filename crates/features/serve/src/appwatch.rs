@@ -51,7 +51,7 @@ impl AppWatch {
 
     pub fn hold(self: &Arc<Self>) -> AppHold {
         self.held.fetch_add(1, Ordering::SeqCst);
-        AppHold(self.clone())
+        AppHold(Arc::clone(self))
     }
 
     pub fn due(&self, now: Instant) -> bool {
@@ -131,7 +131,7 @@ fn open_app(window: Window, why: &str) {
 }
 
 pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
-    let watch = shared.app.clone();
+    let watch = Arc::clone(&shared.app);
     if let Some(window) = watch.reopen {
         open_app(window, "after the update");
     }

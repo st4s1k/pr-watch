@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -129,7 +130,10 @@ impl Reports {
     }
 
     async fn health(State(app): State<App>, Query(ask): Query_) -> Response {
-        let (state_dir, registry) = (app.shared.state_dir.clone(), app.shared.registry.clone());
+        let (state_dir, registry) = (
+            app.shared.state_dir.clone(),
+            Arc::clone(&app.shared.registry),
+        );
         let fresh = ask.get("fresh").is_some_and(|v| v == "1");
         match tokio::task::spawn_blocking(move || {
             prw_health::Health::answer(

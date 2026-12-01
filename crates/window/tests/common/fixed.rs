@@ -153,19 +153,19 @@ impl Fixed {
 
     pub fn holding(mut self) -> (Self, Held) {
         let held = Held::default();
-        self.held = Some(held.clone());
+        self.held = Some(Arc::clone(&held));
         (self, held)
     }
 
     pub fn holding_rebase(mut self) -> (Self, HeldRebase) {
         let held = HeldRebase::default();
-        self.rebase_held = Some(held.clone());
+        self.rebase_held = Some(Arc::clone(&held));
         (self, held)
     }
 
     pub fn holding_my_prs(mut self) -> (Self, HeldMyPrs) {
         let held = HeldMyPrs::default();
-        self.prs_held = Some(held.clone());
+        self.prs_held = Some(Arc::clone(&held));
         (self, held)
     }
 

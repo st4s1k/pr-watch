@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::response::Response;
@@ -141,7 +142,7 @@ impl ChatRoutes {
     }
 
     async fn card_of(app: &State<App>, request: &Value) -> String {
-        let shared = app.shared.clone();
+        let shared = Arc::clone(&app.shared);
         let id = request["id"].as_str().unwrap_or("").to_string();
         tokio::task::spawn_blocking(move || Self::card_text(&shared, &id))
             .await

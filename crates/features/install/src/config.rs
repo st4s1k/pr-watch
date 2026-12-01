@@ -28,7 +28,7 @@ impl<'a> Config<'a> {
         let (errors, clean) = validate(&raw, true);
         if let Some((field, why)) = errors.iter().next() {
             return Err(Error::BadConfig {
-                field: field.to_string(),
+                field: field.clone(),
                 why: why.as_str().unwrap_or("not valid").into(),
             });
         }

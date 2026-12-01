@@ -63,7 +63,7 @@ impl AppAround {
     }
 
     pub fn begin(&self, relaunched: bool) {
-        let kept = self.shared.clone();
+        let kept = Arc::clone(&self.shared);
         std::thread::spawn(move || kept.keep(!relaunched));
     }
 
@@ -153,7 +153,7 @@ impl Shared {
 
 impl Around for AppAround {
     fn stop_everything(&self) -> Receiver<String> {
-        let shared = self.shared.clone();
+        let shared = Arc::clone(&self.shared);
         shared.stopping.store(true, Ordering::SeqCst);
         let (done, said) = channel();
         std::thread::spawn(move || {

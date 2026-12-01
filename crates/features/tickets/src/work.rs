@@ -182,7 +182,7 @@ impl Work {
         let key = row["key"].as_str().unwrap_or("");
         let folder = state_dir.ticket_work(key);
         std::fs::create_dir_all(&folder).map_err(|why| WorkError::NotMade {
-            folder: folder.to_path_buf(),
+            folder: folder.clone(),
             why,
         })?;
         let rules = StartFiles {

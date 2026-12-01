@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::theme::{self, Palette};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Span {
@@ -406,7 +407,7 @@ impl ChatView<'_> {
             ui,
             &response,
             rect.min,
-            galley.clone(),
+            Arc::clone(&galley),
             ink.text,
             Stroke::NONE,
         );

@@ -461,7 +461,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let fixed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
-    let calls = fixed.calls.clone();
+    let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh("chat-tickets.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
@@ -585,7 +585,7 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     prs.jira_signed_in = true;
     let mut fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
     fixed.needed = Some(NEEDED_WORLD);
-    let calls = fixed.calls.clone();
+    let calls = Arc::clone(&fixed.calls);
     let layout = common::watching::fresh("chat-needed-open.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))

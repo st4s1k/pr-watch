@@ -7,7 +7,7 @@ use std::time::Duration;
 fn soonest(add: impl FnMut(&mut Ui) + 'static) -> Duration {
     let mut h = Harness::new_ui(add);
     let seen = Arc::new(Mutex::new(Duration::MAX));
-    let s = seen.clone();
+    let s = Arc::clone(&seen);
     h.ctx.set_request_repaint_callback(move |i| {
         let mut s = s.lock().unwrap();
         *s = (*s).min(i.delay);

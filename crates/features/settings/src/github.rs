@@ -85,7 +85,7 @@ pub fn checks(clean: &Value) -> Asked {
         hosts.dedup();
         let logins: Vec<_> = hosts
             .iter()
-            .map(|host| (host.to_string(), scope.spawn(|| login_asked(host))))
+            .map(|host| ((*host).clone(), scope.spawn(|| login_asked(host))))
             .collect();
         let reads: Vec<_> = repos
             .iter()

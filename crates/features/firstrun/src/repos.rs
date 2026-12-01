@@ -107,14 +107,14 @@ impl Seen {
         };
         if let Some((at, list)) = held().get_or_insert_with(HashMap::new).get(host) {
             if at.elapsed() < KEPT {
-                return Ok(list.clone());
+                return Ok(Arc::clone(list));
             }
         }
         let github = Github::find()?;
         let list = Arc::new(Seen::of_host(&github, host)?);
         held()
             .get_or_insert_with(HashMap::new)
-            .insert(host.to_string(), (Instant::now(), list.clone()));
+            .insert(host.to_string(), (Instant::now(), Arc::clone(&list)));
         Ok(list)
     }
 

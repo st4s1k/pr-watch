@@ -211,7 +211,7 @@ impl Instructions<'_> {
     ) -> Result<(String, String), InstructionsError> {
         let place = asked["where"].as_str().unwrap_or("").to_string();
         if !place.is_empty() && place != was && !self.repos().contains(&place) {
-            return Err(InstructionsError::NotYourRepo(place.to_string()));
+            return Err(InstructionsError::NotYourRepo(place.clone()));
         }
         let value = Self::asked_text(asked, "value");
         if value.is_empty() {
@@ -233,7 +233,7 @@ impl Instructions<'_> {
             return Err(InstructionsError::Refused(format!("No file at {value}")));
         }
         if kind == "skill" && !Self::skills().contains(&value) {
-            return Err(InstructionsError::NoSkill(value.to_string()));
+            return Err(InstructionsError::NoSkill(value.clone()));
         }
         Ok((place, value))
     }
@@ -410,7 +410,7 @@ impl Instructions<'_> {
     pub fn choose_mine(&self, asked: &Value) -> Result<(), InstructionsError> {
         let skill = asked["skill"].as_str().unwrap_or("").trim().to_string();
         if !skill.is_empty() && !Self::skills().contains(&skill) {
-            return Err(InstructionsError::NoSkill(skill.to_string()));
+            return Err(InstructionsError::NoSkill(skill.clone()));
         }
         if self.mine_picked() == skill {
             return Ok(());

@@ -241,7 +241,7 @@ impl FirstPr<'_> {
         );
         let watched = Settings::of(state_dir)
             .repo(&here.repo)
-            .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.to_string()))?;
+            .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
         if step.as_deref() == Some("pr") {
             if let Some(url) = Self::listed(&watched, here.branch_or(ticket))? {
                 Self::keep_opened(conn, &here.repo, &url, ticket, now)?;

@@ -181,7 +181,7 @@ impl Report {
             .map(|hint| Message(&Message(hint).redacted()).one_line());
         record.link = link.map(|link| Message(link).redacted()).or(record.link);
         record.pr = given.pr.or(record.pr);
-        record.reporter = given.reporter.clone();
+        record.reporter.clone_from(&given.reporter);
         record.count += 1;
         record.last_seen = now;
         record.version = version.map(String::from).or(record.version);

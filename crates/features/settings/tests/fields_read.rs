@@ -2,8 +2,12 @@ use std::fs;
 use std::path::Path;
 
 use prw_settings::fields::FIELDS;
+use prw_settings::table::SETTINGS;
 
-const UNREAD: &[&str] = &[];
+const UNREAD: &[&str] = &[
+    "auto_review.models.channel.model",
+    "auto_review.models.channel.effort",
+];
 
 const READ_THROUGH: &[(&str, &str)] = &[("review_level", "Level::for_auto(")];
 
@@ -46,6 +50,33 @@ fn every_setting_is_read_by_code_outside_settings_and_pages() {
         }
         if read && listed {
             wrong.push(format!("{} is read now: take it off UNREAD", field.key));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn every_model_row_is_read_by_the_row_table() {
+    let table =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../features/sessions/src/options.rs");
+    let table = fs::read_to_string(table).unwrap();
+    let mut wrong = Vec::new();
+    for part in SETTINGS
+        .iter()
+        .flat_map(|setting| setting.parts.iter())
+        .filter(|part| part.key.starts_with("auto_review.models."))
+    {
+        let row = part.key.split('.').nth(2).unwrap();
+        let read = table.contains(&format!("\"{row}\""));
+        let listed = UNREAD.contains(&part.key);
+        if !read && !listed {
+            wrong.push(format!(
+                "{}: `{row}` is read by no code: use it or remove it",
+                part.key
+            ));
+        }
+        if read && listed {
+            wrong.push(format!("{} is read now: take it off UNREAD", part.key));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

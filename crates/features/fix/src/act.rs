@@ -20,7 +20,7 @@ use prw_pr::request::PullRequest;
 use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 
@@ -321,6 +321,7 @@ impl Act {
             folder: Some(folder),
             input: &text,
             short: false,
+            pass: Pass::Full,
         };
         match Launcher::of(fixes.state_dir).start(&job)? {
             Started::Started(id) => {

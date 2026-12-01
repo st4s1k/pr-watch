@@ -1,4 +1,5 @@
 use super::*;
+use crate::options::Pass;
 
 #[test]
 fn a_review_adds_the_tickets_folder_when_it_exists() {
@@ -74,6 +75,7 @@ fn a_resumed_window_hears_only_the_job_s_words() {
         folder: None,
         input: "the news",
         short: false,
+        pass: Pass::Full,
     };
     let mut options = Options::of(&job, &StateDir::new("/no/such/state"), "orders-201-review");
     options.prompt = "first prompt".into();
@@ -92,6 +94,7 @@ fn a_session_s_environment_names_its_kind() {
         folder: None,
         input: "",
         short: false,
+        pass: Pass::Full,
     };
     let env = Launcher::of(&state).environment(Path::new("/bin/prw"), &job, Kind::Review, "id");
     assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
@@ -123,6 +126,7 @@ fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
         folder: None,
         input: "the context",
         short: false,
+        pass: Pass::Full,
     }
 }
 
@@ -185,4 +189,23 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
     let env =
         Launcher::of(&state).environment(Path::new("/bin/prw"), &job, Kind::Chat, "orders-chat");
     assert!(env.contains(&("PR_WATCH_BACKGROUND".to_string(), "orders-chat".to_string())));
+}
+
+#[test]
+fn a_resumed_recheck_keeps_the_recheck_row() {
+    let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
+    let wanted = Record {
+        id: "orders-201-review".into(),
+        kind: Kind::Review,
+        pr: "orders#201".into(),
+        pass: Pass::Recheck,
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &wanted, false).unwrap();
+    let kept = Record::get(&conn, &wanted.id).unwrap().unwrap();
+    let job = Launcher::job_again(&kept, "201", "the news");
+    let settings = Settings::from(json!({"auto_review": {"models": {
+        "full": {"model": "m-full"}, "recheck": {"model": "m-recheck"},
+    }}}));
+    assert_eq!(Options::model(&job, &settings).name, "m-recheck");
 }

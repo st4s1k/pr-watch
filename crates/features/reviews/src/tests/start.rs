@@ -29,3 +29,40 @@ fn a_pass_is_reported_after_ten_minutes_once() {
         "a newer pass"
     );
 }
+
+#[test]
+fn a_pass_is_chosen_from_what_was_seen() {
+    let others = |ended, by_hand| Seen::Others { ended, by_hand };
+    let mine = |text_only, recheck| Seen::Mine { text_only, recheck };
+    let cases = [
+        (others(false, false), Pass::Full),
+        (others(true, false), Pass::Recheck),
+        (others(true, true), Pass::Full),
+        (mine(false, false), Pass::MineFirst),
+        (mine(false, true), Pass::MineRecheck),
+        (mine(true, true), Pass::Description),
+        (Seen::Short, Pass::Full),
+    ];
+    for (number, (seen, pass)) in cases.into_iter().enumerate() {
+        assert_eq!(seen.pass(), pass, "case {number}");
+    }
+}
+
+#[test]
+fn only_a_new_text_at_the_head_read_is_text_only() {
+    let dir = std::env::temp_dir().join(format!("prw-rv-text-only-{}", std::process::id()));
+    let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let notes = prw_core::keep::Keep::on(&conn);
+    let only = |head, other| TextPass::text_only(&conn, "orders#7", head, other);
+    notes
+        .note_put("text-read", "orders#7", r#"{"head":"abc","print":"p"}"#)
+        .unwrap();
+    assert!(!only("abc", false), "the text did not change");
+    notes
+        .note_put(crate::textpass::CHANGED, "orders#7", "edited")
+        .unwrap();
+    assert!(only("abc", false));
+    assert!(!only("def", false), "another head");
+    assert!(!only("abc", true), "something else changed too");
+    std::fs::remove_dir_all(dir).unwrap();
+}

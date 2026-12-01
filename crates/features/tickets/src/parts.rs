@@ -8,7 +8,7 @@ use prw_core::store::Connection;
 use prw_core::{keep, log, paths};
 use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::{end::End, launch};
 use serde_json::{json, Value};
@@ -170,6 +170,7 @@ impl Parts {
             folder: Some(folder.into()),
             input: &input,
             short: false,
+            pass: Pass::Full,
         };
         match Launcher::of(state_dir).start(&job) {
             Ok(launch::Started::Started(id)) => {

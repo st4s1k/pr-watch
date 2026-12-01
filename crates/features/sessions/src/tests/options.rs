@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 
 #[test]
 fn a_job_with_no_pr_yet_has_no_pr_key() {
@@ -10,6 +11,7 @@ fn a_job_with_no_pr_yet_has_no_pr_key() {
         folder: None,
         input: "",
         short: false,
+        pass: Pass::Full,
     };
     assert_eq!(job("").pr_key(), "");
     assert_eq!(job("171").pr_key(), "acme-orders#171");
@@ -24,6 +26,7 @@ fn name(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         folder: None,
         input: "",
         short: false,
+        pass: Pass::Full,
     }
     .name()
 }
@@ -137,6 +140,7 @@ fn job(kind: Kind, short: bool) -> Job<'static> {
         folder: None,
         input: "",
         short,
+        pass: Pass::Full,
     }
 }
 
@@ -199,4 +203,76 @@ fn a_chat_s_first_prompt_is_its_context_alone() {
     assert!(Options::of(&plan, &state, "id")
         .prompt
         .contains("Your words:"));
+}
+
+const REVIEW_PASSES: [(Pass, &str); 5] = [
+    (Pass::Full, "full"),
+    (Pass::Recheck, "recheck"),
+    (Pass::MineFirst, "mine_first"),
+    (Pass::MineRecheck, "mine_recheck"),
+    (Pass::Description, "description"),
+];
+
+fn rows(names: &[&str]) -> Settings {
+    let models: serde_json::Map<_, _> = names
+        .iter()
+        .map(|row| {
+            let model = json!({"model": format!("m-{row}"), "effort": format!("e-{row}")});
+            (row.to_string(), model)
+        })
+        .collect();
+    Settings::from(json!({"auto_review": {"models": models}}))
+}
+
+fn model_of(kind: Kind, pass: Pass, settings: &Settings) -> (String, String) {
+    let model = Options::model(
+        &Job {
+            pass,
+            ..job(kind, false)
+        },
+        settings,
+    );
+    (model.name, model.effort)
+}
+
+#[test]
+fn each_review_pass_reads_its_own_row() {
+    let settings = rows(&REVIEW_PASSES.map(|(_, row)| row));
+    for (pass, row) in REVIEW_PASSES {
+        assert_eq!(
+            model_of(Kind::Review, pass, &settings),
+            (format!("m-{row}"), format!("e-{row}")),
+            "{pass:?}"
+        );
+    }
+}
+
+#[test]
+fn a_review_pass_left_at_default_has_no_model_or_effort() {
+    let missing = rows(&[]);
+    let default = Settings::from(
+        json!({"auto_review": {"models": {"recheck": {"model": "default", "effort": "default"}}}}),
+    );
+    for settings in [missing, default] {
+        assert_eq!(
+            model_of(Kind::Review, Pass::Recheck, &settings),
+            (String::new(), String::new())
+        );
+    }
+}
+
+#[test]
+fn fix_chat_and_check_read_their_own_rows_whatever_the_pass() {
+    let settings = rows(&["fix", "chat", "checks", "recheck"]);
+    for (kind, row) in [
+        (Kind::Fix, "fix"),
+        (Kind::Chat, "chat"),
+        (Kind::Check, "checks"),
+    ] {
+        assert_eq!(
+            model_of(kind, Pass::Recheck, &settings).0,
+            format!("m-{row}"),
+            "{kind:?}"
+        );
+    }
 }

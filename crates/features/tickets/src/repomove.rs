@@ -2,7 +2,11 @@ use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::launch::Launcher;
-use prw_sessions::{end::End, options::Job, record::Record};
+use prw_sessions::{
+    end::End,
+    options::{Job, Pass},
+    record::Record,
+};
 
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -97,6 +101,7 @@ impl RepoMove {
             folder: None,
             input: "",
             short: false,
+            pass: Pass::Full,
         }
         .name();
         Record::rename(conn, &session.id, &id)?;

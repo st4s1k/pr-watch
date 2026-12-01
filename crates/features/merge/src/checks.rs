@@ -18,7 +18,7 @@ use prw_pr::request::PullRequest;
 use prw_pr::rerun::Rerun;
 use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
 
 use crate::Error;
@@ -230,6 +230,7 @@ impl<'a> Checks<'a> {
             folder: Some(folder),
             input: &text,
             short: false,
+            pass: Pass::Full,
         };
         match Launcher::of(ctx.state_dir).start(&job)? {
             Started::Started(id) => Ok(format!("the check session {id} started")),

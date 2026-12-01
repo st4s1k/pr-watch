@@ -15,6 +15,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::event::PrEvent;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -219,11 +220,7 @@ impl PrivateReview {
     );
         let pr_key: PrKey = key.parse()?;
         if !short {
-            let since = if picture.private_head.is_empty() {
-                decided_at.as_deref().unwrap_or_default()
-            } else {
-                &picture.private_head
-            };
+            let since = Self::since(&picture, decided_at.as_deref());
             if let Some(watched) = Settings::of(state_dir).repo(pr_key.repo()) {
                 for line in PrivateReview::recheck_lines(
                     &watched,
@@ -426,6 +423,18 @@ impl PrivateReview {
         &sha[..sha.len().min(7)]
     }
 
+    pub fn since<'a>(picture: &'a Picture, decided_at: Option<&'a str>) -> &'a str {
+        if picture.private_head.is_empty() {
+            decided_at.unwrap_or_default()
+        } else {
+            &picture.private_head
+        }
+    }
+
+    pub fn rechecks(since: &str, head: &str, decided: bool) -> bool {
+        !since.is_empty() && (since != head || decided)
+    }
+
     pub fn recheck_lines(
         repo: &Repo,
         pr: &PrKey,
@@ -436,21 +445,22 @@ impl PrivateReview {
         found: bool,
     ) -> Vec<String> {
         let number = pr.number();
-        if since.is_empty() && found {
-            return vec!["pass: a full review again: the last review's head is not kept; review the whole PR and check each earlier finding listed below".into()];
-        }
-        if since.is_empty() {
-            return vec!["pass: a full review: the first private review of this PR".into()];
-        }
-        if since == head && decided {
-            return vec![format!(
-            "pass: a recheck at {}, the head reviewed before: the code is the same, the story's decisions changed: check each criterion and each earlier finding against them; a new finding only where the code goes against a decision, or for a real defect",
-            Self::short_sha(since)
-        )];
+        if !Self::rechecks(since, head, decided) {
+            let line = if !since.is_empty() {
+                format!(
+                    "pass: a full review: Review now at {}, the head reviewed before: review the whole PR as a first review",
+                    Self::short_sha(since)
+                )
+            } else if found {
+                "pass: a full review again: the last review's head is not kept; review the whole PR and check each earlier finding listed below".into()
+            } else {
+                "pass: a full review: the first private review of this PR".into()
+            };
+            return vec![line];
         }
         if since == head {
             return vec![format!(
-            "pass: a full review: Review now at {}, the head reviewed before: review the whole PR as a first review",
+            "pass: a recheck at {}, the head reviewed before: the code is the same, the story's decisions changed: check each criterion and each earlier finding against them; a new finding only where the code goes against a decision, or for a real defect",
             Self::short_sha(since)
         )];
         }

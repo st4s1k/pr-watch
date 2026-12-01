@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session takes the model row of its pass
+
+- **Fixed** A recheck, your first review, your recheck and the description pass now start on their
+  own row in Settings › Model per kind of session. Before, every review used the full review's row.
+- **Fixed** A row left at Default adds no model and no effort to the session. The conflict and
+  failing-check short passes still use the full review's row.
+
 ### A session is told which call reads a ticket's description
 
 - **Fixed** A review session reads a ticket's description on its first call. Its word list now names

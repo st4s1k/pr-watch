@@ -42,11 +42,15 @@ impl TextPass {
         ))
     }
 
+    pub fn text_only(conn: &Connection, key: &str, head: &str, other: bool) -> bool {
+        Self::marked(conn, key).is_some()
+            && !other
+            && Self::read_of(conn, key).is_some_and(|(read, _)| read == head)
+    }
+
     pub fn begin(ctx: &mut Ctx, key: &str, other: bool) -> Result<bool, Failure> {
         let picture = ctx.picture(key)?;
-        let only = Self::marked(ctx.conn, key).is_some()
-            && !other
-            && Self::read_of(ctx.conn, key).is_some_and(|(head, _)| head == picture.head);
+        let only = Self::text_only(ctx.conn, key, &picture.head, other);
         keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         let read = json!({"head": picture.head, "print": Self::print_of(&picture)});

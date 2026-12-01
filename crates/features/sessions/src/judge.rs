@@ -7,7 +7,7 @@ use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
 
 use crate::launch::{Launcher, Started};
-use crate::options::Job;
+use crate::options::{Job, Pass};
 use crate::record::{Change, Record};
 use crate::signs::Sign;
 use crate::tail::Call;
@@ -137,6 +137,7 @@ impl Judge<'_> {
             folder: None,
             input: text,
             short: false,
+            pass: Pass::Full,
         };
         if let Started::Started(judge) = Launcher::of(self.state_dir).start(&job)? {
             log::action(&format!("{id}: a look at it started ({judge}): {why}"));

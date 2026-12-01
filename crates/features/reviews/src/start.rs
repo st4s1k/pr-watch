@@ -9,8 +9,9 @@ use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_core::wire::{self, Failure};
 use prw_pr::engine::{Ctx, PASS};
+use prw_pr::picture::Picture;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 
 use crate::act::Act;
@@ -20,7 +21,10 @@ use crate::mine::PrivateReview;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
+use crate::refschange::RefsChange;
 use crate::rules::Rules;
+use crate::textpass::TextPass;
+use crate::ticketprint::{Decided, TicketPrint};
 use crate::time::Day;
 use crate::Error;
 
@@ -35,6 +39,30 @@ const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
 pub struct Start;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Seen {
+    Short,
+    Mine { text_only: bool, recheck: bool },
+    Others { ended: bool, by_hand: bool },
+}
+
+impl Seen {
+    fn pass(self) -> Pass {
+        match self {
+            Seen::Mine {
+                text_only: true, ..
+            } => Pass::Description,
+            Seen::Mine { recheck: true, .. } => Pass::MineRecheck,
+            Seen::Mine { .. } => Pass::MineFirst,
+            Seen::Others {
+                ended: true,
+                by_hand: false,
+            } => Pass::Recheck,
+            Seen::Short | Seen::Others { .. } => Pass::Full,
+        }
+    }
+}
 
 impl Start {
     pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
@@ -163,6 +191,32 @@ impl Start {
             .saturating_sub(Self::workers_in(ctx, state_dir, queue)?.len()))
     }
 
+    fn seen(
+        ctx: &Ctx,
+        key: &str,
+        picture: &Picture,
+        by_hand: bool,
+        short: bool,
+    ) -> Result<Seen, Failure> {
+        if short {
+            return Ok(Seen::Short);
+        }
+        if !picture.mine {
+            let ended = ReviewPass::of(key)
+                .ended_head(ctx)?
+                .is_some_and(|head| !head.is_empty());
+            return Ok(Seen::Others { ended, by_hand });
+        }
+        let other = TicketPrint::marked(ctx.conn, key).is_some()
+            || RefsChange::marked(ctx.conn, key).is_some();
+        let decided = Decided::at(ctx.conn, key);
+        let since = PrivateReview::since(picture, decided.as_deref());
+        Ok(Seen::Mine {
+            text_only: TextPass::text_only(ctx.conn, key, &picture.head, other),
+            recheck: PrivateReview::rechecks(since, &picture.head, decided.is_some()),
+        })
+    }
+
     pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
@@ -196,6 +250,7 @@ impl Start {
                 .unwrap_or_default();
             Self::first_words(repo, &gh_repo, &number, &picture.head, by_hand, &news)
         };
+        let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
         let job = Job {
             kind: Kind::Review,
             repo,
@@ -204,6 +259,7 @@ impl Start {
             folder: None,
             input: &words,
             short: short.is_some(),
+            pass,
         };
         let go = || {
             if picture.mine {

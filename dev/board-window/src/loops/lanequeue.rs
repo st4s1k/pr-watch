@@ -4,16 +4,15 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
 use crate::queue::pictures::{drawn, named, Wait, Waits};
-use crate::queue::vip::Vip;
 use crate::queue::Queue;
-use crate::reader::items::{self, Item};
+use crate::reader::items::{self, Item, Priority};
 use crate::reader::order::Order;
-use crate::reader::parts::Parts;
 use crate::reader::queue::{known, text_in, At};
-use crate::reader::{parts, vipneeds, Kept};
+use crate::reader::{parts, priorityneeds, Kept};
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -129,6 +128,7 @@ impl LaneQueue<'_> {
             title: item.title.clone(),
             text: ship.words(&ship.lane.folder, &item.id).unwrap_or_default(),
             size: item.size.word().to_string(),
+            level: item.priority(),
         }
     }
 
@@ -140,15 +140,24 @@ impl LaneQueue<'_> {
             &ship.lane.folder,
             Lane::state_of(&ship.lane.env),
         );
-        Order {
+        let lifted = priorityneeds::lifted(kept, &ship.q.tools);
+        let level = |at: usize| {
+            priorityneeds::level_of(&lifted, &free[at].id, free[at].priority())
+        };
+        let mut picks = Order {
             items: free,
             turn,
             now: Timestamp::now(),
         }
-        .picks()
-        .into_iter()
-        .map(|at| self.pick_of(&free[at]))
-        .collect()
+        .picks();
+        picks.sort_by_key(|at| Reverse(level(*at)));
+        picks
+            .into_iter()
+            .map(|at| Pick {
+                level: level(at),
+                ..self.pick_of(&free[at])
+            })
+            .collect()
     }
 
     pub fn first_item(&self) -> Option<Pick> {
@@ -169,41 +178,29 @@ impl LaneQueue<'_> {
         .unwrap_or_default()
     }
 
-    pub fn vip_item(&self, skip: &dyn Fn(&Pick) -> bool) -> Option<Pick> {
-        self.vip_picks(skip).into_iter().next()
-    }
-
-    fn vip_picks(&self, skip: &dyn Fn(&Pick) -> bool) -> Vec<Pick> {
-        let (q, lane) = (&self.0.q, self.0.lane.folder.as_str());
-        let queued: Vec<String> = q
-            .items_in("queued", lane)
-            .into_iter()
-            .map(|item| item.name)
-            .collect();
-        Vip(q).live(lane, &queued);
+    pub fn first_lifted(&self, skip: &dyn Fn(&Pick) -> bool) -> Option<Pick> {
         let mut kept = Kept::default();
-        let lifted = vipneeds::lifted(&mut kept, &q.tools);
-        if lifted.is_empty() {
-            return vec![];
+        if priorityneeds::lifted(&mut kept, &self.0.q.tools).is_empty() {
+            return None;
         }
         let free = self.buildable(&mut kept);
-        lifted
-            .iter()
-            .filter_map(|id| {
-                free.iter()
-                    .find(|item| item.id == *id)
-                    .map(|item| self.pick_of(item))
-                    .filter(|pick| !skip(pick))
-            })
-            .collect()
+        self.ordered(&mut kept, &free)
+            .into_iter()
+            .find(|pick| pick.level >= Priority::High && !skip(pick))
     }
 
-    pub fn vip_done(&self, name: &str) {
-        let (ship, id) = (self.0, name.strip_suffix(".json").unwrap_or(name));
-        let lane = ship.lane.folder.as_str();
-        if !ship.words(lane, id).is_some_and(|text| Parts::more(&text)) {
-            let _ = Vip(&ship.q).done(lane, id);
-        }
+    pub fn urgent_ids(&self) -> Vec<String> {
+        let mut kept = Kept::default();
+        let lifted = priorityneeds::lifted(&mut kept, &self.0.q.tools);
+        items::folder(&mut kept, &self.0.q.pairs.root, &self.0.lane.folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .filter(|item| {
+                priorityneeds::level_of(&lifted, &item.id, item.priority()) == Priority::Urgent
+            })
+            .map(|item| item.id)
+            .collect()
     }
 
     pub fn new_items(&self) -> Vec<String> {

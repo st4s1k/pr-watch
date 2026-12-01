@@ -1,5 +1,5 @@
 use super::found::Found;
-use super::text::no_dots;
+use super::priority::LaneRow;
 use super::Queue;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
@@ -7,26 +7,15 @@ use crate::cmds::told::Told;
 use crate::control::{refused, tag_of};
 use crate::error::IoAt;
 use crate::reader::doctors::{LANES, RUNNERS};
+use crate::reader::items::Priority;
 use crate::Error;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-type Lane = (&'static str, &'static str, &'static str);
-
 pub struct Vip<'a>(pub &'a Queue);
 
 impl Vip<'_> {
-    pub fn lane_of(word: &str) -> Option<Lane> {
-        let rows = &LANES[..RUNNERS];
-        let word = if word == "features" { "app" } else { word };
-        let row = rows
-            .iter()
-            .find(|l| l.1 == word)
-            .or_else(|| rows.iter().find(|l| l.0 == word));
-        row.map(|l| (l.0, l.1, l.3))
-    }
-
     fn file(&self, id: &str) -> Option<PathBuf> {
         let name = LANES[..RUNNERS].iter().find(|l| l.0 == id)?.1;
         let moved = fs::read_to_string(DevHome::of(&self.0.tools).join("state/.lane-ids"))
@@ -65,29 +54,7 @@ impl Vip<'_> {
         wrote.at(file.display().to_string())
     }
 
-    pub(crate) fn live(&self, id: &str, names: &[String]) -> Vec<Value> {
-        let list = self.marks(id);
-        if names.is_empty() {
-            return list;
-        }
-        let live: Vec<Value> = list
-            .iter()
-            .filter(|m| names.iter().any(|name| m["item"] == name.as_str()))
-            .cloned()
-            .collect();
-        if live.len() != list.len() {
-            let _ = self.save(id, &live);
-        }
-        live
-    }
-
-    pub(crate) fn text(&self, id: &str) -> String {
-        self.file(id)
-            .and_then(|file| fs::read_to_string(file).ok())
-            .unwrap_or_default()
-    }
-
-    pub(crate) fn done(&self, id: &str, name: &str) -> Result<(), Error> {
+    fn unmark(&self, id: &str, name: &str) -> Result<(), Error> {
         let list = self.marks(id);
         let left: Vec<Value> = list.iter().filter(|m| m["item"] != name).cloned().collect();
         if left.len() == list.len() {
@@ -97,84 +64,22 @@ impl Vip<'_> {
         }
     }
 
-    pub(crate) fn folded(
-        &self,
-        lane: &str,
-        ids: &[&str],
-        id: &str,
-        title: &str,
-    ) -> Result<(), Error> {
-        let list = self.marks(lane);
-        let Some(first) = list
-            .iter()
-            .position(|m| ids.iter().any(|i| m["item"] == *i))
-        else {
-            return Ok(());
-        };
-        let mut moved = list[first].clone();
-        moved["item"] = json!(id);
-        moved["title"] = json!(title);
-        let left: Vec<Value> = list
-            .iter()
-            .enumerate()
-            .filter_map(|(n, m)| match n {
-                n if n == first => Some(moved.clone()),
-                _ if ids.iter().any(|i| m["item"] == *i) => None,
-                _ => Some(m.clone()),
-            })
-            .collect();
-        self.save(lane, &left)
-    }
 
-    fn plain(text: &str) -> String {
-        no_dots(&text.split_whitespace().collect::<Vec<_>>().join(" ")).to_lowercase()
-    }
-
-    fn find_item(&self, name: &str, args: &[String]) -> Result<(Lane, Found), Told> {
+    fn find_item(&self, name: &str, args: &[String]) -> Result<(LaneRow, Found), Told> {
         let [word, rest @ ..] = args else {
             return Err(Vip::usage(name));
         };
         if rest.is_empty() {
             return Err(Vip::usage(name));
         }
-        let Some(lane) = Vip::lane_of(word) else {
+        let Some(lane) = Priority::lane_of(word) else {
             let names: Vec<&str> = LANES[..RUNNERS].iter().map(|l| l.1).collect();
             return Err(refused(format!(
                 "no build loop {word}: {}",
                 names.join(", ")
             )));
         };
-        self.resolve(lane, &rest.join(" ")).map(|hit| (lane, hit))
-    }
-
-    pub(crate) fn resolve(&self, lane: Lane, start: &str) -> Result<Found, Told> {
-        let want = Vip::plain(start);
-        let file_name = start.trim().trim_end_matches(".item");
-        let all = self.0.items_in("queued", lane.0);
-        let (exact, others): (Vec<Found>, Vec<Found>) = all
-            .into_iter()
-            .partition(|i| i.name == file_name || Vip::plain(&i.title) == want);
-        let mut hits = if exact.is_empty() {
-            others
-                .into_iter()
-                .filter(|i| !want.is_empty() && Vip::plain(&i.title).starts_with(&want))
-                .collect()
-        } else {
-            exact
-        };
-        if hits.len() != 1 {
-            let names: Vec<&str> = hits.iter().map(|h| h.name.as_str()).collect();
-            let why = if hits.is_empty() {
-                format!("no item called \"{start}\" in {}'s queue", lane.2)
-            } else {
-                format!(
-                    "more than one item starts \"{start}\": {}",
-                    names.join(", ")
-                )
-            };
-            return Err(refused(why));
-        }
-        Ok(hits.remove(0))
+        Priority::resolve(self.0, lane, &rest.join(" ")).map(|hit| (lane, hit))
     }
 
     fn usage(name: &str) -> Told {
@@ -285,7 +190,7 @@ impl Vip<'_> {
         if !list.iter().any(|m| m["item"] == hit.name.as_str()) {
             return refused(format!("\"{}\" is not VIP", hit.title));
         }
-        if let Err(why) = self.done(id, &hit.name) {
+        if let Err(why) = self.unmark(id, &hit.name) {
             return Told::failed(1, why.to_string());
         }
         files::say(

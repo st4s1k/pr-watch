@@ -122,12 +122,8 @@ impl ToolsWorld for Real {
         LaneQueue(self.ship()).first_item()
     }
 
-    fn vip_item(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).vip_item(&|_| false)
-    }
-
-    fn vip_done(&mut self, name: &str) {
-        LaneQueue(self.ship()).vip_done(name);
+    fn first_lifted(&mut self) -> Option<Pick> {
+        LaneQueue(self.ship()).first_lifted(&|_| false)
     }
 
     fn picture_ready(&mut self, pick: &Pick) -> bool {

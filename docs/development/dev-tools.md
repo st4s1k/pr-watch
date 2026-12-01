@@ -260,7 +260,7 @@ parks and the queue goes on. A release waits for the full suite.
   that program itself). It starts again by itself on a new build of `prw-dev`.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
   one-look item stopped the runner after two parts, so each part built resets the count).
-- An item with parts left keeps its lane until its last part ships. A VIP item with parts left goes before a plain item. Parking an item ends its running session without resume or fallback.
+- An item with parts left keeps its lane until its last part ships. A high item with parts left goes before any item of the same or a lower priority. Parking an item ends its running session without resume or fallback.
 - The next part starts on the part in its checks. A part's build writes the item's new text in its own file, `state/items/<folder>-<slug>.part-<N>.item`, and the next part builds from that text. A part with no such file waits for its push. A fix of the part before it can leave the next part unable to replay. It is then built again, with no park. A park of the part before it drops the next part, and removes the item's part files.
 
 ## Adding to the queue (2026-10-01)
@@ -281,7 +281,7 @@ fold. A building part is refused. A Pause skips the question, and a runner's own
 queued alone whatever comes back.
 
 When an item ships, `queuedir done` (in `prw-dev`) moves it to `done/<lane>/`. A second commit (`shipped:`) then takes its files off the
-disk. Git keeps them in the done commit, where the board's Done reads its size and VIP tag. The same commit frees what waited
+disk. Git keeps them in the done commit, where the board's Done reads its size and priority. The same commit frees what waited
 for the item: its id leaves the Needs of every queued, later and parked item. A later or parked item left with no need goes
 back in the queue.
 Then a commit on main deletes the item's spec files in `specs/` that its text names and no other queued, later or parked item and no tracked file names
@@ -297,7 +297,7 @@ A code step moves what it can prove. A model session decides the rest. It asks n
 decision settles stays as it is. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
 A model sweep is a refill, a daily or a weekly one. No sweep starts while a Pause or a red health check holds the sessions
 (the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `board-window/src/reader/order.rs` is the
-one order of a list (S docs items first, oldest first, then items over 3 days old, then the turns S S S M M L; VIP marks lift items over it). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
+one order of a list (S docs items first, oldest first, then items over 3 days old, then the turns S S S M M L; a higher priority goes over it). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
 together, tools are another thing, groom it only when a tool item is added to the queue") one short groom session
 starts. On an add it also drops what it proves shipped or duplicated. It carries out two
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
@@ -443,31 +443,32 @@ rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds f
 release is 3 hours old. A doctor's `prw-dev run release again` never waits for them: that version was decided. After the wait the cut runs the full suite (the chain above), and waits again for the items a red suite queued. The Bugs
 queue draws a teal tag before the first row not in the next release.
 
-## VIP (2026-10-27)
+## Priority (2026-12-01)
 
-The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
-than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
-waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
-`vip`, `unvip` and `vip-move` (the VIP order, one place up or down) are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lanequeue.rs`.
+The maintainer, 2026-12-01: "add priority column and decide ordering there ... groom could be aware of priority and decide
+on what has more priority for each lane, low/medium/high/urgent + ordering within same priority". It replaces VIP.
+
+Each queue item has one priority: low, medium, high or urgent (`priority` in its JSON, `priority_by` who set it). An item
+with none reads as medium. An old `"vip": true` field reads as high, and a move of the file writes it as `priority`.
+An old `state/vip-<lane>.json` is read once by `queuedir sync`: its queued items become high, set by the maintainer, and
+the file is deleted (`board-window/src/queue/priority.rs`).
+
+A lane builds its highest priority first. Inside one priority the queue order decides (`board-window/src/loops/lanequeue.rs`).
+A high item skips the Bugs wait, and its build is never called stuck. Your Pause, Pause here, Stop and a red health check
+still hold it. A high item with parts left keeps its builder: the next part goes before any item of the same or a lower
+priority.
+
+A high or urgent item waits for the items it needs. Each item it needs counts at that priority too, all the way down, in
+any lane (the maintainer, 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps
+become vip and so on"). The queue is read, and the lift is worked out then. It is never written. Lower the top item and its
+needs go back to their places (`board-window/src/reader/priorityneeds.rs`). A need may be `<id>#<N>`: it is met once part N
+of that item is built, and the lift stops then. The priority goes into the done file with the item.
+
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 A word to the dev chat goes through `board-window/src/session/tell.rs`.
-
-A topic that blocks work can be VIP too: its State line holds ", VIP (<the block>)" after the first word, and it sorts first in the topic lists. An item whose text has a line `Topic: ~/.pr-watch-dev/topics/<name>.md` of a VIP topic is marked VIP by queue-add (it says "by topic <name>"). A release whose suite is red marks its new tests-lane fixes VIP (it says "by the release"), and its parked-test topic is VIP.
-
-A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
-2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
-The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go
-back to their places (`board-window/src/reader/vipneeds.rs`).
-The mark stays until the item ships. Then `queuedir done` drops it and writes `"vip": true` into the done file, so Done keeps a VIP tag
-(the maintainer, 2026-11-08: "a VIP tag everywhere").
-A need may be `<id>#<N>`: it is met once part N of that item is built, and the lift stops then (2026-11-09).
-VIP is the one mark that puts an item first (the maintainer, 2026-11-21: "having pin and vip is confusing", "it's deletion
-mostly"). There is no pin: no `pinned` field, no `queuedir pin`, no `move ... pinned`. What pinned an item now marks it VIP
-through the same `vip` code: the groom (`run vip <lane> "<title start>"`), the watchdog's tend for the head of a stuck lane's chain, and
-`queuedir retry`. An old `"pinned": true` in an item file is read and ignored, and a rewrite of the file drops it.
 
 ## The tests runner (2026-10-22)
 

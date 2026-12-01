@@ -75,7 +75,7 @@ impl Pairs {
         if there != from && self.root.join(&there).exists() {
             return Err(Error::Refused(format!("{there}: already there")));
         }
-        let wrote = self.write(to, &change(item))?;
+        let wrote = self.write(to, &change(item).modern())?;
         if wrote == from {
             return Ok(wrote);
         }

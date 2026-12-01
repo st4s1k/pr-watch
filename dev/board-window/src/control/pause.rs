@@ -5,7 +5,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
-use crate::queue::vip::Vip;
+use crate::reader::items::Priority;
 use crate::queue::Queue;
 use crate::reader::holds::{iso, JOB_PAUSES};
 use crate::reader::settings::{JOBS, TIMERS};
@@ -314,11 +314,11 @@ impl Pauses<'_> {
             self.clear_here(lane);
             String::new()
         } else {
-            let Some(row) = Vip::lane_of(lane) else {
+            let Some(row) = Priority::lane_of(lane) else {
                 return refused(format!("no runner {lane}"));
             };
             let q = Queue::at(self.w.tools);
-            let hit = match Vip(&q).resolve(row, asked) {
+            let hit = match Priority::resolve(&q, row, asked) {
                 Ok(hit) => hit,
                 Err(why) => return why,
             };

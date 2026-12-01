@@ -5,7 +5,6 @@ use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
-use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
 use crate::session::flags::Flags;
 use crate::session::waits::Waits;
@@ -109,7 +108,7 @@ impl Pass {
     pub fn gate_file(&mut self) -> String {
         let off = LaneStart(&self.waits.ship).off_subscription();
         fs::read_to_string(self.state().join("gate.json")).unwrap_or_default()
-            + &Vip(&self.waits.ship.q).text(&self.id())
+            + &LaneQueue(&self.waits.ship).urgent_ids().join(",")
             + if off { "\noff the subscription" } else { "" }
     }
 

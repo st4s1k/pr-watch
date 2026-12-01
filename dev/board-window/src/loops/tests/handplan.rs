@@ -67,6 +67,7 @@ impl World {
                 title: "One thing".to_string(),
                 text: text.to_string(),
                 size: size.to_string(),
+                ..Pick::default()
             },
             w: fake,
             said: String::new(),

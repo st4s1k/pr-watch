@@ -101,6 +101,7 @@ fn sized(title: &str, size: &str) -> Pick {
         title: title.into(),
         text: format!("**{title}** *({size} · bug)*"),
         size: size.into(),
+        ..Pick::default()
     }
 }
 
@@ -270,6 +271,9 @@ impl ToolsWorld for Kit {
     }
     fn land(&mut self, item: &str, branch: &str) {
         self.step(format!("land {item} {branch}"));
+        if self.req.as_ref().is_some_and(|req| req.title == item) {
+            self.req = None;
+        }
     }
     fn park_item(&mut self, item: &str, branch: &str, why: &str) {
         self.step(format!("park {item} {branch} · {why}"));
@@ -294,12 +298,8 @@ impl ToolsWorld for Kit {
         }
         self.items.remove(0)
     }
-    fn vip_item(&mut self) -> Option<Pick> {
+    fn first_lifted(&mut self) -> Option<Pick> {
         self.req.clone()
-    }
-    fn vip_done(&mut self, name: &str) {
-        self.step(format!("vip done {name}"));
-        self.req = None;
     }
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         self.pictured.push(pick.title.clone());
@@ -512,7 +512,7 @@ fn another_mac_holds_the_lock() {
 }
 
 #[test]
-fn a_vip_waits_at_a_shut_gate_and_starts_when_it_opens() {
+fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     let mut w = kit();
     w.gates = vec![false];
     w.req = Some(asked());
@@ -532,17 +532,17 @@ fn a_vip_waits_at_a_shut_gate_and_starts_when_it_opens() {
     );
     assert!(
         paused < opened && opened < start,
-        "the VIP item waits for the gate like any other: {:?}",
+        "the high item waits for the gate like any other: {:?}",
         w.said
     );
     assert!(w.slept >= GATE_WAIT);
-    assert!(w.at("session build") < w.at("vip done b.json"));
+    assert!(w.at("session build") < w.at("land Asked."));
     assert_eq!(w.req, None);
     assert!(
         !w.said
             .iter()
             .any(|said| said.contains("past the shut usage gate")),
-        "nothing says a VIP goes past the gate"
+        "nothing says a high item goes past the gate"
     );
 
     let mut open = kit();
@@ -575,7 +575,6 @@ fn a_vip_waits_at_a_shut_gate_and_starts_when_it_opens() {
     }];
     cut.stop_after = 1;
     ToolsLoop::run(&mut cut);
-    assert!(!cut.steps.iter().any(|step| step.starts_with("vip done")));
     assert_eq!(cut.req, Some(asked()));
 
     let mut held = kit();

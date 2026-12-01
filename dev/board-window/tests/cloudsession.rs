@@ -1,5 +1,4 @@
-#[path = "common/sessionkit.rs"]
-mod sessionkit;
+use crate::sessionkit;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::Step;
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
@@ -55,7 +54,7 @@ fn a_cloud_lane_on_the_subscription_step_starts_a_cloud_session_and_no_claude() 
     let end = run(&mut w);
     assert_eq!(end.result, "READY abc1234 Fix a test");
     assert_eq!(w.cloud_tasks, ["BUILD IT"]);
-    assert!(w.calls.is_empty(), "no local claude: {:?}", bins(&w));
+    assert_eq!(w.calls.len(), 0, "no local claude: {:?}", bins(&w));
     assert_eq!(w.slept, [60], "it looked again after a minute");
     assert!(said(
         &w,
@@ -82,7 +81,7 @@ fn a_cloud_lane_with_no_room_at_the_usage_gate_starts_nothing_in_the_cloud() {
     };
     let end = run(&mut w);
     assert_eq!(end.result, "READY abc1234 build");
-    assert!(w.cloud_tasks.is_empty());
+    assert_eq!(w.cloud_tasks.len(), 0);
     assert_eq!(bins(&w), ["agy"]);
 }
 
@@ -96,7 +95,7 @@ fn a_cloud_lane_whose_order_picks_the_api_credit_runs_the_local_session() {
     };
     let end = run(&mut w);
     assert_eq!(end.result, "READY abc1234 build");
-    assert!(w.cloud_tasks.is_empty());
+    assert_eq!(w.cloud_tasks.len(), 0);
     assert_eq!(bins(&w), ["api"]);
 }
 
@@ -108,7 +107,7 @@ fn a_prompt_that_names_a_company_runs_on_the_mac_and_says_why() {
     };
     let end = run(&mut w);
     assert_eq!(end.result, "READY abc1234 build");
-    assert!(w.cloud_tasks.is_empty());
+    assert_eq!(w.cloud_tasks.len(), 0);
     assert_eq!(bins(&w), ["claude"]);
     assert!(
         said(
@@ -166,7 +165,7 @@ fn any_other_cloud_failed_ends_failed() {
     };
     let end = run(&mut w);
     assert_eq!(end.result, "FAILED Fix a test · plan wrong: no such file");
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls.len(), 0);
 }
 
 #[test]
@@ -206,5 +205,38 @@ fn a_stop_while_the_cloud_session_runs_ends_the_wait() {
         },
     );
     assert!(end.stopped);
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls.len(), 0);
+}
+
+const GB: u64 = 1024 * 1024 * 1024;
+
+#[test]
+fn a_cloud_build_line_names_the_mac_ram_peak_seen_while_it_waited() {
+    let mut w = Fake {
+        cloud_out: [STARTED].into(),
+        cloud_tips: [None, None, Some(("abc1234", "READY"))].into(),
+        rams: [11 * GB, 14 * GB, 12 * GB].into(),
+        ..mac_only()
+    };
+    let end = run(&mut w);
+    assert!(said(&w, "RAM peak 14.0 GB"), "{:?}", w.said);
+    assert_eq!(
+        w.files[&format!("{}.ram", end.answer)].trim(),
+        (14 * GB).to_string()
+    );
+}
+
+#[test]
+fn a_local_build_line_names_the_ram_peak_its_answer_file_holds() {
+    let mut w = mac_only();
+    w.files.insert(
+        format!("{}.ram", sessionkit::ANSWER),
+        "22980000000\n".into(),
+    );
+    let end = Session::run(&mut w, "Do it.", "build", Opts::default());
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(said(&w, "· RAM peak 21.4 GB"), "{:?}", w.said);
+    let mut none = mac_only();
+    Session::run(&mut none, "Do it.", "build", Opts::default());
+    assert!(!said(&none, "RAM peak"), "{:?}", none.said);
 }

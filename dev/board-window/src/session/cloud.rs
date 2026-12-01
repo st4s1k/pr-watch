@@ -1,10 +1,10 @@
 use super::sourcefile::SourceFile;
 use super::World;
-use regex::Regex;
-use std::sync::LazyLock;
 
 pub const BLOCKER: &str = "Cloud needs the Claude GitHub App on st4s1k/pr-watch (github.com/apps/claude): the maintainer installs it.";
 const LOOK: u64 = 60;
+const LOOK_SECONDS: f64 = 60.0;
+const LINK: &str = "https://claude.ai/code/session_";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CloudTask {
@@ -39,7 +39,9 @@ impl Cloud {
         w.write(&format!("{answer}.cloud"), &started);
         w.say(&format!("  build session: cloud {link} on {}", t.branch));
         let (mut waited, limit) = (0.0, t.wait_minutes * 60.0);
+        let mut peak = 0;
         let end = loop {
+            peak = peak.max(w.ram_used().unwrap_or(0));
             if let Some(end) = Self::tip_end(w, &t.branch) {
                 break end;
             }
@@ -51,9 +53,12 @@ impl Cloud {
                 break CloudEnd::Silent;
             }
             w.sleep(LOOK);
-            waited += LOOK as f64;
+            waited += LOOK_SECONDS;
         };
         w.write(&format!("{answer}.cloud"), "");
+        if peak > 0 {
+            w.write(&format!("{answer}.ram"), &format!("{peak}\n"));
+        }
         end
     }
 
@@ -77,14 +82,14 @@ impl Cloud {
     }
 
     fn link_of(out: &str) -> Option<String> {
-        static LINK: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"https://claude\.ai/code/session_[A-Za-z0-9]+").expect("a fixed pattern")
-        });
         let uploads = ["bundle", "Not uploading"]
             .iter()
             .any(|word| out.to_lowercase().contains(&word.to_lowercase()));
-        LINK.find(out)
-            .map(|found| found.as_str().to_string())
-            .filter(|_| !uploads)
+        let from = out.find(LINK).filter(|_| !uploads)?;
+        let rest = &out[from + LINK.len()..];
+        let id = rest
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .unwrap_or(rest.len());
+        (id > 0).then(|| out[from..from + LINK.len() + id].to_string())
     }
 }

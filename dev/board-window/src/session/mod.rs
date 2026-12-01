@@ -14,6 +14,7 @@ pub mod limitwait;
 pub mod masters;
 mod opts;
 pub mod pool;
+pub mod rampeak;
 pub mod redact;
 pub mod reset;
 mod settings;
@@ -42,6 +43,7 @@ use goeson::GoesOn;
 use jiff::Timestamp;
 use limitwait::LimitWait;
 use masters::Masters;
+use rampeak::RamPeak;
 use serde_json::Value;
 use sourcefile::SourceFile;
 use std::collections::BTreeMap;
@@ -129,6 +131,9 @@ pub trait World {
     }
     fn cloud_blocked(&mut self, why: &str) {
         let _ = why;
+    }
+    fn ram_used(&mut self) -> Option<u64> {
+        None
     }
     fn usage(&mut self, sids: &[String]) -> String;
 }
@@ -563,8 +568,9 @@ impl Session {
         } else {
             result.clone()
         };
+        let ram = RamPeak::words(&w.read(&format!("{answer}.ram")));
         w.say(&format!(
-            "  {label} session: {said} · {used} · {}",
+            "  {label} session: {said} · {used} · {}{ram}",
             if stage == label {
                 shown
             } else {

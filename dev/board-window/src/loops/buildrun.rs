@@ -147,6 +147,9 @@ impl<'a> Run<'a> {
         match shipped.as_str() {
             "shipped" => {
                 self.parks = 0;
+                if let Some(line) = self.w.cloud_compare() {
+                    self.w.say(&line);
+                }
                 if !on_it {
                     self.base.clear();
                     self.start.clear();

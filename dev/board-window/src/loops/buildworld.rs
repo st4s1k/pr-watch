@@ -16,11 +16,14 @@ use crate::control::builder::{LaneBuilder, BUILD_LANES};
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
+use crate::reader::cloudcompare::Compare;
 use crate::reader::doctors::LANES;
 use crate::reader::hang;
 use crate::reader::items::same_title;
 use crate::reader::lanes::tagged;
+use crate::reader::log::PastLog;
 use crate::reader::parts::Parts;
+use crate::reader::series;
 use crate::reader::settings::{LaneSet, RunsWhere};
 use crate::reader::Kept;
 use crate::session::End;
@@ -519,6 +522,22 @@ impl BuildWorld for Real {
 
     fn cloud_prompt(&mut self) -> String {
         LaneStart(&self.ship).cloud_prompt()
+    }
+
+    fn cloud_compare(&mut self) -> Option<String> {
+        if self.runs_on() != RunsWhere::Cloud {
+            return None;
+        }
+        let state = self.ship.state("");
+        let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
+        let log = PastLog {
+            path: &state.join("queue.log"),
+        }
+        .lines(&mut Kept::default(), &today);
+        let week = fs::read_to_string(state.join(".progress-series"))
+            .ok()
+            .and_then(|text| series::parse(&text).ok());
+        Compare::line(&log, &self.ship.lane.tag, week.as_ref())
     }
 
     fn cloud_wait(&mut self) -> f64 {

@@ -4,6 +4,7 @@ pub mod buildcosts;
 pub mod building;
 pub mod buildspan;
 mod claudes;
+pub mod cloudcompare;
 pub mod doctors;
 pub mod done;
 pub(crate) mod donegit;

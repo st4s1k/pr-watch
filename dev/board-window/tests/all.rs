@@ -27,6 +27,8 @@ mod chartlimits;
 mod check;
 mod checklog;
 mod checklogview;
+mod cloudcompare;
+mod cloudsession;
 mod cmds;
 mod commit_msg_hook;
 mod company;

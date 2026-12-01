@@ -228,8 +228,7 @@ pub fn read(
     let (unread, after) = match part_commits(kept, at.repo, title) {
         Ok(commits) => {
             let mut newest: Option<Timestamp> = None;
-            let landed =
-                |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
+            let landed = |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
             for line in list.iter_mut().filter(landed) {
                 if let Some((sha, when, time)) = commits.get(&line.n) {
                     line.mark = PartMark::Done;
@@ -282,10 +281,13 @@ pub fn read(
             hand.words = words;
         }
     }
-    let mut hands = list.iter().filter(|l| l.mark == PartMark::Hand).map(|l| l.n);
+    let mut hands = list
+        .iter()
+        .filter(|l| l.mark == PartMark::Hand)
+        .map(|l| l.n);
     let first = hands.next();
     let last = hands.last().unwrap_or(0);
-    let part = first.unwrap_or_else(|| parts.next.as_ref().map_or(parts.built + 1, |p| p.n));
+    let part = first.unwrap_or_else(|| parts.hand_n());
     Some(PartsRow {
         part,
         last,

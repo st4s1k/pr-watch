@@ -41,6 +41,7 @@ static PART_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
 static NEXT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
+const BUILT_TAIL: &str = " (built)";
 static SAID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
@@ -58,8 +59,16 @@ pub struct Parts {
 }
 
 impl Parts {
+    pub fn hand_n(&self) -> u32 {
+        self.next
+            .as_ref()
+            .map(|next| next.n)
+            .filter(|n| *n > self.built)
+            .unwrap_or(self.built + 1)
+    }
+
     pub fn left(&self) -> u32 {
-        self.total.unwrap_or(0).saturating_sub(self.built)
+        self.total.unwrap_or(0).saturating_sub(self.hand_n() - 1)
     }
 
     pub fn all_built(text: &str) -> bool {
@@ -87,7 +96,7 @@ impl Parts {
     }
 
     pub fn hand(text: &str) -> u32 {
-        parts_of(text).map_or(1, |p| p.built + 1)
+        parts_of(text).map_or(1, |p| p.hand_n())
     }
 
     pub fn half_built(text: &str) -> bool {
@@ -146,20 +155,78 @@ fn total_of(text: &str) -> Option<u32> {
     Some(said)
 }
 
+fn blank_spans(line: &str, out: &mut String) {
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        let close = match c {
+            '`' | '"' => Some(c),
+            '\u{201c}' => Some('\u{201d}'),
+            _ => None,
+        };
+        let span = close
+            .and_then(|close| rest[c.len_utf8()..].find(close).map(|i| (i, close)))
+            .map(|(i, close)| c.len_utf8() + i + close.len_utf8());
+        match span {
+            Some(end) => blank(&rest[..end], out),
+            None => out.push(c),
+        }
+        rest = &rest[span.unwrap_or(c.len_utf8())..];
+    }
+}
+
+fn blank(text: &str, out: &mut String) {
+    for c in text.chars() {
+        if c.is_whitespace() {
+            out.push(c);
+        } else {
+            out.extend(std::iter::repeat_n('_', c.len_utf8()));
+        }
+    }
+}
+
+fn marks_text(md: &str) -> String {
+    let mut out = String::with_capacity(md.len());
+    let mut fenced = false;
+    for line in md.split_inclusive('\n') {
+        let fence = line.trim_start().starts_with("```");
+        if fenced || fence || line.trim_start().starts_with('>') {
+            blank(line, &mut out);
+        } else {
+            blank_spans(line, &mut out);
+        }
+        fenced ^= fence;
+    }
+    out
+}
+
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn listed_built(md: &str) -> u32 {
+    (1u32..)
+        .zip(titles_of(md))
+        .filter(|(_, title)| title.ends_with(BUILT_TAIL))
+        .map(|(n, _)| n)
+        .last()
+        .unwrap_or(0)
+}
+
 pub fn parts_of(md: &str) -> Option<Parts> {
-    let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (own, marks) = (flat(md), flat(&marks_text(md)));
+    let listed = listed_built(md);
     let built = BUILT
-        .captures_iter(&own)
+        .captures_iter(&marks)
         .filter_map(|c| c[1].parse::<u32>().ok())
-        .max()
-        .unwrap_or(0);
+        .fold(listed, u32::max);
+    let any_built = BUILT.is_match(&marks) || listed > 0;
     let total = total_of(&own);
-    if total.is_none() && !BUILT.is_match(&own) {
+    if total.is_none() && !any_built {
         return None;
     }
-    let hand = built + 1;
     let said = NEXT
-        .captures(&own)
+        .find(&marks)
+        .and_then(|at| NEXT.captures(&own[at.start()..]))
         .and_then(|c| {
             Some(Part {
                 n: c[1].parse().ok()?,
@@ -168,8 +235,8 @@ pub fn parts_of(md: &str) -> Option<Parts> {
         })
         .filter(|p| p.n > built);
     let next = said.or_else(|| {
-        BUILT.is_match(&own).then(|| Part {
-            n: hand,
+        any_built.then(|| Part {
+            n: built + 1,
             words: String::new(),
         })
     });
@@ -327,8 +394,9 @@ fn part_lines_of(md: &str) -> HashMap<u32, String> {
 
 fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     let mut lines = HashMap::new();
+    let marks = marks_text(md);
     let notes = BUILT
-        .find_iter(md)
+        .find_iter(&marks)
         .filter_map(|at| BUILT_WORDS.captures(&md[at.start()..]));
     for c in notes {
         if let Ok(n) = c[1].parse::<u32>() {
@@ -364,18 +432,19 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
     let titles = titles_of(md);
     let lone = part_lines_of(md);
     let mut built_lines = built_lines_of(md);
+    let hand = parts.hand_n();
     let count = parts.total.map_or_else(
-        || (parts.built + 1).max(u32::try_from(titles.len()).unwrap_or(u32::MAX)),
+        || hand.max(u32::try_from(titles.len()).unwrap_or(u32::MAX)),
         |total| total.max(parts.built),
     );
     (1..=count)
         .map(|n| {
             let title = titles
                 .get((n - 1) as usize)
-                .cloned()
+                .map(|t| t.strip_suffix(BUILT_TAIL).unwrap_or(t).to_string())
                 .or_else(|| lone.get(&n).cloned())
                 .unwrap_or_default();
-            let mark = match n.cmp(&(parts.built + 1)) {
+            let mark = match n.cmp(&hand) {
                 Ordering::Less => PartMark::Done,
                 Ordering::Equal => PartMark::Hand,
                 Ordering::Greater => PartMark::ToCome,

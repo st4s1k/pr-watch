@@ -1,5 +1,5 @@
 use super::pick::Pick;
-use crate::reader::parts::{head_of, list_line, part_said, parts_of, plan_sizes, Parts};
+use crate::reader::parts::{head_of, list_line, part_said, parts_of, Parts};
 use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -54,29 +54,9 @@ impl PlanFit {
         &plan[..Self::heads(plan).first().map_or(plan.len(), |(at, _)| *at)]
     }
 
-    fn own<'p>(&self, plan: &'p str) -> Option<&'p str> {
-        let heads = Self::heads(plan);
-        let at = heads.iter().position(|(_, k)| *k == self.n)?;
-        let end = heads.get(at + 1).map_or(plan.len(), |(next, _)| *next);
-        Some(&plan[heads[at].0..end])
-    }
-
-    pub fn size_of(&self, section: &str, item: &str) -> String {
-        if self.total < 2 {
-            return item.to_string();
-        }
-        plan_sizes(section)
-            .remove(&self.n)
-            .unwrap_or_else(|| item.to_string())
-    }
-
-    pub fn section(&self, plan: &str) -> String {
-        if Self::heads(plan).is_empty() {
-            return plan.to_string();
-        }
-        format!("{}{}", Self::shared(plan), self.own(plan).unwrap_or(""))
-            .trim()
-            .to_string()
+    fn left<'p>(&self, plan: &'p str) -> Option<&'p str> {
+        let at = Self::heads(plan).into_iter().find(|(_, k)| *k == self.n)?.0;
+        Some(&plan[at..])
     }
 
     fn paths(text: &str) -> Vec<String> {
@@ -90,7 +70,7 @@ impl PlanFit {
     }
 
     pub fn misfit(&self, plan: &str, beside: &str, touched: &mut Touched) -> String {
-        let Some(own) = self.own(plan) else {
+        let Some(left) = self.left(plan) else {
             return format!("the plan has no section for part {}", self.n);
         };
         let sha = Self::line(beside, 0);
@@ -100,7 +80,7 @@ impl PlanFit {
         if Self::line(beside, 1) != self.list {
             return "the item's part list changed since the plan".to_string();
         }
-        let paths = Self::paths(&format!("{}{own}", Self::shared(plan)));
+        let paths = Self::paths(&format!("{}{left}", Self::shared(plan)));
         let Some(subjects) = touched(&sha, &paths) else {
             return format!("the plan's commit {} is not in this repo", short(&sha));
         };

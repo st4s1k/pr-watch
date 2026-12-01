@@ -14,7 +14,8 @@ the maintainer, "maybe we should've just used cards instead of header titles wit
 ~/.pr-watch-dev/mockups/lane-cards/{narrow,wide}.png.
 
 The counts are followed by the sum of the waiting items' costs in % of the week, priced for the model that builds
-them (2026-11-27). The sum counts the parts not yet built of a split item, each at the price of one build,
-whether it waits or is being built (the dev chat added this on 2026-12-01). The Lanes title adds up the lanes' sums and
+them (2026-11-27). A split item counts once, at the price of one build and one review at the item's size,
+while it waits (the dev chat added this on 2026-12-01, and the same day changed it from one build for each part not yet
+built, since one session builds all the parts). The Lanes title adds up the lanes' sums and
 shows them the same way.
 

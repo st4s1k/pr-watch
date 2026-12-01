@@ -1024,7 +1024,7 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
         "{:?}",
         w.steps
     );
-    assert!(w.tasks[2].starts_with("REVIEWPROMPT\n\nRUNNER NOTE: review `git -C /c/pr-watch-work/tools show abc`; edit and commit nothing; write the finds to /t/state/plans/tools-first-item-review.md."), "{}", w.tasks[2]);
+    assert!(w.tasks[2].starts_with("REVIEWPROMPT\n\nRUNNER NOTE: review `git -C /c/pr-watch-work/tools log -p --reverse wthead0000..abc` (one commit, or one per part); edit and commit nothing; write the finds to /t/state/plans/tools-first-item-review.md."), "{}", w.tasks[2]);
     assert!(
         w.says("review: M, opus high, 0 finds, 0 fixed")
             && w.flights.contains(&"build --note reviewing".to_string()),

@@ -128,7 +128,7 @@ impl Build for OneItem<'_> {
         On::review_prompt(
             &self.w.review_prompt(),
             &folder,
-            sha,
+            (self.base, sha),
             file,
             &self.pick.spec(),
             lane == "refactor",

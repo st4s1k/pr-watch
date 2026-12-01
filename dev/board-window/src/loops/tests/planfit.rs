@@ -77,33 +77,20 @@ fn a_lost_commit_does_not_fit() {
 }
 
 #[test]
-fn a_part_gets_the_shared_notes_and_its_own_section() {
+fn the_files_checked_are_the_shared_notes_and_the_parts_not_yet_built() {
+    let mut asked = vec![];
+    let said = Some(vec![]);
+    for n in [1, 3] {
+        part(n).misfit(PLAN, &kept(), &mut |_, paths| {
+            asked.push(paths.to_vec());
+            said.clone()
+        });
+    }
     assert_eq!(
-        part(2).section(PLAN),
-        "shared `dev/x/all.rs`\n## Part 2: b\nB2 `dev/x/two.rs`"
+        asked,
+        [
+            vec!["dev/x/all.rs", "dev/x/one.rs", "dev/x/two.rs"],
+            vec!["dev/x/all.rs"]
+        ]
     );
-    assert_eq!(
-        part(3).section(PLAN),
-        "shared `dev/x/all.rs`\n## Part 3: c\nC3"
-    );
-    assert_eq!(part(1).section("one plan"), "one plan");
-}
-
-#[test]
-fn a_part_takes_its_size_from_its_heading_and_else_the_items() {
-    let plan = "shared\n## Part 1 (S): a\nA1\n## Part 2 (L): b\nB2\n## Part 3: c\nC3";
-    assert_eq!(part(1).size_of(&part(1).section(plan), "XL"), "S");
-    assert_eq!(part(2).size_of(&part(2).section(plan), "XL"), "L");
-    assert_eq!(part(3).size_of(&part(3).section(plan), "XL"), "XL");
-    assert_eq!(part(2).size_of("no parts here", "XL"), "XL");
-}
-
-#[test]
-fn a_one_part_item_keeps_its_size() {
-    let one = PlanFit::of(&Pick {
-        text: "**One.** *(XL · bug)* x".into(),
-        size: "XL".into(),
-        ..Pick::default()
-    });
-    assert_eq!(one.size_of("## Part 1 (S): a", "XL"), "XL");
 }

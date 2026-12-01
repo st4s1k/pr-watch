@@ -80,7 +80,7 @@ impl PlanBuild {
                     fit.n,
                     PlanFit::answer(&kept)
                 ));
-                return Ok(fit.section(&old));
+                return Ok(old);
             }
             why
         } else {
@@ -115,7 +115,7 @@ impl PlanBuild {
             let base = b.base();
             b.write(&beside, &PlanFit::kept(&base, &fit.list, &name));
         }
-        Ok(fit.section(&plan))
+        Ok(plan)
     }
 
     fn kept(b: &mut dyn Build, fit: &PlanFit) -> Option<Kept> {
@@ -151,8 +151,8 @@ impl PlanBuild {
             short(&kept.sha)
         ));
         let file = b.plan_file();
-        let plan = fit.section(b.read(&file).trim());
-        let size = fit.size_of(&plan, &b.size());
+        let plan = b.read(&file).trim().to_string();
+        let size = b.size();
         b.stage(stage);
         let task = b.build_task(&plan) + &Self::resume_note(&kept);
         Self::keep(b, &kept);
@@ -189,10 +189,9 @@ impl PlanBuild {
                     b.say("  no plan came: the build goes on without one");
                 }
             }
-            let part = fit.size_of(&plan, &size);
             b.stage("building");
             let task = b.build_task(&plan);
-            let mut end = b.session(&task, "build", &part, &ask);
+            let mut end = b.session(&task, "build", &size, &ask);
             let why = EndWords(&end.result).wrong_plan();
             if !why.is_empty() && !plan.is_empty() && first {
                 b.say(&format!(
@@ -202,9 +201,9 @@ impl PlanBuild {
                 (wrong, first) = (why, false);
                 continue;
             }
-            if end.result.starts_with("READY") && b.reviewed(&part) {
+            if end.result.starts_with("READY") && b.reviewed(&size) {
                 let plan = if why.is_empty() { plan.as_str() } else { "" };
-                end = Self::review_rounds(b, &fit, (plan, &part), end, &mut ask, 0);
+                end = Self::review_rounds(b, &fit, (plan, &size), end, &mut ask, 0);
                 end = Self::settle(b, end);
             }
             return Some(end);
@@ -220,7 +219,7 @@ impl PlanBuild {
 
     fn fix_words(finds: &str, n: usize) -> String {
         format!(
-            "A review found these {n} things. Fix each real one, test first. Run your check again. Fold the fix into that ONE commit (git commit --amend). End `READY <full sha> <title> · fixed <M> of {n}`, and name each find you dropped and why. The finds:\n\n{finds}"
+            "A review found these {n} things. Fix each real one, test first. Run your check again. Fold each fix into the commit of the part it belongs to (`git commit --fixup <its sha>`, then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <the commit before your first part>`); with one commit, `git commit --amend`. End `READY <full sha> <title> · fixed <M> of {n}`, and name each find you dropped and why. The finds:\n\n{finds}"
         )
     }
 
@@ -237,7 +236,7 @@ impl PlanBuild {
             )
         };
         format!(
-            "\n\nRUNNER NOTE, overrides step 1: an earlier start of this part built commit {sha}, and it stopped before {before}. Do not build the part again. Run `git cherry-pick {sha}` in your folder; settle a conflict by the item. {rest}",
+            "\n\nRUNNER NOTE, overrides step 1: an earlier start of this item built up to commit {sha}, and it stopped before {before}. Do not build its parts again. Run `git cherry-pick $(git merge-base HEAD {sha})..{sha}` in your folder (every commit that start made, one per part); settle a conflict by the item. {rest}",
             sha = kept.sha
         )
     }

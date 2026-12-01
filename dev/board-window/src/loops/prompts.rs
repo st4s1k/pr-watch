@@ -73,21 +73,21 @@ impl On<'_> {
     }
 
     fn part_note(part: &str) -> String {
-        format!(" Its file in {{DEV_HOME}}/queue/<lane>/ is read only. Your item's words above are the newest: its file may be one part behind, with that part still in its checks. A part built: write the item's whole new text (title, tag, body, its \"Built in <N> parts\" and each \"Part N built <date>: <what>\" line, Pinned and Queued lines) to {part}; the runner puts it in the item's file when your commit ships, and the item stays queued. The last part writes no file: the item leaves the queue when it ships.")
+        format!(" Its file in {{DEV_HOME}}/queue/<lane>/ is read only. Your item's words above are the newest: its file may be one part behind, with that part still in its checks. An item built in parts: build ALL its parts not yet built (the first with no \"Part N built\" line, then each next one), in order, in this one session: one commit per part, each with its tests, its subject \"<title before its colon>, part N: <what>\". Use the LSP tool (rust-analyzer is on) to look up names, types and signatures while you write, instead of compiling to find out. Write every part first. Then compile and test ONCE, fix what fails, and check again; the Sonar check and the docs run once too, for the last commit. Then write the item's whole new text (title, tag, body, its \"Built in <N> parts\" and a \"Part N built <date>: <what>\" line for each part built, Pinned and Queued lines) to {part}; the runner puts it in the item's file when your last commit ships. With every part built the item leaves the queue then; if you must stop early (context or time) after some parts, write the file for those parts only and end READY with the last commit: the item stays queued and the next build goes on at the first unbuilt part. The runner reviews all your commits once.")
     }
 
     pub fn fold_note(parts: usize) -> String {
         if parts < 2 {
             return String::new();
         }
-        format!("\n\nYour item is a fold of {parts} parts, listed in its \"Built in <N> parts\" line. Build the next unbuilt part only (the first with no \"Part N built\" line), one commit per part, as any item built in parts; the item stays queued for the next part. When the part is done, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
+        format!("\n\nYour item is a fold of {parts} parts, listed in its \"Built in <N> parts\" line. Build every part not yet built (the first with no \"Part N built\" line, then each next one), in order, one commit per part, as any item built in parts. After each part's commit, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
     }
 
     pub fn parts_note(total: u32) -> String {
         if total < 2 {
             return String::new();
         }
-        format!("\n\nYour item is built in {total} parts: plan all of them in this one file. Start with the notes every part shares. Then write one section per part, headed `## Part <N> (<size>): <title>`, in the item's part order. <size> is S, M, L or XL, the size of that part alone: it picks the model that builds and reviews the part. Name each file by its path from the repo root. Each part's build gets the shared notes and its own section. About 40 lines a part.")
+        format!("\n\nYour item is built in {total} parts: plan all of them in this one file. Start with the notes every part shares. Then write one section per part, headed `## Part <N> (<size>): <title>`, in the item's part order. <size> is S, M, L or XL, the size of that part alone: the devboard's Parts list shows it, and it picks no model. One build session gets this whole plan and builds every part not yet built. Name each file by its path from the repo root. About 40 lines a part.")
     }
 
     pub fn replan_note(file: &str, n: u32, why: &str) -> String {
@@ -141,7 +141,7 @@ impl On<'_> {
     pub fn review_prompt(
         prompt: &str,
         folder: &str,
-        sha: &str,
+        (from, sha): (&str, &str),
         file: &str,
         item: &str,
         refactor: bool,
@@ -151,7 +151,7 @@ impl On<'_> {
         } else {
             ""
         };
-        format!("{}\n\nRUNNER NOTE: review `git -C {folder} show {sha}`; edit and commit nothing; write the finds to {file}.{five}\n\nYour item: {item}", prompt.trim_end())
+        format!("{}\n\nRUNNER NOTE: review `git -C {folder} log -p --reverse {from}..{sha}` (one commit, or one per part); edit and commit nothing; write the finds to {file}.{five}\n\nYour item: {item}", prompt.trim_end())
     }
 
     pub fn tests_rules(show: &mut dyn FnMut(&str) -> Option<String>) -> String {

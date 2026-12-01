@@ -88,8 +88,8 @@ impl LaneHead {
         l.queue
             .rows
             .iter()
-            .filter(|x| !x.building || x.parts.as_ref().is_some_and(|p| p.total.is_some()))
-            .fold(0.0, |sum, x| sum + x.left_cost().unwrap_or(0.0))
+            .filter(|x| !x.building)
+            .fold(0.0, |sum, x| sum + x.cost.unwrap_or(0.0))
     }
 
     fn week_fact(cost: f64, r: &serde_json::Value) -> Option<Fact> {

@@ -149,6 +149,7 @@ impl Findable {
         let actions = table
             .acts()
             .filter(|act| !act.opens_search())
+            .chain(std::iter::once(Act::Ask))
             .map(Found::Action);
         let settings = Section::ALL.into_iter().map(Found::Setting);
         let prs = cards.iter().map(|card| Found::Pr {

@@ -12,6 +12,7 @@ use prw_core::chat::Chat;
 use prw_core::clock;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
+use prw_newticket::card::ChatCard;
 use prw_reads::cardtext::CardText;
 use prw_tickets::CommentSeen;
 use serde_json::{json, Value};
@@ -58,11 +59,15 @@ impl ChatRoutes {
                     .get("since")
                     .and_then(|since| since.parse().ok())
                     .unwrap_or(0);
-                View::of(&shared.state_dir, conn).read(
-                    ask.get("id").map_or("", String::as_str),
-                    since,
-                    clock::now(),
-                )
+                let id = ask.get("id").map_or("", String::as_str);
+                let view = View::of(&shared.state_dir, conn);
+                let (code, mut body) = view.read(id, since, clock::now());
+                let carded = Chat::get(conn, id)
+                    .filter(|chat| chat.args["key"].is_string() || chat.args["pr"].is_string());
+                if let Some(chat) = carded {
+                    body["sessions"] = view.sessions(&ChatCard::of(conn, &chat));
+                }
+                (code, body)
             })
             .await
     }

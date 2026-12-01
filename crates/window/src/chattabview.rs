@@ -1,8 +1,10 @@
 use crate::chat::Thread;
 use crate::chatbox::{BoxGo, ChatBox};
+use crate::chatchips::Chips;
+use crate::chathead::ChatHead;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
-use crate::chatstate::ChatState;
+use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::DraftRow;
 use crate::picturedialog::PictureDialog;
 use eframe::egui::{Align, Button, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
@@ -121,6 +123,9 @@ impl ChatTabView<'_> {
             session,
         }
         .show(ui);
+        if std::mem::take(&mut self.state.focus) {
+            ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+        }
         match boxed {
             Some(BoxGo::Send) => *go = Some(ChatGo::Send),
             Some(BoxGo::Pick) => *go = Some(ChatGo::Files),
@@ -151,6 +156,18 @@ impl ChatTabView<'_> {
                 });
             return;
         };
+        if let Some(sessions) = &thread.sessions {
+            Frame::new()
+                .inner_margin(theme::PANE_TEXT_PAD)
+                .show(ui, |ui| {
+                    ChatHead {
+                        sessions,
+                        chat: &thread.chat.id,
+                    }
+                    .show(ui);
+                });
+        }
+        let card = self.state.using.as_ref().is_some_and(ChatUse::is_card);
         let divider = self.state.divider();
         let down = std::mem::take(&mut self.state.scroll_down);
         let shown = ScrollArea::vertical()
@@ -163,6 +180,9 @@ impl ChatTabView<'_> {
                     .inner_margin(theme::PANE_TEXT_PAD)
                     .show(ui, |ui| {
                         self.messages(ui, &thread, divider, go);
+                        if let Some(said) = Chips::show(ui, &thread, card) {
+                            *go = Some(ChatGo::Say(said));
+                        }
                         self.tail(ui, &thread, go);
                         ui.add_space(theme::SMALL_GAP);
                         if down {

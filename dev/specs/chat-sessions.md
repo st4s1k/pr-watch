@@ -38,7 +38,10 @@ follows it.
 The window shows the chats as tabs of the Chat panel (`ChatTabs` in prw-window). A tab's × hides it and posts nothing,
 **+** opens a clean chat, and **Clear** (`POST /api/chat/clear`, `Api::clear`) ends the tab's session and opens a clean
 chat under the same tab. The read of a chat gives `waits`, `unread` and `session`, the name its session has or will have
-(`ChatSession::name`, through `Job::name`). The box speaks only to the chat's own session: a work session's open
+(`ChatSession::name`, through `Job::name`). A chat on a card also gets `sessions`, the head of the card's sessions
+(`Members::heads`): each one's name, role, whether it is yours, `live`, `busy` and `updated` from Claude's own session
+list (`Listed`), its state, since when and its branch, never its text. The card text's Sessions part ends with your
+session that holds the ticket from outside PR Watch, when there is one (`Owner::holder`). The box speaks only to the chat's own session: a work session's open
 question is answered in words, never by the box itself.
 
 ## 3. Messaging

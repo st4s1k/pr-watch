@@ -105,6 +105,10 @@ step, and PR Watch starts no rebase, conflict, fix or check session on the ticke
 subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-034-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has **Give back** (not a claim made by `prw yield`): with a PR
 of yours on the ticket it goes to PR open and PR Watch looks after the PR again; with none, PR Watch plans it again. A teammate's PR or a branch on origin still refuses.
 
+**Ask**, the chat icon in the top bar or the Ask action of the search, opens a clean chat with its box ready. A
+clean chat with nothing said yet, also a tab after **Clear**, shows five questions that send themselves: **Stand-up**,
+**What waits on whom**, **Overnight**, **Sprint end** and **Jira vs reality**. Typing anything else works too.
+
 **New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
 sheet on a phone. Each chat is a tab: **×** hides it, and **End chat session** ends its session and keeps the tab. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. A pasted text over 200 characters becomes a row; shorter text is typed. A pasted screenshot and a file copied in Finder become rows too. **Picture or file…** shows the system's file dialog. A click on a picture's thumbnail shows it large. Its own session reads
 it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure

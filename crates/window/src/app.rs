@@ -321,6 +321,14 @@ impl App {
             Act::Search => self.open_search(Scope::All),
             Act::SearchWork => self.open_search(Scope::Work),
             Act::Find => self.open_search(Scope::of_pane(self.focused)),
+            Act::Ask => self.ask(),
+        }
+    }
+
+    pub fn ask(&mut self) {
+        self.open_chat(ChatUse::clean());
+        if let Some(chat) = self.state.chats.current_mut() {
+            chat.focus = true;
         }
     }
 
@@ -932,6 +940,7 @@ impl App {
         match go {
             Some(ChatGo::Clear) => chat.clear(prw),
             Some(ChatGo::Send) => chat.send(prw),
+            Some(ChatGo::Say(text)) => chat.say(prw, &text),
             Some(ChatGo::Again) => chat.start_again(prw),
             Some(ChatGo::Stop) => chat.act(prw, "/api/chat/stop", serde_json::json!({})),
             Some(ChatGo::End) => chat.act(prw, "/api/chat/close", serde_json::json!({})),

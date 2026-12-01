@@ -592,7 +592,7 @@ fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_
         "my-tickets",
         json!({"title": title, "size": "L"}),
     );
-    case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
+    case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 7 built 2026-11-05: the sessions.\nNext, part 8: sessions in other repos named by the plan.\n");
     case.tools.priority("refactor", "my-tickets", "high");
     let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
     case.tools.file(
@@ -612,7 +612,7 @@ fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_
         .0
         .into_iter()
         .find(|t| {
-            t.words.starts_with("My tickets in Rust, part 7 of 8") && frame.contains_rect(t.rect)
+            t.words.starts_with("My tickets in Rust, part 8 of 8") && frame.contains_rect(t.rect)
         })
         .expect("the part's title");
     let full = texts_and_dots(&h)

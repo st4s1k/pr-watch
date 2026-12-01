@@ -321,5 +321,5 @@ fn a_built_line_keeps_its_code_names() {
 fn no_list_and_no_mark_gives_no_parts() {
     let md = "Why: a plain item.\n";
     assert_eq!(parts_of(md), None);
-    assert!(lines_of(md).is_empty());
+    assert_eq!(lines_of(md), []);
 }

@@ -4,6 +4,7 @@ use jiff::tz::TimeZone;
 use prw_dev::reader::parts::{PartLine, PartMark};
 use prw_dev::reader::partsrow::{self, PartsRow, Where};
 use prw_dev::reader::Kept;
+use std::fmt::Write;
 use std::path::Path;
 
 fn read(t: &Tools, md: &str, title: &str) -> PartsRow {
@@ -348,9 +349,10 @@ fn the_plan_gives_each_part_its_size() {
 const SANDED: &str = "The oak table is sanded";
 
 fn sanded(built: u32) -> String {
-    let notes: String = (1..=built)
-        .map(|n| format!("Part {n} built 2026-10-27: step {n}.\n"))
-        .collect();
+    let mut notes = String::new();
+    for n in 1..=built {
+        let _ = writeln!(notes, "Part {n} built 2026-10-27: step {n}.");
+    }
     format!("Built in 13 parts.\n{notes}")
 }
 

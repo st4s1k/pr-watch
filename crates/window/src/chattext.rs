@@ -457,7 +457,7 @@ impl ChatView<'_> {
         let t = theme::tokens(ui.ctx());
         let response = Frame::new()
             .inner_margin(Margin {
-                left: theme::SMALL_GAP as i8,
+                left: theme::SMALL_MARGIN,
                 ..Margin::ZERO
             })
             .show(ui, |ui| {

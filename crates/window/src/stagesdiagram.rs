@@ -3,6 +3,7 @@ use eframe::egui::{
     self, containers::Sides, epaint::TextShape, Color32, FontId, Pos2, Rect, Role, Sense, Shape,
     Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
+use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
@@ -20,7 +21,7 @@ const KEY_LINE: f32 = 13.0;
 const LABEL_LINE: f32 = 13.0;
 const TAG_X: f32 = 8.0;
 const TAG_Y: f32 = 15.0;
-const ARC: usize = 5;
+const ARC: u8 = 5;
 
 #[derive(Clone, Copy)]
 struct Place {
@@ -178,7 +179,7 @@ impl Diagram<'_> {
         let mut points = Vec::new();
         for (centre, from) in corners {
             for step in 0..=ARC {
-                let angle = from + FRAC_PI_2 * step as f32 / ARC as f32;
+                let angle = from + FRAC_PI_2 * f32::from(step) / f32::from(ARC);
                 points.push(centre + Vec2::new(angle.cos(), angle.sin()) * r);
             }
         }
@@ -249,7 +250,7 @@ impl Diagram<'_> {
             let drop = if label.rotated {
                 0.0
             } else {
-                LABEL_LINE * n as f32
+                Self::stacked(LABEL_LINE, n)
             };
             let (x, y) = (label.x, label.y + drop);
             if label.rotated {
@@ -341,7 +342,7 @@ impl Diagram<'_> {
                 theme::regular(place.size(theme::MAP_SMALL)),
                 note,
                 TEXT_X,
-                first + NOTE_LINE * n as f32,
+                first + Self::stacked(NOTE_LINE, n),
                 t.muted,
             );
         }
@@ -352,7 +353,7 @@ impl Diagram<'_> {
                 theme::semibold(place.size(theme::MAP_KEY)),
                 t.text,
             );
-            let y = one.y + one.h + KEY_DROP + KEY_LINE * n as f32;
+            let y = one.y + one.h + KEY_DROP + Self::stacked(KEY_LINE, n);
             let at = place.at(one.x + one.w / 2.0, y);
             painter.galley(
                 Pos2::new(
@@ -390,6 +391,10 @@ impl Diagram<'_> {
             }
             BoxMark::Plain | BoxMark::Holds | BoxMark::Go | BoxMark::Off => {}
         }
+    }
+
+    fn stacked(line: f32, n: usize) -> f32 {
+        line * n.to_f32().unwrap_or_default()
     }
 
     fn touch(ui: &mut Ui, one: &MapBox, area: Rect) -> egui::Response {

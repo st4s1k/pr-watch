@@ -97,7 +97,7 @@ impl List<'_> {
             ui.painter()
                 .layout_no_wrap(words.to_string(), theme::semibold(theme::SMALL), ink);
         let at = Pos2::new(
-            rect.left() + theme::DETAIL_PAD_X as f32,
+            rect.left() + f32::from(theme::DETAIL_PAD_X),
             rect.bottom() - galley.size().y - theme::TIGHT_GAP,
         );
         ui.painter().galley(at, galley, ink);
@@ -171,7 +171,7 @@ impl List<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.horizontal(|ui| {
-            ui.add_space(theme::DETAIL_PAD_X as f32 + theme::MARK_BOX + theme::WIDE_GAP);
+            ui.add_space(f32::from(theme::DETAIL_PAD_X) + theme::MARK_BOX + theme::WIDE_GAP);
             if widgets::link(ui, &link.pr.replace('#', " #"), false).clicked() {
                 go = Some(ListGo::Open(link.pr.clone()));
             }
@@ -183,7 +183,7 @@ impl List<'_> {
     fn entry(ui: &mut Ui, entry: &Entry, press: Option<bool>) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let pad = theme::DETAIL_PAD_X as f32;
+        let pad = f32::from(theme::DETAIL_PAD_X);
         let width = ui.available_width();
         let text_x = pad + theme::MARK_BOX + theme::SMALL_GAP;
         let room = (width - text_x - pad).max(0.0);

@@ -37,12 +37,12 @@ impl Bar for MacBar {
             else {
                 return;
             };
-            let _ = clicks.send(Click {
-                x: rect.position.x as f32,
-                y: rect.position.y as f32,
-                width: rect.size.width as f32,
-                height: rect.size.height as f32,
-            });
+            let _ = clicks.send(Click::physical(
+                rect.position.x,
+                rect.position.y,
+                rect.size.width,
+                rect.size.height,
+            ));
             wake.request_repaint();
         }));
         MenuEvent::set_event_handler(Some(move |event: MenuEvent| {

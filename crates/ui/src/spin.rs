@@ -1,4 +1,5 @@
 use egui::{vec2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use num_traits::ToPrimitive;
 use std::time::Duration;
 
 const EVERY: Duration = Duration::from_millis(33);
@@ -14,11 +15,11 @@ impl Spin {
     pub fn paint(ui: &Ui, rect: Rect, colour: Color32) {
         let size = rect.width();
         let t = ui.input(|i| i.time);
-        let start = (t * 3.0) as f32;
+        let start = (t * 3.0).to_f32().unwrap_or_default();
         let radius = size / 2.0 - 1.0;
-        let points: Vec<Pos2> = (0..=12)
+        let points: Vec<Pos2> = (0..=12u8)
             .map(|i| {
-                let a = start + i as f32 * 0.4;
+                let a = start + f32::from(i) * 0.4;
                 rect.center() + radius * vec2(a.cos(), a.sin())
             })
             .collect();

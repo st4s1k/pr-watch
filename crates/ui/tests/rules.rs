@@ -99,7 +99,7 @@ fn count(text: &str) -> (usize, usize, usize) {
             let args = &code[at + name.len() + 1..];
             let args = args.trim_start();
             let args = args.strip_prefix("ui,").unwrap_or(args);
-            sizes += starts_with_number(args) as usize;
+            sizes += usize::from(starts_with_number(args));
         }
     }
     for spacing in ["item_spacing = ", "item_spacing.x = ", "item_spacing.y = "] {

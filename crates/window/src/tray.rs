@@ -3,6 +3,7 @@ use crate::menuaction::MenuAction;
 use crate::menuicon::{IconLook, Ink, MenuIcon};
 use crate::traymenu::{Choice, Entry};
 use eframe::egui::Context;
+use num_traits::ToPrimitive;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,6 +12,17 @@ pub struct Click {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+}
+
+impl Click {
+    pub fn physical(x: f64, y: f64, width: u32, height: u32) -> Click {
+        Click {
+            x: x.to_f32().unwrap_or_default(),
+            y: y.to_f32().unwrap_or_default(),
+            width: width.to_f32().unwrap_or_default(),
+            height: height.to_f32().unwrap_or_default(),
+        }
+    }
 }
 
 pub trait Item {

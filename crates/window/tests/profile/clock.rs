@@ -20,7 +20,10 @@ impl FrameClock {
         };
         let read = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut at) };
         assert_eq!(read, 0, "the thread's CPU clock reads");
-        Duration::new(at.tv_sec as u64, at.tv_nsec as u32)
+        Duration::new(
+            at.tv_sec.cast_unsigned(),
+            u32::try_from(at.tv_nsec).unwrap_or_default(),
+        )
     }
 }
 

@@ -157,7 +157,7 @@ impl ChatBox<'_> {
             {
                 Frame::new()
                     .fill(t.raised)
-                    .inner_margin(Margin::same(theme::TIGHT_GAP as i8))
+                    .inner_margin(Margin::same(theme::TIGHT_MARGIN))
                     .show(ui, |ui| {
                         ui.label(
                             RichText::new(text.as_str())
@@ -182,7 +182,7 @@ impl ChatBox<'_> {
         };
         Frame::new()
             .fill(t.raised)
-            .inner_margin(Margin::same(theme::SMALL_GAP as i8))
+            .inner_margin(Margin::same(theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(

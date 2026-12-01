@@ -9,6 +9,7 @@ use crate::reviews::{
 use crate::reviewspane::ReviewsGo;
 use crate::running::{PrOf, Running};
 use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Sense, Stroke, Ui};
+use num_traits::ToPrimitive;
 use prw_ui::spin::Spin;
 use prw_ui::{parts, theme, widgets};
 
@@ -26,12 +27,14 @@ impl ReviewCardView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let left = ReviewRowView::text_left(self.caret) as i8;
+        let left = ReviewRowView::text_left(self.caret)
+            .to_i8()
+            .unwrap_or(i8::MAX);
         let frame = Frame::new().inner_margin(Margin {
             left,
-            right: theme::PAD as i8,
-            top: theme::NO_GAP as i8,
-            bottom: theme::ROW_GAP as i8,
+            right: theme::PAD_MARGIN,
+            top: theme::NO_MARGIN,
+            bottom: theme::ROW_MARGIN,
         });
         let shown = frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());

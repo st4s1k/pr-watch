@@ -2,6 +2,7 @@ use eframe::egui;
 use image::codecs::ico::{IcoEncoder, IcoFrame};
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
+use num_traits::ToPrimitive;
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Tree};
 use std::collections::btree_map::Entry;
@@ -99,10 +100,8 @@ impl AppIcon {
         let tree = Tree::from_str(svg, &Options::default())?;
         let mut pixmap = Pixmap::new(size, size).ok_or(IconError::InvalidSize(size))?;
         let tree_size = tree.size();
-        let transform = Transform::from_scale(
-            size as f32 / tree_size.width(),
-            size as f32 / tree_size.height(),
-        );
+        let side = size.to_f32().unwrap_or_default();
+        let transform = Transform::from_scale(side / tree_size.width(), side / tree_size.height());
         resvg::render(&tree, transform, &mut pixmap.as_mut());
 
         let mut rgba = Vec::with_capacity(pixmap.data().len());
@@ -153,11 +152,12 @@ impl AppIcon {
         let total_len = 8 + body_len;
         let mut out = Vec::with_capacity(total_len);
         out.extend_from_slice(b"icns");
-        out.extend_from_slice(&(total_len as u32).to_be_bytes());
+        out.extend_from_slice(&u32::try_from(total_len).unwrap_or(u32::MAX).to_be_bytes());
         for (tag, size) in ICNS_CHUNKS {
             let png = &rendered[&size];
             out.extend_from_slice(&tag);
-            out.extend_from_slice(&((8 + png.len()) as u32).to_be_bytes());
+            let chunk_len = u32::try_from(8 + png.len()).unwrap_or(u32::MAX);
+            out.extend_from_slice(&chunk_len.to_be_bytes());
             out.extend_from_slice(png);
         }
         Self::save_bytes(path, &out)

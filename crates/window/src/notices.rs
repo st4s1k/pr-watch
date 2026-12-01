@@ -69,10 +69,7 @@ impl Notices<'_> {
     fn strip(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
         Frame::new()
             .fill(fill)
-            .inner_margin(Margin::symmetric(
-                theme::DETAIL_PAD_X,
-                theme::SMALL_GAP as i8,
-            ))
+            .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(add);

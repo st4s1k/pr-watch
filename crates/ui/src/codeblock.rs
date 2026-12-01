@@ -15,10 +15,7 @@ impl CodeBlock {
             .fill(t.code_bg)
             .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
             .corner_radius(theme::CODE_CORNER)
-            .inner_margin(Margin::symmetric(
-                theme::SMALL_GAP as i8,
-                theme::TIGHT_GAP as i8,
-            ))
+            .inner_margin(Margin::symmetric(theme::SMALL_MARGIN, theme::TIGHT_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let id = ui.next_auto_id();

@@ -49,10 +49,7 @@ impl OthersBand<'_> {
         let waiting = self.questions.iter().filter(|q| q.answer.is_none()).count();
         Frame::new()
             .fill(t.head)
-            .inner_margin(Margin::symmetric(
-                theme::COVER_PAD_X,
-                theme::TIGHT_GAP as i8,
-            ))
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::TIGHT_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let mut job = LayoutJob::default();
@@ -151,10 +148,7 @@ impl OthersBand<'_> {
 
     fn opened(ui: &mut Ui, q: &OtherQuestion, folds: &mut Folds, asks: &mut TicketAsks) {
         Frame::new()
-            .inner_margin(Margin::symmetric(
-                theme::COVER_PAD_X,
-                theme::SECTION_GAP as i8,
-            ))
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::SECTION_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 Self::parts(ui, q);
@@ -205,7 +199,7 @@ impl OthersBand<'_> {
             .map(String::as_str)
             .chain(std::iter::once("Something else"));
         for (n, choice) in choices.enumerate() {
-            let letter = char::from(b'a' + (n % 26) as u8);
+            let letter = char::from(b'a' + u8::try_from(n % 26).unwrap_or_default());
             ui.label(RichText::new(format!("{letter}) {choice}")).color(t.text));
         }
         Self::part(ui, "Pick", &format!("{}, {}", p.pick, p.pick_why));

@@ -159,8 +159,8 @@ impl MessageView<'_> {
                     .stroke(stroke)
                     .corner_radius(CornerRadius::same(theme::CARD_CORNER))
                     .inner_margin(Margin::symmetric(
-                        theme::SMALL_GAP as i8,
-                        theme::TIGHT_GAP as i8 * 2,
+                        theme::SMALL_MARGIN,
+                        theme::TIGHT_MARGIN * 2,
                     ))
                     .show(ui, |ui| {
                         ui.set_max_width(wide);

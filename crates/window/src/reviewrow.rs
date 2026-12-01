@@ -11,7 +11,7 @@ use prw_ui::theme;
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
 
-const LINES: usize = 2;
+const LINES: f32 = 2.0;
 
 pub struct Painted {
     pub response: Response,
@@ -37,7 +37,7 @@ impl ReviewRowView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let high = theme::ROW * LINES as f32;
+        let high = theme::ROW * LINES;
         let sense = match self.caret {
             Some(_) => Sense::click(),
             None => Sense::hover(),

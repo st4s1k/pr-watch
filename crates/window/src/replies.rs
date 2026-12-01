@@ -86,7 +86,7 @@ impl Replies {
         let start = part["start"].as_i64();
         for (at, item) in part["items"].as_array().into_iter().flatten().enumerate() {
             let marker = match start {
-                Some(first) => format!("{}.", first + at as i64),
+                Some(first) => format!("{}.", first + i64::try_from(at).unwrap_or(i64::MAX)),
                 None => "•".to_string(),
             };
             ui.horizontal_top(|ui| {

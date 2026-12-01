@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A ticket's first PR is opened by PR Watch, on its build session's staged word (2026-11-03).
+# A ticket's first PR is opened by PR Watch as a draft, on its build session's staged word, and marked ready once its private review has nothing left (2026-12-02).
 
 The session stages
 its change and writes a commit message file, a title and a description file, then says
@@ -16,3 +16,12 @@ for review, never a draft. A second word opens no second PR. The guard still ref
 PR could open. Who pushes follows "Auto-push needs no dev session". A PR that opens ready follows "A ticket you start
 is planned and built by PR Watch's own session". Queue item "My tickets in Rust: Start and the plan as the old app did
 them", part 2.
+
+Then (2026-12-02): the PR opens as a draft, not ready. The private review runs on the draft. Its findings go to the
+build session, which fixes them; the recheck converges. When nothing is left, PR Watch marks the PR ready. The Jira
+move to review and its comment come on ready, never on the draft. A PR or draft you open by hand keeps its review as before,
+and PR Watch never marks it ready. Why: the maintainer, 2026-12-01: the app "opens a PR, double checks it, although it would make more sense to
+check it before opening a PR". A draft gets CI and needs no new review step in delivery; drafts make no noise in the
+team's Slack (the maintainer, 2026-12-02). Topic check-before-pr.
+Was: "A ticket's first PR is opened by PR Watch, on its build session's staged word (2026-11-03)." It opened ready for
+review, never a draft.

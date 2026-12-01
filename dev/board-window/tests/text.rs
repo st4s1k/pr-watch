@@ -234,7 +234,7 @@ fn a_long_path_is_cut_in_the_middle() {
     let mut h = sessions_open(world(), 800.0);
     let cut = h
         .query_all(By::new().label_contains("…"))
-        .map(|n| n.accesskit_node().value().unwrap_or_default().to_string())
+        .map(|n| n.accesskit_node().value().unwrap_or_default())
         .find(|l| l.starts_with("~/.pr-watch/") && l.ends_with("/web-API-5127"))
         .expect("a path cut in the middle");
     assert_ne!(cut, PATH);

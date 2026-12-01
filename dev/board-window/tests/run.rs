@@ -1023,7 +1023,7 @@ fn a_day_click_lights_that_day_only() {
                 .toggled()
                 .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
         })
-        .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
+        .map(|n| n.accesskit_node().label().unwrap_or_default())
         .collect();
     assert_eq!(lit, ["Free from Wed"]);
 }

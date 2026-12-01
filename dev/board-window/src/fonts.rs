@@ -41,10 +41,12 @@ fn find(
 }
 
 fn face((blob, index): &Found, weight: f32, optical: f32) -> Arc<FontData> {
-    Arc::new(FontData::from_blob(blob.clone(), *index).tweak(FontTweak {
-        coords: VariationCoords::new([(b"wght", weight), (b"opsz", optical)]),
-        ..Default::default()
-    }))
+    Arc::new(
+        FontData::from_blob(Arc::clone(blob), *index).tweak(FontTweak {
+            coords: VariationCoords::new([(b"wght", weight), (b"opsz", optical)]),
+            ..Default::default()
+        }),
+    )
 }
 
 pub struct Fonts;

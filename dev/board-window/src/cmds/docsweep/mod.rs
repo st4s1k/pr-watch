@@ -229,7 +229,7 @@ fn queue_lane(
     let mut fresh: Vec<PageLines> = vec![];
     for page in pages {
         if still_queued(page, &titles) {
-            went.waiting.push(page.to_string());
+            went.waiting.push((*page).clone());
             continue;
         }
         let its: Vec<&Drift> = drifts.iter().filter(|d| d.page == **page).collect();
@@ -239,7 +239,7 @@ fn queue_lane(
             pictures_on(q, page)
         };
         let listed = shown.into_iter().map(|picture| Picture {
-            page: page.to_string(),
+            page: (*page).clone(),
             picture,
             version: String::new(),
         });
@@ -255,7 +255,7 @@ fn queue_lane(
             }
         }
         fresh.push((
-            page.to_string(),
+            (*page).clone(),
             bullets(page, &its, &pictures, |picture| size_of(q, picture)),
         ));
     }

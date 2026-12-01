@@ -118,7 +118,7 @@ impl LoadPanel {
             return;
         }
         s.busy = true;
-        let (shared, read, ctx) = (self.shared.clone(), self.read, ctx.clone());
+        let (shared, read, ctx) = (Arc::clone(&self.shared), self.read, ctx.clone());
         std::thread::spawn(move || {
             let reading = Arc::new(read());
             if let Ok(mut s) = shared.lock() {

@@ -105,7 +105,7 @@ impl Board {
         let (jobs, waiting) = channel::<Job>();
         let (done, answers) = channel::<Done>();
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::default();
-        let again = ctx.clone();
+        let again = Arc::clone(&ctx);
         std::thread::spawn(move || {
             for Job { what, steps, then } in waiting {
                 let answer = run::run_steps(runner.as_ref(), &steps);
@@ -334,7 +334,7 @@ impl Board {
             self.suite = Some(Err(Error::Unread("the tools folder is not known".into())));
             return;
         };
-        let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), self.ctx.clone());
+        let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), Arc::clone(&self.ctx));
         std::thread::spawn(move || {
             let _ = send.send(suitelog::read(&tools, &tag));
             if let Some(ctx) = again.lock().unwrap().as_ref() {
@@ -366,7 +366,7 @@ impl Board {
             &crate::cmds::files::claude_dir(),
             at,
             t,
-            self.ctx.clone(),
+            Arc::clone(&self.ctx),
         ));
     }
 

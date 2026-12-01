@@ -44,8 +44,7 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
         .get_by_label("builds may use")
         .accesskit_node()
         .value()
-        .unwrap_or_default()
-        .to_string();
+        .unwrap_or_default();
     assert_eq!(
         face, "auto (daily)",
         "the gate's dropdown does not name the read's mode"

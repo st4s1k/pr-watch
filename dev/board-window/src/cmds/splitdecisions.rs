@@ -209,7 +209,7 @@ impl Split {
                     .get_mut(&added.chars().take(44).collect::<String>())
                     .filter(|d| d.is_empty())
                 {
-                    *slot = day.clone();
+                    slot.clone_from(&day);
                 }
             }
         }

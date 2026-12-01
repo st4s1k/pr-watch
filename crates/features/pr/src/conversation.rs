@@ -145,6 +145,9 @@ impl<'a> Conversation<'a> {
             let Some(few) = few(&review.state) else {
                 continue;
             };
+            if review.state == "APPROVED" && self.inline_settled(&review.id) {
+                continue;
+            }
             let author = review.author.as_ref();
             if !teammate(author, &review.body, me) || review.body.split_whitespace().count() <= few
             {
@@ -178,6 +181,30 @@ impl<'a> Conversation<'a> {
             }
         }
         found
+    }
+
+    fn inline_settled(&self, review: &str) -> bool {
+        let mut inline = self
+            .resolvable
+            .iter()
+            .filter(|thread| {
+                thread
+                    .comments
+                    .nodes
+                    .first()
+                    .and_then(|first| first.pull_request_review.as_ref())
+                    .is_some_and(|of| of.id == review)
+            })
+            .peekable();
+        inline.peek().is_some()
+            && inline.all(|thread| {
+                thread.is_resolved
+                    || thread
+                        .last
+                        .nodes
+                        .last()
+                        .is_some_and(|say| mine(say.author.as_ref(), self.me))
+            })
     }
 
     pub fn said(&self) -> Vec<Said> {

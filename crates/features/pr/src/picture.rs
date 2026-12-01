@@ -230,9 +230,10 @@ impl Thread {
             && self.said_holds(conn, key)
             && keep::Replies::on(conn)
                 .last(key, &self.id)
-                .ok()
-                .flatten()
-                .is_some_and(|(_, posted)| posted)
+                .is_ok_and(|reply| match reply {
+                    Some((_, posted)) => posted,
+                    None => self.kind == "review",
+                })
     }
 }
 

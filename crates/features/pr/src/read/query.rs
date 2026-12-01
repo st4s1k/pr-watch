@@ -12,7 +12,7 @@ fn part(number: u64) -> String {
          reviewRequests(first: 20) {{ totalCount nodes {{ requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} \
          {conversation} \
          reviewThreads(first: 100) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
-         {AUTHOR} body url createdAt databaseId }} }} \
+         {AUTHOR} body url createdAt databaseId pullRequestReview {{ id }} }} }} \
          last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} body url createdAt }} }} }} }} \
          commits(last: 1) {{ totalCount nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ totalCount nodes {{ __typename \
          ... on CheckRun {{ name detailsUrl startedAt completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \

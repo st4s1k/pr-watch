@@ -44,9 +44,10 @@ impl YourCall<'_> {
         )))
     }
 
-    pub fn note_the_fact(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    pub fn note_the_fact(ctx: &mut Ctx, key: &str, unsaved: bool) -> Result<(), Failure> {
         let fact = Fact::first(&ctx.picture(key)?);
-        if matches!(fact, Fact::Conflicts | Fact::Behind | Fact::ChecksRed) {
+        let of_github = matches!(fact, Fact::Conflicts | Fact::Behind | Fact::ChecksRed);
+        if of_github || fact == Fact::Findings && !unsaved {
             let since = PullRequest::load(ctx, key)?.kept().since;
             fact.note(ctx.conn, CALLED_FOR, key, since)?;
         }
@@ -77,7 +78,7 @@ impl YourCall<'_> {
                     self.refused_unless_a_row(ctx, &pr)?;
                     let mut moved = pr.enter(ctx, Pr::YourCall, Who::App, &because)?;
                     PullRequest::take_waiting(ctx, self.key, &mut moved)?;
-                    Self::note_the_fact(ctx, self.key)?;
+                    Self::note_the_fact(ctx, self.key, world.unsaved > 0)?;
                     moved
                 } else {
                     PullRequest::done_because(ctx, self.key, self.word, self.job, Some(&because))?

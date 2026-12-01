@@ -15,6 +15,7 @@ use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
+use crate::call;
 use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
@@ -305,7 +306,8 @@ impl Ctx<'_> {
         });
         if let Some(kept) = kept {
             picture.last_fact = Fact::noted(self.conn, BEFORE_FACT, key, kept.since)?;
-            picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?;
+            let unnoted = call::for_open_work(&kept.why).then_some(Fact::Findings);
+            picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?.or(unnoted);
         }
         let off = !(self.auto_merge
             && keep::Keep::on(self.conn)

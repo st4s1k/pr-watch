@@ -539,6 +539,9 @@ impl Pr {
                 if p.rebase_lifts && Fact::first(p) == Fact::Behind {
                     return false;
                 }
+                if Fact::first(p) == Fact::ReadyToMerge && !p.retry_merge {
+                    return true;
+                }
                 match p.called_for {
                     Some(noted) => {
                         !(Fact::first(p).is_gone(noted)

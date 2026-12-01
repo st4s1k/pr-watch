@@ -221,3 +221,108 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         Some(Pr::InReview)
     );
 }
+
+#[test]
+fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
+    let now = 1_000_000;
+    let key = "acme-orders#197";
+    let left_after_two_checks = |tag: &str, why: &str| {
+        let path =
+            std::env::temp_dir().join(format!("prw-engine-call-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(path.clone());
+        std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        let moves = [
+            ("seen_reviewed", "check", "seen"),
+            ("findings", "app", "found"),
+            ("your_call", "app", why),
+        ];
+        for (event, by, why) in moves {
+            door::Call {
+                tbl: PR,
+                key,
+                event,
+                by,
+                version: None,
+                why: Some(why),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, now)
+            .unwrap();
+        }
+        let stored = Picture {
+            key: key.into(),
+            head: "h1".into(),
+            base: "main".into(),
+            main: "main".into(),
+            mine: true,
+            approvals: 1,
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
+            .unwrap();
+        keep::Keep::on(&conn).note_put(PRIVATE, key, "h1").unwrap();
+        let ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            auto_fix: true,
+            auto_push: true,
+            auto_merge: true,
+            auto_rebase: false,
+        };
+        let picture = ctx.picture(key).unwrap();
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        let checked_before = Picture {
+            last_fact: Some(crate::fact::Fact::first(&picture)),
+            ..picture
+        };
+        Pr::YourCall.moved_by(&checked_before)
+    };
+
+    for (tag, why) in [
+        (
+            "reread",
+            "read again at its limit: no fix session lives (none started), GitHub still says Fixing",
+        ),
+        (
+            "ended",
+            "2 fix sessions ended with work waiting; the read found: the world agrees",
+        ),
+        (
+            "waiting",
+            "the open work waits for your call; the read found: the world agrees",
+        ),
+        ("session", "fix-1 done: your_call"),
+        (
+            "stopped",
+            "The fix session did not start 3 times: boom; the read found: the world agrees",
+        ),
+    ] {
+        assert_eq!(left_after_two_checks(tag, why), Some(Pr::Merging), "{why}");
+    }
+    for (tag, why) in [
+        (
+            "unsaved",
+            "read again at its limit: no fix session lives (none started), 2 unsaved files",
+        ),
+        (
+            "left",
+            "The fix session did not start 3 times: Unsaved changes left from an earlier session",
+        ),
+        ("build", "build-1 done: your_call"),
+        (
+            "review",
+            "read again at its limit: no review session lives (none started)",
+        ),
+    ] {
+        assert_eq!(left_after_two_checks(tag, why), None, "{why}");
+    }
+}

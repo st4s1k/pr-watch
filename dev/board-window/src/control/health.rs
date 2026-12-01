@@ -2,6 +2,7 @@ use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
 use super::World;
+use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::told::Told;
 use crate::diskfull::{DiskFull, LOW_GB};
@@ -14,6 +15,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
+
+const DAY: u64 = 24 * 3600;
 
 pub struct Facts {
     pub now: Zoned,
@@ -30,6 +33,8 @@ pub struct Facts {
     pub sessions: String,
     pub board: Value,
     pub builds_mounted: bool,
+    pub builds_waste_gb: f64,
+    pub builds_compacted: Option<u64>,
     pub free_gb: f64,
 }
 
@@ -384,13 +389,28 @@ impl Facts {
     }
 
     pub fn builds_disk(&self) -> Vec<Problem> {
-        if self.builds_mounted {
+        if !self.builds_mounted {
+            return vec![Problem::new(
+                "builds",
+                crate::buildsdisk::NOT_MOUNTED.into(),
+                "dev session",
+                String::new(),
+            )];
+        }
+        let lately = self.builds_compacted.is_some_and(|age| age <= DAY);
+        if self.builds_waste_gb <= WASTE_GB || lately {
             return vec![];
         }
+        let last = self
+            .builds_compacted
+            .map_or("never".to_string(), |age| format!("{} h ago", age / 3600));
         vec![Problem::new(
             "builds",
-            crate::buildsdisk::NOT_MOUNTED.into(),
-            "dev session",
+            format!(
+                "builds disk image wastes {:.0} GB, last compacted {last}",
+                self.builds_waste_gb
+            ),
+            "tools",
             String::new(),
         )]
     }
@@ -477,6 +497,7 @@ impl Facts {
             .collect();
         let today = w.now.strftime("%Y-%m-%d").to_string();
         let modified = std::fs::metadata(w.state(".watchdog-up")).and_then(|m| m.modified());
+        let builds = BuildsDisk::here();
         Facts {
             now: w.now.clone(),
             watchdog_look: modified.ok().and_then(|t| Timestamp::try_from(t).ok()),
@@ -494,7 +515,9 @@ impl Facts {
             folders,
             sessions,
             board,
-            builds_mounted: crate::buildsdisk::BuildsDisk::here().mounted(),
+            builds_mounted: builds.mounted(),
+            builds_waste_gb: builds.waste_gb(),
+            builds_compacted: BuildsDisk::age_of(&w.state(COMPACTED_MARK)),
             free_gb: DiskFull::main_free_gb(),
         }
     }

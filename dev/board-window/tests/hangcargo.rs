@@ -92,13 +92,13 @@ fn a_line_for_the_tests_job_run_waits_until_the_next_line_starts_the_clock_again
     let u = hang::usuals(&lines, &lines);
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert!(
-        r.waiting.job && hang::waits(&r, false, false, false),
+        r.waiting.told && hang::waits(&r, false, false, false),
         "the tests job runs: not stuck"
     );
     lines.push("2026-11-04 04:40  216f2fa runs cargo".into());
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert!(
-        !r.waiting.job && !hang::waits(&r, false, false, false),
+        !r.waiting.told && !hang::waits(&r, false, false, false),
         "the next line: its own clock"
     );
 }

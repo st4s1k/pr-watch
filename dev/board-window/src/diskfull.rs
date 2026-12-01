@@ -1,6 +1,7 @@
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub const LOW_GB: f64 = 20.0;
 const SIGNS: [&str; 2] = ["No space left on device", "errno=28"];
@@ -21,15 +22,26 @@ impl DiskFull {
         while free_after(LOOK) < LOW_GB {}
     }
 
-    pub fn free_gb(at: &Path) -> f64 {
-        let Ok(path) = CString::new(at.as_os_str().as_bytes()) else {
-            return 100.0;
-        };
+    fn stat(at: &Path) -> Option<libc::statvfs> {
+        let path = CString::new(at.as_os_str().as_bytes()).ok()?;
         let mut disk: libc::statvfs = unsafe { std::mem::zeroed() };
-        if unsafe { libc::statvfs(path.as_ptr(), &mut disk) } != 0 {
-            return 100.0;
-        }
-        disk.f_bavail as f64 * disk.f_frsize as f64 / 1e9
+        (unsafe { libc::statvfs(path.as_ptr(), &mut disk) } == 0).then_some(disk)
+    }
+
+    pub fn gb(bytes: u64) -> f64 {
+        Duration::from_nanos(bytes).as_secs_f64()
+    }
+
+    pub fn free_gb(at: &Path) -> f64 {
+        Self::stat(at).map_or(100.0, |disk| {
+            Self::gb(u64::from(disk.f_bavail) * disk.f_frsize)
+        })
+    }
+
+    pub fn used_gb(at: &Path) -> f64 {
+        Self::stat(at).map_or(0.0, |disk| {
+            Self::gb(u64::from(disk.f_blocks.saturating_sub(disk.f_bfree)) * disk.f_frsize)
+        })
     }
 
     pub fn main_free_gb() -> f64 {

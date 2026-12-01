@@ -75,6 +75,8 @@ fn world() -> Facts {
         sessions: r#"{"refactor":{"builders":2}}"#.into(),
         board: board(),
         builds_mounted: true,
+        builds_waste_gb: 0.0,
+        builds_compacted: None,
         free_gb: 100.0,
     }
 }
@@ -527,6 +529,24 @@ fn a_builds_disk_not_mounted_is_one_line() {
     };
     assert_eq!(lines(Facts::builds_disk, &off), ["builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
     assert_eq!(off.problems().len(), 1);
+}
+
+#[test]
+fn a_builds_disk_never_compacted_with_50_gb_waste_is_one_line() {
+    let wasting = |builds_compacted: Option<u64>| Facts {
+        builds_waste_gb: 150.0,
+        builds_compacted,
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::builds_disk, &wasting(None)),
+        ["builds disk image wastes 150 GB, last compacted never · tools"]
+    );
+    assert_eq!(
+        lines(Facts::builds_disk, &wasting(Some(30 * 3600))),
+        ["builds disk image wastes 150 GB, last compacted 30 h ago · tools"]
+    );
+    assert_eq!(lines(Facts::builds_disk, &wasting(Some(2 * 3600))), none());
 }
 
 #[test]

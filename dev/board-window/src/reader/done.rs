@@ -1,4 +1,3 @@
-use crate::runners::{APP_BUGS, APP_FEATURES};
 use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::items::Priority;
@@ -6,6 +5,7 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::room::plain;
+use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -178,7 +178,10 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
             .query_all_by_label_contains("Waits for room · 17:35")
             .count()
     };
-    assert!(count(r) < count(read()), "the App bugs row loses its gate note");
+    assert!(
+        count(r) < count(read()),
+        "the App bugs row loses its gate note"
+    );
 }
 
 #[test]

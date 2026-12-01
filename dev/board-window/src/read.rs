@@ -1,7 +1,6 @@
 use crate::control::builder::LaneBuilder;
 use crate::gatewords::GateWords;
 use crate::reader::done::LaneDone;
-use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::gateheld::GatePause;
@@ -23,6 +22,7 @@ use crate::reader::testsjob::TestsJob;
 use crate::reader::usage::Usage;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
+use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::Error;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;

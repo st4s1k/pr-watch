@@ -1,0 +1,340 @@
+mod common;
+
+use common::watching::{fix_clock, fresh, Seen, Watching, CHAT_WORLD};
+use eframe::egui;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_window::app::App;
+use prw_window::chat::Thread;
+use prw_window::chatlook::ChatLook;
+use prw_window::chatstate::{ChatState, ChatUse};
+use prw_window::chattabs::ChatTabs;
+use prw_window::desk::Desk;
+use prw_window::pane::Pane;
+use prw_window::prw::Told;
+use prw_window::window::Window;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+#[derive(Default)]
+struct FakeDesk {
+    copied: Vec<PathBuf>,
+    picked: Vec<PathBuf>,
+}
+
+impl Desk for FakeDesk {
+    fn copied_files(&self) -> Vec<PathBuf> {
+        self.copied.clone()
+    }
+
+    fn pick_files(&self) -> Receiver<Vec<PathBuf>> {
+        let (send, receive) = mpsc::channel();
+        send.send(self.picked.clone()).unwrap();
+        receive
+    }
+}
+
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|why| why.to_string())
+    }
+}
+
+fn folder(name: &str) -> PathBuf {
+    let dir = fresh(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn png(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    image::RgbaImage::from_pixel(4, 3, image::Rgba([200, 40, 40, 255]))
+        .save(&path)
+        .unwrap();
+    path
+}
+
+fn attach_window(name: &str, prw: Watching, desk: FakeDesk) -> Harness<'static, App> {
+    fix_clock();
+    let layout = fresh(name);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_desk(Box::new(desk)));
+    harness.run_steps(3);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    harness
+}
+
+fn focus_box(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Message").click();
+    harness.run_steps(2);
+}
+
+fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
+    harness.query_all_by_label(label).next().is_some()
+}
+
+fn typed(harness: &Harness<'static, App>) -> String {
+    harness
+        .state()
+        .state
+        .chats
+        .current()
+        .map(|chat| chat.input.text.clone())
+        .unwrap_or_default()
+}
+
+fn sent_files(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
+    seen.lock()
+        .unwrap()
+        .tool_posts
+        .iter()
+        .filter(|(at, _)| at == "/api/chat/send")
+        .flat_map(|(_, body)| body["files"].as_array().cloned().unwrap_or_default())
+        .map(|file| file["name"].clone())
+        .collect()
+}
+
+fn send(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+}
+
+#[test]
+fn a_pasted_picture_is_the_row_pasted_picture_png_with_a_thumbnail_and_a_remove_cross() {
+    let (prw, seen) = Watching::new();
+    let mut harness = attach_window("attach-picture.json", prw, FakeDesk::default());
+    focus_box(&mut harness);
+    harness.event(egui::Event::PasteImage(Arc::new(egui::ColorImage::filled(
+        [6, 4],
+        egui::Color32::RED,
+    ))));
+    harness.run_steps(4);
+    harness.get_by_label("pasted picture.png");
+    harness.get_by_label("Open pasted picture.png");
+    harness.get_by_label("Remove pasted picture.png");
+    assert_eq!(typed(&harness), "");
+    send(&mut harness);
+    assert_eq!(sent_files(&seen), [json!("pasted picture.png")]);
+}
+
+#[test]
+fn a_file_copied_in_finder_attaches_and_its_name_is_not_typed() {
+    let (prw, seen) = Watching::new();
+    let dir = folder("attach-finder");
+    let log = dir.join("notes.log");
+    std::fs::write(&log, "one line").unwrap();
+    let desk = FakeDesk {
+        copied: vec![log],
+        ..FakeDesk::default()
+    };
+    let mut harness = attach_window("attach-finder.json", prw, desk);
+    focus_box(&mut harness);
+    harness.event(egui::Event::Paste("notes.log".into()));
+    harness.run_steps(4);
+    harness.get_by_label("notes.log");
+    assert_eq!(typed(&harness), "", "the file's name is not typed");
+    send(&mut harness);
+    assert_eq!(sent_files(&seen), [json!("notes.log")]);
+}
+
+#[test]
+fn pasted_text_with_no_copied_file_is_typed() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-text.json", prw, FakeDesk::default());
+    focus_box(&mut harness);
+    harness.event(egui::Event::Paste("see the log".into()));
+    harness.run_steps(4);
+    assert_eq!(typed(&harness), "see the log");
+    assert!(!shown(&harness, "Remove see the log"));
+}
+
+#[test]
+fn a_dropped_file_attaches_as_a_picked_one() {
+    let (prw, _) = Watching::new();
+    let dir = folder("attach-drop");
+    let log = dir.join("build.log");
+    std::fs::write(&log, "failed").unwrap();
+    let mut harness = attach_window("attach-drop.json", prw, FakeDesk::default());
+    harness
+        .input_mut()
+        .dropped_files
+        .push(Arc::new(Dropped(log)));
+    harness.run_steps(4);
+    harness.get_by_label("build.log");
+    harness.get_by_label("Remove build.log");
+}
+
+#[test]
+fn picture_or_file_attaches_every_file_the_dialog_gives() {
+    let (prw, _) = Watching::new();
+    let dir = folder("attach-pick");
+    let log = dir.join("trace.txt");
+    std::fs::write(&log, "trace").unwrap();
+    let desk = FakeDesk {
+        picked: vec![log, png(&dir, "screen.png")],
+        ..FakeDesk::default()
+    };
+    let mut harness = attach_window("attach-pick.json", prw, desk);
+    harness.get_by_label("Attach").click();
+    harness.run_steps(3);
+    harness.get_by_label("Picture or file\u{2026}").click();
+    harness.run_steps(4);
+    harness.get_by_label("Remove trace.txt");
+    harness.get_by_label("Remove screen.png");
+    harness.get_by_label("Open screen.png");
+}
+
+#[test]
+fn a_sent_picture_shows_its_thumbnail_and_a_click_shows_it_large_until_esc() {
+    let dir = folder("attach-sent");
+    let shot = png(&dir, "shot.png");
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    body["messages"][0]["fields"]["attachments"] =
+        json!([{"name": "shot.png", "path": shot.to_string_lossy()}]);
+    let (prw, _) = Watching::new();
+    let mut clean: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    clean["chat"]["id"] = json!("ef56ab78");
+    clean["messages"] = json!([]);
+    let reads = vec![
+        Told { ok: true, body },
+        Told {
+            ok: true,
+            body: clean,
+        },
+    ];
+    let prw = prw.tool_read_answers("/api/chat", reads);
+    let mut harness = attach_window("attach-sent.json", prw, FakeDesk::default());
+    harness.get_by_label("Open shot.png").click();
+    harness.run_steps(4);
+    assert!(shown(&harness, "Close the picture"));
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(!shown(&harness, "Close the picture"));
+}
+
+#[test]
+fn a_click_on_a_rows_thumbnail_shows_the_same_view() {
+    let (prw, _) = Watching::new();
+    let dir = folder("attach-row");
+    let desk = FakeDesk {
+        picked: vec![png(&dir, "row.png")],
+        ..FakeDesk::default()
+    };
+    let mut harness = attach_window("attach-row.json", prw, desk);
+    harness.get_by_label("Attach").click();
+    harness.run_steps(3);
+    harness.get_by_label("Picture or file\u{2026}").click();
+    harness.run_steps(4);
+    harness.get_by_label("Open row.png").click();
+    harness.run_steps(4);
+    assert!(shown(&harness, "Close the picture"));
+    harness.get_by_label("Close the picture").click();
+    harness.run_steps(4);
+    assert!(!shown(&harness, "Close the picture"));
+}
+
+#[test]
+fn the_picture_rows_name_and_the_text_rows_name_start_at_the_same_x() {
+    let (prw, _) = Watching::new();
+    let dir = folder("attach-x");
+    let desk = FakeDesk {
+        picked: vec![png(&dir, "x.png")],
+        ..FakeDesk::default()
+    };
+    let mut harness = attach_window("attach-x.json", prw, desk);
+    focus_box(&mut harness);
+    harness.event(egui::Event::Paste("word ".repeat(60)));
+    harness.run_steps(3);
+    harness.get_by_label("Attach").click();
+    harness.run_steps(3);
+    harness.get_by_label("Picture or file\u{2026}").click();
+    harness.run_steps(4);
+    let picture = harness.get_by_label("x.png").rect().left();
+    let text = harness.get_by_label("Text: pasted text").rect().left();
+    assert!((picture - text).abs() < 0.5, "{picture} and {text}");
+}
+
+fn held(ctx: &egui::Context) -> usize {
+    let loaders = ctx.loaders();
+    let bytes: usize = loaders
+        .bytes
+        .lock()
+        .iter()
+        .map(|loader| loader.byte_size())
+        .sum();
+    let images: usize = loaders
+        .image
+        .lock()
+        .iter()
+        .map(|loader| loader.byte_size())
+        .sum();
+    bytes + images
+}
+
+fn with_a_sent_picture(name: &str) -> (egui::Context, ChatTabs) {
+    let shot = png(&folder(name), "shot.png");
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    body["messages"][0]["fields"]["attachments"] =
+        json!([{"name": "shot.png", "path": shot.to_string_lossy()}]);
+    let thread = Thread::parse(&body).unwrap();
+    let ctx = egui::Context::default();
+    egui_extras::install_image_loaders(&ctx);
+    let uri = format!("file://{}", shot.to_string_lossy());
+    for _ in 0..2000 {
+        if matches!(
+            ctx.try_load_bytes(&uri),
+            Ok(egui::load::BytesPoll::Ready { .. })
+        ) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let size = usize::try_from(std::fs::metadata(&shot).unwrap().len()).unwrap();
+    assert!(held(&ctx) >= size, "the loader holds the picture");
+    let mut tabs = ChatTabs::default();
+    let mut tab = ChatState::default();
+    tab.id = Some("ab12cd34".into());
+    tab.thread = Some(Arc::new(thread));
+    tabs.tabs.push(tab);
+    (ctx, tabs)
+}
+
+#[test]
+fn clear_forgets_the_sent_pictures_the_loader_held() {
+    let cleared = Told {
+        ok: true,
+        body: json!({"ok": true, "chat": {"id": "ef56ab78", "state": "stopped"}}),
+    };
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers("/api/chat/clear", vec![cleared]);
+    let (ctx, mut tabs) = with_a_sent_picture("attach-clear");
+    let tab = tabs.current_mut().unwrap();
+    tab.clear(&prw);
+    tab.poll(&prw, 0.0, ChatLook::Viewed, false);
+    assert_eq!(tab.id.as_deref(), Some("ef56ab78"));
+    tabs.forget(&ctx);
+    assert_eq!(held(&ctx), 0);
+}
+
+#[test]
+fn hiding_a_tab_forgets_its_sent_pictures() {
+    let (ctx, mut tabs) = with_a_sent_picture("attach-hide");
+    tabs.hide(0);
+    tabs.forget(&ctx);
+    assert_eq!(held(&ctx), 0);
+}

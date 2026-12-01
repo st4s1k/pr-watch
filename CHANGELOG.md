@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One chat, docked on the right of the window with tabs, part 14: attachments
+- **Added** Paste a screenshot into the chat's box, and it becomes the row "pasted picture.png" with a thumbnail.
+  A file copied in Finder becomes a row too, and its name is not typed. **Picture or file…** shows the system's file
+  dialog, and you can pick several files.
+- **Added** A sent picture shows as a thumbnail in its bubble. A click on any thumbnail shows the picture large,
+  until Esc, a click outside or its cross.
+- **Changed** A pasted text becomes a row when it is over 200 characters, was over 500. Shorter text, with line
+  breaks or not, is typed into the box.
+
 ### One chat, docked on the right of the window with tabs, part 13: widgets, the draft row, the Jira comment and a typed "create it"
 - **Added** Type "create it" or "update it" in a chat over a ready draft. The ticket is made or changed in Jira,
   as Create it or Update does. A second "create it" sends nothing again. The session runs

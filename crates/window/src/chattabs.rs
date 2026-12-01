@@ -1,12 +1,14 @@
 use crate::chatlook::ChatLook;
 use crate::chatstate::{ChatEvent, ChatState, ChatUse};
 use crate::prw::Prw;
+use eframe::egui::Context;
 use prw_ui::tabs::TabMark;
 
 #[derive(Default)]
 pub struct ChatTabs {
     pub tabs: Vec<ChatState>,
     pub picked: usize,
+    gone: Vec<String>,
 }
 
 impl ChatTabs {
@@ -44,9 +46,17 @@ impl ChatTabs {
         if at >= self.tabs.len() {
             return;
         }
-        self.tabs.remove(at);
+        let tab = self.tabs.remove(at);
+        self.gone.extend(tab.let_go());
         if self.picked > at || self.picked >= self.tabs.len() {
             self.picked = self.picked.saturating_sub(1);
+        }
+    }
+
+    pub fn forget(&mut self, ctx: &Context) {
+        let held = self.tabs.iter_mut().flat_map(ChatState::gone);
+        for uri in std::mem::take(&mut self.gone).into_iter().chain(held) {
+            ctx.forget_image(&uri);
         }
     }
 

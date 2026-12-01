@@ -7,6 +7,7 @@ use crate::icon::AppIcon;
 #[cfg(target_os = "macos")]
 use crate::macbar::MacBar;
 use crate::prw::Prw;
+use crate::systemdesk::SystemDesk;
 #[cfg(target_os = "macos")]
 use crate::tray::Tray;
 use crate::wake::Wake;
@@ -45,7 +46,8 @@ impl Window {
             Box::new(|cc| {
                 Self::setup(&cc.egui_ctx);
                 let wake = Wake::of_root(&cc.egui_ctx);
-                let app_window = App::new(layout, prw(wake.clone()));
+                let app_window =
+                    App::new(layout, prw(wake.clone())).with_desk(Box::new(SystemDesk));
                 #[cfg(target_os = "macos")]
                 let app_window = {
                     Dock::listen(app_window.knocks(), cc.egui_ctx.clone());

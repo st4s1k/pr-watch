@@ -26,6 +26,7 @@ pub enum ChatGo {
     CloseWidget(i64),
     Terminal(Watch),
     Draft(DraftGo),
+    Files,
 }
 
 pub struct ChatPane<'a> {

@@ -1,9 +1,11 @@
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
-use prw_window::chat::{Message, Thread};
+use prw_window::chat::{Attached, Message, Thread};
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
 use prw_window::chatmessage::{MessageGo, MessageView};
 use prw_window::chattext::{Block, ChatText, ChatView, Span};
@@ -131,12 +133,15 @@ fn only_a_web_address_is_a_link() {
 }
 
 #[test]
-fn a_paste_over_500_characters_becomes_a_text_row_and_keep_it_puts_it_back() {
+fn a_paste_over_200_characters_becomes_a_text_row_and_keep_it_puts_it_back() {
     let mut input = ChatInput::default();
+    assert_eq!(LONG, 200);
     assert!(
-        !input.is_pasted_away(&"a".repeat(LONG)),
-        "500 stay in the box"
+        !input.is_pasted_away(&"a".repeat(200)),
+        "200 stay in the box"
     );
+    assert!(input.is_pasted_away(&"a".repeat(201)), "201 make a row");
+    input.rows.clear();
     let long = "word ".repeat(120);
     assert!(input.is_pasted_away(&long));
     assert_eq!(input.rows.len(), 1);
@@ -171,6 +176,92 @@ fn a_send_has_the_words_trimmed_the_texts_and_the_files() {
         "a .PNG is a picture"
     );
     assert_eq!(input.rows[0].title(), "Text: log");
+}
+
+#[test]
+fn shorter_text_with_line_breaks_is_typed_and_makes_no_row() {
+    let mut input = ChatInput::default();
+    assert!(!input.is_pasted_away("one\ntwo\n\nthree\n"));
+    assert!(!input.is_pasted_away(&"line\n".repeat(40)));
+    assert_eq!(input.rows, []);
+}
+
+#[test]
+fn a_pasted_picture_is_a_png_file_named_pasted_picture_png() {
+    let mut input = ChatInput::default();
+    input.attach_picture(&egui::ColorImage::filled([3, 2], egui::Color32::RED));
+    assert_eq!(input.why, "");
+    assert_eq!(input.rows.len(), 1);
+    assert_eq!(input.rows[0].title(), "pasted picture.png");
+    let b64 = input.body()["files"][0]["b64"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let png = STANDARD.decode(b64).unwrap();
+    let read = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap();
+    assert_eq!((read.width(), read.height()), (3, 2));
+}
+
+#[test]
+fn a_picture_pasted_in_two_tabs_shows_its_own_bytes_in_each() {
+    let ctx = egui::Context::default();
+    egui_extras::install_image_loaders(&ctx);
+    let shown: Vec<(String, Vec<u8>)> = [egui::Color32::RED, egui::Color32::BLUE]
+        .into_iter()
+        .map(|colour| {
+            let mut tab = ChatInput::default();
+            tab.attach_picture(&egui::ColorImage::filled([2, 2], colour));
+            match tab.rows[0].thumb() {
+                Some(egui::ImageSource::Bytes { uri, bytes }) => {
+                    ctx.include_bytes(uri.clone(), bytes.clone());
+                    (uri.to_string(), bytes.to_vec())
+                }
+                other => panic!("no picture thumbnail: {other:?}"),
+            }
+        })
+        .collect();
+    assert_ne!(shown[0].1, shown[1].1);
+    for (uri, bytes) in shown {
+        match ctx.try_load_bytes(&uri) {
+            Ok(egui::load::BytesPoll::Ready { bytes: loaded, .. }) => {
+                assert_eq!(loaded.as_ref(), bytes.as_slice(), "{uri}");
+            }
+            Ok(egui::load::BytesPoll::Pending { .. }) => panic!("{uri} still loading"),
+            Err(why) => panic!("{uri} not loaded: {why}"),
+        }
+    }
+}
+
+#[test]
+fn a_png_row_and_a_kept_png_have_a_thumbnail_and_a_text_has_none() {
+    let mut input = ChatInput::default();
+    input.attach_file("shot.png", b"png");
+    input.attach_file("clip.gif", b"gif");
+    input.text = String::new();
+    assert!(input.is_pasted_away(&"a".repeat(300)));
+    let uris: Vec<Option<String>> = input
+        .rows
+        .iter()
+        .map(|row| {
+            row.thumb().map(|source| match source {
+                egui::ImageSource::Bytes { uri, .. } => uri.to_string(),
+                other => panic!("not bytes: {other:?}"),
+            })
+        })
+        .collect();
+    assert!(matches!(
+        uris.as_slice(),
+        [Some(uri), None, None] if uri.starts_with("bytes://chat-row/") && uri.ends_with("/shot.png")
+    ));
+    let kept = |path: &str| Attached {
+        name: "shot.png".into(),
+        path: path.into(),
+    };
+    assert!(matches!(
+        kept("/chats/ab12/shot.png").thumb(),
+        Some(egui::ImageSource::Uri(uri)) if uri == "file:///chats/ab12/shot.png"
+    ));
+    assert!(kept("/chats/ab12/notes.txt").thumb().is_none());
 }
 
 #[test]

@@ -5,8 +5,10 @@ use crate::ask::Ask;
 use crate::asked::Asked;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
+use crate::chatbox::ChatBox;
 use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatEvent, ChatUse};
+use crate::desk::{Desk, NoDesk};
 use crate::did::DidView;
 use crate::diddialog::DidDialog;
 use crate::draftrow::DraftGo;
@@ -93,6 +95,7 @@ pub struct App {
     changes: Option<Receiver<()>>,
     reread: bool,
     tray: Option<Tray>,
+    desk: Box<dyn Desk>,
     panel_window: PanelWindow,
     presence: Presence,
     shell: Option<Shell>,
@@ -127,6 +130,7 @@ impl App {
             changes,
             reread: false,
             tray: None,
+            desk: Box::new(NoDesk),
             panel_window: PanelWindow::default(),
             presence: Presence::default(),
             shell: None,
@@ -145,6 +149,12 @@ impl App {
 
     pub fn with_tray(mut self, tray: Tray) -> Self {
         self.tray = Some(tray);
+        self
+    }
+
+    #[must_use]
+    pub fn with_desk(mut self, desk: Box<dyn Desk>) -> Self {
+        self.desk = desk;
         self
     }
 
@@ -252,6 +262,10 @@ impl App {
                 self.act(act);
             }
         }
+        if let Some(chat) = self.state.chats.current_mut() {
+            ChatBox::copied(ui.ctx(), &mut chat.input, &*self.desk);
+        }
+        self.state.chats.forget(ui.ctx());
         self.tool_drag.begin_frame();
         let mut bars = Bars { app: self };
         bars.top(ui);
@@ -911,6 +925,7 @@ impl App {
             Some(ChatGo::Draft(go)) => return self.draft_go(go),
             _ => {}
         }
+        let desk = &*self.desk;
         let Some(chat) = tabs.current_mut() else {
             return;
         };
@@ -929,6 +944,7 @@ impl App {
             }
             Some(ChatGo::WidgetWrite(n, id, held)) => chat.write_widget(n, &id, held),
             Some(ChatGo::CloseWidget(n)) => chat.close_widget(prw, n),
+            Some(ChatGo::Files) => chat.pick(desk.pick_files()),
             _ => {}
         }
     }

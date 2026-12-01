@@ -1691,6 +1691,26 @@ fn a_refused_cp_is_info_and_names_the_scratchpad() {
 }
 
 #[test]
+fn a_refused_git_option_that_writes_a_file_is_info() {
+    let (s, folder) = world();
+    let show = bash(
+        &s,
+        &limits("fix", &folder, &[]),
+        &folder,
+        "git show HEAD~1:a.sh --output=old.sh",
+    );
+    assert!(refused(&show), "{}", show.err);
+    assert!(
+        show.err
+            .contains("--output=old.sh can write a file or run a command"),
+        "{}",
+        show.err
+    );
+    let hint = nothing_to_add(&s, "A fix session: a step was refused: git show");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
 fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);

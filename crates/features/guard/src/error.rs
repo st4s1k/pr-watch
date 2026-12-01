@@ -6,6 +6,8 @@ pub enum Error {
     NoGap(String),
     #[error("{0}")]
     KeptOff(&'static str),
+    #[error("{0} can write a file or run a command; leave it out")]
+    DeniedOption(String),
     #[error("{0}. Ask there with prw chat")]
     ChatOnly(String),
     #[error("{0}")]

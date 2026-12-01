@@ -4,6 +4,7 @@ use super::strings::Strings;
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::queue::checks::Checks;
+use crate::queue::priority::Priorities;
 use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
 use crate::queue::Queue;
@@ -75,10 +76,11 @@ fn stamp(q: &Queue, text: &str, lane: &str, id: &str) -> Result<Option<String>, 
         }
         None => (Priority::Medium, None),
     };
-    let title = level.put(q, lane, id, BY)?;
+    let priorities = Priorities::of(q);
+    let title = priorities.put(level, lane, id, BY)?;
     if let Some(name) = who {
         let by = format!("topic {name}");
-        level.say(q, lane, &title, &by);
+        priorities.say(level, lane, &title, &by);
         told = Some(format!("\"{title}\" is {}, by {by}", level.word()));
     }
     Ok(told)

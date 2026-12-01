@@ -53,9 +53,8 @@ pub mod unpark;
 pub mod usage;
 
 use crate::control;
-use crate::queue::priority::Setter;
+use crate::queue::priority::{Priorities, Setter};
 use crate::queue::Queue;
-use crate::reader::items::Priority;
 use crate::ship::lints::{self, Lints};
 use crate::Error;
 use buildcost::BuildCost;
@@ -207,8 +206,12 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "split-decisions" => splitdecisions::Split::run(tools, rest),
         "split-changelog" => splitchangelog::Split::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
-        "priority" => Priority::set(&Queue::at(tools), rest, &Setter::Maintainer).press(),
-        "priority-move" => Priority::move_row(&Queue::at(tools), rest, &Setter::Maintainer).press(),
+        "priority" => Priorities::of(&Queue::at(tools))
+            .set(rest, &Setter::Maintainer)
+            .press(),
+        "priority-move" => Priorities::of(&Queue::at(tools))
+            .move_row(rest, &Setter::Maintainer)
+            .press(),
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
@@ -322,10 +325,14 @@ pub fn main(args: &[String]) -> i32 {
         "queue-add" => return queueadd::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
         "priority" => {
-            return Priority::set(&Queue::at(&tools), &args[1..], &Setter::of_env()).print()
+            return Priorities::of(&Queue::at(&tools))
+                .set(&args[1..], &Setter::of_env())
+                .print()
         }
         "priority-move" => {
-            return Priority::move_row(&Queue::at(&tools), &args[1..], &Setter::of_env()).print()
+            return Priorities::of(&Queue::at(&tools))
+                .move_row(&args[1..], &Setter::of_env())
+                .print()
         }
         "part-built" => return PartBuilt::main(&tools, &args[1..]),
         "park" => return crate::ship::park::Park::main(&tools, &args[1..]),

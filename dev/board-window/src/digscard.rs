@@ -3,7 +3,9 @@ use crate::icons::Icon;
 use crate::loops::digs::{Dig, DigWorld, Real};
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, lanes};
-use crate::theme::{regular, semibold, Tone, BODY, CONTROL_HIGH, TEXT, TEXT3};
+use crate::theme::{
+    regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, NO_GAP, SMALL_GAP, TEXT, TEXT3,
+};
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui, UiBuilder};
 
@@ -50,7 +52,7 @@ impl DigsCard {
             head,
             |_, _| {},
             |ui, _| {
-                ui.add_space(6.0);
+                ui.add_space(SMALL_GAP);
                 if all.is_empty() {
                     ui.add(Label::new(
                         RichText::new("No digs waiting.")
@@ -70,10 +72,10 @@ impl DigsCard {
             ui.allocate_exact_size(vec2(ui.available_width(), CONTROL_HIGH), Sense::hover());
         let mut inner = ui.new_child(
             UiBuilder::new()
-                .max_rect(rect.shrink2(vec2(6.0, 0.0)))
+                .max_rect(rect.shrink2(vec2(SMALL_GAP, NO_GAP)))
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        inner.spacing_mut().item_spacing.x = 10.0;
+        inner.spacing_mut().item_spacing.x = BAR_GAP;
         inner.add(
             Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(TEXT))
                 .wrap_mode(TextWrapMode::Extend),

@@ -127,7 +127,7 @@ fn settled_topic_drops_its_dig() {
     let mut w = Kit::with(&[("a", "settled, high (x)"), ("b", "closed")]);
     w.digs.push(dig("c", "2026-11-03 10:00"));
     assert!(!step(&mut w));
-    assert!(w.ran.is_empty());
+    assert_eq!(w.ran, Vec::<String>::new());
     assert_eq!(
         w.dropped,
         [
@@ -166,7 +166,7 @@ fn section_written_ends_the_dig() {
     let mut w = Kit::with(&[("a", "waiting")]);
     w.section = true;
     assert!(step(&mut w));
-    assert!(w.digs.is_empty());
+    assert_eq!(w.digs, Vec::<Dig>::new());
     assert_eq!(w.dropped, ["dig done: a"]);
     assert_eq!(w.unmarked, ["a"]);
 }

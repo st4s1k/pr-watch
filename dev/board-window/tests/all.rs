@@ -148,6 +148,7 @@ mod shiplock;
 mod shipmark;
 mod shipping;
 mod sidebyside;
+mod sizecenter;
 mod slow;
 mod sonarcheck;
 mod sonarlook;

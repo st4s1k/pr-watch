@@ -157,7 +157,8 @@ impl<'a> View<'a> {
             found.insert(
                 key.to_string(),
                 json!({"id": chat.id, "on": ChatSession::live(self.conn, &chat).is_some(), "line": line, "waits": waits,
-                    "unread": Self::unread(&messages, chat.seen)}),
+                    "unread": Self::unread(&messages, chat.seen),
+                    "last": messages.last().and_then(|one| one["n"].as_i64()).unwrap_or(0)}),
             );
         }
         json!({"ok": true, "chats": found})

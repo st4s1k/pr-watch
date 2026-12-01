@@ -32,10 +32,7 @@ impl Origin {
             .as_str()
             .and_then(|pr| pr.parse::<PrKey>().ok())
         {
-            let folder = Settings::of(state_dir)
-                .repo(pr.repo())
-                .and_then(|repo| repo.your_folder())
-                .unwrap_or(own);
+            let folder = Self::your_folder(state_dir, pr.repo()).unwrap_or(own);
             return Origin {
                 ticket: key.into(),
                 repo: pr.repo().into(),
@@ -45,11 +42,13 @@ impl Origin {
             };
         }
         if key.is_empty() {
+            let repo = chat.args["repo"].as_str().unwrap_or("");
+            let folder = Self::your_folder(state_dir, repo).unwrap_or(own);
             return Origin {
                 ticket: chat.id.clone(),
-                repo: String::new(),
+                repo: repo.into(),
                 pr: String::new(),
-                folder: own,
+                folder,
                 first,
             };
         }
@@ -60,6 +59,12 @@ impl Origin {
             folder: state_dir.ticket_work(key),
             first,
         }
+    }
+
+    fn your_folder(state_dir: &StateDir, repo: &str) -> Option<PathBuf> {
+        Settings::of(state_dir)
+            .repo(repo)
+            .and_then(|repo| repo.your_folder())
     }
 
     pub(crate) fn keep_first(conn: &Connection, chat_id: &str, first: &str) {

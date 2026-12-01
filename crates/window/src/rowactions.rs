@@ -1,9 +1,11 @@
+use crate::chatstate::ChatUse;
 use crate::inplace::InPlace;
 use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
 use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
 use eframe::egui::{self, Response, Sense, Ui};
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -14,6 +16,7 @@ pub enum Weight {
     Word,
     Chip,
     Icon(Icon),
+    Chat { words: bool, unread: bool },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,7 +24,8 @@ pub enum Show {
     Stages(String),
     Pr(String),
     Expand(String),
-    Chat(String),
+    Chat(ChatUse),
+    Ask(ChatUse, String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +74,12 @@ impl RowAction<'_> {
             Weight::Word => widgets::link(ui, self.label, false),
             Weight::Chip => Self::chip(ui, self.label),
             Weight::Icon(icon) => widgets::icon_button(ui, icon, self.label, false),
+            Weight::Chat { words, unread } => ChatButton {
+                about: self.key,
+                words,
+                unread,
+            }
+            .show(ui),
         };
         let response = if self.hover.is_empty() {
             response
@@ -95,7 +105,7 @@ impl RowAction<'_> {
         let key = || self.key.to_string();
         match &self.act {
             Act::View(View::Stages) => Does::Show(Show::Stages(key())),
-            Act::View(View::Chat) => Does::Show(Show::Chat(key())),
+            Act::View(View::Chat) => Does::Show(Show::Chat(ChatUse::ticket(self.key))),
             Act::View(View::Expand) => Does::Show(Show::Expand(key())),
             Act::Send(press) => self.sent(press.clone()),
             Act::AskStart => Does::AskStart,
@@ -104,8 +114,25 @@ impl RowAction<'_> {
         }
     }
 
-    pub fn is_chat(&self) -> bool {
-        self.act == Act::View(View::Chat)
+    #[must_use]
+    pub fn worded(&self) -> Self {
+        let mut action = self.clone();
+        if let Weight::Chat { unread, .. } = action.weight {
+            action.weight = Weight::Chat {
+                words: true,
+                unread,
+            };
+        }
+        action
+    }
+
+    pub fn unread(&mut self) {
+        if let Weight::Chat { words, .. } = self.weight {
+            self.weight = Weight::Chat {
+                words,
+                unread: true,
+            };
+        }
     }
 
     fn sent(&self, press: TicketPress) -> Does {
@@ -193,8 +220,11 @@ impl<'a> Of<'a> {
         }
         views.push(show(
             "Chat",
-            "Chat about this ticket",
-            Weight::Word,
+            "",
+            Weight::Chat {
+                words: false,
+                unread: false,
+            },
             View::Chat,
         ));
         views.push(show(

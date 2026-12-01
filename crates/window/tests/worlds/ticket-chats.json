@@ -1,4 +1,4 @@
 {"ok": true, "chats": {
-  "API-31": {"id": "cd34ef56", "on": true, "line": "Keep 90 days from the order or from its delivery?", "waits": true, "unread": true},
-  "API-32": {"id": "ef56ab78", "on": false, "line": "Done.", "waits": false, "unread": false}
+  "API-31": {"id": "cd34ef56", "on": true, "line": "Keep 90 days from the order or from its delivery?", "waits": true, "unread": true, "last": 7},
+  "API-32": {"id": "ef56ab78", "on": false, "line": "Done.", "waits": false, "unread": false, "last": 4}
 }}

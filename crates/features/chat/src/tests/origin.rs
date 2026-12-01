@@ -124,3 +124,25 @@ fn a_chat_keeps_the_apps_first_words_for_every_start_it_has() {
         "PRJ-1's session says a ticket is needed."
     );
 }
+
+#[test]
+fn a_repo_chat_starts_in_your_folder_of_the_repo() {
+    let world = World::new("repo");
+    let origin = world.origin(json!({"repo": "orders"}));
+    assert_eq!(origin.folder, world.orders);
+    assert_eq!(
+        (
+            origin.ticket.as_str(),
+            origin.repo.as_str(),
+            origin.pr.as_str()
+        ),
+        ("0a1b2c3d", "orders", "")
+    );
+
+    let unknown = world.origin(json!({"repo": "billing"}));
+    assert_eq!(
+        unknown.folder,
+        world.state_dir.chat_folder("0a1b2c3d"),
+        "a repo with no folder of yours gives the chat's own"
+    );
+}

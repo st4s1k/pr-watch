@@ -383,6 +383,7 @@ pub const QUEUE_MARK: f32 = 18.0;
 pub const TAB_DOT: f32 = 1.5;
 pub const TAB_DOT_GAP: f32 = 4.0;
 pub const TAB_STRIKE: f32 = 4.0;
+pub const UNREAD_DOT: f32 = 3.0;
 pub const CARD_CORNER: u8 = 4;
 pub const CONTROL_CORNER: u8 = 3;
 pub const PILL_CORNER: u8 = 3;

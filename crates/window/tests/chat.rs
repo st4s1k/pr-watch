@@ -530,10 +530,12 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
         "the chats of the listed tickets are read while My tickets shows"
     );
     assert!(
-        shown(&harness, "Chat"),
-        "a ticket with no new words says Chat"
+        shown(&harness, "Chat about API-40"),
+        "a ticket with no new words has a plain Chat"
     );
-    harness.get_by_label("Chat, new messages").click();
+    harness
+        .get_by_label("Chat about API-31, new messages")
+        .click();
     harness.run_steps(10);
     assert!(calls
         .lock()

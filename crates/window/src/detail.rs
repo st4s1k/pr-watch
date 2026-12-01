@@ -1,5 +1,6 @@
 use crate::cardbar::CardBar;
 use crate::cardouts::Outs;
+use crate::chatstate::ChatUse;
 use crate::fold::Fold;
 use crate::foldbody::FoldBody;
 use crate::folds::Folds;
@@ -8,6 +9,7 @@ use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, 
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
+use crate::rowactions::Show;
 use crate::running::{PrOf, Running};
 use crate::state::State;
 use eframe::egui::{
@@ -19,6 +21,8 @@ use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable, FoldNote};
+
+const ASK: &str = "Ask \u{203a}";
 
 pub struct Detail<'a> {
     pub state: &'a mut State,
@@ -356,6 +360,19 @@ impl Detail<'_> {
                 .inner;
             right = (cell.left() - theme::WIDE_GAP).max(x);
         }
+        if ui.rect_contains_pointer(rect) {
+            let (asked, left) = Self::ask_link(ui, rect, right);
+            right = left.max(x);
+            if asked {
+                let quote = if owner_text.is_empty() {
+                    row.title.clone()
+                } else {
+                    format!("{} \u{b7} {owner_text}", row.title)
+                };
+                let using = ChatUse::pr(&card.key, card.ticket.as_deref());
+                *outs.show = Some(Show::Ask(using, quote));
+            }
+        }
 
         let room = (right - x).max(theme::NO_GAP);
         let title = widgets::truncated(ui, &row.title, theme::regular(theme::BODY), t.text, room);
@@ -369,6 +386,25 @@ impl Detail<'_> {
             pressed = FoldBody::show(ui, card, row, outs).or(pressed);
         }
         pressed
+    }
+
+    fn ask_link(ui: &mut Ui, rect: Rect, right: f32) -> (bool, f32) {
+        let t = theme::tokens(ui.ctx());
+        let width = ui
+            .painter()
+            .layout_no_wrap(ASK.to_owned(), theme::regular(theme::BODY), t.blue)
+            .size()
+            .x;
+        let cell = Rect::from_min_max(
+            Pos2::new(right - width, rect.top()),
+            Pos2::new(right, rect.bottom()),
+        );
+        let asked = ui
+            .scope_builder(UiBuilder::new().max_rect(cell), |ui| {
+                widgets::link(ui, ASK, false).clicked()
+            })
+            .inner;
+        (asked, cell.left() - theme::WIDE_GAP)
     }
 
     fn plan(ui: &mut Ui, card: &Card, folds: &mut Folds) {

@@ -29,6 +29,8 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
 ];
 const LONGEST_REPLY: usize = 2000;
 
+const QUESTION_USAGE: &str = "usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | prw question <KEY> --for <role> --file <json> [--pr <repo>#<PR>] --note (--note goes last; a note blocks nothing)";
+
 pub struct Words<'a> {
     pub session: &'a str,
     pub key: &'a str,
@@ -226,6 +228,7 @@ impl Words<'_> {
         &self,
         conn: &mut Connection,
         given: &[(&str, Option<&str>)],
+        note: bool,
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
@@ -234,10 +237,13 @@ impl Words<'_> {
                 .iter()
                 .find_map(|(flag, value)| (*flag == name).then_some(*value).flatten())
         };
-        let (Some(role), Some(blocks), Some(file)) =
-            (flag("--for"), flag("--blocks"), flag("--file"))
-        else {
-            return Err(Error::Usage("usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>]"));
+        let (Some(role), Some(file)) = (flag("--for"), flag("--file")) else {
+            return Err(Error::Usage(QUESTION_USAGE));
+        };
+        let blocks = match (note, flag("--blocks"), flag("--note")) {
+            (false, Some(blocks), None) => blocks,
+            (true, None, None) => "",
+            _ => return Err(Error::Usage(QUESTION_USAGE)),
         };
         let parts: Value = std::fs::read_to_string(file)
             .map_err(|why| Error::Refused(format!("{file} cannot be read: {why}")))
@@ -254,9 +260,15 @@ impl Words<'_> {
                 parts: &parts,
                 pr: flag("--pr"),
                 decision: None,
+                note,
             },
             now,
         )?;
+        if note {
+            return Ok(format!(
+                "{key}: note {id} for {role} kept; it blocks nothing: go on with your pick"
+            ));
+        }
         let blocking = match Question::blocks_text(blocks) {
             "" => "it blocks nothing".to_string(),
             text => format!("it blocks {text}"),

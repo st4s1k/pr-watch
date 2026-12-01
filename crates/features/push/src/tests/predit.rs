@@ -71,7 +71,7 @@ fn requested(base: &str, logins: &[&str]) -> MockPrReads {
 }
 
 fn names(logins: &[&str]) -> Vec<String> {
-    logins.iter().map(|login| login.to_string()).collect()
+    logins.iter().map(ToString::to_string).collect()
 }
 
 #[test]

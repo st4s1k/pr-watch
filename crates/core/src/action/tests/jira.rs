@@ -70,3 +70,30 @@ fn any_other_shape_parses_into_the_line_that_says_how_jira_is_written() {
         );
     }
 }
+
+#[test]
+fn parent_and_assign_parse() {
+    assert_eq!(
+        parse(&["parent", "SHOP-12", "SHOP-1"]),
+        Ok(JiraWord::Parent {
+            key: "SHOP-12",
+            parent: "SHOP-1"
+        })
+    );
+    assert_eq!(
+        parse(&["assign", "SHOP-12", "Dora Kay"]),
+        Ok(JiraWord::Assign {
+            key: "SHOP-12",
+            who: "Dora Kay"
+        })
+    );
+    for rest in [&["assign", "SHOP-12"][..], &["parent", "SHOP-12"]] {
+        assert_eq!(
+            parse(rest),
+            Err(usage(format!(
+                "that is not how prw jira is written: {WORDS}"
+            ))),
+            "{rest:?}"
+        );
+    }
+}

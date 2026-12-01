@@ -124,6 +124,7 @@ impl ForReview<'_> {
                     parts: &said,
                     pr: Some(pr),
                     decision: Some(id),
+                    note: false,
                 },
                 now,
             )?);

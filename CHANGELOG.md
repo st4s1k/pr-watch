@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat moves and assigns a ticket, and a session raises a note
+
+- **Added** `prw jira parent <KEY> <PARENT>` moves a ticket under a parent and prints the new parent.
+- **Added** `prw jira assign <KEY> <name|me>` assigns a ticket. A name that matches nobody or several people
+  sends nothing and lists the names.
+- **Added** A session raises a note with `prw question <KEY> ... --note`. My tickets marks it **Note**, and it
+  blocks nothing.
+
 ### A chat edits a PR and PR Watch's own comment, with Undo
 
 - **Added** A chat changes a PR's title, description, base and reviewers. A base or reviewer change shows

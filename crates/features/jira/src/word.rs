@@ -8,6 +8,7 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use serde_json::Value;
 
+use crate::assign::Assign;
 use crate::attachments::Attachments;
 use crate::changes::Changes;
 use crate::comment::Comment;
@@ -16,6 +17,7 @@ use crate::description::Description;
 use crate::export::Export;
 use crate::filing::Filing;
 use crate::line::Line;
+use crate::parent::Parent;
 use crate::qa::Qa;
 use crate::render::Render;
 use crate::row::Row;
@@ -91,6 +93,8 @@ impl<'a> Word<'a> {
             JiraWord::Changes(keys) => Changes::run(self, keys),
             JiraWord::Attachments { key, dir } => Attachments::run(self, key, dir),
             JiraWord::Render(file) => Render { file }.run(self),
+            JiraWord::Parent { key, parent } => Parent { key, parent }.run(self),
+            JiraWord::Assign { key, who } => Assign { key, who }.run(self),
         }
     }
 

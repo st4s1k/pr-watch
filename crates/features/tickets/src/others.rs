@@ -49,7 +49,11 @@ impl Others<'_> {
     fn listed(mut one: Value, key: &str, site: &str) -> Value {
         one["key"] = json!(key);
         let blocks = Question::blocks_of(&one).to_string();
-        one["kind"] = json!(if blocks.is_empty() { "built" } else { "blocks" });
+        one["kind"] = json!(match (one["note"] == true, blocks.is_empty()) {
+            (true, _) => "note",
+            (false, true) => "built",
+            (false, false) => "blocks",
+        });
         one["blocks"] = json!(blocks);
         one["title"] = one["parts"]["title"].clone();
         one["role"] = one["for"].clone();

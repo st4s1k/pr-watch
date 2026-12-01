@@ -152,6 +152,7 @@ prompts-and-skills prw fixes-staged --folder
 prompts-and-skills prw fixes-staged --folder --note
 prompts-and-skills prw fixes-staged --note
 prompts-and-skills prw jira
+prompts-and-skills prw jira assign
 prompts-and-skills prw jira changes
 prompts-and-skills prw jira comment
 prompts-and-skills prw jira comment --reply-to
@@ -162,6 +163,7 @@ prompts-and-skills prw jira fetch
 prompts-and-skills prw jira line
 prompts-and-skills prw jira line --remove
 prompts-and-skills prw jira login
+prompts-and-skills prw jira parent
 prompts-and-skills prw jira qa
 prompts-and-skills prw jira render
 prompts-and-skills prw jira render --comments
@@ -216,6 +218,7 @@ prompts-and-skills prw press thread-tell
 prompts-and-skills prw question
 prompts-and-skills prw question --blocks --file --for
 prompts-and-skills prw question --blocks --file --for --pr
+prompts-and-skills prw question --file --for --note
 prompts-and-skills prw queue-order --auto
 prompts-and-skills prw read
 prompts-and-skills prw read board

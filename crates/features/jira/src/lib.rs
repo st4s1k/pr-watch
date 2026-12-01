@@ -1,3 +1,4 @@
+mod assign;
 mod attachments;
 mod changes;
 mod comment;
@@ -11,6 +12,7 @@ mod line;
 mod mention;
 mod merged;
 mod own;
+mod parent;
 mod people;
 mod qa;
 mod render;
@@ -32,7 +34,7 @@ pub use jiratracker::JiraTracker;
 pub use mention::mentions;
 pub use merged::MergedSubtask;
 pub use own::OwnComments;
-pub use people::Match;
+pub use people::{Match, Unnamed};
 pub use qa::NOT_YET;
 #[cfg(any(test, feature = "mocks"))]
 pub use tracker::MockTracker;

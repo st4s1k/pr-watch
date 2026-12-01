@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use prw_core::changed::Changed;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -129,7 +131,7 @@ impl PrChange<'_> {
         let mut undo = format!("pr-edit {}", self.pr);
         for (flag, logins) in [("--add-reviewer", removed), ("--remove-reviewer", added)] {
             if !logins.is_empty() {
-                undo.push_str(&format!(" {flag} {}", logins.join(",")));
+                let _ = write!(undo, " {flag} {}", logins.join(","));
             }
         }
         Some(Changed {

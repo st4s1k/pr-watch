@@ -25,3 +25,12 @@ tasks, from jira to merged"; of a proposal to cut the chats: "why are you so eag
 talking to the app or a ticket or a pr directly, instead of context switching"; of reviewing teammates' PRs: "that was
 the main reason for the app, to speed up review process and take the load off me for reviewing their PRs"; "I don't
 want to integrate t3code into my repo as a dependency", "I was considering it as a wrapper for claude CLI".
+Then (2026-12-01) a one-week trial runs the same `prw` on one Linux server as a review bot. It has its own GitHub and
+Jira accounts and is kept by one person. It reviews one repo, posts comments only and never approves. It signs in to
+Claude with a Team plan seat, and an API key is the fallback. Your Mac turns Automatic review off for that repo, so each
+PR has one reviewer. The trial counts passes, cost, stalls and fixes by hand before anything is split or moved off the
+Mac. Why: the maintainer asked whether reviewing others' PRs could run alone on a server. The dig found it needs no
+code split, only server care (start at boot, an alert when it breaks, a Claude login there). The maintainer agreed to
+the trial and comments only. On who pays, they said one bot account kept by one person is not a shared account. Pro
+and Max fall under the Consumer Terms, whose limits assume use by one person. The company's code should go under the
+Commercial Terms, so they picked a Team seat. Topic: reviewer-split.

@@ -504,7 +504,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Linux and Windows gate a release from the start of the Windows work (2026-11-02).](decisions/linux-and-windows-gate-a-release-from-the-start-of.md)** — 2026-11-02
 - **[Test programs start without macOS's first-start check: the Rust tests are one program, and a developer's terminal is listed under Developer Tools (2026-11-02).](decisions/test-programs-start-without-macoss-first-start.md)** — 2026-11-02
 - **[A finding about the description is closed by a `prw` word, and PR Watch makes the edit (2026-11-09).](decisions/a-finding-about-the-description-is-closed-by-a-prw.md)** — 2026-11-09
-- **[A ticket's first PR is opened by PR Watch, on its build session's staged word (2026-11-03).](decisions/a-tickets-first-pr-is-opened-by-pr-watch-on-its.md)** — 2026-11-03
+- **[A ticket's first PR is opened by PR Watch as a draft, on its build session's staged word, and marked ready once its private review has nothing left (2026-12-02).](decisions/a-tickets-first-pr-is-opened-by-pr-watch-on-its.md)** — 2026-11-03
 - **[The move to Rust copies the old app first, then improves (2026-11-03).](decisions/the-move-to-rust-copies-the-old-app-first-then.md)** — 2026-11-03
 - **[The devboard's usage figures and its own commands move to Rust now (2026-11-04).](decisions/the-devboards-usage-figures-and-its-own-commands.md)** — 2026-11-04
 - **[Messages to people outside the team carry only questions, with no recommended answer (2026-11-04).](decisions/messages-to-people-outside-the-team-carry-only.md)** — 2026-11-04

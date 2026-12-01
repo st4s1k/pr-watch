@@ -45,6 +45,7 @@ fn parts(total: u32) -> PartsRow {
         list,
         unread: None,
         queued: false,
+        last: 0,
     }
 }
 

@@ -7,6 +7,10 @@ use prw_dev::reader::Kept;
 use std::path::Path;
 
 fn read(t: &Tools, md: &str, title: &str) -> PartsRow {
+    read_since(t, md, title, "14:26")
+}
+
+fn read_since(t: &Tools, md: &str, title: &str, since: &str) -> PartsRow {
     let repo = t.path().parent().unwrap();
     let plans = t.path().join("state/plans");
     let w = Where {
@@ -21,7 +25,7 @@ fn read(t: &Tools, md: &str, title: &str) -> PartsRow {
         md,
         title,
         &[],
-        "14:26",
+        since,
         at("2026-10-30 14:30"),
     )
     .expect("an item in parts")
@@ -339,4 +343,82 @@ fn the_plan_gives_each_part_its_size() {
     let p = read(&t, md, "The oak table: legs and top");
     let sizes: Vec<&str> = p.list.iter().map(|l| l.size.as_str()).collect();
     assert_eq!(sizes, ["S", "L"]);
+}
+
+const SANDED: &str = "The oak table is sanded";
+
+fn sanded(built: u32) -> String {
+    let notes: String = (1..=built)
+        .map(|n| format!("Part {n} built 2026-10-27: step {n}.\n"))
+        .collect();
+    format!("Built in 13 parts.\n{notes}")
+}
+
+fn marked(p: &PartsRow, mark: PartMark) -> Vec<u32> {
+    p.list
+        .iter()
+        .filter(|l| l.mark == mark)
+        .map(|l| l.n)
+        .collect()
+}
+
+fn sanded_world(name: &str) -> Tools {
+    let t = Tools::new(name);
+    commit_at(
+        &t,
+        &ago(10),
+        "The birch bench, part 1: seat",
+        &[("a.txt", "1")],
+    );
+    on_main(&t);
+    t
+}
+
+#[test]
+fn a_running_build_holds_every_unbuilt_part() {
+    let t = sanded_world("every-hand");
+    let p = read_since(&t, &sanded(5), SANDED, "12:23");
+    assert_eq!(marked(&p, PartMark::Done), [1, 2, 3, 4, 5]);
+    assert_eq!(marked(&p, PartMark::Hand), [6, 7, 8, 9, 10, 11, 12, 13]);
+    assert_eq!((p.part, p.last), (6, 13));
+    assert_eq!(p.words(false).0, "Parts 6-13 of 13");
+}
+
+#[test]
+fn one_part_left_is_one_part_in_hand() {
+    let t = sanded_world("one-hand");
+    let p = read_since(&t, &sanded(12), SANDED, "12:23");
+    assert_eq!(marked(&p, PartMark::Hand), [13]);
+    assert_eq!((p.part, p.last), (13, 0));
+    assert_eq!(p.words(false).0, "Part 13 of 13");
+}
+
+#[test]
+fn no_build_keeps_next_and_to_come() {
+    let t = sanded_world("no-build");
+    let p = read_since(&t, &sanded(5), SANDED, "");
+    assert_eq!(marked(&p, PartMark::Hand), [6]);
+    assert_eq!(marked(&p, PartMark::ToCome), [7, 8, 9, 10, 11, 12, 13]);
+    assert_eq!(p.words(false).0, "Part 6 of 13");
+}
+
+#[test]
+fn a_part_on_main_during_the_build_reads_done() {
+    let t = Tools::new("part-lands");
+    let when = ago(2);
+    let sha = commit_at(
+        &t,
+        &when,
+        "The oak table is sanded, part 6: legs",
+        &[("a.txt", "1")],
+    );
+    on_main(&t);
+    let p = read_since(&t, &sanded(5), SANDED, "12:23");
+    let six = &p.list[5];
+    assert_eq!(
+        (six.mark, six.commit.as_str(), six.when.as_str()),
+        (PartMark::Done, &sha[..7], stamp(&when).as_str())
+    );
+    assert_eq!(marked(&p, PartMark::Hand), [7, 8, 9, 10, 11, 12, 13]);
+    assert_eq!(p.words(false).0, "Parts 7-13 of 13");
 }

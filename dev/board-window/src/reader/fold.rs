@@ -46,6 +46,9 @@ impl Fold<'_> {
             .iter()
             .filter_map(|l| BUILT.captures(l)?[1].parse::<usize>().ok())
             .max()?;
+        if parts.len().saturating_sub(built) > 1 {
+            return Some(parts::head_of(self.title));
+        }
         let next = (built + 1).min(parts.len());
         let total = u32::try_from(parts.len()).ok()?;
         Some(parts::part_title(

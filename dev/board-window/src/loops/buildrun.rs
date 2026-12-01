@@ -639,7 +639,7 @@ impl<'a> Run<'a> {
             self.base.clear();
             self.keep_item.clear();
         } else if EndWords(&end.result).already_built() {
-            if !self.finish(false) || !self.park_it("-", &end.result, item, &could_not) {
+            if !self.finish(false) || !self.park_built(&end.result, item, &could_not) {
                 return STOPPING;
             }
         } else if lane == "refactor"
@@ -675,6 +675,18 @@ impl<'a> Run<'a> {
             return STOPPING;
         }
         Next::Nap
+    }
+
+    fn park_built(&mut self, why: &str, item: &str, cannot: &str) -> bool {
+        if !self.w.item_text(item).is_empty() {
+            return self.park_it("-", why, item, cannot);
+        }
+        self.w.say(&format!(
+            "  \"{item}\" is already done and left the queue: not a failure"
+        ));
+        self.base.clear();
+        self.keep_item.clear();
+        true
     }
 
     fn end_in_checks(&mut self, end: &End, pick: &Pick) -> Option<Next> {

@@ -45,6 +45,7 @@ struct Kit {
     mark_after: Option<fn(&str) -> String>,
     replays: Vec<String>,
     no_park: bool,
+    still_queued: Vec<String>,
     gates: Vec<bool>,
     weeks: Vec<bool>,
     bug_counts: Vec<usize>,
@@ -380,6 +381,7 @@ impl BuildWorld for Kit {
                     .find(|p| p.title == title)
                     .map(|p| p.text.clone())
             })
+            .or_else(|| self.still_queued.iter().find(|t| *t == title).cloned())
             .unwrap_or_default()
     }
     fn first_item(&mut self, _sha: &str) -> String {
@@ -1003,6 +1005,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
         &["First.", "Second.", ""],
         vec![built(), ready("sha2", "Second.")],
     );
+    alone.still_queued = vec!["First.".into()];
     assert_eq!(run(&mut alone), LoopEnd::Stopped);
     assert!(
         alone.has("park -: FAILED First. · already fixed at base abc1234, nothing left")
@@ -1017,6 +1020,32 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
             .count(),
         1
     );
+}
+
+#[test]
+fn an_already_built_item_that_left_the_queue_ends_its_round_only() {
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![
+            ended("FAILED A. · already built at base abc1234", "sonnet"),
+            ready("sha2", "B."),
+        ],
+    );
+    w.no_park = true;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.says("  \"A.\" is already done and left the queue: not a failure"));
+    assert!(w.count("park") == 0 && w.has("ship sha2"));
+}
+
+#[test]
+fn an_already_built_item_still_queued_whose_park_fails_stops_it() {
+    let end = ended("FAILED A. · already built at base abc1234", "sonnet");
+    let mut w = kit("", &["A.", ""], vec![end]);
+    w.still_queued = vec!["A.".into()];
+    w.no_park = true;
+    assert_eq!(run(&mut w), LoopEnd::Stopping);
+    assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
 }
 
 #[test]

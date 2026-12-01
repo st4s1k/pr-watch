@@ -33,3 +33,4 @@ chat gets a line only for what needs it. That is a record the watch could not qu
 the maintainer. What the watch handled comes as one summary line an hour at most. Why: between 22:50 and 23:30 one fix session's refusals sent
 the dev chat about 12 lines, and none needed anyone. The maintainer asked "wtf is going on with flow-watch". Built by
 `item-the-flow-watch-tells-the`.
+Then (2026-12-01): nothing goes to the dev chat any more, and `watch.sh` goes for good. Each fact shows on its own devboard card. See DECISIONS "The devboard needs no chat".

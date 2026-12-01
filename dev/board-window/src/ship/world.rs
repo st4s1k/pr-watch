@@ -584,7 +584,7 @@ impl World for Real {
 
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
         MacWait::list_of(&Prw::ask(
-            &Prw::path(),
+            &Prw::path(&self.q.tools),
             &["mac-waits", "--json"],
             ASK_LIMIT,
         )?)

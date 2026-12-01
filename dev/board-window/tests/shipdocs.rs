@@ -517,6 +517,7 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
         let mut tool = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         tool.args(["run", "ship-docs"])
             .args(args)
+            .env("HOME", &bin)
             .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
         let out = tool.env("PR_WATCH_TOOLS", "/t").output().unwrap();
         (

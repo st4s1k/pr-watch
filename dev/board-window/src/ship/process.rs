@@ -60,7 +60,7 @@ impl Process {
         match rx.recv_timeout(limit) {
             Ok(out) => out.map(Some),
             Err(_) => {
-                unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+                unsafe { libc::kill(pid.cast_signed(), libc::SIGKILL) };
                 Ok(None)
             }
         }

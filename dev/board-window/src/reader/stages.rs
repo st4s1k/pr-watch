@@ -6,6 +6,7 @@ use super::stagelog::Opens;
 use super::when::When;
 use crate::Error;
 use jiff::Zoned;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -144,14 +145,14 @@ pub fn built(minutes: Option<f64>, times: Option<(&str, &str)>) -> Stage {
 }
 
 pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage {
-    let fraction = (seconds as f64 / (expected * 60.0)).min(0.95);
+    let fraction = (seconds.to_f64().unwrap_or_default() / (expected * 60.0)).min(0.95);
     Stage::new(
         StageName::Build,
         StageState::Running,
         minutes.to_string(),
         format!("of ~{expected} min"),
         format!("ready ~{ready}"),
-        expected.max(minutes as f64),
+        expected.max(minutes.to_f64().unwrap_or_default()),
     )
     .fraction(fraction)
 }
@@ -361,7 +362,7 @@ pub(super) fn released_by(later: bool) -> &'static str {
 pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Error> {
     let r = StageName::Release;
     if let (StageState::Running, Some(cut)) = (s.release, &s.cut) {
-        let fraction = (cut.seconds as f64 / (expected * 60.0)).min(0.95);
+        let fraction = (cut.seconds.to_f64().unwrap_or_default() / (expected * 60.0)).min(0.95);
         let unit = format!("of ~{expected} min");
         return Ok(Stage::new(
             r,
@@ -369,7 +370,7 @@ pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Err
             cut.minutes.to_string(),
             unit,
             format!("{} · being cut", cut.version),
-            expected.max(cut.minutes as f64),
+            expected.max(cut.minutes.to_f64().unwrap_or_default()),
         )
         .fraction(fraction)
         .step(&cut.version));

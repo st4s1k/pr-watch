@@ -20,6 +20,7 @@ use crate::theme::{
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
+use num_traits::ToPrimitive;
 
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
@@ -422,6 +423,6 @@ impl FlightPart {
                 _ => 0.0,
             })
             .sum();
-        (done / total.max(1.0)) as f32
+        (done / total.max(1.0)).to_f32().unwrap_or_default()
     }
 }

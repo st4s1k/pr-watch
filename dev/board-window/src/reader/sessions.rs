@@ -10,6 +10,7 @@ use crate::control::builder::LaneBuilder;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -114,7 +115,10 @@ impl Cost {
         match self {
             Cost::Units(u) => format!("{u:.2} M units so far"),
             Cost::Tokens(t) if *t < 1000 => format!("{t} tokens so far"),
-            Cost::Tokens(t) => format!("{:.1}k tokens so far", *t as f64 / 1000.0),
+            Cost::Tokens(t) => format!(
+                "{:.1}k tokens so far",
+                t.to_f64().unwrap_or_default() / 1000.0
+            ),
             Cost::NoReply => "no reply yet".to_string(),
             Cost::NotCounted => "usage not counted (cloud)".to_string(),
         }

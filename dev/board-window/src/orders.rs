@@ -15,6 +15,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use egui_extras::Column;
+use num_traits::ToPrimitive;
 use std::ops::Range;
 
 const SOURCES: [&str; 3] = ["API credit", "Antigravity", "Subscription"];
@@ -373,8 +374,9 @@ impl OrdersTable {
                         .collect();
                     widths.push(cols.exclude);
                     let lines = Self::wrap_ranges(&widths, ICON_GAP, models_wide);
-                    let row_high = lines.len() as f32 * CONTROL_HIGH
-                        + (lines.len().saturating_sub(1) as f32) * theme::GAP.y;
+                    let count = |n: usize| n.to_f32().unwrap_or_default();
+                    let row_high = count(lines.len()) * CONTROL_HIGH
+                        + count(lines.len().saturating_sub(1)) * theme::GAP.y;
                     body.row(row_high, |mut row| {
                         row.col(|ui| {
                             ui.label(row_name(source_name));

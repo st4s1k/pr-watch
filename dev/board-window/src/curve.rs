@@ -1,6 +1,8 @@
 use crate::clock::Clock;
 use crate::reader::gaterule::Gate;
+use crate::whole::Whole;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 pub const WEEK_MS: f64 = 168.0 * 3600.0 * 1000.0;
 pub const HOUR: f64 = 100.0 / 168.0;
@@ -67,9 +69,9 @@ pub fn builds_y(sh: &Shape, from: f64, x: f64, free: Option<f64>) -> f64 {
 
 pub(crate) fn free_ms(sh: &Shape, to: i64, tz: &TimeZone) -> Option<i64> {
     let dow = i64::from(Clock::weekday(to, tz)?);
-    let back = ((if dow == 0 { 7 } else { dow }) - sh.free_day as i64 + 7) % 7;
+    let back = ((if dow == 0 { 7 } else { dow }) - Whole::of(sh.free_day) + 7) % 7;
     let day = Clock::date_of(to, tz)?;
-    let secs = sh.free_hour as i64 * 3600;
+    let secs = Whole::of(sh.free_hour) * 3600;
     let at = Clock::at(day, -back, secs, tz)?;
     if at >= to {
         Clock::at(day, -back - 7, secs, tz)
@@ -79,7 +81,7 @@ pub(crate) fn free_ms(sh: &Shape, to: i64, tz: &TimeZone) -> Option<i64> {
 }
 
 pub fn free_x(sh: &Shape, to: i64, tz: &TimeZone) -> Option<f64> {
-    Some((free_ms(sh, to, tz)? as f64 - (to as f64 - WEEK_MS)) / WEEK_MS * 100.0)
+    Some((free_ms(sh, to, tz)?.to_f64()? - (to.to_f64()? - WEEK_MS)) / WEEK_MS * 100.0)
 }
 
 pub fn first_x(test: impl Fn(f64) -> bool, lo: f64, hi: f64) -> Option<f64> {

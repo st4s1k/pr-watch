@@ -9,6 +9,8 @@ use crate::queue::priority::Priorities;
 use crate::queue::Queue;
 use crate::reader::holds::{iso, JOB_PAUSES};
 use crate::reader::settings::{JOBS, TIMERS};
+use crate::whole::Whole;
+use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
@@ -167,7 +169,9 @@ impl Pauses<'_> {
             .cloned()
             .unwrap_or_default();
         let before = held.get(&stage).and_then(Value::as_f64).unwrap_or(0.0);
-        let seconds = ((w.now.timestamp().as_millisecond() - start.as_millisecond()) as f64
+        let seconds = ((w.now.timestamp().as_millisecond() - start.as_millisecond())
+            .to_f64()
+            .unwrap_or_default()
             / 1000.0)
             .round()
             .max(0.0);
@@ -175,7 +179,7 @@ impl Pauses<'_> {
         held.insert(
             stage,
             if total.fract() == 0.0 {
-                json!(total as i64)
+                json!(Whole::of(total))
             } else {
                 json!(total)
             },

@@ -60,7 +60,11 @@ pub(super) fn read(kept: &mut Kept, live: &Path) -> (String, String, Option<i64>
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-    (at.to_string(), words, changed.map(|d| d.as_secs() as i64))
+    (
+        at.to_string(),
+        words,
+        changed.map(|d| d.as_secs().cast_signed()),
+    )
 }
 
 #[cfg(test)]

@@ -1,6 +1,8 @@
 use crate::cmds::files::{pretty, put_beside};
 use crate::reader::holds::iso;
+use crate::whole::Whole;
 use jiff::Zoned;
+use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -123,11 +125,13 @@ impl JobFile<'_> {
         }
         let since = old.get("since").and_then(Value::as_str).and_then(iso);
         if let (Step::Passed | Step::Failed, Some(since)) = (step, since) {
-            let minutes =
-                (now.timestamp().as_millisecond() - since.as_millisecond()) as f64 / 60000.0;
+            let minutes = (now.timestamp().as_millisecond() - since.as_millisecond())
+                .to_f64()
+                .unwrap_or_default()
+                / 60000.0;
             file.insert(
                 "minutes".to_string(),
-                json!(minutes.round_ties_even() as i64),
+                json!(Whole::of(minutes.round_ties_even())),
             );
             let mut done = json!({ "tag": file.get("tag"), "state": step.as_str(), "at": at });
             if let Some(kind) = file.get("kind") {

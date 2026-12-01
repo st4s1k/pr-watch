@@ -212,7 +212,8 @@ fn with_base(text: &str, folder: &str) -> String {
 }
 
 fn edge_of(device_width: u32, built_width: u32, width: u32) -> f64 {
-    (PAD as f64 + built_width as f64 + GAP as f64 / 2.0) * device_width as f64 / width as f64
+    (f64::from(PAD) + f64::from(built_width) + f64::from(GAP) / 2.0) * f64::from(device_width)
+        / f64::from(width)
 }
 
 fn clip_of(text: &str) -> Result<Option<Clip>, Error> {

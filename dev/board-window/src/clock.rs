@@ -1,6 +1,8 @@
+use crate::whole::Whole;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan, Zoned};
+use num_traits::ToPrimitive;
 
 pub struct Clock;
 
@@ -100,7 +102,18 @@ impl Clock {
         } else if off.is_some() {
             return None;
         }
-        let dt = DateTime::new(y as i16, mo as i8, d as i8, h as i8, mi as i8, s as i8, 0).ok()?;
+        let small = |n: i64| i8::try_from(n).ok();
+        let year = i16::try_from(y).ok()?;
+        let dt = DateTime::new(
+            year,
+            small(mo)?,
+            small(d)?,
+            small(h)?,
+            small(mi)?,
+            small(s)?,
+            0,
+        )
+        .ok()?;
         let local = match off {
             Some(_) => dt.to_zoned(TimeZone::UTC),
             None => dt.to_zoned(tz.clone()),
@@ -126,7 +139,7 @@ impl Clock {
         let secs = i64::from(n.hour()) * 3600 + i64::from(n.minute()) * 60 + i64::from(n.second());
         let mut day = n
             .date()
-            .checked_add(i64::from(secs >= (end * 3600.0).ceil() as i64).days())
+            .checked_add(i64::from(secs >= Whole::of((end * 3600.0).ceil())).days())
             .ok()?;
         let last = Self::date_of(reset, tz)?;
         let mut days = vec![];
@@ -140,11 +153,11 @@ impl Clock {
     }
 
     pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
-        Some(Self::days(now, reset, end, tz, true)?.len() as i64)
+        i64::try_from(Self::days(now, reset, end, tz, true)?.len()).ok()
     }
 
     pub fn weekend_days_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
-        Some(Self::days(now, reset, end, tz, false)?.len() as i64)
+        i64::try_from(Self::days(now, reset, end, tz, false)?.len()).ok()
     }
 
     pub fn kept_left(
@@ -156,8 +169,9 @@ impl Clock {
         most: f64,
         tz: &TimeZone,
     ) -> Option<f64> {
-        let work = day * Self::workdays_left(now, reset, end, tz)? as f64;
-        let rest = weekend.unwrap_or(0.0) * Self::weekend_days_left(now, reset, end, tz)? as f64;
+        let work = day * Self::workdays_left(now, reset, end, tz)?.to_f64()?;
+        let rest =
+            weekend.unwrap_or(0.0) * Self::weekend_days_left(now, reset, end, tz)?.to_f64()?;
         Some((work + rest).min(most))
     }
 

@@ -25,7 +25,9 @@ use crate::ship::release::ReleaseCut;
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
 use crate::testsjob::slept::Slept;
+use crate::whole::Whole;
 use crate::Error;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -48,7 +50,7 @@ impl Real {
         changed
             .duration_since(UNIX_EPOCH)
             .ok()
-            .map(|at| at.as_millis() as i64)
+            .map(|at| i64::try_from(at.as_millis()).unwrap_or(i64::MAX))
     }
 
     pub fn file_mtime(path: &str) -> Option<i64> {
@@ -145,7 +147,7 @@ impl WatchWorld for Real {
     fn seconds(&mut self) -> i64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_or(0, |at| at.as_secs() as i64)
+            .map_or(0, |at| at.as_secs().cast_signed())
     }
 
     fn sleep(&mut self, seconds: u64) {
@@ -294,7 +296,7 @@ impl WatchWorld for Real {
     }
 
     fn asleep(&mut self) -> Option<i64> {
-        Some(Slept::clocks() as i64)
+        Some(Whole::of(Slept::clocks()))
     }
 
     fn claude_at(&mut self) -> Option<f64> {
@@ -307,7 +309,7 @@ impl WatchWorld for Real {
             .filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl"))
             .filter_map(|log| Real::ms_of(&log.path()))
             .max()?;
-        Some(newest as f64 / 1000.0)
+        Some(newest.to_f64()? / 1000.0)
     }
 
     fn dark(&mut self) -> bool {

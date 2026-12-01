@@ -9,9 +9,11 @@ use crate::paths::Paths;
 use crate::read::points;
 use crate::reader::series::WeekSeries;
 use crate::reader::usage::Usage;
+use crate::whole::Whole;
 use crate::zigzag::{week_path, Zig};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
 const HOUR_MS: i64 = 3600 * 1000;
@@ -31,21 +33,21 @@ fn first_hour(start: i64, tz: &TimeZone) -> Option<(i64, f64)> {
     let past = (i64::from(at.minute()) * 60 + i64::from(at.second())) * 1000
         + i64::from(at.subsec_nanosecond() / 1_000_000);
     let first = start - past + if past >= HOUR_MS / 2 { HOUR_MS } else { 0 };
-    Some((first, (first - start) as f64 / WEEK_MS * 100.0))
+    Some((first, (first - start).to_f64()? / WEEK_MS * 100.0))
 }
 
 fn day_at(start: i64, d: i64, tz: &TimeZone) -> Option<DayAt> {
     let (first, off) = first_hour(start, tz)?;
     Some(DayAt {
-        from: off + d as f64 * DAY,
-        to: off + (d + 1) as f64 * DAY,
+        from: off + d.to_f64()? * DAY,
+        to: off + (d + 1).to_f64()? * DAY,
         start: first + d * 24 * HOUR_MS,
     })
 }
 
 fn day_number(start: i64, x: f64, tz: &TimeZone) -> Option<i64> {
     let (_, off) = first_hour(start, tz)?;
-    Some((((x - off) / DAY).floor() as i64).clamp(0, 6))
+    Some(Whole::of(((x - off) / DAY).floor()).clamp(0, 6))
 }
 
 fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt> {

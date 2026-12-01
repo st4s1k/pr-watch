@@ -19,7 +19,8 @@ impl GateWait {
         let days = match found.get(1) {
             Some(day) => {
                 let day = DAYS.iter().position(|name| *name == day.as_str())?;
-                (day as i64 - i64::from(now.weekday().to_sunday_zero_offset()) + 7) % 7
+                let day = i64::try_from(day).ok()?;
+                (day - i64::from(now.weekday().to_sunday_zero_offset()) + 7) % 7
             }
             None => 0,
         };
@@ -42,19 +43,22 @@ impl GateWait {
         let at = now.timestamp().as_second();
         let end = Self::room_end(room, now).map(|end| end.timestamp().as_second());
         let look = Self::look_again(end, at);
-        let named = end.is_some_and(|end| end - at <= GATE_WAIT as i64);
+        let named = end.is_some_and(|end| end - at <= GATE_WAIT.cast_signed());
         let ends = Timestamp::from_second(look).map_or(String::new(), |t| {
             t.to_zoned(now.time_zone().clone())
                 .strftime("%H:%M")
                 .to_string()
         });
-        ((look - at) as u64, if named { ends } else { String::new() })
+        (
+            (look - at).cast_unsigned(),
+            if named { ends } else { String::new() },
+        )
     }
 
     pub fn look_again(end: Option<i64>, now: i64) -> i64 {
         match end {
-            Some(end) if end - now <= GATE_WAIT as i64 => end.max(now + LOOK as i64),
-            _ => now + GATE_WAIT as i64,
+            Some(end) if end - now <= GATE_WAIT.cast_signed() => end.max(now + LOOK.cast_signed()),
+            _ => now + GATE_WAIT.cast_signed(),
         }
     }
 

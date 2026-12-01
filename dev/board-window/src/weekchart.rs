@@ -1,3 +1,4 @@
+use crate::dayview::DayView;
 use crate::gatebox::tenth;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
@@ -12,6 +13,7 @@ use crate::theme::{
 };
 use crate::usage::{money, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
+use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
 use prw_ui::weekchart::{RunOut, WeekChart as SharedWeekChart, WeekPlot};
@@ -108,7 +110,7 @@ impl WeekChart {
     }
 
     pub fn day_name(u: &Usage, day: &Value) -> String {
-        let d = ((num(day, "from") + 0.01) / DAY_X).floor() as i64;
+        let d = Whole::of(((num(day, "from") + 0.01) / DAY_X).floor());
         WeekAxis::date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
     }
 
@@ -184,7 +186,7 @@ impl WeekChart {
             let day = Self::day_at(u, at.x).cloned();
             if outcome.response.clicked() {
                 if let Some(d) = &day {
-                    b.day = Some(num(d, "start") as i64);
+                    b.day = Some(DayView::start(d));
                     b.picks.insert("chart".into(), "Day".into());
                 }
             }
@@ -371,7 +373,7 @@ impl WeekChart {
             );
         });
         let total = &d["who"]["total"];
-        egui::Grid::new(("day split", num(d, "start") as i64))
+        egui::Grid::new(("day split", DayView::start(d)))
             .num_columns(2)
             .spacing([12.0, 2.0])
             .show(ui, |ui| {

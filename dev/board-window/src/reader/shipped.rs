@@ -22,6 +22,7 @@ use crate::cmds::devhome::DevHome;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::SignedDuration;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::path::Path;
 
@@ -47,9 +48,9 @@ pub(super) fn testing_stage(t: &Testing) -> Stage {
         minutes.to_string(),
         format!("of ~{expected} min"),
         format!("the full suite{ends}"),
-        expected.max(minutes as f64),
+        expected.max(minutes.to_f64().unwrap_or_default()),
     )
-    .fraction((t.secs as f64 / (expected * 60.0)).min(0.95))
+    .fraction((t.secs.to_f64().unwrap_or_default() / (expected * 60.0)).min(0.95))
 }
 
 pub(super) fn rerun_stage(r: &Rerun) -> Stage {
@@ -89,10 +90,12 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Er
         .filter_map(|m| m[1].parse().ok())
         .collect();
     let last = &all[all.len().saturating_sub(3)..];
-    let mean = (!last.is_empty()).then(|| last.iter().sum::<f64>() / last.len() as f64);
+    let mean = (!last.is_empty())
+        .then(|| last.iter().sum::<f64>() / last.len().to_f64().unwrap_or_default());
     let expected = mean.map(|m| buildcosts::round(m, 0) + 90.0);
     let ends = mean.map_or(String::new(), |m| {
-        hm(c.now + SignedDuration::from_secs_f64((m - full.secs as f64).max(0.0) + 90.0))
+        let ran = full.secs.to_f64().unwrap_or_default();
+        hm(c.now + SignedDuration::from_secs_f64((m - ran).max(0.0) + 90.0))
     });
     let title = super::shipping::title(&subject);
     Ok((
@@ -138,7 +141,7 @@ fn release_eta(
         hm(from + SignedDuration::from_secs_f64(minutes.max(0.0) * 60.0))
     };
     if let (StageState::Running, Some(cut)) = (own.release, &own.cut) {
-        return after(now, u.release - cut.minutes as f64);
+        return after(now, u.release - cut.minutes.to_f64().unwrap_or_default());
     }
     if own.release != StageState::Waits || own.later {
         return String::new();
@@ -215,7 +218,10 @@ pub(super) fn shipped(
     let item = span.item.clone().unwrap_or_else(|| title.clone());
     let took = span.from.zip(span.to).map(|(from, to)| {
         buildcosts::round(
-            (to.as_millisecond() - from.as_millisecond()) as f64 / 60_000.0,
+            (to.as_millisecond() - from.as_millisecond())
+                .to_f64()
+                .unwrap_or_default()
+                / 60_000.0,
             0,
         )
     });

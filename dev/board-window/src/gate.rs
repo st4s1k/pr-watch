@@ -4,6 +4,7 @@ use crate::curve::{builds_y, free_x, shape_of, Shape, DAY_END, WEEK_MS};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 pub const FREE_MS: f64 = 12.0 * 3600.0 * 1000.0;
 pub type At = [f64; 2];
@@ -41,12 +42,12 @@ pub fn pace_ms(u: &Usage, tz: &TimeZone) -> Option<Pace> {
 
 impl Pace {
     pub fn x(&self, ms: f64) -> f64 {
-        (ms - (self.to as f64 - WEEK_MS)) / WEEK_MS * 100.0
+        (ms - (self.to.to_f64().unwrap_or_default() - WEEK_MS)) / WEEK_MS * 100.0
     }
 }
 
 fn week_x(pace: &Option<Pace>, ms: i64) -> Option<f64> {
-    Some(pace.as_ref()?.x(ms as f64))
+    Some(pace.as_ref()?.x(ms.to_f64()?))
 }
 
 pub fn piece_x(u: &Usage, at: &str, tz: &TimeZone) -> Option<f64> {
@@ -175,8 +176,8 @@ pub fn week_line_path(u: &Usage, tz: &TimeZone) -> Option<Vec<At>> {
     );
     let end = l.end?;
     Some(vec![
-        [pace.x(l.at0 as f64), l.y0],
-        [pace.x(end as f64), l.at(end)],
+        [pace.x(l.at0.to_f64()?), l.y0],
+        [pace.x(end.to_f64()?), l.at(end)],
     ])
 }
 
@@ -201,7 +202,7 @@ pub fn resume_of(u: &Usage) -> f64 {
 
 pub fn calendar_of(u: &Usage, tz: &TimeZone) -> Option<f64> {
     match pace_ms(u, tz) {
-        Some(l) => Some((l.now - l.from) as f64 / (l.to - l.from) as f64 * 100.0),
+        Some(l) => Some((l.now - l.from).to_f64()? / (l.to - l.from).to_f64()? * 100.0),
         None => u.line()?.calendar,
     }
 }

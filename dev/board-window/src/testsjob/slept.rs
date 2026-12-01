@@ -1,4 +1,5 @@
 use crate::watchdog::dark::{Dark, DARK_FILE};
+use num_traits::ToPrimitive;
 use std::fs;
 use std::path::Path;
 
@@ -25,7 +26,8 @@ impl Slept {
     }
 
     pub fn dark_of(text: &str) -> Option<(f64, f64)> {
-        Dark::of(text).map(|note| (note.slept as f64, note.dark as f64))
+        let float = |n: i64| n.to_f64().unwrap_or_default();
+        Dark::of(text).map(|note| (float(note.slept), float(note.dark)))
     }
 
     pub fn dark_now(note: Option<(f64, f64)>, slept: f64) -> f64 {
@@ -39,7 +41,7 @@ impl Slept {
             tv_nsec: 0,
         };
         unsafe { libc::clock_gettime(id, &mut at) };
-        at.tv_sec as f64 + at.tv_nsec as f64 / 1e9
+        at.tv_sec.to_f64().unwrap_or_default() + at.tv_nsec.to_f64().unwrap_or_default() / 1e9
     }
 }
 

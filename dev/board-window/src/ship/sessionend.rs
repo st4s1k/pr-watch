@@ -1,3 +1,4 @@
+use crate::whole::Whole;
 use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -27,7 +28,7 @@ impl SessionEnd {
             stopped: flag("stopped"),
             limit_seconds: json["limitWait"]["seconds"]
                 .as_f64()
-                .map_or(0, |seconds| seconds.max(0.0).ceil() as u64),
+                .map_or(0, |seconds| Whole::unsigned(seconds.ceil())),
             limit_again: text(&json["limitWait"]["again"]),
         }
     }

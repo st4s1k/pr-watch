@@ -3,6 +3,7 @@ use super::reset::Reset;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -149,6 +150,9 @@ impl Agy {
         if tokens % 1000 == 250 {
             return format!("Antigravity {}.3k tokens", tokens / 1000);
         }
-        format!("Antigravity {:.1}k tokens", tokens as f64 / 1000.0)
+        format!(
+            "Antigravity {:.1}k tokens",
+            tokens.to_f64().unwrap_or_default() / 1000.0
+        )
     }
 }

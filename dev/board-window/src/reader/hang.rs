@@ -1,8 +1,10 @@
 use super::buildcosts::round;
 use super::lanes::{hold_wait, stamp_at, text};
 use super::ship::ShipTimes;
+use crate::whole::Whole;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -46,14 +48,28 @@ static PARSED: LazyLock<Regex> = LazyLock::new(|| re(r"  (\w{7}) (?:parses|does 
 static TESTED: LazyLock<Regex> =
     LazyLock::new(|| re(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
 
+fn secs(milliseconds: i64) -> f64 {
+    milliseconds.to_f64().unwrap_or_default() / 1000.0
+}
+
 fn seconds(a: Timestamp, b: Timestamp) -> f64 {
-    (b.as_millisecond() - a.as_millisecond()) as f64 / 1000.0
+    secs(b.as_millisecond() - a.as_millisecond())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
     pub at: i64,
     pub slept: i64,
+}
+
+impl Note {
+    fn at_secs(self) -> f64 {
+        self.at.to_f64().unwrap_or_default()
+    }
+
+    fn slept_secs(self) -> f64 {
+        self.slept.to_f64().unwrap_or_default()
+    }
 }
 
 pub fn notes(text: &str) -> Vec<Note> {
@@ -68,27 +84,28 @@ pub fn notes(text: &str) -> Vec<Note> {
 }
 
 fn slept_at(list: &[Note], t: f64) -> f64 {
-    let Some(after) = list.iter().position(|n| n.at as f64 >= t) else {
-        return list.last().map_or(0.0, |n| n.slept as f64);
+    let Some(after) = list.iter().position(|n| n.at_secs() >= t) else {
+        return list.last().map_or(0.0, |n| n.slept_secs());
     };
     if after == 0 {
-        return list[0].slept as f64;
+        return list[0].slept_secs();
     }
     let (a, b) = (list[after - 1], list[after]);
     if b.at == a.at {
-        return a.slept as f64;
+        return a.slept_secs();
     }
-    a.slept as f64 + ((b.slept - a.slept) as f64 * (t - a.at as f64)) / (b.at - a.at) as f64
+    a.slept_secs()
+        + ((b.slept_secs() - a.slept_secs()) * (t - a.at_secs())) / (b.at_secs() - a.at_secs())
 }
 
 pub fn slept_between(list: &[Note], from: Timestamp, to: Timestamp) -> f64 {
-    let secs = |t: Timestamp| t.as_millisecond() as f64 / 1000.0;
-    let slept = slept_at(list, secs(to)) - slept_at(list, secs(from));
+    let slept_by = |t: Timestamp| slept_at(list, secs(t.as_millisecond()));
+    let slept = slept_by(to) - slept_by(from);
     slept.min(seconds(from, to)).max(0.0) / 60.0
 }
 
 pub fn hours_minutes(minutes: f64) -> String {
-    let m = minutes.max(0.0).floor() as u64;
+    let m = Whole::unsigned(minutes.floor());
     match (m / 60, m % 60) {
         (0, m) => format!("{m} min"),
         (h, 0) => format!("{h} h"),

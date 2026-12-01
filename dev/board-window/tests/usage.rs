@@ -469,7 +469,7 @@ fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
         u.gate.mode = mode;
         u.keep = Some(10.0);
         if let Ok(Some(s)) = &mut u.series {
-            let to = (0..=498).map(|i| i as f64 * 0.15).collect::<Vec<f64>>();
+            let to = (0..=498).map(|i| f64::from(i) * 0.15).collect::<Vec<f64>>();
             s.points = to.iter().map(|x| [*x, x * 82.9 / 74.7]).collect();
             s.builds = to.iter().map(|x| [*x, 0.0]).collect();
             s.prwatch = to.iter().map(|x| [*x, 0.0]).collect();

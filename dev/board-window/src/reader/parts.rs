@@ -140,7 +140,7 @@ fn total_of(text: &str) -> Option<u32> {
             NUMBERS
                 .iter()
                 .position(|n| *n == said)
-                .map(|i| i as u32 + 1)
+                .and_then(|i| u32::try_from(i + 1).ok())
         })
     })?;
     Some(said)
@@ -220,7 +220,7 @@ pub fn list_line(md: &str) -> String {
 
 pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
     if content_len >= 2 {
-        Some(content_len as u32)
+        Some(u32::try_from(content_len).unwrap_or(u32::MAX))
     } else {
         parts_of(md).and_then(|p| p.total)
     }
@@ -357,7 +357,7 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
     let lone = part_lines_of(md);
     let mut built_lines = built_lines_of(md);
     let count = parts.total.map_or_else(
-        || (parts.built + 1).max(titles.len() as u32),
+        || (parts.built + 1).max(u32::try_from(titles.len()).unwrap_or(u32::MAX)),
         |total| total.max(parts.built),
     );
     (1..=count)

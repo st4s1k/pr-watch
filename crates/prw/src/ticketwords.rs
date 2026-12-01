@@ -1,6 +1,7 @@
 use prw_core::action::{Parsed, Ticket, TicketButton, Word};
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
+use prw_core::computer::Computer;
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
@@ -10,7 +11,6 @@ use prw_tickets::{Asked, Press, Restart};
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::processes::Processes;
 
 const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | prw ask <KEY> --again \"<reply>\"";
 
@@ -32,11 +32,9 @@ impl TicketWords<'_> {
         if !named.is_empty() && named != "pr-watch-ctl" {
             return Holder::Tool(named);
         }
-        let called = Processes::list()
+        let called = Record::all(conn)
             .ok()
-            .map(|processes| processes.ancestors(std::process::id()))
-            .zip(Record::all(conn).ok())
-            .and_then(|(ancestors, ours)| Listed::calling(&ours, &ancestors));
+            .and_then(|ours| Listed::calling(&ours, &Computer::ancestors(std::process::id())));
         called.map_or(Holder::Terminal, |one| {
             Holder::Session(Owner::called(&one).to_string())
         })

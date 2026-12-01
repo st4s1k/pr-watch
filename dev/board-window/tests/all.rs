@@ -1,11 +1,11 @@
 mod common;
-mod usagecase;
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/sessionkit.rs"]
 mod sessionkit;
 #[path = "common/shipkit.rs"]
 mod shipkit;
+mod usagecase;
 #[path = "common/watchkit.rs"]
 mod watchkit;
 

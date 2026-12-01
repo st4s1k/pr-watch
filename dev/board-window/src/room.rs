@@ -61,11 +61,7 @@ impl Room {
                 let part = i.parts.as_ref()?.next_after(i.building)?;
                 Some((i.clone(), Some(part)))
             })
-            .or_else(|| {
-                open.iter()
-                    .find(|i| !i.building)
-                    .map(|i| (i.clone(), None))
-            })
+            .or_else(|| open.iter().find(|i| !i.building).map(|i| (i.clone(), None)))
     }
 
     fn waiting(claim: &Value, read: &Value, lane: &str, now: Timestamp) -> f64 {
@@ -105,9 +101,7 @@ impl Room {
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
             .into_iter()
             .filter(|l| {
-                l.runner.is_ok()
-                    && !Self::held(read, l.key)
-                    && !Self::off_subscription(read, l.key)
+                l.runner.is_ok() && !Self::held(read, l.key) && !Self::off_subscription(read, l.key)
             })
             .map(|l| {
                 let items = Self::open_rows(&own, l.key, &l.queue.rows);

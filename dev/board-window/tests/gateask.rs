@@ -419,7 +419,8 @@ fn a_paused_lane_drops_its_claim() {
     own["holds"]["lanes"] = json!({"queue": {"Ok": "2026-10-13T01:00:00Z"}});
     assert_eq!(after_an_ask(own).0, json!({}));
     let mut top = held_board();
-    top["holds"]["pause"] = json!({"by": "You", "since": {"Ok": "2026-10-13T01:00:00Z"}, "waiting_for": []});
+    top["holds"]["pause"] =
+        json!({"by": "You", "since": {"Ok": "2026-10-13T01:00:00Z"}, "waiting_for": []});
     assert_eq!(after_an_ask(top).0, json!({}));
 }
 

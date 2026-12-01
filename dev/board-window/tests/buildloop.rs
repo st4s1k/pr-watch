@@ -6,6 +6,7 @@ use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::Ask;
 use prw_dev::reader::parts::Parts;
+use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use std::collections::HashMap;
@@ -72,6 +73,8 @@ struct Kit {
     lost_commit: bool,
     item_size: String,
     names_parts: bool,
+    cloud: bool,
+    tries: usize,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -521,6 +524,19 @@ impl BuildWorld for Kit {
     }
     fn review_prompt(&mut self) -> String {
         "REVIEW".into()
+    }
+    fn runs_on(&mut self) -> RunsWhere {
+        if self.cloud {
+            RunsWhere::Cloud
+        } else {
+            RunsWhere::Mac
+        }
+    }
+    fn cloud_tries(&mut self, _: &str) -> usize {
+        self.tries
+    }
+    fn cloud_prompt(&mut self) -> String {
+        "CLOUD PROMPT".into()
     }
     fn review_on(&mut self, size: &str) -> String {
         (if size == "M" {
@@ -2752,4 +2768,27 @@ fn a_runner_that_died_in_a_review_goes_on_from_the_built_commit() {
         assert_eq!(w.files[KEPT], "");
         assert!(w.has("ship sha2"), "{:?}", w.steps);
     }
+}
+
+#[test]
+fn only_the_build_session_of_a_cloud_lane_gets_a_cloud_task_with_the_next_branch() {
+    let sessions = vec![
+        ended("READY /t/plan.md", "opus"),
+        ready("sha1", "Item."),
+        ended("READY 0 finds", "opus"),
+    ];
+    let mut w = kit("testfix", &[], sessions);
+    (w.raw_work, w.stop_after, w.cloud, w.tries) = (Some(vec![medium()]), 3, true, 1);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    let tasks: Vec<_> = w.asks.iter().map(|(_, ask)| ask.cloud.as_ref()).collect();
+    assert!(tasks[0].is_none() && tasks[2].is_none(), "{tasks:?}");
+    let build = tasks[1].expect("the build asks for the cloud");
+    assert_eq!(build.branch, "cloud/testfix/item-2");
+    assert!(build.task.starts_with("CLOUD PROMPT"), "{}", build.task);
+    assert!(build.task.contains("THE PLAN"), "{}", build.task);
+    assert!(build.task.ends_with("Your branch: cloud/testfix/item-2"));
+    let mut mac = kit("testfix", &[], vec![ready("sha1", "Item.")]);
+    (mac.raw_work, mac.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
+    run(&mut mac);
+    assert!(mac.asks.iter().all(|(_, ask)| ask.cloud.is_none()));
 }

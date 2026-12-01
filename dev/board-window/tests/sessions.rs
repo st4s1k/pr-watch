@@ -926,3 +926,53 @@ fn a_features_builder_session_is_named_for_its_lane() {
         "Features build"
     );
 }
+
+#[test]
+fn a_cloud_session_reads_cloud_default_model_with_its_link_and_needs_no_process() {
+    let w = World::new("sessions-cloud");
+    let name = "20261201-020000-build.txt";
+    let link = "https://claude.ai/code/session_01AB";
+    let started = at(NOW).as_second() - 600;
+    w.t.file(
+        &format!("sessions/{name}.source"),
+        &json!({"source": "cloud", "model": "", "effort": "", "link": link}).to_string(),
+    );
+    w.t.file(
+        &format!("sessions/{name}.how"),
+        "build · opus max\ntestfix\ntestfix\n",
+    );
+    w.t.file(&format!("sessions/{name}.cloud"), &format!("{started}\n"));
+    let got = seen(&w, "", at(NOW));
+    let row = &got.runner[0];
+    assert_eq!(
+        (row.label.as_str(), row.lane.as_str(), row.minutes),
+        ("build", "testfix", 10)
+    );
+    assert_eq!(row.cost, Ok(Cost::NotCounted));
+    let on = row.runs_on.as_ref().unwrap();
+    assert_eq!((on.on, on.link.as_deref()), (On::Cloud, Some(link)));
+    assert_eq!(on.words(at(NOW), &zone()), "Cloud · default model");
+    let (_, more, hover, red) = sessions::runner_words(row, at(NOW), &zone());
+    assert!(!red && more.contains("Cloud · default model"), "{more}");
+    assert!(hover.contains(link), "{hover}");
+    assert!(got.unread().is_empty(), "{:?}", got.unread());
+    w.t.file(&format!("sessions/{name}.cloud"), "");
+    assert!(
+        seen(&w, "", at(NOW)).runner.is_empty(),
+        "an ended one leaves"
+    );
+}
+
+#[test]
+fn the_row_and_in_flight_of_a_cloud_build_say_cloud_default_model_with_the_link() {
+    let mut r = saved();
+    r["sessions"]["runner"][0]["runs_on"] = json!({"Ok": {"on": "Cloud", "model": "", "effort": "", "out_till": null, "link": "https://claude.ai/code/session_01AB"}});
+    r["sessions"]["runner"][0]["cost"] = json!({"Ok": "NotCounted"});
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Sessions");
+    fold(&mut h, "Tools");
+    h.get_by_label("Runs on");
+    h.get_by_label("Cloud · default model");
+    h.get_by_label_contains("Cloud · default model · usage not counted (cloud)");
+    h.get_by_label("Cloud session");
+}

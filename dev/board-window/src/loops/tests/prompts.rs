@@ -275,3 +275,29 @@ fn the_parts_note_asks_one_section_per_part_and_is_empty_for_one_part() {
     );
     assert_eq!(On::parts_note(1), "");
 }
+
+#[test]
+fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../runner/prompt-cloud.md");
+    let own = std::fs::read_to_string(file).expect("the cloud prompt file");
+    let task = On::cloud_prompt(&own, "Fix X.", "THE PLAN", "cloud/testfix/fix-x-2");
+    assert!(task.contains("cloud/testfix/fix-x-2"), "{task}");
+    assert!(task.contains("Fix X."), "{task}");
+    assert!(task.contains("THE PLAN"), "{task}");
+    assert!(task.contains("last line is `READY`"), "{task}");
+    assert!(task.contains("last line is `FAILED <why>`"), "{task}");
+    assert!(task.contains("Ask no questions"), "{task}");
+    for mac in [
+        "$HOME/.cargo/bin",
+        "linux-test",
+        "wait-build",
+        "prw-dev",
+        "{DEV_HOME}",
+        "{TOOLS}",
+        "CARGO_INCREMENTAL",
+        "pr-watch-work",
+    ] {
+        assert!(!task.contains(mac), "{mac} in {task}");
+    }
+    assert!(!On::cloud_prompt(&own, "Fix X.", "", "b").contains("PLAN NOTE"));
+}

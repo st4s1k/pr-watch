@@ -10,6 +10,8 @@ pub struct SourceFile<'a> {
     effort: &'a str,
     out_till: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
+    link: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     review: Option<Review<'a>>,
 }
 
@@ -20,6 +22,18 @@ struct Review<'a> {
 }
 
 impl SourceFile<'_> {
+    pub fn cloud(link: &str) -> String {
+        let source = SourceFile {
+            source: "cloud",
+            model: "",
+            effort: "",
+            out_till: 0,
+            link: Some(link),
+            review: None,
+        };
+        serde_json::to_string(&source).unwrap_or_default()
+    }
+
     pub fn of(
         on_agy: bool,
         s: &Settings,
@@ -38,6 +52,7 @@ impl SourceFile<'_> {
                 model: agy_model,
                 effort: Agy::effort(agy_model, s, cat),
                 out_till: 0,
+                link: None,
                 review,
             }
         } else {
@@ -46,6 +61,7 @@ impl SourceFile<'_> {
                 model: &s.model,
                 effort: &s.effort,
                 out_till,
+                link: None,
                 review,
             }
         };

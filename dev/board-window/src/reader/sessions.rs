@@ -52,6 +52,7 @@ impl Dirs {
 pub enum On {
     Claude,
     Antigravity,
+    Cloud,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -62,14 +63,21 @@ pub struct RunsOn {
     pub out_till: Option<i64>,
     #[serde(default)]
     pub review: Option<(String, String)>,
+    #[serde(default)]
+    pub link: Option<String>,
 }
 
 impl RunsOn {
     pub fn words(&self, now: Timestamp, zone: &TimeZone) -> String {
-        let source = if self.on == On::Antigravity {
-            "Antigravity"
+        let source = match self.on {
+            On::Antigravity => "Antigravity",
+            On::Cloud => "Cloud",
+            On::Claude => "Claude",
+        };
+        let model = if self.model.is_empty() {
+            "default model"
         } else {
-            "Claude"
+            self.model.as_str()
         };
         let effort = if self.effort.is_empty() {
             String::new()
@@ -89,7 +97,7 @@ impl RunsOn {
         let out = out.map_or(String::new(), |till| {
             format!(" (Antigravity out till {till})")
         });
-        format!("{source} · {}{effort}{review}{out}", self.model)
+        format!("{source} · {model}{effort}{review}{out}")
     }
 }
 
@@ -98,6 +106,7 @@ pub enum Cost {
     Units(f64),
     Tokens(u64),
     NoReply,
+    NotCounted,
 }
 
 impl Cost {
@@ -107,6 +116,7 @@ impl Cost {
             Cost::Tokens(t) if *t < 1000 => format!("{t} tokens so far"),
             Cost::Tokens(t) => format!("{:.1}k tokens so far", *t as f64 / 1000.0),
             Cost::NoReply => "no reply yet".to_string(),
+            Cost::NotCounted => "usage not counted (cloud)".to_string(),
         }
     }
 }
@@ -184,6 +194,9 @@ pub fn runner_words(
         .as_ref()
         .map_or("cost unknown".to_string(), Cost::words);
     let mut hover = format!("pid {}", s.pid);
+    if let Some(link) = s.runs_on.as_ref().ok().and_then(|on| on.link.as_ref()) {
+        hover = format!("{hover}\n{link}");
+    }
     for why in [s.runs_on.as_ref().err(), s.cost.as_ref().err()]
         .into_iter()
         .flatten()
@@ -229,7 +242,8 @@ pub fn read_in(
     kept.places.at(&DevHome::of(&dirs.tools)
         .join("state")
         .join(".progress-board-costs.json"));
-    let runner = runner_sessions(kept, dirs, table, panes, models);
+    let mut runner = runner_sessions(kept, dirs, table, panes, models);
+    runner.extend(cloud_sessions(dirs, models, now));
     let runner_pids: HashSet<&str> = table
         .iter()
         .filter(|p| is_session(&p.command))
@@ -316,6 +330,45 @@ fn runner_sessions(
         .collect()
 }
 
+fn cloud_sessions(dirs: &Dirs, models: &[ModelRow], now: Timestamp) -> Vec<RunnerSession> {
+    let folder = DevHome::of(&dirs.tools).join("sessions");
+    let mut names: Vec<String> = fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.ends_with(".txt.cloud") && !n.starts_with('.'))
+        .collect();
+    names.sort();
+    names
+        .iter()
+        .filter_map(|name| {
+            let answer = folder.join(name.trim_end_matches(".cloud"));
+            let started: i64 = said(&answer, ".cloud").parse().ok()?;
+            let label = name.trim_end_matches(".txt.cloud").rsplit('-').next()?;
+            let how = said(&answer, ".how");
+            let lane = how.lines().nth(1).unwrap_or("");
+            let live = beside(&answer, ".live");
+            Some(RunnerSession {
+                label: label.into(),
+                pid: "cloud".into(),
+                minutes: ((now.as_second() - started).max(0) / 60) as u64,
+                lane: if lane == "runner" {
+                    String::new()
+                } else {
+                    lane.into()
+                },
+                cost: Ok(Cost::NotCounted),
+                runs_on: runs_on(&answer, models).map_err(|why| why.to_string()),
+                step: String::new(),
+                step_words: String::new(),
+                step_at: None,
+                live,
+            })
+        })
+        .collect()
+}
+
 fn answers(folder: &Path) -> HashMap<String, PathBuf> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .into_iter()
@@ -372,6 +425,7 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
     let on = match json["source"].as_str() {
         Some("claude") => On::Claude,
         Some("antigravity") => On::Antigravity,
+        Some("cloud") => On::Cloud,
         _ => {
             return Err(unknown(format!(
                 "{} names no source I know",
@@ -390,7 +444,7 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
     } else {
         models::without_big(&live).to_string()
     };
-    if model.is_empty() {
+    if model.is_empty() && on != On::Cloud {
         return Err(unknown(format!("{} names no model", file.display())));
     }
     let effort = json["effort"].as_str().unwrap_or("").trim();
@@ -406,6 +460,7 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
         effort,
         out_till: json["out_till"].as_i64().filter(|t| *t > 0),
         review,
+        link: json["link"].as_str().map(String::from),
     })
 }
 

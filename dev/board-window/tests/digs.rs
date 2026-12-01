@@ -1,6 +1,7 @@
+use crate::common::Tools;
 use crate::queueworld::{json_of, last, ready, World};
 use prw_dev::cmds::digadd;
-use prw_dev::loops::digs::{step, Dig, DigWorld};
+use prw_dev::loops::digs::{step, Dig, DigWorld, Real};
 use prw_dev::session::End;
 use std::collections::HashMap;
 use std::fs;
@@ -168,4 +169,20 @@ fn section_written_ends_the_dig() {
     assert!(w.digs.is_empty());
     assert_eq!(w.dropped, ["dig done: a"]);
     assert_eq!(w.unmarked, ["a"]);
+}
+
+#[test]
+fn digs_read_by_the_board() {
+    let tools = Tools::new("digs-read");
+    for topic in ["b", "a"] {
+        let queue = tools.path().join("queue");
+        dig(topic, "2026-11-01 10:00").write(&queue).unwrap();
+    }
+    tools.file("queue/digs/broken.json", "{");
+    let read: Vec<String> = Real::at(tools.path())
+        .digs()
+        .into_iter()
+        .map(|d| d.topic)
+        .collect();
+    assert_eq!(read, ["a", "b"]);
 }

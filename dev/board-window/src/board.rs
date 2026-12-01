@@ -44,6 +44,7 @@ pub struct Board {
     pub news: Option<whatsnew::News>,
     pub seen: seen::Seen,
     pub topics: Option<Vec<topics::Topic>>,
+    pub digs: Option<Vec<crate::loops::digs::Dig>>,
     pub tools: Option<PathBuf>,
     pub web: String,
     pub suite: Option<Result<SuiteLog, Error>>,
@@ -133,6 +134,7 @@ impl Board {
             seen: seen::Seen::default(),
             news: None,
             topics: None,
+            digs: None,
             tools: None,
             web: String::new(),
             suite: None,
@@ -209,6 +211,7 @@ impl Board {
                 self.holds.over(&mut read);
                 self.read = Arc::new(read);
                 self.topics = None;
+                self.digs = None;
                 self.undo.clear();
                 self.read_failed = false;
                 if !self.holds.any() {

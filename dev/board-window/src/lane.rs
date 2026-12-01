@@ -1,6 +1,7 @@
 use crate::cards::{part, section, Column, Head};
 use crate::checklog::Open;
 use crate::controls::{Controls, Kind};
+use crate::digscard::DigsCard;
 use crate::flight::FlightPart;
 use crate::icons::Icon;
 use crate::lanecmd::LaneCmd;
@@ -64,6 +65,7 @@ impl Lanes {
             },
         );
         TopicsCard::show(ui, b);
+        DigsCard::show(ui, b);
     }
 
     fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {

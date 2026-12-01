@@ -45,7 +45,8 @@ impl Tell {
             };
             let ours = match &clone {
                 Some(clone) => {
-                    Self::real_of(Path::new(row["cwd"].as_str().unwrap_or(""))) == *clone
+                    row["name"].as_str() == Some(name)
+                        && Self::real_of(Path::new(row["cwd"].as_str().unwrap_or(""))) == *clone
                 }
                 None => row["name"].as_str() == Some(name),
             };

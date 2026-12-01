@@ -129,7 +129,18 @@ fn the_dev_chat_is_found_by_the_clone_folder() {
         h.tell("pr-watch-dev", "x"),
         Some("no live session named pr-watch-dev".to_string())
     );
-    h.record("2.json", json!({"pid": live(), "name": "topic-x", "cwd": repo, "messagingSocketPath": "/tmp/mine.sock", "updatedAt": 1}));
+    h.record("2.json", json!({"pid": live(), "name": "pr-watch-dev", "cwd": repo, "messagingSocketPath": "/tmp/mine.sock", "updatedAt": 1}));
     assert_eq!(h.tell("pr-watch-dev", "x"), None);
     assert!(h.args().contains("uds:/tmp/mine.sock"), "{}", h.args());
+}
+
+#[test]
+fn the_dev_chat_is_never_a_lane_session_in_the_same_folder() {
+    let h = home("lane", "echo SENT");
+    let repo = h.top.join("clone");
+    fs::create_dir_all(&repo).unwrap();
+    h.record("1.json", json!({"pid": live(), "name": "pr-watch-dev", "cwd": repo, "messagingSocketPath": "/tmp/chat.sock", "updatedAt": 1}));
+    h.record("2.json", json!({"pid": live(), "name": "pr-watch-build", "cwd": repo, "messagingSocketPath": "/tmp/lane.sock", "updatedAt": 2}));
+    assert_eq!(h.tell("pr-watch-dev", "x"), None);
+    assert!(h.args().contains("uds:/tmp/chat.sock"), "{}", h.args());
 }

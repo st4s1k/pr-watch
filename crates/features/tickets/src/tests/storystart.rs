@@ -30,8 +30,9 @@ fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
     use prw_core::state::table_of;
     use prw_core::store;
 
-    let dir =
-        StateDir::new(std::env::temp_dir().join(format!("prw-build-it-{}", std::process::id())));
+    let path = std::env::temp_dir().join(format!("prw-build-it-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(path);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());

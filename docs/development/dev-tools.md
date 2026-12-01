@@ -544,7 +544,7 @@ The runners' check, the tests job, the release and `prw-dev run check` set `CARG
 `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
 disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
 the disk too: a work folder's twin goes with it, and a twin with no work folder goes after 24 idle hours. The image
-does not shrink while mounted; each attach compacts it first.
+does not shrink while mounted; each attach compacts it first, and so does `target-sweep net` at 50 GB of waste.
 
 A full disk (2026-11-26): the linker ran out of room and the runner read it as a failing test. Now a check whose log
 holds "No space left on device" or errno=28 is not a failing commit (`board-window/src/diskfull.rs`):
@@ -552,8 +552,13 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   disk has 20 GB free. The devboard's check stage says "disk full" and the free space.
 - The release suite does not count that run; the next cut runs it again.
 - `prw-dev run health` warns in one line while the main disk has under 20 GB free.
-- Then, with no process in a work folder or on the builds disk, `target-sweep net` detaches the builds disk and attaches
-  it again, which compacts it, at most once an hour.
+- At 50 GB of waste (the image's size less what the disk holds), `target-sweep net` sets
+  `state/builds-compact.want`, so new runner builds wait, an hour at most from when it was set. A disk still held then:
+  net drops the want, says so in queue.log and asks again an hour later. A program that runs from the disk itself does
+  not wait. A ship that waits says so in queue.log and again when it goes on, so the watchdog counts none of it as
+  stuck time. Once no process names the disk or works on it, net detaches the disk, compacts it and attaches it again,
+  then clears the want. Without a want, net tries at most once an hour. Free disk does not gate it. The health line
+  counts from the last compact that worked (`state/builds-compacted.at`).
 
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run

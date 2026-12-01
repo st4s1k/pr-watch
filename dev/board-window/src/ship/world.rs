@@ -135,6 +135,13 @@ impl Real {
         )
     }
 
+    pub(crate) fn say_disk_waits(&self) {
+        let (tools, tag, loud) = (self.q.tools.clone(), self.lane.tag.clone(), self.loud);
+        crate::buildsdisk::BuildsDisk::say_waits_through(move |line| {
+            Self::line_out(&tools, &tag, line, loud);
+        });
+    }
+
     pub fn filled(&self, text: &str) -> String {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Texts::fill(

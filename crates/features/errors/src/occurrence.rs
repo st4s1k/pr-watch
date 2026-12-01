@@ -21,18 +21,21 @@ impl Occurrence {
     pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurrence>, Error> {
         let mut statement = conn
             .prepare("SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2")?;
-        let rows = statement.query_map(params![after, limit as i64], |row| {
-            Ok(Occurrence {
-                n: row.get(0)?,
-                at: row.get(1)?,
-                id: row.get(2)?,
-                source: row.get(3)?,
-                severity: row.get(4)?,
-                repo: row.get(5)?,
-                message: row.get(6)?,
-                detail: row.get(7)?,
-            })
-        })?;
+        let rows = statement.query_map(
+            params![after, i64::try_from(limit).unwrap_or(i64::MAX)],
+            |row| {
+                Ok(Occurrence {
+                    n: row.get(0)?,
+                    at: row.get(1)?,
+                    id: row.get(2)?,
+                    source: row.get(3)?,
+                    severity: row.get(4)?,
+                    repo: row.get(5)?,
+                    message: row.get(6)?,
+                    detail: row.get(7)?,
+                })
+            },
+        )?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 

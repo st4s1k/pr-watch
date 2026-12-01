@@ -149,7 +149,7 @@ impl PlanLimit {
                 .iter()
                 .position(|name| token.trim_end_matches('.').starts_with(name))?;
             let day: i64 = tokens.get(at + 1)?.trim_end_matches('.').parse().ok()?;
-            Some((month as i64 + 1, day))
+            Some((i64::try_from(month).unwrap_or(i64::MAX) + 1, day))
         });
         if date.is_some() {
             at += 2;

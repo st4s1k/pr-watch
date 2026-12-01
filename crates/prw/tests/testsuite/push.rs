@@ -106,7 +106,13 @@ mod pushes {
             let threads = ids
                 .iter()
                 .enumerate()
-                .map(|(n, id)| thread(id, false, vec![comment(n as u32 + 1, "ann", "why?")]))
+                .map(|(n, id)| {
+                    thread(
+                        id,
+                        false,
+                        vec![comment(u32::try_from(n).unwrap() + 1, "ann", "why?")],
+                    )
+                })
                 .collect();
             github(&w, &remote.head, threads);
             check(&w);

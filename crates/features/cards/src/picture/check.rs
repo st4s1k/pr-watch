@@ -1,6 +1,7 @@
 use super::arrows::{moves, Arrow};
 use super::geometry::{first_note, label_box, Pt, Rect, CHAR};
 use super::map::Map;
+use num_traits::ToPrimitive;
 
 const TITLE: f64 = 8.0;
 
@@ -224,13 +225,17 @@ impl Check<'_, '_> {
             faults.extend(
                 lines
                     .iter()
-                    .filter(|(line, width)| line.len() as f64 * width + 24.0 > one.rect.2)
+                    .filter(|(line, width)| {
+                        line.len().to_f64().unwrap_or_default() * width + 24.0 > one.rect.2
+                    })
                     .map(|(line, _)| Fault::WiderThanBox {
                         line: line.clone(),
                         state: state.id.to_string(),
                     }),
             );
-            let last = first_note(owner.is_some()) + 16.0 * (one.notes.len() as f64 - 1.0) + 8.0;
+            let last = first_note(owner.is_some())
+                + 16.0 * (one.notes.len().to_f64().unwrap_or_default() - 1.0)
+                + 8.0;
             if !one.notes.is_empty() && last > one.rect.3 {
                 faults.push(Fault::NotesTaller(state.id.to_string()));
             }

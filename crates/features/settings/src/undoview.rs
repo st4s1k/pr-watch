@@ -1,3 +1,5 @@
+use num_traits::ToPrimitive;
+use prw_core::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::labels::Labels;
@@ -30,7 +32,7 @@ impl UndoView {
         if seconds >= 3600 && seconds % 3600 == 0 {
             return format!("{} h", seconds / 3600);
         }
-        let tenths = (seconds as f64 / 6.0).round() as i64;
+        let tenths = Whole::of((seconds.to_f64().unwrap_or_default() / 6.0).round());
         if tenths % 10 == 0 {
             format!("{} min", tenths / 10)
         } else {

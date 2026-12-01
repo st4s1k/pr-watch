@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use prw_core::clock;
 use prw_pr::check::{Call, RepoRead};
 use serde_json::{json, Value};
@@ -11,7 +12,7 @@ pub struct Reads<'a>(pub &'a [RepoRead]);
 
 impl Reads<'_> {
     fn secs(from: i64, to: i64) -> f64 {
-        (to - from).max(0) as f64 / 1000.0
+        (to - from).max(0).to_f64().unwrap_or_default() / 1000.0
     }
 
     fn median(mut found: Vec<f64>) -> f64 {

@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, said, short, span, text, truthy, Entry};
+use crate::mineentry::{list, minutes_since, said, short, span, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 
 const URGENT: [&str; 9] = [
@@ -247,15 +247,10 @@ impl<'a> Groups<'a> {
         self.kind(owner)
     }
 
-    fn minutes(&self, since: &Value) -> i64 {
-        let at = since.as_str().and_then(prw_core::clock::parse);
-        ((self.now - at.unwrap_or(0)).max(0) as f64 / 60.0).round() as i64
-    }
-
     fn kind(&self, owner: &Value) -> Option<Kind> {
         let since = &owner["since"];
         let (mut since_out, mut tone) = (Value::Null, "blue");
-        let stuck = || format!("stuck {} min", self.minutes(since));
+        let stuck = || format!("stuck {} min", minutes_since(since, self.now));
         let on_it = || format!("on it {}", span(text(since), self.now));
         let idle = || format!("idle {}", span(text(since), self.now));
         let told = || format!("told {}", self.when(&owner["at"]));

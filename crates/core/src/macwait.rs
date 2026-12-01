@@ -96,7 +96,9 @@ impl<'a> Macwait<'a> {
             .flatten()
             .filter_map(|entry| fs::read_to_string(entry.path()).ok())
             .filter_map(|text| serde_json::from_str::<Mark>(&text).ok())
-            .filter(|mark| Computer::alive(mark.pid) && now - mark.since <= LIMIT_S as i64 + 60)
+            .filter(|mark| {
+                Computer::alive(mark.pid) && now - mark.since <= LIMIT_S.cast_signed() + 60
+            })
             .collect();
         marks.sort_by_key(|mark| mark.since);
         marks

@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::path::PathBuf;
 
 pub struct Computer;
@@ -46,7 +47,7 @@ impl Computer {
     }
 
     pub fn loaded() -> bool {
-        Self::load() > 2.0 * Self::cores() as f64
+        Self::load() > 2.0 * Self::cores().to_f64().unwrap_or_default()
     }
 
     pub fn alive(pid: u32) -> bool {

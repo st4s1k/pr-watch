@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use prw_core::settings;
 use prw_core::statedir::StateDir;
@@ -96,9 +97,9 @@ pub fn due(mode: Mode, since: Option<f64>, asked: bool, paused: bool) -> bool {
         Mode::Manual => false,
         Mode::Every(secs) => {
             let wait = if paused {
-                PAUSED_EVERY.min(secs as f64)
+                PAUSED_EVERY.min(secs.to_f64().unwrap_or_default())
             } else {
-                secs as f64
+                secs.to_f64().unwrap_or_default()
             };
             since.is_none_or(|since| since >= wait)
         }

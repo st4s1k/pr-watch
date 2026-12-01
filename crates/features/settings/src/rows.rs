@@ -1,4 +1,5 @@
 use serde_json::{json, Map, Value};
+use std::cmp::Reverse;
 
 use crate::defaults::Defaults;
 use crate::effective::table;
@@ -135,7 +136,7 @@ impl Rows {
         }
         let given = raw["rules"].as_array().cloned().unwrap_or_default();
         let mut order: Vec<usize> = (0..given.len()).collect();
-        order.sort_by_key(|at| (-Self::rank(&given[*at]), -(*at as i64)));
+        order.sort_by_key(|at| (-Self::rank(&given[*at]), Reverse(*at)));
         for (index, rule) in given.iter().enumerate() {
             let number = (order.iter().position(|at| *at == index).unwrap_or(0) + 1).to_string();
             let field = format!("rules.{index}");

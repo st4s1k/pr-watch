@@ -4,6 +4,7 @@ use prw_core::door;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_core::whole::Whole;
 use prw_core::{clock, keep, log, notify};
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
@@ -54,7 +55,7 @@ impl Remind<'_> {
         Settings::of(self.state_dir).setting("tickets")["remind_hours"]
             .as_f64()
             .map_or(DEFAULT_HOURS, |given| {
-                (given as i64).clamp(HOURS.0, HOURS.1)
+                Whole::of(given).clamp(HOURS.0, HOURS.1)
             })
     }
 

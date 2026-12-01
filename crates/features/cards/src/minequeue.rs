@@ -126,7 +126,7 @@ impl Workers {
     pub(crate) fn of(answer: &Value, queue: &str) -> Workers {
         let background = &answer["background"];
         let most = background["atOnce"][queue].as_i64().filter(|n| *n != 0);
-        let busy = list(&background["runs"][queue]).len() as i64;
+        let busy = i64::try_from(list(&background["runs"][queue]).len()).unwrap_or(i64::MAX);
         Workers {
             most: most.unwrap_or(1),
             busy,

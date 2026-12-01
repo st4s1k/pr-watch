@@ -80,6 +80,7 @@ mod turnerror;
 pub mod uncounted;
 pub mod usagelimits;
 pub mod version;
+pub mod whole;
 pub mod wire;
 
 pub use chaterror::ChatError;

@@ -637,3 +637,43 @@ fn two_looks_without_a_want_compact_once_an_hour() {
     assert_eq!(w.compacted.get(), 1);
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn logging_sweeper(cargo: &Path) {
+    let program = cargo.join("bin/cargo-sweep");
+    put(
+        &program,
+        "#!/bin/sh\necho \"$* $CARGO_TARGET_DIR\" >> \"$(dirname \"$0\")/../said\"\n",
+    );
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn a_folder_outside_the_work_folder_gets_no_twin() {
+    let dir = temp("no-twin");
+    let tools = dir.join("clone/dev");
+    let (cargo, builds) = (dir.join("cargo"), dir.join("builds"));
+    let tree = folder(&dir.join("elsewhere/test"));
+    let twin = folder(&builds.join("test"));
+    for at in [&tree, &twin] {
+        put(&at.join("Cargo.toml"), "[workspace]\n");
+    }
+    logging_sweeper(&cargo);
+    TargetSweep::stamp(&cargo, &builds, &tools, &tree).unwrap();
+    TargetSweep::used(&tools, &cargo, &builds, &tree).unwrap();
+    TargetSweep::drop_at(
+        &Fake {
+            builds: builds.clone(),
+            ..idle(0)
+        },
+        &tools,
+        &tree,
+    );
+    let said = fs::read_to_string(cargo.join("said")).unwrap();
+    assert!(
+        said.contains("elsewhere/test/target"),
+        "its own target is stamped: {said}"
+    );
+    assert!(!said.contains("builds/test"), "{said}");
+    assert!(twin.join("target").exists(), "the twin is not its own");
+    let _ = fs::remove_dir_all(&dir);
+}

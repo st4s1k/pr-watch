@@ -16,6 +16,7 @@ use super::release::ReleaseCut;
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::{short, Commit, Replayed, ShipWorld, World, MAIN};
+use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::docsweep::sweep;
 use crate::cmds::lanemark::LaneMark;
@@ -1033,7 +1034,8 @@ impl ShipWorld for Real {
     fn cargo(&mut self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&Cargo::home())[0].clone();
-        if let Err(why) = TargetSweep::stamp(&fix) {
+        let (sweeper, builds) = (Cargo::home(), BuildsDisk::here().mount().to_path_buf());
+        if let Err(why) = TargetSweep::stamp(&sweeper, &builds, &tools, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         let mut flakes: Vec<String> = vec![];
@@ -1061,7 +1063,7 @@ impl ShipWorld for Real {
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }
-        if let Err(why) = TargetSweep::used(&tools, &fix) {
+        if let Err(why) = TargetSweep::used(&tools, &sweeper, &builds, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         bad

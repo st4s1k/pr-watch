@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::mineentry::{list, said, short, span, text, truthy, Entry};
 
@@ -91,12 +92,12 @@ impl Step {
         let said: Vec<&str> = said.into_iter().filter(|part| !part.is_empty()).collect();
         let mut label = format!("{}: {}", self.name, said.join(", "));
         if self.push > 0 {
-            label.push_str(&format!(" · fixed {}", self.push));
+            let _ = write!(label, " · fixed {}", self.push);
         }
         if !self.doing.is_empty() {
-            label.push_str(&format!(", {}", self.doing));
+            let _ = write!(label, ", {}", self.doing);
             if !self.doing_clock.is_empty() {
-                label.push_str(&format!(" · {}", self.doing_clock));
+                let _ = write!(label, " · {}", self.doing_clock);
             }
         }
         label

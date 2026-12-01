@@ -1,6 +1,7 @@
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
+use std::fmt::Write as _;
 
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
@@ -143,25 +144,21 @@ impl Work {
         if self.repo.is_empty() {
             text.push_str("No repo is picked yet: name the one it belongs to with `prw repo`.\n");
         } else {
-            text.push_str(&format!(
-                "Repo: {} (your folder: {})\n",
-                self.repo, self.folder
-            ));
+            let _ = writeln!(text, "Repo: {} (your folder: {})", self.repo, self.folder);
         }
-        text.push_str(&format!(
-            "The ticket's folder ($WORK): {}\n",
+        let _ = writeln!(
+            text,
+            "The ticket's folder ($WORK): {}",
             state_dir.ticket_work(key).display()
-        ));
+        );
         if at_plan {
-            text.push_str(&format!(
-                "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
-            ));
+            let _ = writeln!(text, "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey."
+            );
         }
         if !self.branch.is_empty() {
-            text.push_str(&format!(
-                "Jira reopened {key} after its PR merged. Your PR goes on {}. Read its newest Jira comments first.\n",
+            let _ = writeln!(text, "Jira reopened {key} after its PR merged. Your PR goes on {}. Read its newest Jira comments first.",
                 self.branch
-            ));
+            );
         }
         if Ticket::finishes(state_dir) {
             text.push_str("Finish in Jira: on.\n");

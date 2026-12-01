@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use prw_core::jira::{Fail, Jira};
 use serde_json::{json, Value};
@@ -76,7 +77,7 @@ impl Transitions<'_> {
             quoted.join(", ")
         );
         if !kind.is_empty() {
-            jql.push_str(&format!(" AND issuetype = \"{kind}\""));
+            let _ = write!(jql, " AND issuetype = \"{kind}\"");
         }
         let page = jira.search(&json!({"jql": jql, "fields": ["status"], "maxResults": 100}))?;
         let wanted: Vec<String> = statuses.iter().map(|name| plain(name)).collect();

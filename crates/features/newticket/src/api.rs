@@ -4,6 +4,7 @@ use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::bodydiff::BodyDiff;
 use crate::create::Press;
@@ -48,10 +49,10 @@ impl<'a> NewTicketApi<'a> {
         }
         let mut first = text("type").to_string();
         if !text("project").is_empty() {
-            first.push_str(&format!(" in {}", text("project")));
+            let _ = write!(first, " in {}", text("project"));
         }
         if !text("parent").is_empty() {
-            first.push_str(&format!(", under {}", text("parent")));
+            let _ = write!(first, ", under {}", text("parent"));
         }
         let copied = plan["copied"]
             .as_array()
@@ -88,7 +89,7 @@ impl<'a> NewTicketApi<'a> {
                 .map(|name| format!("{name} {}", Draft::shown(found, name))),
         );
         if !own.is_empty() {
-            second.push_str(&format!(" Set here: {}.", own.join(", ")));
+            let _ = write!(second, " Set here: {}.", own.join(", "));
         }
         if text("assignee").is_empty() && text("sprint").is_empty() {
             second.push_str(" Assignee and sprint stay empty.");

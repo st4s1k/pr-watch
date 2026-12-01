@@ -6,6 +6,7 @@ use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_jira::Match;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::draft::Draft;
 use crate::plan::Plan;
@@ -137,11 +138,11 @@ impl<'a> DraftWords<'a> {
             list("left")
         );
         for (id, value) in plan["sends"].as_object().into_iter().flatten() {
-            out += &format!("Create sends: {id} = {value}\n");
+            let _ = writeln!(out, "Create sends: {id} = {value}");
         }
-        out += &match list("missing") {
-            lacks if lacks.is_empty() => "nothing is missing\n".to_string(),
-            lacks => format!("missing: {lacks}\n"),
+        let _ = match list("missing") {
+            lacks if lacks.is_empty() => writeln!(out, "nothing is missing"),
+            lacks => writeln!(out, "missing: {lacks}"),
         };
         (out, Some(plan))
     }
@@ -223,29 +224,28 @@ impl<'a> DraftWords<'a> {
         if asked.is_empty() {
             return Ok("nothing is missing\n".into());
         }
-        Ok(asked
-            .iter()
-            .map(|one| {
-                let values = Plan::allowed(one);
-                let tail = if values.is_empty() {
-                    String::new()
-                } else {
-                    format!(": {}", values.join(", "))
-                };
-                format!(
-                    "{} ({}){tail}\n",
-                    one["name"].as_str().unwrap_or(""),
-                    one["fieldId"].as_str().unwrap_or("")
-                )
-            })
-            .collect())
+        Ok(asked.iter().fold(String::new(), |mut out, one| {
+            let values = Plan::allowed(one);
+            let tail = if values.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", values.join(", "))
+            };
+            let _ = writeln!(
+                out,
+                "{} ({}){tail}",
+                one["name"].as_str().unwrap_or(""),
+                one["fieldId"].as_str().unwrap_or("")
+            );
+            out
+        }))
     }
 
     fn edit(&mut self, chat: &Chat, key: &str) -> Result<String, Failure> {
         let jira = self.jira()?;
         let read = jira
             .get(&format!("/rest/api/3/issue/{key}"))
-            .map_err(|fail| usage(format!("could not read {key}: {}", fail)))?["fields"]
+            .map_err(|fail| usage(format!("could not read {key}: {fail}")))?["fields"]
             .clone();
         let before = json!({"summary": read["summary"].as_str().unwrap_or(""), "updated": read["updated"].as_str().unwrap_or(""),
         "body": adf::plain(&read["description"]).trim()});

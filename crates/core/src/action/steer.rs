@@ -1,5 +1,6 @@
 use super::{ButtonWord, TicketWord};
 use crate::wire::{usage, Failure};
+use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Steer {
@@ -182,8 +183,10 @@ impl Steer {
             .map(|button| Steer::of(*button))
             .chain(TicketWord::ALL.iter().map(|word| Steer::ticket(*word)))
             .filter_map(Result::ok)
-            .map(|steer| format!("- {}: {}\n", steer.call, steer.does))
-            .collect()
+            .fold(String::new(), |mut out, steer| {
+                let _ = writeln!(out, "- {}: {}", steer.call, steer.does);
+                out
+            })
     }
 
     pub fn how(button: ButtonWord) -> Failure {

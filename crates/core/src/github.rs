@@ -769,7 +769,7 @@ impl Account for Github {
                 "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
                 "--paginate",
                 "--jq",
-                r#".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv"#,
+                r".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv",
             ],
         )
         .map_err(brief_error)

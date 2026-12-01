@@ -6,6 +6,7 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
+use std::fmt::Write as _;
 
 use crate::flow::TABLE;
 use crate::reopen::Reopen;
@@ -56,9 +57,13 @@ impl Reread<'_> {
             if let Some(event) = found.to {
                 let why = format!("read again at its limit: {}", found.words);
                 match ticket.advance((conn, reg), (event, &why), Who::Check, now) {
-                    Ok(Moved::Moved { to, .. }) => line.push_str(&format!(", moved to {to}")),
+                    Ok(Moved::Moved { to, .. }) => {
+                        let _ = write!(line, ", moved to {to}");
+                    }
                     Ok(Moved::Same { .. }) => {}
-                    Err(why) => line.push_str(&format!(", not moved: {why}")),
+                    Err(why) => {
+                        let _ = write!(line, ", not moved: {why}");
+                    }
                 }
             } else if !waiting && ticket.sessions(conn).is_empty() {
                 let look = KeyLook {
@@ -77,7 +82,7 @@ impl Reread<'_> {
                 Said::keep
             };
             if let Err(why) = keep(conn, TABLE, &one.key, kept.since, &found.words) {
-                line.push_str(&format!(", not kept: {}", why.line));
+                let _ = write!(line, ", not kept: {}", why.line);
             }
             log::action(&line);
             lines.push(line);

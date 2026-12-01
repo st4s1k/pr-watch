@@ -1,4 +1,5 @@
 use std::cmp::Reverse;
+use std::fmt::Write as _;
 use std::ops::Deref;
 
 use prw_core::clock;
@@ -130,15 +131,15 @@ impl Members {
         if self.is_empty() {
             return "No session of this card is known.\n".into();
         }
-        self.iter()
-            .map(|one| {
-                let now = &one.record.now;
-                format!(
-                    "{}\n",
-                    one.words(Some(if now.is_empty() { "-" } else { now }))
-                )
-            })
-            .collect()
+        self.iter().fold(String::new(), |mut out, one| {
+            let now = &one.record.now;
+            let _ = writeln!(
+                out,
+                "{}",
+                one.words(Some(if now.is_empty() { "-" } else { now }))
+            );
+            out
+        })
     }
 
     pub fn states(&self) -> Vec<String> {

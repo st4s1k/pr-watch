@@ -1,5 +1,6 @@
 use rusqlite::{params, OptionalExtension, Row};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::store::{Connection, Store};
 use crate::{clock, ChatError};
@@ -263,7 +264,10 @@ impl Chat {
 fn new_id() -> Result<String, ChatError> {
     let mut bytes = [0u8; 4];
     getrandom::fill(&mut bytes).map_err(ChatError::ChatId)?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    }))
 }
 
 fn json_of(row: &Row) -> rusqlite::Result<Value> {

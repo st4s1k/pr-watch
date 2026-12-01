@@ -5,6 +5,7 @@ use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, keep, settings, store};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::file::ConfigFile;
 use crate::workinghours::WorkingHours;
@@ -121,7 +122,9 @@ impl<'a> PrSwitches<'a> {
             "auto_rebase",
         ]
         .iter()
-        .map(|key| format!("{}\n", shown[key]["words"].as_str().unwrap_or("")))
-        .collect()
+        .fold(String::new(), |mut out, key| {
+            let _ = writeln!(out, "{}", shown[key]["words"].as_str().unwrap_or(""));
+            out
+        })
     }
 }

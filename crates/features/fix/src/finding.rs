@@ -2,6 +2,7 @@ use prw_core::keep;
 use prw_pr::engine::Ctx;
 use prw_pr::items::DETAIL;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 pub(crate) struct Finding;
 
@@ -33,7 +34,7 @@ impl Finding {
         );
         for (label, name) in [("Problem", "problem"), ("Fix", "fix")] {
             if !Self::field(&found, name).is_empty() {
-                text.push_str(&format!(" {label}: {}", Self::field(&found, name)));
+                let _ = write!(text, " {label}: {}", Self::field(&found, name));
             }
         }
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))

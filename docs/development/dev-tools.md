@@ -128,6 +128,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   (`board-window/src/queue/`: `mod.rs` the verbs of `Queue` (a new item and its place, replace, fold, the moves, the sync of files written by hand), `branch.rs` git on the branch,
   `pairs.rs` the item files, `text.rs` the old text of an item, `checks.rs` and `scrub.rs` the checks of its text); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
+  A new yes joins its item until it is on main: `queuedir join <lane> <id> <file>` adds the words to the item's text and to
+  `state/joined/<title>.md`. The check builds them on the item's branch and checks again; a new build drops the record.
+  A `queuedir replace` by hand of a queued item is recorded the same way. The runner's `replace` after a build keeps the
+  "New part" lines its new text lacks. While an item goes to main
+  (`state/landing/<title>`), both are refused until a few minutes later.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
 

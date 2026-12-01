@@ -67,6 +67,16 @@ impl Wrong {
         }
     }
 
+    pub fn joined(sha: &str, title: &str, text: &str) -> Wrong {
+        Wrong {
+            check: "joined",
+            said: format!("The item \"{title}\" gained a new part (the maintainer's yes) while commit {sha} was in its check: {text}"),
+            todo: "build that part on top of the commit there, by the item's rules and with its tests; amend the commit there, its subject unchanged; run only the tests you added or changed".to_string(),
+            still: "its new part did not build after a fix session".to_string(),
+            log: String::new(),
+        }
+    }
+
     pub fn fix_prompt(&self, fix: &str, dev: &str) -> String {
         format!(
             "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read BUILDING.md's Rules for building. \

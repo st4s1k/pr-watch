@@ -14,6 +14,8 @@ dist/
 /bin/prw
 /bin/pr-watch-session
 /target/
+# A build folder the disk sweep is deleting, or could not delete (prw-dev run target-sweep): never uncommitted work.
+target.gone/
 # Checkouts from before crates/ keep their old build output in rust/; git leaves it, so it is ignored here.
 /rust/
 # The side-by-side pictures a look build makes (prw-dev run side-by-side): never committed.

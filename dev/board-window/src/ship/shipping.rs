@@ -122,22 +122,35 @@ impl Shipping {
         mut skip: bool,
     ) -> Shipped {
         let mut sha = sha.to_string();
+        let mut seen = seen.map(str::to_string);
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
         loop {
             MacWait::hold_while(w, &mut Hold::default());
-            let wrong = match if std::mem::take(&mut skip) {
+            let checked = if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
                 Self::checked(w, lane, &sha)
-            } {
+            };
+            let mut joined = None;
+            let wrong = match checked {
                 Ok(Some(wrong)) => wrong,
-                Ok(None) => match Self::landing(w, lane, &sha, title, seen) {
-                    Ok(how) => return how,
-                    Err(broke) => {
-                        sha = broke.sha;
-                        Wrong::cargo_failing(&sha, &broke.bad, &broke.log, &broke.checks)
+                Ok(None) => {
+                    if let Some(text) = Self::new_part(w, title) {
+                        let wrong = Wrong::joined(&sha, title, &text);
+                        joined = Some(text);
+                        wrong
+                    } else {
+                        let landed = Self::landing(w, lane, &sha, title, seen.as_deref());
+                        w.open_joins(title);
+                        match landed {
+                            Ok(how) => return how,
+                            Err(broke) => {
+                                sha = broke.sha;
+                                Wrong::cargo_failing(&sha, &broke.bad, &broke.log, &broke.checks)
+                            }
+                        }
                     }
-                },
+                }
                 Err(stopped) => return stopped,
             };
             let tried = fixed.get(wrong.check).copied();
@@ -148,10 +161,15 @@ impl Shipping {
                 w.say("  still failing after a fix session: stopping");
                 return Shipped::Stopping;
             }
-            let (end, last) =
-                Self::mended(w, lane, &wrong, tried == Some(false), (&sha, title, seen));
+            let (end, last) = Self::mended(
+                w,
+                lane,
+                &wrong,
+                tried == Some(false),
+                (&sha, title, seen.as_deref()),
+            );
             let ended = if end.stopped {
-                Flight::item_ended(w, &sha, title, seen)
+                Flight::item_ended(w, &sha, title, seen.as_deref())
             } else {
                 None
             };
@@ -175,6 +193,13 @@ impl Shipping {
                     .nth(1)
                     .unwrap_or(&sha)
                     .to_string();
+                if let Some(text) = joined {
+                    seen = Flight::item_seen(w, title);
+                    if w.joined(title) == Some(text) {
+                        w.drop_joined(title);
+                    }
+                    fixed.remove(wrong.check);
+                }
                 continue;
             }
             if end.limited || end.login || end.credit {
@@ -205,16 +230,26 @@ impl Shipping {
             } else {
                 &end.result
             };
-            let why = format!(
-                "the fix session did not finish ({result}); log {}",
-                wrong.log
-            );
+            let log = Some(&wrong.log)
+                .filter(|log| !log.is_empty())
+                .map_or(String::new(), |log| format!("; log {log}"));
+            let why = format!("the fix session did not finish ({result}){log}");
             return if Park::run(w, &sha, &why, title) {
                 Shipped::Parked
             } else {
                 Shipped::Stopping
             };
         }
+    }
+
+    fn new_part(w: &mut dyn ShipWorld, title: &str) -> Option<String> {
+        let text = Some(title)
+            .filter(|t| !t.is_empty())
+            .and_then(|t| w.close_joins(t))?;
+        w.say(&format!(
+            "  new part joins {title} in its check: a build session on its branch, then the check again"
+        ));
+        Some(text)
     }
 
     fn landing(

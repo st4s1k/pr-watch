@@ -29,6 +29,7 @@ use crate::control::{id_of, RealTmux, Tmux};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
+use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::priority::Priorities;
@@ -951,9 +952,9 @@ impl World for Real {
         );
         if let Some(part) = files.of(n) {
             let text = fs::read_to_string(&part).unwrap_or_default();
-            if let Err(refused) =
+            if let Err(refused) = QueueBy::as_runner(|| {
                 self.queuedir(&["replace", folder, name, &part.display().to_string()])
-            {
+            }) {
                 self.say(&format!("  {refused}"));
             }
             files.remove(n);
@@ -1128,6 +1129,22 @@ impl ShipWorld for Real {
             count += usize::from(!Freeze::needs_app_item(&needs, &mut look));
         }
         count
+    }
+
+    fn joined(&mut self, title: &str) -> Option<String> {
+        Joined::of(&DevHome::of(&self.q.tools).join("state"), title)
+    }
+
+    fn drop_joined(&mut self, title: &str) {
+        Joined::drop(&DevHome::of(&self.q.tools).join("state"), title);
+    }
+
+    fn close_joins(&mut self, title: &str) -> Option<String> {
+        Joined::close(&DevHome::of(&self.q.tools).join("state"), title)
+    }
+
+    fn open_joins(&mut self, title: &str) {
+        Joined::open(&DevHome::of(&self.q.tools).join("state"), title);
     }
 
     fn fix_session(

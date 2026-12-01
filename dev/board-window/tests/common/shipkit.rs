@@ -70,6 +70,8 @@ pub struct Kit {
     pub docs: Vec<Result<Vec<String>, Error>>,
     pub docs_wait_at: Option<i64>,
     pub not_commits: Vec<String>,
+    pub joined: Option<String>,
+    pub dropped_joined: bool,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -148,6 +150,8 @@ pub fn kit() -> Kit {
         docs: vec![],
         docs_wait_at: None,
         not_commits: vec![],
+        joined: None,
+        dropped_joined: false,
     }
 }
 
@@ -525,6 +529,22 @@ impl ShipWorld for Kit {
     }
     fn item_done(&mut self, _title: &str, _sha: &str) -> bool {
         look(&mut self.dones, false)
+    }
+    fn joined(&mut self, _title: &str) -> Option<String> {
+        self.joined.clone()
+    }
+    fn close_joins(&mut self, _title: &str) -> Option<String> {
+        if self.joined.is_none() {
+            self.step("close joins".into());
+        }
+        self.joined.clone()
+    }
+    fn open_joins(&mut self, _title: &str) {
+        self.step("open joins".into());
+    }
+    fn drop_joined(&mut self, _title: &str) {
+        self.joined = None;
+        self.dropped_joined = true;
     }
     fn parked_slug(&mut self, _title: &str) -> Option<String> {
         self.parked_as.clone()

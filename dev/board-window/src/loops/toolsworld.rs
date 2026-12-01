@@ -5,7 +5,9 @@ use super::pick::Pick;
 use super::plan::Ask;
 use super::starts::LaneStart;
 use super::tools::ToolsWorld;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::groom;
+use crate::queue::joined::Joined;
 use crate::session::End;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::queueby::QueueBy;
@@ -112,6 +114,7 @@ impl ToolsWorld for Real {
     }
 
     fn turn(&mut self, item: &str) {
+        Joined::drop(&DevHome::of(&self.ship().q.tools).join("state"), item);
         let folder = self.ship().q.pairs.root.join(LANE).display().to_string();
         let words = [
             "turn".to_string(),

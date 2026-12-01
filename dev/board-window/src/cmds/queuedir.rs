@@ -2,15 +2,15 @@ use super::files::with_lock;
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::loops::handholds::HandHolds;
+use crate::queue::joined::Joined;
 use crate::queue::pictures::Waits;
 use crate::queue::priority::Priorities;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
 use crate::Error;
-use std::fmt::Write as _;
 use std::path::Path;
 
-pub const VERBS: [&str; 16] = [
+pub const VERBS: [&str; 17] = [
     "ensure",
     "sync",
     "done",
@@ -27,6 +27,7 @@ pub const VERBS: [&str; 16] = [
     "move",
     "queue-it",
     "picture-yes",
+    "join",
 ];
 
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-watch-dev/queue/<lane>/<id>.json and ~/.pr-watch-dev/queue/items/<id>.md)
@@ -45,7 +46,7 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later, parked or done)
   prw-dev run queuedir replace-part <lane> <name> <part> <file>  one part's text replaced by <file>'s (queued, later, parked or done)
   prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
-                                                      (replace, replace-part and drop-part are refused on an item being built)
+                                                      (replace-part and drop-part are refused on an item being built)
   prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, high and with 'Retry alone: <why>'
   prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
@@ -53,6 +54,10 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs and confirmed kept
   prw-dev run queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
   prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
+  prw-dev run queuedir join <lane> <name> <file>     a new yes joins the item: <file>'s words added to its text, and built in its
+                                                      check; until the item is on main (on main: refused; while it goes
+                                                      to main: refused, try again). A replace by hand of a queued
+                                                      item is handed on the same way
 <lane>: app, bugs, tests, tools, refactor";
 
 enum Went {
@@ -64,11 +69,10 @@ enum Went {
 fn states(how: &str) -> &'static [&'static str] {
     match how {
         "unpark" => &["parked"],
-        "move" | "remove" => &["queued", "later", "parked"],
+        "move" | "remove" | "drop-part" => &["queued", "later", "parked"],
         "later" => &["queued", "parked"],
         "queue-it" => &["later"],
-        "replace" | "replace-part" => &["queued", "later", "parked", "done"],
-        "drop-part" => &["queued", "later", "parked"],
+        "replace" | "replace-part" | "join" => &["queued", "later", "parked", "done"],
         _ => &["queued"],
     }
 }
@@ -161,6 +165,51 @@ fn fold(q: &Queue, lane: &str, size: &str, title: &str, asked: &[String]) -> Wen
     )
 }
 
+fn words_of(q: &Queue, lane: &str, name: &str, state: &str) -> Result<String, Error> {
+    let item = q
+        .pairs
+        .read(&crate::queue::pairs::Pairs::rel_of(state, lane, name))?;
+    Ok(q.pairs.md(&item))
+}
+
+fn appended(q: &Queue, lane: &str, name: &str, state: &str, lines: &str) -> Result<(), Error> {
+    let mut md = words_of(q, lane, name, state)?;
+    if !md.is_empty() && !md.ends_with('\n') {
+        md.push('\n');
+    }
+    md.push_str(lines);
+    q.replace(lane, name, &md, state)
+}
+
+fn on_main(title: &str) -> Went {
+    Went::Refused(format!(
+        "queuedir join: '{title}' is on main: write a follow-up item, with no needs"
+    ))
+}
+
+fn join(q: &Queue, lane: &str, name: &str, state: &str, file: &str) -> Went {
+    let title = q.title_in(lane, name, state);
+    if state == "done" {
+        return on_main(&title);
+    }
+    let done = std::fs::read_to_string(file).at(file).and_then(|text| {
+        appended(q, lane, name, state, &Joined::line(&Queue::now(), &text))?;
+        handed(q, lane, &title, &text)
+    });
+    edited(q, done, &format!("joined: {title}"))
+}
+
+fn handed(q: &Queue, lane: &str, title: &str, text: &str) -> Result<(), Error> {
+    Joined::add(&DevHome::of(&q.tools).join("state"), title, text)?;
+    let building = if q.is_building(lane, title) {
+        " while it builds"
+    } else {
+        ""
+    };
+    q.say(&format!("{lane}: new part joins {title}{building}"));
+    Ok(())
+}
+
 fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str) -> Went {
     let seek = |exact_only: bool| {
         states(how)
@@ -168,13 +217,22 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             .find_map(|s| q.find(lane, start, s, exact_only).map(|n| (*s, n)))
     };
     let Some((state, name)) = seek(true).or_else(|| seek(false)) else {
+        if how == "join" && q.was_done(lane, start) {
+            return on_main(start);
+        }
         return Went::Refused(format!("queuedir {how}: no {lane} item '{start}'"));
     };
     let title = q.title_in(lane, &name, state);
-    let text = matches!(how, "replace" | "replace-part" | "drop-part");
+    let text = matches!(how, "replace-part" | "drop-part");
     let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty());
     if text && state == "queued" && !by_runner && q.is_building(lane, &title) {
         return Went::Refused(format!("queuedir {how}: '{title}' is building now (the last start: line of the {lane} lane names it); change it after the build ends"));
+    }
+    let new_yes = how == "join" || (how == "replace" && state == "queued" && !by_runner);
+    if new_yes && Joined::closed(&DevHome::of(&q.tools).join("state"), &title) {
+        return Went::Refused(format!(
+            "queuedir {how}: '{title}' is going to main now: try again in a few minutes"
+        ));
     }
     let read = |file: &str| std::fs::read_to_string(file).at(file);
     let base = last.rsplit('/').next().unwrap_or(last);
@@ -186,7 +244,18 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
     match how {
         "replace" => edited(
             q,
-            read(last).and_then(|t| q.replace(lane, &name, &t, state)),
+            read(last).and_then(|mut text| {
+                if by_runner {
+                    text = Joined::kept(&words_of(q, lane, &name, state)?, text);
+                }
+                q.replace(lane, &name, &text, state)?;
+                if !new_yes {
+                    return Ok(());
+                }
+                let whole =
+                    format!("the item's whole new text, build what the commit lacks:\n{text}");
+                handed(q, lane, &title, &whole)
+            }),
             &format!(
                 "part: {title}{}",
                 if more.is_empty() {
@@ -278,26 +347,17 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                 .map(|w| w.missing)
                 .unwrap_or_default();
             let now = Queue::now();
-            let done = q
-                .pairs
-                .read(&crate::queue::pairs::Pairs::rel_of(state, lane, &name))
-                .and_then(|item| {
-                    let mut md = q.pairs.md(&item);
-                    if !md.is_empty() && !md.ends_with('\n') {
-                        md.push('\n');
-                    }
-                    for path in &missing {
-                        let _ = writeln!(
-                            md,
-                            "Picture: the maintainer, {now}, yes to the redrawn {path}."
-                        );
-                    }
-                    q.replace(lane, &name, &md, state)?;
-                    let _ = Waits::drop(&state_dir, &name);
-                    Ok(())
-                });
+            let lines = missing
+                .iter()
+                .map(|path| format!("Picture: the maintainer, {now}, yes to the redrawn {path}.\n"))
+                .collect::<Vec<_>>()
+                .concat();
+            let done = appended(q, lane, &name, state, &lines).map(|()| {
+                let _ = Waits::drop(&state_dir, &name);
+            });
             edited(q, done, &format!("picture: {title}"))
         }
+        "join" => join(q, lane, &name, state, last),
         "drop" => saved(
             q,
             q.drop(lane, &name, last).map(|_| ()),

@@ -18,7 +18,7 @@ use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
 use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
-use crate::ship::{World as _, MAIN};
+use crate::ship::{ShipWorld as _, World as _, MAIN};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -432,6 +432,22 @@ impl LandWorld for Real {
                 .map(String::from)
                 .to_vec()
         })
+    }
+
+    fn joined(&mut self, item: &str) -> Option<String> {
+        self.ship.joined(item)
+    }
+
+    fn drop_joined(&mut self, item: &str) {
+        self.ship.drop_joined(item);
+    }
+
+    fn close_joins(&mut self, item: &str) -> Option<String> {
+        self.ship.close_joins(item)
+    }
+
+    fn open_joins(&mut self, item: &str) {
+        self.ship.open_joins(item);
     }
 
     fn item_parked(&mut self, item: &str) -> bool {

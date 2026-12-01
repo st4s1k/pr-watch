@@ -59,6 +59,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
     let steps = [
         "flight app First item.",
         "parse run.sh",
+        "close joins",
         "hold",
         "fetch",
         "push abc1234def",
@@ -67,6 +68,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         "let go",
         "done app First item. abc1234def",
         "flight app none",
+        "open joins",
     ];
     assert_eq!(w.steps, steps);
     assert_eq!(
@@ -126,6 +128,43 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
             "End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>."
         ),
         "{prompt}"
+    );
+}
+
+#[test]
+fn a_new_part_in_the_check_gets_a_session_then_the_check_again() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.joined = Some("Pass a repeat too.".into());
+    w.texts = vec![
+        Some("The words at the start.".into()),
+        Some("The words with the new part.".into()),
+    ];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    let at = |step: &str| {
+        w.steps
+            .iter()
+            .position(|s| s == step)
+            .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
+    };
+    assert!(
+        at(&format!("fix session on {SHA}")) < at("cargo fixed00")
+            && at("cargo fixed00") < at("push fixed00")
+    );
+    let [prompt] = w.prompts.as_slice() else {
+        panic!("one session: {:?}", w.prompts)
+    };
+    assert!(prompt.contains("Pass a repeat too."), "{prompt}");
+    assert!(w.dropped_joined);
+    assert!(
+        at("cargo fixed00") < at("close joins")
+            && at("close joins") < at("push fixed00")
+            && at("push fixed00") < at("open joins"),
+        "{:?}",
+        w.steps
     );
 }
 
@@ -607,7 +646,12 @@ fn an_item_changed_since_the_build_began_is_held() {
     );
     assert_eq!(
         w.steps,
-        ["flight app First item.", "flight app none"],
+        [
+            "flight app First item.",
+            "close joins",
+            "flight app none",
+            "open joins"
+        ],
         "nothing pushed, the record goes: it is built again"
     );
 }
@@ -716,7 +760,7 @@ fn a_push_that_cannot_land_is_unpushed() {
         Shipping::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Unpushed
     );
-    assert_eq!(w.steps.last().unwrap(), "let go");
+    assert_eq!(w.steps[w.steps.len() - 2..], ["let go", "open joins"]);
     assert!(w.steps_of("done").is_empty() && w.steps_of("push").is_empty());
 }
 

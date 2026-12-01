@@ -130,6 +130,14 @@ pub trait ShipWorld: World {
     fn item_done(&mut self, title: &str, sha: &str) -> bool;
     fn parked_slug(&mut self, title: &str) -> Option<String>;
     fn bugs_queued(&mut self) -> usize;
+    fn joined(&mut self, _title: &str) -> Option<String> {
+        None
+    }
+    fn drop_joined(&mut self, _title: &str) {}
+    fn close_joins(&mut self, _title: &str) -> Option<String> {
+        None
+    }
+    fn open_joins(&mut self, _title: &str) {}
     fn fix_session(
         &mut self,
         prompt: &str,

@@ -2,6 +2,7 @@ use crate::queueworld;
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
 use prw_dev::loops::handholds::HandHolds;
+use prw_dev::queue::joined::Joined;
 use prw_dev::queue::pairs::Pairs;
 use prw_dev::queue::text::{from_text, text_of};
 use prw_dev::queue::Queue;
@@ -1223,7 +1224,6 @@ fn text_verbs_refuse_a_building_item() {
     let before = git(&w.origin, &["rev-parse", "queue"]);
     let file = text_file(&w, "new.item", "**Fold title.** *(M · behaviour)* New.\n");
     for args in [
-        vec!["replace", "tools", "fold", file.as_str()],
         vec![
             "replace-part",
             "tools",
@@ -1238,6 +1238,83 @@ fn text_verbs_refuse_a_building_item() {
     }
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
     assert_eq!(md(&w.q, "first-part.md"), "First words.\n");
+}
+
+#[test]
+fn replace_on_a_building_item_is_taken() {
+    let w = ready("building-replace");
+    add(&w.q, "one", "One thing.");
+    say_in_log(&w.q, "2026-11-08 10:00 [tools] start: One thing.");
+    let file = text_file(&w, "new.item", "**One thing.** *(S · bug)* New words.\n");
+    call(&w.q, &["replace", "tools", "one", &file]).unwrap();
+    assert!(md(&w.q, "one.md").contains("New words."));
+    let record = fs::read_to_string(w.q.tools.join("state/joined/one-thing.md")).unwrap();
+    assert!(record.contains("New words."), "{record}");
+    assert!(log(&w.q).contains("tools: new part joins One thing. while it builds"));
+}
+
+#[test]
+fn a_new_yes_is_refused_while_the_item_goes_to_main() {
+    let w = ready("join-landing");
+    add(&w.q, "one", "One thing.");
+    let state = w.q.tools.join("state");
+    let file = text_file(&w, "yes.md", "Pass a repeat too.\n");
+    assert_eq!(Joined::close(&state, "One thing."), None);
+    for verb in ["join", "replace"] {
+        let why = call(&w.q, &[verb, "tools", "one", &file]).unwrap_err();
+        assert!(why.contains("is going to main now"), "{verb}: {why}");
+    }
+    assert_eq!(md(&w.q, "one.md"), "Words of One thing.\n");
+    assert!(!state.join("joined/one-thing.md").exists());
+    Joined::open(&state, "One thing.");
+    call(&w.q, &["join", "tools", "one", &file]).unwrap();
+    assert_eq!(
+        Joined::close(&state, "One thing.").as_deref(),
+        Some("Pass a repeat too.")
+    );
+}
+
+#[test]
+fn a_landing_that_died_refuses_no_new_yes() {
+    let w = ready("join-dead-landing");
+    add(&w.q, "one", "One thing.");
+    let state = w.q.tools.join("state");
+    fs::create_dir_all(state.join("landing")).unwrap();
+    fs::write(state.join("landing/one-thing"), "999999999").unwrap();
+    let file = text_file(&w, "yes.md", "Pass a repeat too.\n");
+    call(&w.q, &["join", "tools", "one", &file]).unwrap();
+}
+
+#[test]
+fn join_on_a_building_item_adds_the_part_and_the_record() {
+    let w = ready("join-building");
+    add(&w.q, "one", "One thing.");
+    say_in_log(&w.q, "2026-11-08 10:00 [tools] start: One thing.");
+    let file = text_file(&w, "yes.md", "Pass a repeat too.\n");
+    call(&w.q, &["join", "tools", "one", &file]).unwrap();
+    let words = md(&w.q, "one.md");
+    assert!(
+        words.starts_with("Words of One thing.\nNew part (")
+            && words.ends_with("): Pass a repeat too.\n"),
+        "{words}"
+    );
+    let record = fs::read_to_string(w.q.tools.join("state/joined/one-thing.md")).unwrap();
+    assert_eq!(record, "Pass a repeat too.\n");
+    assert!(log(&w.q).contains("tools: new part joins One thing. while it builds"));
+}
+
+#[test]
+fn join_on_a_done_item_is_refused_with_the_follow_up_hint() {
+    let w = ready("join-done");
+    add(&w.q, "one", "One thing.");
+    call(&w.q, &["done", "tools", "one", "abc1234"]).unwrap();
+    let before = git(&w.origin, &["rev-parse", "queue"]);
+    let file = text_file(&w, "yes.md", "Pass a repeat too.\n");
+    for named in ["one", "One thing."] {
+        let why = call(&w.q, &["join", "tools", named, &file]).unwrap_err();
+        assert!(why.contains("write a follow-up item"), "{named}: {why}");
+    }
+    assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }
 
 #[test]
@@ -1718,26 +1795,39 @@ fn the_runner_may_replace_the_item_it_builds() {
     add(&w.q, "one", "One thing.");
     say_in_log(&w.q, "2026-11-08 10:00 [tools] start: One thing.");
     let file = text_file(&w, "new.item", "**One thing.** *(S · bug)* Part built.\n");
-    let run = |by: Option<&str>| {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
-        cmd.args([
-            "run", "queuedir", "replace", "tools", "one", &file, "abc1234",
-        ])
-        .env("PR_WATCH_TOOLS", &w.q.tools)
-        .env_remove("QUEUE_BY");
-        if let Some(b) = by {
-            cmd.env("QUEUE_BY", b);
-        }
-        cmd.output().unwrap()
-    };
-    assert_eq!(
-        run(None).status.code(),
-        Some(1),
-        "by hand: refused while it builds"
-    );
-    assert!(run(Some("the runner")).status.success());
+    replaced_by_the_runner(&w, &file);
     assert_eq!(md(&w.q, "one.md"), "Part built.\n");
     assert_eq!(last(&w), "part: One thing. (abc1234)");
+}
+
+fn replaced_by_the_runner(w: &World, file: &str) {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args([
+            "run", "queuedir", "replace", "tools", "one", file, "abc1234",
+        ])
+        .env("PR_WATCH_TOOLS", &w.q.tools)
+        .env("QUEUE_BY", "the runner")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+}
+
+#[test]
+fn a_joined_part_stays_in_the_item_after_the_runners_part_replace() {
+    let w = ready("join-part-replace");
+    add(&w.q, "one", "One thing.");
+    for words in ["Pass a repeat too.\nAnd say so.\n", "Count them.\n"] {
+        let file = text_file(&w, "yes.md", words);
+        call(&w.q, &["join", "tools", "one", &file]).unwrap();
+    }
+    let joined = md(&w.q, "one.md");
+    let yes = joined.strip_prefix("Words of One thing.\n").unwrap();
+    let old = "**One thing.** *(S · bug)* Part 1 built.\nQueued: 2026-11-08 10:00\n";
+    replaced_by_the_runner(&w, &text_file(&w, "part.item", old));
+    assert_eq!(md(&w.q, "one.md"), format!("Part 1 built.\n{yes}"));
+    let carried = format!("**One thing.** *(S · bug)* Part 2 built.\n{yes}");
+    replaced_by_the_runner(&w, &text_file(&w, "part.item", &carried));
+    assert_eq!(md(&w.q, "one.md"), format!("Part 2 built.\n{yes}"));
 }
 
 #[test]

@@ -19,7 +19,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - Build in a worktree on a branch, directly in a Claude session opened here (`claude` in the clone), never from a session in a service repo. No build workflow from one.
 - A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
-  named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
+  named after it. A running build agent is never messaged directly: that starts a second copy
+  editing the same files. A new yes reaches it only through `queuedir join`, built in its check.
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its idiom. It carries no comments, neither `//` nor `///` (DECISIONS "The code carries no comments", 2026-11-24). A file holds one type with all its
   impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`crates/ui`), no raw values.

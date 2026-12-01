@@ -2459,6 +2459,51 @@ fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit(
 }
 
 #[test]
+fn a_full_week_with_the_credit_spent_waits_and_starts_on_the_subscription_after_the_reset() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, Step::Api]),
+        api_ready: false,
+        week_full_looks: 2,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["claude"])
+    );
+    assert_eq!((w.slept.len(), w.full_waits.as_slice()), (2, &[true][..]));
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step ready to run")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_full_week_with_the_credit_running_out_waits_and_never_ends_with_no_step_left() {
+    let gone = Run {
+        answer: "Credit balance is too low\n",
+        sid: "sid-1\n",
+        ..Run::default()
+    };
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, Step::Api]),
+        api_ready: true,
+        week_full_looks: 2,
+        ..world(&[gone, answered(READY)])
+    };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["api", "claude"]);
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step left to run")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
 fn a_parked_item_ends_without_resume_or_fallback() {
     let mut w = Fake {
         looks: [false, true, true].into(),

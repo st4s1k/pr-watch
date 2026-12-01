@@ -44,7 +44,7 @@ the runner's: two sessions per item.
 5. **The runner reviews (2026-11-13).** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md` says the review is none
    there. After a READY M, L or XL build the runner starts a review session itself (`loops/plan.rs`, `runner/prompt-review.md`)
    on the Review row of By size (Opus medium for M, Opus high for L, Fable high for XL till set; never Sonnet or Haiku). Its finds go to the build
-   session as one fix, two rounds at most. queue.log counts them. S items still skip the review.
+   session as one fix, two rounds at most. The second round checks only that fix and runs one size down, never below M (XL with the L row, L and M with the M row; 2026-12-01). queue.log counts them. S items still skip the review.
 6. **Which stage each session is.** Plan settings: plan, doctor, triage, groom, and the one retry (always Opus high
    unless the plan line says otherwise). Build settings: build, fix, rebase, docs sweep.
 

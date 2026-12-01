@@ -251,17 +251,29 @@ impl PlanBuild {
         )
     }
 
+    pub fn review_size(size: &str, round: usize) -> String {
+        match (round, size) {
+            (0, _) => size,
+            (_, "XL") => "L",
+            (_, "L") => "M",
+            _ => size,
+        }
+        .to_string()
+    }
+
     fn review_rounds(
         b: &mut dyn Build,
         fit: &PlanFit,
-        (plan, size): (&str, &str),
+        (plan, part_size): (&str, &str),
         mut end: End,
         ask: &mut Ask,
         round: usize,
     ) -> End {
-        let on = b.review_on(size);
-        let words = on.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
         for k in round..2 {
+            let size = Self::review_size(part_size, k);
+            let size = size.as_str();
+            let on = b.review_on(size);
+            let words = on.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
             let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
             let mut kept = Kept {
                 part: fit.n,
@@ -299,7 +311,7 @@ impl PlanBuild {
             let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
             (kept.round, kept.finds, kept.text) = (k + 1, n, text);
             Self::keep(b, &kept);
-            let fix = b.session(&task, "build", size, ask);
+            let fix = b.session(&task, "build", part_size, ask);
             let fixed = EndWords(&fix.result)
                 .fixed()
                 .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));
@@ -312,3 +324,7 @@ impl PlanBuild {
         end
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reviewsize.rs"]
+mod reviewsize;

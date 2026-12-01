@@ -59,6 +59,10 @@ impl<'a> Client<'a> {
         self.ask(id, Frame::new(Kind::Screen, Vec::new()))
     }
 
+    pub fn screen_with_history(&self, id: &str, since: &str) -> Result<Value, ClientError> {
+        self.ask(id, Frame::new(Kind::Screen, format!("since:{since}")))
+    }
+
     pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
         let was = self.ask(id, Frame::size(Kind::Resize, cols, rows))?;
         let part = |name: &str| was[name].as_u64().and_then(|n| u16::try_from(n).ok());

@@ -833,13 +833,13 @@ fn session_screen_asks_its_id() {
         r#"{"ok":true,"live":true,"ended":"","rows":[[{"text":"ready","fg":{"ansi":2},"bg":"ground","bold":false,"dim":false,"italic":false,"under":false}]]}"#,
     );
     let screen = served(serving.state_dir.clone())
-        .session_screen("a/b c".into())
+        .session_screen("a/b c".into(), "1.20".into())
         .recv()
         .unwrap()
         .unwrap();
     let request = serving.finish();
     assert!(
-        request.starts_with("GET /api/sessions/screen?id=a%2Fb%20c&t="),
+        request.starts_with("GET /api/sessions/screen?id=a%2Fb%20c&since=1.20&t="),
         "{request}"
     );
     assert!(screen.live);
@@ -878,7 +878,7 @@ fn a_session_with_no_screen_says_why() {
         r#"{"ok":false,"message":"No screen for this session."}"#,
     );
     let said = served(serving.state_dir.clone())
-        .session_screen("nobody".into())
+        .session_screen("nobody".into(), String::new())
         .recv()
         .unwrap();
     serving.finish();

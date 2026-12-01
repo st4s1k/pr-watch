@@ -387,7 +387,7 @@ pub trait Prw {
 
     fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>>;
 
-    fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>>;
+    fn session_screen(&self, id: String, since: String) -> Receiver<Result<Screen, String>>;
 
     fn session_size(
         &self,

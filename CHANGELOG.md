@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The session viewer scrolls back and opens at the dialog's size
+
+- **Fixed** The viewer of a live or ended session now scrolls back through up to 5000 lines. Before, the
+  wheel and the scrollbar did nothing. A screen full of colour keeps fewer lines.
+- **Fixed** The first screen you see fills the dialog. The viewer shows `Sizing…` until the session has the new size.
+- **Fixed** Scrolled up, the viewer stays on the same lines while new output arrives. At the bottom, it follows.
+
 ### A private review can read the staged fix it is told about
 
 - **Fixed** A private review of your PR can now read the files where the staged fix is. It could not before.

@@ -485,7 +485,7 @@ impl Prw for Fixed {
         receive
     }
 
-    fn session_screen(&self, _id: String) -> Receiver<Result<Screen, String>> {
+    fn session_screen(&self, _id: String, _since: String) -> Receiver<Result<Screen, String>> {
         self.log("GET /api/sessions/screen");
         let (send, receive) = mpsc::channel();
         let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));

@@ -151,7 +151,10 @@ pub struct Seen {
     pub revealed: Vec<Reveal>,
     pub sessions: Vec<usize>,
     pub screens: Vec<String>,
+    pub sinces: Vec<String>,
     pub sizes: Vec<(String, u16, u16)>,
+    pub held_sizes: Vec<Sender<Answer<ScreenSize>>>,
+    pub screen_now: Option<Screen>,
     pub keys: Vec<(String, String)>,
     pub stages: Vec<String>,
     pub reviews: usize,
@@ -227,6 +230,7 @@ pub struct Watching {
     recent: Mutex<Queue<RecentAnswer>>,
     sized: Mutex<ScreenSize>,
     refusing_sizes: bool,
+    holding_sizes: bool,
     open_errors: usize,
     holding_tool: Option<String>,
     holding_merged: bool,
@@ -266,6 +270,7 @@ impl Watching {
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
             refusing_sizes: false,
+            holding_sizes: false,
             open_errors: 2,
             holding_tool: None,
             holding_merged: false,
@@ -452,6 +457,11 @@ impl Watching {
         self
     }
 
+    pub fn holding_sizes(mut self) -> Self {
+        self.holding_sizes = true;
+        self
+    }
+
     pub fn holding_tool_posts(mut self, path: &str) -> Self {
         self.holding_tool = Some(path.to_string());
         self
@@ -505,14 +515,28 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn session_screen(&self, id: String) -> Receiver<Answer<Screen>> {
-        self.seen.lock().unwrap().screens.push(id);
+    fn session_screen(&self, id: String, since: String) -> Receiver<Answer<Screen>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.screens.push(id);
+        seen.sinces.push(since);
+        if let Some(screen) = seen.screen_now.clone() {
+            if let Some(sent) = seen.screen_now.as_mut().filter(|now| now.adds) {
+                sent.rows.drain(..sent.history);
+                sent.history = 0;
+            }
+            return Self::answered(Ok(screen));
+        }
         let answer = self.screens.lock().unwrap().take();
         Self::answered(answer)
     }
 
     fn session_size(&self, id: String, cols: u16, rows: u16) -> Receiver<Answer<ScreenSize>> {
         self.seen.lock().unwrap().sizes.push((id, cols, rows));
+        if self.holding_sizes {
+            let (send, receive) = mpsc::channel();
+            self.seen.lock().unwrap().held_sizes.push(send);
+            return receive;
+        }
         if self.refusing_sizes {
             return Self::answered(Err(
                 "session review-api-212 runs an older host that takes no size".into(),

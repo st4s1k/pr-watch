@@ -171,11 +171,33 @@ pub struct Screen {
     pub live: bool,
     pub ended: String,
     pub rows: Vec<Vec<ScreenRun>>,
+    pub history: usize,
+    #[serde(default)]
+    pub cursor: String,
+    #[serde(default)]
+    pub adds: bool,
+    #[serde(default)]
+    pub kept: usize,
 }
 
 impl Screen {
     pub fn parse(body: &str) -> Result<Screen, serde_json::Error> {
         serde_json::from_str(body)
+    }
+
+    fn follow(&mut self, old: Screen) -> usize {
+        if !self.adds {
+            return 0;
+        }
+        let mut rows = old.rows;
+        rows.truncate(old.history);
+        let above = rows.len() + self.history;
+        let dropped = above.saturating_sub(self.kept);
+        rows.append(&mut self.rows);
+        rows.drain(..dropped);
+        self.history = above - dropped;
+        self.rows = rows;
+        dropped
     }
 }
 
@@ -212,6 +234,10 @@ pub struct ScreenView {
     pub own_size: bool,
     pub input: Input,
     pub unsent: Option<String>,
+    pub placed: bool,
+    pub scrolled_up: Option<f32>,
+    pub dropped: usize,
+    waiting: bool,
     keys: String,
     typing: Option<Reading<String>>,
     reading: Option<Reading<Screen>>,
@@ -223,8 +249,7 @@ pub struct ScreenView {
 }
 
 impl ScreenView {
-    pub fn open(prw: &dyn Prw, id: String, name: String) -> ScreenView {
-        let reading = Some(prw.session_screen(id.clone()));
+    pub fn open(id: String, name: String) -> ScreenView {
         ScreenView {
             id,
             name,
@@ -233,9 +258,13 @@ impl ScreenView {
             own_size: false,
             input: Input::Off,
             unsent: None,
+            placed: false,
+            scrolled_up: None,
+            dropped: 0,
+            waiting: true,
             keys: String::new(),
             typing: None,
-            reading,
+            reading: None,
             next: 0.0,
             fit: None,
             sized: None,
@@ -258,13 +287,24 @@ impl ScreenView {
         self.screen.as_ref().is_some_and(|screen| screen.live)
     }
 
+    fn cursor(&self) -> String {
+        self.screen
+            .as_ref()
+            .map(|screen| screen.cursor.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn is_sizing(&self) -> bool {
+        self.waiting
+    }
+
     fn is_read_again(&self) -> bool {
         self.screen.as_ref().is_none_or(|screen| screen.live)
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
-        self.read(prw, now);
         self.size(prw, now);
+        self.read(prw, now);
         self.typed(prw, now);
     }
 
@@ -307,17 +347,19 @@ impl ScreenView {
                 Ok(Ok(was)) => {
                     self.was.get_or_insert(was);
                     self.own_size = false;
-                    self.next = now;
                 }
                 Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.own_size = true,
             }
+            self.next = now;
             self.sizing = None;
         }
         if let Some(fit) = self
             .fit
-            .filter(|fit| self.is_live() && self.sized != Some(*fit))
+            .filter(|fit| self.is_read_again() && self.sized != Some(*fit))
         {
             self.sized = Some(fit);
+            self.waiting = true;
+            self.reading = None;
             self.sizing = Some(prw.session_size(self.id.clone(), fit.cols, fit.rows));
         }
     }
@@ -333,20 +375,29 @@ impl ScreenView {
             };
             self.reading = None;
             self.next = now + SCREEN_EVERY;
+            self.waiting = false;
             match result {
-                Ok(screen) => {
+                Ok(mut screen) => {
                     self.failed = None;
+                    if let Some(old) = self.screen.take() {
+                        self.dropped += screen.follow(old);
+                    }
                     self.screen = Some(screen);
                 }
                 Err(why) => self.failed = Some(why),
             }
-        } else if self.is_read_again() && now >= self.next {
-            self.reading = Some(prw.session_screen(self.id.clone()));
+        } else if self.is_due() && now >= self.next {
+            self.reading = Some(prw.session_screen(self.id.clone(), self.cursor()));
         }
     }
 
+    fn is_due(&self) -> bool {
+        self.fit.is_some() && self.sizing.is_none() && self.is_read_again()
+    }
+
     pub fn next_wait(&self, now: f64) -> Option<f64> {
-        (self.reading.is_none() && self.is_read_again()).then(|| (self.next - now).max(0.0))
+        (self.reading.is_none() && self.sizing.is_none() && self.is_read_again())
+            .then(|| (self.next - now).max(0.0))
     }
 }
 
@@ -402,7 +453,7 @@ impl SessionsState {
 
     pub fn open(&mut self, prw: &dyn Prw, id: String, name: String) {
         self.close_screen(prw);
-        self.screen = Some(ScreenView::open(prw, id, name));
+        self.screen = Some(ScreenView::open(id, name));
     }
 
     pub fn close_screen(&mut self, prw: &dyn Prw) {

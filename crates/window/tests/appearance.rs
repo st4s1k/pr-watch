@@ -157,6 +157,7 @@ impl Prw for Looking {
     fn session_screen(
         &self,
         _id: String,
+        _since: String,
     ) -> Receiver<Result<prw_window::sessions::Screen, String>> {
         mpsc::channel().1
     }

@@ -14,6 +14,7 @@ pub mod last;
 pub mod relay;
 pub mod start;
 mod starterror;
+mod termscreen;
 
 pub use attacherror::AttachError;
 pub use clienterror::ClientError;

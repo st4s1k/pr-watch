@@ -22,3 +22,4 @@ the name - off - for the mode, like what is off?", then "Normal". On backpack's 
 can be done without this mode ok", then "Yes" to [modes-review-6].
 Then (2026-11-14 04:08): the band writes the two modes in lowercase, normal and away, as the commands do. Why: the
 maintainer, 04:07, "I hope normal and away will be lowercase".
+Then (2026-12-01): nothing goes to the dev chat any more, and `watch.sh` goes for good. Each fact shows on its own devboard card. See DECISIONS "The devboard needs no chat".

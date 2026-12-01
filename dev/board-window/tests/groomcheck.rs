@@ -1229,3 +1229,33 @@ fn the_titles_of_the_index_are_the_bold_link_texts_and_of_a_plain_line_the_bold_
         ]
     );
 }
+
+#[test]
+fn a_lane_waiting_for_quota_room_or_at_a_pause_here_mark_is_not_flagged() {
+    let idle_tools = |name: &str| {
+        let t = Tools::new(name);
+        t.item("tools", "a", json!({"title": "Tools one."}));
+        log_line(
+            &t,
+            3 * 3600 + 10 * 60,
+            "queue folder: tools: Old.: queued → done (done 1234567) by the runner",
+        );
+        t
+    };
+    let idle = |t: &Tools| {
+        flags(t)
+            .into_iter()
+            .any(|f| f.0 == "tools" && f.2.starts_with("finished nothing in 3 h"))
+    };
+    let room = idle_tools("gc-idle-room");
+    assert!(idle(&room));
+    log_line(
+        &room,
+        30 * 60,
+        "[tools]   build session: the usage gate has no room: the session waits for room or another source (x)",
+    );
+    assert!(!idle(&room));
+    let marked = idle_tools("gc-idle-mark");
+    marked.file("state/lane-tools.json", &json!({"pause-here": "x\n"}).to_string());
+    assert!(!idle(&marked));
+}

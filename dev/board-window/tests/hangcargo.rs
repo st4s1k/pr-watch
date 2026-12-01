@@ -1,5 +1,6 @@
 use jiff::Timestamp;
 use prw_dev::reader::hang::{self, Step};
+use prw_dev::session::ROOM_AGAIN;
 
 fn at(t: &str) -> Timestamp {
     let d: jiff::civil::DateTime = format!("2026-11-04T{t}:00").parse().unwrap();
@@ -100,4 +101,30 @@ fn a_line_for_the_tests_job_run_waits_until_the_next_line_starts_the_clock_again
         !r.job && !hang::waits(&r, false, false, false),
         "the next line: its own clock"
     );
+}
+
+#[test]
+fn a_fix_or_rebase_session_waiting_for_quota_room_waits_and_its_clock_starts_at_the_resume_line() {
+    let waits = [
+        "the Claude week is at 100 %: it waits for the reset",
+        "the Claude week is full: no session takes the subscription, it waits for the API credit or Antigravity (x)",
+        "the usage gate has no room: the session waits for room or another source (x)",
+        "the API credit ran out: it waits for a source with room",
+    ];
+    for (why, label) in [("fails cargo", "fix"), ("clashes with main", "rebase")] {
+        for wait in waits {
+            let mut lines = vec![
+                format!("2026-11-04 04:14   216f2fa {why}"),
+                format!("2026-11-04 04:17   {label} session: {wait}"),
+            ];
+            let u = hang::usuals(&lines, &lines);
+            let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+            assert!(r.room, "{wait}");
+            assert!(hang::waits(&r, false, false, false), "{wait}");
+            lines.push(format!("2026-11-04 04:40   {label} session: {ROOM_AGAIN}"));
+            let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+            assert_eq!((r.since, r.room), (at("04:40"), false), "{wait}");
+            assert!(hang::stuck(at("06:40"), r.since, None, r.usual, &[]), "{wait}");
+        }
+    }
 }

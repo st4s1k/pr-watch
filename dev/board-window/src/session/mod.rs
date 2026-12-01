@@ -52,6 +52,7 @@ use waits::Waits;
 pub const MOST_CUTS: u32 = 6;
 pub const AFTER_DROP: u64 = 60;
 const ROOM_LOOK: u64 = 60;
+pub const ROOM_AGAIN: &str = "the wait for room ended, it starts";
 
 pub trait World {
     fn stopped(&mut self) -> String;
@@ -116,7 +117,7 @@ pub trait World {
     fn week_full(&mut self) -> bool {
         false
     }
-    fn waits_for_room(&mut self, back: Option<i64>, full: bool);
+    fn waits_for_room(&mut self, label: &str, back: Option<i64>, full: bool);
     fn agy_missed(&mut self) -> u32;
     fn agy_ok(&mut self);
     fn credit_used_up(&mut self, next: &str);
@@ -322,7 +323,7 @@ impl Session {
                 if !told {
                     let back = Self::refill(w, &steps);
                     let full = w.week_full();
-                    w.waits_for_room(back, full);
+                    w.waits_for_room(label, back, full);
                     told = true;
                 }
                 w.sleep(ROOM_LOOK);
@@ -336,6 +337,9 @@ impl Session {
                     limit_wait: LimitWait::none(),
                     ..End::default()
                 };
+            }
+            if told {
+                w.say(&format!("  {label} session: {ROOM_AGAIN}"));
             }
             told = false;
             step = steps[at].clone();

@@ -383,3 +383,41 @@ fn a_week_at_100_with_nothing_after_draws_no_extra_line() {
     c.reading(100.0, reset, json!({"at": iso(full), "to": 100}));
     assert!(c.series().get("extra").is_none());
 }
+
+fn kept_full_week(c: &Case, reset: i64) {
+    c.write(
+        "usage",
+        "usage-live.json",
+        json!({"at": iso(now() - 2 * MIN), "window": 10.0, "window_reset": iso(now() + 2 * HOUR),
+            "week": 100.0, "week_reset": iso(reset)}),
+    );
+}
+
+fn answers(week: f64, reset: i64) -> impl Fn() -> Result<Value, prw_dev::Error> + 'static {
+    move || Ok(json!({"seven_day": {"utilization": week, "resets_at": iso(reset)}}))
+}
+
+#[test]
+fn a_kept_week_whose_reset_passed_is_read_again() {
+    let c = Case::new("passed-reread");
+    let passed = now() - MIN;
+    kept_full_week(&c, passed);
+    assert!(!c.world(answers(12.0, passed + 7 * DAY)).week_full(now()));
+    assert_eq!(c.read("usage", "usage-live.json")["week"], json!(12.0));
+}
+
+#[test]
+fn a_new_read_that_still_carries_the_passed_reset_counts_as_zero() {
+    let c = Case::new("passed-lagging");
+    let passed = now() - MIN;
+    kept_full_week(&c, passed);
+    assert!(!c.world(answers(100.0, passed)).week_full(now()));
+}
+
+#[test]
+fn a_kept_full_week_whose_reset_is_ahead_stays_full() {
+    let c = Case::new("ahead-full");
+    kept_full_week(&c, now() + HOUR);
+    let unread = || Err(prw_dev::Error::Refused("no read".into()));
+    assert!(c.world(unread).week_full(now()));
+}

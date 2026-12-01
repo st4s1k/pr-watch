@@ -614,7 +614,7 @@ fn the_tools_record_names_its_check_log_by_its_branch() {
         "nobranch",
         json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00"}),
     );
-    assert!(item_of(&t).check_logs.is_empty());
+    assert_eq!(item_of(&t).check_logs, []);
 }
 
 #[test]

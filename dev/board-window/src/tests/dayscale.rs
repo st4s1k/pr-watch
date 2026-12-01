@@ -4,7 +4,10 @@ use super::*;
 fn a_line_is_cut_to_the_day_s_height() {
     let cut = DayScale::runs(&[[0.0, -2.0], [2.0, 2.0], [4.0, 6.0]], 0.0, 4.0);
     assert_eq!(cut, vec![vec![[1.0, 0.0], [2.0, 2.0], [3.0, 4.0]]]);
-    assert!(DayScale::runs(&[[0.0, -2.0], [1.0, -1.0]], 0.0, 4.0).is_empty());
+    assert_eq!(
+        DayScale::runs(&[[0.0, -2.0], [1.0, -1.0]], 0.0, 4.0),
+        Vec::<Vec<[f64; 2]>>::new()
+    );
 }
 
 #[test]

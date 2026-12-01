@@ -99,7 +99,7 @@ fn five_items_at_most_unless_the_next_ones_have_the_first_ones_test_file() {
     assert_eq!(BatchItem::pick(&other).len(), 5);
     let same: Vec<Pick> = (1..=7).map(small).collect();
     assert_eq!(BatchItem::pick(&same).len(), 7);
-    assert!(BatchItem::pick(&[]).is_empty());
+    assert_eq!(BatchItem::pick(&[]), []);
 }
 
 #[test]
@@ -126,7 +126,10 @@ fn a_retry_alone_item_goes_alone() {
 #[test]
 fn an_item_whose_tests_pass_on_main_is_done_with_no_session() {
     let mut w = World::default();
-    assert!(BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA).is_empty());
+    assert_eq!(
+        BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA),
+        []
+    );
     assert_eq!(w.calls, [(SHA.to_string(), vec![x(1)])]);
     assert_eq!(
         w.dropped,
@@ -153,7 +156,7 @@ fn an_item_that_still_fails_is_kept_with_only_the_tests_that_fail() {
         SHA,
     );
     assert_eq!(left[0].failing, Some(vec![x(2)]));
-    assert!(w.dropped.is_empty());
+    assert_eq!(w.dropped, []);
 }
 
 #[test]
@@ -165,7 +168,7 @@ fn a_flaky_item_is_never_rechecked() {
         SHA,
     );
     assert_eq!(left.len(), 1);
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls, []);
     assert!(BatchItem::flaky("Flaky: x") && !BatchItem::flaky("plain"));
 }
 
@@ -177,7 +180,7 @@ fn a_run_with_no_test_counts_as_failing() {
     };
     let left = BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA);
     assert_eq!(left[0].failing, Some(vec![x(1)]));
-    assert!(w.dropped.is_empty());
+    assert_eq!(w.dropped, []);
 }
 
 #[test]

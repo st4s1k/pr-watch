@@ -929,7 +929,7 @@ fn a_chain_of_needs_names_the_item_that_blocks_and_a_parked_one_says_whose_move(
         "another lane's queued item, as before"
     );
     assert_eq!(by("action-enum").after_parked, ["machine-shape"]);
-    assert!(by("card").after_parked.is_empty());
+    assert_eq!(by("card").after_parked, Vec::<String>::new());
     assert!(
         !by("loop-a").waits.is_empty(),
         "a loop of needs ends the walk"

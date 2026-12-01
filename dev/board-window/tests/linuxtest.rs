@@ -170,7 +170,7 @@ fn the_command_ends_green_or_fails_with_no_container_left() {
     let said = String::from_utf8_lossy(&out.stdout).to_string();
     assert_eq!(out.status.code(), Some(0), "{said}");
     assert!(said.ends_with("test ok\nLinux: green\n"), "{said}");
-    assert!(green.live().is_empty());
+    assert_eq!(green.live(), Vec::<String>::new());
     assert!(
         !green.root.join(".cargo/prw-test.lock").exists(),
         "the cargo lock is let go"
@@ -181,7 +181,7 @@ fn the_command_ends_green_or_fails_with_no_container_left() {
     let said = String::from_utf8_lossy(&out.stdout).to_string();
     assert_eq!(out.status.code(), Some(1), "{said}");
     assert!(said.ends_with("boom\nLinux: fails\n"), "{said}");
-    assert!(fails.live().is_empty());
+    assert_eq!(fails.live(), Vec::<String>::new());
 }
 
 struct Kept(Child);
@@ -211,7 +211,7 @@ fn sigterm_removes_the_container_and_the_lock() {
     );
     unsafe { libc::kill(child.0.id().cast_signed(), libc::SIGTERM) };
     let status = child.0.wait().unwrap();
-    assert!(s.live().is_empty());
+    assert_eq!(s.live(), Vec::<String>::new());
     assert!(!s.root.join(".cargo/prw-test.lock").exists());
     assert_eq!(status.code(), Some(143));
 }

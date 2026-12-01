@@ -413,7 +413,7 @@ fn with_no_session_the_claude_json_cache_does() {
         ("sonnet", "Sonnet 5.5", "")
     );
     let none = Tools::new("set-nocache");
-    assert!(read_in(&none).models.is_empty());
+    assert_eq!(read_in(&none).models, []);
 }
 
 #[test]

@@ -70,11 +70,9 @@
     "clippy::map_unwrap_or": 1
   },
   "src/cmds/devsetup/tests/agent.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 3
   },
   "src/cmds/devsetup/tests/mirror.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/cmds/devsetup/ticketboard.rs": {
@@ -654,12 +652,8 @@
   "src/reader/systems.rs": {
     "clippy::expect_used": 1
   },
-  "src/reader/tests/lanes.rs": {
-    "clippy::assert_is_empty": 1
-  },
-  "src/reader/tests/parts.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "src/reader/tests/lanes.rs": {},
+  "src/reader/tests/parts.rs": {},
   "src/reader/tests/queue.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -785,21 +779,15 @@
     "clippy::semicolon_if_nothing_returned": 3,
     "clippy::struct_excessive_bools": 1
   },
-  "src/tests/dayscale.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "src/tests/dayscale.rs": {},
   "src/tests/daywho.rs": {
     "clippy::float_cmp": 2
   },
-  "src/tests/githooks.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "src/tests/githooks.rs": {},
   "src/tests/node.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "src/tests/queuecard.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "src/tests/queuecard.rs": {},
   "src/tests/room.rs": {
     "clippy::unnecessary_wraps": 1
   },
@@ -897,7 +885,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/batch.rs": {
-    "clippy::assert_is_empty": 5,
     "clippy::needless_for_each": 1
   },
   "tests/board.rs": {
@@ -905,21 +892,16 @@
     "clippy::semicolon_if_nothing_returned": 3
   },
   "tests/buildloop.rs": {
-    "clippy::assert_is_empty": 6,
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 2,
     "clippy::struct_excessive_bools": 1
   },
-  "tests/buildloopreal.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/buildloopreal.rs": {},
   "tests/builds.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "tests/chain.rs": {
-    "clippy::assert_is_empty": 5
-  },
+  "tests/chain.rs": {},
   "tests/chartfill.rs": {
     "clippy::many_single_char_names": 1
   },
@@ -930,7 +912,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/cmds.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -959,28 +940,20 @@
     "clippy::struct_excessive_bools": 1
   },
   "tests/control.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 3
   },
   "tests/devhome.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "tests/devmove.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/docsweep.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "tests/done.rs": {
-    "clippy::assert_is_empty": 2
-  },
-  "tests/errorsloop.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/done.rs": {},
+  "tests/errorsloop.rs": {},
   "tests/errorwatch.rs": {
-    "clippy::assert_is_empty": 15,
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::needless_pass_by_value": 2,
     "clippy::redundant_closure_for_method_calls": 1
@@ -996,11 +969,9 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/flowlook.rs": {
-    "clippy::assert_is_empty": 10,
     "clippy::needless_pass_by_value": 1
   },
   "tests/gateask.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1
   },
   "tests/gatebox.rs": {
@@ -1011,35 +982,25 @@
     "clippy::semicolon_if_nothing_returned": 3
   },
   "tests/groom.rs": {
-    "clippy::assert_is_empty": 4,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/groomcheck.rs": {
-    "clippy::assert_is_empty": 12,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "tests/groomclock.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/groomclock.rs": {},
   "tests/groomrun.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::struct_excessive_bools": 1
   },
   "tests/hangcargo.rs": {
     "clippy::redundant_closure_for_method_calls": 2
   },
-  "tests/healthlook.rs": {
-    "clippy::assert_is_empty": 3
-  },
-  "tests/holds.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/healthlook.rs": {},
+  "tests/holds.rs": {},
   "tests/jobs.rs": {
     "clippy::needless_pass_by_value": 1
   },
   "tests/jobset.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -1058,9 +1019,7 @@
   "tests/lints.rs": {
     "clippy::needless_pass_by_value": 1
   },
-  "tests/linuxtest.rs": {
-    "clippy::assert_is_empty": 3
-  },
+  "tests/linuxtest.rs": {},
   "tests/livestream.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1074,12 +1033,8 @@
   "tests/mode.rs": {
     "clippy::needless_pass_by_value": 1
   },
-  "tests/once.rs": {
-    "clippy::assert_is_empty": 1
-  },
-  "tests/parked.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "tests/once.rs": {},
+  "tests/parked.rs": {},
   "tests/partbuilt.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -1093,30 +1048,20 @@
   "tests/pre_push_hook.rs": {
     "clippy::items_after_statements": 1
   },
-  "tests/procs.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "tests/procs.rs": {},
   "tests/push.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "tests/queue.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/queue.rs": {},
   "tests/queueadd.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 2
   },
   "tests/queuedir.rs": {
-    "clippy::assert_is_empty": 10,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "tests/refactorfind.rs": {
-    "clippy::assert_is_empty": 5
-  },
+  "tests/refactorfind.rs": {},
   "tests/release.rs": {
-    "clippy::assert_is_empty": 13,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unnecessary_wraps": 1
   },
@@ -1127,14 +1072,11 @@
     "clippy::default_trait_access": 3
   },
   "tests/run.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::default_trait_access": 2,
     "clippy::float_cmp": 1,
     "clippy::semicolon_if_nothing_returned": 8
   },
-  "tests/runnererrors.rs": {
-    "clippy::assert_is_empty": 3
-  },
+  "tests/runnererrors.rs": {},
   "tests/runnerstate.rs": {
     "clippy::default_trait_access": 1,
     "clippy::redundant_closure_for_method_calls": 1
@@ -1147,18 +1089,15 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/session.rs": {
-    "clippy::assert_is_empty": 7,
     "clippy::default_trait_access": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/sessiongreyed.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::default_trait_access": 1,
     "clippy::nonminimal_bool": 1,
     "clippy::semicolon_if_nothing_returned": 2
   },
   "tests/sessions.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1
   },
   "tests/sessionview.rs": {
@@ -1166,11 +1105,8 @@
     "clippy::map_unwrap_or": 1,
     "clippy::needless_pass_by_value": 1
   },
-  "tests/sessionwaits.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/sessionwaits.rs": {},
   "tests/settings.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -1178,41 +1114,30 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/settle.rs": {
-    "clippy::assert_is_empty": 3,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/ship.rs": {
-    "clippy::assert_is_empty": 10,
     "clippy::redundant_closure_for_method_calls": 2
   },
   "tests/shipdocs.rs": {
     "clippy::option_option": 1
   },
-  "tests/shiplock.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/shiplock.rs": {},
   "tests/shipmark.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::semicolon_if_nothing_returned": 3
   },
   "tests/sidebyside.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::redundant_closure_for_method_calls": 2
   },
   "tests/slow.rs": {
     "clippy::default_trait_access": 5
   },
   "tests/sonarlook.rs": {
-    "clippy::assert_is_empty": 2,
     "clippy::redundant_closure_for_method_calls": 2,
     "clippy::ref_option": 1
   },
-  "tests/sources.rs": {
-    "clippy::assert_is_empty": 1
-  },
-  "tests/splitdecisions.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "tests/sources.rs": {},
+  "tests/splitdecisions.rs": {},
   "tests/stageviews.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -1223,9 +1148,7 @@
   "tests/status.rs": {
     "clippy::float_cmp": 3
   },
-  "tests/systemsday.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "tests/systemsday.rs": {},
   "tests/targetsweep.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::redundant_closure_for_method_calls": 1
@@ -1241,21 +1164,17 @@
     "clippy::duration_suboptimal_units": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "tests/testsloop.rs": {
-    "clippy::assert_is_empty": 4
-  },
+  "tests/testsloop.rs": {},
   "tests/tight.rs": {
     "clippy::cloned_instead_of_copied": 1,
     "clippy::many_single_char_names": 1
   },
   "tests/toolsflight.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/toolsland.rs": {
-    "clippy::assert_is_empty": 3,
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1,
@@ -1268,14 +1187,11 @@
     "clippy::stable_sort_primitive": 1
   },
   "tests/toolsloop.rs": {
-    "clippy::assert_is_empty": 3,
     "clippy::case_sensitive_file_extension_comparisons": 2,
     "clippy::redundant_closure_for_method_calls": 2,
     "clippy::struct_excessive_bools": 1
   },
-  "tests/toolsloopreal.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "tests/toolsloopreal.rs": {},
   "tests/top.rs": {
     "clippy::items_after_statements": 1,
     "clippy::semicolon_if_nothing_returned": 1
@@ -1297,14 +1213,9 @@
   "tests/usagereport.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "tests/waiting.rs": {
-    "clippy::assert_is_empty": 1
-  },
-  "tests/watchdaily.rs": {
-    "clippy::assert_is_empty": 9
-  },
+  "tests/waiting.rs": {},
+  "tests/watchdaily.rs": {},
   "tests/watchlook.rs": {
-    "clippy::assert_is_empty": 16,
     "clippy::semicolon_if_nothing_returned": 6
   },
   "tests/wheel.rs": {

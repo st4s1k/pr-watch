@@ -96,7 +96,7 @@ fn a_restart_with_no_old_pid_comes_to_the_front() {
     let mut stopped = vec![];
     let res = start_with(&t, Some(Duration::from_millis(50)), |pid| stopped.push(pid));
     assert!(matches!(res, Start::Front));
-    assert!(stopped.is_empty());
+    assert_eq!(stopped, Vec::<u32>::new());
     assert!(front(&t).exists());
     let _ = std::fs::remove_dir_all(&t);
 }

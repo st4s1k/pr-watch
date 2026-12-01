@@ -301,7 +301,10 @@ fn no_week_unit_gives_no_figures() {
         "the gate looks at the week alone"
     );
     d["usage"] = json!({"week_unit": 0});
-    assert!(GateAsk::room(&d, "bugs", &json!({}), now()).0.is_empty());
+    assert_eq!(
+        GateAsk::room(&d, "bugs", &json!({}), now()).0,
+        Vec::<String>::new()
+    );
 }
 
 fn asks(tools: &Path, lane: &str) -> Option<i32> {

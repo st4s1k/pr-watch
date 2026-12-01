@@ -210,9 +210,18 @@ fn a_pr_in_review_with_its_pass_coming_is_not_late() {
     let late = ["Flow: shop#120 In review 18 min (limit 10), owner session"];
     let pass =
         |minutes: i64, from: &str, to: &str| mv(minutes, "pass", "shop#120", from, to, json!({}));
-    assert!(lines(&[review.clone(), pass(17, "none", "queued")]).is_empty());
-    assert!(lines(&[review.clone(), pass(15, "queued", "running")]).is_empty());
-    assert!(lines(&[review.clone(), pass(15, "running", "paused")]).is_empty());
+    assert_eq!(
+        lines(&[review.clone(), pass(17, "none", "queued")]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        lines(&[review.clone(), pass(15, "queued", "running")]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        lines(&[review.clone(), pass(15, "running", "paused")]),
+        Vec::<String>::new()
+    );
     assert_eq!(lines(std::slice::from_ref(&review)), late);
     assert_eq!(lines(&[review, pass(16, "queued", "ended")]), late);
     assert!(
@@ -223,7 +232,10 @@ fn a_pr_in_review_with_its_pass_coming_is_not_late() {
 
 #[test]
 fn while_checks_are_manual_a_pr_state_is_never_late_and_other_tables_still_are() {
-    assert!(lines_with(&conflict(), &tables(), true).is_empty());
+    assert_eq!(
+        lines_with(&conflict(), &tables(), true),
+        Vec::<String>::new()
+    );
     assert_eq!(lines_with(&conflict(), &tables(), false), [CONFLICTS_5]);
     assert_eq!(lines_with(&pass_waits(), &tables(), true), [LATE_30]);
     assert_eq!(lines_with(&refused(), &tables(), true), [REFUSED]);
@@ -248,7 +260,7 @@ fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_s
 
 #[test]
 fn a_quiet_flow_gives_none() {
-    assert!(lines(&quiet()).is_empty());
+    assert_eq!(lines(&quiet()), Vec::<String>::new());
     let mut w = flow_world(&quiet());
     FlowLook::run(&mut w);
     assert!(w.told.is_empty() && signals(&w).is_empty());
@@ -283,7 +295,7 @@ fn what_prw_printed_that_is_no_list_gives_none_and_a_field_of_the_wrong_kind_is_
             }
         ])
     );
-    assert!(lines_with(&conflict(), &bad, false).is_empty());
+    assert_eq!(lines_with(&conflict(), &bad, false), Vec::<String>::new());
 }
 
 #[test]
@@ -299,15 +311,17 @@ fn a_refused_move_is_no_state_its_key_is_in_and_an_old_one_is_no_signal() {
         )]),
         ["Flow: shop#110 open → conflicts by app (pr)"]
     );
-    assert!(lines(&[mv(
-        30 * 24 * 60,
-        "pr",
-        "shop#50",
-        "open",
-        "conflicts",
-        json!({})
-    )])
-    .is_empty());
+    assert_eq!(
+        lines(&[mv(
+            30 * 24 * 60,
+            "pr",
+            "shop#50",
+            "open",
+            "conflicts",
+            json!({})
+        )]),
+        Vec::<String>::new()
+    );
     let moved_on = [
         refused()[0].clone(),
         mv(
@@ -319,7 +333,7 @@ fn a_refused_move_is_no_state_its_key_is_in_and_an_old_one_is_no_signal() {
             json!({}),
         ),
     ];
-    assert!(lines(&moved_on).is_empty());
+    assert_eq!(lines(&moved_on), Vec::<String>::new());
 }
 
 #[test]
@@ -409,7 +423,7 @@ fn a_key_that_moves_on_closes_its_signal() {
     ));
     w.moves = Ok(moves(&more));
     FlowLook::run(&mut w);
-    assert!(signals(&w).is_empty());
+    assert_eq!(signals(&w), Vec::<serde_json::Value>::new());
     assert_eq!(w.told.len(), 1);
 }
 
@@ -422,7 +436,7 @@ fn at_most_once_per_10_min() {
     w.moves = Ok(moves(&refused()));
     FlowLook::run(&mut w);
     assert_eq!(w.sinces.len(), 1);
-    assert!(w.told.is_empty());
+    assert_eq!(w.told, Vec::<String>::new());
     w.now += 300;
     FlowLook::run(&mut w);
     assert_eq!((w.sinces.len(), w.told.len()), (2, 1));

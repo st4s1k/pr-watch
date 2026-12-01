@@ -756,7 +756,7 @@ fn a_wrong_errorwatch_call_exits_1_and_says_its_usage() {
                 ),
             "{said}"
         );
-        assert!(out.stdout.is_empty());
+        assert_eq!(out.stdout, Vec::<u8>::new());
     }
     assert!(!t.join("state/errors.json").exists());
 }
@@ -1167,7 +1167,7 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
         ],
     )
     .unwrap();
-    assert!(orders().excluded_of("antigravity").is_empty());
+    assert_eq!(orders().excluded_of("antigravity"), Vec::<String>::new());
     assert_eq!(lines(), 2);
     assert!(
         log(&t).contains(

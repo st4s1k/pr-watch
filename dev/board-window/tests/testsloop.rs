@@ -243,7 +243,7 @@ fn the_tests_job_runs_no_suite_of_its_own() {
     assert!(w.did("run").is_empty() && w.did("checkout").is_empty() && w.did("state").is_empty());
     w.calls.clear();
     assert!(matches!(w.look(), Look::Nap));
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls, Vec::<String>::new());
 }
 
 #[test]
@@ -406,17 +406,17 @@ fn stop_pause_and_a_waiting_ticket_start_no_look() {
     let mut w = made();
     w.paused = true;
     assert!(matches!(w.look(), Look::Nap));
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls, Vec::<String>::new());
 
     let mut w = made();
     w.waits = vec![wait()];
     assert!(matches!(w.look(), Look::Hold));
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls, Vec::<String>::new());
 
     let mut w = made();
     w.tag = String::new();
     assert!(matches!(w.look(), Look::Nap));
-    assert!(w.calls.is_empty());
+    assert_eq!(w.calls, Vec::<String>::new());
 
     let mut w = made();
     w.later = vec![wait()];

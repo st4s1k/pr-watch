@@ -1267,7 +1267,7 @@ fn stop_is_stop_after_and_holds_every_runner() {
         (code, out.as_str()),
         (0, "stopped already: prw-dev run start starts everything\n")
     );
-    assert!(ended.calls().is_empty());
+    assert_eq!(ended.calls(), Vec::<String>::new());
     let again = Lab::new("stop-runs", &["pr-watch-stop"]);
     again.run(&["stop-all", "now"]);
     assert!(
@@ -1483,7 +1483,7 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
         fs::write(tools.join("state/origin-lock.json"), "{}\n").unwrap();
     };
     take("mac-a");
-    assert!(!lock().is_empty());
+    assert_ne!(lock(), "");
     let mac_a = Origin {
         q: queue,
         host: "mac-a".into(),

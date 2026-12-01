@@ -27,7 +27,7 @@ fn every_a2ui_case_file_passes() {
     {
         let suite: Value = serde_json::from_str(&read(case)).unwrap_or_default();
         let catalog = suite["catalog"].as_str().map_or_else(
-            || OURS.to_string(),
+            || BASIC.to_string(),
             |name| read(&a2ui().join("test").join(name)),
         );
         let check = Check::with(&catalog).unwrap_or_else(|why| panic!("{}: {why}", case.display()));
@@ -44,6 +44,7 @@ fn every_a2ui_case_file_passes() {
             }
         }
     }
+    let basic = Check::with(BASIC).unwrap_or_else(|why| panic!("the basic catalog: {why}"));
     for (at, line) in read(&a2ui().join("test/cases/contact_form_example.jsonl"))
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -51,7 +52,7 @@ fn every_a2ui_case_file_passes() {
     {
         ran += 1;
         let value: Value = serde_json::from_str(line).unwrap_or_default();
-        if let Err(why) = ours().holds(TO_RENDERER, &value) {
+        if let Err(why) = basic.holds(TO_RENDERER, &value) {
             wrong.push(format!(
                 "contact_form_example.jsonl line {}: {why:?}",
                 at + 1
@@ -64,11 +65,60 @@ fn every_a2ui_case_file_passes() {
 }
 
 #[test]
-fn our_catalog_is_a_valid_a2ui_catalog() {
+fn our_catalog_holds_only_what_the_window_draws_and_is_a_valid_catalog() {
     let catalog: Value = serde_json::from_str(ours().catalog()).unwrap_or_default();
+    let names = |key: &str| -> Vec<String> {
+        catalog[key]
+            .as_object()
+            .map(|named| named.keys().cloned().collect())
+            .unwrap_or_default()
+    };
+    let mut components: Vec<&str> = Drawn::COMPONENTS.to_vec();
+    components.sort_unstable();
+    let mut functions: Vec<&str> = Drawn::FUNCTIONS.to_vec();
+    functions.sort_unstable();
 
     assert_eq!(ours().holds(CATALOG, &catalog), Ok(()));
     assert_eq!(catalog["protocolVersion"], "1.0");
+    assert_eq!(names("components"), components);
+    assert_eq!(names("functions"), functions);
+    assert_eq!(catalog["instructions"], INSTRUCTIONS);
+}
+
+#[test]
+fn a_component_the_window_does_not_draw_is_refused_and_the_error_lists_the_rest() {
+    let line = r#"{"version":"1.0","updateComponents":{"surfaceId":"clip","components":[{"id":"root","component":"Video","url":"https://example.com/a.mp4"}]}}"#;
+
+    let fault = ours()
+        .message(line)
+        .err()
+        .unwrap_or_else(|| panic!("Video is refused"));
+
+    assert_eq!(fault.path, "/updateComponents/components/0/component");
+    let mut drawn: Vec<&str> = Drawn::COMPONENTS.to_vec();
+    drawn.sort_unstable();
+    assert_eq!(
+        fault.message,
+        format!(
+            "Video is not in the catalog. Its components: {}.",
+            drawn.join(", ")
+        )
+    );
+}
+
+#[test]
+fn the_instructions_example_passes_our_check() {
+    let example = INSTRUCTIONS
+        .split("```json")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .unwrap_or_default();
+    let lines: Vec<Value> = serde_json::from_str(example).unwrap_or_default();
+
+    assert_ne!(lines, Vec::<Value>::new());
+    for line in lines {
+        assert!(ours().message(&line.to_string()).is_ok(), "{line}");
+    }
 }
 
 #[test]

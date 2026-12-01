@@ -7,6 +7,7 @@ const WORKING: &str = include_str!("../worlds/chat-working.json");
 const SEND_AGAIN: &str = include_str!("../worlds/chat-send-again.json");
 const START_AGAIN: &str = include_str!("../worlds/chat-start-again.json");
 const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
+const WIDGET: &str = include_str!("../worlds/chat-widget.json");
 
 const OPEN: Target = Target::label("New chat");
 
@@ -42,6 +43,21 @@ impl ChatScenes {
             })
             .after(&[OPEN])
             .sends("POST /api/chat/send"),
+            Scene::of("Chat › Post the note", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", WIDGET)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/chat/widget"),
+            Scene::of("Chat › Chat about this", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", WIDGET)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/chat/widget/close"),
+            Scene::of("Chat › Dismiss", Pane::Chat, || {
+                Worlds::prs().answering("/api/chat", WIDGET)
+            })
+            .after(&[OPEN])
+            .sends("POST /api/chat/widget/close"),
             Scene::of("Chat › Undo", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
                 .sends("POST /api/chat/undo"),

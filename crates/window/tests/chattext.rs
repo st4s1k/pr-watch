@@ -267,6 +267,7 @@ fn bubble_harness(
                     message: &message,
                     last: true,
                     run: false,
+                    widget: None,
                 };
                 if let Some(go) = view.show(ui) {
                     *last = Some(go);

@@ -180,7 +180,9 @@ impl ChatTabView<'_> {
             if fresh {
                 NewDivider::show(ui);
             }
+            let closing = self.state.closing.contains(&message.n);
             let view = MessageView {
+                widget: self.state.surfaces.get(&message.n).filter(|_| !closing),
                 message,
                 last: thread
                     .messages
@@ -192,6 +194,11 @@ impl ChatTabView<'_> {
                 Some(MessageGo::Undo(n)) => *go = Some(ChatGo::Undo(n)),
                 Some(MessageGo::Again) => *go = Some(ChatGo::Again),
                 Some(MessageGo::Card(label)) => *go = Some(ChatGo::Card(message.n, label)),
+                Some(MessageGo::Widget(id)) => *go = Some(ChatGo::Widget(message.n, id)),
+                Some(MessageGo::WidgetWrite(id, held)) => {
+                    *go = Some(ChatGo::WidgetWrite(message.n, id, held));
+                }
+                Some(MessageGo::CloseWidget) => *go = Some(ChatGo::CloseWidget(message.n)),
                 Some(MessageGo::Quote(words)) => {
                     self.state.input.quote(&words);
                     ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));

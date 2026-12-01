@@ -1,11 +1,14 @@
 use crate::chat::{ChatRecord, Thread};
 use crate::chatinput::ChatInput;
 use crate::chatlook::ChatLook;
+use crate::chatsurface::{ChatSurface, Pressed};
 use crate::draftstate::DraftState;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
+use prw_ui::surface::Held;
 use prw_ui::tabs::TabMark;
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -53,6 +56,8 @@ enum Doing {
     Card(&'static str),
     Seen,
     Clear,
+    Widget(i64),
+    Close(i64),
 }
 
 struct Pressing {
@@ -76,6 +81,8 @@ pub struct ChatState {
     pub at_end: bool,
     pub away: bool,
     pub scroll_down: bool,
+    pub surfaces: BTreeMap<i64, ChatSurface>,
+    pub closing: BTreeSet<i64>,
     reading: Option<Answer>,
     again: bool,
     next: f64,
@@ -101,6 +108,8 @@ impl Default for ChatState {
             at_end: true,
             away: false,
             scroll_down: false,
+            surfaces: BTreeMap::new(),
+            closing: BTreeSet::new(),
             reading: None,
             again: false,
             next: 0.0,
@@ -298,6 +307,42 @@ impl ChatState {
         });
     }
 
+    pub fn widget(&mut self, prw: &dyn Prw, n: i64, id: &str) -> Option<String> {
+        let shown = self.surfaces.get_mut(&n)?;
+        match shown.press(id)? {
+            Pressed::Open(url) => Some(url),
+            Pressed::Event {
+                name,
+                source,
+                label,
+                context,
+            } => {
+                shown.sending = Some(id.to_owned());
+                let body = json!({"n": n, "label": label, "key": id,
+                    "action": {"name": name, "sourceComponentId": source, "context": context}});
+                self.post(prw, "/api/chat/widget", Doing::Widget(n), body);
+                None
+            }
+        }
+    }
+
+    pub fn write_widget(&mut self, n: i64, id: &str, held: Held) {
+        if let Some(shown) = self.surfaces.get_mut(&n) {
+            shown.write(id, held);
+        }
+    }
+
+    pub fn close_widget(&mut self, prw: &dyn Prw, n: i64) {
+        if self.closing.insert(n) {
+            self.post(
+                prw,
+                "/api/chat/widget/close",
+                Doing::Close(n),
+                json!({"n": n}),
+            );
+        }
+    }
+
     pub fn see(&mut self, prw: &dyn Prw, n: i64) {
         if n <= self.told || self.id.is_none() {
             return;
@@ -342,6 +387,17 @@ impl ChatState {
             self.away = !self.at_end;
             self.last = last;
         }
+        let mut surfaces = std::mem::take(&mut self.surfaces);
+        self.surfaces = thread
+            .messages
+            .iter()
+            .filter(|message| message.kind == "surface" && !message.fields.closed)
+            .map(|message| {
+                let mut shown = surfaces.remove(&message.n).unwrap_or_default();
+                shown.take(&message.fields);
+                (message.n, shown)
+            })
+            .collect();
         self.thread = Some(Arc::new(thread));
     }
 
@@ -468,6 +524,22 @@ impl ChatState {
                 self.note = refusal(told);
                 self.read(prw);
                 (told.ok && path.ends_with("/open")).then_some(ChatEvent::Tickets)
+            }
+            Doing::Widget(n) => {
+                if let Some(shown) = self.surfaces.get_mut(&n) {
+                    shown.sending = None;
+                }
+                self.note = refusal(told);
+                self.read(prw);
+                None
+            }
+            Doing::Close(n) => {
+                if !told.ok {
+                    self.closing.remove(&n);
+                }
+                self.note = refusal(told);
+                self.read(prw);
+                None
             }
             Doing::Seen => None,
         }

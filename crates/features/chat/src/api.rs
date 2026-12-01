@@ -113,7 +113,7 @@ impl<'a> Api<'a> {
         ) else {
             return Self::answer(
                 400,
-                "send {\"id\", \"n\", \"label\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
+                "send {\"id\", \"n\", \"label\", \"key\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
             );
         };
         let press = Press {
@@ -121,6 +121,7 @@ impl<'a> Api<'a> {
             label: request["label"].as_str().unwrap_or(name),
             name,
             source,
+            key: request["key"].as_str().unwrap_or(source),
             context: action["context"].clone(),
         };
         let session = ChatSession::of(self.state_dir, &chat).with_card(self.card);

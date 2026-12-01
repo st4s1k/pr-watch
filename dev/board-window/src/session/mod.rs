@@ -309,7 +309,7 @@ impl Session {
             if sub_passed && steps.get(at) == Some(&Step::Api) {
                 w.say("  the Claude week is full: the session goes on to the API credit");
             }
-            if at >= steps.len() && Self::held_for_room(w, &steps) {
+            if at >= steps.len() && Self::no_source_yet(w, &steps) {
                 if !held.is_empty() || opts.no_source_wait {
                     let why = if held.is_empty() {
                         "the caller does not wait"
@@ -441,7 +441,7 @@ impl Session {
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true;
                 let next_at = Self::next_ready(w, &steps, &tried, late);
-                if next_at.is_none() && Self::held_for_room(w, &steps) {
+                if next_at.is_none() && Self::no_source_yet(w, &steps) {
                     w.credit_used_up("on a source once it opens");
                     w.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
                     if !sid_text.is_empty() {
@@ -525,7 +525,7 @@ impl Session {
             }
             tried[at] = true;
             let Some(next_at) = Self::next_ready(w, &steps, &tried, late) else {
-                if Self::held_for_room(w, &steps) {
+                if Self::no_source_yet(w, &steps) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
                     sid_agy = false;
@@ -766,6 +766,10 @@ impl Session {
 
     fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
         steps.iter().any(|step| *step != Step::Subscription) && w.no_room()
+    }
+
+    fn no_source_yet(w: &mut dyn World, steps: &[Step]) -> bool {
+        Self::held_for_room(w, steps) || (steps.contains(&Step::Api) && w.week_full())
     }
 
     fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {

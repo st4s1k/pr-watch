@@ -6,6 +6,7 @@ mod builditem;
 mod buildrun;
 pub mod buildworld;
 pub mod cmd;
+pub mod digs;
 pub mod endwords;
 pub mod gate;
 pub mod gatewait;

@@ -1,7 +1,7 @@
 use super::devhome::DevHome;
+use crate::loops::digs::Dig;
 use crate::queue::Queue;
 use jiff::Zoned;
-use serde_json::json;
 use std::fs;
 use std::path::Path;
 
@@ -38,19 +38,21 @@ fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), String> {
     if !q.branch.ensure() {
         return Err("the queue's folder is not there (see queue.log)".to_string());
     }
-    let folder = q.pairs.root.join("digs");
-    let file = folder.join(format!("{topic}.json"));
+    let file = Dig::file(&q.pairs.root, topic);
     if file.exists() {
         return Err(format!(
             "a dig of {topic} is there already: {}",
             file.display()
         ));
     }
-    let queued = Zoned::now().strftime("%Y-%m-%d %H:%M").to_string();
-    let dig =
-        json!({"topic": topic, "brief": brief, "queued": queued, "tries": 0, "state": "queued"});
-    fs::create_dir_all(&folder)
-        .and_then(|()| fs::write(&file, format!("{dig:#}\n")))
+    let dig = Dig {
+        topic: topic.to_string(),
+        brief: brief.to_string(),
+        queued: Zoned::now().strftime("%Y-%m-%d %H:%M").to_string(),
+        tries: 0,
+        state: Dig::QUEUED.to_string(),
+    };
+    dig.write(&q.pairs.root)
         .map_err(|e| format!("{}: {e}", file.display()))?;
     mark(&topic_file, true);
     q.branch.save(&format!("dig queued: {topic}"));

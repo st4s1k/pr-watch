@@ -31,6 +31,9 @@ pub trait ToolsWorld: PassWorld {
     fn land(&mut self, item: &str, branch: &str);
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
     fn settle_live(&mut self);
+    fn dig(&mut self) -> bool {
+        false
+    }
     fn off_subscription(&mut self) -> bool;
     fn groom(&mut self, added: &[String]);
     fn turn(&mut self, item: &str);
@@ -258,6 +261,9 @@ impl ToolsLoop {
             let lifted = w.first_lifted();
             if !w.off_subscription() && GateWait::shut(w, lifted.as_ref()) {
                 GateWait::run(w);
+                continue;
+            }
+            if w.dig() {
                 continue;
             }
             if !lock.take(w) {

@@ -178,3 +178,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Run /settle at once when a topic settles. | dev/memory/settle-reminder.md | Asked the maintainer before running /settle on a settled topic. |
 | Tools items queue normal; spend the push on bugs and app. | dev/memory/queuing.md | Raised a tools item to high by hand. |
 | A port lists the old controls and checks each one is read. | dev/memory/least-code-same-features.md | The Rust port dropped kind_of(), so five Settings rows are read by no session. |
+| A dig goes to the devboard: `prw-dev run dig-add <topic> "<brief>"` on a waiting topic, never an Agent here. A new question on a dug topic gets its own topic. | dev/memory/dev-chat-role.md | 2026-12-01: started a dig agent in the chat for the split question; the maintainer asked why, since the devboard digs. |

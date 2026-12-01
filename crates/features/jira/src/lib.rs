@@ -6,6 +6,7 @@ mod description;
 mod export;
 mod filing;
 mod issue;
+mod jiratracker;
 mod line;
 mod mention;
 mod merged;
@@ -17,6 +18,7 @@ mod row;
 mod search;
 mod states;
 mod status;
+mod tracker;
 mod transition;
 mod word;
 mod worklog;
@@ -26,10 +28,18 @@ pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use filing::Filing;
 pub use issue::{parent_of, status_text, time, Issue};
+pub use jiratracker::JiraTracker;
 pub use mention::mentions;
 pub use merged::MergedSubtask;
 pub use own::OwnComments;
 pub use people::Match;
 pub use qa::NOT_YET;
+#[cfg(any(test, feature = "mocks"))]
+pub use tracker::MockTracker;
+pub use tracker::Tracker;
 pub use word::{failure, Word};
 pub use xml::IssueXml;
+
+#[cfg(test)]
+#[path = "tests/docs.rs"]
+mod docs;

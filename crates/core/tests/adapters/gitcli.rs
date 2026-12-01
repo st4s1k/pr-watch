@@ -494,3 +494,14 @@ fn a_merge_of_three_files_gives_both_changes_and_a_clash_is_an_error() {
     let clashing = file("clashing", "one\ntwo\nthree\nfour\nfive of theirs\n");
     assert!(git.merge_file(&mine, &base, &clashing).is_err());
 }
+
+#[test]
+fn the_top_of_a_checkout_is_named_from_a_folder_inside_it_and_none_outside() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let inside = work.join("src/deep");
+    std::fs::create_dir_all(&inside).expect("a folder");
+    let top = git.top_level(&inside).expect("the top");
+    assert_eq!(top.file_name(), work.file_name());
+    assert_eq!(git.top_level(repos.s.root()), None);
+}

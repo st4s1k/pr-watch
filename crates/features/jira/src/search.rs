@@ -1,3 +1,4 @@
+use prw_core::jirarest::JiraRest;
 use prw_core::wire::Reply;
 use serde_json::json;
 
@@ -6,7 +7,8 @@ use crate::{failure, Word};
 const MOST: usize = 10;
 
 pub(crate) struct Search<'a> {
-    pub text: &'a str,
+    rest: &'a dyn JiraRest,
+    text: &'a str,
 }
 
 impl Search<'_> {
@@ -14,10 +16,15 @@ impl Search<'_> {
         format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
+    pub(crate) fn run(word: &Word, text: &str) -> Reply {
+        let jira = word.open()?;
+        Search { rest: &jira, text }.found()
+    }
+
+    fn found(&self) -> Reply {
         let jql = format!("text ~ {}", Self::quoted(&Self::quoted(self.text)));
-        let found = word
-            .open()?
+        let found = self
+            .rest
             .search(&json!({"jql": jql, "fields": ["summary", "status"], "maxResults": MOST}))
             .map_err(failure)?;
         let lines: String = found["issues"]
@@ -41,3 +48,7 @@ impl Search<'_> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/search.rs"]
+mod tests;

@@ -1,15 +1,16 @@
 use chrono::{DateTime, FixedOffset};
 use prw_core::jira::adf::plain;
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use serde_json::{json, Value};
 
 pub struct Issue<'a> {
-    jira: &'a Jira,
+    jira: &'a dyn JiraRest,
     key: &'a str,
 }
 
 impl<'a> Issue<'a> {
-    pub fn of(jira: &'a Jira, key: &'a str) -> Self {
+    pub fn of(jira: &'a dyn JiraRest, key: &'a str) -> Self {
         Self { jira, key }
     }
 
@@ -108,3 +109,7 @@ pub(crate) fn moment(text: &str) -> Option<DateTime<FixedOffset>> {
 pub fn time(text: &str) -> Option<i64> {
     moment(text).map(|when| when.timestamp())
 }
+
+#[cfg(test)]
+#[path = "tests/issue.rs"]
+mod tests;

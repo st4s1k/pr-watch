@@ -1351,3 +1351,27 @@ fn set_order_equal_adds_edits_and_removes_rows() {
     );
     assert_eq!(lines(), 6);
 }
+
+#[test]
+fn set_setting_runs_on_writes_testfix_only() {
+    let t = tools("runs-on");
+    press(&t, &["set-setting", "testfix", "runs_on", "cloud"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["tests"]["runs_on"], "cloud");
+    for other in ["tools", "bugs", "refactor", "app"] {
+        assert!(file.get(other).is_none(), "{other} was written: {file}");
+    }
+    assert!(log(&t).contains("setting: testfix runs_on: mac → cloud, by you, on the board"));
+    press(&t, &["set-setting", "testfix", "build.effort", "high"]).unwrap();
+    assert_eq!(
+        json_of(&t.join("state/sessions.json"))["tests"]["runs_on"],
+        "cloud"
+    );
+    press(&t, &["set-setting", "testfix", "runs_on", "mac"]).unwrap();
+    assert!(json_of(&t.join("state/sessions.json"))["tests"]
+        .get("runs_on")
+        .is_none());
+    assert!(press(&t, &["set-setting", "testfix", "runs_on", "moon"])
+        .unwrap_err()
+        .starts_with("usage:"));
+}

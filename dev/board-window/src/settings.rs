@@ -1,7 +1,7 @@
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{
-    review_model, Known, LaneSet, Settings, Source, BY_SIZE, SIZE_EFFORTS,
+    review_model, Known, LaneSet, RunsWhere, Settings, Source, BY_SIZE, SIZE_EFFORTS,
 };
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
@@ -48,7 +48,7 @@ pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
 
 fn one_row_width(ui: &Ui) -> Option<f32> {
     let w = wide(ui)?;
-    Some(one_cols(ui, &w).iter().sum::<f32>() + ui.spacing().item_spacing.x * 6.0)
+    Some(one_cols(ui, &w).iter().sum::<f32>() + ui.spacing().item_spacing.x * 7.0)
 }
 
 struct Wide {
@@ -58,6 +58,7 @@ struct Wide {
     build_model: f32,
     build_effort: f32,
     source: f32,
+    runs_on: f32,
 }
 
 fn wide(ui: &Ui) -> Option<Wide> {
@@ -88,6 +89,7 @@ fn wide(ui: &Ui) -> Option<Wide> {
         build_model: widest(runners(&|o| format!("{o} build model")))?.max(size(2)?),
         build_effort: widest(runners(&|o| format!("{o} build effort")))?.max(size(3)?),
         source: widest(runners(&|o| format!("source {o}")))?,
+        runs_on: widest(runners(&|o| format!("runs on {o}")))?,
     })
 }
 
@@ -95,7 +97,7 @@ fn col(ui: &Ui, faces: f32, head: &str) -> f32 {
     faces.max(text_width(ui, head, regular(BODY)) + ui.spacing().button_padding.x)
 }
 
-fn one_cols(ui: &Ui, w: &Wide) -> [f32; 7] {
+fn one_cols(ui: &Ui, w: &Wide) -> [f32; 8] {
     [
         w.runner,
         col(ui, w.plan_model, "Plan model"),
@@ -103,6 +105,7 @@ fn one_cols(ui: &Ui, w: &Wide) -> [f32; 7] {
         col(ui, w.build_model, "Build model"),
         col(ui, w.build_effort, "Build effort"),
         col(ui, w.source, "Source"),
+        col(ui, w.runs_on, "Runs on"),
         col(ui, SWITCH_WIDE, "Workflows"),
     ]
 }
@@ -360,6 +363,30 @@ fn by_size_hover(s: &Settings, stage: &str) -> String {
     format!("By size: {}. Set it under the table.", said.join(", "))
 }
 
+fn runs_on_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
+    let id = format!("runs on {}", owner(key));
+    let run = |label: &str| {
+        cmd(&[
+            "set-setting",
+            owner(key),
+            "runs_on",
+            if label == "Cloud" { "cloud" } else { "mac" },
+        ])
+    };
+    let words = ["Mac", "Cloud"];
+    match lane_of(s, key).runs_on.clone() {
+        Ok(place) => {
+            let read = if place == RunsWhere::Cloud {
+                "Cloud"
+            } else {
+                "Mac"
+            };
+            Controls::pick(ui, b, &id, read, &words, &[], None, run);
+        }
+        Err(why) => red_pick(ui, b, &id, &why, &words, run),
+    }
+}
+
 fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     let on = lane_of(s, key).workflows;
     let name = format!("workflows {}", owner(key));
@@ -374,13 +401,13 @@ fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
 }
 
 fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
-    let cols = w.map_or([60.0; 7], |w| one_cols(ui, w));
+    let cols = w.map_or([60.0; 8], |w| one_cols(ui, w));
     let mut t = TableBuilder::new(ui)
         .id_salt(("settings", true))
         .vscroll(false)
         .striped(true)
         .cell_layout(Layout::left_to_right(Align::Center));
-    for c in &cols[..6] {
+    for c in &cols[..7] {
         t = t.column(Column::exact(*c));
     }
     t.column(Column::remainder().clip(true))
@@ -392,6 +419,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                 "Build model",
                 "Build effort",
                 "Source",
+                "Runs on",
                 "Workflows",
             ]
             .into_iter()
@@ -420,6 +448,11 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                         })
                     });
                     row.col(|ui| {
+                        sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                            runs_on_pick(ui, b, s, key)
+                        })
+                    });
+                    row.col(|ui| {
                         ui.add_space(ui.spacing().button_padding.x);
                         workflows_switch(ui, b, s, key)
                     });
@@ -444,7 +477,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                 "Runner",
                 "Plan, model and effort",
                 "Build, model and effort",
-                "Source, workflows",
+                "Source, runs on, workflows",
             ]
             .into_iter()
             .enumerate()
@@ -474,6 +507,9 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                             ui.spacing_mut().item_spacing.y = 4.0;
                             sized(ui, or_none(w, |w| w.source), |ui| {
                                 Sources::pick(ui, b, s, key)
+                            });
+                            sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                                runs_on_pick(ui, b, s, key)
                             });
                             ui.horizontal(|ui| {
                                 ui.add_space(ui.spacing().button_padding.x);

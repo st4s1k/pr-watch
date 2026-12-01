@@ -7,6 +7,7 @@ use super::flags::Flags;
 use super::keychain::Keychain;
 use super::masters::Masters;
 use super::pool::KeyRest;
+use super::rampeak::RamPeak;
 use super::redact::Redact;
 use super::settingsline::SettingsLine;
 use super::texts::Texts;
@@ -23,6 +24,7 @@ use crate::control::{
     start::STOPPED,
 };
 use crate::loops::gate::GateAsk;
+use crate::memory::Memory;
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
@@ -494,11 +496,15 @@ impl World for Real {
         match started {
             Ok(mut claude) => {
                 let _ = fs::write(&pid, format!("{}\n", claude.id()));
+                let peak = (label == "build").then(RamPeak::start);
                 let kept = claude.stderr.take().map(|stderr| {
                     let (to, key) = (PathBuf::from(&err), gemini.clone());
                     std::thread::spawn(move || Redact::copy(stderr, &to, &key))
                 });
                 let _ = claude.wait();
+                if let Some(peak) = peak {
+                    let _ = fs::write(format!("{answer}.ram"), format!("{}\n", peak.finish()));
+                }
                 if let Some(kept) = kept {
                     let _ = kept.join();
                 }
@@ -709,6 +715,10 @@ impl World for Real {
     fn cloud_blocked(&mut self, why: &str) {
         files::say(self.tools(), &format!("{}{why}", self.ship.lane.tag));
         self.tell(why);
+    }
+
+    fn ram_used(&mut self) -> Option<u64> {
+        Memory::now().map(|now| now.used)
     }
 
     fn usage(&mut self, sids: &[String]) -> String {

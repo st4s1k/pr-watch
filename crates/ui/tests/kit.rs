@@ -82,6 +82,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "controls.rs::sized",
     "parts.rs::fact",
     "parts.rs::text_width",
+    "parts.rs::pill_width",
     "parts.rs::time_tail",
     "parts.rs::code_job",
     "widgets.rs::pending",

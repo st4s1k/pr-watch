@@ -19,7 +19,7 @@ const QUEUE: [Col; 6] = [
     col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Priority", Cell::Priority),
-    col("Size", Cell::Pill),
+    col("Size", Cell::Letter),
     col("Kind", Cell::Quiet),
 ];
 

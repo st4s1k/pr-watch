@@ -29,6 +29,7 @@ pub enum Cell {
     Title,
     Pill,
     Size,
+    Letter,
     Priority,
     Quiet,
     Time,
@@ -246,6 +247,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             .filter(|(col, _)| *col == i)
                             .map(|(_, up)| *up);
                         let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
+                        if matches!(c.cell, Cell::Size | Cell::Letter) {
+                            let own = Widths::text(&ctx, c.name, regular(SMALL));
+                            ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
+                        }
                         let name = egui::Button::new(
                             RichText::new(c.name).font(regular(SMALL)).color(colour),
                         )

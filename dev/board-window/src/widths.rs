@@ -54,7 +54,7 @@ impl<'a> Widths<'a> {
 
     fn fit(&self, c: &Col, i: usize) -> f32 {
         let (font, extra) = match c.cell {
-            Cell::Pill | Cell::Priority => (semibold(SMALL), PILL),
+            Cell::Pill | Cell::Priority | Cell::Letter => (semibold(SMALL), PILL),
             Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
             _ => (regular(BODY), 0.0),
         };

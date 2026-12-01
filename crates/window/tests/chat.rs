@@ -15,7 +15,7 @@ fn chat_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
-    harness.state_mut().open_chat(ChatUse::new_ticket());
+    harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     harness
 }
@@ -44,10 +44,7 @@ fn thread(change: impl FnOnce(&mut Value)) -> Told {
 fn opening_the_chat_asks_prw_for_it_and_draws_its_thread() {
     let (prw, seen) = Watching::new();
     let harness = chat_window("chat-open.json", prw);
-    assert_eq!(
-        posted(&seen, "/api/chat/open"),
-        vec![json!({"spec": "New ticket", "args": {}})]
-    );
+    assert_eq!(posted(&seen, "/api/chat/open"), vec![json!({"args": {}})]);
     assert!(seen
         .lock()
         .unwrap()
@@ -56,10 +53,7 @@ fn opening_the_chat_asks_prw_for_it_and_draws_its_thread() {
     harness
         .get_by_label("We agreed the void should close the payment check. Make a ticket for it.");
     harness.get_by_label("Changed: type");
-    assert!(
-        shown(&harness, "New ticket"),
-        "the pane's head says which chat"
-    );
+    assert!(shown(&harness, "Chat"), "the pane's head says which chat");
 }
 
 fn disabled(harness: &Harness<'static, App>, label: &str) -> bool {
@@ -85,7 +79,15 @@ fn a_send_posts_the_words_once_and_empties_the_box() {
         posted(&seen, "/api/chat/send"),
         vec![json!({"id": "ab12cd34", "text": "Is it a Task?", "texts": [], "files": []})]
     );
-    assert!(harness.state().state.chat.input.text.is_empty());
+    assert!(harness
+        .state()
+        .state
+        .chats
+        .current()
+        .unwrap()
+        .input
+        .text
+        .is_empty());
     assert!(disabled(&harness, "Send"));
 }
 
@@ -100,7 +102,15 @@ fn enter_sends_the_words_once_and_leaves_no_new_line() {
         posted(&seen, "/api/chat/send"),
         vec![json!({"id": "ab12cd34", "text": "Is it a Task?", "texts": [], "files": []})]
     );
-    assert!(harness.state().state.chat.input.text.is_empty());
+    assert!(harness
+        .state()
+        .state
+        .chats
+        .current()
+        .unwrap()
+        .input
+        .text
+        .is_empty());
 }
 
 #[test]
@@ -111,7 +121,10 @@ fn shift_enter_adds_a_line_and_sends_nothing() {
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
     harness.run_steps(8);
     assert!(posted(&seen, "/api/chat/send").is_empty());
-    assert_eq!(harness.state().state.chat.input.text, "Is it a Task?\n");
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        "Is it a Task?\n"
+    );
 }
 
 #[test]
@@ -133,7 +146,15 @@ fn enter_in_an_empty_box_sends_nothing() {
     harness.key_press(egui::Key::Enter);
     harness.run_steps(8);
     assert!(posted(&seen, "/api/chat/send").is_empty());
-    assert!(harness.state().state.chat.input.text.is_empty());
+    assert!(harness
+        .state()
+        .state
+        .chats
+        .current()
+        .unwrap()
+        .input
+        .text
+        .is_empty());
 }
 
 #[test]
@@ -151,7 +172,10 @@ fn a_send_prw_refuses_keeps_the_words_and_says_why() {
     harness.get_by_label("Send").click();
     harness.run_steps(8);
     assert_eq!(posted(&seen, "/api/chat/send").len(), 1);
-    assert_eq!(harness.state().state.chat.input.text, "Hello");
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        "Hello"
+    );
     harness.get_by_label("Its session could not start.");
 }
 
@@ -250,8 +274,8 @@ fn a_working_session_shows_its_words_and_time_with_stop_and_end_chat_session_ask
         vec![json!({"id": "ab12cd34"})]
     );
     assert!(
-        harness.state().state.chat.id.is_none(),
-        "the chat that drafts a ticket goes with its pane once it ended"
+        harness.state().state.chats.current().unwrap().id.is_some(),
+        "End chat session closes no tab"
     );
 }
 
@@ -270,8 +294,8 @@ fn end_chat_session_leaves_the_pane_of_a_ticket_chat_open_to_say_it_ended() {
         vec![json!({"id": "ab12cd34"})]
     );
     assert!(
-        harness.state().state.chat.id.is_some(),
-        "only the chat opened to draft a ticket goes with its pane"
+        harness.state().state.chats.current().unwrap().id.is_some(),
+        "End chat session closes no tab"
     );
 }
 
@@ -296,7 +320,7 @@ fn end_chat_session_says_ending_until_the_answer_and_is_sent_once() {
     harness.run_steps(2);
     assert_eq!(posted(&seen, "/api/chat/close").len(), 1);
     answer_held(&mut harness, &seen, Watching::tool_done("/api/chat/close"));
-    assert!(harness.state().state.chat.id.is_none());
+    assert!(harness.state().state.chats.current().unwrap().id.is_some());
 }
 
 #[test]
@@ -418,7 +442,9 @@ fn a_chat_whose_session_moves_has_its_box_off_with_the_reason() {
     assert!(harness
         .state()
         .state
-        .chat
+        .chats
+        .current()
+        .unwrap()
         .record()
         .is_some_and(|chat| chat.off() == "Its session starts in the new repo"));
 }
@@ -470,7 +496,7 @@ fn a_card_of_the_ticket_chat_acts_with_its_button() {
     harness.run_steps(10);
     assert_eq!(
         posted(&seen, "/api/chat/open"),
-        vec![json!({"spec": "Ticket", "args": {"key": "PRJ-7"}})]
+        vec![json!({"args": {"key": "PRJ-7"}})]
     );
     harness.get_by_label("Build it").click();
     harness.run_steps(6);
@@ -523,7 +549,9 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
         harness
             .state()
             .state
-            .chat
+            .chats
+            .current()
+            .unwrap()
             .using
             .as_ref()
             .is_some_and(|using| using.title == "Chat \u{b7} API-31"),
@@ -708,7 +736,7 @@ fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
         egui::vec2(640.0, 700.0),
     );
     harness.state_mut().close_pane(Pane::Detail);
-    harness.state_mut().open_chat(ChatUse::new_ticket());
+    harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     check_dock_fits(&harness);
     let working = harness

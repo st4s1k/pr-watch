@@ -2,7 +2,7 @@ use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
-use crate::chatstate::ChatState;
+use crate::chattabs::ChatTabs;
 use crate::did::{DidPanel, DidView};
 use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
@@ -75,7 +75,7 @@ pub struct State {
     pub whats_new: Option<WhatsNewState>,
     pub merged: MergedState,
     pub recent: RecentState,
-    pub chat: ChatState,
+    pub chats: ChatTabs,
     pub draw_lag: DrawLag,
 }
 
@@ -123,7 +123,7 @@ impl State {
             whats_new: None,
             merged: MergedState::default(),
             recent: RecentState::default(),
-            chat: ChatState::default(),
+            chats: ChatTabs::default(),
             draw_lag: DrawLag::default(),
         }
     }

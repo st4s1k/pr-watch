@@ -1,10 +1,11 @@
-use crate::chat::{ChatRecord, Thread, NEW_TICKET, TICKET};
+use crate::chat::{ChatRecord, Thread};
 use crate::chatinput::ChatInput;
+use crate::chatlook::ChatLook;
 use crate::draftstate::DraftState;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
+use prw_ui::tabs::TabMark;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -14,34 +15,34 @@ type Answer = Receiver<Told>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatUse {
-    pub spec: &'static str,
     pub args: Value,
     pub title: String,
 }
 
 impl ChatUse {
-    pub fn new_ticket() -> ChatUse {
+    pub fn clean() -> ChatUse {
         ChatUse {
-            spec: NEW_TICKET,
             args: json!({}),
-            title: NEW_TICKET.into(),
+            title: "Chat".into(),
         }
     }
 
     pub fn needed(ask: &str) -> ChatUse {
         ChatUse {
-            spec: NEW_TICKET,
             args: json!({"needed": ask}),
-            title: NEW_TICKET.into(),
+            title: "New ticket".into(),
         }
     }
 
     pub fn ticket(key: &str) -> ChatUse {
         ChatUse {
-            spec: TICKET,
             args: json!({"key": key}),
             title: format!("Chat \u{b7} {key}"),
         }
+    }
+
+    pub fn is_clean(&self) -> bool {
+        self.args.as_object().is_none_or(serde_json::Map::is_empty)
     }
 }
 
@@ -51,6 +52,7 @@ enum Doing {
     Act(&'static str),
     Card(&'static str),
     Seen,
+    Clear,
 }
 
 struct Pressing {
@@ -60,7 +62,6 @@ struct Pressing {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
-    Ended,
     Tickets,
 }
 
@@ -75,16 +76,16 @@ pub struct ChatState {
     pub at_end: bool,
     pub away: bool,
     pub scroll_down: bool,
-    kept: BTreeMap<String, String>,
     reading: Option<Answer>,
     again: bool,
     next: f64,
     pressing: Vec<Pressing>,
     told: i64,
+    every: f64,
     since: Option<i64>,
     seen: Option<i64>,
     last: i64,
-    owed: Option<i64>,
+    viewed: bool,
 }
 
 impl Default for ChatState {
@@ -100,16 +101,16 @@ impl Default for ChatState {
             at_end: true,
             away: false,
             scroll_down: false,
-            kept: BTreeMap::new(),
             reading: None,
             again: false,
             next: 0.0,
             pressing: Vec::new(),
             told: 0,
+            every: READ_EVERY,
             since: None,
             seen: None,
             last: 0,
-            owed: None,
+            viewed: false,
         }
     }
 }
@@ -157,46 +158,53 @@ impl ChatState {
             .is_some_and(|thread| thread.has_draft())
     }
 
-    fn is_new_ticket(&self) -> bool {
-        self.using
-            .as_ref()
-            .is_some_and(|using| using.spec == NEW_TICKET)
-    }
-
     pub fn title(&self) -> String {
         self.using
             .as_ref()
             .map_or_else(|| "Chat".to_string(), |using| using.title.clone())
     }
 
-    pub fn open(&mut self, prw: &dyn Prw, using: ChatUse) {
-        if self.using.as_ref() == Some(&using) && (self.id.is_some() || self.is_opening()) {
-            return;
+    pub fn opening(prw: &dyn Prw, using: ChatUse) -> ChatState {
+        let answer = prw.tool_post("/api/chat/open".into(), json!({"args": using.args}));
+        ChatState {
+            using: Some(using),
+            pressing: vec![Pressing {
+                doing: Doing::Open,
+                answer,
+            }],
+            ..ChatState::default()
         }
-        self.leave();
-        let body = json!({"spec": using.spec, "args": using.args});
-        self.using = Some(using);
-        let answer = prw.tool_post("/api/chat/open".into(), body);
-        self.pressing.push(Pressing {
-            doing: Doing::Open,
-            answer,
-        });
     }
 
-    fn leave(&mut self) {
-        if let Some(id) = self.id.take() {
-            if !self.input.text.is_empty() {
-                self.kept.insert(id, std::mem::take(&mut self.input.text));
-            }
+    pub fn is_clearing(&self) -> bool {
+        self.pressing
+            .iter()
+            .any(|pressing| matches!(pressing.doing, Doing::Clear))
+    }
+
+    pub fn clear(&mut self, prw: &dyn Prw) {
+        if !self.is_clearing() {
+            self.post(prw, "/api/chat/clear", Doing::Clear, json!({}));
         }
+    }
+
+    fn cleared(&mut self, prw: &dyn Prw, id: &str) {
         *self = ChatState {
-            kept: std::mem::take(&mut self.kept),
+            using: Some(ChatUse::clean()),
+            id: Some(id.to_string()),
+            input: std::mem::take(&mut self.input),
+            pressing: std::mem::take(&mut self.pressing),
             ..ChatState::default()
         };
+        self.read(prw);
     }
 
-    pub fn close(&mut self) {
-        self.leave();
+    pub fn mark(&self) -> TabMark {
+        let Some(thread) = &self.thread else {
+            return TabMark::None;
+        };
+        let waits = thread.marks.waits || self.draft.is_ready();
+        TabMark::of(waits, thread.marks.unread, thread.busy, &thread.chat.state)
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
@@ -290,7 +298,7 @@ impl ChatState {
         });
     }
 
-    pub fn mark(&mut self, prw: &dyn Prw, n: i64) {
+    pub fn see(&mut self, prw: &dyn Prw, n: i64) {
         if n <= self.told || self.id.is_none() {
             return;
         }
@@ -303,7 +311,6 @@ impl ChatState {
         if at_end {
             self.away = false;
             self.seen = Some(self.last);
-            self.owed = Some(self.last).filter(|last| *last > self.told);
         }
     }
 
@@ -321,14 +328,14 @@ impl ChatState {
             .map(|message| message.n)
     }
 
-    fn loaded(&mut self, prw: &dyn Prw, thread: Thread) {
+    fn loaded(&mut self, thread: Thread) {
         let last = thread.last();
         if self.since.is_none() && thread.seen.is_some_and(|seen| seen < last) {
             self.since = thread.seen;
         }
         self.seen = match self.seen {
             None => Some(thread.seen.unwrap_or(last)),
-            Some(_) if self.at_end => Some(last),
+            Some(_) if self.at_end && self.viewed => Some(last),
             old => old,
         };
         if last > self.last {
@@ -336,22 +343,19 @@ impl ChatState {
             self.last = last;
         }
         self.thread = Some(Arc::new(thread));
-        if self.at_end {
-            self.mark(prw, last);
-        }
     }
 
     pub fn poll(
         &mut self,
         prw: &dyn Prw,
         now: f64,
-        shown: bool,
+        look: ChatLook,
         draft_shown: bool,
     ) -> Option<ChatEvent> {
+        let shown = look.every().is_some();
+        self.every = look.every().unwrap_or(READ_EVERY);
+        self.viewed = look == ChatLook::Viewed;
         let mut event = None;
-        if let Some(n) = self.owed.take() {
-            self.mark(prw, n);
-        }
         if let Some(receiver) = &self.reading {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
@@ -362,14 +366,14 @@ impl ChatState {
             };
             if let Some(told) = told {
                 self.reading = None;
-                self.next = now + READ_EVERY;
+                self.next = now + self.every;
                 match Some(&told)
                     .filter(|told| told.ok)
                     .map(|told| Thread::parse(&told.body))
                 {
                     Some(Ok(thread)) => {
                         self.failed = None;
-                        self.loaded(prw, thread);
+                        self.loaded(thread);
                     }
                     Some(Err(why)) => self.failed = Some(format!("could not read the chat: {why}")),
                     None => self.failed = Some(told.message()),
@@ -396,10 +400,14 @@ impl ChatState {
         let drafts = self.drafts();
         let id = self.id.as_deref().filter(|_| drafts);
         self.draft.poll(prw, id, now, shown || draft_shown);
+        if self.viewed && self.at_end {
+            self.see(prw, self.last);
+        }
         event
     }
 
-    pub fn next_wait(&self, now: f64, shown: bool, draft_shown: bool) -> Option<f64> {
+    pub fn next_wait(&self, now: f64, look: ChatLook, draft_shown: bool) -> Option<f64> {
+        let shown = look.every().is_some();
         let chat = (shown && self.id.is_some() && self.reading.is_none())
             .then(|| (self.next - now).max(0.0));
         let draft = self.draft.next_wait(
@@ -423,9 +431,6 @@ impl ChatState {
                 match told.body["chat"]["id"].as_str().filter(|_| told.ok) {
                     Some(id) => {
                         self.id = Some(id.to_string());
-                        if let Some(kept) = self.kept.remove(id) {
-                            self.input.text = kept;
-                        }
                         self.read(prw);
                     }
                     None => self.note = refusal(told),
@@ -450,8 +455,14 @@ impl ChatState {
                 if path == "/api/chat/undo" {
                     self.draft.refresh();
                 }
-                (path == "/api/chat/close" && told.ok && self.is_new_ticket())
-                    .then_some(ChatEvent::Ended)
+                None
+            }
+            Doing::Clear => {
+                match told.body["chat"]["id"].as_str().filter(|_| told.ok) {
+                    Some(id) => self.cleared(prw, id),
+                    None => self.note = refusal(told),
+                }
+                None
             }
             Doing::Card(path) => {
                 self.note = refusal(told);

@@ -48,7 +48,7 @@ impl<'a> DraftWords<'a> {
         };
         let tail = match &unnamed {
             Unnamed::Several { name, .. } => format!(", then set assignee='<id> ({name})'"),
-            _ => String::new(),
+            Unnamed::Nobody { .. } | Unnamed::Unsearched(_) => String::new(),
         };
         Err(usage(format!("assignee not set: {unnamed}{tail}.")))
     }

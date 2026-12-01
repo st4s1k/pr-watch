@@ -37,7 +37,7 @@ impl Look<'_> {
         crate::profile_fn!();
         let pane = tool.pane();
         let title = match tool {
-            Tool::Chat => Cow::Owned(self.state.chat.title()),
+            Tool::Chat => Cow::Owned(self.state.chats.title()),
             Tool::Repos
             | Tool::Detail
             | Tool::ReviewQueue
@@ -78,7 +78,7 @@ impl Look<'_> {
             }
             Tool::Chat => {
                 let go = (ChatPane {
-                    state: &mut self.state.chat,
+                    tabs: &mut self.state.chats,
                 })
                 .controls(ui);
                 self.asked.chat_go = go.or(self.asked.chat_go.take());
@@ -256,7 +256,7 @@ impl Look<'_> {
             }
             Pane::Chat => {
                 if let Some(go) = (ChatPane {
-                    state: &mut self.state.chat,
+                    tabs: &mut self.state.chats,
                 })
                 .ui(ui)
                 {
@@ -264,8 +264,11 @@ impl Look<'_> {
                 }
             }
             Pane::Draft => {
+                let Some(chat) = self.state.chats.current_mut() else {
+                    return;
+                };
                 if let Some(go) = (DraftPane {
-                    state: &mut self.state.chat.draft,
+                    state: &mut chat.draft,
                 })
                 .ui(ui)
                 {

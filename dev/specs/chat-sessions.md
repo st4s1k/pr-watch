@@ -33,6 +33,12 @@ and no ask stays open. Your own session has no hooks, so it gets the text at onc
 The roles are `story`, `story@<repo>`, `fix#<PR>`, `review#<PR>` and `yours`. A Resume gives a new id, and the role
 follows it.
 
+The window shows the chats as tabs of the Chat panel (`ChatTabs` in prw-window). A tab's × hides it and posts nothing,
+**+** opens a clean chat, and **Clear** (`POST /api/chat/clear`, `Api::clear`) ends the tab's session and opens a clean
+chat under the same tab. The read of a chat gives `waits`, `unread` and `session`, the name its session has or will have
+(`ChatSession::name`, through `Job::name`). The box speaks only to the chat's own session: a work session's open
+question is answered in words, never by the box itself.
+
 ## 3. Messaging
 
 1. Read first. The chat answers "how is it going?" from `sessions list` (state, its line, since when) and
@@ -58,9 +64,9 @@ follows it.
    under the session's name. The chat's session does not repeat them: it gets the replies with your next message
    ("Since your last message: …"). Any other word is refused: "a told session may only ask or say while its ask is open".
 8. No reply 10 minutes after the send: one line, "PRJ-1 · Implementing has not answered yet".
-9. The card's open question: while the story's session waits on a question, what you type is its answer. PR Watch
-   sends it word for word, as My tickets' card does, with one mark whichever page you typed on (Q3). The session's
-   ask, plan, PR and ticket-needed still show in the thread, as now.
+9. The card's open question: what you type goes to the chat's own session, never to the story's session. You decide
+   in words, and the chat's session passes the answer on. The session's ask, plan, PR and ticket-needed still show in
+   the thread, as now.
 10. A change asked goes through the table (`dev/specs/state-machine.md`, "Chat with the ticket session"). The chat's
    session sends the event "change asked" through the door (`bin/core/statemachine.py`, `bin/tickets/states.py`),
    sender "you via chat". "The open PR needs a change" moves the story to Reworking. The app, never the chat, then

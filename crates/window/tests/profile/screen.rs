@@ -92,7 +92,7 @@ impl Screen {
             }),
             Screen::pane("New ticket", &[], draft, |app| {
                 only(app, Pane::Draft);
-                app.open_chat(ChatUse::new_ticket());
+                app.open_chat(ChatUse::clean());
                 app.focus_pane(Pane::Draft);
             }),
             Screen::pane(
@@ -144,7 +144,7 @@ impl Screen {
             }),
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
-                app.open_chat(ChatUse::new_ticket());
+                app.open_chat(ChatUse::clean());
             }),
             Screen {
                 name: "Menu-bar panel",

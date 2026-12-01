@@ -16,7 +16,7 @@ use std::time::Duration;
 fn drafted(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::Detail);
-    harness.state_mut().open_chat(ChatUse::new_ticket());
+    harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     harness
 }
@@ -218,7 +218,15 @@ fn the_title_is_the_one_field_you_edit_and_an_empty_title_is_refused_at_once() {
     let mut harness = drafted("draft-title.json", prw);
     harness.get_by_label("Open \u{203a}").click();
     harness.run_steps(8);
-    harness.state_mut().state.chat.draft.title.clear();
+    harness
+        .state_mut()
+        .state
+        .chats
+        .current_mut()
+        .unwrap()
+        .draft
+        .title
+        .clear();
     harness.get_by_label("Title").click();
     harness.run_steps(2);
     harness
@@ -235,7 +243,15 @@ fn the_title_is_the_one_field_you_edit_and_an_empty_title_is_refused_at_once() {
         "sent once, though the frame that saw Enter may be drawn twice"
     );
 
-    harness.state_mut().state.chat.draft.title.clear();
+    harness
+        .state_mut()
+        .state
+        .chats
+        .current_mut()
+        .unwrap()
+        .draft
+        .title
+        .clear();
     harness.get_by_label("Title").click();
     harness.run_steps(2);
     harness.key_press(egui::Key::Enter);
@@ -379,7 +395,14 @@ fn undo_in_the_draft_takes_back_the_change_the_session_made() {
     let mut harness = drafted("draft-undo.json", prw);
     harness.get_by_label("Open \u{203a}").click();
     harness.run_steps(8);
-    harness.state_mut().state.chat.draft.noted = 0;
+    harness
+        .state_mut()
+        .state
+        .chats
+        .current_mut()
+        .unwrap()
+        .draft
+        .noted = 0;
     harness.run_steps(3);
     harness.get_by_label("Updated 14:33");
     harness.get_by_label("Undo").click();

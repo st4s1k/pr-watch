@@ -884,7 +884,7 @@ impl App {
     }
 
     pub fn open_chat(&mut self, using: ChatUse) {
-        self.state.chat.open(&*self.prw, using);
+        self.state.chats.open(&*self.prw, using);
         self.focus_pane(Pane::Chat);
     }
 
@@ -893,12 +893,7 @@ impl App {
             self.open_chat(ChatUse::needed(&ask));
         }
         let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
-        match self.state.chat.poll(&*self.prw, now, chat, draft) {
-            Some(ChatEvent::Ended) => {
-                self.close_pane(Pane::Chat);
-                self.close_pane(Pane::Draft);
-                self.state.chat.close();
-            }
+        match self.state.chats.poll(&*self.prw, now, chat, draft) {
             Some(ChatEvent::Tickets) => self.focus_pane(Pane::Tickets),
             None => {}
         }
@@ -906,29 +901,44 @@ impl App {
 
     fn chat_go(&mut self, go: Option<ChatGo>) {
         let prw = &*self.prw;
-        let chat = &mut self.state.chat;
+        let tabs = &mut self.state.chats;
         match go {
-            Some(ChatGo::Open(using)) => chat.open(prw, using),
+            Some(ChatGo::Open(using)) => return self.open_chat(using),
+            Some(ChatGo::Add) => return self.open_chat(ChatUse::clean()),
+            Some(ChatGo::Pick(at)) => return tabs.pick(at),
+            Some(ChatGo::Hide(at)) => return tabs.hide(at),
+            Some(ChatGo::Terminal(session)) => return self.watch(session),
+            Some(ChatGo::Draft(go)) => return self.draft_go(go),
+            _ => {}
+        }
+        let Some(chat) = tabs.current_mut() else {
+            return;
+        };
+        match go {
+            Some(ChatGo::Clear) => chat.clear(prw),
             Some(ChatGo::Send) => chat.send(prw),
             Some(ChatGo::Again) => chat.start_again(prw),
             Some(ChatGo::Stop) => chat.act(prw, "/api/chat/stop", serde_json::json!({})),
             Some(ChatGo::End) => chat.act(prw, "/api/chat/close", serde_json::json!({})),
             Some(ChatGo::Undo(n)) => chat.undo(prw, n),
             Some(ChatGo::Card(n, label)) => chat.card(prw, n, &label),
-            Some(ChatGo::Terminal(session)) => self.watch(session),
-            Some(ChatGo::Draft(go)) => self.draft_go(go),
-            None => {}
+            _ => {}
         }
     }
 
     fn draft_go(&mut self, go: DraftGo) {
-        let Some(id) = self.state.chat.id.clone() else {
+        let on_screen = self.frame.on_screen(Pane::Draft);
+        let prw = &*self.prw;
+        let Some(chat) = self.state.chats.current_mut() else {
             return;
         };
-        let (prw, draft) = (&*self.prw, &mut self.state.chat.draft);
+        let Some(id) = chat.id.clone() else {
+            return;
+        };
+        let draft = &mut chat.draft;
         match go {
             DraftGo::Open => {
-                if !self.frame.on_screen(Pane::Draft) {
+                if !on_screen {
                     draft.note_opened();
                 }
                 self.focus_pane(Pane::Draft);
@@ -937,7 +947,7 @@ impl App {
             DraftGo::Update => draft.update(prw, &id),
             DraftGo::Unlink(key) => draft.unlink(prw, &id, &key),
             DraftGo::Title(typed) => draft.retitle(prw, &id, &typed),
-            DraftGo::Undo(n) => self.state.chat.undo(prw, n),
+            DraftGo::Undo(n) => chat.undo(prw, n),
             DraftGo::Close => self.close_pane(Pane::Draft),
         }
     }
@@ -1039,9 +1049,11 @@ impl App {
             self.state
                 .reviews
                 .next_wait(now, self.on_screen(Pane::Reviews)),
-            self.state
-                .chat
-                .next_wait(now, self.on_screen(Pane::Chat), self.on_screen(Pane::Draft)),
+            self.state.chats.next_wait(
+                now,
+                self.on_screen(Pane::Chat),
+                self.on_screen(Pane::Draft),
+            ),
             self.state
                 .settings
                 .next_tool_wait(now)

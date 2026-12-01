@@ -3045,6 +3045,7 @@ mod json_answers {
         "/api/action",
         "/api/app/leaving",
         "/api/approve",
+        "/api/chat/clear",
         "/api/chat/close",
         "/api/chat/open",
         "/api/chat/seen",

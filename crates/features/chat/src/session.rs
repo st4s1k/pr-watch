@@ -97,16 +97,7 @@ impl<'a> ChatSession<'a> {
         let origin = Origin::of(state_dir, conn, chat);
         let messages = Chat::messages(conn, &chat.id, 0);
         let input = Context::of(state_dir, chat).text(&origin.first, self.card, &messages);
-        let job = Job {
-            kind: Kind::Chat,
-            repo: &origin.repo,
-            pr: &origin.pr,
-            ticket: &origin.ticket,
-            folder: Some(origin.folder.clone()),
-            input: &input,
-            short: false,
-            pass: Pass::Full,
-        };
+        let job = Self::job(&origin, &input);
         let resumed = self
             .own_ended(conn)
             .map_or_else(String::new, |record| record.id);
@@ -126,6 +117,24 @@ impl<'a> ChatSession<'a> {
                 Err(why.into())
             }
         }
+    }
+
+    fn job<'j>(origin: &'j Origin, input: &'j str) -> Job<'j> {
+        Job {
+            kind: Kind::Chat,
+            repo: &origin.repo,
+            pr: &origin.pr,
+            ticket: &origin.ticket,
+            folder: Some(origin.folder.clone()),
+            input,
+            short: false,
+            pass: Pass::Full,
+        }
+    }
+
+    pub fn name(&self, conn: &Connection) -> String {
+        let origin = Origin::of(self.state_dir, conn, self.chat);
+        Self::job(&origin, "").name()
     }
 
     fn own_ended(&self, conn: &Connection) -> Option<Record> {

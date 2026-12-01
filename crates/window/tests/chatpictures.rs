@@ -26,7 +26,7 @@ fn shown(name: &str, prw: Watching, draft: bool) -> Harness<'static, App> {
         harness.state_mut().close_pane(Pane::List);
     }
     harness.state_mut().close_pane(Pane::Detail);
-    harness.state_mut().open_chat(ChatUse::new_ticket());
+    harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     if draft {
         harness.state_mut().focus_pane(Pane::Draft);
@@ -205,5 +205,28 @@ fn the_working_row_keeps_stop_apart_at_400_and_800() {
             (stop.center().y - words.center().y).abs() <= 2.0,
             "{width}: one row, {stop:?} and {words:?}"
         );
+    }
+}
+
+#[test]
+fn chat_dock_pictures() {
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+
+    let Some(folder) = folder() else { return };
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        let (prw, _) = Watching::new();
+        let unread = told(|body| body["unread"] = json!(true));
+        let mut harness = shown(
+            &format!("chat-dock-{tone}.json"),
+            prw.tool_read_answers("/api/chat", vec![unread]),
+            false,
+        );
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(2);
+        save(&mut harness, &folder, &format!("chat-dock-{tone}.png"));
+        harness.state_mut().open_chat(ChatUse::ticket("SHOP-4664"));
+        harness.run_steps(10);
+        save(&mut harness, &folder, &format!("chat-tabs-{tone}.png"));
     }
 }

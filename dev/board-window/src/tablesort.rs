@@ -1,3 +1,4 @@
+use crate::reader::items::Priority;
 use crate::tables::Row;
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -19,9 +20,13 @@ impl Sorts {
             let cell = |r: &Row| r.cells.get(col).cloned().unwrap_or_default();
             rows.sort_by(|a, b| {
                 let (x, y) = (cell(a), cell(b));
+                let levels = (Priority::of_label(&x), Priority::of_label(&y));
                 let by = match (x.trim().parse::<f64>(), y.trim().parse::<f64>()) {
                     (Ok(p), Ok(q)) => p.total_cmp(&q),
-                    _ => x.cmp(&y),
+                    _ => match levels {
+                        (Some(p), Some(q)) => p.cmp(&q),
+                        _ => x.cmp(&y),
+                    },
                 };
                 if up {
                     by

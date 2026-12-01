@@ -125,7 +125,7 @@ fn flight(push: StageState, release: StageState) -> Flight {
         check_logs: vec![("cargo tests".into(), "sessions/cargo-3fa91c2.log".into())],
         parts: None,
         step: None,
-        vip: false,
+        priority: Default::default(),
         earlier: String::new(),
     }
 }

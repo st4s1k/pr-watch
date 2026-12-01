@@ -319,12 +319,12 @@ fn a_kept_commit_follows_a_held_record_built_on_it() {
 }
 
 #[test]
-fn a_vip_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when_the_vip_is_marked()
+fn a_high_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when_the_high_is_marked()
 {
     let mut w = kit();
     w.flights = in_flight("Held item.");
     w.flights[0].1.checked = true;
-    Flight::note_ship(&mut w, "app", "vip00bbb", "Vip item.", None);
+    Flight::note_ship(&mut w, "app", "hi000bbb", "High item.", None);
     assert!(Flight::held_behind(&mut w, "app"));
     let mut record = w.flights[0].1.clone();
     assert_eq!(
@@ -332,11 +332,11 @@ fn a_vip_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when
             record.sha.as_str(),
             record.behind.as_ref().map(|held| held.sha.as_str())
         ),
-        ("vip00bbb", Some(BUILT))
+        ("hi000bbb", Some(BUILT))
     );
     record.pushed = true;
     w.flights = vec![("app".into(), record)];
-    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, "vip00bbb");
+    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, "hi000bbb");
     let now = &w.flights[0].1;
     assert_eq!(
         (now.sha.as_str(), now.titles.as_slice(), now.pushed),

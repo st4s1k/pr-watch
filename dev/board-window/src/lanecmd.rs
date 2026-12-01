@@ -3,6 +3,7 @@ use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
+use crate::reader::items::Priority;
 use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
@@ -100,27 +101,17 @@ impl LaneCmd {
         );
     }
 
-    pub fn queue_command(lane: &str, what: &str, row: &Row, drawn: bool, marked: &[&str]) -> Cmd {
+    pub fn queue_command(lane: &str, what: &str, row: &Row, drawn: bool) -> Cmd {
         let title = row.title.as_str();
+        if let Some(level) = Priority::of_label(what) {
+            return cmd(&["priority", lane, title, level.word()]);
+        }
         match what {
-            "Move up" | "Move down" => {
-                let up = what == "Move up";
-                match marked.iter().position(|id| *id == row.name) {
-                    Some(at) if (up && at > 0) || (!up && at + 1 < marked.len()) => {
-                        cmd(&["vip-move", lane, title, if up { "up" } else { "down" }])
-                    }
-                    _ => vec![],
-                }
-            }
             "Yes" if drawn => cmd(&["queuedir", "picture-yes", folder(lane), &row.name]),
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
             "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),
             "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]),
             "Pause here" => cmd(&["pause-at", lane, &row.name]),
-            "VIP" => match &row.lifter {
-                Some(by) if row.vip => cmd(&["unvip", &by.lane, &by.title]),
-                _ => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
-            },
             _ => vec![],
         }
     }

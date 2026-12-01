@@ -65,6 +65,7 @@ mod paths;
 mod pause;
 pub mod pictures;
 mod pin;
+mod prioritypill;
 pub mod procs;
 pub mod program;
 pub mod progress;

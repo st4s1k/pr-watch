@@ -1,6 +1,6 @@
 use crate::common;
 use common::{
-    choose, click, click_in, first, fold, hover, right_click, running, set, set_here,
+    choose, click, click_in, first, fold, hover, open_priority, right_click, running, set, set_here,
     set_lane_pauses, set_stop, set_top_pause, settle, tall, texts_and_dots, title, wait_for, WIDE,
 };
 use common::{next, saved};
@@ -172,21 +172,21 @@ fn the_tests_lane_pauses_runner_and_job_apart() {
 }
 
 #[test]
-fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
+fn a_queue_row_parks_and_sets_a_priority_and_a_parked_row_comes_back() {
     let rec = Recorder::new();
     let r = read();
     let queued = first(&next(&r, "queue", 0));
     let full = title(&next(&r, "queue", 0)["title"]);
     let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &queued);
-    click(&mut h, "VIP", 0);
+    open_priority(&mut h, &queued);
+    click(&mut h, "High", 0);
     right_click(&mut h, &queued);
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
     assert_eq!(
         rec.calls(),
         [
-            format!("vip queue {full}"),
+            format!("priority queue {full} high"),
             format!("park - parked by you {full} app")
         ]
     );
@@ -1381,12 +1381,6 @@ fn vague_buttons_say_what_they_do() {
         "Takes the errors marked done off this list.",
     );
     right_click(&mut h, &first(&next(&r, "queue", 0)));
-    says(
-        &mut h,
-        None,
-        "VIP",
-        "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it.",
-    );
     says(
         &mut h,
         None,

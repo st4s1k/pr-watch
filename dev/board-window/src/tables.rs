@@ -3,6 +3,7 @@ use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
+use crate::reader::items::Priority;
 use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
@@ -27,6 +28,7 @@ pub enum Cell {
     Title,
     Pill,
     Size,
+    Priority,
     Quiet,
     Time,
     Hash,
@@ -56,7 +58,7 @@ pub struct Row {
     pub md: String,
     pub link: Option<(String, String)>,
     pub building: bool,
-    pub vip: bool,
+    pub priority: Priority,
     pub lifter: Option<Lifter>,
     pub pause: PauseMark,
     pub release: bool,

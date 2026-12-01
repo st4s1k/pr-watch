@@ -78,7 +78,7 @@ fn rust_in_check() -> Flight {
         check_logs: vec![],
         parts: None,
         step: None,
-        vip: false,
+        priority: Default::default(),
         earlier: String::new(),
     }
 }
@@ -101,7 +101,7 @@ fn rust_in_build() -> Flight {
         check_logs: vec![],
         parts: None,
         step: None,
-        vip: false,
+        priority: Default::default(),
         earlier: String::new(),
     }
 }

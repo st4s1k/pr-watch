@@ -4,7 +4,7 @@ use common::{
 };
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
-use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::parts::PartMark;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::shipping::StageState::{self, Done, Failed, Running, Waits};
@@ -360,8 +360,8 @@ fn the_last_part_pushed_reads_built_in_its_list() {
 }
 
 #[test]
-fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() {
-    let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
+fn a_high_item_is_high_in_flight_under_its_part_title_and_as_builder_2s() {
+    let mut w = Lanes::new("high", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
     w.panes.push(("pr-watch-refactor-2".into(), "600".into()));
     let title = "One look across the app: each section one surface.";
     w.t.item("app", "one-look", json!({"title": title, "size": "L"}));
@@ -388,40 +388,38 @@ fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() 
         first.item,
         "One look across the app, part 2 of 5: the main page's rows"
     );
-    assert!(!first.vip && !second.vip, "no mark, no VIP");
-    w.t.file(
-        "state/vip-queue.json",
-        &json!([{"item": "one-look"}]).to_string(),
+    assert_eq!(
+        (first.priority, second.priority),
+        (Priority::Medium, Priority::Medium)
     );
-    w.t.file(
-        "state/vip-refactor.json",
-        &json!([{"item": "second"}]).to_string(),
-    );
+    w.t.priority("app", "one-look", "high");
+    w.t.priority("refactor", "second", "high");
     let (first, second) = (
         item_of(&w.flights(&log), "queue"),
         item_of(&w.flights(&log), "refactor2"),
     );
-    assert!(
-        first.vip,
-        "the part title is not the item's title: the id says it is marked"
+    assert_eq!(
+        first.priority,
+        Priority::High,
+        "the part title is not the item's title: the id says its priority"
     );
-    assert!(
-        second.vip,
-        "builder 2's item is not in the Rust rows: its id says it is marked"
+    assert_eq!(
+        second.priority,
+        Priority::High,
+        "builder 2's item is not in the Rust rows: its id says its priority"
     );
-    w.t.file("state/vip-queue.json", "[]");
+    w.t.priority("app", "one-look", "medium");
+    w.t.priority("refactor", "second", "medium");
     w.t.item(
         "refactor",
         "third",
         json!({"title": "A third.", "needs": ["second"]}),
     );
-    w.t.file(
-        "state/vip-refactor.json",
-        &json!([{"item": "third"}]).to_string(),
-    );
-    assert!(
-        item_of(&w.flights(&log), "refactor2").vip,
-        "what the VIP needs counts as VIP"
+    w.t.priority("refactor", "third", "high");
+    assert_eq!(
+        item_of(&w.flights(&log), "refactor2").priority,
+        Priority::High,
+        "what a high item needs counts as high"
     );
 }
 

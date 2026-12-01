@@ -1,7 +1,8 @@
 use crate::common;
 use common::saved;
 use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};
-use egui_kittest::kittest::Queryable;
+use eframe::egui::accesskit::Role;
+use egui_kittest::kittest::{By, Queryable};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use prw_dev::reader::buildcosts::{expected, minutes_of, price, ratio, Built};
@@ -86,7 +87,7 @@ fn builds(item: &str, ran: u64, spent: f64) -> Runner {
 
 #[test]
 fn a_high_item_first_then_a_four_day_old_one() {
-    let t = Tools::new("vipfirst");
+    let t = Tools::new("highfirst");
     t.item("app", "a", json!({"queued": hours_ago(1)}));
     t.item("app", "b", json!({"queued": hours_ago(2)}));
     t.item("app", "c", json!({"queued": hours_ago(96)}));
@@ -713,31 +714,38 @@ fn an_xxl_file_is_a_red_row_counted_in_the_header() {
 }
 
 #[test]
-fn park_vip_and_unvip_change_the_rows_at_once() {
+fn park_and_a_priority_change_the_rows_at_once() {
     let r = saved();
-    let (vip, parked) = (
+    let (marked, parked) = (
         first(&r["queues"]["queue"]["rows"][1]),
         first(&r["queues"]["queue"]["rows"][0]),
     );
-    let rows = |h: &common::H| -> Vec<(String, bool)> {
+    let rows = |h: &common::H| -> Vec<(String, String)> {
         let all = &h.state().read["queues"]["queue"]["rows"];
         all.as_array()
             .unwrap()
             .iter()
-            .map(|x| (common::title(&x["title"]), x["vip"] == true))
+            .map(|x| {
+                let priority = x["priority"].as_str().unwrap_or("medium").to_string();
+                (common::title(&x["title"]), priority)
+            })
             .collect()
     };
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     let before = rows(&h);
-    right_click(&mut h, &vip);
-    h.get_by_label("VIP").click();
-    settle(&mut h);
-    assert!(rows(&h)[1].1, "the row is not marked VIP at once");
-    right_click(&mut h, &vip);
-    h.get_by_label("un-VIP").click();
-    settle(&mut h);
-    assert!(!rows(&h)[1].1, "the mark stays");
+    let pick = |h: &mut common::H, level: &str| {
+        common::open_priority(h, &marked);
+        h.query_all(By::new().label(level).role(Role::Button))
+            .next()
+            .expect("the level in the submenu")
+            .click();
+        settle(h);
+    };
+    pick(&mut h, "High");
+    assert_eq!(rows(&h)[1].1, "high", "the row is not high at once");
+    pick(&mut h, "Medium");
+    assert_eq!(rows(&h)[1].1, "medium", "the row is not medium at once");
     tall(&mut h);
     right_click(&mut h, &parked);
     h.get_by_label("Park").click();
@@ -746,7 +754,6 @@ fn park_vip_and_unvip_change_the_rows_at_once() {
     assert_eq!(after.len(), before.len() - 1, "the parked row stays");
     assert!(!after.iter().any(|(t, _)| t.starts_with(&parked)));
 }
-
 
 #[test]
 fn the_second_builders_item_leaves_the_refactor_queue() {

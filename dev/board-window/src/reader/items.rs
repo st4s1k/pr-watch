@@ -62,8 +62,21 @@ impl Priority {
         }
     }
 
+    pub fn label(self) -> &'static str {
+        match self {
+            Priority::Low => "Low",
+            Priority::Medium => "Medium",
+            Priority::High => "High",
+            Priority::Urgent => "Urgent",
+        }
+    }
+
     pub fn of_word(word: &str) -> Option<Priority> {
         Priority::ALL.into_iter().find(|p| p.word() == word)
+    }
+
+    pub fn of_label(label: &str) -> Option<Priority> {
+        Priority::ALL.into_iter().find(|p| p.label() == label)
     }
 
     pub fn goes_first(self) -> bool {

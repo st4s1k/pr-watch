@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 use prw_core::session::Kind;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use super::session_id;
 
@@ -170,10 +171,10 @@ pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
 }
 
 pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value>) {
-    let open: String = prs
-        .iter()
-        .map(|(number, _)| format!("{number}\n"))
-        .collect();
+    let open: String = prs.iter().fold(String::new(), |mut out, (number, _)| {
+        let _ = writeln!(out, "{number}");
+        out
+    });
     let mut answers = more;
     answers.extend(before_a_push(
         &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),

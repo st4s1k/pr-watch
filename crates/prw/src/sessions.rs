@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
@@ -62,8 +63,10 @@ impl SessionsWords<'_> {
         let lines = screen["lines"].as_array().into_iter().flatten();
         Ok(lines
             .filter_map(Value::as_str)
-            .map(|line| format!("{line}\n"))
-            .collect())
+            .fold(String::new(), |mut out, line| {
+                let _ = writeln!(out, "{line}");
+                out
+            }))
     }
 
     pub fn list(&self) -> Reply {
@@ -81,24 +84,23 @@ impl SessionsWords<'_> {
             Some(text) if !text.is_empty() => text.to_string(),
             _ => "-".to_string(),
         };
-        Ok(sessions
-            .iter()
-            .map(|session| {
-                let attached = if session["attached"] == true {
-                    "attached"
-                } else {
-                    "detached"
-                };
-                format!(
-                    "{}  {}  {}  {}  {}  {attached}\n",
-                    field(session, "id"),
-                    field(session, "job"),
-                    field(session, "ticket"),
-                    field(session, "pr"),
-                    field(session, "since"),
-                )
-            })
-            .collect())
+        Ok(sessions.iter().fold(String::new(), |mut out, session| {
+            let attached = if session["attached"] == true {
+                "attached"
+            } else {
+                "detached"
+            };
+            let _ = writeln!(
+                out,
+                "{}  {}  {}  {}  {}  {attached}",
+                field(session, "id"),
+                field(session, "job"),
+                field(session, "ticket"),
+                field(session, "pr"),
+                field(session, "since")
+            );
+            out
+        }))
     }
 
     pub fn start_job(&self, kind: &str) -> Reply {

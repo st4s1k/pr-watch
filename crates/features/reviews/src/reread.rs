@@ -11,6 +11,7 @@ use prw_pr::item::{Item, ItemEvent};
 use prw_pr::items::{split_key, PrItem, ITEM};
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::record::Record;
+use std::fmt::Write as _;
 
 use crate::holds::Hold;
 use crate::netcut::REASON as NETWORK;
@@ -49,7 +50,7 @@ impl Reread {
         };
         let mut line = format!("{key}: read again at its limit: {}", found.words);
         if let Some(to) = found.to {
-            line.push_str(&format!(", moved to {}", ctx.word(to)));
+            let _ = write!(line, ", moved to {}", ctx.word(to));
         }
         Said::keep(ctx.conn, tbl, key, kept.since, &found.words)?;
         log::action(&line);

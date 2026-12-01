@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::checkouts::Checkouts;
@@ -99,10 +100,16 @@ impl CodeText<'_> {
         let mut shown: String = lines
             .iter()
             .take(FOUND)
-            .map(|line| format!("{}\n", line.strip_prefix(prefix.as_str()).unwrap_or(line)))
-            .collect();
+            .fold(String::new(), |mut out, line| {
+                let _ = writeln!(
+                    out,
+                    "{}",
+                    line.strip_prefix(prefix.as_str()).unwrap_or(line)
+                );
+                out
+            });
         if lines.len() > FOUND {
-            shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
+            let _ = writeln!(shown, "[cut at {FOUND} of {} matches]", lines.len());
         }
         if shown.is_empty() {
             shown.push_str("no match\n");

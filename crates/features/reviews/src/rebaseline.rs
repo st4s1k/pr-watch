@@ -5,6 +5,7 @@ use prw_core::github::{Facts, Github};
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_push::rangediff::{Compared, Span};
+use std::fmt::Write as _;
 
 pub(crate) struct RebaseLine;
 
@@ -71,7 +72,7 @@ impl RebaseLine {
     fn lines(head: &str, pairs: &[(char, String)], show: impl Fn(char) -> bool) -> String {
         let mut out = format!("{head}\n");
         for (_, line) in pairs.iter().filter(|(mark, _)| show(*mark)) {
-            out.push_str(&format!("  {line}\n"));
+            let _ = writeln!(out, "  {line}");
         }
         out
     }

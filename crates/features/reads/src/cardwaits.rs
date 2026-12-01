@@ -1,6 +1,7 @@
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 pub struct CardWaits<'a>(pub &'a Result<Value, Failure>);
 
@@ -30,6 +31,9 @@ impl CardWaits<'_> {
             Ok(queue) => Self::lines(queue, &pr.to_string()),
             Err(why) => vec![format!("review waits: not read: {}", why.line)],
         };
-        lines.iter().map(|line| format!("{line}\n")).collect()
+        lines.iter().fold(String::new(), |mut out, line| {
+            let _ = writeln!(out, "{line}");
+            out
+        })
     }
 }

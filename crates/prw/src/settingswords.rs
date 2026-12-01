@@ -9,6 +9,7 @@ use prw_settings::permissions::Permissions;
 use prw_settings::prswitches::PrSwitches;
 use prw_settings::refsread::RefRead;
 use prw_settings::switches::Switch;
+use std::fmt::Write as _;
 
 pub struct SettingsWords<'a> {
     pub(crate) state_dir: &'a StateDir,
@@ -77,7 +78,10 @@ impl SettingsWords<'_> {
         Ok(if self.args.json() {
             prw_core::wire::json(serde_json::json!({"rules": rules}))
         } else {
-            rules.iter().map(|rule| format!("{rule}\n")).collect()
+            rules.iter().fold(String::new(), |mut out, rule| {
+                let _ = writeln!(out, "{rule}");
+                out
+            })
         })
     }
 

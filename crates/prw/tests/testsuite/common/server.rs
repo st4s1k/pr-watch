@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -154,12 +155,13 @@ pub fn request(
         .unwrap();
     let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
     for (name, value) in headers {
-        text.push_str(&format!("{name}: {value}\r\n"));
+        let _ = writeln!(text, "{name}: {value}\r");
     }
-    text.push_str(&format!(
+    let _ = write!(
+        text,
         "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
-    ));
+    );
     stream.write_all(text.as_bytes()).unwrap();
     let mut raw = Vec::new();
     let mut read = Ok(());

@@ -3,6 +3,7 @@ use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 fn prw_jira_failure(fail: prw_core::jira::Fail) -> Failure {
     usage(match fail {
@@ -51,22 +52,23 @@ impl JiraRead<'_> {
             .as_array()
             .into_iter()
             .flatten()
-            .map(|one| {
+            .fold(String::new(), |mut out, one| {
                 let field = |name: &str, inner: &str| {
                     one["fields"][name][inner]
                         .as_str()
                         .unwrap_or("-")
                         .to_string()
                 };
-                format!(
-                    "{} · {} · {} · {}\n",
+                let _ = writeln!(
+                    out,
+                    "{} · {} · {} · {}",
                     one["key"].as_str().unwrap_or(""),
                     one["fields"]["summary"].as_str().unwrap_or(""),
                     field("status", "name"),
                     field("assignee", "displayName")
-                )
-            })
-            .collect())
+                );
+                out
+            }))
     }
 
     pub(crate) fn key(key: &str) -> Result<&str, Failure> {
@@ -92,11 +94,12 @@ impl JiraRead<'_> {
         );
         out.push_str("\nsubtasks:\n");
         for sub in fields["subtasks"].as_array().into_iter().flatten() {
-            out.push_str(&format!(
-                "  {} · {}\n",
+            let _ = writeln!(
+                out,
+                "  {} · {}",
                 sub["key"].as_str().unwrap_or(""),
                 sub["fields"]["summary"].as_str().unwrap_or("")
-            ));
+            );
         }
         out.push_str("\nlinks:\n");
         for link in fields["issuelinks"].as_array().into_iter().flatten() {
@@ -111,10 +114,7 @@ impl JiraRead<'_> {
                     &link["outwardIssue"],
                 )
             };
-            out.push_str(&format!(
-                "  {words} {}\n",
-                other["key"].as_str().unwrap_or("")
-            ));
+            let _ = writeln!(out, "  {words} {}", other["key"].as_str().unwrap_or(""));
         }
         out
     }
@@ -145,11 +145,12 @@ impl JiraRead<'_> {
             .into_iter()
             .flatten()
         {
-            out.push_str(&format!(
-                "  {}: {}\n",
+            let _ = writeln!(
+                out,
+                "  {}: {}",
                 comment["author"]["displayName"].as_str().unwrap_or(""),
                 adf::plain(&comment["body"]).trim()
-            ));
+            );
         }
         Ok(out)
     }

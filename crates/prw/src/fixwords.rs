@@ -77,7 +77,7 @@ impl FixWords<'_> {
 
     fn gone(word: Word) -> String {
         if word == Word::Comment {
-            format!("{}, or prw your-call <id> <why>", GONE)
+            format!("{GONE}, or prw your-call <id> <why>")
         } else {
             GONE.to_string()
         }

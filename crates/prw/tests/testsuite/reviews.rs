@@ -5358,8 +5358,7 @@ mod reviews_second_pass_words {
 
     fn config(more: &str) -> String {
         format!(
-            r#"{{"me": "me", "check_interval": 0, "auto_review": {{"on": true, "at_once": {{"prs": 1}}}}, "repos": [{{"repo": "acme/orders", "name": "orders"{}"#,
-            more
+            r#"{{"me": "me", "check_interval": 0, "auto_review": {{"on": true, "at_once": {{"prs": 1}}}}, "repos": [{{"repo": "acme/orders", "name": "orders"{more}"#
         )
     }
 
@@ -5582,7 +5581,7 @@ mod reviews_second_pass_words {
 
     #[test]
     fn a_not_reviewed_pr_never_starts_without_review_now() {
-        let w = world(r#"}]}"#, 1);
+        let w = world(r"}]}", 1);
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         assert_eq!(w.launches("rev", 1).len(), 1);

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use prw_core::jira::Jira;
 use prw_core::keep;
@@ -58,10 +59,10 @@ pub struct TicketPrint;
 impl TicketPrint {
     pub(crate) fn short_hash(value: &Value) -> String {
         let sum = Sha256::digest(value.to_string().as_bytes());
-        sum.iter()
-            .take(6)
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        sum.iter().take(6).fold(String::new(), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
     }
 
     fn print_of(fields: &Value, own: &OwnComments) -> Value {

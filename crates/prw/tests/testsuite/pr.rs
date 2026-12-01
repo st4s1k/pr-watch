@@ -678,6 +678,7 @@ mod pr_reopened {
 }
 
 mod pr_state {
+    use std::fmt::Write as _;
     use std::time::Instant;
 
     use crate::common;
@@ -1318,7 +1319,10 @@ mod pr_state {
         let all: Vec<(u32, Value)> = (1..=12)
             .map(|n| (n, node(n, "dana", &format!("Change {n}"), json!({}))))
             .collect();
-        let list: String = (1..=12).map(|n| format!("{n}\n")).collect();
+        let list: String = (1..=12).fold(String::new(), |mut out, n| {
+            let _ = writeln!(out, "{n}");
+            out
+        });
         s.world(
         &json!({"answers": [
             answer(&["api", "repos/acme/big/pulls?state=open&per_page=100"], &[], list),

@@ -2,6 +2,7 @@ use prw_core::action::{Button, Parsed};
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_rebase::now::Pressed;
 use prw_serve::cardbuttons::CardButtons;
+use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -22,11 +23,13 @@ impl ButtonWords<'_> {
         match (ok, self.args.json()) {
             (false, _) => Err(refused(message)),
             (true, true) => Ok(wire::json(body)),
-            (true, false) => Ok(Pressed::would(&body)
-                .into_iter()
-                .chain([message])
-                .map(|line| format!("{line}\n"))
-                .collect()),
+            (true, false) => Ok(Pressed::would(&body).into_iter().chain([message]).fold(
+                String::new(),
+                |mut out, line| {
+                    let _ = writeln!(out, "{line}");
+                    out
+                },
+            )),
         }
     }
 }

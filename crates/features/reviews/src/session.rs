@@ -11,6 +11,7 @@ use prw_core::wire::{refused, usage, Failure};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 use crate::claim::Claim;
 use crate::endpass::EndPass;
@@ -234,12 +235,13 @@ impl SessionWords {
             } else {
                 format!(" {}", thread.link)
             };
-            out.push_str(&format!(
-                "{} {state}{outdated}{link} {} {began}: {first}\n",
+            let _ = writeln!(
+                out,
+                "{} {state}{outdated}{link} {} {began}: {first}",
                 thread.id, thread.place
-            ));
+            );
             for (author, body) in thread.comments.iter().skip(1) {
-                out.push_str(&format!("  {author}: {body}\n"));
+                let _ = writeln!(out, "  {author}: {body}");
             }
         }
         Ok(out)

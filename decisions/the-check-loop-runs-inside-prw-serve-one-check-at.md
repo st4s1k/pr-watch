@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).
+# The check loop runs inside the app, one check at a time (2026-10-30; no `prw serve`, 2026-12-01).
 
 A check starts at once, then
 `check_interval` seconds after the last one ended (60 by default, 30 at least). Outside the working hours it waits
@@ -18,3 +18,6 @@ you are in are a new comment, an approval, a merge, a close and a required check
 PR prw sees for the first time is no news. A change is one row of `KINDS` in `features/loop/src/events.rs`.
 Why: the item "The check loop inside prw serve" (the maintainer, 2026-10-30, "No releases, bigger items"). One process
 does what the LaunchAgent, the server and the review timer did.
+Then (2026-12-01): that process is the app itself, with the window hidden in the menu bar, and `prw serve` goes
+away ("There is no server"). The check, its intervals and its events are as above.
+Was: the loop ran inside `prw serve`.

@@ -263,3 +263,36 @@ pub(crate) fn kept_git(
     kept.said.insert(key, (stamp, text.clone()));
     Ok(text)
 }
+
+pub(crate) fn commit_git(
+    kept: &mut Kept,
+    repo: &Path,
+    args: &[&str],
+    what: &str,
+) -> Result<String, Error> {
+    let key = format!("{} {}", repo.display(), args.join(" "));
+    if let Some(Some(text)) = kept.shown.get(&key) {
+        return Ok(text.clone());
+    }
+    let text = git(repo, args, what)?;
+    kept.shown.insert(key, Some(text.clone()));
+    Ok(text)
+}
+
+pub(crate) fn subject_of(
+    kept: &mut Kept,
+    repo: &Path,
+    sha: &str,
+    what: &str,
+) -> Result<String, Error> {
+    commit_git(kept, repo, &["log", "-1", "--format=%s", sha], what)
+}
+
+pub(crate) fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String> {
+    let key = format!("{at}:{path}");
+    if !kept.shown.contains_key(&key) {
+        let text = git(repo, &["show", &key], "git show").ok();
+        kept.shown.insert(key.clone(), text);
+    }
+    kept.shown[&key].clone()
+}

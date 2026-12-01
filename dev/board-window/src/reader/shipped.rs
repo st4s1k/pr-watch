@@ -1,6 +1,6 @@
 use super::buildcosts;
 use super::buildspan;
-use super::donegit::git;
+use super::donegit::{git, kept_git, shown_at, MAIN};
 use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
 use super::fold::Fold;
 use super::hang;
@@ -107,8 +107,8 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Er
     ))
 }
 
-pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Error> {
-    let tags = git(repo, &["tag", "--sort=-v:refname"], "git tag")?;
+fn next_version(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, Error> {
+    let tags = kept_git(kept, repo, MAIN, &["tag", "--sort=-v:refname"], "git tag")?;
     let Some(last) = tags.lines().find(|t| RELEASE.is_match(t)) else {
         return Ok(None);
     };
@@ -116,12 +116,7 @@ pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Err
         .split('.')
         .filter_map(|p| p.parse().ok())
         .collect();
-    let changelog = git(
-        repo,
-        &["show", &format!("{sha}:CHANGELOG.md")],
-        "git show of the CHANGELOG",
-    )
-    .unwrap_or_default();
+    let changelog = shown_at(kept, repo, sha, "CHANGELOG.md").unwrap_or_default();
     let unreleased = changelog
         .split_once("## Unreleased")
         .map_or("", |(_, rest)| rest.split("\n## ").next().unwrap_or(""));
@@ -216,7 +211,7 @@ pub(super) fn shipped(
         .iter()
         .rposition(|l| CHECKED.is_match(l) && l.contains(&commit))
         .unwrap_or(c.lines.len().saturating_sub(1));
-    let span = buildspan::span(&repo, c.lines, &commit, at, &title);
+    let span = buildspan::span(kept, &repo, c.lines, &commit, at, &title);
     let item = span.item.clone().unwrap_or_else(|| title.clone());
     let took = span.from.zip(span.to).map(|(from, to)| {
         buildcosts::round(
@@ -270,7 +265,7 @@ pub(super) fn shipped(
         .map_or(String::new(), |l| line_said(l));
     let unpushed = own.push != StageState::Done;
     let next = if unpushed && own.release == StageState::Waits && !own.later && !own.nothing {
-        next_version(&repo, &commit)?
+        next_version(kept, &repo, &commit)?
     } else {
         None
     };

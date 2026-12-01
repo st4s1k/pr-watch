@@ -8,11 +8,15 @@ use common::{hold, runner, set_stop, WIDE};
 use eframe::egui::{Id, Rect};
 use egui_kittest::kittest::Queryable;
 use prw_dev::header::Header;
+use prw_dev::live::Live;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
 use prw_dev::theme::{Tone, AMBER, RED, TEXT};
 use prw_dev::{summary, Board};
 use serde_json::{json, Value};
+use std::sync::atomic::AtomicU64;
+use std::sync::mpsc::channel;
+use std::sync::Arc;
 use std::time::Instant;
 
 fn row(key: &str, tone: Row, what: &str) -> StuckRow {
@@ -311,4 +315,25 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
         [true, true, false, false]
     );
     assert_eq!(Header::fit(100.0, 300.0, parts), [false; 4]);
+}
+
+#[test]
+fn the_read_row_shows_the_last_reads_time() {
+    let (_send, rx) = channel();
+    let (wake, _woken) = channel();
+    let mut board = Board::new(saved());
+    board.follow(Live {
+        rx,
+        wake,
+        slow: None,
+        took: Arc::new(AtomicU64::new(220)),
+    });
+    let mut h = drawn_from(board, WIDE);
+    open_status(&mut h);
+    assert!(
+        h.query_all_by_label_contains("read 220 ms")
+            .next()
+            .is_some(),
+        "no time on the Read row"
+    );
 }

@@ -1,4 +1,4 @@
-use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
+use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::items::Priority;
 use super::Kept;
@@ -9,7 +9,7 @@ use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -92,15 +92,6 @@ fn mark(
     }
 }
 
-fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String> {
-    let key = format!("{at}:{path}");
-    if !kept.shown.contains_key(&key) {
-        let text = git(repo, &["show", &key], "git show").ok();
-        kept.shown.insert(key.clone(), text);
-    }
-    kept.shown[&key].clone()
-}
-
 fn item_of(
     kept: &mut Kept,
     repo: &Path,
@@ -150,14 +141,34 @@ fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
     (r.stage == super::stages::StageName::Live).then(|| plain(&r.item))
 }
 
-fn shown(c: &Commit, live: Option<&[Live]>) -> Option<(jiff::Timestamp, String)> {
-    let Some(live) = live else {
+struct OnMain<'a> {
+    live: &'a [Live],
+    titled: HashMap<String, &'a Live>,
+}
+
+impl<'a> OnMain<'a> {
+    fn of(live: &'a [Live]) -> Self {
+        let mut titled = HashMap::new();
+        for l in live {
+            titled.entry(plain(&l.subject)).or_insert(l);
+        }
+        OnMain { live, titled }
+    }
+
+    fn find(&self, c: &Commit) -> Option<&'a Live> {
+        let by_sha = self
+            .live
+            .iter()
+            .find(|l| !c.sha.is_empty() && l.sha.starts_with(&c.sha));
+        by_sha.or_else(|| self.titled.get(&plain(&c.title)).copied())
+    }
+}
+
+fn shown(c: &Commit, main: Option<&OnMain>) -> Option<(jiff::Timestamp, String)> {
+    let Some(main) = main else {
         return Some((c.at, c.sha.clone()));
     };
-    let by_sha = live
-        .iter()
-        .find(|l| !c.sha.is_empty() && l.sha.starts_with(&c.sha));
-    let found = by_sha.or_else(|| live.iter().find(|l| plain(&l.subject) == plain(&c.title)))?;
+    let found = main.find(c)?;
     Some((c.at.max(found.at), found.sha.chars().take(7).collect()))
 }
 
@@ -189,6 +200,9 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     });
     let live =
         oldest_app.map(|at| live_on_main(kept, &repo, at - jiff::SignedDuration::from_hours(24)));
+    let on_main = live
+        .as_ref()
+        .map(|l| l.as_deref().map(OnMain::of).map_err(Error::again));
     let flight = live_in_flight(kept, &state);
     let mut out = vec![];
     let mut marks = vec![];
@@ -204,13 +218,13 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
         ));
         let done = all.as_ref().map_err(Error::again).and_then(|commits| {
             let seen = mark(kept, &state, moved, id, key)?;
-            let live = match (*key == TOOLS, &live) {
-                (false, Some(l)) => Some(l.as_deref().map_err(Error::again)?),
+            let main = match (*key == TOOLS, &on_main) {
+                (false, Some(m)) => Some(m.as_ref().map_err(Error::again)?),
                 _ => None,
             };
             let mut rows = vec![];
             for c in commits.iter().filter(|c| in_lane(&c.file, id)) {
-                let Some((at, sha)) = shown(c, live) else {
+                let Some((at, sha)) = shown(c, main) else {
                     continue;
                 };
                 let in_flight =

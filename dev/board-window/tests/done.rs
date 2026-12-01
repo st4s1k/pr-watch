@@ -7,8 +7,11 @@ use prw_dev::reader::items::Priority;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 const DAY: i64 = 24 * 60;
 
@@ -417,4 +420,77 @@ fn a_read_with_unchanged_refs_spawns_no_git() {
         .1
         .unwrap();
     assert!(titles(&tools).contains(&"Z"), "{b7}");
+}
+
+fn import(dir: &Path, stream: &str) {
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["fast-import", "--quiet", "--force"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stream.as_bytes())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+}
+
+fn many(branch: &str, from: &str, commits: &[(String, String)]) -> String {
+    let at = jiff::Timestamp::now().as_second() - 600;
+    let mut out = String::new();
+    for (n, (subject, file)) in commits.iter().enumerate() {
+        writeln!(
+            out,
+            "commit refs/heads/{branch}\ncommitter t <t@t> {at} +0000\ndata {}\n{subject}",
+            subject.len()
+        )
+        .unwrap();
+        if n == 0 && !from.is_empty() {
+            writeln!(out, "from {from}").unwrap();
+        }
+        if !file.is_empty() {
+            writeln!(out, "M 100644 inline {file}\ndata 2\n{{}}").unwrap();
+        }
+    }
+    out
+}
+
+#[test]
+fn many_done_titles_are_matched_through_one_map_per_read() {
+    let r = Repo::new("many");
+    let main: Vec<_> = (0..120)
+        .map(|n| (format!("Item {n}"), String::new()))
+        .collect();
+    let done: Vec<_> = (0..120)
+        .map(|n| (format!("done: Item {n}"), format!("done/app/{n}.json")))
+        .collect();
+    import(&r.dir, &many("main", &r.b, &main));
+    git(&r.dir, &ago(0), &["tag", "v1.0.1", "main"]);
+    git(
+        &r.dir,
+        &ago(0),
+        &["update-ref", "refs/remotes/origin/main", "refs/heads/main"],
+    );
+    import(&r.dir, &many("queue", "", &done));
+    git(
+        &r.dir,
+        &ago(0),
+        &[
+            "update-ref",
+            "refs/remotes/origin/queue",
+            "refs/heads/queue",
+        ],
+    );
+    let mut kept = Kept::default();
+    read(&mut kept, &r.tools());
+    let before = prw_dev::reader::plain_calls();
+    let lanes = read(&mut kept, &r.tools()).lanes;
+    let calls = prw_dev::reader::plain_calls() - before;
+    let app = lanes.into_iter().find(|(k, _)| *k == "queue").unwrap().1;
+    assert_eq!(app.unwrap().len(), 120);
+    assert!(calls < 1_000, "{calls} calls of plain");
 }

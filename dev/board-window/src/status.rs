@@ -150,7 +150,10 @@ fn read_check(b: &Board) -> Check {
         name: "Read",
         tone,
         state,
-        more: String::new(),
+        more: b
+            .read_ms
+            .map(|ms| format!(" \u{b7} read {ms} ms"))
+            .unwrap_or_default(),
         things: problems.len(),
         lines: problems,
         help: "",

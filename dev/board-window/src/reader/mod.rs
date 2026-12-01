@@ -12,6 +12,9 @@ pub(crate) mod donegit;
 pub fn git_runs() -> usize {
     donegit::runs()
 }
+pub fn plain_calls() -> usize {
+    crate::room::plains()
+}
 pub mod checklog;
 pub mod credit;
 pub mod errors;

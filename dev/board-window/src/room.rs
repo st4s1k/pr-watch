@@ -11,11 +11,21 @@ use crate::sources::Sources;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
+use std::cell::Cell;
 
 const RUNNERS: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const CLAIM_MINUTES: i64 = 60;
 
+thread_local! {
+    static PLAINS: Cell<usize> = const { Cell::new(0) };
+}
+
+pub(crate) fn plains() -> usize {
+    PLAINS.with(Cell::get)
+}
+
 pub(crate) fn plain(t: &str) -> String {
+    PLAINS.with(|p| p.set(p.get() + 1));
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     t.strip_suffix('.').unwrap_or(&t).to_string()
 }

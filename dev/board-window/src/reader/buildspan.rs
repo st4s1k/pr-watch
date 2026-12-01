@@ -1,5 +1,6 @@
-use super::donegit::git;
+use super::donegit::subject_of;
 use super::lanes::{stamp_at, start_item};
+use super::Kept;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -15,8 +16,15 @@ fn last_index(lines: &[String], end: usize, test: impl Fn(&String) -> bool) -> O
     lines[..end.min(lines.len())].iter().rposition(test)
 }
 
-pub fn span(repo: &Path, lines: &[String], sha: &str, at: usize, title: &str) -> Span {
-    let ready = own_ready(repo, lines, sha, at, title);
+pub fn span(
+    kept: &mut Kept,
+    repo: &Path,
+    lines: &[String],
+    sha: &str,
+    at: usize,
+    title: &str,
+) -> Span {
+    let ready = own_ready(kept, repo, lines, sha, at, title);
     let began = ready.and_then(|r| last_index(lines, r, |l| l.contains(" start: ")));
     Span {
         item: began.map(|i| start_item(&lines[i])),
@@ -25,7 +33,14 @@ pub fn span(repo: &Path, lines: &[String], sha: &str, at: usize, title: &str) ->
     }
 }
 
-fn own_ready(repo: &Path, lines: &[String], sha: &str, at: usize, title: &str) -> Option<usize> {
+fn own_ready(
+    kept: &mut Kept,
+    repo: &Path,
+    lines: &[String],
+    sha: &str,
+    at: usize,
+    title: &str,
+) -> Option<usize> {
     let own = last_index(lines, lines.len(), |l| l.contains(&format!("{READY}{sha}")));
     if own.is_some() || title.is_empty() {
         return own;
@@ -37,11 +52,6 @@ fn own_ready(repo: &Path, lines: &[String], sha: &str, at: usize, title: &str) -
         .split(' ')
         .next()
         .unwrap_or("");
-    let subject = git(
-        repo,
-        &["log", "-1", "--format=%s", commit],
-        "git log of the built commit",
-    )
-    .unwrap_or_default();
+    let subject = subject_of(kept, repo, commit, "git log of the built commit").unwrap_or_default();
     (super::shipping::title(&subject) == title).then_some(last)
 }

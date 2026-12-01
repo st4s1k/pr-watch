@@ -1,6 +1,7 @@
 use crate::common;
 use common::{at, tagged_repo, Tools};
 use prw_dev::reader::shipping::{self, Ship, StageState};
+use prw_dev::reader::Kept;
 
 fn read(
     t: &Tools,
@@ -8,6 +9,7 @@ fn read(
     run: Option<&(String, u64, String)>,
 ) -> Result<Option<Ship>, String> {
     shipping::read(
+        &mut Kept::default(),
         t.path().parent().unwrap(),
         lines,
         None,

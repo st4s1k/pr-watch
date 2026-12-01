@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
@@ -77,21 +78,20 @@ pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
     if args.json() {
         return Ok(json(json!({ "waits": marks })));
     }
-    Ok(marks
-        .iter()
-        .map(|mark| {
-            let who = mark.key.clone().unwrap_or_else(|| {
-                Path::new(&mark.folder)
-                    .file_name()
-                    .map_or("a session".into(), |name| {
-                        name.to_string_lossy().into_owned()
-                    })
-            });
-            format!(
-                "{who} waits for the Mac since {} (pid {})\n",
-                clock::stamp(mark.since),
-                mark.pid
-            )
-        })
-        .collect())
+    Ok(marks.iter().fold(String::new(), |mut out, mark| {
+        let who = mark.key.clone().unwrap_or_else(|| {
+            Path::new(&mark.folder)
+                .file_name()
+                .map_or("a session".into(), |name| {
+                    name.to_string_lossy().into_owned()
+                })
+        });
+        let _ = writeln!(
+            out,
+            "{who} waits for the Mac since {} (pid {})",
+            clock::stamp(mark.since),
+            mark.pid
+        );
+        out
+    }))
 }

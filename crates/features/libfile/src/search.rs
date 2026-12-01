@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -119,15 +120,17 @@ impl Hits {
         self.names.truncate(MAX_SHOWN);
         let mut out = lines(&self.names);
         if total > MAX_SHOWN {
-            out.push_str(&format!(
-                "-- {total} found, the first {MAX_SHOWN} shown: narrow the name or the --include\n"
-            ));
+            let _ = writeln!(
+                out,
+                "-- {total} found, the first {MAX_SHOWN} shown: narrow the name or the --include"
+            );
         }
         if self.capped {
-            out.push_str(&format!(
-                "-- stopped after {} files read: search a smaller folder\n",
+            let _ = writeln!(
+                out,
+                "-- stopped after {} files read: search a smaller folder",
                 self.read
-            ));
+            );
         }
         Ok(out)
     }

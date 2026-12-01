@@ -1,6 +1,7 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::path::Path;
 
 pub const LONG: usize = 500;
@@ -118,7 +119,7 @@ impl ChatInput {
             self.text.push('\n');
         }
         for line in said.split('\n') {
-            self.text.push_str(&format!("> {line}\n"));
+            let _ = writeln!(self.text, "> {line}");
         }
     }
 

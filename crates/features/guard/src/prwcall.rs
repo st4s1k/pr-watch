@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
+use std::fmt::Write as _;
 
 use crate::keptoff::KeptOff;
 use crate::tools::ToolCall;
@@ -217,9 +218,10 @@ impl PrwCall<'_> {
         };
         let mut line = format!("{repo} is your own repo. Read it in your checkout");
         if self.call.limits.spec.has_form(Word::Read, "code") {
-            line.push_str(&format!(
+            let _ = write!(
+                line,
                 ", or run `prw read code {repo} <pattern>` or `prw read code {repo} show <path>`"
-            ));
+            );
         }
         Some(line)
     }

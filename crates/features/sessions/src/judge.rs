@@ -5,6 +5,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, door, keep, log};
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
+use std::fmt::Write as _;
 
 use crate::launch::{Launcher, Started};
 use crate::options::{Job, Pass};
@@ -210,20 +211,21 @@ impl Judge<'_> {
             clock::stamp(session.began)
         );
         for line in WatchLog::read(self.conn, id).lines(clock::now()) {
-            text.push_str(&format!("{line}\n"));
+            let _ = writeln!(text, "{line}");
         }
         text.push_str("\nLast calls:\n");
         let calls = prw_usage::units::log_of(&session.claude)
             .map(|path| Call::calls(&path, CALLS, session.began))
             .unwrap_or_default();
         if calls.is_empty() {
-            text.push_str(&format!(
-                "no call since its start at {}\n",
+            let _ = writeln!(
+                text,
+                "no call since its start at {}",
                 clock::local_time(session.began)
-            ));
+            );
         }
         for call in &calls {
-            text.push_str(&format!("{}\n", call.line()));
+            let _ = writeln!(text, "{}", call.line());
         }
         Ok(text)
     }
@@ -242,14 +244,15 @@ impl Judge<'_> {
             clock::stamp(kept.since)
         );
         for one in door::MoveRow::recent(self.conn, tbl, key, MOVES).unwrap_or_default() {
-            text.push_str(&format!(
-                "{} · {} -> {} · {} · {}\n",
+            let _ = writeln!(
+                text,
+                "{} · {} -> {} · {} · {}",
                 one.at, one.from, one.to, one.by, one.why
-            ));
+            );
         }
         let found = Reread::said(self.conn, tbl, key, kept.since)
             .unwrap_or_else(|| "not read in this stay".into());
-        text.push_str(&format!("\nThe read found: {found}\n\nMoves:\n"));
+        let _ = writeln!(text, "\nThe read found: {found}\n\nMoves:");
         let look = KeyLook {
             tbl,
             key,
@@ -257,7 +260,7 @@ impl Judge<'_> {
             found: &found,
         };
         for line in look.moves() {
-            text.push_str(&format!("{line}\n"));
+            let _ = writeln!(text, "{line}");
         }
         Ok(text)
     }

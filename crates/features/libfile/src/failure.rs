@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use super::caches;
@@ -23,7 +24,10 @@ pub fn text(bytes: Vec<u8>, name: &str) -> Reply {
 }
 
 pub fn lines(names: &[String]) -> String {
-    names.iter().map(|name| format!("{name}\n")).collect()
+    names.iter().fold(String::new(), |mut out, name| {
+        let _ = writeln!(out, "{name}");
+        out
+    })
 }
 
 pub fn run(args: &[String]) -> ExitCode {

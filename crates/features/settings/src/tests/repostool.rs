@@ -84,7 +84,7 @@ fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_fi
         ],
         "the last of its kind is on top: it wins"
     );
-    assert_eq!(rows(&view, "repo"), [("".into(), "comments".into())]);
+    assert_eq!(rows(&view, "repo"), [(String::new(), "comments".into())]);
 }
 
 #[test]

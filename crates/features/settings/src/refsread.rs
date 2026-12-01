@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::action::{GrepWords, Refs};
@@ -177,17 +178,16 @@ impl<'a> RefRead<'a> {
                         "note: {} is a docs folder with no history: the files whole as they are now",
                         record["name"].as_str().unwrap_or("")
                     );
-                    return Ok(paths
-                        .iter()
-                        .map(|one| {
-                            format!(
-                                "== {one}\n{}",
-                                RefDocs::of(&path)
-                                    .show(one)
-                                    .unwrap_or_else(|_| "(not there)\n".into())
-                            )
-                        })
-                        .collect());
+                    return Ok(paths.iter().fold(String::new(), |mut out, one| {
+                        let _ = write!(
+                            out,
+                            "== {one}\n{}",
+                            RefDocs::of(&path)
+                                .show(one)
+                                .unwrap_or_else(|_| "(not there)\n".into())
+                        );
+                        out
+                    }));
                 }
                 if Self::read(
                     &path,
@@ -210,7 +210,7 @@ impl<'a> RefRead<'a> {
                         )
                         .map(|(_, text)| text)
                         .unwrap_or_default();
-                        out.push_str(&format!("== {one}\n{shown}"));
+                        let _ = write!(out, "== {one}\n{shown}");
                     }
                     return Ok(out);
                 }
@@ -279,8 +279,12 @@ impl<'a> RefRead<'a> {
             };
             for row in found.lines() {
                 match row.strip_prefix(prefix.as_str()) {
-                    Some(rest) => out.push_str(&format!("{who}:{rest}\n")),
-                    None => out.push_str(&format!("{row}\n")),
+                    Some(rest) => {
+                        let _ = writeln!(out, "{who}:{rest}");
+                    }
+                    None => {
+                        let _ = writeln!(out, "{row}");
+                    }
                 }
             }
             for one in Self::grepped(&found, &prefix, &options) {
@@ -452,10 +456,11 @@ impl<'a> RefRead<'a> {
                     "not a line or a range of lines: {lines}"
                 )));
             }
-            url.push_str(&format!(
+            let _ = write!(
+                url,
                 "#L{first}{}",
                 last.map_or(String::new(), |l| format!("-L{l}"))
-            ));
+            );
         }
         Ok(format!("{url}\n"))
     }

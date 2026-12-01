@@ -1,5 +1,6 @@
 use prw_core::html::Html;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::codenames;
 use crate::question::Question;
@@ -57,17 +58,16 @@ impl<'a> Parts<'a> {
     }
 
     fn items(&self, says: fn(&str) -> String) -> String {
-        self.rules
-            .iter()
-            .map(|rule| {
-                format!(
-                    "<li><a href=\"{}\">{}</a>: {}</li>",
-                    Html::escape(rule.link),
-                    Html::escape(rule.name),
-                    says(rule.says)
-                )
-            })
-            .collect()
+        self.rules.iter().fold(String::new(), |mut out, rule| {
+            let _ = write!(
+                out,
+                "<li><a href=\"{}\">{}</a>: {}</li>",
+                Html::escape(rule.link),
+                Html::escape(rule.name),
+                says(rule.says)
+            );
+            out
+        })
     }
 }
 
@@ -84,14 +84,13 @@ fn short(parts: &Parts) -> Value {
     ];
     plain.extend(rules);
     plain.push(format!("Today: {}", mark(parts.get("today"))));
-    plain.extend(["".into(), "Which one?".into()]);
+    plain.extend([String::new(), "Which one?".into()]);
     plain.extend(parts.choices.iter().map(|choice| mark(choice)));
-    plain.extend(["".into(), format!("My pick is {}", mark(&parts.pick()))]);
-    let choices: String = parts
-        .choices
-        .iter()
-        .map(|choice| format!("{}<br>", rich(choice)))
-        .collect();
+    plain.extend([String::new(), format!("My pick is {}", mark(&parts.pick()))]);
+    let choices: String = parts.choices.iter().fold(String::new(), |mut out, choice| {
+        let _ = write!(out, "{}<br>", rich(choice));
+        out
+    });
     let html = format!(
         "<b>{}: {}</b><br>{}<br>{}<br><ul>{}</ul>Today: {}<br><br>Which one?<br>{choices}<br>My pick is {}",
         Html::escape(parts.key),
@@ -134,10 +133,10 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
         Html::escape(parts.get("why"))
     );
     let lines = |lines: &[&str]| -> String {
-        lines
-            .iter()
-            .map(|line| format!("{}<br>", Html::escape(line)))
-            .collect()
+        lines.iter().fold(String::new(), |mut out, line| {
+            let _ = write!(out, "{}<br>", Html::escape(line));
+            out
+        })
     };
     let choices: Vec<&str> = parts.choices.iter().map(String::as_str).collect();
     let pick = parts.pick();
@@ -151,8 +150,8 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
         ("Already checked", Some(vec![parts.get("checked")])),
     ];
     for (name, body) in sections {
-        plain.extend(["".into(), format!("*{name}*")]);
-        html.push_str(&format!("<br><b>{}</b><br>", Html::escape(name)));
+        plain.extend([String::new(), format!("*{name}*")]);
+        let _ = write!(html, "<br><b>{}</b><br>", Html::escape(name));
         match body {
             Some(body) => {
                 plain.extend(body.iter().map(|line| line.to_string()));
@@ -165,7 +164,7 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
                         .iter()
                         .map(|rule| format!("* [{}|{}]: {}", rule.name, rule.link, rule.says)),
                 );
-                html.push_str(&format!("<ul>{}</ul>", parts.items(Html::escape)));
+                let _ = write!(html, "<ul>{}</ul>", parts.items(Html::escape));
             }
         }
     }

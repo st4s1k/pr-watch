@@ -1,5 +1,6 @@
 use crate::icon::{AppIcon, IconError};
 use serde::Deserialize;
+use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -51,12 +52,13 @@ impl MenuIcon {
         }
         let mut marks = String::new();
         if look.badge == Some(Badge::Off) {
-            marks.push_str(&format!(
+            let _ = write!(
+                marks,
                 r##"<circle cx="80" cy="80" r="20" fill="{RED}"/><path d="M80 68 L80 78" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M71.955 73.998 A11 11 0 1 0 87.502 73.455" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/>"##
-            ));
+            );
         }
         if look.dot {
-            marks.push_str(&format!(r#"<circle cx="86" cy="12" r="12" fill="{RED}"/>"#));
+            let _ = write!(marks, r#"<circle cx="86" cy="12" r="12" fill="{RED}"/>"#);
         }
         format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><defs><mask id="ring" maskUnits="userSpaceOnUse" x="0" y="0" width="18" height="18"><rect width="18" height="18" fill="white"/><g transform="scale(0.18)" fill="black">{rings}</g></mask></defs><g mask="url(#ring)" opacity="{opacity}"><g transform="translate(1.5 1.5) scale(0.15)" fill="none" stroke="{colour}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="20" r="9"/><circle cx="28" cy="80" r="9"/><circle cx="72" cy="80" r="9"/><path d="M28 29 L28 71"/><path d="M72 71 L72 38 C72 26 66 20 56 20 L48 20"/><path d="M56 11 L47 20 L56 29"/></g></g><g transform="scale(0.18)">{marks}</g></svg>"#

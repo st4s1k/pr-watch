@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -155,10 +156,10 @@ fn today_s_tree_keeps_to_its_counts() {
         .map(|(f, c, s, t)| (f.to_string(), *c, *s, *t))
         .collect();
     if now != kept {
-        let table: String = now
-            .iter()
-            .map(|(f, c, s, t)| format!("    (\"{f}\", {c}, {s}, {t}),\n"))
-            .collect();
+        let table: String = now.iter().fold(String::new(), |mut out, (f, c, s, t)| {
+            let _ = writeln!(out, "    (\"{f}\", {c}, {s}, {t}),");
+            out
+        });
         panic!("the counts moved (a lower one is written down, a higher one is a new break of the rule); KEPT is now:\nconst KEPT: &[(&str, usize, usize, usize)] = &[\n{table}];");
     }
 }

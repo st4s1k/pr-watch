@@ -4,6 +4,7 @@ use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 pub struct Replies;
 
@@ -31,7 +32,7 @@ impl Replies {
             let since = wait["since"].as_str().unwrap_or("");
             let mut said = format!("waiting for the review's answer since {since}");
             if let Some(why) = wait["why"].as_str().filter(|why| !why.is_empty()) {
-                said.push_str(&format!(" · {why}"));
+                let _ = write!(said, " · {why}");
             }
             ui.label(RichText::new(said).color(t.muted));
         }

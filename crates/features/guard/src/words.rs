@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use prw_core::paths;
 
@@ -70,7 +71,7 @@ impl KindWords {
         let mut text = String::from("Your words:\n");
         for word in spec(self.0).words {
             for command in word.commands() {
-                text.push_str(&format!("- `{command}`: {}\n", word.says));
+                let _ = writeln!(text, "- `{command}`: {}", word.says);
             }
         }
         text.push_str(ENDING);

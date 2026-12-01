@@ -12,6 +12,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
@@ -117,11 +118,15 @@ impl Pressed<'_> {
         );
         let approvals: Vec<String> = list("approvals").map(text).collect();
         if !approvals.is_empty() {
-            line += &format!(" · may drop the approvals of {}", approvals.join(", "));
+            let _ = write!(
+                line,
+                " · may drop the approvals of {}",
+                approvals.join(", ")
+            );
         }
         let followers: Vec<String> = list("follow").map(named).collect();
         if !followers.is_empty() {
-            line += &format!(" · followed by {}", followers.join(", "));
+            let _ = write!(line, " · followed by {}", followers.join(", "));
         }
         line
     }

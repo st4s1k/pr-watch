@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
@@ -128,12 +129,12 @@ impl Limits {
         let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
-                line.push_str(&format!("; it is in a package cache: {usage}"));
+                let _ = write!(line, "; it is in a package cache: {usage}");
                 return Error::NoGap(line);
             }
         }
         if let Some(tail) = self.ref_repo_line(path, cwd) {
-            line.push_str(&format!("; {tail}"));
+            let _ = write!(line, "; {tail}");
             return Error::NoGap(line);
         }
         Error::Refused(line)

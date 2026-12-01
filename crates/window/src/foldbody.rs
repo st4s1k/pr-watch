@@ -14,6 +14,7 @@ use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 #[derive(serde::Deserialize)]
 struct Choice {
@@ -331,11 +332,11 @@ impl FoldBody {
             suffix.push_str(" · required");
         }
         if let Some(at) = opens["at"].as_str().filter(|s| !s.is_empty()) {
-            suffix.push_str(&format!(" · {at}"));
+            let _ = write!(suffix, " · {at}");
         }
         if opens["rerun"]["state"].as_str() == Some("running") {
             let started = opens["rerun"]["started"].as_str().unwrap_or("");
-            suffix.push_str(&format!(" · re-running · started {started}"));
+            let _ = write!(suffix, " · re-running · started {started}");
         }
         let mut pressed = None;
         if !name.is_empty() {
@@ -560,10 +561,10 @@ impl FoldBody {
         if !by.is_empty() || !at.is_empty() {
             let mut meta = format!("handed by {by}, {at}");
             if let Some(why) = opens["why"]["text"].as_str().filter(|s| !s.is_empty()) {
-                meta.push_str(&format!(" · {why}"));
+                let _ = write!(meta, " · {why}");
             }
             if let Some(did) = opens["done"]["did"].as_str().filter(|s| !s.is_empty()) {
-                meta.push_str(&format!(" · done: {did}"));
+                let _ = write!(meta, " · done: {did}");
                 if opens["done"]["pushed"].as_bool().unwrap_or(false) {
                     meta.push_str(" · pushed");
                 }

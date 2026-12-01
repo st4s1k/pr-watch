@@ -1,4 +1,5 @@
 use prw_core::prkey::PrKey;
+use std::fmt::Write as _;
 
 use prw_core::keep;
 use prw_core::table::Who;
@@ -45,32 +46,30 @@ impl Items {
         let mut lines = String::new();
         for row in ItemRow::list(ctx, key)? {
             if ANSWERABLE.contains(&row.state.as_str()) || row.state == "your_call" {
-                lines.push_str(&format!("{} {} {}\n", row.item, row.kind, row.word));
+                let _ = writeln!(lines, "{} {} {}", row.item, row.kind, row.word);
                 if let Some(text) =
                     Finding::text(ctx, key, &row.item).filter(|_| row.kind == "finding")
                 {
-                    lines.push_str(&format!("  {text}\n"));
+                    let _ = writeln!(lines, "  {text}");
                 }
             }
         }
         for thread in &Open::unanswered(&picture.threads) {
-            lines.push_str(&format!(
-                "{} comment by {} at {} on {}:{}: {}\n",
+            let _ = writeln!(
+                lines,
+                "{} comment by {} at {} on {}:{}: {}",
                 thread.id,
                 Open::author(thread),
                 thread.at,
                 thread.path,
                 thread.line,
                 Open::fold(&thread.body)
-            ));
+            );
             for later in Open::later(thread) {
-                lines.push_str(&format!("  {later}\n"));
+                let _ = writeln!(lines, "  {later}");
             }
             if let Some(draft) = keep::Replies::on(ctx.conn).draft(key, &thread.id)? {
-                lines.push_str(&format!(
-                    "  Your drafted reply: {}\n",
-                    Self::cut(&draft.body)
-                ));
+                let _ = writeln!(lines, "  Your drafted reply: {}", Self::cut(&draft.body));
             }
         }
         if lines.is_empty() {

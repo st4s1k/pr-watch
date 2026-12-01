@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path};
 
@@ -6,7 +7,10 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut out, byte| {
+        let _ = write!(out, "{byte:02x}");
+        out
+    })
 }
 
 fn visible(name: &std::ffi::OsStr) -> bool {
@@ -97,7 +101,10 @@ impl<'a> RefDocs<'a> {
             })
             .collect();
         names.sort();
-        Ok(names.into_iter().map(|name| format!("{name}\n")).collect())
+        Ok(names.into_iter().fold(String::new(), |mut out, name| {
+            let _ = writeln!(out, "{name}");
+            out
+        }))
     }
 
     pub(crate) fn show(&self, path: &str) -> Result<String, Error> {

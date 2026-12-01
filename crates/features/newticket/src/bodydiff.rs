@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use similar::{ChangeTag, DiffTag, TextDiff};
+use std::fmt::Write as _;
 
 const REWORDED: f32 = 0.5;
 const CONTEXT: usize = 1;
@@ -96,12 +97,14 @@ impl BodyDiff {
         }
         let mut head = format!("Description · {}", said.remove(0));
         for rest in said {
-            head.push_str(&format!(", {rest}"));
+            let _ = write!(head, ", {rest}");
         }
         match counts.unchanged {
             0 => {}
             1 => head.push_str(" · 1 line unchanged"),
-            many => head.push_str(&format!(" · {many} lines unchanged")),
+            many => {
+                let _ = write!(head, " · {many} lines unchanged");
+            }
         }
         head
     }

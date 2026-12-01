@@ -3,6 +3,7 @@ use prw_core::chat::{Chat, ENDED};
 use prw_core::store::{self, Connection};
 use rusqlite::params;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 const MAX_LINE: usize = 300;
 
@@ -109,7 +110,10 @@ impl Asks {
         let id: String = {
             let mut bytes = [0u8; 4];
             getrandom::fill(&mut bytes)?;
-            bytes.iter().map(|b| format!("{b:02x}")).collect()
+            bytes.iter().fold(String::new(), |mut out, b| {
+                let _ = write!(out, "{b:02x}");
+                out
+            })
         };
         let found = json!({"id": id, "key": key, "story": story, "what": what, "why": why, "session": session, "at": now,
             "count": 1, "state": "open", "chat": "", "how": "", "created": "", "told": false, "hidden": false});

@@ -4,6 +4,7 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
+use std::fmt::Write as _;
 
 use prw_pr::items::ItemRow;
 
@@ -124,7 +125,7 @@ impl Open {
             Self::fold(&thread.body)
         );
         for later in Self::later(thread) {
-            line.push_str(&format!("; then {later}"));
+            let _ = write!(line, "; then {later}");
         }
         line
     }
@@ -141,7 +142,7 @@ impl Open {
     pub fn work(&self, ctx: &Ctx, key: &str, picture: &Picture, folder: Option<&str>) -> String {
         let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
         if let Some(folder) = folder {
-            text.push_str(&format!(" Work in {folder}."));
+            let _ = write!(text, " Work in {folder}.");
         }
         for (kind, label) in [
             ("finding", "Findings"),
@@ -158,12 +159,12 @@ impl Open {
                 })
                 .collect();
             if !of_kind.is_empty() {
-                text.push_str(&format!(" {label}: {}.", of_kind.join(", ")));
+                let _ = write!(text, " {label}: {}.", of_kind.join(", "));
             }
         }
         if !self.threads.is_empty() {
             let comments: Vec<String> = self.threads.iter().map(Self::comment).collect();
-            text.push_str(&format!(" Teammates' comments: {}.", comments.join("; ")));
+            let _ = write!(text, " Teammates' comments: {}.", comments.join("; "));
         }
         text
     }
@@ -182,7 +183,7 @@ impl Open {
             text.push_str(&decisions.join("\n"));
         }
         if let Some(name) = Self::answers_to(ctx, key, picture) {
-            text.push_str(&format!("\nYou answer to {name}."));
+            let _ = write!(text, "\nYou answer to {name}.");
         }
         text
     }

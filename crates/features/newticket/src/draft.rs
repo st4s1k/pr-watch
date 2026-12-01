@@ -3,6 +3,7 @@ use prw_core::chat::Chat;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 const WITH_WORDS: [&str; 3] = ["assignee", "sprint", "priority"];
 const KEYED: [&str; 3] = ["parent", "like", "looks-like"];
@@ -286,10 +287,10 @@ impl<'a> Draft<'a> {
                 Value::String(text) => text.clone(),
                 _ => words.clone(),
             };
-            out += &match (words.is_empty(), words == kept) {
-                (true, _) => format!("{name}: (none)\n"),
-                (false, true) => format!("{name}: {words}\n"),
-                (false, false) => format!("{name}: {words} ({kept})\n"),
+            let _ = match (words.is_empty(), words == kept) {
+                (true, _) => writeln!(out, "{name}: (none)"),
+                (false, true) => writeln!(out, "{name}: {words}"),
+                (false, false) => writeln!(out, "{name}: {words} ({kept})"),
             };
         }
         let links: Vec<String> = draft["fields"]["links"]
@@ -304,8 +305,9 @@ impl<'a> Draft<'a> {
                 )
             })
             .collect();
-        out += &format!(
-            "links: {}\n",
+        let _ = writeln!(
+            out,
+            "links: {}",
             if links.is_empty() {
                 "(none)".into()
             } else {

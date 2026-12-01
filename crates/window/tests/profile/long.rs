@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::fmt::Write as _;
 
 pub struct Long;
 
@@ -35,7 +36,9 @@ impl Long {
                 for (key, inner) in map.iter_mut() {
                     let named = matches!(key.as_str(), "id" | "key" | "n" | "number");
                     match inner {
-                        Value::String(text) if named => text.push_str(&format!("-{at}")),
+                        Value::String(text) if named => {
+                            let _ = write!(text, "-{at}");
+                        }
                         Value::Number(number) if named => {
                             if let Some(old) = number.as_u64() {
                                 *number = (old + at as u64 * 1000).into();

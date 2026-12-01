@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 use prw_core::notify::Notice;
 use prw_core::wire::Failure;
@@ -50,7 +51,7 @@ impl Report {
             out.push_str(&answer.line());
         }
         for (_, why) in &self.failed {
-            out.push_str(&format!("{why}\n"));
+            let _ = writeln!(out, "{why}");
         }
         out.push_str(&self.summary());
         out

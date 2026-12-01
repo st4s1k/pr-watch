@@ -9,6 +9,7 @@ use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
+use std::fmt::Write as _;
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr};
@@ -132,7 +133,7 @@ impl Claims {
         };
         let mut line = format!("{key}  {named}  since {since}  {state}");
         if let Some(why) = claim.own() {
-            line.push_str(&format!("  yielded: {why}"));
+            let _ = write!(line, "  yielded: {why}");
         }
         line.push('\n');
         line

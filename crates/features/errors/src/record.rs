@@ -5,6 +5,7 @@ use prw_core::store::{self, Connection};
 use prw_core::{clock, notify};
 use rusqlite::{params, Row};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::rules::{self, Facts, SEVERITIES};
 use crate::text::Message;
@@ -323,10 +324,10 @@ impl Record {
             )
         };
         if let Some(back) = record.recovered_at {
-            line.push_str(&format!(" · works again since {}", clock::when(back, now)));
+            let _ = write!(line, " · works again since {}", clock::when(back, now));
         }
         if let Some(at) = record.acknowledged_at {
-            line.push_str(&format!(" · acknowledged {}", clock::when(at, now)));
+            let _ = write!(line, " · acknowledged {}", clock::when(at, now));
         }
         line
     }

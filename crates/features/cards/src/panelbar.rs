@@ -1,6 +1,7 @@
 use prw_core::clock;
 use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 use crate::mineentry::{list, text, truthy};
 use crate::status::CHECK_PRESETS;
@@ -89,7 +90,7 @@ impl<'a> PanelBar<'a> {
             _ => format!("GitHub error in {list_of}"),
         };
         if let Some(when) = at(&github["asOf"]) {
-            said.push_str(&format!(" · cards as of {when}"));
+            let _ = write!(said, " · cards as of {when}");
         }
         let amber = matches!(kind, "down" | "offline" | "rate");
         json!({

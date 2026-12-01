@@ -296,7 +296,7 @@ impl Mover<'_> {
             self.send(key, chosen)?;
             at = chosen["to"]["name"].as_str().unwrap_or(step).to_string();
             let way = if Some(step) != route.last() {
-                format!("on its way to {}, ", status)
+                format!("on its way to {status}, ")
             } else {
                 String::new()
             };

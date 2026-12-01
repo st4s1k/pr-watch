@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
@@ -31,7 +32,10 @@ impl<'a> Address<'a> {
         }
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).map_err(|why| usage(format!("no random token: {why}")))?;
-        let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let token: String = bytes.iter().fold(String::new(), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        });
         keep::Keep::on(self.0).serve_put("token", &token)?;
         Ok(token)
     }

@@ -6,7 +6,9 @@ use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const MIN_GAP: Duration = Duration::from_millis(250);
@@ -29,6 +31,7 @@ pub struct Live {
     pub rx: Receiver<Reading>,
     pub wake: Sender<()>,
     pub slow: Option<crate::slow::Slow>,
+    pub took: Arc<AtomicU64>,
 }
 
 pub fn its_own(path: &Path) -> bool {
@@ -116,6 +119,8 @@ fn run(
     let (send, rx) = channel::<Reading>();
     let mut _watcher = watching(tools, poll, wake.clone());
     let tools = tools.to_path_buf();
+    let took = Arc::new(AtomicU64::new(0));
+    let timed = Arc::clone(&took);
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
         let mut gap = MIN_GAP;
@@ -142,7 +147,10 @@ fn run(
             let began = Instant::now();
             let reading = read(&tools, &mut kept);
             last = Some(Instant::now());
-            gap = MIN_GAP.max(began.elapsed() * 2);
+            let spent = began.elapsed();
+            gap = MIN_GAP.max(spent * 2);
+            let ms = u64::try_from(spent.as_micros().div_ceil(1000)).unwrap_or(u64::MAX);
+            timed.store(ms, Ordering::Relaxed);
             if shown.as_ref().is_some_and(|last| same(last, &reading)) {
                 continue;
             }
@@ -162,5 +170,6 @@ fn run(
         rx,
         wake: keep,
         slow: None,
+        took,
     }
 }

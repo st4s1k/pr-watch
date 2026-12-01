@@ -72,7 +72,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   its state in words and colour: Stuck (the reader's rows, `reader/stuck.rs`), Watchdog (On with the doctors used in 12 h, or
   red "Off: nothing finds stuck items" while a runner runs, plain under your Stop, when you switched it off (`holds.off`) and when no runner runs; its hover says what the watchdog is), Builds (which Mac holds the
   build lock, `reader/originlock.rs`: "Here", "On <host> since <time>" and "No lock held" plain and not counted, "No network"
-  amber and counted) and Read (the lines of `unread`, the reads that came out wrong). A click outside closes it. The Watchdog
+  amber and counted) and Read (the lines of `unread`, the reads that came out wrong, and the last read's time, "read 220 ms"). A click outside closes it. The Watchdog
   row left the Runners card, and the red "N not read" is gone: Status's Read row counts it. A narrow window drops, by measured
   room (not by fixed widths), "follows changes", then the subtitle, then the load's "· N cores", then the time (`header.rs`
   `fit`, `status.rs`, `tests/status.rs`, `tests/builds.rs`). The load reads "Load 3.2 · 10 cores" and its cells left to right.
@@ -95,7 +95,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `queue/` or `sessions/` (the `notify` crate) once it has been quiet for 60 ms, never twice within 250 ms
   (`MIN_GAP`) nor within twice what a read took, and every 30 s for the clock. A changed file shows within 0.5 s
   (`tests/live.rs`). The files a running session writes at every step (`live.log`, `<answer>.live`, `suite-<sha7>.log`)
-  wake no read: a build would keep the window reading all the while. A read that breaks
+  wake no read: a build would keep the window reading all the while. Done matches titles through one map per read. Git's answers are
+  kept: tags until a ref of main moves, a commit's subject and CHANGELOG by its sha, so a read with no ref moved starts no
+  git for them. A read that breaks
   (a panic is a failed read) keeps the last board; the header says "Read failed". Folds, sorts, the open row and the
   picks stay across reads. `git fetch` (every 5 min), `prw-dev run usage --figures` (every minute, or when `gate.json` changes; no node start a minute; its series is
   `prw-dev run usage --series`) run on threads of their own (`slow.rs`); the

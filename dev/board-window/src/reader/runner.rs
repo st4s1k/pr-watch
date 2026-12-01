@@ -210,7 +210,11 @@ fn one(
             None
         }
     });
-    let ship = if tools { None } else { ship_of(w, i, lines)? };
+    let ship = if tools {
+        None
+    } else {
+        ship_of(kept, w, i, lines)?
+    };
     let building_now = if tools {
         tools_builds(kept, w.state)
     } else {
@@ -274,7 +278,7 @@ fn one(
     })
 }
 
-fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
+fn ship_of(kept: &mut Kept, w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
     let none = HashSet::new();
     let others: HashSet<String> = w.trees[1..].iter().flatten().cloned().collect();
     let rel = if i == 0 {
@@ -284,6 +288,7 @@ fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error>
     };
     let run = procs::ship_run(w.table, &w.trees[i]);
     shipping::read(
+        kept,
         w.repo,
         lines,
         rel.as_ref(),

@@ -79,7 +79,7 @@ impl Prw for Panelled {
         self.asked.lock().unwrap().whats_new.push(version);
         let (send, receive) = channel();
         let notes = r#"{"ok":true,"more":false,"entries":[{"title":"v1.261.16 · 2026-11-23","lines":[],
-            "parts":[{"title":"The window stays in the menu bar","lines":["Closing it hides it."]}]}]}"#;
+            "parts":[{"title":"The window stays in the menu bar","lines":["Closing it hides it.","- **Added** Press `prw press question <KEY>`."]}]}]}"#;
         let _ = send.send(WhatsNew::parse(notes).map_err(|why| why.to_string()));
         receive
     }

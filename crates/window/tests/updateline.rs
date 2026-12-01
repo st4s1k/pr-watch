@@ -2,7 +2,10 @@ mod common;
 
 use common::watching::{update_world, window, Seen, Watching};
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_window::app::App;
 use prw_window::updateline::{Show, UpdateLine};
 use std::sync::{Arc, Mutex};
@@ -146,6 +149,55 @@ fn a_press_opens_the_dialog_with_the_notes_and_cancel_closes_it() {
     harness.run_steps(6);
     assert!(harness.query_by_label("Update available").is_none());
     assert_eq!(updates(&seen), 0, "Cancel installs nothing");
+}
+
+fn no_marks_in(harness: &Harness<'static, App>) {
+    assert!(harness
+        .query_all(egui_kittest::kittest::By::new().label_contains("**"))
+        .next()
+        .is_none());
+    assert!(harness
+        .query_all(egui_kittest::kittest::By::new().label_contains("`"))
+        .next()
+        .is_none());
+    assert!(harness
+        .query_all(egui_kittest::kittest::By::new().label_contains("- "))
+        .all(|node| !node
+            .accesskit_node()
+            .label()
+            .unwrap_or_default()
+            .starts_with("- ")));
+    harness.get_by_label_contains("Added");
+    harness.get_by_label_contains("prw press question <KEY>");
+}
+
+#[test]
+fn the_notes_show_bullets_bold_and_code_with_no_marks() {
+    let (prw, _seen) = Watching::new();
+    let mut world = update_world();
+    world.dialog.notes[0]
+        .lines
+        .push("- **Added** Press with `prw press question <KEY>`.".to_string());
+    let mut harness = open("updateline-marks.json", prw.update_answers(vec![Ok(world)]));
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    no_marks_in(&harness);
+    harness.get_by_label("A paused review keeps its place in line after a restart.");
+}
+
+#[test]
+fn a_note_title_is_never_markdown() {
+    let (prw, _seen) = Watching::new();
+    let mut world = update_world();
+    world.dialog.notes[0].title = "**Kept** v1.261.17".to_string();
+    let mut harness = open("updateline-title.json", prw.update_answers(vec![Ok(world)]));
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("**Kept** v1.261.17");
 }
 
 #[test]

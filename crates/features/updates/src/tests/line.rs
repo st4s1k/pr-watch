@@ -106,8 +106,20 @@ fn the_dialog_has_the_versions_the_notes_and_every_reason() {
     );
     assert_eq!(
         dialog["notes"],
-        json!([{"title": "v1.261.17 \u{b7} 2026-11-23", "lines": ["Fixed the sweep"],
-            "parts": [{"title": "Added", "lines": ["A new pane"]}]}])
+        json!([{"title": "v1.261.17 \u{b7} 2026-11-23", "lines": ["- Fixed the sweep"],
+            "parts": [{"title": "Added", "lines": ["- A new pane"]}]}])
+    );
+}
+
+#[test]
+fn a_bold_bullet_keeps_its_marks_for_the_window() {
+    let status = with(json!({}));
+    let mut status = status;
+    status["changes"][0]["lines"] = json!(["- **Added** Press `x`."]);
+    let dialog = &Line(&status).answer()["dialog"];
+    assert_eq!(
+        dialog["notes"][0]["lines"],
+        json!(["- **Added** Press `x`."])
     );
 }
 

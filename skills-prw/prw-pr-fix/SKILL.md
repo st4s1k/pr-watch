@@ -203,7 +203,8 @@ another way, or say in your reply why it waits.
 5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
    keep open, with a reply saying why, the ones you disagree with or that wait on something. `prw threads $REPO $PR`
    lists them with their ids; `prw resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
-   yours. `prw open $REPO $PR` lists what is still open.
+   yours. `prw open $REPO $PR` lists what is still open. With Private review your session is closed before the push;
+   PR Watch reopens it with this word, which names the threads to resolve.
 
 ## Every PR Watch part you work with
 

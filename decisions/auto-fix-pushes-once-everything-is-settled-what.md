@@ -39,3 +39,7 @@ Teammates' comments count too (2026-10-07, "Teammates' comments on your PRs", be
 your session's word before the word to push. Settled means fixed, read by the review after it was said, or not
 changed; none "your call", none with no word. The message names them with the findings ("c812: lena at src/db.py:42:
 <why>"). bin/pushready.py says what waits.
+Then (2026-12-01, settles-by-itself): a review's note left "not changed" with no reply is settled, as it has no thread to
+reply in. An approval whose inline comments are all answered or resolved is no open comment. A PR in Your call for
+open comments leaves it by itself once nothing is open. Why: the maintainer's own approved and green PR stayed there
+with nothing left to answer.

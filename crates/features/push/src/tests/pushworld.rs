@@ -137,6 +137,12 @@ impl World {
         rows.into_iter().find(|row| row.item == id).unwrap().state
     }
 
+    pub fn end(&self, id: &str) {
+        self.conn
+            .execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [id])
+            .unwrap();
+    }
+
     pub fn staged(&self, key: &str, head: &str, read: &str) {
         let staged = keep::Staged {
             folder: self.worktree().to_string_lossy().into_owned(),

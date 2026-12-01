@@ -421,9 +421,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
   GitHub: *"resolved"* at the next check, muted, not counted.
-- A note in an approving review that your session left as it is: *"not changed"* with its why, muted, not counted.
+- A review's note that your session left as it is, with no reply: *"not changed"* with its why, muted, not counted.
   **Merge** does not wait on it. GitHub cannot resolve such a note, and no reply goes under it. A reply your session
   drafted still waits with **Post**.
+- An approval whose inline comments are all answered or resolved does not show. Its text alone holds nothing.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
   it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"Reviewing ·
   …"*) is no change request.
@@ -452,6 +453,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
   Watch itself never resolves a thread.
+  With **Private review**, PR Watch reopens the fix session after the push to resolve the fixed threads.
 - Read at every check, every open PR of yours, one GitHub query per 10 PRs.
 
 ## A change handed to the fix session

@@ -4,6 +4,7 @@ use crate::error::IoAt;
 use crate::pictures::neutral::{Neutral, Pair};
 use crate::pictures::realwords::{RealWords, Shown};
 use crate::pictures::swifttool::SwiftTool;
+use crate::ship::prw::Prw;
 use crate::Error;
 use std::io::{ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
@@ -92,7 +93,7 @@ impl World for Real {
 
     fn writing(&mut self, section: &str) -> Option<Ran> {
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-        match Command::new("prw")
+        match Command::new(Prw::path(&self.tools))
             .args(["writing", "check", section])
             .output()
         {

@@ -610,6 +610,8 @@ On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between che
 - `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, BUILDING.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds
   `cursor: pointer`, and a picture that shows a real word. It is Rust's now (`prw-dev run ship-docs`, `board-window/src/cmds/shipdocs/`; its tests are `board-window/tests/shipdocs.rs`).
+- The dev tools run `~/.local/bin/prw`. When that link points nowhere, they run the built `bin/prw` of the main
+  checkout, then the `prw` on `PATH` (`Prw::path` in `board-window/src/ship/prw.rs`).
 - `prw-dev run side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
   built part next to its accepted mockup in one picture. A look build no longer makes one (2026-10-23: the maintainer
   checks the look in the app).

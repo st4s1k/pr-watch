@@ -113,6 +113,7 @@ mod priority;
 mod prioritygate;
 mod procs;
 mod progress;
+mod prwpath;
 mod push;
 mod queue;
 mod queueadd;

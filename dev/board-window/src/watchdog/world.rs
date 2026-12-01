@@ -343,12 +343,16 @@ impl WatchWorld for Real {
     }
 
     fn tables(&mut self) -> Result<Value, Error> {
-        Prw::ask(&Prw::path(), &["tables", "--json"], PRW_LIMIT)
+        Prw::ask(
+            &Prw::path(&self.ship.q.tools),
+            &["tables", "--json"],
+            PRW_LIMIT,
+        )
     }
 
     fn moves(&mut self, since: &str) -> Result<Value, Error> {
         Prw::ask(
-            &Prw::path(),
+            &Prw::path(&self.ship.q.tools),
             &["state", "moves", "--since", since, "--json"],
             PRW_LIMIT,
         )
@@ -359,7 +363,12 @@ impl WatchWorld for Real {
     }
 
     fn app_health(&mut self) -> Result<Value, Error> {
-        Prw::ask_ok(&Prw::path(), &["health", "--json"], PRW_LIMIT, &[0, 1])
+        Prw::ask_ok(
+            &Prw::path(&self.ship.q.tools),
+            &["health", "--json"],
+            PRW_LIMIT,
+            &[0, 1],
+        )
     }
 
     fn tell(&mut self, text: &str) -> Option<String> {

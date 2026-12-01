@@ -1,4 +1,5 @@
 use super::process::Process;
+use crate::cmds::devsetup::Setup;
 use crate::Error;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -10,14 +11,26 @@ const VERSION: i64 = 1;
 pub struct Prw;
 
 impl Prw {
-    pub(crate) fn path() -> PathBuf {
-        let home =
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
-        if home.exists() {
-            home
-        } else {
-            PathBuf::from("prw")
+    pub(crate) fn path(tools: &Path) -> PathBuf {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        Self::path_in(&home, tools)
+    }
+
+    pub fn path_in(home: &Path, tools: &Path) -> PathBuf {
+        let link = home.join(".local/bin/prw");
+        if link.exists() {
+            return link;
         }
+        Self::built(tools).unwrap_or_else(|| PathBuf::from("prw"))
+    }
+
+    fn built(tools: &Path) -> Option<PathBuf> {
+        tools.parent().filter(|top| top.join(".git").exists())?;
+        let common = Setup::git(
+            tools,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )?;
+        Some(Path::new(&common).parent()?.join("bin/prw")).filter(|prw| prw.is_file())
     }
 
     pub(crate) fn ask(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, Error> {

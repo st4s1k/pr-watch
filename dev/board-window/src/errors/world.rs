@@ -15,6 +15,7 @@ use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::Opts;
 use crate::ship::process::Process;
+use crate::ship::prw::Prw;
 use crate::ship::world::Real as Ship;
 use crate::Error;
 use jiff::Zoned;
@@ -22,7 +23,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
@@ -92,13 +93,7 @@ impl WatchWorld for Real {
     }
 
     fn ctl(&mut self, args: &[String]) -> (i32, String) {
-        let own =
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
-        let prw = if own.exists() {
-            own
-        } else {
-            PathBuf::from("prw")
-        };
+        let prw = Prw::path(&self.ship.q.tools);
         match Process::output_within(Command::new(prw).args(args), PRW_LIMIT) {
             Ok(Some(ran)) => ran.status.code().map_or((2, String::new()), |code| {
                 (code, String::from_utf8_lossy(&ran.stdout).to_string())

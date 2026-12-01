@@ -175,3 +175,35 @@ fn chat_code_pictures() {
         save(&mut harness, &folder, out);
     }
 }
+
+#[test]
+fn the_working_row_keeps_stop_apart_at_400_and_800() {
+    use egui_kittest::kittest::Queryable;
+    let long =
+        "Reading the ticket, its subtasks and every open pull request of the repo ".repeat(3);
+    for width in [400.0, 800.0] {
+        let (prw, _) = Watching::new();
+        let busy = told(|body| {
+            body["busy"] = json!(true);
+            body["working"] = json!(long);
+        });
+        let mut harness = shown(
+            "chat-working-row.json",
+            prw.tool_read_answers("/api/chat", vec![busy]),
+            false,
+        );
+        harness.set_size(eframe::egui::vec2(width, 700.0));
+        harness.run_steps(6);
+        let words = harness
+            .query_all_by_label_contains("Reading the ticket, its subtasks")
+            .next()
+            .expect("the working words")
+            .rect();
+        let stop = harness.get_by_label("Stop").rect();
+        assert!(!stop.intersects(words), "{width}: {stop:?} over {words:?}");
+        assert!(
+            (stop.center().y - words.center().y).abs() <= 2.0,
+            "{width}: one row, {stop:?} and {words:?}"
+        );
+    }
+}

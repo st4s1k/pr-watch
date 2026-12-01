@@ -1,3 +1,4 @@
+use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
 use prw_core::jira::{adf, Fail, Jira};
 use prw_core::statedir::StateDir;
@@ -146,8 +147,8 @@ impl<'a> Press<'a> {
         let _ = Draft::new(self.conn, self.chat).update(|one| one["pressing"] = json!(false));
     }
 
-    fn finish(&mut self, line: &str, link: &str) {
-        let _ = Chat::add(
+    fn finish(&mut self, line: &str, link: &str) -> Option<i64> {
+        let said = Chat::add(
             self.conn,
             self.chat,
             "app",
@@ -157,6 +158,7 @@ impl<'a> Press<'a> {
             self.now,
         );
         Draft::new(self.conn, self.chat).remove();
+        said.ok()
     }
 
     fn asked_for(&mut self, key: &str, yours: bool) {
@@ -175,6 +177,19 @@ impl<'a> Press<'a> {
         if let Some(ask) = edited {
             prw_tickets::told::Told::of(self.state_dir, self.conn).tell(&ask);
         }
+    }
+
+    fn told_chat(&mut self, key: &str, link: &str, n: i64) {
+        let Some(chat) = Chat::get(self.conn, self.chat) else {
+            return;
+        };
+        ChatSession::of(self.state_dir, &chat).hear(
+            self.conn,
+            key,
+            n,
+            &format!("PR Watch: {key} is created in Jira, {link}. Go on: push and open the PR if that is next. Do not ask for Create again."),
+            self.now,
+        );
     }
 
     pub fn create(&mut self, anyway: bool, version: Option<i64>) -> (u16, Value) {
@@ -233,7 +248,9 @@ impl<'a> Press<'a> {
         } else {
             format!(" · not linked: {}", undone.join("; "))
         };
-        self.finish(&format!("{key} created · {link}{more}"), &link);
+        if let Some(n) = self.finish(&format!("{key} created · {link}{more}"), &link) {
+            self.told_chat(&key, &link, n);
+        }
         Self::answer(
             200,
             &format!("{key} created."),

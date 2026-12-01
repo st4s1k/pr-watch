@@ -19,6 +19,7 @@ pub mod cardquestion;
 pub mod chat;
 pub mod chatbox;
 pub mod chatinput;
+pub mod chatlinks;
 pub mod chatmessage;
 pub mod chatpane;
 pub mod chatstate;

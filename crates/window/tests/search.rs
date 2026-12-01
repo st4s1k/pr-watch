@@ -600,10 +600,10 @@ fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool)
     let held: Held = Arc::default();
     let prw = Searching {
         jira,
-        held: hold.then(|| held.clone()),
+        held: hold.then(|| Arc::clone(&held)),
         tickets_fail,
-        checks: checks.clone(),
-        ticket_reads: ticket_reads.clone(),
+        checks: Arc::clone(&checks),
+        ticket_reads: Arc::clone(&ticket_reads),
     };
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))

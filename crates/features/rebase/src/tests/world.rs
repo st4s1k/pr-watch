@@ -74,7 +74,7 @@ impl Mocks {
 
     pub fn rebases_and_lands(&mut self, since: Option<&'static str>, said: &'static str) {
         let rebased = Arc::new(AtomicBool::new(false));
-        let seen = rebased.clone();
+        let seen = Arc::clone(&rebased);
         self.git.expect_head().returning(move |_| {
             let moved = seen.load(Ordering::SeqCst);
             Ok(if moved { "newhead" } else { "old" }.into())

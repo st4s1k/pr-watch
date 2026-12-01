@@ -80,7 +80,7 @@ fn size(request: &Value, name: &str, low: u64, high: u64, default: u64) -> u16 {
 }
 
 async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
-    let shared = app.shared.clone();
+    let shared = Arc::clone(&app.shared);
     if shared.terminals.lock().len() >= MAX_OPEN {
         return said(
             StatusCode::CONFLICT,

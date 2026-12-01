@@ -215,7 +215,7 @@ impl Preset<'_> {
         if repos.is_empty() && host.to_lowercase() != preset_host.to_lowercase() {
             settings.push(json!({"what": "GitHub host", "from": host, "to": preset_host}));
             merged["github_host"] = json!(preset_host);
-            host = preset_host.clone();
+            host.clone_from(&preset_host);
         }
         let place = |entry: &Value, host: &str| {
             (

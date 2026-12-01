@@ -37,7 +37,7 @@ fn a_wake_of_the_window_asks_for_its_root_even_while_a_child_is_drawn() {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let ctx = Context::default();
     ctx.set_request_repaint_callback({
-        let asked = asked.clone();
+        let asked = Arc::clone(&asked);
         move |info| asked.lock().unwrap().push(info.viewport_id)
     });
     let wake = Wake::of_root(&ctx);

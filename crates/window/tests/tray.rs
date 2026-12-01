@@ -36,7 +36,7 @@ mod status_item {
     impl Bar for FakeBar {
         fn item(&self, autosave_name: &str, _listen: Listen) -> Option<Box<dyn Item>> {
             self.0.borrow_mut().push(format!("item {autosave_name}"));
-            Some(Box::new(FakeItem(self.0.clone())))
+            Some(Box::new(FakeItem(Rc::clone(&self.0))))
         }
     }
 
@@ -51,7 +51,7 @@ mod status_item {
 
     fn tray() -> (Tray, Calls) {
         let calls = Calls::default();
-        (Tray::new(Box::new(FakeBar(calls.clone()))), calls)
+        (Tray::new(Box::new(FakeBar(Rc::clone(&calls)))), calls)
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod panel {
                 .expect("the panel read its world"),
         );
         let outside = Rc::new(RefCell::new(Vec::new()));
-        let (shared, collected) = (state.clone(), outside.clone());
+        let (shared, collected) = (Rc::clone(&state), Rc::clone(&outside));
         let harness = Harness::builder()
             .with_size(egui::vec2(300.0, 760.0))
             .with_context_setup(Window::setup)

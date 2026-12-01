@@ -25,7 +25,7 @@ fn panel_picture(world: &str, go: Option<PanelGo>) -> RgbaImage {
         state.go(go, &prw);
     }
     let height = Rc::new(Cell::new(0.0f32));
-    let measured = height.clone();
+    let measured = Rc::clone(&height);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 640.0))
         .with_context_setup(Window::setup)

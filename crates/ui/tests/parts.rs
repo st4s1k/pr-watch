@@ -3,10 +3,11 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::parts::{code_job, cut, grid, time_tail};
 use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
+use std::rc::Rc;
 
 fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
-    let cut_it = std::rc::Rc::new(std::cell::Cell::new(false));
-    let seen = cut_it.clone();
+    let cut_it = Rc::new(std::cell::Cell::new(false));
+    let seen = Rc::clone(&cut_it);
     let mut h = Harness::builder()
         .with_size(vec2(90.0, 30.0))
         .build_ui(move |ui| {
@@ -80,8 +81,8 @@ fn time_tail_finds_the_time_and_its_day() {
 
 #[test]
 fn a_backtick_text_is_code_with_no_marks() {
-    let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
-    let out = seen.clone();
+    let seen = Rc::new(std::cell::RefCell::new(None));
+    let out = Rc::clone(&seen);
     let mut h = Harness::builder()
         .with_size(vec2(200.0, 30.0))
         .build_ui(move |ui| {
@@ -126,8 +127,8 @@ fn a_backtick_text_that_fits_shows_no_tip_and_a_cut_one_shows_one() {
 #[test]
 fn an_odd_backtick_stays_plain_and_a_lone_run_still_draws() {
     let job_of = |words: &'static str| {
-        let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
-        let out = seen.clone();
+        let seen = Rc::new(std::cell::RefCell::new(None));
+        let out = Rc::clone(&seen);
         let mut h = Harness::builder()
             .with_size(vec2(200.0, 30.0))
             .build_ui(move |ui| {
@@ -168,8 +169,8 @@ fn a_cut_backtick_text_keeps_its_time() {
 fn inline_text_advances_to_a_new_line_on_newline() {
     use prw_ui::inline::{InlineText, Piece};
     let measure = |pieces: Vec<Piece>| {
-        let rect = std::rc::Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
-        let out = rect.clone();
+        let rect = Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
+        let out = Rc::clone(&rect);
         let mut h = Harness::builder()
             .with_size(vec2(400.0, 120.0))
             .build_ui(move |ui| {

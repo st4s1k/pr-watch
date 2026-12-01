@@ -43,7 +43,7 @@ impl Term {
         let child = pair.slave.spawn_command(command).expect("prw attach runs");
         let screen = Arc::new(Mutex::new(vt100::Parser::new(nz(24), nz(80), 0)));
         let mut reader = pair.master.try_clone_reader().expect("a reader");
-        let drawn = screen.clone();
+        let drawn = Arc::clone(&screen);
         std::thread::spawn(move || {
             let mut chunk = [0u8; 4096];
             while let Ok(n) = reader.read(&mut chunk) {

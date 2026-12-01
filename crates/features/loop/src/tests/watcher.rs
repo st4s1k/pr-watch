@@ -58,7 +58,7 @@ impl Clock for Stepped {
     }
 
     fn sleep(&self, secs: f64) -> Sleeping {
-        let slept = self.slept.clone();
+        let slept = Arc::clone(&self.slept);
         Box::pin(async move {
             tokio::task::yield_now().await;
             slept.fetch_add(secs as u64, Ordering::SeqCst);
@@ -147,11 +147,11 @@ async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
     let clock = Arc::new(Stepped::at(OUTSIDE));
     let (stop, heard) = watch::channel(false);
     let checks = Arc::new(TwoChecks {
-        clock: clock.clone(),
+        clock: Arc::clone(&clock),
         after: Mutex::default(),
         stop,
     });
-    let watcher = watcher(&dir, checks.clone(), clock);
+    let watcher = watcher(&dir, Arc::<TwoChecks>::clone(&checks), clock);
     watcher.mark().daily = clock::day(clock::parse(OUTSIDE).unwrap());
 
     let _ = tokio::time::timeout(Duration::from_secs(30), watcher.run(heard)).await;

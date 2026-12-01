@@ -209,7 +209,7 @@ impl Phone {
                 Err(_) => status = "port-taken".into(),
             }
         }
-        self.inner().status = status.clone();
+        self.inner().status.clone_from(&status);
         status
     }
 
@@ -222,7 +222,7 @@ impl Phone {
     ) {
         let (stop, ended) = watch::channel(false);
         let app = App {
-            shared: shared.clone(),
+            shared: Arc::clone(shared),
             lan: true,
             stop: ended.clone(),
         };

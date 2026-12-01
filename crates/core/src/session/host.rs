@@ -185,7 +185,7 @@ impl<'a> Host<'a> {
         })?;
 
         let (ended, mut ends) = unbounded_channel::<()>();
-        let drawn = terminal.clone();
+        let drawn = Arc::clone(&terminal);
         std::thread::spawn(move || {
             let mut chunk = [0u8; 8192];
             while let Ok(n) = output.read(&mut chunk) {
@@ -203,7 +203,7 @@ impl<'a> Host<'a> {
             tokio::select! {
                 _ = ends.recv() => break,
                 Ok(conn) = listener.accept() => {
-                    tokio::spawn(serve(conn, terminal.clone(), meta.clone()));
+                    tokio::spawn(serve(conn, Arc::clone(&terminal), meta.clone()));
                 }
             }
         }

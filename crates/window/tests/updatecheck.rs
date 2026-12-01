@@ -12,7 +12,7 @@ use std::rc::Rc;
 fn the_link_looks_once_and_says_what_prw_found() {
     let (prw, asked) = Panelled::new(&["{}"]);
     let check = Rc::new(RefCell::new(UpdateCheck::default()));
-    let shared = check.clone();
+    let shared = Rc::clone(&check);
     let mut harness = Harness::builder()
         .with_context_setup(Window::setup)
         .build_ui(move |ui| {

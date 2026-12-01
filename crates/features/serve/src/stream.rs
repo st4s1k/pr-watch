@@ -23,7 +23,7 @@ impl Events {
     pub const CARDS: &str = r#"{"kind":"pr"}"#;
 
     async fn slices_now(shared: &Arc<Shared>) -> Vec<(&'static str, serde_json::Value)> {
-        let shared = shared.clone();
+        let shared = Arc::clone(shared);
         tokio::task::spawn_blocking(move || Sent::read(&shared))
             .await
             .unwrap_or_default()

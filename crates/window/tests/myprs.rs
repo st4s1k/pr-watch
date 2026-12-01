@@ -72,9 +72,9 @@ impl FakePrw {
         let reads = Arc::new(AtomicUsize::new(0));
         let actions = Arc::new(Mutex::new(Vec::new()));
         let prw = FakePrw {
-            checks: checks.clone(),
-            reads: reads.clone(),
-            actions: actions.clone(),
+            checks: Arc::clone(&checks),
+            reads: Arc::clone(&reads),
+            actions: Arc::clone(&actions),
             screens: Arc::default(),
             replies: Arc::new(Mutex::new(replies.into())),
             fallback: Arc::new(Mutex::new(fallback)),
@@ -447,12 +447,12 @@ impl PendingPrw {
         let pending_checks = Arc::new(Mutex::new(VecDeque::new()));
         let pending_reads = Arc::new(Mutex::new(VecDeque::new()));
         let prw = PendingPrw {
-            checks: checks.clone(),
-            reads: reads.clone(),
+            checks: Arc::clone(&checks),
+            reads: Arc::clone(&reads),
             check_plan: Arc::new(Mutex::new(check_plan.into())),
             read_plan: Arc::new(Mutex::new(read_plan.into())),
-            pending_checks: pending_checks.clone(),
-            pending_reads: pending_reads.clone(),
+            pending_checks: Arc::clone(&pending_checks),
+            pending_reads: Arc::clone(&pending_reads),
         };
         let handle = PendingHandle {
             checks,
@@ -1457,7 +1457,7 @@ fn a_repos_switch_shows_the_new_state_at_once_and_goes_back_when_refused() {
     let held = Arc::new(Mutex::new(Vec::new()));
     let prw = SilentPrw {
         inner,
-        held: held.clone(),
+        held: Arc::clone(&held),
     };
     let mut harness = harness_with_repos_open("repo-auto-review-refused.json", prw);
 
@@ -2120,7 +2120,7 @@ fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
     });
     let card = card_with_rows(vec![ended]);
     let (prw, _, _) = FakePrw::with(vec![], Ok(world_with(card)));
-    let screens = prw.screens.clone();
+    let screens = Arc::clone(&prw.screens);
     let mut harness = harness("call-ended-parts.json", prw);
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
@@ -2359,7 +2359,7 @@ fn a_running_reviews_pause_in_flight_says_pausing() {
 #[test]
 fn a_running_review_opens_its_session() {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
-    let screens = prw.screens.clone();
+    let screens = Arc::clone(&prw.screens);
     let mut harness = harness("running-terminal.json", prw);
     harness.get_by_label("Cache the ledger totals").click();
     harness.run_steps(3);
@@ -2627,7 +2627,7 @@ const PARTS: [Part; 6] = [
 
 fn on_the_card(name: &str) -> (Harness<'static, App>, Answers, RecordedActions) {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(card_world(false)));
-    let answers = prw.replies.clone();
+    let answers = Arc::clone(&prw.replies);
     let mut harness = harness(name, prw);
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
@@ -2716,7 +2716,7 @@ fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
 #[test]
 fn a_group_press_sends_nothing_to_prw_and_an_older_read_never_reopens_it() {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
-    let answers = prw.replies.clone();
+    let answers = Arc::clone(&prw.replies);
     let mut harness = harness("group-older.json", prw);
     for row in STORY_ROWS {
         assert!(

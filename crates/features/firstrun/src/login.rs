@@ -72,16 +72,16 @@ impl DeviceLogin {
             child
                 .stdout
                 .take()
-                .map(|out| read(out, inner.clone(), stdin.clone())),
+                .map(|out| read(out, Arc::clone(&inner), Arc::clone(&stdin))),
             child
                 .stderr
                 .take()
-                .map(|err| read(err, inner.clone(), stdin.clone())),
+                .map(|err| read(err, Arc::clone(&inner), Arc::clone(&stdin))),
         ]
         .into_iter()
         .flatten()
         .collect();
-        let ended = inner.clone();
+        let ended = Arc::clone(&inner);
         thread::spawn(move || {
             let status = child.wait();
             for reader in readers {

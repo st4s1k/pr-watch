@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -167,7 +168,7 @@ impl CardRoutes {
     }
 
     pub async fn state(app: &App) -> Result<Value, Read> {
-        let shared = app.shared.clone();
+        let shared = Arc::clone(&app.shared);
         let read = tokio::task::spawn_blocking(move || Self::read_state(&shared))
             .await
             .map_err(Read::from)
@@ -253,7 +254,7 @@ impl CardRoutes {
     }
 
     async fn summary(State(app): State<App>) -> Response {
-        let shared = app.shared.clone();
+        let shared = Arc::clone(&app.shared);
         let read = tokio::task::spawn_blocking(move || {
             shared.reader().and_then(|conn| {
                 prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(Read::from)

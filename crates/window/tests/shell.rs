@@ -106,8 +106,8 @@ impl FakeLogin {
         let state = Arc::new(Mutex::new(LoginState::Off));
         let asked = Arc::new(Mutex::new(Vec::new()));
         let fake = FakeLogin {
-            state: state.clone(),
-            asked: asked.clone(),
+            state: Arc::clone(&state),
+            asked: Arc::clone(&asked),
             refuses: None,
             approval: false,
         };
@@ -227,8 +227,8 @@ impl CountingLogin {
         let state = Arc::new(Mutex::new(LoginState::Off));
         let looks = Arc::new(AtomicUsize::new(0));
         let counting = CountingLogin {
-            state: state.clone(),
-            looks: looks.clone(),
+            state: Arc::clone(&state),
+            looks: Arc::clone(&looks),
         };
         (counting, state, looks)
     }
@@ -341,7 +341,7 @@ fn the_look_at_the_login_item_runs_off_the_frames_thread_and_wakes_the_window() 
     let looked_on = Arc::new(Mutex::new(Vec::new()));
     let (wake, came) = waking();
     let mut login = Login::new(
-        Box::new(WhereLogin(looked_on.clone())),
+        Box::new(WhereLogin(Arc::clone(&looked_on))),
         dir.join("login-asked"),
     )
     .with_wake(wake);
@@ -358,7 +358,7 @@ fn a_login_toggle_off_asks_macos_for_no_state_on_the_frames_thread() {
     let looked_on = Arc::new(Mutex::new(Vec::new()));
     let (wake, came) = waking();
     let mut login = Login::new(
-        Box::new(WhereLogin(looked_on.clone())),
+        Box::new(WhereLogin(Arc::clone(&looked_on))),
         dir.join("login-asked"),
     )
     .with_wake(wake);
@@ -381,7 +381,7 @@ fn a_login_toggle_off_asks_macos_for_no_state_on_the_frames_thread() {
 #[test]
 fn quit_stops_everything_once_and_ends_when_that_is_done() {
     let told = Arc::new(Asked::default());
-    let around = FakeAround(told.clone());
+    let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
     quit.begin(&around, 0.0);
     quit.begin(&around, 1.0);
@@ -396,7 +396,7 @@ fn quit_stops_everything_once_and_ends_when_that_is_done() {
 #[test]
 fn a_quit_that_takes_two_minutes_ends_anyway() {
     let told = Arc::new(Asked::default());
-    let around = FakeAround(told.clone());
+    let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
     quit.begin(&around, 10.0);
     assert!(!quit.finished(129.0));
@@ -406,10 +406,10 @@ fn a_quit_that_takes_two_minutes_ends_anyway() {
 #[test]
 fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
     let told = Arc::new(Asked::default());
-    let around = FakeAround(told.clone());
+    let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
     let stopper = {
-        let told = told.clone();
+        let told = Arc::clone(&told);
         std::thread::spawn(move || {
             while told.stop.lock().unwrap().is_none() {
                 std::thread::sleep(Duration::from_millis(5));
@@ -427,7 +427,7 @@ fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
 #[test]
 fn an_update_or_an_uninstall_ends_the_app_with_no_stop() {
     let told = Arc::new(Asked::default());
-    let around = FakeAround(told.clone());
+    let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
     quit.leave_alone();
     quit.on_exit(&around);
@@ -764,10 +764,10 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     let told = Arc::new(Asked::default());
     let bars = Bars::default();
     let (swap, swapped) = channel();
-    let state = login.state.clone();
-    let asked = login.asked.clone();
+    let state = Arc::clone(&login.state);
+    let asked = Arc::clone(&login.asked);
     let shell = Shell::new(
-        Box::new(FakeAround(told.clone())),
+        Box::new(FakeAround(Arc::clone(&told))),
         Login::new(Box::new(login), dir.join("login-asked")),
         swapped,
     );
@@ -993,7 +993,7 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     *state.lock().unwrap() = LoginState::On;
     let (_swap, swapped) = channel();
     let shell = Shell::new(
-        Box::new(FakeAround(asked.clone())),
+        Box::new(FakeAround(Arc::clone(&asked))),
         Login::new(Box::new(login), dir.join("login-asked")),
         swapped,
     );
@@ -1084,7 +1084,7 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
     let told = Arc::new(Asked::default());
     let (_, swapped) = channel();
     let mut shell = Shell::new(
-        Box::new(FakeAround(told.clone())),
+        Box::new(FakeAround(Arc::clone(&told))),
         Login::new(Box::new(FakeLogin::new().0), folder("shell-poll").join("m")),
         swapped,
     );

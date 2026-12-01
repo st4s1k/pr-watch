@@ -55,7 +55,7 @@ fn a_conflict_solved_after_main_moved_pushes_nothing() {
     let mut world = solving("main-moved");
     world.started();
     let fetched = Arc::new(AtomicBool::new(false));
-    let seen = fetched.clone();
+    let seen = Arc::clone(&fetched);
     let mut mocks = Mocks::default();
     let rebasing = &mut mocks.git;
     rebasing.expect_rebasing().times(1).returning(|_| true);

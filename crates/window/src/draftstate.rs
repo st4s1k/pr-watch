@@ -170,7 +170,7 @@ impl DraftState {
         if self.title.is_empty()
             || self.shown.as_ref().map(|old| &old.summary) != Some(&draft.summary)
         {
-            self.title = draft.summary.clone();
+            self.title.clone_from(&draft.summary);
         }
         self.shown = Some(Arc::new(draft));
     }
@@ -193,7 +193,7 @@ impl DraftState {
             }
             Doing::Unlink => {}
             Doing::Title(kept) => match (&mut self.shown, told.ok) {
-                (Some(draft), true) => Arc::make_mut(draft).summary = kept.clone(),
+                (Some(draft), true) => Arc::make_mut(draft).summary.clone_from(kept),
                 (shown, _) => {
                     self.said = Some(Said::of(told));
                     self.title = shown

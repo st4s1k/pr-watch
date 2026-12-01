@@ -252,8 +252,8 @@ impl App {
         prw_serve::run(
             &app.state_dir,
             args,
-            app.registry.clone(),
-            app.clone(),
+            Arc::clone(&app.registry),
+            Arc::<App>::clone(&app),
             Box::new(move || {
                 let git = git.as_ref().map(|git| git as &dyn Git);
                 OldFiles::new(&kept, &HostPrograms, git).on_listen();

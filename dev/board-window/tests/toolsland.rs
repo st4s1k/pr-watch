@@ -54,6 +54,7 @@ struct Kit {
     restart_marks: bool,
     restart_said: String,
     message: String,
+    joined: Option<String>,
 }
 
 fn kit() -> Kit {
@@ -96,6 +97,7 @@ fn kit() -> Kit {
         restart_marks: false,
         restart_said: String::new(),
         message: String::new(),
+        joined: None,
     }
 }
 
@@ -168,6 +170,21 @@ impl LandWorld for Kit {
     }
     fn flight(&mut self, args: &[&str]) {
         self.flights.push(args.join(" "));
+    }
+    fn joined(&mut self, _item: &str) -> Option<String> {
+        self.joined.clone()
+    }
+    fn close_joins(&mut self, _item: &str) -> Option<String> {
+        if self.joined.is_none() {
+            self.step("close joins".into());
+        }
+        self.joined.clone()
+    }
+    fn open_joins(&mut self, _item: &str) {
+        self.step("open joins".into());
+    }
+    fn drop_joined(&mut self, _item: &str) {
+        self.joined = None;
     }
     fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
         self.step(format!("session {label}"));
@@ -401,10 +418,12 @@ fn passes_and_lands() {
         &format!("checkout {BRANCH}"),
         "check",
         "hold",
+        "close joins",
         "hold ship",
         "push",
         "let go ship",
         &format!("queue done {ITEM} wthead0"),
+        "open joins",
         &format!("drop tree {BRANCH}"),
         "take main",
         "let go",
@@ -560,6 +579,44 @@ fn a_check_on_a_full_disk_waits_for_room_with_no_fix_session() {
     assert!(w.tasks.is_empty(), "{:?}", w.tasks);
     assert_eq!(w.slept, [120]);
     assert!(w.landed());
+}
+
+#[test]
+fn a_new_part_after_a_passed_check_gets_a_session_then_the_check_again() {
+    let mut w = kit();
+    w.joined = Some("Pass a repeat too.".into());
+    w.sessions = vec![ended("READY abc join", "sonnet")];
+    ToolsLand::land(&mut w, ITEM, BRANCH);
+    let [task] = w.tasks.as_slice() else {
+        panic!("one session: {:?}", w.tasks)
+    };
+    assert!(
+        task.contains("a new part joined: Pass a repeat too.; build it"),
+        "{task}"
+    );
+    assert!(w.says("  new part joins First item. in its check: a build session on its branch, then the check again"));
+    assert_eq!(w.count("check"), 2);
+    assert_eq!(w.count(&format!("queue done {ITEM} wthead0")), 1);
+    assert!(w.joined.is_none() && w.landed());
+}
+
+#[test]
+fn no_new_yes_is_taken_from_before_the_push_until_the_queue_move() {
+    let mut w = kit();
+    ToolsLand::land(&mut w, ITEM, BRANCH);
+    let at = |start: &str| {
+        w.steps
+            .iter()
+            .position(|s| s.starts_with(start))
+            .unwrap_or_else(|| panic!("no step {start}: {:?}", w.steps))
+    };
+    assert!(
+        at("hold") < at("close joins")
+            && at("close joins") < at("push")
+            && at("queue done") < at("open joins"),
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]

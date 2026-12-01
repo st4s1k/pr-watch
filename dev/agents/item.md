@@ -28,8 +28,9 @@ letters and digits, joined with dashes. Cut it at 40 characters and drop a dash 
 Below, `run` means `dev/board-window/target/release/prw-dev run`.
 
 1. Read the last lines of `~/.pr-watch-dev/state/queue.log` for the lane. Grep `~/.pr-watch-dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`
-   for items with the same words. Name the item yours folds into, or say that none covers it. Never touch the file of
-   an item that is building, ready or in its check.
+   for items with the same words. Name the item yours folds into, or say that none covers it. Fold a new yes into the item it
+   changes, even one building, ready or in its check: `run queuedir join <lane> <id> <file>`. Only an item on main gets
+   a follow-up item, with no `needs`.
 2. Write the item in queue-add's form in `~/.pr-watch-dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is
    `**<title>** *(<size> · <kind>)*`, where the kind is bug, parity, behaviour, feature, docs or polish, never the

@@ -220,6 +220,26 @@ fn a_dependency_three_builds_used_stays_and_a_dropped_one_goes() {
 }
 
 #[test]
+fn a_target_being_deleted_is_not_uncommitted_work() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for target in [
+        "target",
+        "dev/board-window/target",
+        "rust/target",
+        "dev/ticketboard/crates/ticketboard/target",
+    ] {
+        let left = format!("{target}.gone/debug/old.rlib");
+        let ignored = Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["check-ignore", "-q", &left])
+            .status()
+            .unwrap();
+        assert!(ignored.success(), "git shows {left}");
+    }
+}
+
+#[test]
 fn an_ended_worktree_keeps_no_target() {
     let dir = temp("drop");
     let tools = dir.join("clone/dev");

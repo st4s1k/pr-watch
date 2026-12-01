@@ -68,6 +68,14 @@ pub trait LandWorld {
         false
     }
     fn drop_part(&mut self, item: &str);
+    fn joined(&mut self, _title: &str) -> Option<String> {
+        None
+    }
+    fn drop_joined(&mut self, _title: &str) {}
+    fn close_joins(&mut self, _title: &str) -> Option<String> {
+        None
+    }
+    fn open_joins(&mut self, _title: &str) {}
     fn item_text(&mut self, item: &str) -> String;
     fn queue_done(&mut self, item: &str, sha: &str) -> bool;
     fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool;
@@ -118,11 +126,42 @@ impl ToolsLand {
     }
 
     pub fn fix_prompt(t: &str, wt: &str, item: &str, branch: &str, why: &str, log: &str) -> String {
+        Self::session_prompt(
+            t,
+            wt,
+            item,
+            branch,
+            &format!("the runner's own check failed there: {why} (its output: {log})"),
+            "find why, fix it",
+            "run again only the parts that failed",
+        )
+    }
+
+    fn join_prompt(t: &str, wt: &str, item: &str, branch: &str, text: &str) -> String {
+        Self::session_prompt(
+            t,
+            wt,
+            item,
+            branch,
+            &format!("a new part joined: {text}; build it"),
+            "build it with its tests",
+            "run only the parts it touches",
+        )
+    }
+
+    fn session_prompt(
+        t: &str,
+        wt: &str,
+        item: &str,
+        branch: &str,
+        happened: &str,
+        work: &str,
+        runs: &str,
+    ) -> String {
         format!(
             "You are the tools runner's fix session; nobody is watching. The item \"{item}\" of the \
-             pr-watch dev tools' queue was built and committed in {wt} (branch {branch}), and the runner's own check failed \
-             there: {why} (its output: {log}). In {wt} only: find why, fix it the way the build would have (the house rules \
-             of {t}/runner/prompt-tools.md apply), run again only the parts that failed (`$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run check --no-update <those parts>`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
+             pr-watch dev tools' queue was built and committed in {wt} (branch {branch}), and {happened}. In {wt} only: {work} the way the build would have (the house rules \
+             of {t}/runner/prompt-tools.md apply), {runs} (`$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run check --no-update <those parts>`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
              commit everything (amend, or one more commit; keep the first commit's message). \
              Leave the worktree clean. Never touch {t} itself (the live folder: the running runners and the \
              dev board read it), its state/ or sessions/; never start, stop or signal a runner or a tmux session; never push, \
@@ -450,6 +489,74 @@ impl ToolsLand {
         w.drop_tree("");
     }
 
+    fn stopped_parked(w: &mut dyn LandWorld, item: &str, branch: &str) {
+        w.keep_left();
+        w.drop_tree("");
+        if w.ahead(branch) == 0 {
+            w.delete_branch(branch);
+        }
+        w.drop_part(item);
+        w.flight(&["clear"]);
+        w.say(&format!("  \"{item}\" fix session stopped: not landed"));
+    }
+
+    fn wait_out(w: &mut dyn LandWorld, end: &End) {
+        w.say(&if end.limited {
+            format!(
+                "  the usage limit stopped the fix session: the check {}",
+                end.limit_wait.again
+            )
+        } else if end.credit {
+            "  the API credit ran out in the fix session: the check again in 30 min".to_string()
+        } else if end.login {
+            "  the fix session was cut off (the login): the check again once it works".to_string()
+        } else {
+            "  the fix session was cut off (the network): the check again in 30 min".to_string()
+        });
+        if !end.login {
+            w.sleep(if end.limited {
+                end.limit_wait.seconds
+            } else {
+                CUT_WAIT
+            });
+        }
+    }
+
+    fn build_joined(w: &mut dyn LandWorld, item: &str, branch: &str, text: &str) -> bool {
+        w.say(&format!(
+            "  new part joins {item} in its check: a build session on its branch, then the check again"
+        ));
+        w.flight(&["check", "--note", "a new part joins: a build session"]);
+        let task = Self::join_prompt(&w.t(), &w.wt(), item, branch, text);
+        let end = w.session(&task, "fix", item, false);
+        if end.result.starts_with("READY") {
+            if w.joined(item).as_deref() == Some(text) {
+                w.drop_joined(item);
+            }
+            return true;
+        }
+        if end.stopped && w.item_parked(item) {
+            Self::stopped_parked(w, item, branch);
+            return false;
+        }
+        if end.result.is_empty() && end.cut_off() {
+            Self::wait_out(w, &end);
+            return true;
+        }
+        let result = if end.result.is_empty() {
+            "no result line"
+        } else {
+            Self::said(&end.result)
+        };
+        Self::park_item(
+            w,
+            item,
+            branch,
+            &format!("its new part did not build: {result}"),
+        );
+        false
+    }
+
     pub fn land(w: &mut dyn LandWorld, item: &str, branch: &str) {
         let (t, wt) = (w.t(), w.wt());
         let log = format!(
@@ -461,17 +568,30 @@ impl ToolsLand {
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);
             let Err(CheckFailed { why, clash }) = Self::verify(w, branch, &log, &passed) else {
+                if let Some(text) = w.joined(item) {
+                    passed.clear();
+                    if Self::build_joined(w, item, branch, &text) {
+                        continue;
+                    }
+                    return;
+                }
                 Self::name_part(w, item);
                 passed = w.head(&wt);
                 w.flight(&["merge", "--note", "onto main, pushed"]);
                 w.hold();
+                if w.close_joins(item).is_some() {
+                    w.let_go();
+                    continue;
+                }
                 let sha = Self::land_main(w);
                 if sha.is_empty() {
+                    w.open_joins(item);
                     w.let_go();
                     continue;
                 }
                 w.say(&format!("  pushed {sha} to main"));
                 Self::queue_after(w, item, &sha);
+                w.open_joins(item);
                 w.drop_tree(branch);
                 Self::goes_live(w);
                 return w.let_go();
@@ -528,15 +648,7 @@ impl ToolsLand {
                 continue;
             }
             if end.stopped && w.item_parked(item) {
-                w.keep_left();
-                w.drop_tree("");
-                if w.ahead(branch) == 0 {
-                    w.delete_branch(branch);
-                }
-                w.drop_part(item);
-                w.flight(&["clear"]);
-                w.say(&format!("  \"{item}\" fix session stopped: not landed"));
-                return;
+                return Self::stopped_parked(w, item, branch);
             }
             if !end.result.is_empty() {
                 return Self::park_item(
@@ -554,26 +666,7 @@ impl ToolsLand {
                     "the fix session did not finish (no result line)",
                 );
             }
-            w.say(&if end.limited {
-                format!(
-                    "  the usage limit stopped the fix session: the check {}",
-                    end.limit_wait.again
-                )
-            } else if end.credit {
-                "  the API credit ran out in the fix session: the check again in 30 min".to_string()
-            } else if end.login {
-                "  the fix session was cut off (the login): the check again once it works"
-                    .to_string()
-            } else {
-                "  the fix session was cut off (the network): the check again in 30 min".to_string()
-            });
-            if !end.login {
-                w.sleep(if end.limited {
-                    end.limit_wait.seconds
-                } else {
-                    CUT_WAIT
-                });
-            }
+            Self::wait_out(w, &end);
             (fixes, last) = (0, false);
         }
     }

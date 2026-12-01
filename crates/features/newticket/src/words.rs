@@ -4,7 +4,7 @@ use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
-use prw_jira::Match;
+use prw_jira::{Match, Unnamed};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -33,45 +33,24 @@ impl<'a> DraftWords<'a> {
         Jira::open(self.state_dir).map_err(|fail| usage(fail.to_string()))
     }
 
-    fn is_account_id(value: &str) -> bool {
-        value.contains(':') || (value.len() >= 24 && value.chars().all(|c| c.is_ascii_hexdigit()))
-    }
-
     fn kept_as_given(value: &str) -> bool {
         let id_and_name = value
             .strip_suffix(')')
             .and_then(|rest| rest.split_once(" ("))
             .is_some_and(|(id, _)| !id.is_empty() && !id.contains(' '));
-        value.is_empty() || value == "me" || Self::is_account_id(value) || id_and_name
+        value.is_empty() || value == "me" || Match::is_account_id(value) || id_and_name
     }
 
     fn assignee(value: &str, jira: &Jira) -> Result<String, Failure> {
-        let found = Match::find(jira, value)
-            .map_err(|fail| usage(format!("could not search Jira's people: {fail}")))?;
-        match found {
-        Match::One(one) if one["displayName"] == value => Ok(format!(
-            "{} ({value})",
-            one["accountId"].as_str().unwrap_or_default()
-        )),
-        Match::Several { ids, .. } => Err(usage(format!(
-            "assignee not set: Jira has {} people named '{value}': {}. Ask your user in the chat which one, then set assignee='<id> ({value})'.",
-            ids.len(),
-            ids.join(", ")
-        ))),
-        Match::One(other) => Err(Self::not_named(value, &[other["displayName"].as_str().unwrap_or_default().to_string()])),
-        Match::Nobody { names, .. } => Err(Self::not_named(value, &names)),
-    }
-    }
-
-    fn not_named(value: &str, names: &[String]) -> Failure {
-        let nearest = if names.is_empty() {
-            String::new()
-        } else {
-            format!(" Nearest: {}.", names.join(", "))
+        let unnamed = match Match::account(jira, value) {
+            Ok((id, name)) => return Ok(format!("{id} ({name})")),
+            Err(unnamed) => unnamed,
         };
-        usage(format!(
-        "assignee not set: nobody in Jira is named exactly '{value}'.{nearest} Ask your user in the chat who it is."
-    ))
+        let tail = match &unnamed {
+            Unnamed::Several { name, .. } => format!(", then set assignee='<id> ({name})'"),
+            _ => String::new(),
+        };
+        Err(usage(format!("assignee not set: {unnamed}{tail}.")))
     }
 
     fn fits(path: &str) -> Result<bool, std::io::Error> {

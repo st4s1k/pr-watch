@@ -39,3 +39,16 @@ fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_ticket_with_only_a_note_does_not_wait_for_a_decision() {
+    let conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let kept = json!([
+        {"id": "q1", "for": "architect", "blocks": "", "note": true, "answer": null},
+        {"id": "q2", "for": "lead", "blocks": "the build", "answer": null}
+    ]);
+    keep::Keep::on(&conn)
+        .note_put(QUESTIONS, "PRJ-2", &kept.to_string())
+        .unwrap();
+    assert_eq!(Card::blocking_questions(&conn, "PRJ-2"), vec!["lead"]);
+}

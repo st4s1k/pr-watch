@@ -178,6 +178,7 @@ impl Question {
             parts,
             pr,
             decision,
+            note,
         } = *new;
         let mut all = Self::all(conn, key);
         let id = format!("q{}", all.len() + 1);
@@ -185,6 +186,10 @@ impl Question {
             "asked": clock::stamp(now), "decided": null});
         if let Some(decision) = decision {
             one["decision"] = json!(decision);
+        }
+        if note {
+            one["note"] = json!(true);
+            one["blocks"] = json!("");
         }
         all.push(one);
         Self::keep_all(conn, key, &all)?;
@@ -198,6 +203,7 @@ pub(crate) struct NewQuestion<'a> {
     pub parts: &'a Value,
     pub pr: Option<&'a str>,
     pub decision: Option<&'a str>,
+    pub note: bool,
 }
 
 pub fn table() -> TableDef {

@@ -147,6 +147,12 @@ PR Watch lists it at the top of My tickets, "Questions for others", where your u
   sentence 25 words at most, plain words (the writing-std skill); a part that breaks it comes back with why.
 - Only a question that blocks stops its criterion. One with `--blocks none` is built as the ticket says meanwhile;
   the other criteria go on either way.
+- When the code already does what the ticket asks, go on with your pick and raise a note: the same parts, with
+  `--note` last instead of `--blocks` (`prw question $KEY --for "<who>" --file <file> --note`). Never raise a blocking
+  question for it. A note blocks nothing, and the ticket never waits for a decision on it. Example: story SHOP-40 asks
+  for the columns `void_reason` and `voided_at`, and migration `V12` already added both. Keep the columns, raise a
+  note that names `V12`, and go on. Why: the maintainer, 2026-11-12, a session stopped on a question the code had
+  already answered.
 - Their answer comes back as PR Watch's message, with the link to where it was decided. Run `prw decided $KEY <id>
   "<what you read, one line>"`, then put the decision, with its link, in `plan.md`, the PR's description and the
   story's status comment.

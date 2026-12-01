@@ -56,9 +56,17 @@ pub enum JiraWord<'a> {
         dir: &'a str,
     },
     Render(&'a str),
+    Parent {
+        key: &'a str,
+        parent: &'a str,
+    },
+    Assign {
+        key: &'a str,
+        who: &'a str,
+    },
 }
 
-const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | search <text> (finds up to 10 tickets whose text holds the words) | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] (replaces the story's whole For QA part) | row <KEY> <PR> <file>|--remove [--dry-run] (changes or removes only that PR's row of the Pull requests table) | line <KEY> <section> <old-line-match> <file>|--remove [--dry-run] (changes or removes only the one line under that heading that holds the words) | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
+const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | search <text> (finds up to 10 tickets whose text holds the words) | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] (replaces the story's whole For QA part) | row <KEY> <PR> <file>|--remove [--dry-run] (changes or removes only that PR's row of the Pull requests table) | line <KEY> <section> <old-line-match> <file>|--remove [--dry-run] (changes or removes only the one line under that heading that holds the words) | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc] | parent <KEY> <PARENT> | assign <KEY> <name|me|account id>";
 
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<JiraWord<'a>> {
     Ok(match rest {
@@ -109,6 +117,8 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<JiraWord<'a>> {
         ["changes", keys @ ..] if !keys.is_empty() => JiraWord::Changes(keys),
         ["attachments", key, dir] => JiraWord::Attachments { key, dir },
         ["render", file] => JiraWord::Render(file),
+        ["parent", key, parent] => JiraWord::Parent { key, parent },
+        ["assign", key, who] => JiraWord::Assign { key, who },
         _ => return Err(not_how(Word::Jira, WORDS)),
     })
 }

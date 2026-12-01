@@ -104,6 +104,17 @@ fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
 }
 
 #[test]
+fn the_first_prompt_names_the_jira_parent_and_assign_words() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for word in [
+        "prw jira parent <KEY> <PARENT>",
+        "prw jira assign <KEY> <name|me>",
+    ] {
+        assert!(first.contains(word), "{word}: {first}");
+    }
+}
+
+#[test]
 fn the_sessions_line_says_it_lists_the_card_the_chat_started_on() {
     let first = first_of(serde_json::json!({}), &[]);
     assert!(

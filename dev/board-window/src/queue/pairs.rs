@@ -202,6 +202,7 @@ impl Pairs {
         let top = Pairs::dirs_in(&self.root).into_iter().filter(|n| {
             !n.starts_with('.')
                 && n != "items"
+                && n != "digs"
                 && !Pairs::FOLDERS.contains(&format!("{n}/").as_str())
         });
         let states = Pairs::FOLDERS

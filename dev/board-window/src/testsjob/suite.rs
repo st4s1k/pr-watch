@@ -4,6 +4,7 @@ use crate::diskfull::DiskFull;
 use crate::ship::cargo::Cargo;
 use crate::ship::macwait::MacWait;
 use crate::ship::short;
+use crate::whole::Whole;
 
 const MOST_SLEEP: f64 = 60.0;
 pub const JOBS: u32 = 4;
@@ -46,7 +47,7 @@ impl SuiteEnd {
             }
             Ran::Done { status, lines } => (status, lines),
         };
-        let minutes = ((w.seconds() - t0) / 60.0).floor() as i64;
+        let minutes = Whole::of(((w.seconds() - t0) / 60.0).floor());
         let text = lines.join("\n");
         if status == 0 {
             w.say(&format!(

@@ -167,7 +167,7 @@ impl Claudes<'_> {
         self.table
             .iter()
             .find(|p| p.pid == pid && Self::runs_claude(&p.command))
-            .map(|p| now_ms - p.secs as i64 * 1000)
+            .map(|p| now_ms - p.secs.cast_signed() * 1000)
     }
 
     pub(super) fn read(&self, kept: &mut Kept, runner_pids: &HashSet<&str>) -> Sessions {

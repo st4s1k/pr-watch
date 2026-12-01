@@ -10,6 +10,7 @@ use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
 use jiff::{Timestamp, Zoned};
+use num_traits::ToPrimitive;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -152,7 +153,10 @@ impl Facts {
     }
 
     fn minutes_since(&self, at: Timestamp) -> f64 {
-        (self.now.timestamp().as_millisecond() - at.as_millisecond()) as f64 / 60000.0
+        (self.now.timestamp().as_millisecond() - at.as_millisecond())
+            .to_f64()
+            .unwrap_or_default()
+            / 60000.0
     }
 
     fn of<'a>(own: &'a [(&'static str, Vec<String>)], key: &str) -> &'a [String] {
@@ -300,7 +304,7 @@ impl Facts {
                 };
                 let (there, folder) = (
                     self.up.contains(l.4),
-                    self.folders.get(l.0).copied().unwrap_or(0) as i64,
+                    i64::try_from(self.folders.get(l.0).copied().unwrap_or(0)).unwrap_or(i64::MAX),
                 );
                 let mut found = vec![];
                 let held = shown.flying && shown.count.is_some_and(|c| c + 1 == folder);

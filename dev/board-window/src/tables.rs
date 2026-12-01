@@ -14,6 +14,7 @@ use crate::widths::{self, Widths};
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
+use num_traits::ToPrimitive;
 use prw_ui::tables::TableParts;
 
 pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
@@ -165,7 +166,7 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
         return 0.0;
     }
     ctx.request_repaint();
-    left as f32
+    left.to_f32().unwrap_or_default()
 }
 
 fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {

@@ -11,6 +11,7 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -104,7 +105,10 @@ pub(super) fn span(answer: &Path) -> Option<(Timestamp, Timestamp)> {
 fn took(answer: &Path) -> Option<f64> {
     let (began, written) = span(answer)?;
     Some(round(
-        (written.as_millisecond() - began.as_millisecond()) as f64 / 60000.0,
+        (written.as_millisecond() - began.as_millisecond())
+            .to_f64()
+            .unwrap_or_default()
+            / 60000.0,
         1,
     ))
 }

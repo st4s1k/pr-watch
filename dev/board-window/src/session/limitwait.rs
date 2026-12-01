@@ -34,7 +34,7 @@ impl LimitWait {
         };
         let seconds = (again.as_millisecond() - now.as_millisecond() + 999).div_euclid(1000);
         LimitWait {
-            seconds: seconds as u64,
+            seconds: seconds.cast_unsigned(),
             again: format!(
                 "again at {} (the limit resets {})",
                 reset.clock(again),

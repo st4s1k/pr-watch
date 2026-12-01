@@ -1,5 +1,6 @@
 use super::World;
 use crate::progress::lines::Lines;
+use crate::whole::Whole;
 use crate::Error;
 use serde_json::Value;
 
@@ -57,7 +58,7 @@ impl MacWait {
     pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
         let oldest = waits.iter().filter_map(|m| m.since).min_by(f64::total_cmp);
         let since =
-            oldest.and_then(|t| jiff::Timestamp::from_millisecond((t * 1000.0) as i64).ok());
+            oldest.and_then(|t| jiff::Timestamp::from_millisecond(Whole::of(t * 1000.0)).ok());
         format!(
             "{prefix}holds: {}{}",
             Self::who_waits(waits),

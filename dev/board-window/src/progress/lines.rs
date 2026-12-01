@@ -66,7 +66,7 @@ impl Lines {
         }
         let long = format!("{:.60}", n.abs());
         let (whole, frac) = long.split_once('.').unwrap_or((&long, ""));
-        let first = frac.as_bytes().first().map_or(0, |d| d - b'0') as u64;
+        let first = u64::from(frac.as_bytes().first().map_or(0, |d| d - b'0'));
         let up = frac.as_bytes().get(1).is_some_and(|d| *d >= b'5');
         let tenths = whole.parse::<u64>().unwrap_or(0) * 10 + first + u64::from(up);
         let sign = if n < 0.0 && tenths > 0 { "-" } else { "" };

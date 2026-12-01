@@ -175,7 +175,8 @@ impl Push {
                 titles[..at].iter().filter(|t| **t == titles[at]).count(),
                 titles[at + 1..].contains(&titles[at]),
             );
-            after || w.not_last_part(folder, &titles[at], before as u32)
+            let before = u32::try_from(before).unwrap_or(u32::MAX);
+            after || w.not_last_part(folder, &titles[at], before)
         };
         if !titles.is_empty() && (0..titles.len()).all(|at| not_last(&mut *w, at)) {
             "patch"

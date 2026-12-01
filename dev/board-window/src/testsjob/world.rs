@@ -354,7 +354,7 @@ impl SonarWorld for Real {
             .env("PR_WATCH_TOOLS", &self.ship.q.tools)
             .stdin(Stdio::null());
         let ended = limited::run(&mut scan, SCAN_LIMIT, &|| false, &mut |child| {
-            unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+            unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
         });
         let note = ended.log.contains(STARTED).then(|| STARTED.to_string());
         let said = Some(scan_error(&ended.log)).filter(|said| !said.is_empty());

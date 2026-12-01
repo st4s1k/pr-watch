@@ -218,8 +218,8 @@ pub(super) fn newer(a: &str, b: &str) -> bool {
     let (x, y) = (key(a), key(b));
     for i in 0..x.len().max(y.len()) {
         let (p, q) = (
-            x.get(i).map(|n| *n as i64).unwrap_or(-1),
-            y.get(i).map(|n| *n as i64).unwrap_or(-1),
+            x.get(i).copied().map_or(-1, u64::cast_signed),
+            y.get(i).copied().map_or(-1, u64::cast_signed),
         );
         if p != q {
             return p > q;

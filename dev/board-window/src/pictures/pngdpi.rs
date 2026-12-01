@@ -1,4 +1,5 @@
 use crate::Error;
+use num_traits::ToPrimitive;
 const PNG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 pub struct PngDpi;
@@ -9,7 +10,8 @@ impl PngDpi {
     }
 
     fn round(x: f64) -> u32 {
-        x.round_ties_even() as u32
+        let end = if x > 0.0 { u32::MAX } else { 0 };
+        x.round_ties_even().to_u32().unwrap_or(end)
     }
 
     pub fn size(data: &[u8], file: &str, scale: Option<u32>) -> Result<(u32, u32), Error> {
@@ -23,7 +25,7 @@ impl PngDpi {
             let kind = &data[at + 4..at + 8];
             if kind == b"pHYs" && at + 17 <= data.len() {
                 scale = Some(if data[at + 16] == 1 {
-                    Self::round(Self::be(data, at + 8) as f64 * 0.0254 / 72.0).max(1)
+                    Self::round(f64::from(Self::be(data, at + 8)) * 0.0254 / 72.0).max(1)
                 } else {
                     1
                 });
@@ -33,10 +35,10 @@ impl PngDpi {
             }
             at += 12 + Self::be(data, at) as usize;
         }
-        let scale = scale.unwrap_or(1) as f64;
+        let scale = f64::from(scale.unwrap_or(1));
         Ok((
-            Self::round(width as f64 / scale),
-            Self::round(height as f64 / scale),
+            Self::round(f64::from(width) / scale),
+            Self::round(f64::from(height) / scale),
         ))
     }
 
@@ -53,7 +55,7 @@ impl PngDpi {
                 out.extend_from_slice(&data[at..end]);
             }
             if kind == b"IHDR" {
-                let per_metre = Self::round(dpi as f64 / 0.0254).to_be_bytes();
+                let per_metre = Self::round(f64::from(dpi) / 0.0254).to_be_bytes();
                 let mut chunk = vec![0, 0, 0, 9];
                 chunk.extend_from_slice(b"pHYs");
                 chunk.extend_from_slice(&per_metre);

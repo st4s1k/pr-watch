@@ -12,12 +12,14 @@ use crate::theme::{
     regular, Tone, ACCENT, BODY, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT,
     TEXT2, TEXT3,
 };
+use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
     Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
 };
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 
 pub const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -99,7 +101,7 @@ impl Spec {
         let was = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, name) in DAYS.iter().enumerate() {
-            let day = i as f64 + 1.0;
+            let day = i.to_f64().unwrap_or_default() + 1.0;
             let (rect, res) = ui.allocate_exact_size(vec2(DAY, CONTROL_HIGH), Sense::click());
             let lit = self.value == day;
             res.widget_info(|| {
@@ -142,7 +144,8 @@ impl Spec {
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, name) in ["Monday", "Now"].iter().enumerate() {
             let (rect, res) = ui.allocate_exact_size(vec2(FROM, CONTROL_HIGH), Sense::click());
-            let lit = self.value == i as f64;
+            let at = i.to_f64().unwrap_or_default();
+            let lit = self.value == at;
             res.widget_info(|| {
                 WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label))
             });
@@ -172,7 +175,7 @@ impl Spec {
                 text,
             );
             if res.clicked() {
-                write(b, self, i as f64);
+                write(b, self, at);
             }
         }
         ui.spacing_mut().item_spacing.x = was;
@@ -180,7 +183,7 @@ impl Spec {
 
     fn hour(&self, ui: &mut Ui, b: &mut Board) {
         let hours: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
-        let shown = format!("{:02}:00", self.value as i64);
+        let shown = format!("{:02}:00", Whole::of(self.value));
         if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[])
         {
             write(b, self, pick[..2].parse().unwrap_or(self.value));
@@ -307,7 +310,7 @@ impl Spec {
 pub fn tenth(n: f64) -> String {
     let n = (n * 10.0).round() / 10.0;
     if n.fract() == 0.0 {
-        format!("{}", n as i64)
+        format!("{}", Whole::of(n))
     } else {
         format!("{n:.1}")
     }
@@ -555,7 +558,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
 }
 
 pub fn day_name(n: f64) -> String {
-    DAYS[(n as usize).clamp(1, 7) - 1].to_string()
+    DAYS[Whole::count(n).clamp(1, 7) - 1].to_string()
 }
 
 pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
@@ -564,7 +567,7 @@ pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
         return;
     }
     let value = if n.fract() == 0.0 {
-        json!(n as i64)
+        json!(Whole::of(n))
     } else {
         json!(n)
     };

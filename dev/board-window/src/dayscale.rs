@@ -1,4 +1,6 @@
 use crate::read::{list, num};
+use crate::whole::Whole;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
@@ -64,13 +66,16 @@ impl DayScale {
     pub fn y_marks(base: f64, floor: f64, high: f64) -> Vec<(f64, String)> {
         let (base, high) = (base + floor, high - floor);
         let s = Self::step(high);
-        let places = (-s.log10()).ceil().max(0.0) as usize;
+        let places = Whole::count((-s.log10()).ceil());
         let top = Self::hundred(base, high);
         let one: f64 = Self::plain(base, 1).parse().unwrap_or(base);
         let reads_round = (one / s).fract().abs() < EPS && (base - one).abs() > EPS;
         let own = Self::plain(base, if reads_round { 2 } else { 1 });
-        let round = ((base / s).floor() as i64 + 1..)
-            .map(|k| (k as f64 * s, k as f64 * s - base))
+        let round = (Whole::of((base / s).floor()) + 1..)
+            .map(|k| {
+                let whole = k.to_f64().unwrap_or_default() * s;
+                (whole, whole - base)
+            })
             .take_while(|(_, v)| *v <= high + EPS)
             .filter(|(_, v)| *v + EPS >= s && top.is_none_or(|t| t - *v + EPS >= s))
             .filter(|(_, v)| top.is_none_or(|t| (t - *v).abs() > EPS))

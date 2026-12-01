@@ -3,6 +3,7 @@ use super::process::Process;
 use super::{short, wait_for_room, ShipWorld};
 use crate::diskfull::DiskFull;
 use crate::program::Program;
+use crate::whole::Whole;
 use regex::Regex;
 use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
@@ -465,7 +466,8 @@ impl Cargo<'_> {
                 jiff::Zoned::now().strftime("%H:%M:%S")
             ),
         );
-        let before = fs::metadata(self.log).map_or(0, |m| m.len() as usize);
+        let before =
+            fs::metadata(self.log).map_or(0, |m| usize::try_from(m.len()).unwrap_or(usize::MAX));
         let began = Instant::now();
         let (status, why) = if name == Lints::STEP {
             self.gate(args)
@@ -476,7 +478,7 @@ impl Cargo<'_> {
             self.log,
             &format!(
                 "{}\n",
-                Self::took((began.elapsed().as_millis() as f64 / 1000.0).round() as u64)
+                Self::took(Whole::unsigned(began.elapsed().as_secs_f64().round()))
             ),
         );
         if !why.is_empty() {

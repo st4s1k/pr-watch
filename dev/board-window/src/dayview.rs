@@ -13,12 +13,14 @@ use crate::theme::{
 use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
+use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
     Points, VLine,
 };
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
 pub const WHO: [(&str, &str, egui::Color32); 3] = [
@@ -34,11 +36,15 @@ const STRIP: f64 = 0.2;
 pub struct DayView;
 
 impl DayView {
+    pub fn start(d: &Value) -> i64 {
+        Whole::of(num(d, "start"))
+    }
+
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let days = list(&u.chart["days"]).to_vec();
         let at = days
             .iter()
-            .position(|d| b.day == Some(num(d, "start") as i64))
+            .position(|d| b.day == Some(Self::start(d)))
             .or_else(|| days.iter().position(|d| d["today"].as_bool() == Some(true)))
             .or(days.len().checked_sub(1));
         let Some(i) = at else {
@@ -115,7 +121,7 @@ impl DayView {
             };
             if let Some(before) = i.checked_sub(1).map(|j| &days[j]) {
                 if Controls::walk(ui, Icon::Left, &short(before), true) {
-                    b.day = Some(num(before, "start") as i64);
+                    b.day = Some(Self::start(before));
                 }
             }
             let first = WeekAxis::hour(0);
@@ -129,7 +135,7 @@ impl DayView {
             );
             if let Some(after) = days.get(i + 1) {
                 if Controls::walk(ui, Icon::Right, &short(after), false) {
-                    b.day = Some(num(after, "start") as i64);
+                    b.day = Some(Self::start(after));
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -188,7 +194,7 @@ impl DayView {
 
     fn table(ui: &mut Ui, d: &Value) {
         let (total, most) = (&d["who"]["total"], &d["who"]["most"]);
-        egui::Grid::new(("day table", num(d, "start") as i64))
+        egui::Grid::new(("day table", Self::start(d)))
             .num_columns(3)
             .spacing([24.0, 4.0])
             .show(ui, |ui| {
@@ -325,7 +331,7 @@ impl DayView {
         let today = d["today"].as_bool() == Some(true);
         ui.visuals_mut().override_text_color = Some(TEXT3);
         let shown = Plot::new("day chart")
-            .id(egui::Id::unique(("day chart", num(d, "start") as i64)))
+            .id(egui::Id::unique(("day chart", Self::start(d))))
             .height(CHART_HIGH)
             .show_background(false)
             .allow_drag(false)
@@ -341,7 +347,7 @@ impl DayView {
             .x_grid_spacer(move |_| {
                 (0..=24)
                     .map(|h| GridMark {
-                        value: from + h as f64 * hour_x,
+                        value: from + f64::from(h) * hour_x,
                         step_size: if h % 3 == 0 { 3.0 * hour_x } else { hour_x },
                     })
                     .collect()
@@ -359,8 +365,8 @@ impl DayView {
             .x_axis_formatter(move |m, _| {
                 let h = ((m.value - from) / hour_x).round();
                 let on = (m.value - (from + h * hour_x)).abs() < 1e-6;
-                if on && (h as usize).is_multiple_of(3) && h < 24.0 {
-                    WeekAxis::hour(h as usize)
+                if on && Whole::count(h).is_multiple_of(3) && h < 24.0 {
+                    WeekAxis::hour(Whole::count(h))
                 } else {
                     String::new()
                 }
@@ -492,7 +498,7 @@ impl DayView {
         let rect = shown.response.rect;
         crate::parts::record(ui, "DAY CHART", rect, rect);
         if let Some(at) = shown.inner.filter(|at| (from..to).contains(&at.x)) {
-            let h = (((at.x - from) / hour_x).floor() as usize).min(23);
+            let h = Whole::count(((at.x - from) / hour_x).floor()).min(23);
             shown
                 .response
                 .on_hover_ui_at_pointer(|ui| Self::hover(ui, d, h));
@@ -519,11 +525,12 @@ impl DayView {
                 .enumerate()
                 .map(|(n, h)| {
                     let tall = num(h, key) / most * strip;
-                    let bar = Bar::new(from + (n as f64 + 0.5) * hour_x, tall)
-                        .width(hour_x * 0.8)
-                        .base_offset(base[n])
-                        .fill(colour.gamma_multiply(0.85))
-                        .stroke(egui::Stroke::NONE);
+                    let bar =
+                        Bar::new(from + (n.to_f64().unwrap_or_default() + 0.5) * hour_x, tall)
+                            .width(hour_x * 0.8)
+                            .base_offset(base[n])
+                            .fill(colour.gamma_multiply(0.85))
+                            .stroke(egui::Stroke::NONE);
                     base[n] += tall;
                     bar
                 })

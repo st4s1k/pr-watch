@@ -876,12 +876,12 @@ impl World for Real {
 
     fn docs_swept_at(&mut self) -> Option<i64> {
         let ago = files::age_of(&self.state(".docswept"))?;
-        Some(self.seconds() - ago as i64)
+        Some(self.seconds() - ago.cast_signed())
     }
 
     fn docs_wait_began(&mut self) -> Option<i64> {
         let ago = files::age_of(&self.state(".docswait"))?;
-        Some(self.seconds() - ago as i64)
+        Some(self.seconds() - ago.cast_signed())
     }
 
     fn docs_stopped(&mut self) -> Option<String> {

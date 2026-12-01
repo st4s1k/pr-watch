@@ -6,6 +6,7 @@ use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Frame, Id, Label, Layout, Margin, Rect,
     Response, RichText, Sense, Stroke, Ui, UiBuilder,
 };
+use num_traits::ToPrimitive;
 use std::f32::consts::FRAC_PI_2;
 
 pub const SIDE: i8 = 16;
@@ -218,7 +219,7 @@ fn fold(
                 };
                 let inside = Frame::new()
                     .inner_margin(Margin {
-                        left: (wide + GAP) as i8,
+                        left: (wide + GAP).to_i8().unwrap_or(i8::MAX),
                         ..Margin::ZERO
                     })
                     .show(ui, |ui| {

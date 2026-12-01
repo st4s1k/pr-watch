@@ -3,7 +3,9 @@ use crate::curve::WEEK_MS;
 use crate::gate::{day_end_of, keep_line};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::{Usage, KEEP_DAY};
+use crate::whole::Whole;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
 pub struct Step {
@@ -50,13 +52,13 @@ pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
     let first = Clock::date_of(start, tz)?;
     let mut breaks = vec![start];
     for d in 0..=7 {
-        let day = Clock::at(first, d, (end * 3600.0).ceil() as i64, tz)?;
+        let day = Clock::at(first, d, Whole::of((end * 3600.0).ceil()), tz)?;
         let work = (1..=5).contains(&Clock::weekday(day, tz)?);
-        if (work || daily) && day > start && (day as f64) < start as f64 + WEEK_MS {
+        if (work || daily) && day > start && day.to_f64()? < start.to_f64()? + WEEK_MS {
             breaks.push(day);
         }
     }
-    let x = |t: i64| (t - start) as f64 / WEEK_MS * 100.0;
+    let x = |t: i64| (t - start).to_f64().unwrap_or_default() / WEEK_MS * 100.0;
     let mut steps: Vec<Step> = vec![];
     for (i, &t) in breaks.iter().enumerate() {
         let y = 100.0 - Clock::kept_left(t, reset, end, day, weekend, most, tz)?;

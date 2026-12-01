@@ -9,6 +9,7 @@ use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
 use crate::reader::procs::{self, Proc};
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -316,7 +317,11 @@ impl<'a> Look<'a> {
                         Stuck::from_line(
                             "suite",
                             at,
-                            suite_minutes(self.log).filter(|m| *m != 0).unwrap_or(45) as f64,
+                            suite_minutes(self.log)
+                                .filter(|m| *m != 0)
+                                .unwrap_or(45)
+                                .to_f64()
+                                .unwrap_or_default(),
                             None,
                         )
                     })

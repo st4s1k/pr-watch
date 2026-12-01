@@ -4,6 +4,7 @@ use crate::gate::{builds_of, own_line, pace_ms, piece_x, At, OwnLine, FREE_MS};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
 const ON: f64 = 1e-6;
@@ -162,7 +163,7 @@ fn next_on(u: &Usage, room: &Value, tz: &TimeZone) -> Option<(f64, bool)> {
     if room["budget"] == true && room["fits"] == false {
         return match room["at"].as_f64() {
             Some(at) => Some((at, false)),
-            None => Some((pace_ms(u, tz)?.to as f64 - FREE_MS, true)),
+            None => Some((pace_ms(u, tz)?.to.to_f64()? - FREE_MS, true)),
         };
     }
     None
@@ -219,7 +220,7 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
     let go = match (waits, next, start) {
         (false, ..) => None,
         (_, Some((at, _)), Some(start)) => {
-            Some([xn.max((at - start as f64) / WEEK_MS * 100.0), own])
+            Some([xn.max((at - start.to_f64()?) / WEEK_MS * 100.0), own])
         }
         _ => way.get(1).copied(),
     };
@@ -242,7 +243,7 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
 pub fn allowed_of(u: &Usage, tz: &TimeZone) -> Option<f64> {
     let pace = pace_ms(u, tz);
     let now = match &pace {
-        Some(l) => Some(l.x(l.now as f64)),
+        Some(l) => Some(l.x(l.now.to_f64()?)),
         None => u.line().and_then(|l| l.calendar),
     };
     if let (Some(line), Some(x)) = (own_line(u, tz), now) {
@@ -259,8 +260,8 @@ pub fn allowed_at(u: &Usage, minutes: f64, tz: &TimeZone) -> Option<f64> {
     let (Some(l), Some(own)) = (pace, own) else {
         return allowed_of(u, tz);
     };
-    let at = l.now as f64 + minutes * 60000.0;
-    (at < l.to as f64 - FREE_MS).then(|| own.at(l.x(at)))
+    let at = l.now.to_f64()? + minutes * 60000.0;
+    (at < l.to.to_f64()? - FREE_MS).then(|| own.at(l.x(at)))
 }
 
 pub fn reaches_at(u: &Usage, used: f64, tz: &TimeZone) -> Option<f64> {
@@ -272,6 +273,6 @@ pub fn reaches_at(u: &Usage, used: f64, tz: &TimeZone) -> Option<f64> {
     if own.end.is_some_and(|end| x > end) {
         x = own.end? + (used - builds_of(u)?).max(0.0) / own.slope;
     }
-    let at = l.to as f64 - WEEK_MS + x / 100.0 * WEEK_MS;
-    (at < l.to as f64 - FREE_MS).then_some(at)
+    let at = l.to.to_f64()? - WEEK_MS + x / 100.0 * WEEK_MS;
+    (at < l.to.to_f64()? - FREE_MS).then_some(at)
 }

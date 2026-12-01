@@ -7,6 +7,7 @@ use eframe::egui::{
     Ui,
 };
 use egui_extras::Column;
+use num_traits::ToPrimitive;
 use prw_ui::spin::Spin;
 use prw_ui::tables::TableParts;
 use std::sync::{Arc, Mutex};
@@ -219,7 +220,7 @@ impl LoadPanel {
         let mut table = TableParts::builder(ui, "load panel")
             .sense(Sense::hover())
             .striped(false);
-        let own = rows.len() as f32 * TableParts::ROW_HIGH;
+        let own = rows.len().to_f32().unwrap_or_default() * TableParts::ROW_HIGH;
         table = table
             .vscroll(true)
             .min_scrolled_height(own.min(high))
@@ -269,9 +270,10 @@ impl LoadPanel {
     }
 
     fn size(bytes: u64) -> String {
+        let float = |n: u64| n.to_f64().unwrap_or_default();
         match bytes {
-            b if b >= 10 * GB => format!("{:.0}\u{a0}GB", b as f64 / GB as f64),
-            b if b >= GB => format!("{:.1}\u{a0}GB", b as f64 / GB as f64),
+            b if b >= 10 * GB => format!("{:.0}\u{a0}GB", float(b) / float(GB)),
+            b if b >= GB => format!("{:.1}\u{a0}GB", float(b) / float(GB)),
             b => format!("{}\u{a0}MB", b / MB),
         }
     }

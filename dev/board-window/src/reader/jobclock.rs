@@ -195,7 +195,11 @@ impl JobClock {
         let queued = v["queued"]
             .as_array()
             .map(Vec::len)
-            .or_else(|| v["queued"].as_u64().map(|n| n as usize))
+            .or_else(|| {
+                v["queued"]
+                    .as_u64()
+                    .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
+            })
             .unwrap_or(0);
         Ok(Some((at, queued)))
     }

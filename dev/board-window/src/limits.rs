@@ -3,8 +3,10 @@ use crate::curve::{free_x, pause_y, shape_of, WEEK_MS};
 use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
+use crate::whole::Whole;
 use eframe::egui::{Context, Id};
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
 const STEP: f64 = 0.1;
@@ -33,7 +35,7 @@ impl Limits {
     pub fn ring(room: &Value, start: i64, now_y: f64) -> Option<At> {
         let at = room.as_object().and(room["at"].as_f64())?;
         let spend = room["running"].as_f64().unwrap_or(0.0) + room["cost"].as_f64().unwrap_or(0.0);
-        Some([(at - start as f64) / WEEK_MS * 100.0, now_y + spend])
+        Some([(at - start.to_f64()?) / WEEK_MS * 100.0, now_y + spend])
     }
 
     pub fn limits(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
@@ -48,7 +50,7 @@ impl Limits {
         let quiet = matches!(mode, Mode::Calendar | Mode::Budget | Mode::Rate).then_some(s.opens);
         let free = start
             .filter(|_| mode == Mode::Auto)
-            .and_then(|st| free_x(&shape_of(&u.gate), st + WEEK_MS as i64, tz));
+            .and_then(|st| free_x(&shape_of(&u.gate), st + Whole::of(WEEK_MS), tz));
         let ring = start
             .zip(s.points.last())
             .and_then(|(st, now)| Self::ring(room, st, now[1]));

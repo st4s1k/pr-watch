@@ -13,9 +13,11 @@ use super::stages::{self, Stage, StageName};
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
+use crate::whole::Whole;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -81,7 +83,7 @@ fn seconds(stage: &str, v: &Value) -> Result<u64, Error> {
         .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
     given
         .filter(|x| x.is_finite())
-        .map(|x| x.max(0.0) as u64)
+        .map(Whole::unsigned)
         .ok_or_else(|| {
             Error::Unread(format!(
                 "{FILE}: held {stage} {v} is not a number of seconds"
@@ -181,7 +183,10 @@ fn minutes(
     stop: Timestamp,
     held: u64,
 ) -> Option<u64> {
-    let wall = (end.unwrap_or(stop).as_second() - start?.as_second()).max(0) as u64 / 60;
+    let wall = (end.unwrap_or(stop).as_second() - start?.as_second())
+        .max(0)
+        .cast_unsigned()
+        / 60;
     Some(wall.saturating_sub(held / 60))
 }
 
@@ -323,7 +328,7 @@ fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastSte
             && s.lane == "tools"
             && matches!(s.label.as_str(), "build" | "review")
     })?;
-    let age = (stop.as_second() - s.step_at?).max(0) as u64;
+    let age = (stop.as_second() - s.step_at?).max(0).cast_unsigned();
     Some(LastStep {
         words: s.step_words.clone(),
         age,
@@ -370,7 +375,8 @@ pub fn read(
         } else {
             f.what.as_str()
         };
-        let since = hours_minutes(minutes(Some(f.at), None, stop, 0).unwrap_or(0) as f64);
+        let waited = minutes(Some(f.at), None, stop, 0).unwrap_or(0);
+        let since = hours_minutes(waited.to_f64().unwrap_or_default());
         let detail = format!("{what} failed · a fix session works on it · {since}");
         all[1] = Stage::new(
             StageName::Check,

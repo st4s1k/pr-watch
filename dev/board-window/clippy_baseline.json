@@ -4,13 +4,11 @@
     "clippy::unwrap_used": 9
   },
   "src/board.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::default_trait_access": 3,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unwrap_used": 3
   },
   "src/budget.rs": {
-    "clippy::cast_precision_loss": 7,
     "clippy::float_cmp": 1,
     "clippy::manual_midpoint": 1,
     "clippy::redundant_closure_for_method_calls": 1
@@ -19,7 +17,6 @@
     "clippy::map_unwrap_or": 1
   },
   "src/cards.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::needless_pass_by_value": 2,
     "clippy::return_self_not_must_use": 9
   },
@@ -36,9 +33,6 @@
     "clippy::unwrap_used": 1
   },
   "src/clock.rs": {
-    "clippy::cast_possible_truncation": 7,
-    "clippy::cast_possible_wrap": 2,
-    "clippy::cast_precision_loss": 2,
     "clippy::many_single_char_names": 1
   },
   "src/cmds/buildcost.rs": {
@@ -196,7 +190,6 @@
     "clippy::expect_used": 4
   },
   "src/cmds/sidebyside.rs": {
-    "clippy::cast_lossless": 5,
     "clippy::cast_possible_truncation": 1,
     "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1,
@@ -320,14 +313,10 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/control/builder.rs": {
-    "clippy::cast_lossless": 1,
-    "clippy::cast_possible_truncation": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/control/health.rs": {
     "clippy::bool_to_int_with_if": 1,
-    "clippy::cast_possible_wrap": 1,
-    "clippy::cast_precision_loss": 1,
     "clippy::expect_used": 1
   },
   "src/control/holds.rs": {
@@ -340,10 +329,6 @@
   "src/control/mod.rs": {
     "clippy::map_unwrap_or": 2,
     "clippy::needless_pass_by_value": 1
-  },
-  "src/control/pause.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1
   },
   "src/control/start.rs": {
     "clippy::needless_for_each": 1
@@ -359,30 +344,16 @@
     "clippy::needless_pass_by_value": 1
   },
   "src/curve.rs": {
-    "clippy::cast_possible_truncation": 2,
-    "clippy::cast_precision_loss": 2,
     "clippy::manual_midpoint": 1
   },
   "src/days.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 3,
     "clippy::float_cmp": 1
   },
-  "src/dayscale.rs": {
-    "clippy::cast_possible_truncation": 2,
-    "clippy::cast_precision_loss": 2,
-    "clippy::cast_sign_loss": 1
-  },
   "src/dayview.rs": {
-    "clippy::cast_lossless": 1,
-    "clippy::cast_possible_truncation": 8,
-    "clippy::cast_precision_loss": 1,
-    "clippy::cast_sign_loss": 3,
     "clippy::many_single_char_names": 1,
     "clippy::map_unwrap_or": 1
   },
   "src/daywho.rs": {
-    "clippy::cast_precision_loss": 3,
     "clippy::float_cmp": 2
   },
   "src/diskfull.rs": {
@@ -410,7 +381,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/flight.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::if_not_else": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -418,25 +388,15 @@
     "clippy::cloned_instead_of_copied": 1
   },
   "src/gate.rs": {
-    "clippy::cast_precision_loss": 6,
     "clippy::ref_option": 1
   },
   "src/gatebox.rs": {
-    "clippy::cast_possible_truncation": 4,
-    "clippy::cast_precision_loss": 3,
-    "clippy::cast_sign_loss": 1,
     "clippy::float_cmp": 3
-  },
-  "src/gatewords.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 2
   },
   "src/githooks.rs": {
     "clippy::map_unwrap_or": 1
   },
   "src/guard.rs": {
-    "clippy::cast_lossless": 4,
-    "clippy::cast_possible_truncation": 2,
     "clippy::expect_used": 3,
     "clippy::match_same_arms": 1,
     "clippy::unnested_or_patterns": 1,
@@ -458,13 +418,7 @@
     "clippy::semicolon_if_nothing_returned": 7
   },
   "src/keepsteps.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 3,
     "clippy::float_cmp": 1
-  },
-  "src/limits.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1
   },
   "src/links.rs": {
     "clippy::expect_used": 3
@@ -477,18 +431,12 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/loadmeter.rs": {
-    "clippy::cast_possible_truncation": 3,
-    "clippy::cast_precision_loss": 10,
-    "clippy::cast_sign_loss": 1,
     "clippy::float_cmp": 1
   },
   "src/loadpanel.rs": {
-    "clippy::cast_precision_loss": 5,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/loadreading.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/loops/batch.rs": {
@@ -509,8 +457,6 @@
     "clippy::nonminimal_bool": 1
   },
   "src/loops/gatewait.rs": {
-    "clippy::cast_possible_wrap": 5,
-    "clippy::cast_sign_loss": 1,
     "clippy::expect_used": 1
   },
   "src/loops/pass.rs": {
@@ -531,10 +477,6 @@
   "src/loops/tools.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
-  "src/memory.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_sign_loss": 1
-  },
   "src/now.rs": {
     "clippy::map_unwrap_or": 1,
     "clippy::semicolon_if_nothing_returned": 2
@@ -543,7 +485,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/orders.rs": {
-    "clippy::cast_precision_loss": 2,
     "clippy::single_match_else": 1
   },
   "src/pages.rs": {
@@ -558,9 +499,6 @@
   "src/paths.rs": {
     "clippy::float_cmp": 1
   },
-  "src/pause.rs": {
-    "clippy::cast_precision_loss": 6
-  },
   "src/pictures/chrome.rs": {
     "clippy::map_unwrap_or": 1
   },
@@ -568,16 +506,8 @@
     "clippy::redundant_closure_for_method_calls": 2,
     "clippy::unwrap_used": 6
   },
-  "src/pictures/pngdpi.rs": {
-    "clippy::cast_lossless": 5,
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_sign_loss": 1
-  },
   "src/pictures/realwords.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/pictures/word.rs": {
-    "clippy::cast_possible_truncation": 1
   },
   "src/pin.rs": {
     "clippy::semicolon_if_nothing_returned": 2
@@ -592,7 +522,6 @@
     "clippy::if_not_else": 1
   },
   "src/progress/lines.rs": {
-    "clippy::cast_lossless": 1,
     "clippy::expect_used": 1
   },
   "src/progress/mod.rs": {
@@ -646,7 +575,6 @@
     "clippy::single_match_else": 1
   },
   "src/reader/buildcosts.rs": {
-    "clippy::cast_precision_loss": 1,
     "clippy::expect_used": 1,
     "clippy::needless_for_each": 1,
     "clippy::needless_pass_by_value": 1
@@ -654,9 +582,6 @@
   "src/reader/checklog.rs": {
     "clippy::expect_used": 1,
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/reader/claudes.rs": {
-    "clippy::cast_possible_wrap": 1
   },
   "src/reader/donegit.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
@@ -668,7 +593,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/reader/flight.rs": {
-    "clippy::cast_precision_loss": 2,
     "clippy::nonminimal_bool": 1,
     "clippy::unnecessary_wraps": 1
   },
@@ -676,37 +600,25 @@
     "clippy::expect_used": 1
   },
   "src/reader/hang.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 10,
-    "clippy::cast_sign_loss": 1,
     "clippy::expect_used": 1
   },
   "src/reader/items.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
     "clippy::ref_option": 1
   },
-  "src/reader/jobclock.rs": {
-    "clippy::cast_possible_truncation": 1
-  },
   "src/reader/jobrows.rs": {
     "clippy::map_unwrap_or": 1
   },
   "src/reader/jobs.rs": {
-    "clippy::cast_possible_wrap": 2,
     "clippy::expect_used": 4,
-    "clippy::many_single_char_names": 1,
-    "clippy::map_unwrap_or": 2
+    "clippy::many_single_char_names": 1
   },
   "src/reader/lanes.rs": {
     "clippy::expect_used": 1,
     "clippy::nonminimal_bool": 1
   },
-  "src/reader/laststep.rs": {
-    "clippy::cast_possible_wrap": 1
-  },
   "src/reader/log.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::cast_possible_truncation": 1
+    "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/reader/models.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
@@ -716,17 +628,13 @@
     "clippy::return_self_not_must_use": 1
   },
   "src/reader/order.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_sign_loss": 1,
     "clippy::needless_for_each": 1
   },
   "src/reader/parts.rs": {
-    "clippy::cast_possible_truncation": 3,
     "clippy::expect_used": 6,
     "clippy::single_match_else": 1
   },
   "src/reader/partsrow.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::nonminimal_bool": 2
   },
   "src/reader/procs.rs": {
@@ -745,22 +653,16 @@
   },
   "src/reader/sessions.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::cast_precision_loss": 1,
     "clippy::map_unwrap_or": 1
   },
   "src/reader/settings.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "src/reader/shares.rs": {
-    "clippy::cast_possible_wrap": 1
-  },
   "src/reader/ship.rs": {
-    "clippy::cast_precision_loss": 3,
     "clippy::manual_midpoint": 1,
     "clippy::unwrap_used": 2
   },
   "src/reader/shipped.rs": {
-    "clippy::cast_precision_loss": 6,
     "clippy::expect_used": 1,
     "clippy::if_not_else": 1
   },
@@ -777,7 +679,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/reader/stages.rs": {
-    "clippy::cast_precision_loss": 4,
     "clippy::expect_used": 2,
     "clippy::return_self_not_must_use": 5
   },
@@ -801,24 +702,13 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/reader/testsjob.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_possible_wrap": 1,
-    "clippy::cast_sign_loss": 2,
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/reader/tools.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1,
-    "clippy::cast_sign_loss": 3
   },
   "src/reader/usage.rs": {
     "clippy::redundant_closure_for_method_calls": 2
   },
   "src/reader/watchdog.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/reader/when.rs": {
-    "clippy::cast_sign_loss": 1
   },
   "src/restart.rs": {
     "clippy::struct_excessive_bools": 1,
@@ -832,12 +722,10 @@
     "clippy::unwrap_used": 6
   },
   "src/runners.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::if_not_else": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/session/agy.rs": {
-    "clippy::cast_precision_loss": 1,
     "clippy::expect_used": 2
   },
   "src/session/chain.rs": {
@@ -851,9 +739,6 @@
   },
   "src/session/ends.rs": {
     "clippy::expect_used": 1
-  },
-  "src/session/limitwait.rs": {
-    "clippy::cast_sign_loss": 1
   },
   "src/session/mod.rs": {
     "clippy::nonminimal_bool": 1,
@@ -878,9 +763,6 @@
   },
   "src/ship/cargo.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::cast_possible_truncation": 2,
-    "clippy::cast_precision_loss": 1,
-    "clippy::cast_sign_loss": 1,
     "clippy::expect_used": 4,
     "clippy::redundant_closure_for_method_calls": 1
   },
@@ -899,27 +781,15 @@
   "src/ship/hold.rs": {
     "clippy::needless_for_each": 1
   },
-  "src/ship/leftovers.rs": {
-    "clippy::cast_possible_wrap": 2
-  },
-  "src/ship/macwait.rs": {
-    "clippy::cast_possible_truncation": 1
-  },
   "src/ship/park.rs": {
     "clippy::map_unwrap_or": 1,
     "clippy::single_match_else": 1
   },
   "src/ship/process.rs": {
-    "clippy::cast_possible_wrap": 1,
     "clippy::option_option": 1,
     "clippy::single_match_else": 1
   },
-  "src/ship/push.rs": {
-    "clippy::cast_possible_truncation": 1
-  },
   "src/ship/sessionend.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_sign_loss": 1,
     "clippy::struct_excessive_bools": 1
   },
   "src/ship/shipping.rs": {
@@ -930,7 +800,6 @@
   },
   "src/ship/world.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::cast_possible_wrap": 2,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/slow.rs": {
@@ -948,7 +817,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/tables.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::elidable_lifetime_names": 1,
     "clippy::needless_for_each": 1,
     "clippy::needless_pass_by_value": 1,
@@ -976,9 +844,6 @@
   "src/tests/sessionrow.rs": {
     "clippy::default_trait_access": 1
   },
-  "src/tests/week.rs": {
-    "clippy::cast_precision_loss": 1
-  },
   "src/tests/widths.rs": {
     "clippy::default_trait_access": 1
   },
@@ -988,37 +853,24 @@
   "src/testsjob/item.rs": {
     "clippy::expect_used": 1
   },
-  "src/testsjob/lock.rs": {
-    "clippy::cast_possible_wrap": 1
-  },
   "src/testsjob/mod.rs": {
     "clippy::match_wildcard_for_single_variants": 1,
     "clippy::needless_for_each": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/testsjob/slept.rs": {
-    "clippy::borrow_as_ptr": 1,
-    "clippy::cast_precision_loss": 4
+    "clippy::borrow_as_ptr": 1
   },
   "src/testsjob/sonarlook.rs": {
     "clippy::expect_used": 1,
     "clippy::stable_sort_primitive": 1
   },
-  "src/testsjob/state.rs": {
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1
-  },
   "src/testsjob/suite.rs": {
-    "clippy::cast_possible_truncation": 1,
     "clippy::needless_for_each": 1
   },
   "src/testsjob/world.rs": {
-    "clippy::cast_possible_wrap": 1,
     "clippy::duration_suboptimal_units": 1,
     "clippy::match_wildcard_for_single_variants": 1
-  },
-  "src/testsjob/yielding.rs": {
-    "clippy::cast_possible_wrap": 1
   },
   "src/tips.rs": {
     "clippy::single_match_else": 1
@@ -1041,12 +893,6 @@
   "src/tray/app.rs": {
     "clippy::expect_used": 1
   },
-  "src/tray/icon.rs": {
-    "clippy::cast_lossless": 1,
-    "clippy::cast_possible_truncation": 1,
-    "clippy::cast_precision_loss": 1,
-    "clippy::cast_sign_loss": 1
-  },
   "src/tray/mod.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -1057,43 +903,23 @@
     "clippy::needless_pass_by_value": 1
   },
   "src/watchdog/look.rs": {
-    "clippy::cast_precision_loss": 1,
     "clippy::expect_used": 1,
     "clippy::struct_excessive_bools": 1
   },
-  "src/watchdog/moves.rs": {
-    "clippy::cast_precision_loss": 1
-  },
-  "src/watchdog/signal.rs": {
-    "clippy::cast_possible_truncation": 1
-  },
   "src/watchdog/trouble.rs": {
-    "clippy::cast_precision_loss": 1,
     "clippy::expect_used": 1
   },
   "src/watchdog/watch.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/watchdog/world.rs": {
-    "clippy::cast_possible_truncation": 2,
-    "clippy::cast_possible_wrap": 1,
-    "clippy::cast_precision_loss": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "src/week.rs": {
-    "clippy::cast_possible_truncation": 3,
-    "clippy::cast_precision_loss": 2,
-    "clippy::cast_sign_loss": 2
-  },
   "src/weekchart.rs": {
-    "clippy::cast_possible_truncation": 3,
     "clippy::map_unwrap_or": 2
   },
   "src/whatsnew.rs": {
     "clippy::expect_used": 1
-  },
-  "src/wheel.rs": {
-    "clippy::cast_possible_truncation": 1
   },
   "src/widths.rs": {
     "clippy::needless_pass_by_value": 1
@@ -1514,7 +1340,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/usage.rs": {
-    "clippy::cast_lossless": 1,
     "clippy::cast_possible_truncation": 4,
     "clippy::cast_precision_loss": 1,
     "clippy::default_trait_access": 1,

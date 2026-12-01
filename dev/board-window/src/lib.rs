@@ -91,6 +91,7 @@ pub mod tray;
 pub mod watchdog;
 mod wheel;
 pub mod which;
+pub mod whole;
 pub mod window;
 pub use error::Error;
 mod equals;

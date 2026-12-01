@@ -2,6 +2,7 @@ use crate::cells::ROW_HIGH;
 use crate::theme::ACCENT;
 use crate::Board;
 use eframe::egui::{self, Id, Rect, Ui};
+use num_traits::ToPrimitive;
 
 pub struct Wheel;
 
@@ -73,7 +74,7 @@ impl Wheel {
         let rows = ctx.data_mut(|d| {
             let sum = d.get_temp::<f32>(rest).unwrap_or(0.0) - dy / ROW_HIGH;
             d.insert_temp(rest, sum.fract());
-            sum.trunc() as isize
+            sum.to_isize().unwrap_or_default()
         });
         ctx.request_repaint();
         Some(from.saturating_add_signed(rows).min(total - n))

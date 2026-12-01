@@ -1,4 +1,5 @@
 use crate::loadreading::Texts;
+use crate::whole::Whole;
 
 const MB: f64 = 1024.0 * 1024.0;
 
@@ -95,6 +96,6 @@ impl Memory {
             .find(&format!("{key} = "))
             .map_or("", |i| &swap[i + key.len() + 3..]);
         let number = from.split('M').next().unwrap_or_default();
-        (number.trim().parse::<f64>().unwrap_or(0.0) * MB) as u64
+        Whole::unsigned(number.trim().parse::<f64>().unwrap_or(0.0) * MB)
     }
 }

@@ -1,13 +1,15 @@
 use crate::loadpanel::LoadPanel;
 use crate::loadreading::Reading;
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
+use crate::whole::Whole;
 use crate::widths::Widths;
 use eframe::egui::{pos2, vec2, Color32, Context, Id, Label, Rect, Response, RichText, Sense, Ui};
+use num_traits::ToPrimitive;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-const CELLS: usize = 10;
+const CELLS: u8 = 10;
 const EVERY: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -22,13 +24,18 @@ impl Meter {
         if self.limit <= 0.0 {
             return 0;
         }
-        ((self.load / (self.limit / CELLS as f32)).ceil().max(0.0) as usize).min(CELLS)
+        let lit = (self.load / (self.limit / f32::from(CELLS))).ceil();
+        Whole::count(f64::from(lit)).min(usize::from(CELLS))
+    }
+
+    fn cores_f32(&self) -> f32 {
+        self.cores.to_f32().unwrap_or_default()
     }
 
     pub fn colour(&self) -> Color32 {
         if self.load > self.limit {
             RED
-        } else if self.load > self.cores as f32 {
+        } else if self.load > self.cores_f32() {
             AMBER
         } else {
             TEXT3
@@ -36,13 +43,13 @@ impl Meter {
     }
 
     pub fn tip(&self, top: Option<&str>) -> String {
-        let twice = if self.limit == 2.0 * self.cores as f32 {
+        let twice = if self.limit == 2.0 * self.cores_f32() {
             " (twice the cores)"
         } else {
             ""
         };
         let first = match top {
-            Some(t) if self.load > self.cores as f32 => format!("Top now:\n{t}\n"),
+            Some(t) if self.load > self.cores_f32() => format!("Top now:\n{t}\n"),
             _ => String::new(),
         };
         format!(
@@ -86,9 +93,10 @@ pub fn limit_from(config: &Value, cores: usize) -> f32 {
     let set = config
         .pointer("/testfix/load")
         .or_else(|| config.get("testfix.load"));
+    let twice = 2.0 * cores.to_f32().unwrap_or_default();
     set.and_then(Value::as_f64)
         .filter(|n| *n > 0.0)
-        .map_or(2.0 * cores as f32, |n| n as f32)
+        .map_or(twice, |n| n.to_f32().unwrap_or_default())
 }
 
 pub(crate) fn config() -> Value {
@@ -107,7 +115,7 @@ fn read() -> Option<Meter> {
     let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
     let cores = std::thread::available_parallelism().ok()?.get();
     (got >= 1).then(|| Meter {
-        load: one[0] as f32,
+        load: one[0].to_f32().unwrap_or_default(),
         cores,
         limit: limit_from(&config(), cores),
     })
@@ -136,7 +144,7 @@ pub fn width(ctx: &Context) -> f32 {
     let spacing = ctx.global_style().spacing.item_spacing.x;
     Widths::text(ctx, "Load", regular(BODY))
         + Widths::text(ctx, "888.8", semibold(BODY))
-        + CELLS as f32 * 4.0
+        + f32::from(CELLS) * 4.0
         - 1.0
         + 2.0 * spacing
 }
@@ -162,7 +170,7 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
         let Some(m) = meter.filter(|m| m.cores > 0) else {
             return word(ui, "Load -".into(), regular(BODY), TEXT3);
         };
-        let number = if m.load > m.cores as f32 {
+        let number = if m.load > m.cores_f32() {
             m.colour()
         } else {
             TEXT2
@@ -182,7 +190,7 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
                 _ => continue,
             };
             parts.push(res.on_hover_ui(|ui| {
-                let top = (m.load > m.cores as f32)
+                let top = (m.load > m.cores_f32())
                     .then(|| top_now(ui))
                     .filter(|t| !t.is_empty());
                 ui.label(m.tip(top.as_deref()));
@@ -197,12 +205,17 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
 }
 
 fn cells(ui: &mut Ui, m: &Meter) -> Response {
-    let (r, res) = ui.allocate_exact_size(vec2(CELLS as f32 * 4.0 - 1.0, 10.0), Sense::click());
+    let (r, res) = ui.allocate_exact_size(vec2(f32::from(CELLS) * 4.0 - 1.0, 10.0), Sense::click());
     let on = m.cells();
     for i in 0..CELLS {
-        let at = Rect::from_min_size(pos2(r.min.x + i as f32 * 4.0, r.min.y), vec2(3.0, 10.0));
-        ui.painter()
-            .rect_filled(at, 1.0, if i < on { m.colour() } else { RAISED });
+        let left = r.min.x + f32::from(i) * 4.0;
+        let at = Rect::from_min_size(pos2(left, r.min.y), vec2(3.0, 10.0));
+        let fill = if usize::from(i) < on {
+            m.colour()
+        } else {
+            RAISED
+        };
+        ui.painter().rect_filled(at, 1.0, fill);
     }
     res
 }

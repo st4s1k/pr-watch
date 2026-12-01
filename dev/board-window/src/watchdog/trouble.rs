@@ -12,6 +12,7 @@ use crate::reader::hang::{awake, hours_minutes, usually};
 use crate::reader::procs::labels;
 use crate::ship::short;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -159,7 +160,7 @@ impl Trouble {
         let said = w.read(CLAUDE_QUIET);
         if !w
             .claude_at()
-            .is_some_and(|at| at <= quiet.as_millisecond() as f64 / 1000.0)
+            .is_some_and(|at| at <= quiet.as_millisecond().to_f64().unwrap_or_default() / 1000.0)
         {
             if !said.is_empty() {
                 w.write(CLAUDE_QUIET, "");

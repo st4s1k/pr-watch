@@ -16,7 +16,7 @@ impl Lock {
         let made = fs::metadata(&lock).and_then(|file| file.modified()).ok()?;
         let minutes = SystemTime::now()
             .duration_since(made)
-            .map_or(0, |age| (age.as_secs() / 60) as i64);
+            .map_or(0, |age| (age.as_secs() / 60).cast_signed());
         Some(Lock {
             minutes,
             held: Self::held(folder, &lock),

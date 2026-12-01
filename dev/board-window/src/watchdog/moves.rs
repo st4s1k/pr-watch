@@ -1,6 +1,7 @@
 use crate::reader::holds::iso;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
 const DAY: f64 = 24.0 * 60.0;
@@ -37,7 +38,8 @@ impl Move {
     }
 
     pub fn old(&self, now: Timestamp) -> bool {
-        (now.as_millisecond() - self.at.as_millisecond()) as f64 / 60000.0 > DAY
+        let ago = now.as_millisecond() - self.at.as_millisecond();
+        ago.to_f64().unwrap_or_default() / 60000.0 > DAY
     }
 
     pub fn stamp(&self) -> String {

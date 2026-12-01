@@ -459,7 +459,8 @@ impl Board {
         }
         for (key, n) in object(s, ROWS) {
             if let Some(n) = n.as_u64() {
-                self.rows.insert(key, n as usize);
+                self.rows
+                    .insert(key, usize::try_from(n).unwrap_or(usize::MAX));
             }
         }
         if let Some(chart) = s.get_string(CHART).filter(|c| c == "Week" || c == "Day") {

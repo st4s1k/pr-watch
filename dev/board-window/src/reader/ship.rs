@@ -1,5 +1,6 @@
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 pub struct ShipTimes<'a>(pub &'a [String]);
 
@@ -34,7 +35,7 @@ impl ShipTimes<'_> {
                 began = at;
             } else if l.contains("build session: ") && at.is_some() && began.is_some() {
                 if l.contains("build session: READY") {
-                    took.push((at.unwrap() - began.unwrap()) as f64 / 60.0);
+                    took.push((at.unwrap() - began.unwrap()).to_f64().unwrap_or_default() / 60.0);
                 }
                 began = None;
             }
@@ -120,7 +121,7 @@ impl ShipTimes<'_> {
                 cut_from.push((tag, at));
             } else if ends {
                 if let Some(i) = cut_from.iter().position(|(t, _)| *t == tag) {
-                    took.push((at - cut_from[i].1) as f64 / 60.0);
+                    took.push((at - cut_from[i].1).to_f64().unwrap_or_default() / 60.0);
                     if l.contains("main moved") {
                         cut_from[i].1 = at;
                     } else {
@@ -140,7 +141,7 @@ impl ShipTimes<'_> {
                 passed_at = Some(at);
             } else if Self::pushed(l) {
                 if let Some(p) = passed_at.take() {
-                    push.push((at - p) as f64 / 60.0);
+                    push.push((at - p).to_f64().unwrap_or_default() / 60.0);
                 }
             }
         }

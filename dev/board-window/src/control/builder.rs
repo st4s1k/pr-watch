@@ -36,7 +36,7 @@ impl LaneBuilder {
     pub(crate) fn count(lane: Option<&Value>) -> u32 {
         let n = lane.and_then(|l| l.get("builders")?.as_u64());
         n.filter(|n| *n >= 1)
-            .map_or(1, |n| n.min(u32::MAX as u64) as u32)
+            .map_or(1, |n| u32::try_from(n).unwrap_or(u32::MAX))
     }
 
     pub(crate) fn kept(name: String) -> &'static str {

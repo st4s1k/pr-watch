@@ -5,6 +5,7 @@ use crate::procs::Procs;
 use crate::space::Space;
 use crate::theme::{AMBER, TEXT2};
 use eframe::egui::Color32;
+use num_traits::ToPrimitive;
 use std::process::Command;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
@@ -68,11 +69,12 @@ impl Reading {
         unsafe { libc::getloadavg(avg.as_mut_ptr(), 3) };
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
         let limit = loadmeter::limit_from(&loadmeter::config(), cores);
-        Self::parse(avg.map(|n| n as f32), cores, limit, &Texts::now())
+        let avg = avg.map(|n| n.to_f32().unwrap_or_default());
+        Self::parse(avg, cores, limit, &Texts::now())
     }
 
     pub fn cpu_of_all(&self) -> f32 {
-        self.procs.cpu() / self.cores.max(1) as f32
+        self.procs.cpu() / self.cores.max(1).to_f32().unwrap_or(1.0)
     }
 
     pub fn fseventsd(&self) -> u64 {

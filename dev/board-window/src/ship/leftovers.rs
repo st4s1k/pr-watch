@@ -88,14 +88,20 @@ impl Leftovers {
             return String::new();
         }
         let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let pids = Self::now().leftover(&real.display().to_string(), std::process::id() as i32);
+        let pids = Self::now().leftover(
+            &real.display().to_string(),
+            std::process::id().cast_signed(),
+        );
         Self::kill_all(&pids);
         Self::ended_line(pids.len(), what)
     }
 
     pub fn end_orphans(root: &Path) -> String {
         let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-        let pids = Self::now().orphans(&real.display().to_string(), std::process::id() as i32);
+        let pids = Self::now().orphans(
+            &real.display().to_string(),
+            std::process::id().cast_signed(),
+        );
         Self::kill_all(&pids);
         Self::ended_line(pids.len(), "work folders that no session owned")
     }

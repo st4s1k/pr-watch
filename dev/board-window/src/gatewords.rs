@@ -8,7 +8,9 @@ use crate::reader::gateheld::GatePause;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::{Usage, KEEP_DAY};
 use crate::theme::Tone;
+use crate::whole::Whole;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 const WAIT: &str = "They wait now.";
 
@@ -51,7 +53,7 @@ impl GateWords {
         format!(
             "{}\u{a0}{:02}:00",
             day_name(sh.free_day),
-            sh.free_hour as i64
+            Whole::of(sh.free_hour)
         )
     }
 
@@ -73,7 +75,7 @@ impl GateWords {
         if mode == Mode::Share {
             return Some(u.gate.keep);
         }
-        let days = Self::days_left(u, tz)?.len() as f64;
+        let days = Self::days_left(u, tz)?.len().to_f64()?;
         Some((u.gate.keep_day * days).min(100.0))
     }
 
@@ -264,7 +266,7 @@ impl GateWords {
     fn piece_room(u: &Usage, tz: &TimeZone) -> Option<f64> {
         let piece = u.pieces.last()?;
         let from = Clock::iso(&piece.at, tz)?;
-        let left_days = (pace_ms(u, tz)?.to - from) as f64 / 86_400_000.0;
+        let left_days = (pace_ms(u, tz)?.to - from).to_f64()? / 86_400_000.0;
         Some((piece.per_day * left_days).max(0.0))
     }
 

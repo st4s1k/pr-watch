@@ -9,6 +9,7 @@ use super::suite::Ran;
 use super::vendor::{Osv, VendorWorld, Vendored};
 use super::yielding::Yielding;
 use super::{JobWorld, TestsJob, TestsWorld};
+use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside};
 use crate::cmds::limited;
@@ -44,6 +45,7 @@ const OPEN: &str = "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN
 pub struct Real {
     pub ship: Ship,
     pub cargo: PathBuf,
+    pub builds: PathBuf,
     asked: Hold,
 }
 
@@ -52,6 +54,7 @@ impl Real {
         Real {
             ship,
             cargo: Cargo::home(),
+            builds: BuildsDisk::here().mount().to_path_buf(),
             asked: Hold::default(),
         }
     }
@@ -289,11 +292,11 @@ impl TestsWorld for Real {
         }
         let whole = names.is_empty();
         if whole {
-            self.swept(TargetSweep::stamp(&test));
+            self.swept(TargetSweep::stamp(&self.cargo, &self.builds, &tools, &test));
         }
         let ran = self.steps(&cargo.display().to_string(), names, jobs, Path::new(log));
         if whole {
-            self.swept(TargetSweep::used(&tools, &test));
+            self.swept(TargetSweep::used(&tools, &self.cargo, &self.builds, &test));
         }
         let _ = TestSweep::run(&tools, &[test.display().to_string()]);
         ran

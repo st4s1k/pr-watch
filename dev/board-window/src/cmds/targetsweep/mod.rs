@@ -11,6 +11,7 @@ use disk::Disk;
 use crate::buildsdisk::{COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
+use crate::ship::cargo::Cargo;
 use crate::Error;
 use std::fs;
 use std::io::Read;
@@ -39,43 +40,52 @@ impl TargetSweep {
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         match words.as_slice() {
-            ["stamp", folder] => Self::stamp(Path::new(folder)),
-            ["used", folder] => Self::used(tools, Path::new(folder)),
+            ["stamp", folder] => Self::stamp(
+                &Cargo::home(),
+                &Real.builds_disk(),
+                tools,
+                Path::new(folder),
+            ),
+            ["used", folder] => Self::used(
+                tools,
+                &Cargo::home(),
+                &Real.builds_disk(),
+                Path::new(folder),
+            ),
             ["drop", "--hook"] => Ok(Self::drop_hook(tools)),
             ["drop", folder] => Ok(Self::drop_at(&Real, tools, Path::new(folder))),
-            ["net"] => {
-                let clone = tools.parent().unwrap_or(tools);
-                Ok(Self::net_at(
-                    &Real,
-                    tools,
-                    &[
-                        crate::reader::sessions::work_of(tools),
-                        clone.join(".claude/worktrees"),
-                    ],
-                ))
-            }
+            ["net"] => Ok(Self::net_at(&Real, tools, &Self::places(tools))),
             _ => Err(Error::Usage(ARGS.into())),
         }
     }
 
-    fn twin(folder: &Path, disk: &Path) -> PathBuf {
-        disk.join(folder.file_name().unwrap_or_default())
+    pub fn places(tools: &Path) -> Vec<PathBuf> {
+        let clone = tools.parent().unwrap_or(tools);
+        vec![
+            crate::reader::sessions::work_of(tools),
+            clone.join(".claude/worktrees"),
+        ]
     }
 
-    fn roots(folder: &Path, disk: &Path) -> Vec<(PathBuf, PathBuf)> {
-        let twin = Self::twin(folder, disk);
+    fn twin(tools: &Path, folder: &Path, disk: &Path) -> Option<PathBuf> {
+        let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let parent = real(folder.parent()?);
+        let ours = Self::places(tools)
+            .iter()
+            .any(|place| real(place) == parent);
+        ours.then(|| disk.join(folder.file_name().unwrap_or_default()))
+    }
+
+    fn roots(tools: &Path, folder: &Path, disk: &Path) -> Vec<(PathBuf, PathBuf)> {
+        let twin = Self::twin(tools, folder, disk);
         let mut found = vec![];
-        for (root, built) in [
-            (folder.to_path_buf(), twin.clone()),
-            (
-                folder.join("dev/board-window"),
-                twin.join("dev/board-window"),
-            ),
-        ] {
+        for inside in ["", "dev/board-window"] {
+            let root = folder.join(inside);
+            let built = twin.as_ref().map(|twin| twin.join(inside).join("target"));
             if root.join("Cargo.toml").is_file() {
                 found.extend(
-                    [root.join("target"), built.join("target")]
-                        .into_iter()
+                    std::iter::once(root.join("target"))
+                        .chain(built)
                         .filter(|t| t.is_dir())
                         .map(|t| (root.clone(), t)),
                 );
@@ -92,14 +102,16 @@ impl TargetSweep {
             .collect()
     }
 
-    fn targets(folder: &Path, disk: &Path) -> Vec<PathBuf> {
+    fn targets(tools: &Path, folder: &Path, disk: &Path) -> Vec<PathBuf> {
         let mut all = Self::targets_in(folder);
-        all.extend(Self::targets_in(&Self::twin(folder, disk)));
+        if let Some(twin) = Self::twin(tools, folder, disk) {
+            all.extend(Self::targets_in(&twin));
+        }
         all
     }
 
-    fn sweeper() -> Option<PathBuf> {
-        let program = crate::ship::cargo::Cargo::home().join("bin/cargo-sweep");
+    fn sweeper(cargo: &Path) -> Option<PathBuf> {
+        let program = cargo.join("bin/cargo-sweep");
         let installed = program.is_file();
         if !installed {
             eprintln!("target-sweep: {NO_SWEEP}");
@@ -132,11 +144,11 @@ impl TargetSweep {
         )))
     }
 
-    pub fn stamp(folder: &Path) -> Result<String, Error> {
-        let Some(program) = Self::sweeper() else {
+    pub fn stamp(cargo: &Path, disk: &Path, tools: &Path, folder: &Path) -> Result<String, Error> {
+        let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
-        for (_, target) in Self::roots(folder, &Real.builds_disk()) {
+        for (_, target) in Self::roots(tools, folder, disk) {
             Disk::fingerprints(&target)
                 .iter()
                 .for_each(|f| Disk::unread(f));
@@ -145,12 +157,12 @@ impl TargetSweep {
         Ok(String::new())
     }
 
-    pub fn used(tools: &Path, folder: &Path) -> Result<String, Error> {
-        let Some(program) = Self::sweeper() else {
+    pub fn used(tools: &Path, cargo: &Path, disk: &Path, folder: &Path) -> Result<String, Error> {
+        let Some(program) = Self::sweeper(cargo) else {
             return Ok(String::new());
         };
         let mut freed = 0;
-        for (root, target) in Self::roots(folder, &Real.builds_disk()) {
+        for (root, target) in Self::roots(tools, folder, disk) {
             let stamp = target.join(STAMP);
             let Ok(at) = fs::metadata(&stamp).and_then(|m| m.modified()) else {
                 continue;
@@ -216,7 +228,7 @@ impl TargetSweep {
     }
 
     pub fn drop_at(w: &dyn World, tools: &Path, folder: &Path) -> String {
-        let targets = Self::targets(folder, &w.builds_disk());
+        let targets = Self::targets(tools, folder, &w.builds_disk());
         if targets.is_empty() || Busy::in_use(w, folder) {
             return String::new();
         }
@@ -324,7 +336,7 @@ impl TargetSweep {
             .collect();
         let with_twins = folders
             .iter()
-            .map(|f| (f.clone(), Self::targets(f, &disk), free));
+            .map(|f| (f.clone(), Self::targets(tools, f, &disk), free));
         let each = with_twins.chain(
             alone
                 .into_iter()

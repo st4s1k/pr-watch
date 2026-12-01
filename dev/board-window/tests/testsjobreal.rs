@@ -1,4 +1,5 @@
 use crate::queueworld;
+use prw_dev::buildsdisk::BuildsDisk;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
@@ -191,6 +192,10 @@ fn made_up_cargo(home: &Path) {
     fs::create_dir_all(home.join("bin")).unwrap();
     fs::write(home.join("bin/cargo"), body).unwrap();
     fs::set_permissions(home.join("bin/cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let sweep = home.join("bin/cargo-sweep");
+    let said = format!("#!/bin/sh\necho \"$* $CARGO_TARGET_DIR\" >> '{ends}/said'\n");
+    fs::write(&sweep, said).unwrap();
+    fs::set_permissions(&sweep, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]
@@ -202,6 +207,8 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     assert_eq!(real.checkout(&sha), "");
     let home = w.tmp.join("cargo");
     real.cargo = home.clone();
+    real.builds = w.tmp.join("builds");
+    fs::create_dir_all(real.builds.join("test/target")).unwrap();
     let suite = real.suite_log(&sha);
     let none = real.run(&[], 4, &suite);
     assert!(
@@ -251,6 +258,16 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     assert!(
         !log(&w.q).contains("waits"),
         "nobody held the lock: no wait is said"
+    );
+    let swept = fs::read_to_string(home.join("said")).unwrap_or_default();
+    let live = BuildsDisk::here().mount().display().to_string();
+    assert!(
+        !swept.contains(&live),
+        "the live builds disk is swept: {swept}"
+    );
+    assert!(
+        !swept.contains("builds/test"),
+        "no twin for a folder outside the work folder: {swept}"
     );
 }
 

@@ -567,7 +567,8 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
 - `net` is the watchdog's, at most once an hour. It deletes each `target/` folder of a work folder or agent worktree that
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
-A folder that a process works in or names is kept. So is one where the check fails.
+A folder that a process works in or names is kept. So is one where the check fails. A folder outside the work folder
+and the agent worktrees has no twin on the builds disk, so a test never touches the disk.
 
 The builds disk (2026-11-24): every cargo write went through fseventsd. At load 140 to 210 it held 9.1 GB and swap was
 59 of 60 GB. So the runners' cargo runs build on a disk of their own, with its fsevents log off:

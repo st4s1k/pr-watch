@@ -96,8 +96,16 @@ fn a_held_lanes_claim_makes_no_room_wait() {
     let claims = json!({"queue": {"title": "b", "cost": 30.0, "at": "2026-10-13T01:55:00Z"}});
     let flying = |read: &Value| Room::running(read, Some("bugs"), &claims, now);
     assert_eq!(flying(&waiting_world("", false)), 30.0, "it starts next");
-    assert_eq!(flying(&waiting_world("q1", false)), 0.0, "at its Pause here");
-    assert_eq!(flying(&waiting_world("", true)), 0.0, "paused after it claimed");
+    assert_eq!(
+        flying(&waiting_world("q1", false)),
+        0.0,
+        "at its Pause here"
+    );
+    assert_eq!(
+        flying(&waiting_world("", true)),
+        0.0,
+        "paused after it claimed"
+    );
     let mut stopped = waiting_world("", false);
     stopped["runners"]["queue"]["Ok"]["running"] = json!(false);
     assert_eq!(flying(&stopped), 0.0, "stopped");
@@ -113,6 +121,14 @@ fn a_claim_for_a_part_counts_until_that_part_builds() {
     read["queues"]["queue"]["rows"][0]["parts"] =
         json!({"part": 13, "total": 15, "pushes": 0, "last_push": null, "queued": false});
     let flying = |claims: &Value| Room::running(&read, Some("bugs"), claims, now);
-    assert_eq!(flying(&claim(14)), 60.0, "part 13 builds, part 14 is claimed");
-    assert_eq!(flying(&claim(13)), 30.0, "part 13 builds: its claim is spent");
+    assert_eq!(
+        flying(&claim(14)),
+        60.0,
+        "part 13 builds, part 14 is claimed"
+    );
+    assert_eq!(
+        flying(&claim(13)),
+        30.0,
+        "part 13 builds: its claim is spent"
+    );
 }

@@ -372,11 +372,15 @@ fn the_run_ends_with_the_job() {
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(&tmp).unwrap();
     let mut job = Command::new(std::env::current_exe().unwrap());
-    job.args(["--exact", "testsjobreal::the_run_ends_with_the_job", "--nocapture"])
-        .env(AS_JOB, &tmp)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+    job.args([
+        "--exact",
+        "testsjobreal::the_run_ends_with_the_job",
+        "--nocapture",
+    ])
+    .env(AS_JOB, &tmp)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
     let mut job = job.spawn().unwrap();
     let started = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(100));

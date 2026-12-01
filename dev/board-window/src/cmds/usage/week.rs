@@ -178,7 +178,8 @@ impl Reading {
                 .raw
                 .get("window_reset")
                 .and_then(Value::as_str)
-                .and_then(|t| w.moment(t));
+                .and_then(|t| w.moment(t))
+                .filter(|reset| *reset > now);
             let window = real.raw.get("window").and_then(Value::as_f64).map(|v| {
                 if window_reset.is_some() {
                     v

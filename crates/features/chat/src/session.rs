@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::{Place, Round};
 use prw_core::log;
@@ -204,6 +205,42 @@ impl<'a> ChatSession<'a> {
             sent?;
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
+        let typed = if since.is_empty() {
+            told
+        } else {
+            format!("Since your last message: {since}\n{told}")
+        };
+        let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+        self.type_in(conn, n, &typed, now)
+    }
+
+    pub fn act(
+        &self,
+        conn: &mut Connection,
+        label: &str,
+        action: &UserAction,
+        now: i64,
+    ) -> Result<Vec<Value>, Error> {
+        let n = Chat::add(
+            conn,
+            &self.chat.id,
+            "you",
+            "action",
+            label,
+            &json!({"sent": true, "a2ui": action.value()}),
+            now,
+        )?;
+        self.type_in(conn, n, &action.line(), now)
+    }
+
+    fn type_in(
+        &self,
+        conn: &mut Connection,
+        n: i64,
+        typed: &str,
+        now: i64,
+    ) -> Result<Vec<Value>, Error> {
+        let (state_dir, chat) = (self.state_dir, self.chat);
         let (record, in_prompt) = match self.ensure(conn, now) {
             Ok(found) => found,
             Err(why) => {
@@ -214,14 +251,8 @@ impl<'a> ChatSession<'a> {
         if in_prompt {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
-        let typed = if since.is_empty() {
-            told
-        } else {
-            format!("Since your last message: {since}\n{told}")
-        };
-        let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
         Client::new(state_dir)
-            .send(&record.host, &typed)
+            .send(&record.host, typed)
             .inspect_err(|why| {
                 Chat::status(
                     conn,

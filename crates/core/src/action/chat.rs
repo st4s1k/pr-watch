@@ -7,6 +7,7 @@ crate::worded! {
         Ask = "ask",
         Changed = "changed",
         Working = "working",
+        Widget = "widget",
     }
 }
 
@@ -17,7 +18,7 @@ pub struct ChatPost<'a> {
     pub text: Option<&'a str>,
 }
 
-const POST_USAGE: &str = "usage: prw chat <id> say|ask|changed|working \"<text>\" [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]...";
+const POST_USAGE: &str = "usage: prw chat <id> say|ask|changed|working \"<text>\" [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]... | prw chat <id> widget '<one A2UI message>' | widget --file <JSON lines> | widget --catalog";
 
 pub(super) fn post<'a>(rest: &'a [&'a str]) -> Parsed<ChatPost<'a>> {
     let (chat, kind, text) = match rest {

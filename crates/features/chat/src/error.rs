@@ -12,6 +12,12 @@ pub enum Error {
     Gone,
     #[error("its session did not start")]
     NotStarted,
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Referencing(#[from] jsonschema::ReferencingError),
+    #[error(transparent)]
+    Schema(#[from] Box<jsonschema::ValidationError<'static>>),
 }
 
 impl From<Error> for String {

@@ -1,0 +1,263 @@
+use super::*;
+use prw_core::action::{ChatPost, ChatTool};
+use prw_core::statedir::StateDir;
+use prw_core::store;
+use std::path::PathBuf;
+
+use crate::words::{ChatWord, Flags};
+
+const CREATE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["title","create"]},{"id":"title","component":"Text","text":{"@path":"/title"}},{"id":"create","component":"Button","child":"create_label","action":{"event":{"name":"create","context":{"key":"PRJ-1"}}}},{"id":"create_label","component":"Text","text":"Create it"}],"dataModel":{"title":"Add the void flag"}}}"#;
+const RETITLE: &str = r#"{"version":"1.0","updateDataModel":{"surfaceId":"draft","path":"/title","value":"Add the void flag to orders"}}"#;
+const DELETE: &str = r#"{"version":"1.0","deleteSurface":{"surfaceId":"draft"}}"#;
+const WRONG: &str = r#"{"version":"1.0","updateComponents":{"surfaceId":"draft","components":[{"id":"root","component":"Chart"}]}}"#;
+
+struct Room {
+    dir: PathBuf,
+    conn: Connection,
+    chat: Chat,
+}
+
+impl Room {
+    fn new(tag: &str) -> Room {
+        let dir = std::env::temp_dir().join(format!("prw-widget-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+        let chat = Chat::open_record(&mut conn, &json!({}), 100).unwrap();
+        Room { dir, conn, chat }
+    }
+
+    fn keep(&mut self, lines: &[&str]) -> Result<String, Failure> {
+        Widget::new(&mut self.conn, &self.chat, 200).keep(lines)
+    }
+
+    fn thread(&self) -> Vec<Value> {
+        Chat::messages(&self.conn, &self.chat.id, 0)
+    }
+
+    fn press(&mut self, n: i64, source: &str) -> Result<Vec<Value>, Failure> {
+        let state_dir = StateDir::new(&self.dir);
+        let session = ChatSession::of(&state_dir, &self.chat);
+        let press = Press {
+            n,
+            label: "Create it",
+            name: "create",
+            source,
+            context: json!({"key": "PRJ-1"}),
+        };
+        Widget::new(&mut self.conn, &self.chat, 300).act(&session, press)
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_widget_is_one_thread_message_and_a_later_line_changes_it_in_place() {
+    let mut room = Room::new("inplace");
+
+    let first = room.keep(&[CREATE]);
+    let later = room.keep(&[RETITLE]);
+
+    assert_eq!(first, Ok("kept surface draft #1\n".to_string()));
+    assert_eq!(later, Ok("kept surface draft #1\n".to_string()));
+    let thread = room.thread();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread[0]["who"], "session");
+    assert_eq!(thread[0]["kind"], "surface");
+    assert_eq!(thread[0]["text"], "Widget draft");
+    assert_eq!(thread[0]["fields"]["surfaceId"], "draft");
+    let messages = thread[0]["fields"]["messages"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(messages.len(), 2);
+    assert_eq!(
+        messages[1]["updateDataModel"]["value"],
+        "Add the void flag to orders"
+    );
+}
+
+#[test]
+fn a_later_line_frees_the_buttons_pressed_before_it() {
+    let mut room = Room::new("repress");
+    room.keep(&[CREATE]).unwrap();
+    Chat::mark(&mut room.conn, &room.chat.id, 1, "acted", json!(["create"]));
+
+    room.keep(&[RETITLE]).unwrap();
+
+    assert_eq!(room.thread()[0]["fields"]["acted"], json!([]));
+}
+
+#[test]
+fn a_surface_id_the_chat_already_has_is_refused() {
+    let mut room = Room::new("twice");
+    room.keep(&[CREATE]).unwrap();
+
+    let again = room.keep(&[CREATE]).unwrap_err();
+
+    assert!(
+        again.line.contains(r#""code":"INTEGRITY_ERROR""#),
+        "{}",
+        again.line
+    );
+    assert!(
+        again.line.contains("open in this chat already"),
+        "{}",
+        again.line
+    );
+    assert_eq!(room.thread().len(), 1);
+}
+
+#[test]
+fn a_fault_in_line_two_keeps_no_line() {
+    let mut room = Room::new("fault");
+
+    let refused = room.keep(&[CREATE, WRONG]).unwrap_err();
+
+    assert!(
+        refused
+            .line
+            .contains(r#""error":{"code":"VALIDATION_FAILED""#),
+        "{}",
+        refused.line
+    );
+    assert!(
+        refused.line.contains("Chart is not in the catalog"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(room.thread(), [] as [Value; 0]);
+}
+
+#[test]
+fn a_line_for_a_closed_or_an_unknown_surface_is_refused() {
+    let mut room = Room::new("unknown");
+
+    let unknown = room.keep(&[RETITLE]).unwrap_err();
+    room.keep(&[CREATE]).unwrap();
+    Widget::new(&mut room.conn, &room.chat, 200)
+        .close(1)
+        .unwrap();
+    let closed = room.keep(&[RETITLE]).unwrap_err();
+
+    for refused in [unknown, closed] {
+        assert!(
+            refused
+                .line
+                .contains("The surface draft is not open in this chat"),
+            "{}",
+            refused.line
+        );
+    }
+}
+
+#[test]
+fn delete_surface_closes_the_widget_and_frees_its_id() {
+    let mut room = Room::new("delete");
+    room.keep(&[CREATE]).unwrap();
+
+    let deleted = room.keep(&[DELETE]);
+    let again = room.keep(&[CREATE]);
+
+    assert_eq!(deleted, Ok("kept surface draft #1\n".to_string()));
+    assert_eq!(again, Ok("kept surface draft #2\n".to_string()));
+    let thread = room.thread();
+    assert_eq!(thread[0]["fields"]["closed"], true);
+    assert_eq!(thread[1]["fields"]["closed"], Value::Null);
+}
+
+#[test]
+fn the_catalog_flag_prints_our_catalog_and_keeps_nothing() {
+    let mut room = Room::new("catalog");
+    let flags = Flags {
+        file: None,
+        old: None,
+        new: None,
+        undo: None,
+        sources: Vec::new(),
+        catalog: true,
+    };
+    let said = Ok(ChatPost {
+        chat: &room.chat.id.clone(),
+        kind: Ok(ChatTool::Widget),
+        text: None,
+    });
+
+    let printed = ChatWord::new(flags, "", 200)
+        .run(&mut room.conn, said)
+        .unwrap();
+
+    assert!(printed.contains(r#""protocolVersion": "1.0""#), "{printed}");
+    assert!(printed.contains(r#""instructions""#), "{printed}");
+    assert_eq!(room.thread(), [] as [Value; 0]);
+}
+
+#[test]
+fn a_told_session_sends_no_widget() {
+    let mut room = Room::new("told");
+    let flags = Flags {
+        file: None,
+        old: None,
+        new: None,
+        undo: None,
+        sources: Vec::new(),
+        catalog: false,
+    };
+    let id = room.chat.id.clone();
+    let said = Ok(ChatPost {
+        chat: &id,
+        kind: Ok(ChatTool::Widget),
+        text: Some(CREATE),
+    });
+
+    let refused = ChatWord::new(flags, "PRJ-1-orders-plan", 200)
+        .run(&mut room.conn, said)
+        .unwrap_err();
+
+    assert_eq!(
+        refused.line,
+        "a told session may only ask or say while its ask is open"
+    );
+    assert_eq!(room.thread(), [] as [Value; 0]);
+}
+
+#[test]
+fn closing_a_widget_sends_nothing_and_twice_is_once() {
+    let mut room = Room::new("close");
+    room.keep(&[CREATE]).unwrap();
+
+    for _ in 0..2 {
+        Widget::new(&mut room.conn, &room.chat, 200)
+            .close(1)
+            .unwrap();
+    }
+
+    let thread = room.thread();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread[0]["fields"]["closed"], true);
+    assert_eq!(Chat::get(&room.conn, &room.chat.id).unwrap().session, "");
+}
+
+#[test]
+fn an_action_on_a_closed_widget_or_an_unknown_component_is_refused() {
+    let mut room = Room::new("refused");
+    room.keep(&[CREATE]).unwrap();
+
+    let unknown = room.press(1, "merge").unwrap_err();
+    let not_a_widget = room.press(7, "create").unwrap_err();
+    Widget::new(&mut room.conn, &room.chat, 200)
+        .close(1)
+        .unwrap();
+    let closed = room.press(1, "create").unwrap_err();
+
+    assert_eq!(unknown.line, "merge is no component of the widget draft.");
+    assert_eq!(not_a_widget.line, "#7 is no widget of this chat.");
+    assert_eq!(closed.line, "The widget draft is closed.");
+    let thread = room.thread();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread[0]["fields"]["acted"], Value::Null);
+}

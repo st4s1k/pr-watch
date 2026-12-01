@@ -53,3 +53,30 @@ fn the_mark_after_a_sentence_end_counts_but_a_quoted_one_does_not() {
     )
     .is_empty());
 }
+
+#[test]
+fn a_staged_devboard_file_rustfmt_would_change_is_not_formatted() {
+    let root = std::env::temp_dir().join(format!("prw-hook-format-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("dev")).unwrap();
+    let git = |args: &[&str]| {
+        let mut cmd = Command::new("git");
+        cmd.arg("-C").arg(&root).args(args);
+        for (name, _) in std::env::vars() {
+            if name.starts_with("GIT_") {
+                cmd.env_remove(name);
+            }
+        }
+        assert!(cmd.status().unwrap().success());
+    };
+    let stage = |text: &str| {
+        std::fs::write(root.join("dev/a.rs"), text).unwrap();
+        git(&["add", "dev/a.rs"]);
+    };
+    git(&["init", "-q"]);
+    stage("fn  a( ) {}\n");
+    assert!(!formatted(&root));
+    stage("fn a() {}\n");
+    assert!(formatted(&root));
+    std::fs::remove_dir_all(&root).unwrap();
+}

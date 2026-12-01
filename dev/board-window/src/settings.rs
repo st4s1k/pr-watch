@@ -12,7 +12,6 @@ use crate::Board;
 use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-
 const INSET: f32 = 6.0;
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {

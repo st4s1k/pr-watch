@@ -287,6 +287,8 @@ impl GitHooks {
 
 fn formatted(root: &Path) -> bool {
     let staged = git_out(&[
+        "-C",
+        &root.to_string_lossy(),
         "diff",
         "--cached",
         "--name-only",
@@ -295,11 +297,7 @@ fn formatted(root: &Path) -> bool {
         "*.rs",
     ])
     .unwrap_or_default();
-    let files: Vec<PathBuf> = staged
-        .lines()
-        .filter(|f| !f.starts_with("dev/"))
-        .map(|f| root.join(f))
-        .collect();
+    let files: Vec<PathBuf> = staged.lines().map(|f| root.join(f)).collect();
     if files.is_empty() {
         return true;
     }

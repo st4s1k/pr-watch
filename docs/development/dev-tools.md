@@ -592,6 +592,13 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   stuck time. Once no process names the disk or works on it, net detaches the disk, compacts it and attaches it again,
   then clears the want. Without a want, net tries at most once an hour. Free disk does not gate it. The health line
   counts from the last compact that worked (`state/builds-compacted.at`).
+- A look over 50 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A
+  wait for a build says so once. A skip names the cause: the disk is not mounted (with the `HOME` it read) or a compact
+  was tried under an hour ago. A skip line comes at
+  most once an hour (`state/builds-skip-said.at`). The waste is the image's size less what the volume says it holds
+  (`ATTR_VOL_SPACEUSED`). On a full main disk `statvfs` counted the whole image as used, so 199 GB of waste read 0 on
+  2026-12-01 at 18:42.
+- A net that fails or panics writes `state/target-net.failed`. The Errors card shows it until a clean net removes it.
 
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run

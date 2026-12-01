@@ -1,5 +1,6 @@
 use super::doctors::MOST;
 use super::donegit::git;
+use super::flight::hm;
 use super::lanes::{calm, stamped};
 use super::procs::{self, Proc};
 use super::runner::{Runner, State};
@@ -7,6 +8,7 @@ use super::runners::own_suite;
 use super::suitelog;
 use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::targetsweep::NET_FAILED;
 use crate::control::builder::LaneBuilder;
 use crate::Error;
 use regex::Regex;
@@ -55,6 +57,19 @@ fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
         what,
         since: since.to_string(),
     }
+}
+
+pub fn net_failed(state: &Path) -> Option<StuckRow> {
+    let file = state.join(NET_FAILED);
+    let why = std::fs::read_to_string(&file).ok()?;
+    let since = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+    let since = jiff::Timestamp::try_from(since).ok()?;
+    Some(row(
+        "net-failed".to_string(),
+        Tone::Error,
+        format!("target-sweep net failed: {}", why.trim()),
+        &hm(since),
+    ))
 }
 
 pub fn rows(seen: &Seen) -> Vec<StuckRow> {

@@ -287,7 +287,7 @@ impl Moment {
             .find(|(key, _)| *key == "queue")
             .map_or(&[][..], |(_, l)| l.as_slice());
         let failed = stuck::own_failed(tools, &test_dir, still);
-        let rows = stuck::rows(&stuck::Seen {
+        let mut rows = stuck::rows(&stuck::Seen {
             runners: &runners,
             queued: &queued,
             lines: own,
@@ -295,6 +295,7 @@ impl Moment {
             dog: &dog,
             stop: held.stop.is_some(),
         });
+        rows.extend(stuck::net_failed(&state));
         let lock = originlock::read(kept, &state, now.as_second());
         let made = done::read(kept, tools);
         let lanes = made

@@ -1,4 +1,5 @@
 use prw_dev::buildsdisk::BuildsDisk;
+use prw_dev::cmds::targetsweep::{Real, TargetSweep};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -149,5 +150,62 @@ fn a_program_that_runs_from_the_disk_never_waits() {
         },
     );
     assert_eq!(pauses, 0, "it holds the disk the compact waits for");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+struct Attached(PathBuf);
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        let _ = Command::new("/usr/bin/hdiutil")
+            .args(["detach", "-force"])
+            .arg(&self.0)
+            .output();
+    }
+}
+
+#[test]
+fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
+    let dir = temp("real-readings");
+    let home = dir.join("home");
+    let disk = BuildsDisk::of(&home);
+    let image = home.join(".pr-watch-dev/prw-builds.sparseimage");
+    fs::create_dir_all(image.parent().unwrap()).unwrap();
+    let made = Command::new("/usr/bin/hdiutil")
+        .args(["create", "-type", "SPARSE", "-fs", "APFS", "-size", "4000g"])
+        .args(["-volname", "prw-builds-test"])
+        .arg(&image)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    disk.attach().unwrap();
+    let attached = Attached(disk.mount().to_path_buf());
+    let mount = disk.mount().to_path_buf();
+    let big = disk.mount().join("big");
+    fs::write(&big, vec![1u8; 300_000_000]).unwrap();
+    fs::File::open(&big).unwrap().sync_all().unwrap();
+    fs::remove_file(&big).unwrap();
+    assert!(disk.mounted());
+    let image_gb = disk.image_gb();
+    assert!(
+        image_gb > 0.3,
+        "the image keeps what was deleted: {image_gb}"
+    );
+    let used = prw_dev::diskfull::DiskFull::used_gb(disk.mount());
+    assert!(used > 0.0, "the volume reports its own used space: {used}");
+    let waste = disk.waste_gb();
+    assert!(
+        waste > 0.2,
+        "the deleted 0.3 GB is waste, whatever the main disk has free: {waste} of {image_gb} GB"
+    );
+    let tools = dir.join("clone/dev");
+    fs::create_dir_all(tools.join("state")).unwrap();
+    TargetSweep::net_at(&Real { disk }, &tools, &[dir.join("work")]);
+    assert!(
+        !tools.join("state/queue.log").exists(),
+        "0.3 GB of waste leaves no line on {}",
+        mount.display()
+    );
+    drop(attached);
     let _ = fs::remove_dir_all(&dir);
 }

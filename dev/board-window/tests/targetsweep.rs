@@ -1,6 +1,7 @@
 use prw_dev::buildsdisk::{BuildsDisk, COMPACTED_MARK};
 use prw_dev::cmds::targetsweep::{TargetSweep, World};
 use prw_dev::reader::procs::Proc;
+use prw_dev::reader::stuck::{self, Tone};
 use prw_dev::Error;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -675,5 +676,100 @@ fn a_folder_outside_the_work_folder_gets_no_twin() {
     );
     assert!(!said.contains("builds/test"), "{said}");
     assert!(twin.join("target").exists(), "the twin is not its own");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_state_of_2026_12_01_compacts_at_once() {
+    let dir = temp("waste-1201");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        used: 8.3,
+        ..wasting(&dir, 199.0, 0.1)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("builds disk: compacted")),
+        "{:?}",
+        log(&tools)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_disk_not_mounted_with_190_gb_says_so_once_an_hour() {
+    let dir = temp("waste-unmounted");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        image: std::cell::Cell::new(199.0),
+        ..idle(0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let said = log(&tools);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("not mounted at /var/empty/no-builds-disk") && said[0].contains("199 GB"),
+        "{said:?}"
+    );
+    assert_eq!(w.compacted.get(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_compact_tried_an_hour_ago_says_so_once_an_hour() {
+    let dir = temp("waste-tried");
+    let tools = dir.join("clone/dev");
+    let w = wasting(&dir, 200.0, 15.0);
+    aged(&tools.join("state/builds-compact.at"), 0);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let said = log(&tools);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("tried under an hour ago, 193 GB waste"),
+        "{said:?}"
+    );
+    assert_eq!(w.compacted.get(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_look_under_50_gb_writes_no_line() {
+    let dir = temp("waste-quiet");
+    let tools = dir.join("clone/dev");
+    let w = wasting(&dir, 40.0, 15.0);
+    aged(&tools.join("state/builds-compact.at"), 0);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let unmounted = Fake {
+        image: std::cell::Cell::new(40.0),
+        ..idle(0)
+    };
+    TargetSweep::net_at(&unmounted, &tools, &[dir.join("work")]);
+    assert!(log(&tools).is_empty(), "{:?}", log(&tools));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
+    let dir = temp("net-failed");
+    let tools = dir.join("clone/dev");
+    let state = tools.join("state");
+    assert_eq!(stuck::net_failed(&state), None);
+    TargetSweep::net_kept(&tools, || panic!("no cargo-sweep"));
+    let row = stuck::net_failed(&state).unwrap();
+    assert_eq!(row.key, "net-failed");
+    assert_eq!(row.tone, Tone::Error);
+    assert_eq!(row.what, "target-sweep net failed: no cargo-sweep");
+    TargetSweep::net_kept(&tools, || Err(Error::Failed("hdiutil: busy".into())));
+    assert_eq!(
+        stuck::net_failed(&state).unwrap().what,
+        "target-sweep net failed: hdiutil: busy"
+    );
+    TargetSweep::net_kept(&tools, || Ok(String::new()));
+    assert_eq!(stuck::net_failed(&state), None);
     let _ = fs::remove_dir_all(&dir);
 }

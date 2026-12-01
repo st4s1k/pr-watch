@@ -384,7 +384,8 @@ impl WatchWorld for Real {
     }
 
     fn target_net(&mut self) {
-        let _ = Survived::of(|| TargetSweep::run(&self.ship.q.tools, &["net".to_string()]));
+        let tools = self.ship.q.tools.clone();
+        TargetSweep::net_kept(&tools, || TargetSweep::run(&tools, &["net".to_string()]));
     }
 
     fn orphan_net(&mut self) {

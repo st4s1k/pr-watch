@@ -27,3 +27,9 @@ compacts it first.
 
 Then (2026-12-01): a look of target-sweep net compacts the disk at 50 GB of waste, as an attach does. New builds wait
 for it, an hour at most, and the free disk does not gate it.
+
+Then (2026-12-01, later). A net look over 50 GB of waste leaves a line in queue.log. A skip says why, at most once
+an hour. A wait for a build says so once. A net that fails shows in Errors until a clean net.
+
+The cause of the silent 18:42 look. On a full main disk, `statvfs` counted the whole image as used. So 199 GB of waste
+read 0. The waste now reads the volume's own used space.

@@ -1,6 +1,6 @@
 use prw_core::claude;
 use prw_core::config::Settings;
-use prw_core::github::{Facts, Github, Inline, ReviewEvent, Thread};
+use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -22,6 +22,7 @@ use crate::lock::{Lock, Off};
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
+use crate::posting::Posting;
 use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
@@ -312,20 +313,12 @@ impl SessionWords {
             })
             .collect();
         let body = review["body"].as_str().unwrap_or_default();
-        let id = Github::find()
-            .and_then(|github| {
-                github
-                    .review(
-                        repo,
-                        pr.number(),
-                        ReviewEvent::Comment,
-                        &claim.head,
-                        body,
-                        &inline,
-                    )
-                    .landed()
-            })
-            .map_err(|e| refused(e.to_string()))?;
+        let github = Github::find().map_err(|e| refused(e.to_string()))?;
+        let id = Posting {
+            writes: &github,
+            reads: &github,
+        }
+        .send(repo, pr, &claim.head, body, &inline)?;
         let findings = if inline.is_empty() && !body.trim().is_empty() {
             1
         } else {

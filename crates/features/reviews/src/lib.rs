@@ -28,6 +28,7 @@ mod oldguard;
 mod pass;
 mod passsteps;
 mod plan;
+mod posting;
 mod press;
 mod queue;
 mod rebaseline;

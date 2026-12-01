@@ -43,6 +43,7 @@ struct Kit {
     sessions: Vec<End>,
     stop_after: usize,
     gates: Vec<bool>,
+    digs: u32,
     locks: Vec<String>,
     rooms: Vec<String>,
     gate_files: Vec<String>,
@@ -283,6 +284,10 @@ impl ToolsWorld for Kit {
     }
     fn settle_live(&mut self) {
         self.step("settle live".into());
+    }
+    fn dig(&mut self) -> bool {
+        self.digs += 1;
+        false
     }
     fn off_subscription(&mut self) -> bool {
         self.agy
@@ -1082,4 +1087,17 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
         "{:?}",
         w.steps
     );
+}
+
+#[test]
+fn shut_gate_runs_no_dig() {
+    let mut w = kit();
+    w.gates = vec![false];
+    w.on_sleep = Some(stop);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.digs, 0);
+    let mut open = kit();
+    open.items = vec![None];
+    assert_eq!(ToolsLoop::run(&mut open), LoopEnd::Stopped);
+    assert!(open.digs > 0);
 }

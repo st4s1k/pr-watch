@@ -42,3 +42,6 @@ Then (2026-11-17): the git host changed, and pr-watch's own repo lives on the gi
 until the maintainer asks.
 
 Then (2026-11-26): the maintainer asked. One lane, Tests, builds as a Claude Code cloud session for a trial, after the reset on Monday 2026-11-30. The cloud computer is free, but its tokens count toward the same week, so the gain is the Mac's RAM, CPU and disk, not usage. Plan, review, check and push stay on the Mac, and company repos never go to the cloud. Only the dev runners' sessions on pr-watch's own repo may run there. PR Watch's own sessions (reviews, fixes, tickets, chats) and anything under ~/.pr-watch never do, since they hold company data (the maintainer, 2026-11-26: "remote session only for pr watch dev sessions, pr watch has company data"). After 5 items, the log compares the lane with its last 5 local items. Item: tools/item-one-queue-lane-can-run. The maintainer, 2026-11-26: "yes".
+Then (2026-12-01): Refactor builds in the cloud too, beside Tests. Why: the Tests lane had no item after its switch, so
+the trial had nothing to measure. Refactor has a few plain code moves, where a bad cloud build costs little. The
+maintainer said yes when the dev chat proposed it.

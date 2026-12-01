@@ -487,6 +487,34 @@ mod news {
     }
 
     #[test]
+    fn start_pass_says_the_head_moved_when_the_pr_left_the_head_it_locked() {
+        let w = World::new(CONFIG);
+        let r = remote(&w.s);
+        world_at(&w, &r.head);
+        check(&w, T1);
+        start_pass(&w, T1);
+        end_pass_at(&w, T1, &r.head);
+        r.main_moves(&w.s, "c.txt", "main moves\n");
+        let cloned = r.teammate_rebases(&w.s, 201, None);
+        world_at(&w, &cloned);
+        check(&w, T1_5);
+        start_pass(&w, T1_5);
+        end_pass_at(&w, T1_5, &cloned);
+        r.main_moves(&w.s, "e.txt", "main moves again\n");
+        let locked = r.teammate_rebases(&w.s, 201, None);
+        world_at(&w, &locked);
+        check(&w, T1_10);
+        let left_for = r.teammate_rebases(&w.s, 201, Some("pushed again\n"));
+        let out = start_pass(&w, T1_10);
+        assert!(
+            out.contains(&format!("the head moved to {left_for}")),
+            "{out}"
+        );
+        assert!(out.contains(&format!("--head {locked} --no-mark")), "{out}");
+        assert!(!out.contains("not compared"), "{out}");
+    }
+
+    #[test]
     fn a_rebase_that_clears_a_conflict_starts_a_pass() {
         let w = World::new(CONFIG);
         let r = remote(&w.s);

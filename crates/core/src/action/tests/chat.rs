@@ -38,8 +38,29 @@ fn a_kind_that_is_no_tool_keeps_its_chat_and_names_the_tools() {
     assert_eq!(
         said.kind,
         Err(usage(
-            "plan is not a tool of this chat; its tools: say, ask, changed, working"
+            "plan is not a tool of this chat; its tools: say, ask, changed, working, widget"
         ))
+    );
+}
+
+#[test]
+fn a_widget_post_parses_with_its_line_and_with_none() {
+    let line = r#"{"version":"1.0","deleteSurface":{"surfaceId":"draft"}}"#;
+    assert_eq!(
+        post(&[CHAT, "widget", line]),
+        Ok(ChatPost {
+            chat: CHAT,
+            kind: Ok(ChatTool::Widget),
+            text: Some(line)
+        })
+    );
+    assert_eq!(
+        post(&[CHAT, "widget"]),
+        Ok(ChatPost {
+            chat: CHAT,
+            kind: Ok(ChatTool::Widget),
+            text: None
+        })
     );
 }
 

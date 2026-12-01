@@ -96,6 +96,19 @@ question is answered in words, never by the box itself.
     assigns it. A name must match one person in Jira exactly (`Match::account` in prw-jira, the draft's own lookup).
     Nobody or several people are refused, and nothing is sent. Both run as you, with no ask.
 16. `prw question <KEY> ... --note` keeps a note: it blocks nothing, and the ticket never waits for a decision on it.
+17. A chat's session keeps a widget in the thread with `prw chat <id> widget '<one A2UI message>'`, or with
+    `widget --file <file>`, one message per line. The messages are A2UI v1.0 (`crates/features/chat/a2ui/SOURCE.md`).
+    `widget --catalog` prints the catalog. `Check` (prw-chat) checks each line against A2UI's schemas and the catalog.
+    A wrong line keeps nothing and answers A2UI's `error`, with the path of the wrong part.
+    A `createSurface` is one `surface` message. A later line for its `surfaceId` joins that message, so the widget
+    changes in place. `deleteSurface` closes it, and the id is free again.
+    A press posts `/api/chat/widget`. It adds an `action` message, your bubble with the button's label, and types one
+    A2UI `action` line into the session. The message keeps that line in `fields.a2ui`, since the window reads
+    `fields.action` as text. A second press of the same button sends nothing.
+    `/api/chat/widget/close` closes a widget and sends nothing.
+    Left out of A2UI: the A2A extension, the capabilities messages, function calls both ways and `sendDataModel`.
+    The values a session needs come in the action's `context`.
+    The window draws widgets from part 11 of the one chat item. Until then the first prompt does not name the word.
 
 ## 5. The check that stops "missing permission" bugs
 

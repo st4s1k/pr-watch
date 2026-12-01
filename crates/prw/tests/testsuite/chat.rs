@@ -1096,3 +1096,62 @@ mod chat_error_words {
         assert_eq!(String::from(Error::Gone), "the chat is gone");
     }
 }
+
+mod chat_widgets {
+    use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
+
+    use common::chatworld::{of_kind, open_started, serve_at};
+    use common::ticketworld::{post, say, setup, ticket, T0};
+    use common::{wait, World};
+    use serde_json::json;
+
+    const CREATE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","components":[{"id":"root","component":"Button","child":"label","action":{"event":{"name":"create","context":{"key":"PRJ-2141"}}}},{"id":"label","component":"Text","text":"Create it"}]}}"#;
+
+    fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
+        std::fs::read_to_string(w.log(tag))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains(needle))
+            .map(String::from)
+            .collect()
+    }
+
+    #[test]
+    fn a_widgets_action_reaches_the_session_as_one_line_and_a_second_press_sends_nothing() {
+        let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
+        let server = serve_at(&w, "widget", T0);
+        let id = open_started(&server, "Chat", json!({"about": "a draft"}));
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()), "its own session");
+
+        let kept = say(&w, (mine, "widget"), &["chat", &id, "widget", CREATE]);
+        assert_eq!(kept.code, 0, "{}", kept.err);
+        assert!(kept.out.starts_with("kept surface draft #"), "{}", kept.out);
+        let shown = of_kind(&server, &id, "surface");
+        assert_eq!(shown.len(), 1, "{shown:?}");
+        let press = json!({"id": id, "n": shown[0]["n"], "label": "Create it",
+            "action": {"name": "create", "sourceComponentId": "root", "context": {"key": "PRJ-2141"}}});
+
+        let first = post(&server, "/api/chat/widget", &press);
+        let second = post(&server, "/api/chat/widget", &press);
+
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(second["ok"], true, "{second}");
+        let needle = r#""sourceComponentId":"root""#;
+        assert!(
+            wait(|| !sent(&w, "widget", needle).is_empty()),
+            "the action line"
+        );
+        assert_eq!(sent(&w, "widget", needle).len(), 1);
+        let acts = of_kind(&server, &id, "action");
+        assert_eq!(acts.len(), 1, "{acts:?}");
+        assert_eq!(acts[0]["who"], "you");
+        assert_eq!(acts[0]["text"], "Create it");
+        let window = prw_window::chat::Thread::parse(&common::chatworld::chat(&server, &id));
+        assert!(window.is_ok(), "the window reads the thread: {window:?}");
+        assert_eq!(acts[0]["fields"]["a2ui"]["action"]["surfaceId"], "draft");
+        server.stop();
+    }
+}

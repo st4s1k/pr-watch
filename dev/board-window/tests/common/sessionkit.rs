@@ -95,6 +95,7 @@ pub struct Fake {
     pub cloud_tasks: Vec<String>,
     pub cloud_blocks: Vec<String>,
     pub rams: VecDeque<u64>,
+    pub urgent: bool,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -147,6 +148,7 @@ pub fn world(runs: &[Run]) -> Fake {
         cloud_tasks: vec![],
         cloud_blocks: vec![],
         rams: VecDeque::new(),
+        urgent: false,
     }
 }
 
@@ -317,6 +319,9 @@ impl World for Fake {
     }
     fn week_full(&mut self) -> bool {
         self.slept.len() < self.week_full_looks
+    }
+    fn urgent(&mut self, _item: &str) -> bool {
+        self.urgent
     }
     fn no_room(&mut self) -> bool {
         self.no_room || self.slept.len() < self.no_room_looks

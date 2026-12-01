@@ -94,6 +94,10 @@ impl Pass {
         GateAsk::ask_at(&tools, &name, &mut |line| self.waits.say(line))
     }
 
+    pub fn week_full(&mut self) -> bool {
+        self.waits.week_full()
+    }
+
     pub fn now(&mut self) -> Zoned {
         Zoned::now()
     }
@@ -181,6 +185,9 @@ impl<T: HasPass> PassWorld for T {
     }
     fn gate(&mut self) -> bool {
         self.pass().gate()
+    }
+    fn week_full(&mut self) -> bool {
+        self.pass().week_full()
     }
     fn room(&mut self) -> String {
         self.pass().room()

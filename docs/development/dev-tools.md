@@ -454,8 +454,11 @@ An old `state/vip-<lane>.json` is read once by `queuedir sync`: its queued items
 the file is deleted (`board-window/src/queue/priority.rs`).
 
 A lane builds its highest priority first. Inside one priority the queue order decides (`board-window/src/loops/lanequeue.rs`).
-A high item skips the Bugs wait, and its build is never called stuck. Your Pause, Pause here, Stop and a red health check
-still hold it. A high item with parts left keeps its builder: the next part goes before any item of the same or a lower
+A high or urgent item skips the Bugs wait, and its build is never called stuck. Your Pause, Pause here, Stop and a red
+health check still hold it. A high item waits for the usage gate like any other (the maintainer, 2026-12-01, "prio-3
+ok"). An urgent item builds next in its lane and never stops the build in flight. It passes the usage gate and the daily
+limits, which are our own limits, and stops at the week's real limit. Its sessions (plan, build, review, the ship's fix)
+do not wait for the gate's room either. A high item with parts left keeps its builder: the next part goes before any item of the same or a lower
 priority.
 
 A high or urgent item waits for the items it needs. Each item it needs counts at that priority too, all the way down, in

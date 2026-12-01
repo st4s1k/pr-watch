@@ -339,7 +339,7 @@ impl<'a> Run<'a> {
             }
             lifted = self.w.first_lifted();
         }
-        let shut = !off && !self.w.gate();
+        let shut = !off && GateWait::shut(self.w, lifted.as_ref());
         if shut && self.shipping && !self.finish(false) {
             return Err(STOPPING);
         }

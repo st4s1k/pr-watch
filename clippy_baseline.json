@@ -2002,8 +2002,7 @@
     "clippy::expect_used": 1
   },
   "crates/window/tests/drawlag.rs": {
-    "clippy::assert_is_empty": 1,
-    "clippy::semicolon_if_nothing_returned": 3
+    "clippy::assert_is_empty": 1
   },
   "crates/window/tests/errors.rs": {
     "clippy::assert_is_empty": 2,

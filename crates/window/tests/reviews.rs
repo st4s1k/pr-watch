@@ -1052,3 +1052,74 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
         ]
     );
 }
+
+fn passing(state: &str, since: i64) -> Reviews {
+    let body = format!(
+        r#"{{"band":{{"bands":[{{"name":"reviewing","count":1,"rows":[{{"key":"auth#317","title":"Late","number":317,"pass":{{"state":"{state}","since":{since}}}}}]}}]}}}}"#
+    );
+    Reviews::parse(&body).unwrap()
+}
+
+fn lags_after_looking_away(
+    name: &str,
+    away: impl FnOnce(&mut Harness<'static, App>),
+    back: impl FnOnce(&mut Harness<'static, App>),
+) -> Vec<(String, String, i64)> {
+    fix_clock();
+    let since = prw_core::clock::now() - 1553;
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let prw = prw.review_answers(vec![
+        Ok(passing("ending", since - 1)),
+        Ok(passing("ended", since)),
+    ]);
+    let mut harness = reviews_window(name, prw);
+    away(&mut harness);
+    harness.run_steps(2);
+    back(&mut harness);
+    harness.run_steps(2);
+    notify.send(()).unwrap();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 2, "the change was read");
+    let lags = seen.lock().unwrap().lags.clone();
+    lags
+}
+
+#[test]
+fn a_pass_that_ended_while_reviews_was_not_on_screen_is_not_a_lag() {
+    let lags = lags_after_looking_away(
+        "reviews-lag-away.json",
+        |harness| harness.state_mut().focus_pane(Pane::List),
+        |harness| harness.state_mut().focus_pane(Pane::Reviews),
+    );
+    assert_eq!(lags, vec![]);
+}
+
+fn minimize(harness: &mut Harness<'static, App>, minimized: bool) {
+    let viewports = &mut harness.input_mut().viewports;
+    let root = viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+    root.minimized = Some(minimized);
+}
+
+#[test]
+fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
+    let lags = lags_after_looking_away(
+        "reviews-lag-minimized.json",
+        |harness| minimize(harness, true),
+        |harness| minimize(harness, false),
+    );
+    assert_eq!(lags, vec![]);
+}
+
+#[test]
+fn a_shown_reviews_pane_draws_again_while_its_read_is_out() {
+    let (prw, seen) = Watching::new();
+    seen.lock().unwrap().holding_reviews = true;
+    let mut reviews = prw_window::reviews::ReviewsState::default();
+    reviews.poll(&prw, 0.0, true);
+    assert_eq!(
+        reviews.next_wait(0.0, true),
+        Some(prw_window::reviews::REVIEWS_EVERY)
+    );
+    assert_eq!(reviews.next_wait(0.0, false), None);
+}

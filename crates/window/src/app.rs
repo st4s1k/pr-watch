@@ -1271,7 +1271,7 @@ impl App {
         let (mut asked, drawn) = self.draw_frame(ui);
         let action = asked.action.take();
         let card_action = asked.card_action.take();
-        self.record_draw_lag();
+        self.record_draw_lag(ui.ctx());
         self.answer_panes(asked, ui.ctx());
         self.answer_windows(drawn.doubled, drawn.acts);
         self.follow_wants();
@@ -1310,8 +1310,20 @@ impl App {
         (look.asked, drawn)
     }
 
-    fn record_draw_lag(&mut self) {
-        if !self.on_screen(Pane::Reviews) {
+    fn reviews_watched(&self, ctx: &Context) -> bool {
+        !self.presence.is_hidden()
+            && ctx.input(|i| i.viewport().visible()) != Some(false)
+            && self.on_screen(Pane::Reviews)
+    }
+
+    fn look_away_from_reviews(&mut self, ctx: &Context) {
+        if !self.reviews_watched(ctx) {
+            self.state.draw_lag.look_away();
+        }
+    }
+
+    fn record_draw_lag(&mut self, ctx: &Context) {
+        if !self.reviews_watched(ctx) {
             return;
         }
         if let Some(reviews) = &self.state.reviews.answer {
@@ -1470,6 +1482,7 @@ impl eframe::App for App {
         self.sync_app_menu(ctx);
         self.run_menu_actions(ctx);
         self.presence.keep_running(ctx);
+        self.look_away_from_reviews(ctx);
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {

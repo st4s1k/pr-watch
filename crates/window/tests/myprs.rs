@@ -153,6 +153,7 @@ impl Prw for FakePrw {
     fn session_screen(
         &self,
         id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         self.screens.lock().unwrap().push(id);
         let (send, receive) = mpsc::channel();
@@ -479,6 +480,7 @@ impl Prw for PendingPrw {
     fn session_screen(
         &self,
         _id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         std::sync::mpsc::channel().1
     }
@@ -1226,6 +1228,7 @@ impl Prw for SilentPrw {
     fn session_screen(
         &self,
         _id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         std::sync::mpsc::channel().1
     }
@@ -1609,6 +1612,7 @@ impl Prw for FailingActionPrw {
     fn session_screen(
         &self,
         _id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         std::sync::mpsc::channel().1
     }

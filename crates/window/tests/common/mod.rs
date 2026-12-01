@@ -131,6 +131,7 @@ impl Prw for Jira {
     fn session_screen(
         &self,
         id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         self.screens.lock().unwrap().push(id);
         let (send, receive) = mpsc::channel();

@@ -1759,6 +1759,33 @@ mod session_screen {
     }
 
     #[test]
+    fn only_the_windows_screen_read_carries_the_history() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        host(&s, ID);
+        let _cleanup = Cleanup(&s);
+        let server = Server::start(&s, &[]);
+        runs_with(&server, ID, "ready");
+        for n in 0..30 {
+            s.prw(&["send", ID, &format!("line {n}")]);
+        }
+        let viewer = runs_with(&server, ID, "got: line 29");
+        assert!(viewer["history"].as_u64().unwrap() > 0, "{viewer}");
+        let since = viewer["cursor"].as_str().unwrap();
+        let path = format!(
+            "/api/sessions/screen?id={ID}&since={since}&t={}",
+            server.token
+        );
+        let again: serde_json::Value = serde_json::from_str(&server.get(&path).body).unwrap();
+        assert_eq!(again["adds"], true, "{again}");
+        assert!(
+            again["history"].as_u64() < viewer["history"].as_u64(),
+            "{again}"
+        );
+        let other = s.prw(&["screen", ID, "--json"]).json();
+        assert!(other.get("history").is_none(), "{other}");
+    }
+
+    #[test]
     fn the_window_gets_the_screen_as_runs() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
         host(&s, ID);

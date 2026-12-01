@@ -1,18 +1,19 @@
 use crate::prw::Prw;
 use crate::sessionkeys::SessionKeys;
-use crate::sessions::{Input, Screen, ScreenRun, ScreenView, SCREEN_EVERY};
+use crate::sessions::{Input, ScreenRun, ScreenView, SCREEN_EVERY};
 use eframe::egui::{
     self,
     containers::Sides,
     text::{LayoutJob, TextFormat},
-    CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Margin, Modal, Panel, RichText,
-    Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, Vec2, WidgetInfo,
+    CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Margin, Modal, Panel, Rect,
+    RichText, Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
+use std::ops::Range;
 
 const ALLOW: &str = "Allow input";
 
@@ -109,21 +110,23 @@ impl ScreenDialog {
             },
         );
         ui.separator();
-        if let Some(words) = Self::foot(view) {
-            let live = view.is_live();
-            Panel::bottom("screen_foot")
-                .exact_size(theme::ROW)
-                .frame(Frame::new())
-                .show_separator_line(true)
-                .show(ui, |ui| {
-                    ui.horizontal_centered(|ui| {
-                        if live {
-                            Self::allow(ui, view);
-                        }
-                        ui.label(RichText::new(words).color(t.muted));
-                    });
+        let words = Self::foot(view);
+        let live = view.is_live();
+        Panel::bottom("screen_foot")
+            .exact_size(theme::ROW)
+            .frame(Frame::new())
+            .show_separator_line(words.is_some())
+            .show(ui, |ui| {
+                let Some(words) = words else {
+                    return;
+                };
+                ui.horizontal_centered(|ui| {
+                    if live {
+                        Self::allow(ui, view);
+                    }
+                    ui.label(RichText::new(words).color(t.muted));
                 });
-        }
+            });
         CentralPanel::default()
             .frame(Frame::new())
             .show(ui, |ui| Self::screen(ui, view));
@@ -214,12 +217,14 @@ impl ScreenDialog {
 
     fn screen(ui: &mut Ui, view: &mut ScreenView) {
         let t = theme::tokens(ui.ctx());
+        let (cols, rows) = Self::room(ui);
+        view.fit(cols, rows);
+        let dropped = std::mem::take(&mut view.dropped);
         let Some(screen) = &view.screen else {
-            let words = view.failed.as_deref().unwrap_or("Reading the screen…");
-            ui.label(RichText::new(words).color(t.muted));
+            let why = view.failed.as_deref().filter(|_| !view.is_sizing());
+            ui.label(RichText::new(why.unwrap_or("Sizing…")).color(t.muted));
             return;
         };
-        let live = screen.live;
         if let Some(why) = &view.failed {
             ui.label(RichText::new(format!("The screen did not update: {why}")).color(t.amber));
         }
@@ -231,19 +236,58 @@ impl ScreenDialog {
             };
             ui.label(RichText::new(format!("Ended{when} · last screen")).color(t.muted));
         }
-        let (cols, rows) = Self::room(ui);
-        let shown = ScrollArea::both()
+        let dim = !screen.live || view.is_sizing();
+        let font = Self::font();
+        let row_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        let count = screen.rows.len();
+        let height = count.to_f32().unwrap_or_default() * row_height;
+        let mut area = ScrollArea::new([view.own_size, true])
             .id_salt("session_screen_scroll")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.add(Label::new(Self::job(screen, t)).wrap_mode(TextWrapMode::Extend));
-            });
+            .stick_to_bottom(true)
+            .auto_shrink([false, false]);
+        if !view.placed {
+            area = area.vertical_scroll_offset(height);
+            ui.ctx().request_discard("a screen opens at its bottom");
+        } else if let Some(at) = view.scrolled_up.filter(|_| dropped > 0) {
+            let gone = dropped.to_f32().unwrap_or_default() * row_height;
+            area = area.vertical_scroll_offset((at - gone).max(0.0));
+        }
+        let mut drawn_from = 0.0;
+        let shown = area.show_viewport(ui, |ui, viewport| {
+            drawn_from = viewport.min.y;
+            ui.set_height(height);
+            let top = ui.max_rect().min;
+            let width = ui.available_width();
+            for index in Self::in_view(viewport, row_height, count) {
+                let down = index.to_f32().unwrap_or_default() * row_height;
+                let place =
+                    Rect::from_min_size(top + Vec2::new(0.0, down), Vec2::new(width, row_height));
+                let row = &screen.rows[index];
+                if !row.is_empty() {
+                    ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                        let job = Self::job(row, dim, t);
+                        ui.add(Label::new(job).wrap_mode(TextWrapMode::Extend));
+                    });
+                }
+            }
+        });
+        if (shown.state.unclamped_offset().y - drawn_from).abs() >= 1.0 {
+            ui.ctx().request_repaint();
+        }
+        view.placed = true;
+        let at = shown.state.clamped_offset().y;
+        view.scrolled_up = (at < height - shown.inner_rect.height() - 0.5).then_some(at);
+
         if Self::typing(view) {
             Self::hold_keys(ui, shown.inner_rect);
         }
-        if live {
-            view.fit(cols, rows);
-        }
+    }
+
+    pub fn in_view(viewport: Rect, row_height: f32, count: usize) -> Range<usize> {
+        let row = |at: f32| at.max(0.0).to_usize().unwrap_or(count).min(count);
+        let first = row((viewport.min.y / row_height).floor() - 1.0);
+        let end = row((viewport.max.y / row_height).ceil() + 1.0);
+        first..end
     }
 
     fn hold_keys(ui: &mut Ui, rect: egui::Rect) {
@@ -256,20 +300,17 @@ impl ScreenDialog {
         });
     }
 
-    fn job(screen: &Screen, t: &Palette) -> LayoutJob {
+    fn job(row: &[ScreenRun], dim: bool, t: &Palette) -> LayoutJob {
         let font = Self::font();
         let mut job = LayoutJob::default();
-        for row in &screen.rows {
-            for run in row {
-                job.append(&run.text, 0.0, Self::format(run, screen.live, t, &font));
-            }
-            job.append("\n", 0.0, TextFormat::simple(font.clone(), t.text));
+        for run in row {
+            job.append(&run.text, 0.0, Self::format(run, dim, t, &font));
         }
         job
     }
 
-    fn format(run: &ScreenRun, live: bool, t: &Palette, font: &FontId) -> TextFormat {
-        if !live {
+    fn format(run: &ScreenRun, dim: bool, t: &Palette, font: &FontId) -> TextFormat {
+        if dim {
             return TextFormat::simple(font.clone(), t.muted);
         }
         let ink = t.term_ink(run.fg.into());

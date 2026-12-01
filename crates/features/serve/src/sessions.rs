@@ -61,7 +61,8 @@ impl SessionRoutes {
     ) -> Response {
         let state_dir = app.shared.state_dir.clone();
         let id = ask.get("id").cloned().unwrap_or_default();
-        let watched = tokio::task::spawn_blocking(move || Watched::read(&state_dir, &id))
+        let since = ask.get("since").cloned().unwrap_or_default();
+        let watched = tokio::task::spawn_blocking(move || Watched::read(&state_dir, &id, &since))
             .await
             .ok()
             .flatten();

@@ -1,5 +1,4 @@
 use std::io::{Read, Write};
-use std::num::NonZeroU16;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -12,6 +11,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::last::LastScreens;
+use super::termscreen::TermScreen;
 use super::HostError;
 use crate::log::Logs;
 use crate::statedir::StateDir;
@@ -34,7 +34,7 @@ struct Terminal {
     master: Box<dyn MasterPty + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
     keys: Box<dyn Write + Send>,
-    screen: vt100::Parser,
+    screen: TermScreen,
     watchers: Vec<(u64, UnboundedSender<Frame>)>,
     count: u64,
 }
@@ -47,13 +47,9 @@ fn lock(shared: &Shared) -> MutexGuard<'_, Terminal> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn nonzero(n: u16) -> NonZeroU16 {
-    NonZeroU16::new(n).unwrap_or(NonZeroU16::MIN)
-}
-
 impl Terminal {
     fn resize(&mut self, cols: u16, rows: u16) -> (u16, u16) {
-        let (was_rows, was_cols) = self.screen.screen().size();
+        let was = self.screen.size();
         let size = PtySize {
             rows: rows.max(1),
             cols: cols.max(1),
@@ -61,8 +57,8 @@ impl Terminal {
             pixel_height: 0,
         };
         let _ = self.master.resize(size);
-        self.screen.set_size(nonzero(rows), nonzero(cols));
-        (was_cols.get(), was_rows.get())
+        self.screen.set_size(cols, rows);
+        was
     }
 
     fn type_in(&mut self, bytes: &[u8]) {
@@ -73,21 +69,6 @@ impl Terminal {
     fn tell(&mut self, frame: &Frame) {
         self.watchers
             .retain(|(_, to)| to.send(Frame::new(frame.kind, frame.body.clone())).is_ok());
-    }
-
-    fn lines(&self) -> Vec<String> {
-        let (rows, cols) = self.screen.screen().size();
-        let mut lines: Vec<String> = self
-            .screen
-            .screen()
-            .rows(0, cols.get())
-            .map(|row| row.trim_end().to_string())
-            .collect();
-        debug_assert!(lines.len() <= usize::from(rows.get()));
-        while lines.last().is_some_and(String::is_empty) {
-            lines.pop();
-        }
-        lines
     }
 }
 
@@ -175,7 +156,7 @@ impl<'a> Host<'a> {
                 .map_err(|why| HostError::NoWriter(why.to_string()))?,
             master: pair.master,
             killer: child.clone_killer(),
-            screen: vt100::Parser::new(nonzero(START_SIZE.1), nonzero(START_SIZE.0), 0),
+            screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
             watchers: Vec::new(),
             count: 0,
         }));
@@ -213,7 +194,12 @@ impl<'a> Host<'a> {
             || "its end could not be read".to_string(),
             |s| s.to_string(),
         );
-        LastScreens::new(self.state).keep(&meta.id, &screen(&terminal), &how, clock::now());
+        LastScreens::new(self.state).keep(
+            &meta.id,
+            &screen(&terminal, Some("")),
+            &how,
+            clock::now(),
+        );
         lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
         tokio::time::sleep(Duration::from_millis(200)).await;
         listener.close();
@@ -237,7 +223,7 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
     while let Ok(Some(request)) = Frame::read_async(&mut conn).await {
         let answer = match request.kind {
             Kind::Info => reply(&info(&terminal, &meta)),
-            Kind::Screen => reply(&screen(&terminal)),
+            Kind::Screen => reply(&screen(&terminal, asked_since(&request.body))),
             Kind::Send => {
                 message(&terminal, &request.body).await;
                 reply(&json!({"sent": true}))
@@ -283,19 +269,18 @@ fn info(terminal: &Shared, meta: &Meta) -> serde_json::Value {
     })
 }
 
-fn screen(terminal: &Shared) -> serde_json::Value {
-    let terminal = lock(terminal);
-    let (rows, cols) = terminal.screen.screen().size();
-    json!({
-        "cols": cols.get(), "rows": rows.get(), "lines": terminal.lines(),
-        "ansi": terminal.screen.screen().contents_formatted(),
-    })
+fn asked_since(body: &[u8]) -> Option<&str> {
+    std::str::from_utf8(body).ok()?.strip_prefix("since:")
+}
+
+fn screen(terminal: &Shared, since: Option<&str>) -> serde_json::Value {
+    lock(terminal).screen.answer(since)
 }
 
 async fn message(terminal: &Shared, text: &[u8]) {
     {
         let mut terminal = lock(terminal);
-        if terminal.screen.screen().bracketed_paste() {
+        if terminal.screen.bracketed_paste() {
             terminal.type_in(&[b"\x1b[200~", text, b"\x1b[201~"].concat());
         } else {
             terminal.type_in(text);
@@ -311,10 +296,7 @@ async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) 
     let id = {
         let mut terminal = lock(terminal);
         terminal.resize(cols, rows);
-        let _ = live.send(Frame::new(
-            Kind::Replay,
-            terminal.screen.screen().state_formatted(),
-        ));
+        let _ = live.send(Frame::new(Kind::Replay, terminal.screen.replay()));
         terminal.count += 1;
         let id = terminal.count;
         terminal.watchers.push((id, live));

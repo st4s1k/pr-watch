@@ -312,14 +312,14 @@ parked reason that names a done item, a named file git shows deleted, a `DECISIO
 twin by title or files, a later item with no Valuable line, a lane whose queued items all wait on needs (it names the head of their chain), and a lane that finished nothing for 3 h while ready items wait and no hold, no gate pause and no build says why. The report adds one line, "idle: app 6 h 10 min, bugs 5 min ..." ("unknown" with no done line in `queue.log`). It drops nothing. The watchdog runs `groom-check tick` at
 each look (the checks at most hourly and when the queue changed, `Daily::groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
-down runner whose lane holds an item unless you stopped, paused or switched it off. It also marks the head of a stuck lane's chain VIP in its own lane (`vip`, once: not when it is VIP, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
+down runner whose lane holds an item unless you stopped, paused or switched it off. It also sets the head of a stuck lane's chain high in its own lane (`priority`, as `watchdog`, once: not when it is already high or urgent, alone in its lane or building, and never one whose priority the maintainer set), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. One groom runs at a time. A due sweep waits for a new-items groom to end. An add made during a sweep waits in the wants file, and the sweep's process grooms it when the sweep ends. A lock holds while its process runs and began before the lock was written. Runners names the sweep's row "Groom sweep". The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
 and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. Pause on the Groom row stops the code check, the tend and the sweeps; the Run now press still runs one. One session on the Groom row's model (Fable at high till set) reads the list the Rust command built. On Fable's limit it stops and waits for the reset. A short one runs on news, once in 24 h
 (DECISIONS gained a title or a flag is new) and every live item once a week, at any hour.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
 each need and whether it is done, and why the item waits. The session moves items itself with `prw-dev run groom`.
-`move <list> "<title start>" <queued|later|parked|done|queue|bugs|refactor|tools> "<why>"` moves an item between states or lanes. To put an item first it runs `vip <lane> "<title start>"`.
+`move <list> "<title start>" <queued|later|parked|done|queue|bugs|refactor|tools> "<why>"` moves an item between states or lanes. To put an item first it runs `priority <lane> "<title start>" high`. It sets priorities by kind (in Tools, speed and cost of the dev process are high and quality of life is low; a bug that breaks a lane is high, other bugs are medium), never urgent, and never over one the maintainer set. Its order moves stay inside one priority.
 `words <list> "<title start>" <file>` rewrites an item's text. `drop` takes only replaced or shipped items; a real cut runs `cut <list> "<title start>" <file>`, which parks the item and opens `topics/delete-<id>.md`, and `settle <id> delete|keep|later ["<why>"]` carries out your pick.
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
@@ -466,6 +466,17 @@ any lane (the maintainer, 2026-11-03: "if an item has dependecies, and becomes v
 become vip and so on"). The queue is read, and the lift is worked out then. It is never written. Lower the top item and its
 needs go back to their places (`board-window/src/reader/priorityneeds.rs`). A need may be `<id>#<N>`: it is met once part N
 of that item is built, and the lift stops then. The priority goes into the done file with the item.
+
+`prw-dev run priority <lane> "<title start>" <low|medium|high|urgent>` sets one, with one `queue.log` line saying who. From
+a shell the setter is `QUEUE_BY`, else the groom. That arm refuses urgent and any item whose priority the maintainer set;
+only the devboard sets urgent. queue-add stamps a new item medium, or the priority of its `Topic:` topic (urgent becomes
+high; it says "by topic <name>"). `queuedir retry` sets high, but leaves a priority the maintainer set. A release whose suite is red sets its new tests-lane fixes
+high (it says "by the release"). A fold takes the highest priority of its parts. The `vip`, `unvip` and `vip-move`
+commands are gone with no alias: their three callers (the groom, the watchdog's tend and `queuedir retry`) changed with
+them.
+
+A topic that blocks work carries a priority in its State line, ", high (<the block>)" after the first word, and the topic
+lists sort by it. An old ", VIP (" reads as high.
 
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails

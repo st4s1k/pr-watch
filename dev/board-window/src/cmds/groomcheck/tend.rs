@@ -3,6 +3,7 @@ use super::world::{load, Entry, Place, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::say;
 use crate::program::Program;
+use crate::queue::priority::MAINTAINER;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
@@ -30,7 +31,7 @@ pub enum Move {
         tmux: &'static str,
         count: usize,
     },
-    Vip {
+    High {
         folder: &'static str,
         id: String,
         title: String,
@@ -51,7 +52,7 @@ fn plan(
     up: &HashSet<String>,
     planned: impl Fn(&str) -> bool,
     now: Timestamp,
-    vip: &[String],
+    lifted: &[String],
 ) -> Vec<Move> {
     let mut out = Vec::new();
     for (folder, state) in items::lanes() {
@@ -97,17 +98,18 @@ fn plan(
             }
         }
     }
-    out.extend(vips(w, now.as_second(), vip));
+    out.extend(highs(w, now.as_second(), lifted));
     out
 }
 
-fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
+fn highs(w: &World, now: i64, lifted: &[String]) -> Vec<Move> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     for l in stuck::looks(w, now) {
-        let Some((h, _)) = l
-            .head
-            .filter(|(h, _)| h.place == Place::Queued && !vip.contains(&h.item.id))
-        else {
+        let Some((h, _)) = l.head.filter(|(h, _)| {
+            h.place == Place::Queued
+                && !lifted.contains(&h.item.id)
+                && h.item.priority_by.as_deref() != Some(MAINTAINER)
+        }) else {
             continue;
         };
         if !seen.insert(h.item.id.as_str()) {
@@ -127,7 +129,7 @@ fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
         let idle = l.idle.map_or("idle unknown".into(), |i| {
             format!("{} idle", hours_minutes(i as f64 / 60.0))
         });
-        out.push(Move::Vip {
+        out.push(Move::High {
             folder: h.folder,
             id: h.item.id.clone(),
             title,
@@ -171,13 +173,13 @@ fn apply(
                     Err(why) => lines.push(failed(tools, &title, &why.to_string())),
                 }
             }
-            Move::Vip {
+            Move::High {
                 folder,
                 id,
                 title,
                 why,
-            } => match run(&["vip", folder, &id]) {
-                Ok(()) => lines.push(format!("groom moved: {title}: VIP; {why}")),
+            } => match run(&["priority", folder, &id, "high"]) {
+                Ok(()) => lines.push(format!("groom moved: {title}: high; {why}")),
                 Err(e) => lines.push(failed(tools, &title, &e.to_string())),
             },
             Move::Start { state, tmux, count } => {
@@ -195,9 +197,14 @@ fn apply(
 }
 
 fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
+    let by = if args.first() == Some(&"priority") {
+        "watchdog"
+    } else {
+        "the groom"
+    };
     let out = Program::part(tools)
         .args(args)
-        .env("QUEUE_BY", "the groom")
+        .env("QUEUE_BY", by)
         .output()?;
     if out.status.success() {
         return Ok(());
@@ -216,7 +223,7 @@ pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());
-    let vip: Vec<String> = priorityneeds::lifted(&mut Kept::default(), tools)
+    let lifted: Vec<String> = priorityneeds::lifted(&mut Kept::default(), tools)
         .into_iter()
         .map(|(id, _)| id)
         .collect();
@@ -226,7 +233,7 @@ pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
         up,
         |tmux| runners::planned(&state, tmux, SystemTime::now()),
         ts,
-        &vip,
+        &lifted,
     );
     Ok(apply(tools, moves, |args| run_queue(tools, args)).join("\n"))
 }

@@ -10,21 +10,20 @@ pub mod ran;
 pub mod scrub;
 pub mod specs;
 pub mod text;
-pub mod vip;
 
 use self::all::All;
 use self::branch::Branch;
 use self::found::Found;
 use self::pairs::Pairs;
 use self::partfiles::PartFiles;
+use self::priority::Setter;
 use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
-use self::vip::Vip;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::control::builder::LaneBuilder;
 use crate::control::stopworld::RealEnds;
 use crate::reader::building::open_start;
-use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Why};
+use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
 use crate::reader::order::Order;
 use crate::reader::parts::{lines_of, need_of, total_of_item};
@@ -708,24 +707,31 @@ impl Queue {
     }
 
     pub fn retry(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
+        let by = Setter::of_env();
+        let mut raised = false;
         let went = self.mv(
             lane,
             name,
             "queued",
             "queued",
-            |i| Item {
-                retry: Some(why.to_string()),
-                ..i
+            |i| {
+                let item = Item {
+                    retry: Some(why.to_string()),
+                    ..i
+                };
+                raised =
+                    item.priority() < Priority::High && by.refusal(&item, Priority::High).is_none();
+                if raised {
+                    item.with_priority(Priority::High, by.name())
+                } else {
+                    item
+                }
             },
             &format!("retry alone: {why}"),
         )?;
-        let marked = Vip(self).on(
-            &[lane.to_string(), name.to_string()],
-            &Queue::by(),
-            &Queue::iso_now(),
-        );
-        if marked.code != 0 {
-            return Err(Error::Refused(marked.err.trim_end().to_string()));
+        if raised {
+            let title = self.title_in(lane, name, "queued");
+            Priority::High.say(self, lane, &title, by.name());
         }
         Ok(went)
     }

@@ -335,8 +335,22 @@ fn park_and_unpark() {
 }
 
 #[test]
-fn retry_marks_the_item_vip() {
-    let w = ready("retry-vip");
+fn retry_keeps_the_maintainers_priority() {
+    let w = ready("retry-kept");
+    let own = json!({"priority": "low", "priority_by": "maintainer"});
+    put(&w.q, "queued", "tools", "one", "One thing.", own, true);
+    assert!(call(&w.q, &["retry", "tools", "One thing.", "no commit"]).is_ok());
+    let item = json_of(&w.q, "tools/one.json");
+    assert_eq!(
+        (item["priority"].clone(), item["priority_by"].clone()),
+        (json!("low"), json!("maintainer"))
+    );
+    assert!(!log(&w.q).contains("priority high"), "{}", log(&w.q));
+}
+
+#[test]
+fn retry_makes_the_item_high() {
+    let w = ready("retry-high");
     add(&w.q, "one", "One thing.");
     assert!(call(&w.q, &["retry", "tools", "One thing.", "no commit"]).is_ok());
     assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
@@ -346,24 +360,21 @@ fn retry_marks_the_item_vip() {
         (None, json!("no commit"))
     );
     assert_eq!(last(&w), "retry alone: One thing.");
-    let marks: Value =
-        serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/vip-tools.json")).unwrap())
-            .unwrap();
-    assert_eq!(
-        (marks[0]["item"].clone(), marks[0]["title"].clone()),
-        (json!("one"), json!("One thing."))
+    assert_eq!(item["priority"], json!("high"));
+    assert!(
+        log(&w.q).contains("priority high: One thing."),
+        "{}",
+        log(&w.q)
     );
-    assert!(log(&w.q).contains("VIP: One thing."), "{}", log(&w.q));
     assert!(
         call(&w.q, &["retry", "tools", "One thing.", "again"]).is_ok(),
-        "a second retry marks nothing twice"
+        "a second retry sets nothing twice"
     );
     assert_eq!(
-        fs::read_to_string(w.q.tools.join("state/vip-tools.json"))
-            .unwrap()
-            .matches("\"item\"")
-            .count(),
-        1
+        log(&w.q).matches("priority high: One thing.").count(),
+        1,
+        "{}",
+        log(&w.q)
     );
     assert!(
         call(&w.q, &["pin", "tools", "One thing.", "gone"]).is_err(),

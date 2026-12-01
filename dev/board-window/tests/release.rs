@@ -776,7 +776,7 @@ fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writ
     let (name, topic) = &w.topics[0];
     assert_eq!(name, "red-prw-a-b");
     for part in [
-        "State: waiting, VIP (prw::a::b red after two fixes). Opened: ",
+        "State: waiting, high (prw::a::b red after two fixes). Opened: ",
         "Test: `prw::a::b`",
         "- Retry alone: the fix made no commit",
         "- Parked: 2026-11-13 04:00",
@@ -918,7 +918,7 @@ fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
 }
 
 #[test]
-fn a_red_suite_marks_its_new_fixes_vip_by_the_release() {
+fn a_red_suite_makes_its_new_fixes_high() {
     let mut w = kit();
     w.bugs_now.insert("tests".into(), vec!["old".into()]);
     w.adds = vec!["bug-new".into()];
@@ -928,15 +928,15 @@ fn a_red_suite_marks_its_new_fixes_vip_by_the_release() {
     }];
     ReleaseCut::cut(&mut w);
     assert_eq!(
-        w.steps_of("vip "),
-        ["vip tests bug-new (the release)"],
+        w.steps_of("high "),
+        ["high tests bug-new"],
         "{:?}",
         w.steps
     );
 }
 
 #[test]
-fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
+fn a_red_suite_marks_none_high_when_the_lane_could_not_be_read_before() {
     let mut w = kit();
     w.bugs_now.remove("tests");
     w.adds = vec!["bug-new".into()];
@@ -945,7 +945,7 @@ fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
         failed: vec!["prw::a::b".into()],
     }];
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("vip ").is_empty(), "{:?}", w.steps);
+    assert!(w.steps_of("high ").is_empty(), "{:?}", w.steps);
 }
 
 #[test]

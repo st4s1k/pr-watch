@@ -1,6 +1,9 @@
 use crate::common::Tools;
-use crate::queueworld::{git, put, queue_of, ready, World};
+use crate::queueworld::{git, log, put, queue_of, ready, World};
+use prw_dev::cmds::told::Told;
 use prw_dev::loops::lanequeue::LaneQueue;
+use prw_dev::queue::priority::Setter;
+use prw_dev::queue::Queue;
 use prw_dev::reader::items::{check, Item, Priority};
 use prw_dev::reader::priorityneeds::{lift, Lifter};
 use prw_dev::reader::Kept;
@@ -156,6 +159,163 @@ fn a_high_item_lifts_its_need_unwritten_and_unmarking_sends_it_back() {
         t.priority("app", id, "medium");
     }
     assert_eq!(lifted(&t), []);
+}
+
+fn items(name: &str, lane: &str) -> World {
+    let w = ready(name);
+    for (id, title) in [
+        ("first-item", "First item."),
+        ("second-item", "Second item."),
+        ("second-other", "Second other."),
+    ] {
+        put(&w.q, "queued", lane, id, title, json!({}), true);
+    }
+    w
+}
+
+fn set(q: &Queue, args: &[&str], setter: &Setter) -> Told {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    Priority::set(q, &args, setter)
+}
+
+fn agent(name: &str) -> Setter {
+    Setter::Agent(name.to_string())
+}
+
+fn said(q: &Queue) -> Vec<String> {
+    log(q)
+        .lines()
+        .filter(|line| line.contains("priority "))
+        .map(|line| line[17..].to_string())
+        .collect()
+}
+
+#[test]
+fn the_groom_the_watchdog_and_queue_add_cannot_set_urgent() {
+    let w = items("priority-urgent", "app");
+    let before = read(&w, "app/first-item.json");
+    for name in ["groom", "watchdog", "queue-add", "hand"] {
+        let told = set(&w.q, &["queue", "first-item", "urgent"], &agent(name));
+        assert_eq!(
+            (told.code, told.out.as_str()),
+            (2, "only the maintainer sets urgent\n"),
+            "{name}"
+        );
+    }
+    let kept = read(&w, "app/first-item.json");
+    assert_eq!((kept.priority, kept.priority_by), (before.priority, None));
+    let yours = set(
+        &w.q,
+        &["queue", "First", "item", "urgent"],
+        &Setter::Maintainer,
+    );
+    assert_eq!(yours.code, 0, "{yours:?}");
+    assert_eq!(
+        read(&w, "app/first-item.json").priority,
+        Some(Priority::Urgent)
+    );
+}
+
+#[test]
+fn the_groom_does_not_change_a_maintainers_priority_but_changes_its_own() {
+    let w = items("priority-yours", "app");
+    let lane = ["queue", "first-item"];
+    let with = |level: &'static str| [lane[0], lane[1], level];
+    assert_eq!(set(&w.q, &with("high"), &agent("groom")).code, 0);
+    assert_eq!(set(&w.q, &with("low"), &agent("groom")).code, 0);
+    assert_eq!(set(&w.q, &with("low"), &Setter::Maintainer).code, 0);
+    let refused = set(&w.q, &with("high"), &agent("groom"));
+    assert_eq!(
+        (refused.code, refused.out.as_str()),
+        (2, "\"First item.\" keeps the maintainer's priority\n")
+    );
+    let kept = read(&w, "app/first-item.json");
+    assert_eq!(
+        (kept.priority, kept.priority_by.as_deref()),
+        (Some(Priority::Low), Some("maintainer"))
+    );
+    assert_eq!(
+        said(&w.q),
+        [
+            "priority high: First item. (by groom)",
+            "priority low: First item. (by groom)",
+            "priority low: First item. (by maintainer)"
+        ]
+    );
+    let again = set(&w.q, &with("low"), &Setter::Maintainer);
+    assert_eq!(
+        (again.code, again.out.as_str()),
+        (0, "\"First item.\" is already low\n")
+    );
+    assert_eq!(git(&w.q.pairs.root, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_lane_line_has_its_tag_and_tests_is_testfix() {
+    let w = items("priority-tags", "bugs");
+    for lane in ["tests", "tools"] {
+        let id = format!("{lane}-first");
+        put(&w.q, "queued", lane, &id, "First item.", json!({}), true);
+    }
+    for args in [["bugs", "second-other"], ["tests", "first"], ["tools", "first"]] {
+        let told = set(&w.q, &[args[0], args[1], "high"], &agent("groom"));
+        assert_eq!(told.code, 0, "{told:?}");
+    }
+    assert_eq!(
+        said(&w.q),
+        [
+            "[bugs] priority high: Second other. (by groom)",
+            "[testfix] priority high: First item. (by groom)",
+            "[tools] priority high: First item. (by groom)"
+        ]
+    );
+}
+
+#[test]
+fn no_item_two_hits_or_a_wrong_lane_write_nothing() {
+    let w = items("priority-refused", "app");
+    let refused = |args: &[&str]| {
+        let told = set(&w.q, args, &Setter::Maintainer);
+        (told.code, format!("{}{}", told.out, told.err))
+    };
+    assert_eq!(
+        refused(&["queue", "Nothing here", "high"]),
+        (2, "no item called \"Nothing here\" in the runner's queue\n".into())
+    );
+    assert_eq!(
+        refused(&["queue", "Second", "high"]),
+        (
+            2,
+            "more than one item starts \"Second\": second-item, second-other\n".into()
+        )
+    );
+    assert_eq!(
+        refused(&["nope", "First", "high"]),
+        (
+            2,
+            "no build loop nope: queue, bugs, testfix, tools, refactor\n".into()
+        )
+    );
+    let usage = "usage: prw-dev run priority <queue|bugs|testfix|tools|refactor> <item name or title start> <low|medium|high|urgent>\n";
+    for args in [&["queue", "high"][..], &["queue", "First", "highest"], &[]] {
+        assert_eq!(refused(args), (2, usage.into()), "{args:?}");
+    }
+    assert!(said(&w.q).is_empty(), "{:?}", said(&w.q));
+}
+
+#[test]
+fn a_fold_takes_the_highest_priority_of_its_parts() {
+    let w = items("priority-fold", "app");
+    let high = ["queue", "second-other", "high"];
+    assert_eq!(set(&w.q, &high, &Setter::Maintainer).code, 0);
+    let id =
+        w.q.fold("app", "S", "Folded.", &["second-item", "second-other"])
+            .expect("fold");
+    let folded = read(&w, &format!("app/{id}.json"));
+    assert_eq!(
+        (folded.priority, folded.priority_by.as_deref()),
+        (Some(Priority::High), Some("maintainer"))
+    );
 }
 
 #[test]

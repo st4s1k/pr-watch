@@ -1259,7 +1259,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
         "PR_WATCH_REPO",
         "BUILDER",
         "WHO",
-        "VIP",
+        "LIFTED",
         "QUEUE_GIT",
         "QUEUE_BY",
     ] {

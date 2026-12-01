@@ -81,7 +81,7 @@ impl Suite {
                 let now = w.queued_now(LANE).unwrap_or_default();
                 if let Some(before) = before {
                     let new: Vec<String> = now.iter().filter(|id| !before.contains(id)).cloned().collect();
-                    w.mark_vip(LANE, &new, "the release");
+                    w.mark_high(LANE, &new);
                     for id in new {
                         if !frozen.contains(&id) {
                             frozen.push(id);
@@ -122,7 +122,7 @@ impl Suite {
             logs.join(", ")
         };
         let body = format!(
-            "**A test stays red after two fixes: {test}**\nState: waiting, VIP ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
+            "**A test stays red after two fixes: {test}**\nState: waiting, high ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
             notes.join("\n")
         );
         w.write_topic(&name, &body);

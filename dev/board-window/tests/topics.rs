@@ -1,3 +1,4 @@
+use prw_dev::reader::items::Priority;
 use prw_dev::topics::{list, open};
 use std::fs;
 use std::io::Write;
@@ -429,11 +430,11 @@ fn a_bold_title_reads_without_stars() {
 }
 
 #[test]
-fn a_vip_topic_comes_first_in_the_start_list_and_the_list_command() {
-    let w = World::new("vip-first");
+fn a_high_topic_comes_first_in_the_start_list_and_the_list_command() {
+    let w = World::new("high-first");
     fs::write(
         w.tools().join("topics/z.md"),
-        "# z\n\nBlocks work.\n\nState: waiting, VIP (red main). Opened: 2026-11-19\n",
+        "# z\n\nBlocks work.\n\nState: waiting, high (red main). Opened: 2026-11-19\n",
     )
     .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
@@ -442,27 +443,29 @@ fn a_vip_topic_comes_first_in_the_start_list_and_the_list_command() {
 }
 
 #[test]
-fn vip_is_read_after_the_first_word_only() {
-    let w = World::new("vip-word");
+fn a_level_is_read_after_the_first_word_only() {
+    let w = World::new("level-word");
     let state = |s: &str| {
         fs::write(
             w.tools().join("topics/v.md"),
             format!("# v\n\nLine.\n\nState: {s}. Opened: 2026-11-19\n"),
         )
         .unwrap();
-        prw_dev::topics::read(&w.tools(), "v").unwrap().vip()
+        prw_dev::topics::read(&w.tools(), "v").unwrap().level()
     };
-    assert!(!state("VIP"));
-    assert!(state("waiting, VIP (x)"));
-    assert!(!state("settled. Mark it VIP (job first)"));
+    assert_eq!(state("high"), None);
+    assert_eq!(state("waiting, high (x)"), Some(Priority::High));
+    assert_eq!(state("waiting, urgent (x)"), Some(Priority::Urgent));
+    assert_eq!(state("waiting, VIP (x)"), Some(Priority::High));
+    assert_eq!(state("settled. Make it high (job first)"), None);
 }
 
 #[test]
-fn a_closed_vip_topic_does_not_come_first() {
-    let w = World::new("vip-closed");
+fn a_closed_high_topic_does_not_come_first() {
+    let w = World::new("high-closed");
     fs::write(
         w.tools().join("topics/z.md"),
-        "# z\n\nDone.\n\nState: closed, VIP (red main). Opened: 2026-11-19\n",
+        "# z\n\nDone.\n\nState: closed, high (red main). Opened: 2026-11-19\n",
     )
     .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();

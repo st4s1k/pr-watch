@@ -407,9 +407,9 @@ impl World for Kit {
         }
         ids
     }
-    fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
+    fn mark_high(&mut self, folder: &str, ids: &[String]) {
         if !ids.is_empty() {
-            self.step(format!("vip {folder} {} ({who})", ids.join(" ")));
+            self.step(format!("high {folder} {}", ids.join(" ")));
         }
     }
     fn parked_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {

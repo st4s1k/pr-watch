@@ -400,7 +400,8 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "later",
             "parked",
             "done",
-            "To put a queued item first in its lane, mark it VIP: /t/board-window/target/release/prw-dev run vip <queue|bugs|testfix|tools|refactor> \"<title start>\"",
+            "To put a queued item first in its lane, set it high: /t/board-window/target/release/prw-dev run priority <queue|bugs|testfix|tools|refactor> \"<title start>\" <low|medium|high>",
+            "Never set urgent, and never change a priority the maintainer set",
             "queue",
             "bugs",
             "refactor",
@@ -410,7 +411,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "Proof:",
             "Lost if deleted:",
             "kept, not cut",
-            "Order only with a need, VIP or \"Placed: last\"",
+            "Order only with a need, a priority or \"Placed: last\"",
             "Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs.",
             "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
             "Built in <N> parts: 1 <what part 1 does>; 2 <what part 2 does>",
@@ -437,7 +438,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         );
         assert!(
             !has(&task, "(?i)\\bpin(s|ned)?\\b"),
-            "{scope}: one mark puts an item first, VIP"
+            "{scope}: only a priority puts an item first"
         );
         assert!(
             task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."),

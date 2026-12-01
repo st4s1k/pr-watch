@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session is told which call reads a ticket's description
+
+- **Fixed** A review session reads a ticket's description on its first call. Its word list now names
+  `prw jira text <KEY>...` for the description and comments.
+- **Fixed** The same list says `description <KEY> get <file>` only saves the backup before a `put`.
+
 ### The watch log names the day and each start
 
 - **Changed** A line of the watch log from another day now starts with its day, such as `11-11 21:26`.

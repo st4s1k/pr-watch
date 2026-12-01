@@ -1,6 +1,6 @@
 use crate::common;
-use common::saved;
 use common::{card, settle, WIDE};
+use common::{pixels, saved};
 
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -25,8 +25,8 @@ fn strip(h: &mut H, chart: Rect, lift: f32) -> Vec<u8> {
         egui::pos2(chart.min.x + 60.0, chart.max.y - lift - 20.0),
         egui::pos2(chart.max.x - 20.0, chart.max.y - lift),
     );
-    let (x, y) = ((r.min.x * ppp) as u32, (r.min.y * ppp) as u32);
-    let (w, high) = ((r.width() * ppp) as u32, (r.height() * ppp) as u32);
+    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
+    let (w, high) = (pixels(r.width() * ppp), pixels(r.height() * ppp));
     image::imageops::crop_imm(&img, x, y, w, high)
         .to_image()
         .into_raw()

@@ -217,7 +217,10 @@ fn to_cut() -> Made {
         ..world()
     };
     w.set(".release-kind", "minor\n");
-    w.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    w.set(
+        ".watchdog-cut",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     w
 }
 
@@ -262,7 +265,10 @@ fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
         ..world()
     };
     young_tag.set(".release-kind", "minor\n");
-    young_tag.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    young_tag.set(
+        ".watchdog-cut",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     Daily::cut_left(&mut young_tag);
     assert!(young_tag.started.is_empty() && young_tag.said.is_empty());
 
@@ -272,7 +278,10 @@ fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
         ..world()
     };
     old_tag.set(".release-kind", "minor\n");
-    old_tag.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    old_tag.set(
+        ".watchdog-cut",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     Daily::cut_left(&mut old_tag);
     assert_eq!(old_tag.started.len(), 1);
 
@@ -282,7 +291,10 @@ fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
         fix_at: Some(NOW - 3 * 3600),
         ..world()
     };
-    young_fix.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    young_fix.set(
+        ".watchdog-cut",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     Daily::cut_left(&mut young_fix);
     Daily::cut_left(&mut young_fix);
     assert!(young_fix.started.is_empty());
@@ -303,7 +315,10 @@ fn a_cut_tried_within_the_hour_is_not_started_again() {
 #[test]
 fn a_paused_finder_starts_nothing() {
     let mut w = paused("finder", world());
-    w.set(".watchdog-finder", &format!("{}\n", NOW - 3 * DAY as i64));
+    w.set(
+        ".watchdog-finder",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     Daily::finder_due(&mut w);
     assert!(w.started.is_empty());
     w.holds.paused.clear();
@@ -320,7 +335,10 @@ fn a_paused_systems_check_waits_for_resume() {
             ..world()
         },
     );
-    w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
+    w.set(
+        ".watchdog-systems",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     Daily::systems_due(&mut w);
     assert!(w.started.is_empty());
     w.holds.paused.clear();
@@ -335,7 +353,10 @@ fn a_paused_systems_check_waits_for_resume() {
 
 fn systems_world(tag_at: i64) -> Made {
     let mut w = Made { tag_at, ..world() };
-    w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
+    w.set(
+        ".watchdog-systems",
+        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
+    );
     w
 }
 
@@ -349,12 +370,12 @@ fn the_systems_check_starts_after_a_new_tag() {
         format!("{NOW}\n"),
         "the start is kept"
     );
-    let mut old = systems_world(NOW - 4 * DAY as i64);
+    let mut old = systems_world(NOW - 4 * DAY.cast_signed());
     Daily::systems_due(&mut old);
     assert!(old.started.is_empty(), "no new tag");
     let mut evening = Made {
         now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60,
-        ..systems_world(NOW - 4 * DAY as i64)
+        ..systems_world(NOW - 4 * DAY.cast_signed())
     };
     Daily::systems_due(&mut evening);
     assert!(evening.started.is_empty(), "the clock does not start it");

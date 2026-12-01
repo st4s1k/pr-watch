@@ -209,7 +209,7 @@ fn sigterm_removes_the_container_and_the_lock() {
         s.root.join(".cargo/prw-test.lock").exists(),
         "the cargo lock is held while it runs"
     );
-    unsafe { libc::kill(child.0.id() as i32, libc::SIGTERM) };
+    unsafe { libc::kill(child.0.id().cast_signed(), libc::SIGTERM) };
     let status = child.0.wait().unwrap();
     assert!(s.live().is_empty());
     assert!(!s.root.join(".cargo/prw-test.lock").exists());

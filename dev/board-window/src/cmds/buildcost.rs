@@ -2,6 +2,7 @@ use super::usage::logs::Logs;
 use crate::clock::Clock;
 use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -90,8 +91,11 @@ impl BuildCost {
             times.sort();
             let tz = TimeZone::system();
             let at = |t: Option<&&String>| t.and_then(|t| Clock::iso(t, &tz)).unwrap_or(0);
-            let minutes =
-                ((at(times.last()) - at(times.first())) as f64 / 60000.0).round_ties_even();
+            let minutes = ((at(times.last()) - at(times.first()))
+                .to_f64()
+                .unwrap_or_default()
+                / 60000.0)
+                .round_ties_even();
             let answer = fs::read_to_string(&base).map_or("(running)".to_string(), |t| {
                 t.trim().lines().last().unwrap_or("(no answer)").to_string()
             });

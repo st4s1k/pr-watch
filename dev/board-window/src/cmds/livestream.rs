@@ -1,5 +1,6 @@
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
+use crate::whole::Whole;
 use serde_json::{Map, Value};
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
@@ -289,7 +290,7 @@ pub(crate) fn append(file: &Path, line: &str) {
 
 fn number(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{}", n as i64)
+        format!("{}", Whole::of(n))
     } else {
         n.to_string()
     }

@@ -1,9 +1,10 @@
 use crate::usagecase;
+use prw_dev::whole::Whole;
 
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{iso, now, tz, Case, DAY, HOUR, MIN};
+use usagecase::{day_ms, iso, now, tz, Case, DAY, HOUR, MIN};
 
 fn x(hours: f64) -> f64 {
     (hours / 168.0 * 100.0 * 100.0).round() / 100.0
@@ -185,7 +186,7 @@ fn the_builds_own_use_is_the_runners_sessions_by_their_ids() {
 #[test]
 fn the_live_week_gets_its_tenths() {
     let c = Case::new("tenths");
-    let reset = now() + (7.0 * DAY as f64 * (1.0 - 0.372)) as i64;
+    let reset = now() + Whole::of(7.0 * day_ms() * (1.0 - 0.372));
     let rose = json!({"at": iso(now() - HOUR), "to": 37});
     c.calibrate(1000.0);
     c.log(

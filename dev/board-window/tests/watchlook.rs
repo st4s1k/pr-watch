@@ -1,4 +1,5 @@
 use crate::watchkit;
+use num_traits::ToPrimitive;
 use prw_dev::control::holds::Stop;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::watchdog::doctor::Doctor;
@@ -954,10 +955,15 @@ fn building(minutes: i64) -> Made {
         proc(
             "102",
             "101",
-            minutes as u64,
+            minutes.cast_unsigned(),
             "/t/board-window/target/release/prw-dev run live /t/sessions/1-build.txt build",
         ),
-        proc("103", "101", minutes as u64, "claude -p # Who does what"),
+        proc(
+            "103",
+            "101",
+            minutes.cast_unsigned(),
+            "claude -p # Who does what",
+        ),
     ];
     w.log = vec![
         ago(400, "start: A."),
@@ -1149,7 +1155,7 @@ fn a_release_not_checked_out_ends_its_run_so_no_suite_is_stuck_and_no_doctor_com
 fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doctor_until_one_moves_again(
 ) {
     let mut w = Made {
-        claude: Some((NOW - 250 * 60) as f64),
+        claude: (NOW - 250 * 60).to_f64(),
         ..hung()
     };
     assert!(!Watch::look_once(&mut w));
@@ -1162,7 +1168,7 @@ fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doc
             .count(),
         1
     );
-    w.claude = Some((NOW - 60) as f64);
+    w.claude = (NOW - 60).to_f64();
     w.results = [doc("READY - doctor · found nothing")].into();
     assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor"]);

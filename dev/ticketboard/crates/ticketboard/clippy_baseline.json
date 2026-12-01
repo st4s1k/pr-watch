@@ -1,7 +1,6 @@
 {
   "src/acceptance.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::cast_possible_wrap": 1,
     "clippy::default_trait_access": 1
   },
   "src/answer.rs": {
@@ -54,7 +53,6 @@
   },
   "src/sessions.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::cast_possible_truncation": 1,
     "clippy::match_bool": 2,
     "clippy::needless_pass_by_value": 1,
     "clippy::struct_field_names": 1

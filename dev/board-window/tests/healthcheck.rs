@@ -3,9 +3,9 @@ use jiff::tz::TimeZone;
 use prw_dev::cmds::healthcheck::{fresh, health_line, host_of, next_health};
 use serde_json::{json, Map, Value};
 
-fn at(h: u8, m: u8, s: u8) -> jiff::Zoned {
+fn at(h: i8, m: i8, s: i8) -> jiff::Zoned {
     date(2026, 10, 7)
-        .at(h as i8, m as i8, s as i8, 0)
+        .at(h, m, s, 0)
         .to_zoned(TimeZone::UTC)
         .unwrap()
 }

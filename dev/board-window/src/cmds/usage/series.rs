@@ -6,6 +6,7 @@ use super::runners::Runners;
 use super::week::Reading;
 use super::{World, DAY, HOUR, MINUTE, WEEK};
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
 const STEP: i64 = 15 * MINUTE;
@@ -115,7 +116,11 @@ impl Series {
         let (used, week_reset) = Reading::week_now(w, now, &rows)?;
         let start = week_reset - WEEK;
         let falls = Falls::read(w, week_reset);
-        let x = |at: i64| Series::round2((at - start) as f64 / WEEK as f64 * 100.0);
+        let x = |at: i64| {
+            let share =
+                (at - start).to_f64().unwrap_or_default() / WEEK.to_f64().unwrap_or_default();
+            Series::round2(share * 100.0)
+        };
         let drawn = |walk: Vec<(i64, f64)>| -> Vec<Value> {
             walk.into_iter()
                 .map(|(at, y)| json!([x(at), Series::round2(y)]))

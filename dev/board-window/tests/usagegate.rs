@@ -1,9 +1,10 @@
 use crate::usagecase;
+use prw_dev::whole::Whole;
 
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{iso, now, tz, week_with_builds, Case, DAY, HOUR, MIN};
+use usagecase::{day_ms, iso, now, tz, week_with_builds, Case, DAY, HOUR, MIN};
 
 fn said(at: i64, pattern: &str) -> String {
     Timestamp::from_millisecond(at)
@@ -42,7 +43,7 @@ fn calendar_waits_over_the_line_and_says_when() {
     c.reading(55.0, reset, Value::Null);
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
-    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.55) as i64;
+    let back = reset - 7 * DAY + Whole::of(7.0 * day_ms() * 0.55);
     has(&words, "Build waits for room: 55.0 % of the week is used, the calendar is at 50.0 % (5.0 % ahead).");
     has(
         &words,
@@ -100,7 +101,7 @@ fn the_fit_check_counts_the_builds_running() {
         &words,
         &format!(
             "Room about {}, no pause from",
-            room(start + (7.0 * DAY as f64 * 50.1 / 100.0) as i64)
+            room(start + Whole::of(7.0 * day_ms() * 50.1 / 100.0))
         ),
     );
     let (code, words) = c.gate(&["--cost", "0.2", "--running", "0.4"]);
@@ -109,7 +110,7 @@ fn the_fit_check_counts_the_builds_running() {
         &words,
         &format!(
             "Room about {}, no pause from",
-            room(start + (7.0 * DAY as f64 * 0.503) as i64)
+            room(start + Whole::of(7.0 * day_ms() * 0.503))
         ),
     );
     assert_eq!(
@@ -324,7 +325,7 @@ fn budget_waits_over_its_line() {
         &words,
         &format!(
             "Room about {}, no pause from {}.",
-            room(start + (7.0 * DAY as f64 * 25.1 / 50.0) as i64),
+            room(start + Whole::of(7.0 * day_ms() * 25.1 / 50.0)),
             said(reset - 12 * HOUR, "%a %H:%M")
         ),
     );
@@ -364,8 +365,8 @@ fn line_week(c: &Case, used: f64) -> i64 {
 }
 
 fn line_back(since: i64, used: f64, cost: f64, reset: i64) -> i64 {
-    let climb_ms = cost / ((100.0 - used) / (48.0 * DAY as f64 / 10.0));
-    (since + climb_ms as i64).min(reset)
+    let climb_ms = cost / ((100.0 - used) / (48.0 * day_ms() / 10.0));
+    (since + Whole::of(climb_ms)).min(reset)
 }
 
 #[test]

@@ -1,5 +1,6 @@
 use crate::error::Error;
 use crate::reader::procs::run_of;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
 const SLACK: f64 = 60.0;
@@ -43,7 +44,7 @@ impl EndSession {
         };
         !sid.is_empty()
             && record.get("sessionId").and_then(Value::as_str) == Some(sid)
-            && now - ran as f64 <= started / 1000.0 + SLACK
+            && now - ran.to_f64().unwrap_or_default() <= started / 1000.0 + SLACK
     }
 
     fn still(pid: &str, sid: &str) -> bool {

@@ -14,7 +14,7 @@ and its ship, and leaves the queue. A session that ends early (context or time) 
 with a "Part N built" line for each part built and ends READY with its last commit: the item stays queued, and the next
 build goes on at the first unbuilt part.
 
-Plan, build, review, fix and second review all run at the item's size, whatever size the plan's part headings say. The
+Plan, build, review and fix run at the item's size, the second review one size down (see "The second review round runs one size down, never below M"), whatever size the plan's part headings say. The
 plan's part sizes stay only for the devboard's Parts list. The lane's cost sum counts a waiting split item once: one
 build and one review at the item's size.
 Why: the maintainer, 2026-12-01: the reviews cost more than the builds. Part 1 of `session-stop-resume` was a 0.21 M

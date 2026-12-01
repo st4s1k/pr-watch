@@ -560,6 +560,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A queue item is a prompt for an agent: shape counts, word count does not](decisions/a-queue-item-is-a-prompt-for-an-agent.md)** — 2026-11-24
 - **[A handoff is a state file, a task or a message](decisions/a-handoff-is-a-state-file-a-task-or-a-message.md)** — 2026-11-24
 - **[An item built in parts is built in one session and reviewed once, at the item's size](decisions/a-part-of-an-item-builds-and-reviews-at-its-own.md)** — 2026-12-01
+- **[The second review round runs one size down, never below M](decisions/the-second-review-round-runs-one-size-down.md)** — 2026-12-01
 
 ## Retired
 

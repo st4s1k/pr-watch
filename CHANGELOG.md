@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused git option that writes a file shows in Errors as info
+
+- **Fixed** Errors lists a refused git option such as `--output=<file>` as info, with nothing to add.
+  Before, it was a warning that the session's allowed list lacked the step. The option is still refused.
+
 ### A Jira request with no answer no longer records an error
 
 - **Fixed** When Jira gives no answer at all, My tickets shows `Jira did not answer`

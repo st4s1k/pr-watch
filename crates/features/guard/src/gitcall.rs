@@ -148,9 +148,7 @@ impl<'a> GitCall<'a> {
             .iter()
             .find(|arg| DENIED.iter().any(|denied| arg.contains(denied)))
         {
-            return Err(Error::Refused(format!(
-                "{option} can write a file or run a command; leave it out"
-            )));
+            return Err(Error::DeniedOption(option.clone()));
         }
         if !call
             .limits

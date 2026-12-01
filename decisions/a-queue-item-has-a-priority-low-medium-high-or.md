@@ -21,3 +21,5 @@ Why: VIP and a planned Urgent flag were two marks for one question, what goes fi
 priority column with ordering inside each level, and the groom aware of it. Earlier the same night: an urgent item "builds
 before vip and ignores usage software limiters", and performance and efficiency items go before QoL items in Tools,
 "cause it's about how good is the quality of development process".
+
+Then (2026-12-01, later). High no longer skips the usage gate, as VIP did. Only urgent passes it, so a lane full of high items still waits for the gate.

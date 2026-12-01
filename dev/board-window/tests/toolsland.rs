@@ -986,6 +986,34 @@ fn queue_done_or_part() {
     ToolsLand::land(&mut last, ITEM, BRANCH);
     assert!(last.has(&format!("queue done {ITEM} wthead0")));
 
+    let mut on_main = kit();
+    on_main.ahead_count = 0;
+    on_main.text = "**X** *(M · bug)* Built in 2 parts.\n".into();
+    on_main.part =
+        format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n");
+    ToolsLand::land(&mut on_main, ITEM, BRANCH);
+    assert_eq!(
+        on_main.steps,
+        [
+            "hold".to_string(),
+            format!("queue part {ITEM} /t/state/items/tools-x.item wthead0"),
+            format!("queue done {ITEM} wthead0"),
+            format!("drop tree {BRANCH}"),
+            "let go".to_string(),
+        ]
+    );
+    assert!(on_main.says(&format!(
+        "  \"{ITEM}\": every part is already on main: it leaves the queue"
+    )));
+    assert!(on_main.tasks.is_empty(), "no fix session");
+
+    let mut half = kit();
+    half.ahead_count = 0;
+    half.part = format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\n");
+    half.sessions = vec![ended("FAILED fix · no idea", "opus")];
+    ToolsLand::land(&mut half, ITEM, BRANCH);
+    assert!(half.tasks[0].contains("nothing was committed on tools/first-item ("));
+
     let mut refused = kit();
     refused.queue_saves = false;
     ToolsLand::land(&mut refused, ITEM, BRANCH);

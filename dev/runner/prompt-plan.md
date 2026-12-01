@@ -29,7 +29,7 @@ Write the plan by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`
      what it asserts, its command run alone.
    - Docs and changelog parts the item changes.
    - Risks, and what is out of scope.
-   - An item built in parts gets one plan for all its parts, as the RUNNER NOTE says. Each part's heading names that part's own size, `## Part <N> (<S|M|L|XL>): <title>`: the part is built and reviewed by the models of that size.
+   - An item built in parts gets one plan for all its parts, as the RUNNER NOTE says. Each part's heading names that part's own size, `## Part <N> (<S|M|L|XL>): <title>`: only the devboard's Parts list shows it. One build session gets the whole plan and builds every part not yet built, so the item's size picks the models of the build and the review.
 4. A decision only the maintainer can make (a look not settled, a choice the item leaves open): do not guess; write no
    plan and end with WAITING and the question in one line (the build session then asks it where the maintainer reads it).
 

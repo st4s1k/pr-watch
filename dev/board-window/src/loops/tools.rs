@@ -225,7 +225,15 @@ impl Build for OneItem<'_> {
     fn review_task(&mut self, file: &str, sha: &str) -> String {
         let (prompt, item) = (self.w.review_prompt(), self.pick.title.clone());
         self.task("", |tree, note| {
-            On::review_prompt(&prompt, tree.wt, sha, file, &format!("{item}{note}"), false)
+            let from = (tree.head, sha);
+            On::review_prompt(
+                &prompt,
+                tree.wt,
+                from,
+                file,
+                &format!("{item}{note}"),
+                false,
+            )
         })
     }
 

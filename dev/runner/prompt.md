@@ -26,7 +26,10 @@ and never start anything with run_in_background.
    `WAITING <item title> · <the question, naming the mockup>`: the runner parks the item in {DEV_HOME}/queue/parked/<lane>/
    with that question and goes on.
    An item that touches `dashboard/` or `crates/features/pages/templates/` reads `{TOOLS}/specs/design-system.md` first.
-3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too).
+3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts; a fold is one item built in parts too). An item built in parts: this one build session
+   writes every part not yet built, in order, one commit per part, each with its tests. Use the LSP tool (rust-analyzer
+   is on) to look up names, types and signatures while you write, instead of compiling to find out. Compile and test
+   ONCE, after all the parts are written; fix what fails, then check again. The runner reviews all the commits once.
    Tests: the TESTS part of the RUNNER NOTE below (BUILDING.md's Tests section) is the rule; with no such part,
    read BUILDING.md's Tests section.
    A new skill in `skills-prw/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
@@ -57,9 +60,12 @@ and never start anything with run_in_background.
    Run `{TOOLS}/board-window/target/release/prw-dev run ship-docs ../pr-watch-work/dev --changelog <file>`. It refuses a section with an untagged
    line or a sentence over 25 words (the skill's check.py), and names the lines. Fix the file and run it again. The
    queue is a folder: the runner moves your item's file when your commit ships, so write nothing to BUILDING.md. An item
-   built in parts stays queued until its last part; its text changes only through the file the RUNNER NOTE names. The
-   build that splits it, or cuts a part into more parts, writes its one "Built in <N> parts" line and its numbered list "(1) … ; (2) …" again in its text, on the same line or the next, with a title for each part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>" there,
-   its commit's subject is "<title before its colon>, part N: <what>". The dev board reads these words. The runner
+   built in parts stays queued until its last part is built; its text changes only through the file the RUNNER NOTE names. The
+   build that splits it, or cuts a part into more parts, writes its one "Built in <N> parts" line and its numbered list "(1) … ; (2) …" again in its text, on the same line or the next, with a title for each part: a must, the devboard's Parts list reads them. Each part you build writes "Part N built <date>: <what>" there,
+   its commit's subject is "<title before its colon>, part N: <what>". Write the file once, after the last part you
+   built: with every part built the item leaves the queue when it ships; if you must stop early (context or time), the file
+   holds the parts built so far, you end READY with the last commit, and the next build goes on at the first unbuilt part.
+   The docs, the CHANGELOG section and the Sonar check run once, and go in the last commit. The dev board reads these words. The runner
    counts an item's builds by its text: when it does not change, it stops as "no progress". Add a DECISIONS.md rule if one was settled. Then the SonarQube check (the maintainer, 2026-10-24:
    "would be nice to ship releases without sonar issues"), after your tests pass: run
    `{TOOLS}/board-window/target/release/prw-dev run sonar-check ../pr-watch-work/dev`. Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change added and ends with a line
@@ -67,7 +73,7 @@ and never start anything with run_in_background.
    fix. A false positive: leave the code as it is and name it in the commit message with one reason ("Sonar false
    positive: <rule> <file>:<line>, <why>"). Run it once more; two rounds at most. What is left is named in the message
    for the release's scan. A skipped check never stops the build. The message's last line: `Sonar: clean`, `Sonar: N
-   fixed` or `Sonar: skipped, <why>`. Commit everything as ONE commit (message plain, no
+   fixed` or `Sonar: skipped, <why>`. Commit everything as ONE commit (one per part for an item built in parts; message plain, no
    attribution; an item that names an error record, "Error record: <id>", names it in the message too: "Error <id>",
    so the dev board's Errors card follows the fix under any title) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations. Leave dev/ (the dev tools: the

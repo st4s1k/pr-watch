@@ -22,7 +22,7 @@ list is shared by every worktree): set work aside with a WIP commit.
    Read that file for its text; never edit anything in {DEV_HOME}/queue/ (the live queue, on the branch `queue`).
 Write ../docs/development/dev-tools.md, specs and follow-up items by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`), and check new text with `prw writing check`.
 
-2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too), with the house rules:
+2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts; a fold is one item built in parts too), with the house rules. An item built in parts: this one session writes every part not yet built, in order, one commit per part ("<title before its colon>, part N: <what>"), each with its tests. Use the LSP tool (rust-analyzer is on) to look up names, types and signatures while you write, instead of compiling to find out. Compile and test ONCE, after all the parts are written; fix what fails, then check again. The runner reviews all the commits once:
    - Plain short words in docs (the maintainer reads them aloud): what it does, not how clever it is; the
      maintainer's words quoted with their date where a choice came from them. Rust code carries no comments, neither
      `//` nor `///` (DECISIONS "The code carries no comments", 2026-11-24).
@@ -51,7 +51,7 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    one reason ("Sonar false positive: <rule> <file>:<line>, <why>"). Run it once more; two rounds at most. What is
    left is named in the message for the release's scan. A skipped check never stops the build. The message's last
    line: `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`.
-6. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
+6. Commit everything as ONE commit (one for each part of an item built in parts) on your branch, the worktree left clean: its subject your item's title; after a
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
    runners' restart"; the board reloads by itself). That paragraph stays the commit's own: write no line in BUILDING.md for
    your item (the runner moves its file after the merge). Add no CHANGELOG.md line and no `## Unreleased` section: tools work never cuts a release.
@@ -59,7 +59,7 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
    the runner puts it in the queue after the merge (words with no bold title keep the item's own title and tag). A finished item: write no such file.
    That text keeps one "Built in <N> parts" line and its numbered list "(1) … ; (2) …", on the same line or the next, with a title for each
-   part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>"; the runner sets that part's commit subject from it.
+   part: a must, the devboard's Parts list reads them. Each part you built writes "Part N built <date>: <what>"; write the file once, after the last part you built. With every part built the item leaves the queue when it ships. If you must stop early (context or time), the file holds the parts built so far, you end READY with the last commit, and the next build goes on at the first unbuilt part. The runner sets the last part's commit subject from the file.
 7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
    do not guess; end with PARKED and the question in one line. The runner puts the item in {DEV_HOME}/queue/parked/tools/ with
    your words and keeps your branch.

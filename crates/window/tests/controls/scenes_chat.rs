@@ -94,15 +94,24 @@ impl ChatScenes {
                 .after(&[OPEN, Target::label("Open \u{203a}")])
                 .pressing(Target::label("Remove relates to SHOP-4664"))
                 .sends("POST /api/newticket/unlink"),
-            Scene::of("My tickets › Chat", Pane::Tickets, || {
-                Worlds::tickets(TICKETS_WORLD)
-            })
-            .pressing(Target::last("Chat"))
-            .sends("POST /api/chat/open"),
-            Scene::of("My tickets › Chat, new messages", Pane::Tickets, || {
+            Scene::of("My tickets › Chat about API-40", Pane::Tickets, || {
                 Worlds::tickets(TICKETS_WORLD)
             })
             .sends("POST /api/chat/open"),
+            Scene::of(
+                "My tickets › Chat about API-31, new messages",
+                Pane::Tickets,
+                || Worlds::tickets(TICKETS_WORLD),
+            )
+            .sends("POST /api/chat/open"),
+            Scene::of("My PRs › Chat about api#221", Pane::List, Worlds::prs)
+                .sends("POST /api/chat/open"),
+            Scene::of("Sidebar › Chat about api", Pane::Sidebar, Worlds::prs)
+                .sends("POST /api/chat/open"),
+            Scene::of("My PRs › Ask \u{203a}", Pane::List, Worlds::prs)
+                .after(&[Target::row("Retry upload on timeout")])
+                .hovering(Target::label("Teammate's approval"))
+                .sends("POST /api/chat/open"),
         ]
     }
 }

@@ -1,3 +1,4 @@
+use crate::chatbutton::ChatButton;
 use crate::controls::{self, Kind};
 use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
@@ -10,6 +11,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(PlainButtonPart),
         Box::new(WalkButtonPart),
         Box::new(IconButtonPart),
+        Box::new(ChatButtonPart),
         Box::new(ChipPart),
         Box::new(MainButtonPart),
         Box::new(LinkPart),
@@ -168,6 +170,52 @@ impl Part for IconButtonPart {
         let name = fixture.text("name").to_string();
         let active = fixture.bool("active");
         let _ = widgets::icon_button(ui, Icon::Gear, &name, active);
+    }
+}
+
+pub struct ChatButtonPart;
+
+impl Part for ChatButtonPart {
+    fn id(&self) -> &'static str {
+        "chat-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Chat button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Chat icon on a row, or icon and word on a card; named Chat about its thing, with a blue dot for new messages."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon", "plain-button"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("about", "API-31", "The thing the chat starts on."),
+            Setting::bool("words", false, "Shows the word Chat beside the icon."),
+            Setting::bool("unread", false, "Marks new messages with a blue dot."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        IconButtonPart.states()
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let about = fixture.text("about").to_string();
+        let _ = ChatButton {
+            about: &about,
+            words: fixture.bool("words"),
+            unread: fixture.bool("unread"),
+        }
+        .show(ui);
     }
 }
 

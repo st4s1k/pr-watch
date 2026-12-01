@@ -28,15 +28,17 @@ fn painted(
     title: &'static str,
     note: FoldNote<'static>,
     link: Option<(&'static str, &'static str)>,
-) -> Vec<Painted> {
+) -> (Vec<Painted>, Rect) {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let out = Arc::clone(&seen);
+    let kept = Arc::new(Mutex::new(Rect::NOTHING));
+    let room = Arc::clone(&kept);
     let mut harness = Harness::builder()
         .with_size(vec2(400.0, 60.0))
         .with_context_setup(set_up)
         .build_ui(move |ui| {
             let mut open = true;
-            fold_header(ui, title, "2 PRs", note, link, &mut open);
+            *room.lock().unwrap() = fold_header(ui, title, "2 PRs", note, link, &mut open);
             let layer = ui.layer_id();
             let mut texts = Vec::new();
             ui.ctx().graphics(|graphics| {
@@ -66,7 +68,8 @@ fn painted(
         });
     harness.run();
     let texts = std::mem::take(&mut *seen.lock().unwrap());
-    texts
+    let kept = *kept.lock().unwrap();
+    (texts, kept)
 }
 
 fn with<'a>(texts: &'a [Painted], words: &str) -> &'a Painted {
@@ -82,8 +85,9 @@ fn a_long_name_gives_way_to_the_count_the_note_and_the_link() {
         lead: "You:",
         warm: true,
         rest: "2 findings",
+        ..FoldNote::default()
     };
-    let texts = painted(TITLE, note, Some((LINK, "https://example.invalid")));
+    let (texts, _) = painted(TITLE, note, Some((LINK, "https://example.invalid")));
     let link = with(&texts, LINK);
     let name = with(&texts, "[API-7]");
     let meta = with(&texts, "2 PRs");
@@ -103,7 +107,7 @@ fn a_long_name_gives_way_to_the_count_the_note_and_the_link() {
 
 #[test]
 fn a_short_name_is_not_cut() {
-    let texts = painted(
+    let (texts, _) = painted(
         "Retry failed uploads",
         FoldNote {
             rest: "private reviews",
@@ -121,8 +125,9 @@ fn a_warm_lead_is_amber_and_the_rest_of_the_note_faint() {
         lead: "You:",
         warm: true,
         rest: "2 findings",
+        ..FoldNote::default()
     };
-    let texts = painted(TITLE, note, None);
+    let (texts, _) = painted(TITLE, note, None);
     let t = &SPRING_NIGHT;
     let meta = with(&texts, "2 PRs");
     let colour_of = |words: &str| {
@@ -143,8 +148,9 @@ fn a_lead_that_is_not_warm_is_as_faint_as_the_rest() {
         lead: "Nothing for you now:",
         warm: false,
         rest: "Waits for Lena",
+        ..FoldNote::default()
     };
-    let texts = painted(TITLE, note, None);
+    let (texts, _) = painted(TITLE, note, None);
     let meta = with(&texts, "2 PRs");
     let faint = SPRING_NIGHT.faint;
     for (words, colour) in &meta.colours {
@@ -153,4 +159,23 @@ fn a_lead_that_is_not_warm_is_as_faint_as_the_rest() {
         }
         assert_eq!(*colour, faint, "{words}");
     }
+}
+
+#[test]
+fn the_link_stands_left_of_the_room_kept_for_a_control() {
+    let note = FoldNote {
+        rest: "2 findings",
+        room: 28.0,
+        ..FoldNote::default()
+    };
+    let (texts, kept) = painted(TITLE, note, Some((LINK, "https://example.invalid")));
+    assert_eq!(kept.width(), 28.0, "the room is kept at the right end");
+    let link = with(&texts, LINK);
+    assert!(
+        link.rect.right() <= kept.left(),
+        "the link ends before the room: {} over {}",
+        link.rect.right(),
+        kept.left()
+    );
+    assert!(with(&texts, "2 PRs").rect.right() <= link.rect.left());
 }

@@ -279,3 +279,10 @@ fn the_first_prompt_lists_a_cards_buttons_as_words() {
     assert!(!first.contains("prw press stop"), "{first}");
     assert!(!first.contains("reveal-log"), "{first}");
 }
+
+#[test]
+fn a_chat_begun_on_a_repo_names_the_repo_as_its_start() {
+    let first = first_of(serde_json::json!({"repo": "orders"}), &[]);
+    assert!(first.contains("the repo orders"), "{first}");
+    assert!(!first.contains("no card"), "{first}");
+}

@@ -406,7 +406,7 @@ fn who(names: &BTreeSet<String>, every: &[String]) -> String {
     if names.len() == every.len() {
         return "every author".into();
     }
-    let mut shown: Vec<String> = names.iter().take(3).map(|n| n.to_string()).collect();
+    let mut shown: Vec<String> = names.iter().take(3).map(|n| (*n).clone()).collect();
     if names.len() > 3 {
         shown.push(format!("{} more", names.len() - 3));
     }

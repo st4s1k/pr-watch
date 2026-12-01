@@ -222,9 +222,9 @@ fn open_reading(
     let prw = Keyed {
         read,
         reply,
-        reads: reads.clone(),
-        checks: checks.clone(),
-        keeps: keeps.clone(),
+        reads: Arc::clone(&reads),
+        checks: Arc::clone(&checks),
+        keeps: Arc::clone(&keeps),
     };
     let layout = fresh(name);
     let mut harness = Harness::builder()

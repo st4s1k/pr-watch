@@ -103,7 +103,7 @@ impl Answer<'_> {
         std::fs::create_dir_all(&folder)
             .and_then(|()| std::fs::write(&path, text))
             .map_err(|why| InstructionsError::NotWritten {
-                path: path.to_path_buf(),
+                path: path.clone(),
                 why,
             })?;
         Ok(format!(

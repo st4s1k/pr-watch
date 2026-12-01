@@ -65,7 +65,7 @@ impl UpdatePress {
             StatusCode::CONFLICT
         };
         if restarting {
-            Self::restart(app.shared.clone());
+            Self::restart(Arc::clone(&app.shared));
         }
         (code, Json(answer)).into_response()
     }
@@ -91,7 +91,7 @@ impl UpdatePress {
             if let Ok(true) =
                 tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).tick()).await
             {
-                Self::restart(shared.clone());
+                Self::restart(Arc::clone(&shared));
             }
             tokio::select! {
                 _ = tokio::time::sleep(prw_core::clock::real(TURN)) => {}

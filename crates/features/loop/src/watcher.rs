@@ -176,8 +176,8 @@ impl Watcher {
             mark.running = true;
         }
         self.asked.store(false, Ordering::SeqCst);
-        let (state_dir, checker) = (self.state_dir.clone(), self.checker.clone());
-        let (clock, notifier) = (self.clock.clone(), self.notifier.clone());
+        let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
+        let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let mut work = tokio::task::spawn_blocking(move || {
             Outcome::run(&state_dir, &*checker, &*clock, &*notifier)
         });
@@ -224,7 +224,7 @@ impl Watcher {
         if std::mem::replace(&mut self.mark().daily, today.clone()) == today {
             return;
         }
-        let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
+        let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
         let _ = tokio::task::spawn_blocking(move || {
             let conn = store::open(&state_dir.db()).ok()?;
             if keep::Keep::on(&conn).serve_get(DAILY).ok()?.as_deref() == Some(today.as_str()) {

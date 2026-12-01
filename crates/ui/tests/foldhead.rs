@@ -30,7 +30,7 @@ fn painted(
     link: Option<(&'static str, &'static str)>,
 ) -> Vec<Painted> {
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let out = seen.clone();
+    let out = Arc::clone(&seen);
     let mut harness = Harness::builder()
         .with_size(vec2(400.0, 60.0))
         .with_context_setup(set_up)

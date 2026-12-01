@@ -41,7 +41,7 @@ fn shown(harness: &Harness<'static, App>, name: &str) -> String {
         .accesskit_node()
         .value()
         .unwrap_or_default()
-        .to_string()
+        .clone()
 }
 
 fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {

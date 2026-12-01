@@ -11,6 +11,7 @@ use prw_window::window::Window;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 macro_rules! find_in {
     ($harness:expr, $target:expr) => {{
@@ -80,8 +81,8 @@ impl Shown {
         let state = Rc::new(RefCell::new(PanelState::default()));
         state.borrow_mut().poll(&prw, 0.0);
         state.borrow_mut().poll(&prw, 0.0);
-        let shared = state.clone();
-        let calls = prw.calls.clone();
+        let shared = Rc::clone(&state);
+        let calls = Arc::clone(&prw.calls);
         let mut harness = Harness::builder()
             .with_size(egui::vec2(300.0, 760.0))
             .with_context_setup(Window::setup)

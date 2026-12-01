@@ -4123,7 +4123,7 @@ mod reviews_private_closes {
         let mut child = pair.slave.spawn_command(command).unwrap();
         let mut reader = pair.master.try_clone_reader().unwrap();
         let drawn = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let keep = drawn.clone();
+        let keep = std::sync::Arc::clone(&drawn);
         std::thread::spawn(move || {
             let mut chunk = [0u8; 4096];
             while let Ok(n @ 1..) = reader.read(&mut chunk) {

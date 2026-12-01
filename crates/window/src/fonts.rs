@@ -13,10 +13,12 @@ pub struct SystemFont;
 
 impl SystemFont {
     fn face(blob: &Blob, index: u32, weight: f32) -> Arc<FontData> {
-        Arc::new(FontData::from_blob(blob.clone(), index).tweak(FontTweak {
-            coords: VariationCoords::new([(b"wght", weight), (b"opsz", 14.0)]),
-            ..Default::default()
-        }))
+        Arc::new(
+            FontData::from_blob(Arc::clone(blob), index).tweak(FontTweak {
+                coords: VariationCoords::new([(b"wght", weight), (b"opsz", 14.0)]),
+                ..Default::default()
+            }),
+        )
     }
 
     pub fn install(ctx: &Context) {

@@ -68,7 +68,7 @@ impl Cleanup<'_> {
         }
         let watched = Settings::of(self.state_dir)
             .repo(&work.repo)
-            .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.to_string()))?;
+            .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.clone()))?;
         let github = Github::find()?;
         checkouts::Checkouts::new(self.state_dir, &git, &github).remove_ticket(&watched, key)?;
         Ok(true)

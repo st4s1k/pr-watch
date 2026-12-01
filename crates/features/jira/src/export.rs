@@ -86,7 +86,7 @@ impl<'a> Export<'a> {
             if !parent.is_empty() {
                 let parent_kind = Self::value(&self.xml(&parent)?, "type");
                 if parent_kind != "Epic" {
-                    root = parent.clone();
+                    root.clone_from(&parent);
                 }
                 note = format!("(parent {parent} is {parent_kind})");
             }

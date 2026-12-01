@@ -50,7 +50,7 @@ impl Lacking {
         let fake = Lacking {
             answers: Mutex::new(answers.into()),
             last: Mutex::new(Ok(nothing())),
-            reads: reads.clone(),
+            reads: Arc::clone(&reads),
         };
         (fake, reads)
     }

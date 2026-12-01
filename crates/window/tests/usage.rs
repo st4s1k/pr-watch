@@ -156,7 +156,7 @@ fn the_limits_show_what_prw_gave_and_the_gap_its_number() {
             .accesskit_node()
             .value()
             .unwrap_or_default()
-            .to_string()
+            .clone()
     };
     assert_eq!(value("PR Watch may use, 5-hour window"), "10 %");
     assert_eq!(value("PR Watch may use, week"), "20 %");
@@ -301,7 +301,7 @@ fn a_list_shows_what_was_picked_until_prw_answers_and_a_refused_one_says_its_rul
         .accesskit_node()
         .value()
         .unwrap_or_default()
-        .to_string();
+        .clone();
     assert_eq!(face, "90 %", "a refused limit shows the saved one again");
 }
 

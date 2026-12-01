@@ -273,7 +273,7 @@ impl Watching {
             holding_now: false,
             checking: false,
             changes: Mutex::new(None),
-            seen: seen.clone(),
+            seen: Arc::clone(&seen),
         };
         (fake, seen)
     }

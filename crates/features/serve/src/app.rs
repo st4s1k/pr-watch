@@ -70,7 +70,7 @@ impl App {
         }));
         let (hub, _) = broadcast::channel(64);
         let (quit, mut quit_heard) = watch::channel(false);
-        let watcher = Watcher::new(state_dir.clone(), registry.clone(), checker);
+        let watcher = Watcher::new(state_dir.clone(), Arc::clone(&registry), checker);
         let shared = Arc::new(Shared {
             token: token.clone(),
             state_dir: state_dir.clone(),
@@ -79,33 +79,36 @@ impl App {
             phone: Phone::default(),
             terminals: Default::default(),
             registry,
-            watcher: watcher.clone(),
+            watcher: Arc::clone(&watcher),
             last: LastStatus::default(),
             quit,
             app,
             sign_in: Mutex::new(None),
         });
         let local = App {
-            shared: shared.clone(),
+            shared: Arc::clone(&shared),
             lan: false,
             stop: quit_heard.clone(),
         };
         tokio::spawn(watcher.run(quit_heard.clone()));
         tokio::spawn(crate::stream::Events::watch_db(
-            shared.clone(),
+            Arc::clone(&shared),
             quit_heard.clone(),
         ));
         tokio::spawn(crate::sessions::SessionRoutes::tick(
-            shared.clone(),
+            Arc::clone(&shared),
             quit_heard.clone(),
         ));
         tokio::spawn(crate::updatepress::UpdatePress::follow(
-            shared.clone(),
+            Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tokio::spawn(crate::appwatch::follow(shared.clone(), quit_heard.clone()));
+        tokio::spawn(crate::appwatch::follow(
+            Arc::clone(&shared),
+            quit_heard.clone(),
+        ));
         tokio::spawn(crate::phone::follow(
-            shared.clone(),
+            Arc::clone(&shared),
             Routes::router,
             quit_heard.clone(),
         ));

@@ -114,7 +114,7 @@ impl Recorder {
             errors: Mutex::new(errors),
             health: Mutex::new(health.into()),
             last_health: Mutex::new(Ok(self::health(vec![check("gh", "green")]))),
-            log: log.clone(),
+            log: Arc::clone(&log),
         };
         (fake, log)
     }

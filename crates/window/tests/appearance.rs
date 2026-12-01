@@ -216,7 +216,7 @@ fn open(
     let prw = Looking {
         read,
         reply,
-        keeps: keeps.clone(),
+        keeps: Arc::clone(&keeps),
     };
     let layout = layout(name);
     let mut harness = Harness::builder()

@@ -39,7 +39,7 @@ impl FakeJira {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let server = {
-            let (seen, stop) = (seen.clone(), stop.clone());
+            let (seen, stop) = (Arc::clone(&seen), Arc::clone(&stop));
             thread::spawn(move || {
                 for stream in listener.incoming().flatten() {
                     if stop.load(Ordering::SeqCst) {

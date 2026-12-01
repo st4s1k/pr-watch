@@ -68,7 +68,7 @@ impl Entry {
         if self.head != picture.head || (!picture.mine && self.said != said) {
             self.event_at = now;
         }
-        self.head = picture.head.clone();
+        self.head.clone_from(&picture.head);
         self.said = said;
         self.unanswered = picture.unanswered > 0;
     }

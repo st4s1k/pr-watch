@@ -79,7 +79,7 @@ impl JiraState {
                     self.token.clear();
                     self.email_draft = None;
                     if let Some(acc) = accounts {
-                        acc.jira.email = saved_email.clone();
+                        acc.jira.email.clone_from(saved_email);
                         acc.jira.token_saved = true;
                         acc.jira.signed_in = !acc.jira.site.is_empty();
                     }

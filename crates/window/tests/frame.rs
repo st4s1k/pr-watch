@@ -252,7 +252,10 @@ impl Prw for Counting {
 
 fn app_at(file: &Path) -> (App, Arc<AtomicUsize>) {
     let asked = Arc::new(AtomicUsize::new(0));
-    let app = App::new(file.to_path_buf(), Box::new(Counting::plain(asked.clone())));
+    let app = App::new(
+        file.to_path_buf(),
+        Box::new(Counting::plain(Arc::clone(&asked))),
+    );
     (app, asked)
 }
 
@@ -1032,7 +1035,7 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
         fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
             *self.sender.borrow_mut() = Some(listen.menu_actions);
             Some(Box::new(FakeItem {
-                calls: self.calls.clone(),
+                calls: Rc::clone(&self.calls),
             }))
         }
     }
@@ -1040,8 +1043,8 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
     let calls = Rc::new(RefCell::new(0));
     let sender = Rc::new(RefCell::new(None));
     let mut tray = Tray::new(Box::new(FakeBar {
-        calls: calls.clone(),
-        sender: sender.clone(),
+        calls: Rc::clone(&calls),
+        sender: Rc::clone(&sender),
     }));
     tray.show(
         &Context::default(),

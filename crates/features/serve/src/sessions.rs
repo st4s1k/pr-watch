@@ -2,6 +2,7 @@ use prw_core::log;
 use prw_core::session::client::Client;
 use prw_core::session::ClientError;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Query, State};
@@ -165,13 +166,13 @@ impl SessionRoutes {
         }
     }
 
-    pub async fn tick(shared: std::sync::Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    pub async fn tick(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
             tokio::select! {
                 _ = stop.changed() => return,
                 _ = tokio::time::sleep(TICK) => {}
             }
-            let looking = shared.clone();
+            let looking = Arc::clone(&shared);
             let _ = tokio::task::spawn_blocking(move || {
                 looking.with_db(|db| {
                     let reaped = End::of(&looking.state_dir).reap(db);

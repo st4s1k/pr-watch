@@ -14,8 +14,8 @@ pub struct Stage {
 impl Stage {
     fn open(scene: &Scene) -> Stage {
         let prw = (scene.world)();
-        let calls = prw.calls.clone();
-        let hold_presses = prw.hold_presses.clone();
+        let calls = Arc::clone(&prw.calls);
+        let hold_presses = Arc::clone(&prw.hold_presses);
         Stage {
             shown: Shown::of(scene.surface, scene.key, prw),
             calls,

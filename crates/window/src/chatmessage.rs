@@ -34,7 +34,7 @@ impl Plugin for ChatSelection {
         ui.ctx().output(|out| {
             for cmd in &out.commands {
                 if let OutputCommand::TextSelectionSettled(words) = cmd {
-                    self.text = words.clone();
+                    self.text.clone_from(words);
                 }
             }
         });

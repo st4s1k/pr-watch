@@ -60,7 +60,7 @@ impl SessionLog<'_> {
             .and_then(|()| std::fs::write(&part, text))
             .and_then(|()| std::fs::rename(&part, &file))
             .map_err(|why| Error::File {
-                path: file.to_path_buf(),
+                path: file.clone(),
                 why,
             })?;
         Ok(file)

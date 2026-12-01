@@ -36,7 +36,7 @@ impl InstallPress {
             dry: false,
             leave_app: request["inApp"] == json!(true),
         };
-        match Self::run(app.shared.clone(), ask).await {
+        match Self::run(Arc::clone(&app.shared), ask).await {
         Ok(done) => Json(json!({
             "ok": true, "lines": done.lines, "left": done.left, "nothingLeft": done.left.is_empty(),
         }))

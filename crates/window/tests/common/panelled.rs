@@ -36,7 +36,7 @@ impl Panelled {
         let asked = Arc::new(Mutex::new(Asked::default()));
         let fake = Panelled {
             worlds: Mutex::new(worlds.iter().map(|w| w.to_string()).collect()),
-            asked: asked.clone(),
+            asked: Arc::clone(&asked),
         };
         (fake, asked)
     }

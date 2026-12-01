@@ -47,8 +47,8 @@ impl Fake {
         let added = Arc::new(Mutex::new(Vec::new()));
         let fake = Fake {
             reads: Mutex::new(reads.into()),
-            asked: asked.clone(),
-            added: added.clone(),
+            asked: Arc::clone(&asked),
+            added: Arc::clone(&added),
             add_reply,
             held: Mutex::new(Vec::new()),
         };

@@ -120,7 +120,7 @@ impl Parts {
             }
             if End::of(state_dir).close(conn, &session).is_ok() {
                 let mut now = Self::kept(conn, &session.key).unwrap_or_default();
-                now.ended = why.clone();
+                now.ended.clone_from(&why);
                 Self::keep_it(conn, &session.key, &now);
                 let line = format!("{ticket}: its part in {repo} ended: {why}");
                 log::action(&line);

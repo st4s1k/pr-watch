@@ -38,7 +38,7 @@ fn a_your_call_that_only_a_stopped_rebase_caused_is_back_in_fixing_once() {
     let mut world = in_your_call("stopped");
     let mut mocks = Mocks::default();
     let given_up = Arc::new(AtomicBool::new(false));
-    let seen = given_up.clone();
+    let seen = Arc::clone(&given_up);
     mocks
         .git
         .expect_rebasing()

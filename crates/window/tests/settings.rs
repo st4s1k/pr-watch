@@ -203,7 +203,7 @@ impl Prw for Fake {
                 "me" => acc.github.me = value,
                 "jira_site" => {
                     let clean = value.trim().trim_end_matches('/').to_string();
-                    acc.jira.site = clean.clone();
+                    acc.jira.site.clone_from(&clean);
                     acc.jira.signed_in = !clean.is_empty() && acc.jira.token_saved;
                     self.my_prs_fallback.lock().unwrap().jira_signed_in = acc.jira.signed_in;
                 }
@@ -319,7 +319,7 @@ fn the_world_parses() {
 #[test]
 fn the_gear_opens_settings_and_reads_once() {
     let prw = Fake::new(world());
-    let reads = prw.accounts_reads.clone();
+    let reads = Arc::clone(&prw.accounts_reads);
     let mut h = harness("gear.json", prw);
     assert!(
         !h.state().on_screen(Pane::Settings),
@@ -349,8 +349,8 @@ fn the_gear_opens_settings_and_reads_once() {
 #[test]
 fn enter_in_host_asks_prw_to_set_it_once() {
     let prw = Fake::new(world());
-    let sets = prw.sets.clone();
-    let reads = prw.accounts_reads.clone();
+    let sets = Arc::clone(&prw.sets);
+    let reads = Arc::clone(&prw.accounts_reads);
     let mut h = harness("set-host.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -383,7 +383,7 @@ fn enter_in_host_asks_prw_to_set_it_once() {
 fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
     let prw = Fake::new(world());
     *prw.set_reply.lock().unwrap() = Err("a host name, e.g. github.com".into());
-    let sets = prw.sets.clone();
+    let sets = Arc::clone(&prw.sets);
     let mut h = harness("refused-host.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -415,7 +415,7 @@ fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
 #[test]
 fn check_github_access_asks_once() {
     let prw = Fake::new(world());
-    let checks = prw.access_checks.clone();
+    let checks = Arc::clone(&prw.access_checks);
     let mut h = harness("access.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -452,8 +452,8 @@ fn signed_out() -> Accounts {
 #[test]
 fn a_running_sign_in_asks_for_no_frame_while_its_read_is_open() {
     let prw = Fake::new(signed_out());
-    let reads = prw.accounts_reads.clone();
-    let held_reads = prw.accounts_pending.clone();
+    let reads = Arc::clone(&prw.accounts_reads);
+    let held_reads = Arc::clone(&prw.accounts_pending);
     let mut h = harness("sign-in-read-open.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -480,8 +480,8 @@ fn a_running_sign_in_asks_for_no_frame_while_its_read_is_open() {
 #[test]
 fn a_running_sign_in_shows_its_code_and_reads_again() {
     let prw = Fake::new(signed_out());
-    let reads = prw.accounts_reads.clone();
-    let sign_ins = prw.sign_ins.clone();
+    let reads = Arc::clone(&prw.accounts_reads);
+    let sign_ins = Arc::clone(&prw.sign_ins);
     let mut h = harness("sign-in.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -530,8 +530,8 @@ fn the_sections_are_github_jira_credentials_and_keys() {
 #[test]
 fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     let prw = Fake::new(world());
-    let sets = prw.sets.clone();
-    let checks = prw.access_checks.clone();
+    let sets = Arc::clone(&prw.sets);
+    let checks = Arc::clone(&prw.access_checks);
     let mut h = harness("leave-field.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -581,7 +581,7 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
     let (_tx_reread, rx_reread) = mpsc::channel();
     prw.accounts_pending.lock().unwrap().push_back(rx_initial);
     prw.accounts_pending.lock().unwrap().push_back(rx_reread);
-    let reads = prw.accounts_reads.clone();
+    let reads = Arc::clone(&prw.accounts_reads);
     let mut h = harness("in-flight-reread.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -636,9 +636,9 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
     let (tx_save2, rx_save2) = mpsc::channel();
     prw.set_pending.lock().unwrap().push_back(rx_save1);
     prw.set_pending.lock().unwrap().push_back(rx_save2);
-    let sets = prw.sets.clone();
-    let checks = prw.access_checks.clone();
-    let sign_ins = prw.sign_ins.clone();
+    let sets = Arc::clone(&prw.sets);
+    let checks = Arc::clone(&prw.access_checks);
+    let sign_ins = Arc::clone(&prw.sign_ins);
     let mut h = harness("wait-for-save.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -780,7 +780,7 @@ fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
 #[test]
 fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
     let prw = Fake::new(world());
-    let sets = prw.sets.clone();
+    let sets = Arc::clone(&prw.sets);
     let mut h = harness("jira-site-team.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -842,10 +842,10 @@ fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
 #[test]
 fn settings_jira_test_and_save_call_prw_and_update_state() {
     let prw = Fake::new(world());
-    let jira_tests = prw.jira_tests.clone();
-    let jira_test_reply = prw.jira_test_reply.clone();
-    let jira_saves = prw.jira_saves.clone();
-    let my_prs_reads = prw.my_prs_reads.clone();
+    let jira_tests = Arc::clone(&prw.jira_tests);
+    let jira_test_reply = Arc::clone(&prw.jira_test_reply);
+    let jira_saves = Arc::clone(&prw.jira_saves);
+    let my_prs_reads = Arc::clone(&prw.my_prs_reads);
     let mut h = harness("jira-test-save.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);

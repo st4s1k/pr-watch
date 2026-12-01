@@ -97,7 +97,7 @@ impl Jira {
             signed_in,
             answers: Mutex::new(answers.into()),
             last: Mutex::new(Ok(world())),
-            reads: reads.clone(),
+            reads: Arc::clone(&reads),
             actions: Arc::default(),
             answer_press: Arc::new(Mutex::new(Some(Ok("done".into())))),
             held: Arc::default(),
@@ -366,16 +366,16 @@ pub fn window_answering(
 ) -> (Harness<'static, App>, Reads, Handles) {
     let (prw, reads) = Jira::new(true, answers);
     let handles = Handles {
-        actions: prw.actions.clone(),
-        answer: prw.answer_press.clone(),
-        held: prw.held.clone(),
-        screens: prw.screens.clone(),
-        stages: prw.stages.clone(),
-        comments: prw.comments.clone(),
-        needed: prw.needed.clone(),
-        posts: prw.posts.clone(),
-        told: prw.told.clone(),
-        tool_reads: prw.tool_reads.clone(),
+        actions: Arc::clone(&prw.actions),
+        answer: Arc::clone(&prw.answer_press),
+        held: Arc::clone(&prw.held),
+        screens: Arc::clone(&prw.screens),
+        stages: Arc::clone(&prw.stages),
+        comments: Arc::clone(&prw.comments),
+        needed: Arc::clone(&prw.needed),
+        posts: Arc::clone(&prw.posts),
+        told: Arc::clone(&prw.told),
+        tool_reads: Arc::clone(&prw.tool_reads),
     };
     let mut harness = window_at(fresh(name), prw);
     harness.state_mut().focus_pane(Pane::Tickets);

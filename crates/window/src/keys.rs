@@ -11,6 +11,7 @@ pub enum Act {
     Search,
     SearchWork,
     Find,
+    Ask,
 }
 
 impl Act {
@@ -22,6 +23,7 @@ impl Act {
             Act::Search => "search".into(),
             Act::SearchWork => "search-work".into(),
             Act::Find => "find".into(),
+            Act::Ask => "ask".into(),
         }
     }
 
@@ -33,6 +35,7 @@ impl Act {
             Act::Search => "Search".into(),
             Act::SearchWork => "Search PRs and tickets".into(),
             Act::Find => "Find in this pane".into(),
+            Act::Ask => "Ask".into(),
         }
     }
 

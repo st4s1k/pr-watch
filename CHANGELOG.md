@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips
+- **Added** A card's chat lists the card's sessions at its top, yours first, each with "live" or "idle 33 min", since
+  when and its branch. More than four fold.
+- **Added** **Ask** in the top bar and in the search opens a clean chat. An empty clean chat offers five questions, such
+  as **Stand-up**, and a card's chat offers **Why is it stuck?**.
+- **Changed** A chat's card text names your own session that holds the ticket from outside PR Watch.
+
 ### One chat, docked on the right of the window with tabs, part 15: entries, the Chat icon on every row
 - **Added** A chat icon on every repo, PR, story and subtask row, and "Ask ›" on a Not ready row. Its hover says
   what it opens, such as "Chat about api#221". A second press selects the open tab.

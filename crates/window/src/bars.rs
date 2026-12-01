@@ -215,6 +215,10 @@ impl Bars<'_> {
             self.app.panel_go(PanelGo::Power, ui.ctx(), now);
         }
         ui.separator();
+        if widgets::icon_button_tip(ui, Icon::Comment, "Ask", "Ask: a clean chat", false).clicked()
+        {
+            self.app.ask();
+        }
         if widgets::icon_button(ui, Icon::Gear, "Settings", false).clicked() {
             self.app.focus_pane(Pane::Settings);
         }

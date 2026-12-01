@@ -92,7 +92,13 @@ fn a_live_holder_is_waited_for_and_said_once() {
     };
     let (said, slept) = take(&lock, &QUEUE_CHANGE, &["41"], &lets_go, &|_| String::new());
     assert_eq!(slept, [LOOK, LOOK]);
-    assert_eq!(said, [format!("  waits for the bug runner's release v1.154.3 (since {at}), then pushes the queue change")]);
+    assert_eq!(
+        said,
+        [
+            format!("  waits for the bug runner's release v1.154.3 (since {at}), then pushes the queue change"),
+            "  waited its turn and now pushes the queue change".to_string()
+        ]
+    );
     assert_eq!(text(&lock, "pid"), "77\n");
 
     fs::remove_dir_all(&lock).unwrap();
@@ -104,7 +110,13 @@ fn a_live_holder_is_waited_for_and_said_once() {
         next: "pushes abc1234 and releases",
     };
     let (said, _) = take(&lock, &doctor, &["41"], &lets_go, &|_| String::new());
-    assert_eq!(said, [format!("  a doctor waits for the lock's holder (pid 41) (since {at}), then pushes abc1234 and releases")]);
+    assert_eq!(
+        said,
+        [
+            format!("  a doctor waits for the lock's holder (pid 41) (since {at}), then pushes abc1234 and releases"),
+            "  a doctor waited its turn and now pushes abc1234 and releases".to_string()
+        ]
+    );
     assert_eq!(
         text(&lock, "for"),
         "a doctor: push and release of abc1234\n"
@@ -134,7 +146,8 @@ fn a_new_holder_that_took_the_lock_meanwhile_is_said_too() {
         lines,
         [
             "  waits for the bug runner's release v1.154.3",
-            "  waits for the bug runner's queue change"
+            "  waits for the bug runner's queue change",
+            "  waited its turn and now pushes the queue change"
         ]
     );
     assert_eq!((slept.len(), text(&lock, "pid").as_str()), (4, "77\n"));
@@ -290,9 +303,12 @@ fn a_third_waits_while_two_hold_the_slots_and_goes_when_one_ends() {
     assert_eq!(slept, [LOOK, LOOK]);
     assert_eq!(
         said,
-        [format!(
-            "  waits for the bug runner's cargo tests (since {at}), then pushes the queue change"
-        )]
+        [
+            format!(
+                "  waits for the bug runner's cargo tests (since {at}), then pushes the queue change"
+            ),
+            "  waited its turn and now pushes the queue change".to_string()
+        ]
     );
     assert_eq!(
         (

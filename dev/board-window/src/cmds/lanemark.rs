@@ -5,7 +5,14 @@ use crate::reader::holds::PAUSE_ROWS;
 use serde_json::Value;
 use std::path::Path;
 
-const KINDS: [&str; 5] = ["seen", "tries", "shipped", "doneSeen", "pause-here"];
+const KINDS: [&str; 6] = [
+    "seen",
+    "tries",
+    "shipped",
+    "doneSeen",
+    "pause-here",
+    "waited",
+];
 pub const USAGE: &str = "usage: lane-mark <lane> <kind> <text>";
 
 pub struct LaneMark;

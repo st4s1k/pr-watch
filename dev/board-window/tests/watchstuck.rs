@@ -42,6 +42,7 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         yields: false,
         held_at: None,
         born: None,
+        waited_at: None,
     }
 }
 
@@ -904,4 +905,22 @@ fn a_triage_waiting_for_quota_room_is_not_stuck_and_one_quiet_past_its_time_afte
         stage("errors", &look(&resumed(60), "errors")),
         Some("triage")
     );
+}
+
+#[test]
+fn a_push_whose_lock_wait_ended_a_minute_ago_is_not_stuck_and_one_quiet_past_its_time_after_it_is()
+{
+    let log = with(ships(), &[ago(41, "  3cf1224 passes cargo")]);
+    let c = case(&log, ship(45));
+    let after = |minutes| {
+        stage(
+            "runner",
+            &Look {
+                waited_at: Some(mins_ago(minutes)),
+                ..look(&c, "runner")
+            },
+        )
+    };
+    assert_eq!(after(1), None);
+    assert_eq!(after(60), Some("Push"));
 }

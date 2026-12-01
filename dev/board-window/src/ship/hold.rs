@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const LOOK: u64 = 5;
+pub const TURN: &str = "waited its turn and now ";
 
 pub struct Step<'a> {
     pub who: &'a str,
@@ -71,6 +72,13 @@ impl LockWorld<'_> {
                         Self::put(lock, "for", &Self::note_of(step.who, step.what));
                         Self::put(lock, "pid", pid);
                         if !StopAll::stops_now(&(self.stopped)()) {
+                            if !told.is_empty() {
+                                (self.say)(&format!(
+                                    "  {}{TURN}{}",
+                                    Self::waiter(step.who),
+                                    step.next
+                                ));
+                            }
                             return lock.clone();
                         }
                         let _ = fs::remove_dir_all(lock);

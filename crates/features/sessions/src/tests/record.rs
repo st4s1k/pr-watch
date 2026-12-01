@@ -266,3 +266,21 @@ fn every_live_state_that_refuses_a_start_is_named_as_holding_the_pr() {
         );
     }
 }
+
+#[test]
+fn a_session_started_again_for_a_new_pass_keeps_that_pass() {
+    let mut conn = memory();
+    let mut wanted = Record {
+        id: "again".into(),
+        pr: "orders#5".into(),
+        kind: Kind::Review,
+        pass: options::Pass::Recheck,
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &wanted, true).unwrap();
+    Record::set_state(&mut conn, "again", Session::Ended).unwrap();
+    wanted.pass = options::Pass::MineRecheck;
+    Record::claim(&mut conn, &wanted, true).unwrap();
+    let kept = Record::get(&conn, "again").unwrap().unwrap();
+    assert_eq!(kept.pass, options::Pass::MineRecheck);
+}

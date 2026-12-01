@@ -1117,8 +1117,8 @@ Uninstall.
   mine_first, mine_recheck, description, conflict, checks, channel, planning, building) with a Model list and an Effort
   list, saved under `auto_review.models.<kind>.model` and `.effort` (a row left at "default" is not written).
   Claude Code's real default effort is not named in the list ("Default (Claude Code's)"). Left: Rust reads the rows
-  full, fix, conflict, checks, planning, building and chat (sessions/src/options.rs); recheck, mine_first,
-  mine_recheck, description and channel are saved but read by no session yet, and fix and chat have no row.
+  full, recheck, mine_first, mine_recheck, description, fix, conflict, checks, planning, building and chat
+  (sessions/src/options.rs); channel is saved but read by no session yet, and fix and chat have no row.
 
 ### Usage
 - in Rust: usage.read (+ numbers tool), usage.window, usage.week, usage.stop_window, usage.stop_week, usage.resume,

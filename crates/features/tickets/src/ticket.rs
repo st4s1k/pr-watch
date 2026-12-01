@@ -17,7 +17,7 @@ use prw_errors::Report;
 use prw_pr::reread::Found;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use serde_json::Value;
 
@@ -690,6 +690,7 @@ impl Ticket {
                 .map(PathBuf::from),
             input,
             short: false,
+            pass: Pass::Full,
         };
         let (Started::Started(id) | Started::Has(id)) =
             Launcher::of(state_dir).start_from(&job, &plan.claude)?;

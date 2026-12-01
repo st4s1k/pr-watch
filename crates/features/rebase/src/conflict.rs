@@ -15,7 +15,7 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record};
 
 use crate::attempt::Attempt;
@@ -116,6 +116,7 @@ impl<'a> ConflictJob<'a> {
             folder: Some(folder),
             input: &text,
             short: false,
+            pass: Pass::Full,
         };
         let tree = self.rebases.worktree(&pr);
         let mut started = Launcher::of(state_dir).start(&job)?;

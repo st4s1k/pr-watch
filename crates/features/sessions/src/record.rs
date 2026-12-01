@@ -13,6 +13,7 @@ use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
+use crate::options;
 use crate::Session;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -36,6 +37,7 @@ pub struct Record {
     pub restarted: bool,
     pub line: Line,
     pub first: String,
+    pub pass: options::Pass,
 }
 
 pub const GO_ON: &str = "Go on where you stopped.";
@@ -138,6 +140,7 @@ impl Record {
                 at: row.get(20)?,
             },
             first: row.get(21)?,
+            pass: row.get(22)?,
         })
     }
 
@@ -197,8 +200,8 @@ impl Record {
         if let Some(id) = before {
             tx.execute(
                 "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
-                     tool = '', tool_at = 0, restarted = 0, folder = ?3 WHERE id = ?1",
-                params![id, wanted.began, wanted.folder],
+                     tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1",
+                params![id, wanted.began, wanted.folder, wanted.pass],
             )
     ?;
             tx.commit()?;
@@ -216,8 +219,8 @@ impl Record {
             id = format!("{}-{round}", wanted.id);
         }
         tx.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7)",
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9)",
             params![
                 id,
                 wanted.kind,
@@ -226,7 +229,8 @@ impl Record {
                 wanted.job,
                 wanted.claude,
                 wanted.since,
-                wanted.folder
+                wanted.folder,
+                wanted.pass
             ],
         )?;
         tx.commit()?;
@@ -485,7 +489,7 @@ pub enum Claim {
     Has(String),
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass";
 
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 

@@ -325,7 +325,7 @@ pub fn main(args: &[String]) -> i32 {
         "egui-version" => return EguiVersion::main(&tools, &args[1..]),
         "queuedir" => return queuedir::main(&tools, &args[1..]),
         "queue-add" => return queueadd::main(&tools, &args[1..]),
-        "dig-add" => return digadd::main(&tools, &args[1..]),
+        "dig-add" => return digadd::DigAdd::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
         "priority" => {
             return Priorities::of(&Queue::at(&tools))

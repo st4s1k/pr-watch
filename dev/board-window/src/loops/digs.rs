@@ -1,6 +1,6 @@
 use super::pass::Pass;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::digadd;
+use crate::cmds::digadd::DigAdd;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts, Settings};
@@ -213,7 +213,7 @@ impl DigWorld for Real {
     }
 
     fn unmark(&mut self, topic: &str) {
-        digadd::mark(&self.topic_file(topic), false);
+        DigAdd::mark(&self.topic_file(topic), false);
     }
 
     fn say(&mut self, line: &str) {

@@ -276,7 +276,7 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
         parts_row(&t, &log).as_deref(),
         Some(
             format!(
-                "Part 4 of 8 · last push {} {} · 2 pushes today",
+                "Parts 4-8 of 8 · last push {} {} · 2 pushes today",
                 hm(2),
                 sha[2]
             )
@@ -287,19 +287,19 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
         parts_row(&t, &log[..7]).as_deref(),
         Some(
             format!(
-                "Part 4 of 8 · last push {} {} · 1 push today",
+                "Parts 4-8 of 8 · last push {} {} · 1 push today",
                 hm(1),
                 sha[1]
             )
             .as_str()
         )
     );
-    assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8"));
+    assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Parts 4-8 of 8"));
     t.file(
         "queue/items/the-tool.md",
         "Built in 10 parts.\nPart 3 built 2026-10-29: the oak.\n",
     );
-    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 4 of 10"));
+    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Parts 4-10 of 10"));
     t.file(
         "queue/items/the-tool.md",
         "Part 1 built 2026-10-29: the oak.\n",

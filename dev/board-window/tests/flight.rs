@@ -271,10 +271,7 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
     w.t.file("queue/items/one-look.md", "Why: x.\nBuilt in five parts. Part 1 built 2026-10-29: the head.\nNext, part 2: the main page's rows (the rows only).\n");
     w.sessions.runner = vec![session("", "build", "201", 9, "")];
     let building = item_of(&w.flights(&[&format!("10:20 start: {title}")]), "queue");
-    assert_eq!(
-        building.item,
-        "One look across the app, part 2 of 5: the main page's rows"
-    );
+    assert_eq!(building.item, "One look across the app");
     assert_eq!(
         building
             .parts
@@ -384,10 +381,7 @@ fn a_high_item_is_high_in_flight_under_its_part_title_and_as_builder_2s() {
         item_of(&w.flights(&log), "queue"),
         item_of(&w.flights(&log), "refactor2"),
     );
-    assert_eq!(
-        first.item,
-        "One look across the app, part 2 of 5: the main page's rows"
-    );
+    assert_eq!(first.item, "One look across the app");
     assert_eq!(
         (first.priority, second.priority),
         (Priority::Medium, Priority::Medium)

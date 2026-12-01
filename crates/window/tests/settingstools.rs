@@ -322,7 +322,7 @@ fn removing_an_instruction_asks_first_and_cancel_sends_nothing() {
     press_nth(&mut harness, "Remove", 0);
     assert!(has(&harness, "Remove for good"));
     press(&mut harness, "Cancel");
-    assert!(posts(&seen).is_empty());
+    assert_eq!(posts(&seen), []);
     press_nth(&mut harness, "Remove", 0);
     press(&mut harness, "Remove for good");
     assert_eq!(
@@ -516,7 +516,7 @@ fn cancel_leaves_undo_unpressed_and_nothing_to_undo_says_why() {
     let last = harness.get_all_by_label("Close").count() - 1;
     press_nth(&mut harness, "Close", last);
     assert!(harness.query_by_label("Nothing to undo").is_none());
-    assert!(posts(&seen).is_empty());
+    assert_eq!(posts(&seen), []);
 }
 
 #[test]

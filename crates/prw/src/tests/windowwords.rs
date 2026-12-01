@@ -1169,7 +1169,7 @@ fn settings_fields_reads_api_settings_fields_into_sections_of_settings_with_part
     let check = &answer.section("checking")[0].parts[0];
     assert_eq!(check.kind, prw_window::fields::FieldKind::Time);
     assert_eq!(check.choices[1], ["300", "5 min"]);
-    assert!(answer.section("reviews").is_empty());
+    assert_eq!(answer.section("reviews"), []);
 }
 
 #[test]
@@ -1493,7 +1493,7 @@ fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all(
         request.starts_with("GET /api/settings/fields?find=merge%20squash%20%26%20more"),
         "{request}"
     );
-    assert!(answer.section("general").is_empty());
+    assert_eq!(answer.section("general"), []);
     let serving = Answering::new("settings-find-none", "200 OK", r#"{"sections":{}}"#);
     served(serving.state_dir.clone())
         .fields_found("  ".into())

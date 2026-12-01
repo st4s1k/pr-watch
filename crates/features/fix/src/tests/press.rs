@@ -105,7 +105,7 @@ fn the_keep_button_that_clashes_says_so_and_starts_no_session() {
         line.starts_with("orders #167: ") && line.contains("clash"),
         "{line}"
     );
-    assert!(world.sessions().is_empty());
+    assert_eq!(world.sessions(), []);
 }
 
 #[test]
@@ -123,5 +123,5 @@ fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
         line,
         "orders #167: unsaved changes thrown away, the checkout is at the PR's head"
     );
-    assert!(world.sessions().is_empty());
+    assert_eq!(world.sessions(), []);
 }

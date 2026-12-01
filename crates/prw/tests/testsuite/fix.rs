@@ -346,7 +346,7 @@ pub(crate) mod pr_fix {
             0
         );
         assert_eq!(prw(&w, T1, &["check", "--once"]).code, 0);
-        assert!(w.sessions().is_empty());
+        assert_eq!(w.sessions(), Vec::<Value>::new());
         assert_eq!(prw(&w, T9, &["check", "--once"]).code, 0);
         let log = actions_log(&w);
         assert_eq!(
@@ -1595,7 +1595,7 @@ mod pr_fix_description {
         let body = body_file(&w);
         let said = refused(&your_edit(&w, &["--body-file", &body]));
         assert_eq!(said, "prw: orders#167: no session of yours holds it");
-        assert!(edits(&w).is_empty());
+        assert_eq!(edits(&w), Vec::<String>::new());
     }
 
     #[test]
@@ -1604,7 +1604,7 @@ mod pr_fix_description {
         yours(&w, BOARD, &w.folder("elsewhere"));
         let said = refused(&your_edit(&w, &["--base", "main"]));
         assert_eq!(said, "prw: only PR Watch's build session sets the base");
-        assert!(edits(&w).is_empty());
+        assert_eq!(edits(&w), Vec::<String>::new());
     }
 }
 

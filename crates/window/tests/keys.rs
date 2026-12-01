@@ -703,7 +703,7 @@ fn a_key_without_cmd_ctrl_or_alt_says_so_and_goes_on_recording() {
             .is_some(),
         "it says what a key needs"
     );
-    assert!(world.keeps().is_empty());
+    assert_eq!(world.keeps(), []);
 
     world
         .harness

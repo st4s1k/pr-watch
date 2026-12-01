@@ -96,7 +96,10 @@ fn a_user_link_to_a_session_only_skill_is_removed_once() {
     );
     assert!(fs::symlink_metadata(&user).is_err());
     assert!(own.is_dir(), "a folder of yours stays");
-    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    assert_eq!(
+        Skills::new(&state).retire(false).unwrap(),
+        Vec::<String>::new()
+    );
     let _ = fs::remove_dir_all(home);
 }
 
@@ -119,7 +122,10 @@ fn the_plugin_folder_keeps_only_session_only_links() {
         fs::symlink_metadata(plugin.join("pr-check")).is_ok(),
         "a link of yours stays"
     );
-    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    assert_eq!(
+        Skills::new(&state).retire(false).unwrap(),
+        Vec::<String>::new()
+    );
     let _ = fs::remove_dir_all(home);
 }
 
@@ -143,7 +149,10 @@ fn an_old_copy_at_a_plain_name_follows_the_current_text() {
         .flatten()
         .collect();
     assert_eq!(kept.len(), 1, "the old text is kept");
-    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    assert_eq!(
+        Skills::new(&state).retire(false).unwrap(),
+        Vec::<String>::new()
+    );
     let _ = fs::remove_dir_all(home);
 }
 

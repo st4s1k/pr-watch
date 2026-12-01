@@ -126,7 +126,7 @@ fn every_typed_word_must_be_in_the_row() {
         found(&findable, "3 tool", Scope::All),
         vec![(FoundKind::Actions, vec!["Show view or tool 3".to_string()])]
     );
-    assert!(found(&findable, "tool upload", Scope::All).is_empty());
+    assert_eq!(found(&findable, "tool upload", Scope::All), []);
 }
 
 #[test]
@@ -190,8 +190,8 @@ fn search_prs_and_tickets_finds_no_action_or_setting() {
 #[test]
 fn the_popup_does_not_list_the_actions_that_open_it() {
     let findable = everything(false);
-    assert!(found(&findable, "search", Scope::All).is_empty());
-    assert!(found(&findable, "find in this pane", Scope::All).is_empty());
+    assert_eq!(found(&findable, "search", Scope::All), []);
+    assert_eq!(found(&findable, "find in this pane", Scope::All), []);
     assert_eq!(
         found(&findable, "check now", Scope::All),
         vec![(FoundKind::Actions, vec!["Check now".to_string()])],
@@ -359,7 +359,7 @@ fn the_tickets_answer_reads_as_its_lines() {
 fn a_signed_out_tickets_answer_gives_no_line() {
     let body =
         r#"{"login": false, "groups": [{"rows": [{"key": "API-1", "title": "A", "url": "u"}]}]}"#;
-    assert!(Tickets::parse(body).unwrap().lines().is_empty());
+    assert_eq!(Tickets::parse(body).unwrap().lines(), []);
     assert!(Tickets::parse("<html>").is_err());
 }
 

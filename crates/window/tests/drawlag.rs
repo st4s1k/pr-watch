@@ -32,7 +32,7 @@ fn logs_once_per_change_and_skips_historical_states_on_first_load() {
     lag.record(&old, 1_001, |k, s, g| {
         seen.push((k.to_string(), s.to_string(), g));
     });
-    assert!(seen.is_empty());
+    assert_eq!(seen, []);
 
     let next = reviews_with("api#1", "ended", 1_005);
     lag.record(&next, 1_006, |k, s, g| {

@@ -664,7 +664,7 @@ fn an_empty_follow_or_older_answer_keeps_the_version() {
     state.poll(&prw, 4.2 + LOGS_EVERY, true);
     state.poll(&prw, 4.3 + LOGS_EVERY, true);
     assert!(state.events.version() > before);
-    assert!(state.events.lines.is_empty());
+    assert_eq!(state.events.lines, []);
     assert_eq!(state.events.names, ["All"]);
 }
 

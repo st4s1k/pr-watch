@@ -388,7 +388,7 @@ pub(crate) mod errors_health {
         assert_eq!(red.len(), 1, "{found}");
         assert_eq!(red[0]["id"], "background");
         assert!(red[0]["text"].as_str().unwrap().contains("not logged in"));
-        assert!(!red[0]["fix"].as_str().unwrap().is_empty());
+        assert_ne!(red[0]["fix"].as_str().unwrap(), "");
 
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0, "auto_review": {"on": false}}"#);
         let off = s.prw_with(

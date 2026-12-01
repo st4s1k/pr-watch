@@ -89,6 +89,6 @@ fn a_null_pr_is_skipped() {
     let mut gone = answer();
     gone["data"]["repository"]["pr7"] = Value::Null;
     let read = read(&gone.to_string()).expect("a batch");
-    assert!(read.cut.is_empty());
+    assert_eq!(read.cut, Vec::<u64>::new());
     assert_eq!(read.pictures.len(), 1);
 }

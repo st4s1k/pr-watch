@@ -185,7 +185,7 @@ fn a_stash_of_a_clean_folder_makes_no_stash() {
     let (git, work) = (&repos.git, repos.work());
     git.stash_as(&work, "pr-watch: orders#167 leftovers")
         .expect("a stash of nothing");
-    assert!(git.stashes(&work).expect("the stashes").is_empty());
+    assert_eq!(git.stashes(&work).expect("the stashes"), []);
 }
 
 #[test]

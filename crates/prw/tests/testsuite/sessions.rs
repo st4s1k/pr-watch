@@ -215,7 +215,10 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
 
     again.type_in("quit\r");
     assert!(wait(|| attached(&s, "t1").is_none()), "the session ended");
-    assert!(sessions(&s)["sessions"].as_array().unwrap().is_empty());
+    assert_eq!(
+        *sessions(&s)["sessions"].as_array().unwrap(),
+        Vec::<Value>::new()
+    );
 }
 
 mod sessions_end_and_flow {
@@ -2314,11 +2317,11 @@ mod session_ticket_folder {
             "review",
             &["--repo", "orders", "--pr", "5", "--folder", at],
         );
-        assert!(add_dirs(&w, "review").is_empty());
+        assert_eq!(add_dirs(&w, "review"), Vec::<String>::new());
         assert!(!prompt(&w, "review").contains(REFUSED));
 
         w.start("plan-none", "plan", &["--repo", "orders", "--folder", at]);
-        assert!(add_dirs(&w, "plan-none").is_empty());
+        assert_eq!(add_dirs(&w, "plan-none"), Vec::<String>::new());
     }
 }
 

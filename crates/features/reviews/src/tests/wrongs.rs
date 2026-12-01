@@ -27,8 +27,14 @@ fn a_thread_resolved_on_the_same_head_is_wrong_once() {
 #[test]
 fn a_thread_resolved_after_a_new_head_or_before_any_pass_is_not_wrong() {
     let now = [resolved("a")];
-    assert!(Wrongs::resolved_unchanged(&mark("h1", &[]), "h2", &now).is_empty());
-    assert!(Wrongs::resolved_unchanged(&mark("", &[]), "h2", &now).is_empty());
+    assert_eq!(
+        Wrongs::resolved_unchanged(&mark("h1", &[]), "h2", &now),
+        Vec::<&prw_pr::picture::Resolved>::new()
+    );
+    assert_eq!(
+        Wrongs::resolved_unchanged(&mark("", &[]), "h2", &now),
+        Vec::<&prw_pr::picture::Resolved>::new()
+    );
 }
 
 #[test]

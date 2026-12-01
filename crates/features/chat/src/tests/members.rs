@@ -177,6 +177,6 @@ fn a_state_with_an_underscore_reads_as_words() {
 fn a_card_with_no_session_lists_none() {
     let (dir, conn) = kept("none", &[]);
     let members = Members::with_yours(&conn, &Card::default());
-    assert!(members.states().is_empty());
+    assert_eq!(members.states(), Vec::<String>::new());
     std::fs::remove_dir_all(dir).unwrap();
 }

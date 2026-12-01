@@ -144,7 +144,7 @@ fn a_paste_over_500_characters_becomes_a_text_row_and_keep_it_puts_it_back() {
     assert_eq!(input.rows[0].note(), "600 characters");
     input.text = "my words".into();
     input.keep_in(0);
-    assert!(input.rows.is_empty());
+    assert_eq!(input.rows, []);
     assert_eq!(input.text, format!("my words\n{long}"));
 }
 
@@ -177,7 +177,7 @@ fn a_send_has_the_words_trimmed_the_texts_and_the_files() {
 fn a_file_over_8_mb_is_left_out_with_why() {
     let mut input = ChatInput::default();
     input.attach_file("big.zip", &vec![0; BIGGEST + 1]);
-    assert!(input.rows.is_empty());
+    assert_eq!(input.rows, []);
     assert_eq!(input.why, "big.zip is over 8 MB: send it another way.");
 }
 

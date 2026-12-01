@@ -97,7 +97,7 @@ fn the_world_parses_into_sections_of_settings_with_their_parts_kinds_and_choices
         [FieldKind::Switch, FieldKind::Clock, FieldKind::Clock]
     );
     assert!(hours.iter().all(|p| p.live), "the world has the hours on");
-    assert!(fields.section("nowhere").is_empty());
+    assert_eq!(fields.section("nowhere"), []);
     assert_eq!(
         fields
             .part("auto_review.models.full.model")
@@ -264,7 +264,7 @@ fn a_text_left_unchanged_saves_nothing() {
     title.click();
     harness.key_press(Key::Enter);
     harness.run_steps(4);
-    assert!(saved(&seen).is_empty());
+    assert_eq!(saved(&seen), []);
 }
 
 #[test]

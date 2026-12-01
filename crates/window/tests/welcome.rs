@@ -223,7 +223,7 @@ fn the_worlds_parse_into_their_rows() {
         ["git", "gh", "login", "repo", "jira"]
     );
     assert_eq!(keys(&welcome(JIRA_ONLY)), ["jira"]);
-    assert!(Welcome::parse(r#"{"rows": []}"#).unwrap().rows.is_empty());
+    assert_eq!(Welcome::parse(r#"{"rows": []}"#).unwrap().rows, []);
 }
 
 #[test]

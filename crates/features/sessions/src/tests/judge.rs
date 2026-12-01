@@ -44,7 +44,7 @@ fn looks_older_than_12_hours_do_not_count() {
         state_dir: &dir,
         conn: &mut conn,
     };
-    assert!(judge.looks("fix-1", NOW).is_empty());
+    assert_eq!(judge.looks("fix-1", NOW), Vec::<i64>::new());
     drop(std::fs::remove_dir_all(&*dir));
 }
 

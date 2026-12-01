@@ -221,7 +221,7 @@ fn build_wait_ignores_a_build_outside_any_job_session() {
         at(300, 1, "/bin/zsh"),
         at(301, 300, &format!("java {LAUNCHER}")),
     ];
-    assert!(waited_on(all).is_empty());
+    assert_eq!(waited_on(all), Vec::<u32>::new());
 }
 
 #[test]
@@ -248,5 +248,5 @@ fn build_wait_ignores_the_build_of_its_own_job_session() {
         at(own, 101, "prw wait-build"),
         at(102, 101, &format!("java {LAUNCHER}")),
     ];
-    assert!(waited_on(all).is_empty());
+    assert_eq!(waited_on(all), Vec::<u32>::new());
 }

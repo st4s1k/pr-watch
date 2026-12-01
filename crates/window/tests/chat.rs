@@ -79,15 +79,10 @@ fn a_send_posts_the_words_once_and_empties_the_box() {
         posted(&seen, "/api/chat/send"),
         vec![json!({"id": "ab12cd34", "text": "Is it a Task?", "texts": [], "files": []})]
     );
-    assert!(harness
-        .state()
-        .state
-        .chats
-        .current()
-        .unwrap()
-        .input
-        .text
-        .is_empty());
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        ""
+    );
     assert!(disabled(&harness, "Send"));
 }
 
@@ -102,15 +97,10 @@ fn enter_sends_the_words_once_and_leaves_no_new_line() {
         posted(&seen, "/api/chat/send"),
         vec![json!({"id": "ab12cd34", "text": "Is it a Task?", "texts": [], "files": []})]
     );
-    assert!(harness
-        .state()
-        .state
-        .chats
-        .current()
-        .unwrap()
-        .input
-        .text
-        .is_empty());
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        ""
+    );
 }
 
 #[test]
@@ -120,7 +110,10 @@ fn shift_enter_adds_a_line_and_sends_nothing() {
     say(&mut harness, "Is it a Task?");
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
     harness.run_steps(8);
-    assert!(posted(&seen, "/api/chat/send").is_empty());
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        Vec::<serde_json::Value>::new()
+    );
     assert_eq!(
         harness.state().state.chats.current().unwrap().input.text,
         "Is it a Task?\n"
@@ -134,7 +127,10 @@ fn cmd_enter_does_not_send() {
     say(&mut harness, "Is it a Task?");
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
     harness.run_steps(8);
-    assert!(posted(&seen, "/api/chat/send").is_empty());
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        Vec::<serde_json::Value>::new()
+    );
 }
 
 #[test]
@@ -145,16 +141,14 @@ fn enter_in_an_empty_box_sends_nothing() {
     harness.run_steps(2);
     harness.key_press(egui::Key::Enter);
     harness.run_steps(8);
-    assert!(posted(&seen, "/api/chat/send").is_empty());
-    assert!(harness
-        .state()
-        .state
-        .chats
-        .current()
-        .unwrap()
-        .input
-        .text
-        .is_empty());
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        Vec::<serde_json::Value>::new()
+    );
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        ""
+    );
 }
 
 #[test]

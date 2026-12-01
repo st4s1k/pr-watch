@@ -139,7 +139,7 @@ pub(crate) mod pr_rebase {
         check(&w.s);
         check(&w.s);
         assert!(w.session(conflict_session()).is_some());
-        assert!(gh_calls_with(&w.s, "pr edit").is_empty());
+        assert_eq!(gh_calls_with(&w.s, "pr edit"), Vec::<String>::new());
     }
 
     #[test]
@@ -384,7 +384,7 @@ pub(crate) mod pr_rebase {
         check(&w.s);
         assert_eq!(state(&w.s), "behind_main");
         remote.main_moves(&w.s, "b.txt", "main's version\n");
-        assert!(w.sessions().is_empty());
+        assert_eq!(w.sessions(), Vec::<Value>::new());
         (w, remote)
     }
 

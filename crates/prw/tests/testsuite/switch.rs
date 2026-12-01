@@ -838,7 +838,7 @@ mod switch_old_files {
             "the switch release deletes nothing"
         );
         assert!(old.memory("old-files-deleted").is_none());
-        assert!(old_files_lines(&old).is_empty());
+        assert_eq!(old_files_lines(&old), Vec::<String>::new());
         fs::remove_file(old.state("logs/actions.log")).unwrap();
 
         old.launch_agent();

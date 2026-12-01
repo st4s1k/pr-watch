@@ -54,7 +54,7 @@ fn with_no_line_it_is_one_empty_page() {
         (Some(1), Some(1)),
         "{page}"
     );
-    assert!(page["items"].as_array().unwrap().is_empty());
+    assert_eq!(*page["items"].as_array().unwrap(), Vec::<Value>::new());
 }
 
 #[test]

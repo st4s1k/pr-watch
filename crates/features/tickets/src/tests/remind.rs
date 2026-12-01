@@ -156,7 +156,7 @@ mod tables {
     fn a_pr_moved_to_quiet_never_reminds() {
         let mut world = World::new("quiet");
         world.keep("pr", "orders#167", "held");
-        assert!(world.run(SINCE + 5 * HOUR).is_empty());
+        assert_eq!(world.run(SINCE + 5 * HOUR), Vec::<String>::new());
         assert_eq!(world.told(), 0);
     }
 }

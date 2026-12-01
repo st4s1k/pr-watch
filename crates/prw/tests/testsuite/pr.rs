@@ -466,7 +466,7 @@ mod pr_edit {
         let s = world("[]");
         let said = refused(&ask(&s, fix_id(), &["--base", "main"]));
         assert!(said.contains("never sets the base"), "{said}");
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 
     #[test]
@@ -498,7 +498,7 @@ mod pr_edit {
         let s = world("[]");
         let said = refused(&ask(&s, other_id(), &["--title", "x"]));
         assert!(said.contains("is not your PR"), "{said}");
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 
     #[test]
@@ -507,7 +507,7 @@ mod pr_edit {
         let run = ask(&s, build_id(), &[]);
         assert_eq!(run.code, 2, "{}", run.err);
         assert!(run.err.contains("usage"), "{}", run.err);
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 
     #[test]
@@ -515,7 +515,7 @@ mod pr_edit {
         let s = world(&below("MERGED", "me"));
         let said = refused(&ask(&s, build_id(), &["--base", "main"]));
         assert!(said.contains("Auto-rebase sets the base"), "{said}");
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 
     #[test]
@@ -539,7 +539,7 @@ mod pr_edit {
         let s = world("[]");
         let run = s.prw(&["pr-edit", "orders#168", "--title", "x"]);
         assert!(refused(&run).contains("orders#168: no session of yours holds it"));
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 
     #[test]
@@ -582,7 +582,7 @@ mod pr_edit {
         let s = world("[]");
         let run = ask(&s, build_id(), &["--title", "x", "--base"]);
         assert_eq!(run.code, 2, "{}", run.err);
-        assert!(edits(&s).is_empty());
+        assert_eq!(edits(&s), Vec::<String>::new());
     }
 }
 

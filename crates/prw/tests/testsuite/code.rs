@@ -1932,7 +1932,7 @@ mod run_leftovers {
     fn an_owner_check_that_fails_keeps_the_folder() {
         let s = Sandbox::new(PRW);
         let (temp, dead, live) = temp_with(&s, |pid| format!("prw-sandbox-{pid}-0"));
-        assert!(sweep(&temp, || None).is_empty());
+        assert_eq!(sweep(&temp, || None), Vec::<std::path::PathBuf>::new());
         assert!(dead.exists() && live.exists(), "nothing is removed");
     }
 

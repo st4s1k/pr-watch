@@ -336,7 +336,7 @@ fn an_unknown_severity_reads_as_an_error_and_an_answer_with_none_is_empty() {
     assert_eq!(Severity::of("catastrophic"), Severity::Error);
     let empty = ErrorsAnswer::parse(r#"{"ok": true, "summary": {"open": 0, "worst": null}}"#)
         .expect("an answer with no errors reads");
-    assert!(empty.errors.is_empty());
+    assert_eq!(empty.errors, []);
     assert_eq!(empty.summary.worst(), None);
 }
 
@@ -438,7 +438,7 @@ fn health_without_checks_is_no_answer() {
     );
     let none = Health::parse(r#"{"ok": true, "at": "2026-11-23T14:41:00Z", "checks": []}"#)
         .expect("an empty list is an answer");
-    assert!(none.checks.is_empty());
+    assert_eq!(none.checks, []);
 }
 
 #[test]

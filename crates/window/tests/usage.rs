@@ -262,7 +262,7 @@ fn with_the_read_off_the_limits_are_greyed_and_send_nothing() {
     );
     week.click();
     harness.run_steps(3);
-    assert!(saved(&seen).is_empty());
+    assert_eq!(saved(&seen), []);
     harness
         .get_by_role_and_label(Role::CheckBox, "Read my plan's usage")
         .click();

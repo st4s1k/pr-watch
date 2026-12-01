@@ -518,7 +518,7 @@ mod ground_and_door {
         let unknown = sandbox.prw(&["frobnicate"]);
         assert_eq!(unknown.code, 2);
         assert_eq!(unknown.err.lines().count(), 1, "{}", unknown.err);
-        assert!(unknown.out.is_empty());
+        assert_eq!(unknown.out, "");
 
         let find = sandbox.prw(&["libfile", "--find", "X"]);
         assert_eq!(find.code, 2);
@@ -688,7 +688,7 @@ mod ground_and_door {
             .prw(&["state", "moves", "--since", "2999-01-01", "--json"])
             .json();
         assert_eq!(later["version"], 1);
-        assert!(later["moves"].as_array().unwrap().is_empty());
+        assert_eq!(*later["moves"].as_array().unwrap(), Vec::<Value>::new());
         let tables = sandbox.prw(&["tables", "--json"]).json();
         assert_eq!(tables["version"], 1);
         assert_eq!(
@@ -2894,7 +2894,7 @@ mod app_kept {
         let (server, _) = serve_on_app(&s, "120", &["--app"]);
         let _stream = server.app_stream();
         std::thread::sleep(Duration::from_secs(2));
-        assert!(app_calls(&s).is_empty());
+        assert_eq!(app_calls(&s), Vec::<Value>::new());
     }
 
     #[test]
@@ -2902,7 +2902,7 @@ mod app_kept {
         let s = Sandbox::new(PRW);
         let (_server, _) = serve_on_app(&s, "120", &[]);
         std::thread::sleep(Duration::from_secs(2));
-        assert!(app_calls(&s).is_empty());
+        assert_eq!(app_calls(&s), Vec::<Value>::new());
     }
 
     #[test]
@@ -2911,7 +2911,7 @@ mod app_kept {
         assert_eq!(s.prw(&["shutdown"]).code, 0);
         let (_server, _) = serve_on_app(&s, "120", &["--app"]);
         std::thread::sleep(Duration::from_secs(2));
-        assert!(app_calls(&s).is_empty());
+        assert_eq!(app_calls(&s), Vec::<Value>::new());
         assert_eq!(s.prw(&["power-on"]).code, 0);
         assert!(common::wait(|| !app_calls(&s).is_empty()));
     }
@@ -2925,7 +2925,7 @@ mod app_kept {
         assert_eq!(s.prw(&["quit"]).code, 0);
         assert!(server.child.wait().is_ok());
         std::thread::sleep(Duration::from_secs(3));
-        assert!(app_calls(&s).is_empty());
+        assert_eq!(app_calls(&s), Vec::<Value>::new());
     }
 }
 

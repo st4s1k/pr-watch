@@ -193,7 +193,7 @@ fn stop_watching_asks_first_and_cancel_sends_nothing() {
         "Stop watching acme/api? Its PRs leave PR Watch."
     ));
     press(&mut harness, "Cancel");
-    assert!(posts(&seen).is_empty());
+    assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
     press(&mut harness, "Stop watching api");
     press(&mut harness, "Stop watching for good");
     assert_eq!(
@@ -396,7 +396,7 @@ fn a_group_is_removed_after_the_question_and_a_refusal_names_the_rule_that_holds
     let mut harness = repos_window("groups-drop.json", prw);
     press(&mut harness, "Remove");
     press(&mut harness, "Cancel");
-    assert!(posts(&seen).is_empty());
+    assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
     press(&mut harness, "Remove");
     assert!(has(&harness, "Remove for good"), "asks again");
     press(&mut harness, "Remove for good");

@@ -133,7 +133,7 @@ fn a_queue_with_no_row_says_so_and_a_pass_with_no_card_reads_only() {
         !shown(&harness, Pane::Reviews),
         "a pass with no card opens nothing"
     );
-    assert!(pressed(&seen).is_empty());
+    assert_eq!(pressed(&seen), []);
 }
 
 #[test]

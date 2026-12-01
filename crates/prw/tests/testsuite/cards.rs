@@ -3204,7 +3204,7 @@ mod cards_ready {
             [("base", "Waits for #401 to merge", "#401")]
         );
         assert_eq!(missing(&status, 403), [("wait", "Waits for Lena", "Lena")]);
-        assert!(missing(&status, 404).is_empty());
+        assert_eq!(missing(&status, 404), []);
     }
 
     fn mark_of(s: &Sandbox, number: u64) -> Value {
@@ -5303,7 +5303,10 @@ mod my_prs_band {
             "up to the status's most: {workers}"
         );
         assert_eq!(workers["less"]["tip"], "1 at least", "{workers}");
-        assert!(read["queues"][1]["rows"].as_array().unwrap().is_empty());
+        assert_eq!(
+            *read["queues"][1]["rows"].as_array().unwrap(),
+            Vec::<Value>::new()
+        );
         assert!(read["notes"].is_array(), "{read}");
     }
 
@@ -5552,7 +5555,7 @@ mod my_prs_band {
         assert_eq!(my_prs.code, 200, "{}", my_prs.body);
         let my_prs_json = my_prs.json();
         let cards = my_prs_json["band"]["cards"].as_array().unwrap();
-        assert!(!cards.is_empty());
+        assert_ne!(*cards, Vec::<Value>::new());
         let mut saw_fold = false;
         let mut saw_soft = false;
         let mut saw_review = false;
@@ -5595,7 +5598,7 @@ mod my_prs_band {
             "expected at least one card with a review: {cards:?}"
         );
         let groups = my_prs_json["band"]["groups"].as_array().unwrap();
-        assert!(!groups.is_empty());
+        assert_ne!(*groups, Vec::<Value>::new());
         for group in groups {
             assert!(group.get("open").is_none(), "{group}");
         }
@@ -5620,7 +5623,7 @@ mod my_prs_band {
             .iter()
             .filter(|g| g["id"].as_str().is_some_and(|id| id.starts_with("status:")))
             .collect();
-        assert!(!status_groups.is_empty());
+        assert_ne!(status_groups, Vec::<&Value>::new());
         for group in status_groups {
             assert!(group["open"].is_boolean(), "{group}");
         }

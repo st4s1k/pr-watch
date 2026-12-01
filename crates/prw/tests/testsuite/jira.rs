@@ -196,7 +196,7 @@ mod jira_time {
         log_at(&w, &id, &["10:00"]);
         ends(&w, &id);
         w.sheet();
-        assert!(logged(&jira).is_empty());
+        assert_eq!(logged(&jira), []);
     }
 
     #[test]
@@ -415,7 +415,7 @@ mod jira_time {
             "the time is there: nothing posted"
         );
         w.sheet();
-        assert!(logged(&jira).is_empty());
+        assert_eq!(logged(&jira), []);
         let marks: String = db(&w)
             .query_row(
                 "select value from serve where name like 'note:worklog:%'",

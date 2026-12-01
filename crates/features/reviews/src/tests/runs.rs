@@ -25,7 +25,7 @@ fn an_ending_pass_is_at_its_verdict_whatever_its_last_mark() {
 #[test]
 fn a_running_pass_keeps_its_marks() {
     assert_eq!(Runs::shown(vec![(4, 30)], None), [(4, 30)]);
-    assert!(Runs::shown(vec![], None).is_empty());
+    assert_eq!(Runs::shown(vec![], None), []);
     assert_eq!(Runs::shown(vec![(6, 30)], Some(40)), [(6, 30)]);
 }
 

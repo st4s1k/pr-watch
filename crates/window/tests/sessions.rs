@@ -249,7 +249,7 @@ fn a_session_of_yours_opens_no_screen() {
     let mut harness = sessions_window("sessions-yours.json", prw);
     harness.get_by_label_contains("my chat · /work/api").click();
     harness.run_steps(4);
-    assert!(screens(&seen).is_empty());
+    assert_eq!(screens(&seen), Vec::<String>::new());
     assert!(harness.state().state.sessions.screen.is_none());
 }
 
@@ -907,7 +907,7 @@ fn end_it_asks_first_and_names_the_host() {
     harness.get_by_label(
         "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.",
     );
-    assert!(pressed(&seen).is_empty());
+    assert_eq!(pressed(&seen), []);
 
     harness
         .get_by_role_and_label(eframe::egui::Role::Button, "End it")

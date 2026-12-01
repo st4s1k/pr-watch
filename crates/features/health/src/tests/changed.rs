@@ -35,7 +35,10 @@ fn a_check_that_moved_is_listed_by_what_changed_then_what_came_then_what_went() 
 #[test]
 fn nothing_moved_gives_an_empty_list() {
     let same = answer(&[("a", "green"), ("b", "amber")]);
-    assert!(Changed::between(&same, &same).is_empty());
+    assert_eq!(
+        Changed::between(&same, &same),
+        Vec::<serde_json::Value>::new()
+    );
 }
 
 #[test]
@@ -54,5 +57,8 @@ fn an_answer_without_checks_has_none_to_compare() {
     let before = answer(&[("a", "green")]);
     let none = json!({"ok": true});
     assert_eq!(ids(&Changed::between(&before, &none)), ["a"], "all went");
-    assert!(Changed::between(&none, &none).is_empty());
+    assert_eq!(
+        Changed::between(&none, &none),
+        Vec::<serde_json::Value>::new()
+    );
 }

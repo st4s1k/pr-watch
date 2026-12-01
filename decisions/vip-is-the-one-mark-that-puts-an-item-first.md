@@ -15,3 +15,5 @@ deleted, and so is the pinned-first run in the order (the S docs jump, the 72 h 
 
 Why: the board never drew a pin, so a pinned item sat at #2 or #3 with nothing saying why. VIP has a violet bar, a pill and
 a right-click menu to take it off. The maintainer (2026-11-21): "having pin and vip is confusing", "it's deletion mostly".
+
+Then (2026-12-01). Priority replaces VIP once its item ships: a VIP item becomes high. See "A queue item has a priority: low, medium, high or urgent; it replaces VIP".

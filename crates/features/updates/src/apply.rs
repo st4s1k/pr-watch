@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::cause::Cause;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
@@ -84,16 +85,22 @@ impl Apply<'_> {
             .collect();
         if !dirty.is_empty() {
             let shown = dirty.iter().take(5).copied().collect::<Vec<_>>().join(", ");
-            return Self::failed(format!("not updated: local changes to tracked files ({shown}{}). Commit or revert them, then update.",
-                if dirty.len() > 5 { " …" } else { "" }));
+            return Self::failed(format!(
+                "not updated: {} Files: {shown}{}.",
+                Cause::Dirty.words(),
+                if dirty.len() > 5 { " …" } else { "" }
+            ));
         }
         let (behind, ahead) = (
             info["behind"].as_u64().unwrap_or(0),
             info["ahead"].as_u64().unwrap_or(0),
         );
         if ahead > 0 && behind > 0 {
-            return Self::failed(format!("not updated: this copy and {release} have diverged ({ahead} local commit(s) not in {release}). \
-                Only a fast-forward is safe; rebase or reset the local commits first."));
+            let cause = Cause::Ahead {
+                count: ahead,
+                release: release.to_string(),
+            };
+            return Self::failed(format!("not updated: {}", cause.words()));
         }
         if behind == 0 {
             let newest = if version == release {

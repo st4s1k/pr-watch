@@ -63,8 +63,8 @@ fn the_world_has_a_line_with_its_reason_and_notes() {
 fn each_reason_a_release_waits_shows_its_words_and_no_button() {
     let reasons = [
         "a PR check still ran after 5 min; nothing was changed",
-        "this copy has local changes",
-        "this copy and v1.261.17 have diverged",
+        "Uncommitted changes: commit or stash them first.",
+        "1 local commit is not in v1.261.17: rebase or reset it first.",
         "the download failed",
     ];
     for (at, why) in reasons.into_iter().enumerate() {
@@ -265,4 +265,34 @@ fn a_refused_update_shows_why() {
     harness.run_steps(8);
     harness.get_by_label("not updated: local changes to tracked files (a.rs)");
     assert_eq!(updates(&seen), 1);
+}
+
+#[test]
+fn a_diverged_copy_with_local_changes_shows_two_cause_lines() {
+    let (prw, _seen) = Watching::new();
+    let mut world = update_world();
+    world.dialog.warnings = vec![
+        "1 local commit is not in v1.261.17: rebase or reset it first.".to_string(),
+        "Uncommitted changes: commit or stash them first.".to_string(),
+    ];
+    let mut harness = open(
+        "updateline-causes.json",
+        prw.update_answers(vec![Ok(world)]),
+    );
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("1 local commit is not in v1.261.17: rebase or reset it first.");
+    harness.get_by_label("Uncommitted changes: commit or stash them first.");
+    assert!(harness
+        .query_all(egui_kittest::kittest::By::new().label_contains("have diverged"))
+        .next()
+        .is_none());
+    assert_eq!(
+        harness
+            .query_all(egui_kittest::kittest::By::new().label_contains("local commit"))
+            .count(),
+        1
+    );
 }

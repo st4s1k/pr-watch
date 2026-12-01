@@ -1,3 +1,4 @@
+use crate::cause::Cause;
 use serde_json::{json, Value};
 
 pub struct Line<'a>(pub &'a Value);
@@ -21,26 +22,17 @@ impl Line<'_> {
     fn reasons(&self) -> Vec<String> {
         let status = self.0;
         let mut found = Vec::new();
-        if status["dirty"]
-            .as_array()
-            .is_some_and(|list| !list.is_empty())
-        {
-            found.push("this copy has local changes".to_string());
-        }
-        if status["ahead"].as_u64().unwrap_or(0) > 0 {
-            found.push(format!("this copy and {} have diverged", self.release()));
-        }
+        found.extend(Cause::of(status).iter().map(Cause::words));
         if let Some(why) = status["autoWait"]["why"].as_str() {
             found.push(why.to_string());
         }
         let failed = &status["autoResult"];
         if failed["ok"] == false {
             let said = failed["message"].as_str().unwrap_or_default();
-            found.push(
-                said.strip_prefix("Update not installed: ")
-                    .unwrap_or(said)
-                    .to_string(),
-            );
+            let said = said.strip_prefix("Update not installed: ").unwrap_or(said);
+            if !found.iter().any(|words| said.contains(words.as_str())) {
+                found.push(said.to_string());
+            }
         }
         found
     }

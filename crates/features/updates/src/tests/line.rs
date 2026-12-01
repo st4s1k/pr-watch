@@ -37,9 +37,12 @@ fn an_update_that_waits_shows_its_reason_and_no_button() {
         ),
         (
             json!({"dirty": ["src/a.rs", "src/b.rs"]}),
-            "this copy has local changes",
+            "Uncommitted changes: commit or stash them first.",
         ),
-        (json!({"ahead": 2}), "this copy and v1.261.17 have diverged"),
+        (
+            json!({"ahead": 2}),
+            "2 local commits are not in v1.261.17: rebase or reset them first.",
+        ),
         (
             json!({"autoResult": {"ok": false, "message": "Update not installed: the download failed"}}),
             "the download failed",
@@ -71,7 +74,7 @@ fn auto_update_off_keeps_the_button_and_says_no_reason() {
     assert_eq!(why(&blocked), "");
     assert_eq!(
         Line(&blocked).answer()["dialog"]["warnings"],
-        json!(["this copy has local changes"]),
+        json!(["Uncommitted changes: commit or stash them first."]),
         "the dialog still says it"
     );
 }
@@ -99,8 +102,8 @@ fn the_dialog_has_the_versions_the_notes_and_every_reason() {
     assert_eq!(
         dialog["warnings"],
         json!([
-            "this copy has local changes",
-            "this copy and v1.261.17 have diverged",
+            "Uncommitted changes: commit or stash them first.",
+            "1 local commit is not in v1.261.17: rebase or reset it first.",
             "an update is already running"
         ])
     );
@@ -131,5 +134,33 @@ fn a_checkout_without_notes_lists_its_commits() {
     assert_eq!(
         *notes,
         json!([{"title": "Changes", "lines": ["abc1234 Fix the sweep"], "parts": []}])
+    );
+}
+
+#[test]
+fn each_cause_shows_once() {
+    let one = |status: Value| Line(&with(status)).answer()["dialog"]["warnings"].clone();
+    assert_eq!(
+        one(json!({"dirty": ["a.rs"]})),
+        json!(["Uncommitted changes: commit or stash them first."])
+    );
+    assert_eq!(
+        one(json!({"ahead": 1})),
+        json!(["1 local commit is not in v1.261.17: rebase or reset it first."])
+    );
+    assert_eq!(
+        one(json!({"autoResult": {"ok": false, "message": "the download failed"}})),
+        json!(["the download failed"])
+    );
+    let both = one(
+        json!({"ahead": 1, "dirty": ["a.rs"], "autoResult": {"ok": false,
+        "message": "Update not installed: 1 local commit is not in v1.261.17: rebase or reset it first."}}),
+    );
+    assert_eq!(
+        both,
+        json!([
+            "Uncommitted changes: commit or stash them first.",
+            "1 local commit is not in v1.261.17: rebase or reset it first."
+        ])
     );
 }

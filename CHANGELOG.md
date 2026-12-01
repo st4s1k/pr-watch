@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Release notes show formatted, and one cause shows once
+
+- **Fixed** Release notes in "What's new" and "Update available" show bullets, bold words and code, with no stars, dashes or backticks.
+- **Fixed** A copy with local commits and uncommitted changes shows two short lines that say what to do, not three.
+
 ## 2026-12
 
 - [v1.393.0](changelog/v1.393.0.md) · 2026-12-02 · One chat, docked on the right of the window with tabs, part 17: questions; One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips; One chat, docked on the right of the window with tabs, part 15: entries, the Chat icon on every row

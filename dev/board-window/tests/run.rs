@@ -333,6 +333,7 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
     choose(&mut h, "tools build model", "Fable 5.1");
     choose(&mut h, "tools plan effort", "By size");
     choose(&mut h, "source tools", "Antigravity");
+    choose(&mut h, "runs on tools", "Cloud");
     h.query_all(By::new().label("workflows tools").role(Role::Switch))
         .next()
         .unwrap()
@@ -345,7 +346,7 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
             .click();
         settle(&mut h);
     }
-    wait_for(&mut h, &rec, 9);
+    wait_for(&mut h, &rec, 10);
     assert_eq!(
         rec.calls(),
         [
@@ -354,6 +355,7 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
             "set-setting tools build.model fable",
             "set-setting tools plan.effort by-size",
             "set-setting tools source antigravity",
+            "set-setting tools runs_on cloud",
             "set-setting tools workflows true",
             "api-credit on",
             "antigravity on",

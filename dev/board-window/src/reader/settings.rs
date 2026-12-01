@@ -89,6 +89,13 @@ pub enum Source {
     Antigravity,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+pub enum RunsWhere {
+    #[default]
+    Mac,
+    Cloud,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Stage {
     pub model: Known,
@@ -101,12 +108,18 @@ pub struct LaneSet {
     pub build: Stage,
     pub workflows: bool,
     pub source: Result<Source, String>,
+    #[serde(default = "mac")]
+    pub runs_on: Result<RunsWhere, String>,
     #[serde(default = "one")]
     pub builders: u32,
 }
 
 fn one() -> u32 {
     1
+}
+
+fn mac() -> Result<RunsWhere, String> {
+    Ok(RunsWhere::Mac)
 }
 
 fn on() -> bool {
@@ -308,6 +321,18 @@ fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
     }
 }
 
+fn runs_on(got: &Map<String, Value>, id: &str) -> Result<RunsWhere, Error> {
+    match field(got, "runs_on") {
+        None => Ok(RunsWhere::Mac),
+        Some(Value::String(s)) if s == "mac" => Ok(RunsWhere::Mac),
+        Some(Value::String(s)) if s == "cloud" => Ok(RunsWhere::Cloud),
+        Some(v) => Err(Error::Unread(format!(
+            "{FILE}: {id} runs_on \"{}\" is not a place",
+            shown(v)
+        ))),
+    }
+}
+
 pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     let workflows = field(got, "workflows") == Some(&Value::Bool(true));
     let [plan_model, plan_effort, build_model, build_effort] = LANE_DEFAULTS
@@ -339,6 +364,7 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
         ),
         workflows,
         source: source(got, id).map_err(|why| why.to_string()),
+        runs_on: runs_on(got, id).map_err(|why| why.to_string()),
         builders: crate::control::builder::LaneBuilder::count(Some(&Value::Object(got.clone()))),
     }
 }
@@ -447,6 +473,7 @@ fn sessions_json(
             build: stage.clone(),
             workflows: false,
             source: Err(why.clone()),
+            runs_on: Err(why.clone()),
             builders: 1,
         };
         let lanes = LANES
@@ -560,6 +587,7 @@ impl Settings {
             ];
             bad.extend(known.into_iter().filter_map(|k| k.as_ref().err()));
             bad.extend(l.source.as_ref().err());
+            bad.extend(l.runs_on.as_ref().err());
         }
         for j in self.jobs.values() {
             bad.extend(

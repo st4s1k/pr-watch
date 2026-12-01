@@ -3,26 +3,27 @@ use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::settings::{
     by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, BySize, LaneSet,
-    Source, Stage, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
+    RunsWhere, Source, Stage, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
 };
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
-const PARTS: [&str; 7] = [
+const PARTS: [&str; 8] = [
     "plan.model",
     "plan.effort",
     "build.model",
     "build.effort",
     "workflows",
     "source",
+    "runs_on",
     "builders",
 ];
 pub const SOURCES: [&str; 4] = ["subscription", "api", "antigravity", "order"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
-<plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
+<plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
 <runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
@@ -64,6 +65,9 @@ impl SetSetting {
         if let Some(source) = Self::source_text(&set.source) {
             lane["source"] = json!(source);
         }
+        if set.runs_on == Ok(RunsWhere::Cloud) {
+            lane["runs_on"] = json!("cloud");
+        }
         lane
     }
 
@@ -78,6 +82,13 @@ impl SetSetting {
                     lane["builders"] = json!(n);
                 }
             }
+            "runs_on" => match value {
+                Some("mac") => {
+                    lane.as_object_mut().map(|l| l.remove("runs_on"));
+                }
+                Some("cloud") => lane["runs_on"] = json!("cloud"),
+                _ => {}
+            },
             "source" => match value {
                 Some("order") => {
                     lane.as_object_mut().map(|l| l.remove("source"));
@@ -102,6 +113,7 @@ impl SetSetting {
             Some(other) => other.to_string(),
             None if part == "builders" => "1".into(),
             None if part == "source" => "order".into(),
+            None if part == "runs_on" => "mac".into(),
             None => "undefined".into(),
         }
     }
@@ -222,6 +234,7 @@ impl SetSetting {
         if at.is_none()
             || !PARTS.contains(&part)
             || (part != "workflows" && value.is_none_or(str::is_empty))
+            || (part == "runs_on" && !matches!(value, Some("mac" | "cloud")))
         {
             return Err(Self::wrong());
         }
@@ -251,6 +264,9 @@ impl SetSetting {
             }
             if checked.get("source").is_none() {
                 now.as_object_mut().map(|l| l.remove("source"));
+            }
+            if checked.get("runs_on").is_none() {
+                now.as_object_mut().map(|l| l.remove("runs_on"));
             }
             let was = Self::shown(&now, part);
             Self::changed(&mut now, part, value);

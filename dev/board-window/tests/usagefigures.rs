@@ -1,9 +1,10 @@
 use crate::usagecase;
+use prw_dev::whole::Whole;
 
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{iso, now, tz, week_with_builds, Case, DAY, HOUR};
+use usagecase::{day_ms, iso, now, tz, week_with_builds, Case, DAY, HOUR};
 
 fn ok(c: &Case, at: i64) -> Value {
     let got = c.figures(at);
@@ -31,10 +32,10 @@ fn near(got: &Value, want: f64) {
 }
 
 fn week(c: &Case, calendar: f64, used: &[(f64, f64)]) -> i64 {
-    let start = now() - (7.0 * DAY as f64 * calendar / 100.0) as i64;
+    let start = now() - Whole::of(7.0 * day_ms() * calendar / 100.0);
     let replies: Vec<(i64, f64)> = used
         .iter()
-        .map(|(at, pct)| (start + (7.0 * DAY as f64 * at / 100.0) as i64, pct * 1000.0))
+        .map(|(at, pct)| (start + Whole::of(7.0 * day_ms() * at / 100.0), pct * 1000.0))
         .collect();
     c.log("x", "s", &replies);
     let reset = start + 7 * DAY;
@@ -53,7 +54,7 @@ fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
     c.write("state", "gate.json", json!({"points": 10, "gap": 5}));
     let reset = week(&c, 50.0, &build);
     let got = ok(&c, now());
-    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.52) as i64;
+    let back = reset - 7 * DAY + Whole::of(7.0 * day_ms() * 0.52);
     assert_eq!(
         (
             got["week"].as_f64(),
@@ -129,7 +130,7 @@ fn budget_and_rate_figures_are_the_builds_own() {
     );
     assert_eq!(
         got["back"],
-        json!(said(start + (7.0 * DAY as f64 * 0.6) as i64, "%a %H:%M"))
+        json!(said(start + Whole::of(7.0 * day_ms() * 0.6), "%a %H:%M"))
     );
     c.gate(&[]);
     assert!(held(&c).exists(), "told to the devboard");

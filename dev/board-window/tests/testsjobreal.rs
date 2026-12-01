@@ -393,7 +393,7 @@ fn the_run_ends_with_the_job() {
         .parse()
         .unwrap();
     assert!(alive(child));
-    unsafe { libc::kill(job.id() as i32, libc::SIGHUP) };
+    unsafe { libc::kill(job.id().cast_signed(), libc::SIGHUP) };
     assert_eq!(job.wait().unwrap().signal(), Some(libc::SIGHUP));
     let gone = (0..200).any(|_| {
         std::thread::sleep(Duration::from_millis(100));

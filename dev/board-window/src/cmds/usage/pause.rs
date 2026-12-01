@@ -7,6 +7,7 @@ use crate::curve::{pause_cal, shape_of, Shape};
 use crate::loops::gatewait::GateWait;
 use crate::reader::gateheld::GateHeld;
 use crate::reader::gaterule::Gate;
+use num_traits::ToPrimitive;
 use serde_json::json;
 
 pub struct Pause {
@@ -45,7 +46,7 @@ impl Pause {
     ) -> Option<i64> {
         let start = week_reset - WEEK;
         let (span, opens) = (
-            (week_reset - start) as f64,
+            (week_reset - start).to_f64()?,
             week_reset - Pause::FREE_HOURS * HOUR,
         );
         let (sh, drop) = (
@@ -55,7 +56,7 @@ impl Pause {
         let all: Vec<&Row> = rows.iter().collect();
         let mut since = None;
         for (at, y) in Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now)) {
-            let cal = (at - start) as f64 / span * 100.0;
+            let cal = (at - start).to_f64()? / span * 100.0;
             if at >= opens {
                 since = None;
             } else if since.is_none() && y > pause_cal(&sh, cal, 0.0) {
@@ -115,7 +116,8 @@ impl Pause {
     ) -> Pause {
         let start = week_reset - WEEK;
         let span = week_reset - start;
-        let cal = (now - start) as f64 / span as f64 * 100.0;
+        let cal =
+            (now - start).to_f64().unwrap_or_default() / span.to_f64().unwrap_or_default() * 100.0;
         let (opens, sh) = (
             week_reset - Pause::FREE_HOURS * HOUR,
             Pause::shape(g, points),

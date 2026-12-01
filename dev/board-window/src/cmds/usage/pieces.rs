@@ -3,6 +3,7 @@ use super::workday::Workday;
 use super::{World, HOUR};
 use crate::reader::gaterule::{Gate, Mode};
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 
 const SAME_RESET: i64 = HOUR;
@@ -191,7 +192,8 @@ impl Piece {
             }
             pieces.push(Piece::overrun(now, own, target, work));
         } else if now - last.at >= STEP {
-            let eased = (now - last.at) as f64 / SMOOTH as f64;
+            let eased =
+                (now - last.at).to_f64().unwrap_or_default() / SMOOTH.to_f64().unwrap_or_default();
             let per_sec = last.per_sec + (target - last.per_sec) * eased.min(1.0);
             pieces.push(Piece::new(now, None, last.line_at(now), per_sec, work.day));
         }

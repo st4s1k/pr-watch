@@ -3,7 +3,9 @@ use super::HOUR;
 use crate::clock::Clock;
 use crate::curve::{free_ms, softmax};
 use crate::reader::gaterule::{Gate, Mode};
+use crate::whole::Whole;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 pub const DAY_SECS: f64 = 86400.0;
 
@@ -134,11 +136,11 @@ pub enum Track {
 
 impl Track {
     pub fn secs(ms: i64) -> f64 {
-        ms as f64 / 1000.0
+        ms.to_f64().unwrap_or_default() / 1000.0
     }
 
     pub fn ms_of(secs: f64) -> i64 {
-        (secs * 1000.0).round() as i64
+        Whole::of((secs * 1000.0).round())
     }
 
     pub fn calendar(at0: i64, reset: i64, at: i64) -> f64 {

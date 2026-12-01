@@ -910,9 +910,9 @@ fn a_drag_writes_once_when_let_go() {
     };
     h.event(button(at, true));
     h.step();
-    for i in 1..=5 {
+    for i in 1..=5u8 {
         h.event(Event::PointerMoved(
-            at + eframe::egui::vec2(6.0 * i as f32, 0.0),
+            at + eframe::egui::vec2(6.0 * f32::from(i), 0.0),
         ));
         h.step();
         assert!(

@@ -1,6 +1,8 @@
 use crate::common;
 use common::saved;
 use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
+use num_traits::ToPrimitive;
+use prw_dev::whole::Whole;
 
 use eframe::egui::{self, accesskit::Role, PointerButton};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -15,7 +17,7 @@ fn days() -> Vec<(i64, f64, f64)> {
         .iter()
         .map(|d| {
             (
-                d["start"].as_f64().unwrap() as i64,
+                Whole::of(d["start"].as_f64().unwrap()),
                 d["from"].as_f64().unwrap(),
                 d["to"].as_f64().unwrap(),
             )
@@ -122,12 +124,16 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     assert_eq!(h.state().day, None);
 }
 
+fn middle(from: f64, to: f64) -> f32 {
+    ((from + to) / 2.0 / 100.0).to_f32().unwrap_or_default()
+}
+
 #[test]
 fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
     let mut h = board(WIDE);
     let chart = card(&h, "WEEK CHART").frame;
     let (start, from, to) = days()[1];
-    let at = chart.lerp_inside(egui::vec2(((from + to) / 2.0 / 100.0) as f32, 0.5));
+    let at = chart.lerp_inside(egui::vec2(middle(from, to), 0.5));
     h.hover_at(at);
     settle(&mut h);
     for words in [
@@ -171,9 +177,7 @@ fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
     settle(&mut h);
     let chart = card(&h, "WEEK CHART").frame;
     let (_, from, to) = days()[1];
-    let x = chart
-        .lerp_inside(egui::vec2(((from + to) / 2.0 / 100.0) as f32, 0.5))
-        .x;
+    let x = chart.lerp_inside(egui::vec2(middle(from, to), 0.5)).x;
     let chart_asks = |h: &mut Harness<'static, Board>| {
         (0..8)
             .filter(|_| {
@@ -556,8 +560,8 @@ fn paused_week(
             l.week_used = None;
         }
         if let Ok(Some(s)) = &mut u.series {
-            let to = (0..=(gone / 0.15) as i64)
-                .map(|i| i as f64 * 0.15)
+            let to = (0..=Whole::of(gone / 0.15))
+                .map(|i| i.to_f64().unwrap_or_default() * 0.15)
                 .collect::<Vec<f64>>();
             s.points = to.iter().map(|x| [*x, x * used / gone]).collect();
             s.builds = to.iter().map(|x| [*x, x.min(40.0) * 0.1]).collect();

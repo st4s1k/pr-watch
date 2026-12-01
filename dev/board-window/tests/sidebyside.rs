@@ -1,4 +1,5 @@
 use fancy_regex::Regex;
+use num_traits::ToPrimitive;
 use prw_dev::cmds::sidebyside::{draw, parse, World};
 use prw_dev::error::Error;
 use prw_dev::pictures::neutral::Neutral;
@@ -9,6 +10,10 @@ use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+fn letters(text: &str) -> f64 {
+    text.chars().count().to_f64().unwrap_or_default()
+}
 
 fn folder(name: &str) -> PathBuf {
     let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -59,7 +64,7 @@ impl Made {
                 .map(|b| b.split(',').map(|n| n.parse().unwrap()).collect())
                 .collect();
             self.lines.borrow_mut().retain(|(t, x, y)| {
-                let width = 10.0 * t.chars().count() as f64;
+                let width = 10.0 * letters(t);
                 !boxes.iter().any(|b| {
                     *x < b[0] + b[2] && b[0] < x + width && *y < b[1] + b[3] && b[1] < y + 20.0
                 })
@@ -71,8 +76,8 @@ impl Made {
         for (text, x, y) in self.lines.borrow().iter() {
             for m in pattern.find_iter(text) {
                 let m = m.unwrap();
-                let at = text[..m.start()].chars().count() as f64;
-                let word = json!({"word": m.as_str(), "x": x + 10.0 * at, "y": y, "w": 10.0 * m.as_str().chars().count() as f64, "h": 20});
+                let at = letters(&text[..m.start()]);
+                let word = json!({"word": m.as_str(), "x": x + 10.0 * at, "y": y, "w": 10.0 * letters(m.as_str()), "h": 20});
                 let _ = writeln!(out, "{word}");
             }
         }

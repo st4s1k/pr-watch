@@ -7,6 +7,7 @@ use crate::reader::gaterule::{Gate, Mode};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -63,7 +64,7 @@ impl Workday {
             .filter(|(r, d)| Workday::counts(*d, weekend) && !runners.has(&r.path))
             .map(|(r, _)| r.units)
             .sum();
-        (days > 0).then(|| spent / per_pct / days as f64)
+        (days > 0).then(|| spent / per_pct / days.to_f64().unwrap_or_default())
     }
 
     pub fn end_hour(rows: &[Row], runners: &Runners, now: i64, tz: &TimeZone) -> Option<f64> {
@@ -94,12 +95,14 @@ impl Workday {
                     let midnight = Clock::date_of(r.at, tz)
                         .and_then(|d| Clock::at(d, 0, 0, tz))
                         .unwrap_or(r.at);
-                    ends.push((r.at - midnight) as f64 / HOUR as f64);
+                    let since = (r.at - midnight).to_f64()?;
+                    ends.push(since / HOUR.to_f64()?);
                     break;
                 }
             }
         }
-        (!ends.is_empty()).then(|| ends.iter().sum::<f64>() / ends.len() as f64)
+        (!ends.is_empty())
+            .then(|| ends.iter().sum::<f64>() / ends.len().to_f64().unwrap_or_default())
     }
 
     fn learned(

@@ -68,7 +68,7 @@ impl Groups {
             order
                 .iter()
                 .position(|s| *s == state)
-                .map_or(-1, |i| i as i64)
+                .map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX))
         };
         let mut all = self.0;
         all.sort_by_key(|(_, (state, ..), ns)| (place(state), ns.iter().min().copied()));

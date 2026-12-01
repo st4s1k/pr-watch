@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::fs::{self, File, FileTimes};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -116,6 +117,6 @@ impl Disk {
     }
 
     pub fn gb(bytes: u64) -> String {
-        format!("{:.1}", bytes as f64 / 1e9)
+        format!("{:.1}", bytes.to_f64().unwrap_or_default() / 1e9)
     }
 }

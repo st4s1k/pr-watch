@@ -1,4 +1,5 @@
 use super::*;
+use num_traits::ToPrimitive;
 
 fn berlin() -> TimeZone {
     TimeZone::get("Europe/Berlin").unwrap()
@@ -127,10 +128,8 @@ fn ten_looks_while_a_build_spends_leave_one_overrun_piece() {
     let mut made = vec![tuesday_piece(&tz, 1.3 - 5.0 * 361.0 / 1440.0)];
     for i in 0..10 {
         let now = start + i * 6 * 60_000;
-        let (walk, week): (Walk, Walk) = (
-            vec![(now, 3.2 + 0.05 * i as f64)],
-            vec![(now, 27.6 + 0.05 * i as f64)],
-        );
+        let step = 0.05 * i.to_f64().unwrap_or_default();
+        let (walk, week): (Walk, Walk) = (vec![(now, 3.2 + step)], vec![(now, 27.6 + step)]);
         made = Piece::update(&g, &made, &walk, &week, now, reset, WORK, &tz);
     }
     let overruns: Vec<&Piece> = made.iter().filter(|p| p.is_overrun()).collect();

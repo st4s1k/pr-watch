@@ -4,6 +4,7 @@ use crate::control::builder::LaneBuilder;
 use crate::reader::hang::{self, hours_minutes};
 use crate::reader::items::{self, dots_off};
 use crate::reader::{lanes, parts};
+use num_traits::ToPrimitive;
 use regex::Regex;
 use std::collections::HashSet;
 
@@ -199,7 +200,7 @@ pub fn flags(looks: &[Look]) -> Vec<Flag> {
 }
 
 fn span(secs: i64) -> String {
-    hours_minutes(secs as f64 / 60.0)
+    hours_minutes(secs.to_f64().unwrap_or_default() / 60.0)
 }
 
 pub fn lines(looks: &[Look]) -> Vec<String> {

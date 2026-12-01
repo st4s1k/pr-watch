@@ -2,6 +2,7 @@
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use prw_dev::cmds::usage::World;
 use prw_dev::Error;
 use serde_json::{json, Value};
@@ -11,6 +12,10 @@ use std::path::{Path, PathBuf};
 pub const MIN: i64 = 60_000;
 pub const HOUR: i64 = 60 * MIN;
 pub const DAY: i64 = 24 * HOUR;
+
+pub fn day_ms() -> f64 {
+    DAY.to_f64().unwrap_or_default()
+}
 
 pub fn tz() -> TimeZone {
     TimeZone::get("Europe/Berlin").unwrap()

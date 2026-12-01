@@ -2,6 +2,7 @@ use prw_dev::loadreading::{Reading, Texts, GB};
 use prw_dev::memory::{Memory, Pressure};
 use prw_dev::space::Space;
 use prw_dev::theme::{AMBER, TEXT2};
+use prw_dev::whole::Whole;
 
 const VM_STAT: &str = "\
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
@@ -56,7 +57,7 @@ fn memory_is_what_activity_monitor_calls_used() {
 fn swap_and_pressure_come_from_the_sysctl_lines() {
     let m = Memory::parse(VM_STAT, SYSCTL).unwrap();
     assert_eq!(m.swap_total, 7168 * 1024 * 1024);
-    assert_eq!(m.swap_used, (5879.19 * (1024.0 * 1024.0)) as u64);
+    assert_eq!(m.swap_used, Whole::unsigned(5879.19 * (1024.0 * 1024.0)));
     assert_eq!(m.pressure, Pressure::Warning);
     assert_eq!(Pressure::of(1), Pressure::Normal);
     assert_eq!(Pressure::of(4), Pressure::Critical);

@@ -1,5 +1,5 @@
 use crate::common;
-use common::saved;
+use common::{pixels, saved};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -50,9 +50,9 @@ fn shot(h: &mut Harness<'static, Board>, folder: &str, name: &str, around: Optio
         .map(|r| r.expand(16.0))
         .unwrap_or(h.ctx.content_rect())
         .intersect(h.ctx.content_rect());
-    let (x, y) = ((r.min.x * ppp) as u32, (r.min.y * ppp) as u32);
-    let w = ((r.width() * ppp) as u32).min(img.width() - x);
-    let high = ((r.height() * ppp) as u32).min(img.height() - y);
+    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
+    let w = pixels(r.width() * ppp).min(img.width() - x);
+    let high = pixels(r.height() * ppp).min(img.height() - y);
     image::imageops::crop_imm(&img, x, y, w, high)
         .to_image()
         .save(format!("{folder}/{name}.png"))

@@ -1,3 +1,4 @@
+use crate::common::pixels;
 use eframe::egui::{vec2, Order, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -172,8 +173,8 @@ fn the_open_panel_lists_each_part_and_a_program_once_in_each_top_list() {
                 .fold(Rect::NOTHING, |all, r| all.union(r))
         });
         let (w, high) = (
-            ((at.max.x + 24.0) * 2.0) as u32,
-            ((at.max.y + 24.0) * 2.0) as u32,
+            pixels((at.max.x + 24.0) * 2.0),
+            pixels((at.max.y + 24.0) * 2.0),
         );
         let img = h.render().expect("render");
         image::imageops::crop_imm(&img, 0, 0, w, high)

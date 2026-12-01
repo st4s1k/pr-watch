@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -133,7 +134,7 @@ pub fn told(list: Vec<Session>) -> Vec<Session> {
 }
 
 fn count(file: &Value, key: &str) -> i64 {
-    let float = |v: &Value| v.as_f64().map(|n| n as i64);
+    let float = |v: &Value| v.as_f64().and_then(|n| n.to_i64());
     file[key]
         .as_i64()
         .or_else(|| float(&file[key]))

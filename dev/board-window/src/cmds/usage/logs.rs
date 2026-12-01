@@ -119,7 +119,7 @@ impl<'a> Logs<'a> {
             else {
                 continue;
             };
-            if (since_epoch.as_millis() as i64) < since {
+            if i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX) < since {
                 continue;
             }
             let key = path.to_string_lossy().to_string();

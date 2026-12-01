@@ -2144,13 +2144,18 @@ fn two_part_kit(sessions: Vec<End>, ships: &[&str]) -> Kit {
         }
     });
     w.on_shipped = Some(|k| {
-        k.part_files.retain(|(_, n, _)| *n > k.shipped_count as u32);
+        k.part_files
+            .retain(|(_, n, _)| *n > part_number(k.shipped_count));
         k.raw_work = Some(vec![
             pick("Next.", "plain"),
-            pick("Parts.", &two_parts(k.shipped_count.min(1) as u32)),
+            pick("Parts.", &two_parts(part_number(k.shipped_count.min(1)))),
         ]);
     });
     w
+}
+
+fn part_number(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 #[test]
@@ -2173,13 +2178,13 @@ fn the_next_part_starts_on_the_part_in_its_checks() {
     w.stop_after = 4;
     w.on_session = Some(|k| {
         if k.tasks.len() < 3 {
-            let n = k.tasks.len() as u32;
+            let n = part_number(k.tasks.len());
             k.part_files
                 .push(("Parts.".into(), n, pick("Parts.", &three_parts(n)).text));
         }
     });
     w.on_shipped = Some(|k| {
-        let built = k.shipped_count as u32;
+        let built = part_number(k.shipped_count);
         k.part_files.retain(|(_, n, _)| *n > built);
         k.raw_work = Some(if built < 3 {
             vec![pick("Next.", "plain"), pick("Parts.", &three_parts(built))]
@@ -2473,14 +2478,14 @@ fn sized_plan(size: &str, plan: &str, sessions: Vec<End>) -> Kit {
     w.hide_shipping = true;
     w.stop_after = stop;
     w.on_session = Some(|k| {
-        let n = k.count("session build") as u32;
+        let n = part_number(k.count("session build"));
         if k.steps.last().is_some_and(|s| s == "session build") && n < 3 {
             k.part_files
                 .push(("Parts.".into(), n, sized_parts(&k.item_size, n).text));
         }
     });
     w.on_shipped = Some(|k| {
-        let built = k.shipped_count as u32;
+        let built = part_number(k.shipped_count);
         k.part_files.retain(|(_, n, _)| *n > built);
         k.raw_work = Some(if built < 3 {
             vec![sized_parts(&k.item_size, built)]

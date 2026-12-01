@@ -1,5 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::slow;
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -61,7 +62,13 @@ pub fn fresh(h: &Map<String, Value>, now_ms: i64, seconds: f64, tz: &jiff::tz::T
     let then = at
         .and_then(|a| a.parse::<jiff::civil::DateTime>().ok())
         .and_then(|d| d.to_zoned(tz.clone()).ok());
-    then.is_some_and(|t| (now_ms - t.timestamp().as_millisecond()) as f64 / 1000.0 < seconds)
+    then.is_some_and(|t| {
+        (now_ms - t.timestamp().as_millisecond())
+            .to_f64()
+            .unwrap_or_default()
+            / 1000.0
+            < seconds
+    })
 }
 
 pub fn health_line(h: &Health) -> String {

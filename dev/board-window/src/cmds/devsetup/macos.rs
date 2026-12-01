@@ -27,12 +27,12 @@ impl FirstStart {
             .ok()?;
         loop {
             if child.try_wait().ok()?.is_some() {
-                return Some(start.elapsed().as_millis() as u64);
+                return Some(u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX));
             }
             if start.elapsed() >= CAP {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Some(CAP.as_millis() as u64);
+                return Some(u64::try_from(CAP.as_millis()).unwrap_or(u64::MAX));
             }
             std::thread::sleep(Duration::from_millis(10));
         }

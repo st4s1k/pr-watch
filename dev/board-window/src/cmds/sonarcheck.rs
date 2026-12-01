@@ -303,7 +303,7 @@ impl CheckWorld for Real {
             .args(["--only", &files.join(",")]);
         cmd.env("PR_WATCH_TOOLS", &self.tools).stdin(Stdio::null());
         let ended = limited::run(&mut cmd, SCAN_LIMIT, &|| false, &mut |child| {
-            unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+            unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
         });
         scan_of(&ended)
     }

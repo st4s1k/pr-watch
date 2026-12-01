@@ -6,6 +6,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::{Harness, HarnessBuilder};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::testsjob::Outcome;
 use prw_dev::theme::CONTROL_HIGH;
@@ -182,14 +183,15 @@ pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>
     let r = around
         .map(|r| r.expand(24.0))
         .unwrap_or(h.ctx.content_rect());
-    let (x, y) = (
-        (r.min.x.max(0.0) * ppp) as u32,
-        (r.min.y.max(0.0) * ppp) as u32,
-    );
-    let w = ((r.width() * ppp) as u32).min(img.width() - x);
-    let high = ((r.height() * ppp) as u32).min(img.height() - y);
+    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
+    let w = pixels(r.width() * ppp).min(img.width() - x);
+    let high = pixels(r.height() * ppp).min(img.height() - y);
     let cut = image::imageops::crop_imm(&img, x, y, w, high).to_image();
     cut.save(format!("{folder}/{name}.png")).expect("save");
+}
+
+pub fn pixels(length: f32) -> u32 {
+    length.max(0.0).to_u32().unwrap_or_default()
 }
 
 pub fn click(h: &mut H, name: &str, nth: usize) {

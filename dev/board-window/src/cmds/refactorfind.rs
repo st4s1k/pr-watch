@@ -10,6 +10,7 @@ use crate::session::{End, Opts};
 use crate::ship::warning::Warning;
 use crate::ship::world::Real as Ship;
 use crate::ship::World;
+use crate::whole::Whole;
 use serde_json::Value;
 use std::cmp::Reverse;
 use std::fmt::Write as _;
@@ -384,7 +385,7 @@ pub fn slow_of(log: &str) -> Vec<Measure> {
         Some(Measure {
             kind: Kind::Slow,
             what: what.to_string(),
-            number: secs.trim().parse::<f64>().ok()?.round() as u64,
+            number: Whole::unsigned(secs.trim().parse::<f64>().ok()?.round()),
         })
     });
     worst(all.collect())

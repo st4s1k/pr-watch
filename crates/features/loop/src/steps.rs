@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use prw_core::power::CHECK as KEY;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, keep, store};
@@ -44,7 +45,7 @@ fn step(
 }
 
 pub fn took(from: i64, to: i64) -> f64 {
-    ((to - from).max(0) / 100) as f64 / 10.0
+    ((to - from).max(0) / 100).to_f64().unwrap_or_default() / 10.0
 }
 
 pub struct Steps<'a> {

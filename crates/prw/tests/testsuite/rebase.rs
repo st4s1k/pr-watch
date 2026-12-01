@@ -1681,7 +1681,8 @@ pub(crate) mod rebase_own_session {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_secs() as i64;
+            .as_secs()
+            .cast_signed();
         let began = now + 3600;
         db.execute(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, folder)

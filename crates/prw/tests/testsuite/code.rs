@@ -956,7 +956,7 @@ let s = "#[allow(x)]";
         let mut lines = Vec::new();
         for (key, row) in &numbers {
             for (what, now) in row {
-                let was = baseline[key][what].as_u64().unwrap_or(0) as usize;
+                let was = usize::try_from(baseline[key][what].as_u64().unwrap_or(0)).unwrap();
                 let places = match *what {
                     "context_first" => &found[key].context_first,
                     "collection_aliases" => &found[key].collection_aliases,
@@ -1617,7 +1617,7 @@ enum Which { A }
         let was_edges: Vec<String> = was["edges"].as_array().map_or(vec![], |a| {
             a.iter().map(|e| e.as_str().unwrap().into()).collect()
         });
-        let was_depth = was["depth"].as_u64().unwrap_or(0) as usize;
+        let was_depth = usize::try_from(was["depth"].as_u64().unwrap_or(0)).unwrap();
         let mut lines = Vec::new();
         if deepest > was_depth {
             lines.push(format!(
@@ -1672,7 +1672,7 @@ enum Which { A }
         for key in keys {
             for what in TEXTS {
                 let count = now.get(key).and_then(|r| r.get(what)).copied().unwrap_or(0);
-                let before = was["text"][key][what].as_u64().unwrap_or(0) as usize;
+                let before = usize::try_from(was["text"][key][what].as_u64().unwrap_or(0)).unwrap();
                 let places: &[String] = found.get(key).and_then(|r| r.get(what)).map_or(&[], |p| p);
                 lines.extend(super::code_shape::off_line(
                     key, what, count, before, places,

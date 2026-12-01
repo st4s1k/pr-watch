@@ -1,3 +1,5 @@
+use prw_core::whole::Whole;
+
 pub const HOUR: f64 = 100.0 / 168.0;
 const IN_USE: f64 = 0.01;
 const STEP: f64 = 0.05;
@@ -72,7 +74,7 @@ impl Zig {
                     let line = (lines.pause)(x);
                     if line >= y - ON {
                         y = line;
-                        if (x / STEP).round() as i64 % 10 == 0 {
+                        if Whole::of((x / STEP).round()) % 10 == 0 {
                             path.push((x, y));
                         }
                     }

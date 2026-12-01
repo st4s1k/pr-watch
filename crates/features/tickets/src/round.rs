@@ -56,7 +56,7 @@ fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Va
     for one in asked {
         let n = one["n"]
             .as_u64()
-            .map(|n| n as usize)
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
             .filter(|n| *n < questions.len())
             .ok_or_else(|| Error::Refused("There is no such question".into()))?;
         if one["clear"] == true {

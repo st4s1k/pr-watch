@@ -1,5 +1,6 @@
 use crate::blocks::blocks;
 use crate::plain::plain;
+use num_traits::ToPrimitive;
 
 const CLOSERS: &str = "\"'”’)]*_";
 
@@ -142,10 +143,9 @@ impl Sentences {
             .flat_map(|(_, words)| words)
             .map(|word| Self::syllables(word))
             .sum();
-        Some(
-            0.39 * words as f64 / self.0.len() as f64 + 11.8 * syllables as f64 / words as f64
-                - 15.59,
-        )
+        let real = |count: usize| count.to_f64().unwrap_or_default();
+        let (words, sentences, syllables) = (real(words), real(self.0.len()), real(syllables));
+        Some(0.39 * words / sentences + 11.8 * syllables / words - 15.59)
     }
 }
 

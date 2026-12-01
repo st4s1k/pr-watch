@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use std::fmt::Write;
 
 use prw_core::html::Html;
@@ -184,7 +185,7 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
         return Some(Label {
             at: (
                 mx + toward_sign.signum() * 7.0,
-                my - (lines.len() as f64 - 1.0) * LINE / 2.0 + 4.0,
+                my - (lines.len().to_f64().unwrap_or_default() - 1.0) * LINE / 2.0 + 4.0,
             ),
             anchor: if right { "start" } else { "end" },
             lines,
@@ -217,12 +218,13 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
 
 #[cfg(test)]
 pub fn label_box(label: &Label) -> Rect {
-    let width = label.lines.iter().map(String::len).max().unwrap_or(0) as f64 * CHAR;
+    let width = label.lines.iter().map(String::len).max().unwrap_or(0);
+    let width = width.to_f64().unwrap_or_default() * CHAR;
     let (x, y) = label.at;
     if label.rotated {
         return (x - 8.0, y - width / 2.0, x + 8.0, y + width / 2.0);
     }
-    let height = (label.lines.len() as f64 - 1.0) * LINE + 13.0;
+    let height = (label.lines.len().to_f64().unwrap_or_default() - 1.0) * LINE + 13.0;
     let left = match label.anchor {
         "middle" => x - width / 2.0,
         "end" => x - width,

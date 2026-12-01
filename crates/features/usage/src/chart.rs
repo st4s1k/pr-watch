@@ -1,4 +1,6 @@
+use num_traits::ToPrimitive;
 use prw_core::clock::{self, DAY};
+use prw_core::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::chartwords::{self, Cycle};
@@ -34,11 +36,11 @@ struct Week {
 
 impl Week {
     fn x(&self, at: i64) -> f64 {
-        (at - self.start) as f64 / WEEK_SECS * 100.0
+        (at - self.start).to_f64().unwrap_or_default() / WEEK_SECS * 100.0
     }
 
     fn at(&self, x: f64) -> i64 {
-        self.start + (x / 100.0 * WEEK_SECS).round() as i64
+        self.start + Whole::of((x / 100.0 * WEEK_SECS).round())
     }
 
     fn line(&self, x: f64) -> f64 {
@@ -62,7 +64,7 @@ impl Week {
     }
 
     fn curve(&self, call: impl Fn(f64) -> f64) -> Vec<Point> {
-        (0..=(100.0 / LOOK) as i32)
+        (0..=(100.0 / LOOK).to_i32().unwrap_or_default())
             .map(|step| {
                 let x = f64::from(step) * LOOK;
                 (x, call(x))
@@ -135,8 +137,9 @@ fn y_ticks(low: f64, top: f64) -> (i64, i64, i64) {
         .into_iter()
         .find(|step| (top - low) / f64::from(*step) <= 4.0)
         .unwrap_or(50);
-    let bottom = (low / f64::from(step)).floor() as i64 * i64::from(step);
-    let rows = ((top - bottom as f64) / f64::from(step) - 1e-9) as i64 + 1;
+    let bottom = Whole::of((low / f64::from(step)).floor()) * i64::from(step);
+    let over = top - bottom.to_f64().unwrap_or_default();
+    let rows = Whole::of(over / f64::from(step) - 1e-9) + 1;
     (bottom, bottom + i64::from(step) * rows, i64::from(step))
 }
 
@@ -198,7 +201,7 @@ impl Drawn<'_> {
         json!({
             "name": if pick == Pick::Week { "Week" } else { "Day" },
             "ymin": bottom, "ymax": ymax,
-            "yticks": (bottom..=ymax).step_by(step as usize).collect::<Vec<_>>(),
+            "yticks": (bottom..=ymax).step_by(usize::try_from(step).unwrap_or(1)).collect::<Vec<_>>(),
             "xticks": xticks, "budget": budget, "used": used, "resume": resume, "zig": zig,
             "now": (low..=high).contains(&here.0).then(|| json!([across(here.0, low, high), round(here.1)])),
             "rings": self.rings.iter().filter(|(_, x, _)| (low..=high).contains(x))

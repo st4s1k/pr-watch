@@ -86,8 +86,8 @@ impl StoryLine {
             let mut lines: Vec<String> = found
                 .iter()
                 .map(|(pr, picture)| {
-                    let private =
-                        ItemRow::open_findings(&ctx, &pr.key()).map_or(0, |rows| rows.len() as u32);
+                    let private = ItemRow::open_findings(&ctx, &pr.key())
+                        .map_or(0, |rows| u32::try_from(rows.len()).unwrap_or(u32::MAX));
                     line(&pr.number, picture, private, &open)
                 })
                 .collect();

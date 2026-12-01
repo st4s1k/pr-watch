@@ -4,6 +4,7 @@ mod node;
 mod query;
 mod repo;
 
+use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::thread;
@@ -210,7 +211,7 @@ impl Repos {
         let calls: Vec<&Call> = self.timed.iter().flat_map(|one| &one.calls).collect();
         let secs = calls
             .iter()
-            .map(|call| (call.end - call.start) as f64 / 1000.0)
+            .map(|call| (call.end - call.start).to_f64().unwrap_or_default() / 1000.0)
             .sum();
         let ticket_of = |key: &str| {
             let read = self.found.iter().find(|picture| picture.key == key);

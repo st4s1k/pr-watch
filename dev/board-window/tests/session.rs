@@ -2669,3 +2669,19 @@ fn an_answer_with_a_result_line_is_not_cut_off_by_its_words() {
         (false, false, false)
     );
 }
+
+#[test]
+fn a_session_that_waited_for_room_says_one_resume_line_and_the_watchdog_reads_both() {
+    use prw_dev::reader::hang;
+    let said = |w: &Fake, found: fn(&str) -> bool| w.said.iter().filter(|l| found(l)).count();
+    let mut waited = Fake {
+        week_full_looks: 2,
+        ..world(&[answered("READY groom\n")])
+    };
+    run(&mut waited, "Groom.", "groom");
+    assert_eq!(said(&waited, hang::room_wait), 1, "{:?}", waited.said);
+    assert_eq!(said(&waited, hang::room_again), 1, "{:?}", waited.said);
+    let mut free = world(&[answered(READY)]);
+    run(&mut free, "Do it.", "build");
+    assert_eq!(said(&free, hang::room_again), 0, "{:?}", free.said);
+}

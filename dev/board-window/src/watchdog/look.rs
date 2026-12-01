@@ -218,6 +218,12 @@ impl<'a> Look<'a> {
     fn open_since(lines: &[String], open: &Regex, label: &str) -> Option<Timestamp> {
         let end = format!("  {label} session: ");
         for l in lines.iter().rev() {
+            if hang::room_wait(Look::said(l)) {
+                return None;
+            }
+            if hang::room_again(Look::said(l)) {
+                return stamp_at(l);
+            }
             if Look::said(l).starts_with(&end) {
                 return None;
             }

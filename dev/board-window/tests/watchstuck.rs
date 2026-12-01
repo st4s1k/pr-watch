@@ -883,3 +883,25 @@ fn a_triage_that_sat_held_is_stuck_only_when_quiet_past_its_time_after_the_hold_
         "never held: as before"
     );
 }
+
+#[test]
+fn a_triage_waiting_for_quota_room_is_not_stuck_and_one_quiet_past_its_time_after_the_resume_is() {
+    let waiting = vec![
+        ago(140, "errors: 2 new: a, b"),
+        ago(
+            130,
+            "errors:   triage session: the Claude week is at 100 %: it waits for the reset",
+        ),
+    ];
+    let c = case(&waiting, vec![]);
+    assert_eq!(stage("errors", &look(&c, "errors")), None);
+    let resumed = |minutes| {
+        let line = format!("errors:   triage session: {}", prw_dev::session::ROOM_AGAIN);
+        case(&with(waiting.clone(), &[ago(minutes, &line)]), vec![])
+    };
+    assert_eq!(stage("errors", &look(&resumed(5), "errors")), None);
+    assert_eq!(
+        stage("errors", &look(&resumed(60), "errors")),
+        Some("triage")
+    );
+}

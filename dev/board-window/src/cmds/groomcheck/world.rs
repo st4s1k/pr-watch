@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::lanemark::LaneMark;
 use crate::reader::donegit::git;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, Item};
@@ -232,13 +233,20 @@ pub fn load(tools: &Path) -> World {
     let waiting = kept
         .json(&state.join("holds.json"))
         .and_then(|j| j.get("waiting").cloned());
-    let waits = waiting
+    let mut waits: BTreeMap<String, String> = waiting
         .as_ref()
         .and_then(|v| v.as_object())
         .into_iter()
         .flatten()
         .filter_map(|(id, v)| Some((id.clone(), v.as_str()?.to_string())))
         .collect();
+    for (folder, lane) in items::lanes() {
+        if !LaneMark::pause_here(&state, lane).is_empty() {
+            waits
+                .entry(folder.to_string())
+                .or_insert_with(|| "waits at a pause-here mark".into());
+        }
+    }
     World {
         live,
         fates,

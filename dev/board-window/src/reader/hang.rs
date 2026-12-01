@@ -32,6 +32,11 @@ static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| {
 });
 static JOB_WAIT: LazyLock<Regex> =
     LazyLock::new(|| re(r"  waits for the runner's tests job run of"));
+static ROOM_WAIT: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"  \w+ session: (?:the Claude week is at 100 %: it waits for the reset|the Claude week is full: no session takes the subscription|the usage gate has no room: the session waits|the API credit ran out: it waits for a source)",
+    )
+});
 static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
     re(
         r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main",
@@ -225,6 +230,14 @@ fn tests_minutes(lines: &[String]) -> f64 {
     middle(&took, 5.0)
 }
 
+pub fn room_wait(said: &str) -> bool {
+    ROOM_WAIT.is_match(said)
+}
+
+pub fn room_again(said: &str) -> bool {
+    said.contains(crate::session::ROOM_AGAIN)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Usual {
     pub build: f64,
@@ -268,6 +281,7 @@ pub struct Running {
     pub session: Option<&'static str>,
     pub queued: bool,
     pub job: bool,
+    pub room: bool,
     pub first: bool,
 }
 
@@ -280,6 +294,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
         session: None,
         queued: false,
         job: false,
+        room: false,
         first: true,
     });
     for l in lines {
@@ -294,11 +309,21 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
                 session,
                 queued: false,
                 job: false,
+                room: false,
                 first: false,
             })
         };
         if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
             r = now(Step::Check, u.fix, Some("fix"));
+        } else if room_wait(l) {
+            r = r.map(|x| Running { room: true, ..x });
+        } else if room_again(l) {
+            r = r.map(|x| Running {
+                since: at,
+                room: false,
+                first: false,
+                ..x
+            });
         } else if l.contains("  fix session: ") {
             r = now(Step::Check, u.check, None);
         } else if CLASHES.is_match(l) {
@@ -329,6 +354,7 @@ pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
         || (theirs && r.step != Step::Check)
         || (r.queued && cargo)
         || r.job
+        || r.room
 }
 
 pub fn gave_up(log: &[String], name: &str) -> bool {

@@ -1,5 +1,6 @@
 use std::fmt::Display;
 
+use crate::cause::Cause;
 use prw_core::branches::Branches;
 use prw_core::changelog::Changelog;
 use prw_core::clock;
@@ -316,18 +317,7 @@ impl<'a> Look<'a> {
         if Lock::held(self.state_dir) {
             return Some("an update is already running".into());
         }
-        if info["dirty"]
-            .as_array()
-            .is_some_and(|list| !list.is_empty())
-        {
-            return Some("this copy has local changes".into());
-        }
-        (info["ahead"].as_u64().unwrap_or(0) > 0).then(|| {
-            format!(
-                "this copy and {} have diverged",
-                info["newVersion"].as_str().unwrap_or("the release")
-            )
-        })
+        Cause::of(info).first().map(Cause::words)
     }
 
     pub fn look_now(&self) -> Value {

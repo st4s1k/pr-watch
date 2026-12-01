@@ -203,7 +203,7 @@ logged in there to see the releases: the setup page has its **Sign in to GitHub*
 | Refused because | What to do |
 |---|---|
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
-| This copy has commits that are not in the new release | push them, or `git reset` to the release |
+| This copy has commits that are not in the new release | rebase them onto the release, or `git reset` to it |
 
 **By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && prw install` does the same.
 

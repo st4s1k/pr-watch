@@ -29,7 +29,11 @@ fn a_checkout_with_local_changes_is_not_updated() {
 
     assert_eq!(said["ok"], false);
     let message = said["message"].as_str().expect("a message");
-    assert!(message.contains("local changes"), "{message}");
+    assert!(
+        message.contains("Uncommitted changes: commit or stash them first."),
+        "{message}"
+    );
+    assert!(message.contains("file.txt"), "{message}");
 }
 
 #[test]

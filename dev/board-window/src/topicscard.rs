@@ -1,5 +1,6 @@
 use crate::cards::{part, section, Head};
 use crate::parts::{fact, Fact};
+use crate::reader::items::Priority;
 use crate::theme::{
     regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3,
 };
@@ -25,12 +26,19 @@ impl TopicsCard {
             }
         }
         counts.sort_by_key(|(w, _)| ORDER.iter().position(|o| o == w).unwrap_or(ORDER.len()));
-        let vips = all.iter().filter(|t| t.vip() && !t.closed()).count();
-        let vip = (vips > 0).then(|| Fact {
-            lit: true,
-            ..fact(vips, "VIP", Tone::Vip)
-        });
-        vip.into_iter()
+        let levels = [Priority::Urgent, Priority::High]
+            .into_iter()
+            .filter_map(|level| {
+                let count = all
+                    .iter()
+                    .filter(|t| t.level() == Some(level) && !t.closed())
+                    .count();
+                (count > 0).then(|| Fact {
+                    lit: true,
+                    ..fact(count, level.word(), level.tone())
+                })
+            });
+        levels
             .chain(counts.into_iter().map(|(w, n)| {
                 fact(
                     n,
@@ -119,8 +127,8 @@ impl TopicsCard {
                 .layout(Layout::left_to_right(Align::Center)),
         );
         inner.spacing_mut().item_spacing.x = 10.0;
-        if t.vip() && !t.closed() {
-            crate::parts::pill(&mut inner, "VIP", Tone::Vip, false);
+        if let Some(level) = t.level().filter(|_| !t.closed()) {
+            level.pill(&mut inner);
         }
         inner.add(
             Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT))

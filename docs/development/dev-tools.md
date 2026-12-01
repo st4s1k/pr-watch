@@ -469,7 +469,7 @@ of that item is built, and the lift stops then. The priority goes into the done 
 
 `prw-dev run priority <lane> "<title start>" <low|medium|high|urgent>` sets one, with one `queue.log` line saying who. From
 a shell the setter is `QUEUE_BY`, else the groom. That arm refuses urgent and any item whose priority the maintainer set;
-only the devboard sets urgent. queue-add stamps a new item medium, or the priority of its `Topic:` topic (urgent becomes
+only the devboard sets urgent (the queue table's Priority column shows it; a right-click, then Priority, sets it). queue-add stamps a new item medium, or the priority of its `Topic:` topic (urgent becomes
 high; it says "by topic <name>"). `queuedir retry` sets high, but leaves a priority the maintainer set. A release whose suite is red sets its new tests-lane fixes
 high (it says "by the release"). A fold takes the highest priority of its parts. The `vip`, `unvip` and `vip-move`
 commands are gone with no alias: their three callers (the groom, the watchdog's tend and `queuedir retry`) changed with

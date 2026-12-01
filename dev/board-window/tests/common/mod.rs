@@ -245,6 +245,23 @@ pub fn right_click(h: &mut H, words: &str) {
     settle(h);
 }
 
+fn priorities(h: &H) -> Vec<Rect> {
+    h.query_all(By::new().label_contains("Priority").role(Role::Button))
+        .map(|n| n.rect())
+        .collect()
+}
+
+pub fn open_priority(h: &mut H, words: &str) {
+    let heads = priorities(h);
+    right_click(h, words);
+    h.query_all(By::new().label_contains("Priority").role(Role::Button))
+        .find(|n| !heads.contains(&n.rect()))
+        .expect("Priority in the menu")
+        .click();
+    settle(h);
+    settle(h);
+}
+
 pub fn title(list: &Value) -> String {
     list.as_str().unwrap().to_string()
 }

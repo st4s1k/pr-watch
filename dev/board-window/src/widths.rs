@@ -39,18 +39,22 @@ impl<'a> Widths<'a> {
                 Self::text(self.ctx, words, semibold(SMALL)) + PILL
             }
         };
-        let vip = GAP.x + pill("VIP");
         self.rows
             .iter()
             .map(|r| {
-                pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 }
+                let tag = if r.priority.goes_first() {
+                    GAP.x + pill(r.priority.label())
+                } else {
+                    0.0
+                };
+                pill(r.cells.get(i).map_or("", String::as_str)) + tag
             })
             .fold(0.0, f32::max)
     }
 
     fn fit(&self, c: &Col, i: usize) -> f32 {
         let (font, extra) = match c.cell {
-            Cell::Pill => (semibold(SMALL), PILL),
+            Cell::Pill | Cell::Priority => (semibold(SMALL), PILL),
             Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
             _ => (regular(BODY), 0.0),
         };

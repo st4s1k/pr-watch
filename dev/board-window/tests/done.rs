@@ -2,6 +2,7 @@ use crate::common;
 use common::saved;
 use common::{ago, drawn_from, git, WIDE};
 use egui_kittest::kittest::Queryable;
+use prw_dev::reader::items::Priority;
 use prw_dev::reader::done::{read, DoneRow, LaneDone};
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
@@ -312,8 +313,8 @@ fn a_failed_git_read_shows_red_and_counts() {
 }
 
 #[test]
-fn a_done_item_shows_its_size_and_its_vip_mark_and_one_with_neither_shows_blank() {
-    let r = Repo::new("size-vip");
+fn a_done_item_shows_its_size_and_its_high_mark_and_one_with_neither_shows_blank() {
+    let r = Repo::new("size-high");
     let a7 = r.a[..7].to_string();
     r.queue(
         &format!("done: Big ({a7})"),
@@ -337,8 +338,11 @@ fn a_done_item_shows_its_size_and_its_vip_mark_and_one_with_neither_shows_blank(
     )
     .unwrap();
     let rows = r.rows("tools");
-    assert_eq!((rows[1].size.as_str(), rows[1].vip), ("M", true));
-    assert_eq!((rows[0].size.as_str(), rows[0].vip), ("", false));
+    assert_eq!((rows[1].size.as_str(), rows[1].priority), ("M", Priority::High));
+    assert_eq!(
+        (rows[0].size.as_str(), rows[0].priority),
+        ("", Priority::Medium)
+    );
 }
 
 #[test]
@@ -369,8 +373,8 @@ fn a_shipped_item_gone_from_the_disk_is_read_from_its_done_commit() {
     let rows = r.rows("tools");
     assert_eq!(titles(&rows), ["X"], "the shipped commit is no row");
     assert_eq!(
-        (rows[0].size.as_str(), rows[0].vip, rows[0].md.as_str()),
-        ("L", true, "Why: x.")
+        (rows[0].size.as_str(), rows[0].priority, rows[0].md.as_str()),
+        ("L", Priority::High, "Why: x.")
     );
 }
 

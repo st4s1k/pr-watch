@@ -12,7 +12,7 @@ fn row() -> DoneRow {
         sonar: String::new(),
         md: String::new(),
         size: String::new(),
-        vip: false,
+        priority: Default::default(),
     }
 }
 

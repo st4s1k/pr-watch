@@ -84,37 +84,16 @@ impl Press {
                     h.here.remove(lane);
                 }
             }),
-            "vip" | "unvip" if LANES.contains(&lane) => {
-                let on = word(0) == "vip";
-                Self::rows(read, lane, |q| {
-                    q.rows
-                        .iter_mut()
-                        .filter(|x| x.title == word(2))
-                        .for_each(|x| {
-                            x.priority = if on { Priority::High } else { Priority::Medium }
-                        })
-                });
-            }
-            "vip-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
-                let marked: Vec<usize> = (0..q.rows.len())
-                    .filter(|&i| {
-                        q.rows[i].priority.goes_first() && q.rows[i].lifted_by.is_none() && !q.rows[i].building
-                    })
-                    .collect();
-                let at = marked.iter().position(|&i| q.rows[i].title == word(2));
-                let other = at
-                    .and_then(|at| {
-                        if word(3) == "up" {
-                            at.checked_sub(1)
-                        } else {
-                            Some(at + 1)
-                        }
-                    })
-                    .and_then(|n| marked.get(n));
-                if let (Some(at), Some(&other)) = (at, other) {
-                    q.rows.swap(marked[at], other);
+            "priority" if LANES.contains(&lane) => {
+                if let Some(level) = Priority::of_word(word(3)) {
+                    Self::rows(read, lane, |q| {
+                        q.rows
+                            .iter_mut()
+                            .filter(|x| x.title == word(2))
+                            .for_each(|x| x.priority = level)
+                    });
                 }
-            }),
+            }
             "park" | "queuedir" if word(0) == "park" || word(1) == "park" => {
                 for l in LANES {
                     Self::rows(read, l, |q| q.rows.retain(|x| x.title != word(3)));

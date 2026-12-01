@@ -13,7 +13,10 @@ impl Tips {
         ("Mark all seen", "", "Empties this lane's Done. What finishes after this shows again."),
         ("Mark all seen", "notifications", "Hides these notifications. A new one shows again."),
         ("Clear done", "", "Takes the errors marked done off this list."),
-        ("VIP", "", "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it."),
+        ("Urgent", "", "Builds next in its lane, past the Bugs wait and the usage gate. A build in flight goes on; the week's limit still holds it."),
+        ("High", "", "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it."),
+        ("Medium", "", "The usual priority: built in queue order."),
+        ("Low", "", "Built after the medium and higher items of its lane."),
         ("Pause here", "", "The runner stops before this item; the items above it still build."),
         ("Unpause", "", "The runner no longer stops before this item."),
         ("Queue it", "", "Back into its lane's queue, as newly queued."),
@@ -39,9 +42,6 @@ impl Tips {
         ("Dismiss", "", ""),
         ("Pause all", "", ""),
         ("Resume all", "", ""),
-        ("un-VIP", "", ""),
-        ("Move up", "", ""),
-        ("Move down", "", ""),
         ("Clear", "", ""),
         ("Building…", "", ""),
     ];
@@ -63,11 +63,6 @@ impl Tips {
     }
 
     fn find(words: &str, owner: &str) -> Option<&'static str> {
-        let words = if words.starts_with("un-VIP ") {
-            "un-VIP"
-        } else {
-            words
-        };
         let row = |o: &str| Self::BUTTONS.iter().find(|b| b.0 == words && b.1 == o);
         row(owner).or_else(|| row("")).map(|b| b.2)
     }

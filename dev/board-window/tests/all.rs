@@ -190,7 +190,7 @@ mod usagegate;
 mod usagelabels;
 mod usagereport;
 mod usageseries;
-mod vipgate;
+mod prioritygate;
 mod waiting;
 mod watchdaily;
 mod watchdog;

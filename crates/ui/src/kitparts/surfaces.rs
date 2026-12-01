@@ -1,3 +1,4 @@
+use crate::draftrow::DraftRow;
 use crate::kit::{
     Fixture, Part, PartKind, PartState, PartStates, Setting, SettingValue, StateEntry,
 };
@@ -11,6 +12,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(DialogPart),
         Box::new(SwitchLinePart),
         Box::new(JiraCommentPart),
+        Box::new(DraftRowPart),
     ]
 }
 
@@ -341,5 +343,68 @@ impl Part for JiraCommentPart {
             fault,
         }
         .draw(ui, state, fixture);
+    }
+}
+
+pub struct DraftRowPart;
+
+impl Part for DraftRowPart {
+    fn id(&self) -> &'static str {
+        "widget-draft-row"
+    }
+
+    fn title(&self) -> &'static str {
+        "Widget: draft row"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "The ticket draft's row above the chat's box; Create it writes Jira, and after it the row says the key with Open in Jira."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["main-button", "link"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("title", "Add the orders export", "The draft's title."),
+            Setting::text("needs", "Jira still needs: Team", "What Jira still needs."),
+            Setting::text(
+                "fault",
+                "Jira refused: Summary is required.",
+                "The refusal shown in Error.",
+            ),
+            Setting::bool("made", false, "Shows the row after the ticket is made."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        FIVE
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let refusal = Sample::view_fault(state, fixture);
+        let row = if fixture.bool("made") {
+            DraftRow::Made {
+                message: "API-5717 created.",
+                link: "https://jira.example/browse/API-5717",
+            }
+        } else {
+            DraftRow::Open {
+                heading: "New Task",
+                place: "in api",
+                title: fixture.text("title"),
+                needs: fixture.text("needs"),
+                refusal: &refusal,
+                press: "Create it",
+                busy: state == PartState::Busy,
+            }
+        };
+        let enabled = state != PartState::Disabled;
+        ui.add_enabled_ui(enabled, |ui| row.show(ui));
     }
 }

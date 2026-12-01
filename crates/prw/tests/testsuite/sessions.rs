@@ -3062,7 +3062,11 @@ mod word_checks_first {
                 DRAFT_USAGE,
             ),
             (drafts, &["ticket-draft", &new, "set"], DRAFT_USAGE),
-            (drafts, &["ticket-draft", &new, "create"], DRAFT_USAGE),
+            (
+                drafts,
+                &["ticket-draft", &new, "create", "more"],
+                DRAFT_USAGE,
+            ),
             (drafts, &["ticket-draft", &new, "body"], BODY),
             (
                 other,

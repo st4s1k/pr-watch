@@ -117,6 +117,18 @@ fn the_first_prompt_names_the_widget_word_and_its_catalog() {
 }
 
 #[test]
+fn the_first_prompt_names_create_and_update_for_typed_words() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for words in [
+        "When they type \"create it\" or \"update it\" instead, run `prw ticket-draft 0a1b2c3d create` or `update`",
+        "`create anyway` is the press of Create anyway",
+        "\"open a ticket\", start the draft; `show` puts its row above the box",
+    ] {
+        assert!(first.contains(words), "{words}: {first}");
+    }
+}
+
+#[test]
 fn the_first_prompt_names_the_jira_parent_and_assign_words() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [

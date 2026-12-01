@@ -112,8 +112,9 @@ of, and drafts. It fills the ticket from the newest ticket of the epic, a Task w
 what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one
 *"Changed: …"* line with **Undo**. The draft shows as one row above the box: *"Create in Jira · Task under PRJ-1 · <title>"* with **Open ›** and **Create it**. **Open ›** shows it where the list was, beside the chat, which stays usable: the fields at the left (the title you can edit, the rest you change in the chat), the body in the middle as Jira will show it, with headings, bold, lists, code and tables. A change in the chat redraws it and says *"Updated … · Undo"* at its top. **Esc**, **Close** or **×** closes it. An assignee you name is looked up in Jira; when nobody or two people have that name, the chat asks you. **Create it** writes the ticket to Jira.
 The chat's running session then hears the new key and goes on. If it does not take it, the chat says so and
-PR Watch sends it again. The row says the ticket was created, until a newer draft
-brings its own **Create it**. The row hides only while the session edits the draft. A web address, a Jira key and a
+PR Watch sends it again. The row says *"<KEY> created"* with **Open in Jira**, until a newer draft
+brings its own **Create it**. The row shows in every chat, a PR's, a ticket's or a clean one. Typing *"create it"* or
+*"update it"* in the chat does what the press does, and the row says the same. The row hides only while the session edits the draft. A web address, a Jira key and a
 watched repo's `repo#n` in a message open on click.
 A ticket that may be the same asks *"Create anyway?"*, a field Jira needs is asked in the chat, and a Jira that
 refuses keeps the draft and says why. *"Rewrite ABC-12 with this"* shows the summary before and after, and **Update**

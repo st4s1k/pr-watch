@@ -16,6 +16,7 @@ mod install;
 mod jira;
 mod merge;
 mod newticket;
+mod newticketwords;
 mod pr;
 mod push;
 mod reads;

@@ -477,3 +477,68 @@ fn an_edits_draft_is_read_with_its_words_and_no_blocks() {
     );
     assert_eq!(draft.blocks, []);
 }
+
+fn written_gone() -> Told {
+    answer(
+        false,
+        json!({"ok": false, "message": "That draft is not there.",
+            "written": {"message": "SHOP-4999 created.", "link": "https://example.test/browse/SHOP-4999"}}),
+    )
+}
+
+#[test]
+fn the_draft_row_shows_in_a_clean_chat_and_a_pr_chat() {
+    let pr_chat = ChatUse {
+        args: json!({"pr": "orders#169"}),
+        title: "Chat \u{b7} orders#169".into(),
+    };
+    for using in [ChatUse::clean(), pr_chat] {
+        let (prw, _) = Watching::new();
+        let mut harness = window("draft-any-chat.json", prw);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().open_chat(using.clone());
+        harness.run_steps(10);
+
+        assert!(shown(&harness, "Create it"), "{using:?}");
+    }
+}
+
+#[test]
+fn a_ticket_made_by_a_typed_create_reads_as_created_with_open_in_jira() {
+    let (prw, seen) = Watching::new();
+    let reads = (0..200).map(|_| written_gone()).collect();
+    let harness = drafted(
+        "draft-typed-create.json",
+        prw.tool_read_answers("/api/newticket/draft", reads),
+    );
+
+    harness.get_by_label("SHOP-4999 created.");
+    harness.get_by_label("Open in Jira");
+    assert!(!shown(&harness, "Create it"));
+    assert_eq!(posted(&seen, "/api/newticket/create"), Vec::<Value>::new());
+}
+
+#[test]
+fn a_new_draft_replaces_the_row_of_a_typed_create() {
+    use prw_window::draftstate::DraftState;
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_read_answers(
+        "/api/newticket/draft",
+        vec![
+            draft(|_| {}),
+            written_gone(),
+            draft(|body| body["version"] = json!(1)),
+        ],
+    );
+    let mut state = DraftState::default();
+    polled(&mut state, &prw, 0.0);
+    polled(&mut state, &prw, 1.0);
+    assert!(state.is_created(), "the typed create reads as made");
+    assert_eq!(
+        state.said.as_ref().map(|said| said.message.as_str()),
+        Some("SHOP-4999 created.")
+    );
+    polled(&mut state, &prw, 2.0);
+    assert!(!state.is_created(), "the next draft has its own Create");
+    assert!(state.is_ready());
+}

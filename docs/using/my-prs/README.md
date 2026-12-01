@@ -124,6 +124,8 @@ The session can put a widget in the thread, such as a set of buttons, a small fo
 A press of a widget's button goes back to the session, and the thread shows it as your message. What you typed in the
 widget's fields goes with that press. Each widget closes by one button: **Chat about this** on one that offers a press,
 **Dismiss** on one that only tells. Closing sends nothing, and you go on in the chat.
+A Jira comment the chat drafted comes as a widget with its text and **Post it**. The session posts it on your press,
+never before.
 
 ![A ticket's chat beside the card, with a criterion quoted above the box](my-prs-chat.png)
 

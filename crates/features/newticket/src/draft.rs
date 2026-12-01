@@ -64,13 +64,19 @@ impl<'a> Draft<'a> {
             "labels": [], "priority": "", "like": "", "looks-like": "", "links": []}})
     }
 
+    fn is_written(one: &Value) -> bool {
+        one["kind"] == "status"
+            && one["fields"]["link"]
+                .as_str()
+                .is_some_and(|link| !link.is_empty())
+    }
+
+    pub fn written(messages: &[Value]) -> Option<&Value> {
+        messages.iter().rfind(|one| Self::is_written(one))
+    }
+
     pub fn since_written(messages: &[Value]) -> &[Value] {
-        let written = messages.iter().rposition(|one| {
-            one["kind"] == "status"
-                && one["fields"]["link"]
-                    .as_str()
-                    .is_some_and(|link| !link.is_empty())
-        });
+        let written = messages.iter().rposition(Self::is_written);
         &messages[written.map_or(0, |at| at + 1)..]
     }
 

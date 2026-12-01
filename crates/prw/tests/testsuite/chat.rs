@@ -1103,9 +1103,9 @@ mod chat_widgets {
     use prw_core::session::Kind;
 
     use common::chatworld::{of_kind, open_started, serve_at};
-    use common::ticketworld::{post, say, setup, ticket, T0};
+    use common::ticketworld::{check, jira_with, post, say, setup, ticket, world_of, T0};
     use common::{wait, World};
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     const CREATE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","components":[{"id":"root","component":"Button","child":"label","action":{"event":{"name":"create","context":{"key":"PRJ-2141"}}}},{"id":"label","component":"Text","text":"Create it"}]}}"#;
 
@@ -1194,6 +1194,128 @@ mod chat_widgets {
             shown[0]["fields"]["acted"],
             json!(["pick@/items/0", "pick@/items/1"])
         );
+        server.stop();
+    }
+
+    const INSTRUCTIONS: &str = include_str!("../../../features/chat/a2ui/instructions.md");
+
+    fn second_example() -> Vec<Value> {
+        let block = INSTRUCTIONS
+            .split("```json")
+            .nth(2)
+            .and_then(|rest| rest.split("```").next())
+            .unwrap_or_default();
+        serde_json::from_str(block).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_jira_comment_widget_posts_once_on_its_press_and_never_before() {
+        let jira = jira_with(
+            &[ticket("PRJ-2141", "Add the void flag to orders")],
+            &[
+                (
+                    "GET /rest/api/3/issue/PRJ-2141/comment?startAt=0&maxResults=100&orderBy=-created",
+                    r#"{"comments": [], "total": 0}"#,
+                ),
+                ("POST /rest/api/3/issue/PRJ-2141/comment", r#"{"id": "77"}"#),
+            ],
+        );
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        check(&w, T0);
+        let server = serve_at(&w, "comment", T0);
+        let id = open_started(&server, "Chat", json!({"about": "a comment"}));
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()), "its own session");
+        let file = w.s.home().join("comment.md");
+        std::fs::write(&file, "The migration already adds both columns.\n").unwrap();
+        let path = file.to_str().unwrap();
+        let mut widget = second_example();
+        assert_eq!(widget.len(), 1, "the second example of instructions.md");
+        let button = widget[0]["createSurface"]["components"]
+            .as_array_mut()
+            .and_then(|all| all.iter_mut().find(|one| one["id"] == "post"))
+            .expect("the Post it button");
+        button["action"]["event"]["context"] = json!({"key": "PRJ-2141", "file": path});
+        let context = button["action"]["event"]["context"].clone();
+
+        let kept = say(
+            &w,
+            (mine, "comment"),
+            &["chat", &id, "widget", &widget[0].to_string()],
+        );
+
+        assert_eq!(kept.code, 0, "{}", kept.err);
+        let posts = |jira: &testkit::FakeJira| {
+            jira.writes()
+                .iter()
+                .filter(|one| one.path == "/rest/api/3/issue/PRJ-2141/comment")
+                .count()
+        };
+        assert_eq!(posts(&jira), 0, "nothing posted before the press");
+        let n = of_kind(&server, &id, "surface")[0]["n"].clone();
+        let press = json!({"id": id, "n": n, "label": "Post it",
+            "action": {"name": "post-jira-comment", "sourceComponentId": "post", "context": context}});
+        for _ in 0..2 {
+            assert_eq!(post(&server, "/api/chat/widget", &press)["ok"], true);
+        }
+        let needle = r#""name":"post-jira-comment""#;
+        assert!(
+            wait(|| sent(&w, "comment", needle).len() == 1),
+            "one action line"
+        );
+        assert_eq!(
+            posts(&jira),
+            0,
+            "a press tells the session, it posts nothing itself"
+        );
+
+        let posted = say(
+            &w,
+            (mine, "comment"),
+            &["jira", "comment", "PRJ-2141", path],
+        );
+
+        assert_eq!(posted.code, 0, "{}", posted.err);
+        assert_eq!(posts(&jira), 1);
+        assert_eq!(sent(&w, "comment", needle).len(), 1);
+        server.stop();
+    }
+
+    #[test]
+    fn a_typed_open_a_ticket_leads_the_session_to_the_draft_words() {
+        let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
+        let server = serve_at(&w, "open", T0);
+        let id = open_started(&server, "Chat", json!({}));
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()), "its own session");
+        let first = common::ticketworld::prompt(&w, "open", 0);
+        for words in [
+            format!("prw ticket-draft {id} <word>"),
+            "`set <field>=<value>...`".to_string(),
+            "`show`".to_string(),
+            format!("`prw ticket-draft {id} create` or `update`"),
+            "\"open a ticket\", start the draft".to_string(),
+        ] {
+            assert!(first.contains(&words), "{words}: {first}");
+        }
+
+        for words in [
+            &[
+                "ticket-draft",
+                &id,
+                "set",
+                "project=PRJ",
+                "type=Task",
+                "summary=Open a ticket",
+            ][..],
+            &["ticket-draft", &id, "show"],
+        ] {
+            let ran = say(&w, (mine, "open"), words);
+            assert_eq!(ran.code, 0, "{words:?}: {}", ran.err);
+        }
+
+        let read = common::chatworld::get(&server, &format!("/api/newticket/draft?chat={id}"));
+        assert_eq!(read["ready"], true, "{read}");
         server.stop();
     }
 }

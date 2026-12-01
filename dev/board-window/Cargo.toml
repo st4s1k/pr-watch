@@ -4,6 +4,11 @@ name = "prw-dev"
 version = "0.0.0"
 edition = "2021"
 publish = false
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

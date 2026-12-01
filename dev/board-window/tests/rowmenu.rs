@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{
     board, first, fold, hover, right_click, running, settle, tall, title, wait_for, WIDE,
 };

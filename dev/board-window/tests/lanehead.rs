@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{click, running, saved, settle, wait_for, WIDE};
 use prw_dev::lanehead::LaneHead;
 use prw_dev::reader::flight::Flight;

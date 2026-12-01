@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{drawn_from, fold, quiet, tests_job, WIDE};
 use egui_kittest::kittest::Queryable;
 use prw_dev::reader::testsjob::{FailedTest, Outcome, Queued};

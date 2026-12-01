@@ -1,5 +1,4 @@
-#[path = "common/watchkit.rs"]
-mod watchkit;
+use crate::watchkit;
 use prw_dev::control::health::Problem;
 use prw_dev::watchdog::healthlook::HealthLook;
 use serde_json::json;

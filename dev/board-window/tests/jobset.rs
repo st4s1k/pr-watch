@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{card, choose, fold, running, saved, settle, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

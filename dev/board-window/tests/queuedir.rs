@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
 use prw_dev::loops::handholds::HandHolds;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::Tools;
 use prw_dev::reader::originlock::{self, BuildLock};
 use prw_dev::reader::Kept;

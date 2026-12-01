@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{at, Tools};
 use jiff::tz::TimeZone;
 use prw_dev::cmds::usage::figures::Figures;

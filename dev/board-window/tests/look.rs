@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;

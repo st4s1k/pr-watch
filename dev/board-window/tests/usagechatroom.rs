@@ -1,4 +1,4 @@
-mod usagecase;
+use crate::usagecase;
 
 use prw_dev::cmds::usage::chatroom::ChatRoom;
 use serde_json::Value;

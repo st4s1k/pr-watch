@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{card, fold, picture, saved, settle, H};
 
 use eframe::egui::accesskit::Role;

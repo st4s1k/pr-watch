@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{click, running, saved, Tools, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{
     choose, click, click_in, first, fold, hover, right_click, running, set, set_here,
     set_lane_pauses, set_stop, set_top_pause, settle, tall, texts_and_dots, title, wait_for, WIDE,

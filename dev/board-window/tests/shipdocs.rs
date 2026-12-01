@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::shipdocs::checks::Refusal;
 use prw_dev::cmds::shipdocs::diff::{Added, Diff};
 use prw_dev::cmds::shipdocs::world::Real;

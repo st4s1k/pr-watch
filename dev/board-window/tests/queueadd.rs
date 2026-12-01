@@ -1,5 +1,4 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
+use crate::queueworld;
 use prw_dev::cmds::queueadd;
 use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
 use prw_dev::cmds::strings::Strings;

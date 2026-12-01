@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{drawn_from, fold, saved, settle, WIDE};
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, Queryable};

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
 use eframe::egui::{self, vec2};
 use egui_kittest::kittest::Queryable;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
 

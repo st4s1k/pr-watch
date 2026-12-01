@@ -1,7 +1,5 @@
-#[path = "common/queueworld.rs"]
-mod queueworld;
-#[path = "common/shipkit.rs"]
-mod shipkit;
+use crate::queueworld;
+use crate::shipkit;
 use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{board, card, fold, picture, settle, tall, WIDE};
 
 use eframe::egui::{self, Rect};

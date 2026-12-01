@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{by, picture, running, saved, settle, WIDE};
 
 use prw_dev::lanehead::LaneHead;

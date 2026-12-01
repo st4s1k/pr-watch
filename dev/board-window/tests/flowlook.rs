@@ -1,5 +1,4 @@
-#[path = "common/watchkit.rs"]
-mod watchkit;
+use crate::watchkit;
 use prw_dev::watchdog::flowlook::FlowLook;
 use prw_dev::watchdog::moves::Move;
 use prw_dev::watchdog::signal::Signal;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::Case;
 use prw_dev::live;
 use prw_dev::reader::Kept;

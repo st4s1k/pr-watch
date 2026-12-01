@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{drawn_from, fold, Tools, WIDE};
 use egui_kittest::kittest::Queryable;

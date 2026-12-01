@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
 use jiff::tz::TimeZone;
 use prw_dev::live::its_own;

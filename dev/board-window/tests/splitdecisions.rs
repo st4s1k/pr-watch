@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::Tools;
 use prw_dev::cmds::splitdecisions::Split;
 use std::fs;

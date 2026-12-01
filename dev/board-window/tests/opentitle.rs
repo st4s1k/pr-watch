@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{picture, running, saved, settle, tall, WIDE};
 
 use egui_kittest::kittest::Queryable;

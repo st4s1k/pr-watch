@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::saved;
 use common::{
     card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots,

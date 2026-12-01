@@ -330,7 +330,7 @@ fn the_update_button_works_only_when_it_should() {
     );
 }
 
-mod common;
+use crate::common;
 use common::{click, running, settle, wait_for, WIDE};
 use prw_dev::Recorder;
 

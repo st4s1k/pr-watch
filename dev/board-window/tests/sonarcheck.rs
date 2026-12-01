@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use prw_dev::cmds::sonarcheck::{project_key, sonar_check, CheckWorld, Issue, Real, Scan};
 use prw_dev::Error;

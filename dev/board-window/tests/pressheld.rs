@@ -1,7 +1,7 @@
 use prw_dev::{Recorder, BUSY_AFTER};
 use std::time::{Duration, Instant};
 
-mod common;
+use crate::common;
 use common::{click, holds_of, running, saved, settle, WIDE};
 
 #[test]

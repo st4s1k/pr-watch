@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{at, tagged_repo, Tools};
 use prw_dev::reader::shipping::{self, Ship, StageState};
 

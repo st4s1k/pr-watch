@@ -1,6 +1,6 @@
 use crate::common::Tools;
 use crate::queueworld::{json_of, last, ready, World};
-use prw_dev::cmds::digadd;
+use prw_dev::cmds::digadd::DigAdd;
 use prw_dev::loops::digs::{step, Dig, DigWorld, Real};
 use prw_dev::session::End;
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ fn dig_add_writes_item_and_line() {
     let w = ready("dig-add");
     let file = topic_file(&w);
     let args = ["slow".to_string(), "why it is slow".to_string()];
-    assert_eq!(digadd::main(&w.q.tools, &args), 0);
+    assert_eq!(DigAdd::main(&w.q.tools, &args), 0);
     let dig = json_of(&w.q, "digs/slow.json");
     assert_eq!(dig["topic"], "slow");
     assert_eq!(dig["brief"], "why it is slow");
@@ -32,17 +32,17 @@ fn dig_add_writes_item_and_line() {
         TOPIC.replace("2026-11-01\n", "2026-11-01\nDig: queued\n")
     );
     assert_eq!(last(&w), "dig queued: slow");
-    assert_eq!(digadd::main(&w.q.tools, &args), 1, "queued twice");
+    assert_eq!(DigAdd::main(&w.q.tools, &args), 1, "queued twice");
     let none = ["gone".to_string(), "x".to_string()];
-    assert_eq!(digadd::main(&w.q.tools, &none), 1, "no topic file");
+    assert_eq!(DigAdd::main(&w.q.tools, &none), 1, "no topic file");
 }
 
 #[test]
 fn mark_off_drops_the_line() {
     let w = ready("dig-mark");
     let file = topic_file(&w);
-    digadd::mark(&file, true);
-    digadd::mark(&file, true);
+    DigAdd::mark(&file, true);
+    DigAdd::mark(&file, true);
     assert_eq!(
         fs::read_to_string(&file)
             .unwrap()
@@ -50,7 +50,7 @@ fn mark_off_drops_the_line() {
             .count(),
         1
     );
-    digadd::mark(&file, false);
+    DigAdd::mark(&file, false);
     assert_eq!(fs::read_to_string(&file).unwrap(), TOPIC);
 }
 

@@ -948,6 +948,25 @@ fn queue_done_or_part() {
     assert!(!part.steps.iter().any(|s| s.starts_with("queue done")));
     assert_eq!(part.part, "", "the part file is gone once used");
 
+    let mut full = kit();
+    full.part =
+        "**New name** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
+    ToolsLand::land(&mut full, ITEM, BRANCH);
+    let at = |s: String| full.steps.iter().position(|x| *x == s);
+    let replaced = at(format!(
+        "queue part {ITEM} /t/state/items/tools-x.item wthead0"
+    ));
+    let done = at("queue done New name wthead0".into());
+    assert!(replaced.is_some() && replaced < done, "{:?}", full.steps);
+
+    let mut open = kit();
+    open.part = format!("**{ITEM}** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\n");
+    ToolsLand::land(&mut open, ITEM, BRANCH);
+    assert!(open.has(&format!(
+        "queue part {ITEM} /t/state/items/tools-x.item wthead0"
+    )));
+    assert!(!open.steps.iter().any(|s| s.starts_with("queue done")));
+
     let mut stay = kit();
     stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\n".into();
     ToolsLand::land(&mut stay, ITEM, BRANCH);

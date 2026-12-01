@@ -261,6 +261,7 @@ parks and the queue goes on. A release waits for the full suite.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
   one-look item stopped the runner after two parts, so each part built resets the count).
 - An item with parts left keeps its lane until its last part ships. A high item with parts left goes before any item of the same or a lower priority. Parking an item ends its running session without resume or fallback.
+- The runner moves a Tools item to Done when its new text names its parts and has every one built. It puts the text in first.
 - The next part starts on the part in its checks. A part's build writes the item's new text in its own file, `state/items/<folder>-<slug>.part-<N>.item`, and the next part builds from that text. A part with no such file waits for its push. A fix of the part before it can leave the next part unable to replay. It is then built again, with no park. A park of the part before it drops the next part, and removes the item's part files.
 
 ## Adding to the queue (2026-10-01)

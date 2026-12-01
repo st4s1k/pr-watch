@@ -180,3 +180,72 @@ fn a_card_with_no_session_lists_none() {
     assert_eq!(members.states(), Vec::<String>::new());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+fn listed(session: &str, name: &str, busy: bool, updated: i64) -> Listed {
+    Listed {
+        pid: 1,
+        session: session.into(),
+        name: name.into(),
+        folder: "/w/orders".into(),
+        busy,
+        waiting: false,
+        socket: String::new(),
+        started: 100,
+        updated,
+    }
+}
+
+#[test]
+fn the_heads_list_your_own_first_with_the_idle_time_and_no_text() {
+    let (dir, conn, card) = world("heads");
+    let members = Members::with_yours(&conn, &card);
+    let heads = members.heads(&conn, &[listed("c3", "", false, 500)]);
+    let names: Vec<&str> = heads
+        .iter()
+        .filter_map(|one| one["name"].as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "PRJ-1-orders-mine",
+            "orders-5-review",
+            "PRJ-1-orders-5-fix",
+            "PRJ-1-build"
+        ]
+    );
+    let yours = &heads[0];
+    assert_eq!(
+        (
+            &yours["yours"],
+            &yours["live"],
+            &yours["busy"],
+            &yours["updated"]
+        ),
+        (&json!(true), &json!(true), &json!(false), &json!(500)),
+        "idle since its last update in Claude's own list"
+    );
+    assert_eq!(
+        (&heads[3]["live"], &heads[3]["updated"]),
+        (&json!(false), &json!(101)),
+        "a session Claude does not list keeps its own time"
+    );
+    assert!(heads
+        .iter()
+        .all(|one| !one.to_string().contains("secret words")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_states_say_which_session_holds_the_ticket() {
+    let (dir, conn, card) = world("holder");
+    let members = Members::with_yours(&conn, &card);
+    let holder = listed("c9", "PRJ-1 keys", true, 500);
+    let lines = members.states_holding(Some(&holder));
+    assert_eq!(lines.len(), members.states().len() + 1);
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("yours, started outside PR Watch  PRJ-1 keys  holds the ticket  in /w/orders")
+    );
+    assert_eq!(members.states_holding(None), members.states());
+    std::fs::remove_dir_all(dir).unwrap();
+}

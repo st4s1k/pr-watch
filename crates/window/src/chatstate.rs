@@ -64,6 +64,10 @@ impl ChatUse {
         }
     }
 
+    pub fn is_card(&self) -> bool {
+        self.args["key"].is_string() || self.args["pr"].is_string()
+    }
+
     pub fn is_clean(&self) -> bool {
         self.args.as_object().is_none_or(serde_json::Map::is_empty)
     }
@@ -72,6 +76,7 @@ impl ChatUse {
 enum Doing {
     Open,
     Send,
+    Say,
     Act(&'static str),
     Card(&'static str),
     Seen,
@@ -104,6 +109,7 @@ pub struct ChatState {
     pub surfaces: BTreeMap<i64, ChatSurface>,
     pub closing: BTreeSet<i64>,
     pub picture: Option<PictureDialog>,
+    pub focus: bool,
     picking: Option<Receiver<Vec<PathBuf>>>,
     reading: Option<Answer>,
     again: bool,
@@ -133,6 +139,7 @@ impl Default for ChatState {
             surfaces: BTreeMap::new(),
             closing: BTreeSet::new(),
             picture: None,
+            focus: false,
             picking: None,
             reading: None,
             again: false,
@@ -158,7 +165,7 @@ impl ChatState {
     pub fn is_sending(&self) -> bool {
         self.pressing
             .iter()
-            .any(|pressing| matches!(pressing.doing, Doing::Send))
+            .any(|pressing| matches!(pressing.doing, Doing::Send | Doing::Say))
     }
 
     fn is_acting(&self) -> bool {
@@ -284,6 +291,12 @@ impl ChatState {
         }
         let body = self.input.body();
         self.post(prw, "/api/chat/send", Doing::Send, body);
+    }
+
+    pub fn say(&mut self, prw: &dyn Prw, text: &str) {
+        if !self.is_sending() {
+            self.post(prw, "/api/chat/send", Doing::Say, json!({"text": text}));
+        }
     }
 
     pub fn start_again(&mut self, prw: &dyn Prw) {
@@ -554,9 +567,11 @@ impl ChatState {
                 }
                 None
             }
-            Doing::Send => {
+            Doing::Send | Doing::Say => {
                 if told.ok {
-                    self.input.clear();
+                    if matches!(doing, Doing::Send) {
+                        self.input.clear();
+                    }
                     self.at_end = true;
                     self.since = Some(-1);
                     self.note.clear();

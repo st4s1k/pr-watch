@@ -1,5 +1,6 @@
 use crate::chatlinks::ChatLinks;
 use crate::chattext::{Block, ChatText};
+use crate::headsession::HeadSession;
 use crate::myprs::null_default;
 use crate::picturedialog::PictureDialog;
 use crate::sessions::Watch;
@@ -213,6 +214,7 @@ pub struct Thread {
     pub marks: Marks,
     #[serde(deserialize_with = "null_default")]
     pub session: String,
+    pub sessions: Option<Vec<HeadSession>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]

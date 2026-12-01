@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "chat": {
+    "id": "ab12cd34",
+    "spec": "New ticket",
+    "state": "started",
+    "hold": "",
+    "view": "",
+    "buttons": {
+      "draft": [
+        "Create in Jira…"
+      ]
+    },
+    "settles": [
+      "draft"
+    ],
+    "borrowed": false
+  },
+  "messages": [],
+  "live": null,
+  "busy": false,
+  "now": "",
+  "nowSince": "",
+  "noAnswer": false,
+  "seen": 4,
+  "working": ""
+}

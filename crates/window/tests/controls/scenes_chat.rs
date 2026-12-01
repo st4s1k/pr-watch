@@ -9,6 +9,7 @@ const START_AGAIN: &str = include_str!("../worlds/chat-start-again.json");
 const EDIT: &str = include_str!("../worlds/chat-draft-edit.json");
 const WIDGET: &str = include_str!("../worlds/chat-widget.json");
 const SENT_PICTURE: &str = include_str!("../worlds/chat-sent-picture.json");
+const QUIET: &str = include_str!("../worlds/chat-quiet.json");
 
 const OPEN: Target = Target::label("New chat");
 
@@ -104,6 +105,17 @@ impl ChatScenes {
                 || Worlds::tickets(TICKETS_WORLD),
             )
             .sends("POST /api/chat/open"),
+            Scene::of("Top bar › Ask", Pane::List, Worlds::prs).sends("POST /api/chat/open"),
+            Self::chip("Chat › Stand-up"),
+            Self::chip("Chat › What waits on whom"),
+            Self::chip("Chat › Overnight"),
+            Self::chip("Chat › Sprint end"),
+            Self::chip("Chat › Jira vs reality"),
+            Scene::of("Chat › Why is it stuck?", Pane::Tickets, || {
+                Worlds::tickets(TICKETS_WORLD).answering("/api/chat", QUIET)
+            })
+            .after(&[Target::label("Chat about API-40")])
+            .sends("POST /api/chat/send"),
             Scene::of("My PRs › Chat about api#221", Pane::List, Worlds::prs)
                 .sends("POST /api/chat/open"),
             Scene::of("Sidebar › Chat about api", Pane::Sidebar, Worlds::prs)
@@ -113,5 +125,13 @@ impl ChatScenes {
                 .hovering(Target::label("Teammate's approval"))
                 .sends("POST /api/chat/open"),
         ]
+    }
+
+    fn chip(key: &'static str) -> Scene {
+        Scene::of(key, Pane::Chat, || {
+            Worlds::prs().answering("/api/chat", QUIET)
+        })
+        .after(&[OPEN])
+        .sends("POST /api/chat/send")
     }
 }

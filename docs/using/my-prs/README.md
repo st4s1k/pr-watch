@@ -95,6 +95,9 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
   back. **+** opens a clean chat. **Clear** ends the tab's session and starts a clean chat in the same tab; the old
   thread stays kept but is no longer shown. The box's placeholder names the session it speaks to, and the box speaks
   only to that session.
+- A card's chat has a head of the card's sessions. Your own comes first, then each other, with *live* or *idle 33 min*,
+  since when and its branch, never its text. More than four fold under *N more*. With none it says *No session on this
+  card yet*. An empty thread offers **Why is it stuck?**, which sends itself.
 - When a work session asks a question, tell the chat what you decide. The chat's own session passes it on; the box
   never answers the work session by itself.
 - A session the chat messaged can ask you a question in the chat. Your next message goes to that session.

@@ -16,6 +16,7 @@ pub enum ChatGo {
     Add,
     Clear,
     Send,
+    Say(String),
     Again,
     Stop,
     End,

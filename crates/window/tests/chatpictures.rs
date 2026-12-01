@@ -309,6 +309,56 @@ fn chat_ticket_row_pictures() {
     }
 }
 
+#[test]
+fn chat_head_pictures() {
+    use prw_ui::theme;
+    use prw_ui::themes::SPRING;
+
+    let Some(folder) = folder() else { return };
+    let now = 1_795_445_160;
+    let sessions = json!([
+        {"name": "PRJ-7-orders-mine", "role": "yours", "yours": true, "live": true, "busy": false,
+            "updated": now - 33 * 60, "state": "idle", "since": now - 3600, "branch": "feature/PRJ-7-retry"},
+        {"name": "PRJ-7-orders-5-fix", "role": "fix#5", "yours": false, "live": true, "busy": true,
+            "updated": now, "state": "working", "since": now - 600, "branch": ""}
+    ]);
+    let shots = [
+        (
+            "chat-pr-head",
+            ChatUse::pr("orders#5", Some("PRJ-7")),
+            Some(sessions),
+        ),
+        (
+            "chat-pr-none",
+            ChatUse::pr("orders#5", Some("PRJ-7")),
+            Some(json!([])),
+        ),
+        ("ask-empty", ChatUse::clean(), None),
+    ];
+    for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
+        for (name, using, heads) in &shots {
+            let quiet = told(|body| {
+                body["messages"] = json!([]);
+                if let Some(heads) = heads {
+                    body["sessions"] = heads.clone();
+                }
+            });
+            let reads = (0..50).map(|_| quiet.clone()).collect();
+            let (prw, _) = Watching::new();
+            let mut harness = window(
+                &format!("{name}-{tone}.json"),
+                prw.tool_read_answers("/api/chat", reads),
+            );
+            harness.state_mut().close_pane(Pane::List);
+            harness.state_mut().close_pane(Pane::Detail);
+            harness.state_mut().open_chat(using.clone());
+            theme::install(&harness.ctx, palette);
+            harness.run_steps(10);
+            save(&mut harness, &folder, &format!("{name}-{tone}.png"));
+        }
+    }
+}
+
 fn loaded(harness: &mut Harness<'static, App>, uris: &[String]) {
     for _ in 0..50 {
         let ready = uris.iter().all(|uri| {

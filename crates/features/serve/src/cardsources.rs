@@ -7,6 +7,7 @@ use prw_core::wire::{usage, Failure};
 use prw_reads::cardparts::CardParts;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
+use prw_sessions::owner::Owner;
 use serde_json::Value;
 
 use crate::quit::Serve;
@@ -57,7 +58,10 @@ impl CardParts for CardSources<'_> {
             prs: prs.to_vec(),
             ids: Vec::new(),
         };
-        Ok(Members::with_yours(&conn, &card).states())
+        let holder = keys
+            .iter()
+            .find_map(|key| Owner::of(key, key, "").holder(&conn, self.state_dir));
+        Ok(Members::with_yours(&conn, &card).states_holding(holder.as_ref()))
     }
 
     fn actions(&self) -> Vec<String> {

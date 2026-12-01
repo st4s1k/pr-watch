@@ -101,8 +101,9 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Chats (side column)
 - Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: Chat › the thread · sends GET /api/chat?id=ab12cd34
-- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask ›
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: Top bar › Ask · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask ›
 - Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
+- Chat, a chip of an empty thread sends its question (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Stand-up · window: Chat › What waits on whom · window: Chat › Overnight · window: Chat › Sprint end · window: Chat › Jira vs reality · window: Chat › Why is it stuck?
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, a widget's button (button) · `POST /api/chat/widget` · rust-chat · test: chat · window: Chat › Post the note
 - Chat, Chat about this and Dismiss close a widget (button) · `POST /api/chat/widget/close` · rust-chat · test: chat · window: Chat › Chat about this · window: Chat › Dismiss

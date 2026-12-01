@@ -75,13 +75,19 @@ impl Origin {
         if let Some(repo) = chat.args["repo"].as_str() {
             return repo.into();
         }
-        let kept: Value = Keep::on(conn)
+        Self::kept_work(conn, key)["repo"]
+            .as_str()
+            .unwrap_or("")
+            .into()
+    }
+
+    pub(crate) fn kept_work(conn: &Connection, key: &str) -> Value {
+        Keep::on(conn)
             .note_get(TICKET_WORK, key)
             .ok()
             .flatten()
             .and_then(|note| serde_json::from_str(&note).ok())
-            .unwrap_or_default();
-        kept["repo"].as_str().unwrap_or("").into()
+            .unwrap_or_default()
     }
 }
 

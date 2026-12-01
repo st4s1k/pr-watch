@@ -749,6 +749,97 @@ mod jira_words {
     }
 
     #[test]
+    fn jira_parent_sends_the_parent_and_prints_it() {
+        let jira = FakeJira::start(&[
+            ("PUT /rest/api/3/issue/PRJ-2", ""),
+            (
+                "GET /rest/api/3/issue/PRJ-2?fields=parent",
+                r#"{"fields": {"parent": {"key": "PRJ-7"}}}"#,
+            ),
+        ]);
+        let s = sandbox(&jira);
+        let run = s.prw(&["jira", "parent", "PRJ-2", "PRJ-7"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(run.out.contains("PRJ-2 parent: PRJ-7"), "{}", run.out);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-2");
+        assert_eq!(
+            serde_json::from_str::<Value>(&writes[0].body).unwrap(),
+            json!({"fields": {"parent": {"key": "PRJ-7"}}})
+        );
+    }
+
+    fn assigned(jira: &FakeJira) -> Vec<Value> {
+        jira.writes()
+            .iter()
+            .filter(|one| one.method == "PUT" && one.path == "/rest/api/3/issue/PRJ-2/assignee")
+            .map(|one| serde_json::from_str(&one.body).unwrap())
+            .collect()
+    }
+
+    fn people_jira(people: &str) -> FakeJira {
+        FakeJira::start(&[
+            ("PUT /rest/api/3/issue/PRJ-2/assignee", ""),
+            ("GET /rest/api/3/user/search", people),
+            (
+                "GET /rest/api/3/myself",
+                r#"{"accountId": "me-id", "displayName": "Me Self"}"#,
+            ),
+        ])
+    }
+
+    #[test]
+    fn jira_assign_with_one_match_sends_its_account_id() {
+        let jira = people_jira(
+            r#"[{"accountId":"d-1","displayName":"Dora Kay","active":true},
+            {"accountId":"d-2","displayName":"Dora Kayla","active":true}]"#,
+        );
+        let s = sandbox(&jira);
+        let run = s.prw(&["jira", "assign", "PRJ-2", "Dora Kay"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(run.out.contains("PRJ-2 assignee: Dora Kay"), "{}", run.out);
+        assert_eq!(assigned(&jira), vec![json!({"accountId": "d-1"})]);
+    }
+
+    #[test]
+    fn jira_assign_with_two_matches_lists_them_and_sends_nothing() {
+        let jira = people_jira(
+            r#"[{"accountId":"a-1","displayName":"Ann Lee","active":true},
+            {"accountId":"a-2","displayName":"Ann Lee","active":true}]"#,
+        );
+        let s = sandbox(&jira);
+        let twice = s.prw(&["jira", "assign", "PRJ-2", "Ann Lee"]);
+        assert_eq!(twice.code, 1, "{}", twice.err);
+        assert!(
+            twice.err.contains("a-1") && twice.err.contains("a-2"),
+            "{}",
+            twice.err
+        );
+        let never = s.prw(&["jira", "assign", "PRJ-2", "Zed"]);
+        assert_eq!(never.code, 1, "{}", never.err);
+        assert!(never.err.contains("'Zed'"), "{}", never.err);
+        assert!(jira.writes().is_empty(), "nothing is sent");
+    }
+
+    #[test]
+    fn jira_assign_me_assigns_you() {
+        let jira = people_jira("[]");
+        let s = sandbox(&jira);
+        let run = s.prw(&["jira", "assign", "PRJ-2", "me"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(run.out.contains("PRJ-2 assignee: Me Self"), "{}", run.out);
+        assert_eq!(assigned(&jira), vec![json!({"accountId": "me-id"})]);
+        assert!(
+            !jira
+                .seen()
+                .iter()
+                .any(|one| one.path.contains("user/search")),
+            "me is not looked up"
+        );
+    }
+
+    #[test]
     fn changes_names_what_moved_since_mark_and_attachments_saves_the_files() {
         let found = |updated: &str| {
             json!({"issues": [{"key": "PRJ-1", "fields": {"updated": updated, "summary": "A story", "status": {"name": "In Progress"}}}]}).to_string()

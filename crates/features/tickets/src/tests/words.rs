@@ -13,3 +13,61 @@ fn every_step_word_is_an_event_the_step_table_has() {
         );
     }
 }
+
+fn asked(given: &[(&str, Option<&str>)], note: bool) -> (Result<String, Error>, Vec<Value>) {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-words-note-{}-{}",
+        std::process::id(),
+        given.len() + usize::from(note)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("q.json");
+    std::fs::write(&file, r#"{"title": "Two columns are there already"}"#).unwrap();
+    let file = file.to_string_lossy().into_owned();
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut all: Vec<(&str, Option<&str>)> =
+        vec![("--for", Some("architect")), ("--file", Some(&file))];
+    all.extend_from_slice(given);
+    let said = Words {
+        session: "PRJ-2-orders-build",
+        key: "PRJ-2",
+    }
+    .question(&mut conn, &all, note, 0);
+    let listed = crate::Others::questions(&conn, &["PRJ-2"], "");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+    (said, listed)
+}
+
+#[test]
+fn a_note_blocks_nothing_and_is_listed_as_a_note() {
+    let (said, listed) = asked(&[("--note", None)], true);
+    assert_eq!(
+        said.unwrap(),
+        "PRJ-2: note q1 for architect kept; it blocks nothing: go on with your pick"
+    );
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["kind"], "note");
+    assert_eq!(listed[0]["blocks"], "");
+}
+
+#[test]
+fn a_note_flag_that_took_a_value_is_refused() {
+    let (said, listed) = asked(&[("--note", Some("x"))], true);
+    assert!(matches!(said, Err(Error::Usage(line)) if line.contains("--note goes last")));
+    assert_eq!(listed, [] as [Value; 0]);
+    let (said, listed) = asked(&[("--note", None), ("--blocks", Some("the build"))], true);
+    assert!(matches!(said, Err(Error::Usage(_))));
+    assert_eq!(listed, [] as [Value; 0]);
+}
+
+#[test]
+fn blocks_none_stays_as_it_was() {
+    let (said, listed) = asked(&[("--blocks", Some("none"))], false);
+    assert_eq!(
+        said.unwrap(),
+        "PRJ-2: question q1 for architect kept; it blocks nothing: go on with the rest"
+    );
+    assert_eq!(listed[0]["kind"], "built");
+}

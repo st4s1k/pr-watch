@@ -144,6 +144,8 @@ Until the session has read it, the question stays with *"Decided: sent; the sess
 session has said what it read, the question leaves the list (the ticket's chat and history keep it). Only a question that
 blocks stops its ticket, and only the criterion it names: the row says *"Waits for a decision · the architect"*, and
 the PR's Ready line counts it at point 5. The session asks with `prw question` and never writes to Jira.
+A row marked **Note** is a pick the session made because the code already does what the ticket asks. It blocks
+nothing, and the ticket never waits for it.
 
 ![Questions for others: one opened, with its copies and the answer box](questions-for-others.png)
 

@@ -133,9 +133,14 @@ impl TicketWords<'_> {
                 now,
             ),
             Ticket::Question(key) => {
-                let given =
-                    ["--for", "--blocks", "--file", "--pr"].map(|name| (name, args.flag(name)));
-                prw_tickets::Words { session: &me, key }.question(&mut conn, &given, now)
+                let given = ["--for", "--blocks", "--file", "--pr", "--note"]
+                    .map(|name| (name, args.flag(name)));
+                prw_tickets::Words { session: &me, key }.question(
+                    &mut conn,
+                    &given,
+                    args.has("--note"),
+                    now,
+                )
             }
             Ticket::Decided { key, id, read } => {
                 prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))

@@ -16,9 +16,10 @@ const NOTE: &str =
     "Copy each to who decides. Only one that blocks stops its ticket; the rest go on as the ticket says.";
 
 const SEND: &str = "Send to the session";
-const KIND: [(&str, &str); 2] = [
+const KIND: [(&str, &str); 3] = [
     ("blocks", "Blocks the build"),
     ("built", "Built as the ticket says"),
+    ("note", "Note"),
 ];
 
 pub struct OthersBand<'a> {

@@ -111,7 +111,10 @@ repos. Then write it in parts to a JSON file in your session's scratchpad folder
 itself is refused), as prw-pr-implement's "A question for someone else" shows
 (title, why, case, rules with links, today, choices, pick and pickWhy, checked), and run `prw question <KEY> --for
 "<who decides>" --blocks "<what it stops, or none>" --file <file> --pr $REPO#$PR`. Each sentence 25 words at most. Only
-one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. Their answer comes back
+one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. When the code already
+does what the ticket asks, go on with your pick and raise a note: `--note` last instead of `--blocks`. Never raise a
+blocking question for it. Example: SHOP-40 asks for the columns `void_reason` and `voided_at`, and migration `V12`
+already added both: keep them, raise a note that names `V12`, and go on. Their answer comes back
 with the link to where it was decided: run `prw decided <KEY> <id> "<what you read, one line>"`, then put the decision,
 with its link, in the PR's description and your reply.
 

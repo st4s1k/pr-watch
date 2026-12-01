@@ -86,6 +86,10 @@ follows it.
     body before the write, until its Undo or the PR closes. A line's Undo writes only while the comment still says what
     that edit wrote. An inline comment is left out.
     A work session still edits its own PR only, and never its reviewers.
+15. `prw jira parent <KEY> <PARENT>` moves a ticket under a parent, and `prw jira assign <KEY> <name|me|account id>`
+    assigns it. A name must match one person in Jira exactly (`Match::account` in prw-jira, the draft's own lookup).
+    Nobody or several people are refused, and nothing is sent. Both run as you, with no ask.
+16. `prw question <KEY> ... --note` keeps a note: it blocks nothing, and the ticket never waits for a decision on it.
 
 ## 5. The check that stops "missing permission" bugs
 

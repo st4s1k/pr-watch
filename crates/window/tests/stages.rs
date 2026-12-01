@@ -253,7 +253,7 @@ fn a_press_on_a_box_of_the_picture_shows_its_row() {
     let (mut harness, _) = window("stages-box.json");
     press(&mut harness, "Stages");
     press(&mut harness, "API-214");
-    assert!(shown(&harness).is_empty());
+    assert_eq!(shown(&harness), Vec::<String>::new());
     press(&mut harness, "Stage Planning");
     assert_eq!(
         shown(&harness),

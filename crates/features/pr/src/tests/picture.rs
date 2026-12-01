@@ -49,7 +49,7 @@ fn a_word_after_your_review_is_news_and_one_before_it_is_not() {
     assert_eq!(picture.news(), ["bob"]);
     assert!(!picture.reviewed());
     picture.said = vec![said("eve", "2026-11-02T08:59:00Z")];
-    assert!(picture.news().is_empty());
+    assert_eq!(picture.news(), Vec::<String>::new());
     assert!(picture.reviewed());
 }
 
@@ -87,10 +87,10 @@ fn your_own_pr_and_a_head_never_reviewed_have_no_news() {
     let mut picture = reviewed_at_nine();
     picture.said = vec![said("eve", "2026-11-02T09:30:00Z")];
     picture.mine = true;
-    assert!(picture.news().is_empty());
+    assert_eq!(picture.news(), Vec::<String>::new());
     picture.mine = false;
     picture.reviews.clear();
-    assert!(picture.news().is_empty());
+    assert_eq!(picture.news(), Vec::<String>::new());
 }
 
 #[test]
@@ -263,7 +263,7 @@ fn a_mark_from_before_others_threads_makes_none_of_them_news() {
         at: "2026-11-02T10:00:00Z".into(),
         ..Default::default()
     };
-    assert!(picture.news().is_empty());
+    assert_eq!(picture.news(), Vec::<String>::new());
     picture.marked.others = true;
     assert_eq!(picture.news(), ["roman"]);
 }
@@ -353,7 +353,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     assert_eq!(after.approvals, 0);
     assert_eq!(after.checks, Checks::default());
     assert!(after.stale_main.is_none());
-    assert!(after.missing_checks.is_empty());
+    assert_eq!(after.missing_checks, Vec::<String>::new());
     assert!(!after.ready_to_merge());
 
     let kept_same = approved_green.after(Outcome::FixNothing);

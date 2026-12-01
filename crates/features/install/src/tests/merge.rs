@@ -110,6 +110,6 @@ fn a_skill_with_no_copy_is_not_reported() {
     let (state, release, home) = world("merge-no-copy");
     write(release.join("skills/pr-fix/SKILL.md"), "the release\n");
     let done = Merge::new(&state, None).update(&release).unwrap();
-    assert!(done.kept.is_empty());
+    assert_eq!(done.kept, Vec::<String>::new());
     let _ = fs::remove_dir_all(home);
 }

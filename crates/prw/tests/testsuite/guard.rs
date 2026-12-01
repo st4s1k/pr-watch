@@ -540,10 +540,12 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
 
     let quick = s.prw_with(&[("PRW_LOAD", "0.1")], &call.to_string(), &["guard", &fix]);
     assert_eq!(quick.code, 0);
-    assert!(s.prw(&["mac-waits", "--json"]).json()["waits"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        *s.prw(&["mac-waits", "--json"]).json()["waits"]
+            .as_array()
+            .unwrap(),
+        Vec::<Value>::new()
+    );
 
     let mut command = s.command(Path::new(PRW));
     command
@@ -572,10 +574,12 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
     assert!(s.prw(&["mac-waits"]).out.contains("waits for the Mac"));
     let status = waiting.wait().expect("it ends");
     assert!(status.success(), "it goes on at the limit");
-    assert!(s.prw(&["mac-waits", "--json"]).json()["waits"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        *s.prw(&["mac-waits", "--json"]).json()["waits"]
+            .as_array()
+            .unwrap(),
+        Vec::<Value>::new()
+    );
 
     let mut ls = s.command(Path::new(PRW));
     ls.args(["guard", &fix])

@@ -38,7 +38,10 @@ fn a_link_outranks_a_quote_and_a_quote_an_at() {
 fn a_reply_that_names_nothing_answers_the_latest_and_one_naming_a_stranger_none() {
     let all = says();
     assert_eq!(Comment::of("11:00", "Done.").answers(&all), ["3"]);
-    assert!(Comment::of("11:00", "@kim done").answers(&all).is_empty());
+    assert_eq!(
+        Comment::of("11:00", "@kim done").answers(&all),
+        Vec::<String>::new()
+    );
     assert!(
         Comment::of("10:00", "Done.").answers(&all).is_empty(),
         "nothing said before it"

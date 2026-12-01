@@ -82,7 +82,7 @@ fn an_empty_answer_parses_and_a_band_with_no_pr_has_no_count() {
     assert_eq!(answer.band.bands[0].count_words(), "");
     assert_eq!(answer.count(), 0);
     let nothing = Reviews::parse("{}").expect("no key is an empty answer");
-    assert!(nothing.band.bands.is_empty());
+    assert_eq!(nothing.band.bands, []);
 }
 
 #[test]

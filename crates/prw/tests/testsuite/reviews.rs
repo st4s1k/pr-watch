@@ -4780,7 +4780,7 @@ mod reviews_private_ticket_reads {
         "says": "The architecture removed the flag. Tenants all share it.", "link": ADR}]);
 
         round(&w, &server, json!([{"id": "d1", "verdict": "agree"}]));
-        assert!(questions(&server).is_empty());
+        assert_eq!(questions(&server), Vec::<Value>::new());
         round(&w, &server, against.clone());
         let asked = questions(&server);
         assert_eq!(asked.len(), 1, "{asked:?}");
@@ -5058,7 +5058,7 @@ mod reviews_queue {
         assert_eq!(reasons, ["hours", "limit"]);
 
         check(&w, T3);
-        assert!(running(&w).is_empty());
+        assert_eq!(running(&w), Vec::<String>::new());
         let queued = &card(&w, "orders#202")["queued"];
         assert_eq!(queued["held"]["reason"], "hours");
         assert_eq!(queued["held"]["until"], "2026-11-03T09:00:00Z");
@@ -5382,7 +5382,7 @@ mod reviews_quiet_wait {
         let w = World::new(CONFIG);
         world(&w, "me");
         check(&w, T1);
-        assert!(running(&w).is_empty());
+        assert_eq!(running(&w), Vec::<String>::new());
         let asked = common::reviewsworld::prw(&w, T1, &["review-now", "orders", "206"]);
         assert_eq!(asked.code, 0, "{}", asked.err);
         assert_eq!(
@@ -5600,7 +5600,7 @@ mod reviews_second_pass_words {
     fn automatic_review_queues_only_what_the_winning_level_starts() {
         let w = world(r#", "auto_review": false}]}"#, 4);
         check(&w, T1);
-        assert!(running(&w).is_empty());
+        assert_eq!(running(&w), Vec::<String>::new());
         let cards = w.s.prw(&["cards", "--json"]).json();
         assert!(
             cards["cards"]
@@ -5643,7 +5643,7 @@ mod reviews_second_pass_words {
         );
 
         check(&w, T1);
-        assert!(running(&w).is_empty());
+        assert_eq!(running(&w), Vec::<String>::new());
         let now = prw(&w, T1, &["review-now", "orders", "202"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 2)[1]);
@@ -5987,7 +5987,10 @@ mod reviews_words {
         let run = prw(&s, "s1", &["review", "resolve", "orders", "t-3"]);
         assert_eq!(run.code, 1, "{} {}", run.out, run.err);
         assert!(run.err.contains("begun by vic"), "{}", run.err);
-        assert!(with(&calls(&s), "resolveReviewThread").is_empty());
+        assert_eq!(
+            with(&calls(&s), "resolveReviewThread"),
+            Vec::<&String>::new()
+        );
     }
 
     #[test]
@@ -8267,7 +8270,7 @@ mod short_passes {
         let bad = session(&w, &["review", "conflict-end", "orders", "167"]);
         assert_eq!(bad.code, 1, "{}", bad.out);
         assert!(bad.err.contains("a.txt"), "{}", bad.err);
-        assert!(posts(&w).is_empty());
+        assert_eq!(posts(&w), Vec::<String>::new());
 
         write_file(&start, "## a.txt\nPR: edits the line.\nmain: edits it too.\nSuggested resolution:\n```\nboth lines\n```\n");
         let end = session(&w, &["review", "conflict-end", "orders", "167"]);
@@ -8278,7 +8281,7 @@ mod short_passes {
             sent[0].contains("Conflicts with main") && sent[0].contains("## a.txt"),
             "{sent:?}"
         );
-        assert!(deleted(&w).is_empty());
+        assert_eq!(deleted(&w), Vec::<String>::new());
 
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
@@ -8387,7 +8390,7 @@ mod short_passes {
         let bad = session(&w, &["review", "checks-end", "orders", "167"]);
         assert_eq!(bad.code, 1, "{}", bad.out);
         assert!(bad.err.contains("Verdict"), "{}", bad.err);
-        assert!(posts(&w).is_empty());
+        assert_eq!(posts(&w), Vec::<String>::new());
 
         write_file(&start, VERDICT_FILE);
         let end = session(&w, &["review", "checks-end", "orders", "167"]);
@@ -8478,7 +8481,7 @@ mod short_passes {
         );
         w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
-        assert!(deleted(w).is_empty());
+        assert_eq!(deleted(w), Vec::<String>::new());
     }
 
     fn comment_down(w: &World, verb: &str) -> usize {
@@ -8760,7 +8763,7 @@ mod short_passes {
             &["review", "checks-end", "orders", "167", "--none"][..],
         );
         ends_at_its_word(&w, words, "");
-        assert!(posts(&w).is_empty());
+        assert_eq!(posts(&w), Vec::<String>::new());
     }
 
     const CONFLICT_FILE: &str = "## a.txt\nPR: x\nmain: y\nSuggested resolution:\n```\nz\n```\n";
@@ -8802,7 +8805,7 @@ mod short_passes {
             &["review", "conflict-end", "orders", "167", "--none"][..],
         );
         ends_at_its_word(&w, words, "");
-        assert!(posts(&w).is_empty());
+        assert_eq!(posts(&w), Vec::<String>::new());
     }
 }
 

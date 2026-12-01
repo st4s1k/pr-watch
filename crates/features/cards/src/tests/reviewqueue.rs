@@ -231,7 +231,7 @@ fn a_short_pass_says_what_it_does_and_is_never_paused_or_stopped_as_a_review() {
     );
     let (run, queued) = (row_of(&status, "prs", 0), row_of(&status, "prs", 1));
     assert!(why(&run).starts_with("Investigating its failing checks"));
-    assert!(presses(&run).is_empty());
+    assert_eq!(presses(&run), Vec::<&str>::new());
     assert!(why(&queued).starts_with("conflict with main: suggestions"));
 }
 
@@ -400,7 +400,7 @@ fn a_pass_with_no_card_is_a_stub_with_no_presses_and_nothing_to_open() {
         ),
         (Some("web#90"), Some(true), Some("running"))
     );
-    assert!(presses(&theirs).is_empty());
+    assert_eq!(presses(&theirs), Vec::<&str>::new());
     assert!(theirs["opens"].is_null());
     let mine = row_of(&status, "mine", 0);
     assert_eq!(mine["key"], "api#91");
@@ -575,7 +575,7 @@ fn a_daily_limit_says_how_many_passes_ran_today() {
 #[test]
 fn nothing_to_say_gives_no_note_and_a_shut_down_watcher_says_so() {
     let mut status = answer();
-    assert!(notes(&status).is_empty());
+    assert_eq!(notes(&status), Vec::<String>::new());
     status["watcher"]["off"] = json!(true);
     with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
     assert_eq!(
@@ -589,7 +589,7 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     let mut status = answer();
     status["background"]["active"] = json!(false);
     status["background"]["why"] = json!("a rule in Settings leaves it off");
-    assert!(notes(&status).is_empty());
+    assert_eq!(notes(&status), Vec::<String>::new());
     with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
     assert_eq!(
         notes(&status),

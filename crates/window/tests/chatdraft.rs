@@ -186,7 +186,10 @@ fn an_edit_of_a_ticket_in_jira_is_updated_not_created() {
         posted(&seen, "/api/newticket/update"),
         vec![json!({"chat": "ab12cd34", "version": 2})]
     );
-    assert!(posted(&seen, "/api/newticket/create").is_empty());
+    assert_eq!(
+        posted(&seen, "/api/newticket/create"),
+        Vec::<serde_json::Value>::new()
+    );
 }
 
 #[test]
@@ -452,7 +455,7 @@ fn a_new_tickets_draft_is_read_with_its_words_and_its_body() {
     assert_eq!(words.needs, "");
     assert_eq!(words.updated, "Updated 14:33");
     assert_eq!(words.removes, ["Remove relates to SHOP-4664"]);
-    assert!(!draft.blocks.is_empty());
+    assert_ne!(draft.blocks, []);
 }
 
 #[test]
@@ -472,5 +475,5 @@ fn an_edits_draft_is_read_with_its_words_and_no_blocks() {
         draft.words.needs,
         "Jira still needs: Team. Ask for it in the chat."
     );
-    assert!(draft.blocks.is_empty());
+    assert_eq!(draft.blocks, []);
 }

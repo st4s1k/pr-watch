@@ -51,7 +51,7 @@ fn uninstall_asks_first_and_cancel_sends_nothing() {
     );
     harness.get_by_label("Cancel").click();
     harness.run_steps(4);
-    assert!(posts(&seen).is_empty());
+    assert_eq!(posts(&seen), []);
     assert!(!has(&harness, "Uninstall PR Watch?"));
 }
 

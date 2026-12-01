@@ -184,7 +184,7 @@ fn a_branch_an_open_pr_is_on_has_a_delete_branch_that_cannot_be_pressed() {
     assert!(harness
         .query_by_label("Delete feature/price on GitHub?")
         .is_none());
-    assert!(presses(&seen).is_empty());
+    assert_eq!(presses(&seen), []);
 }
 
 #[test]
@@ -310,7 +310,7 @@ fn escape_answers_the_question_with_no() {
     assert!(harness
         .query_by_label("Delete feature/bump on GitHub?")
         .is_none());
-    assert!(presses(&seen).is_empty());
+    assert_eq!(presses(&seen), []);
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn delete_merged_branches_asks_once_with_what_it_deletes_and_what_it_keeps() {
     harness.get_by_label("Delete 3 merged branches on GitHub?");
     harness.get_by_label("feature/cart (2 new commits) \u{b7} feature/bump \u{b7} feature/column");
     harness.get_by_label("Kept: feature/price, an open PR is on it.");
-    assert!(presses(&seen).is_empty());
+    assert_eq!(presses(&seen), []);
     harness.get_by_label("Cancel").click();
     harness.run_steps(6);
     assert!(presses(&seen).is_empty(), "Cancel sends nothing");

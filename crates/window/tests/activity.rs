@@ -247,7 +247,7 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
     scrolled_click(&mut harness, "Updated to v1.261.17");
     harness.step();
     assert!(!shown(&harness, Pane::Settings), "an update opens nothing");
-    assert!(opened_urls(&harness).is_empty());
+    assert_eq!(opened_urls(&harness), Vec::<String>::new());
 
     scrolled_click(&mut harness, "api #215: review pass, changes requested");
     harness.step();

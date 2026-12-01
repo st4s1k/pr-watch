@@ -982,7 +982,7 @@ mod tickets_assignee {
             .filter(|one| one.path == "/rest/api/3/search/jql")
             .map(|one| serde_json::from_str(&one.body).unwrap())
             .collect();
-        assert!(!searches.is_empty());
+        assert_ne!(searches, Vec::<Value>::new());
         for body in &searches {
             assert!(
                 body["fields"]
@@ -2678,7 +2678,7 @@ mod tickets_first_pr {
         let early = said("Add the void flag");
         assert_eq!(early.code, 2, "{}", early.out);
         assert!(early.err.contains("step"), "{}", early.err);
-        assert!(creates(&w).is_empty());
+        assert_eq!(creates(&w), Vec::<Vec<String>>::new());
         assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
 
         let opened = said("Add the void flag");
@@ -2876,7 +2876,7 @@ mod tickets_first_pr {
         );
         assert_eq!(run.code, 2, "{}", run.out);
         assert!(run.err.contains("nothing is staged"), "{}", run.err);
-        assert!(creates(&w).is_empty());
+        assert_eq!(creates(&w), Vec::<Vec<String>>::new());
         assert_eq!(kept(&w, KEY)["state"], "test");
     }
 
@@ -6266,7 +6266,7 @@ mod tickets_jira {
         assert_eq!(sent_to(&jira), ["41"]);
         let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
         check(&s);
-        assert!(sent_to(&jira).is_empty());
+        assert_eq!(sent_to(&jira), Vec::<String>::new());
     }
 
     const LEFT: &str = "PRJ-2: left in Pending, a part by hand is left: walk the flow";
@@ -7252,7 +7252,7 @@ mod tickets_on_it {
             refused.err
         );
         assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
-        assert!(moves_of(&w, "PRJ-2121", "pr_opened").is_empty());
+        assert_eq!(moves_of(&w, "PRJ-2121", "pr_opened"), Vec::<Value>::new());
         assert!(
             ctl("claim-ticket").out.contains("claimed already"),
             "the claim stays"
@@ -7858,7 +7858,7 @@ mod tickets_own {
         check(&w, LATER);
         assert!(claim_note(&w, "PRJ-2121").is_some(), "the claim stays");
         assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
-        assert!(pr_opened_moves(&w).is_empty());
+        assert_eq!(pr_opened_moves(&w), Vec::<Value>::new());
     }
 }
 
@@ -11490,7 +11490,7 @@ mod act_triage_assign {
         github(&w, &[(40, "PRJ-1", "open")]);
         check(&w, r#"{"PRJ-11": {"for": "you"}}"#);
         assert!(turns(&w).is_empty(), "a PR names the story: no turn");
-        assert!(puts(&jira).is_empty());
+        assert_eq!(puts(&jira), []);
     }
 
     #[test]
@@ -12669,7 +12669,7 @@ mod tickets_merged_lines {
     fn a_subtask_with_a_second_pr_open_changes_nothing() {
         let (jira, s) = world(&[original()], &[r#"{"id": "5"}"#], true);
         merge_of_prj_2(&s, &[(169, "PRJ-2", false), (168, "PRJ-3", false)]);
-        assert!(written(&jira).is_empty());
+        assert_eq!(written(&jira), Vec::<Value>::new());
     }
 
     #[test]
@@ -12694,7 +12694,7 @@ mod tickets_merged_lines {
             true,
         );
         merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
-        assert!(written(&jira).is_empty());
+        assert_eq!(written(&jira), Vec::<Value>::new());
         assert_eq!(errors(&s), 0);
     }
 

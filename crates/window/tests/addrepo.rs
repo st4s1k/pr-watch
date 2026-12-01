@@ -279,7 +279,7 @@ fn the_filter_keeps_rows_with_its_words() {
         "every word, case ignored"
     );
     open.filter = "nothing like it".into();
-    assert!(names(&open).is_empty());
+    assert_eq!(names(&open), Vec::<String>::new());
 }
 
 #[test]
@@ -344,7 +344,7 @@ fn a_failed_add_keeps_the_dialog_and_says_why() {
     harness.run_steps(4);
     harness.get_by_label("config.json is locked");
     assert!(harness.state().slot.is_some(), "the dialog stays open");
-    assert!(harness.state().said.is_empty());
+    assert_eq!(harness.state().said, Vec::<String>::new());
     harness.get_by_label("acme/ledger").click();
     harness.run_steps(4);
     assert_eq!(
@@ -463,7 +463,7 @@ fn the_watched_answer_parses() {
         }]
     );
     let old = MyPrs::parse(r#"{"band": {}}"#).expect("an older prw serve says no repos");
-    assert!(old.watched.is_empty());
+    assert_eq!(old.watched, []);
 }
 
 #[test]

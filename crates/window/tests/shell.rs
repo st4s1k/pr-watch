@@ -431,7 +431,7 @@ fn an_update_or_an_uninstall_ends_the_app_with_no_stop() {
     let mut quit = Quit::default();
     quit.leave_alone();
     quit.on_exit(&around);
-    assert!(told.calls().is_empty());
+    assert_eq!(told.calls(), Vec::<String>::new());
 }
 
 #[test]
@@ -877,10 +877,10 @@ fn quit_while_a_review_runs_asks_first_and_cancel_stops_nothing() {
         .running = vec!["api #209".into()];
     run.choose(Choice::Quit);
     run.harness.get_by_label("Quit PR Watch?");
-    assert!(run.told.calls().is_empty());
+    assert_eq!(run.told.calls(), Vec::<String>::new());
     run.harness.get_by_label("Cancel").click();
     run.step();
-    assert!(run.told.calls().is_empty());
+    assert_eq!(run.told.calls(), Vec::<String>::new());
     run.choose(Choice::Quit);
     run.harness.get_by_label("Quit").click();
     run.step();
@@ -1091,7 +1091,7 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
     shell.heard_to().send(Heard::Show).unwrap();
     assert_eq!(shell.poll(0.0, true), [Told::Heard(Heard::Show)]);
     shell.quit(1.0);
-    assert!(shell.poll(2.0, true).is_empty());
+    assert_eq!(shell.poll(2.0, true), []);
     told.finish_stop();
     assert_eq!(shell.poll(3.0, true), [Told::Exit]);
     assert!(shell.poll(4.0, true).is_empty(), "the exit is told once");

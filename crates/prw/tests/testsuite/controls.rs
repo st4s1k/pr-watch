@@ -397,10 +397,10 @@ mod controls_own {
         let closed = post(&server, "/api/chat/close", &json!({"id": id}));
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(closed["chat"]["state"], "ended");
-        assert!(!chat(&server, &id)["messages"]
-            .as_array()
-            .unwrap()
-            .is_empty());
+        assert_ne!(
+            *chat(&server, &id)["messages"].as_array().unwrap(),
+            Vec::<Value>::new()
+        );
         let again = post(&server, "/api/chat/close", &json!({"id": id}));
         assert_eq!(again["ok"], true, "closing twice is fine");
 

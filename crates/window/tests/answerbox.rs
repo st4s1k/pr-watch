@@ -77,7 +77,7 @@ fn enter_in_an_empty_box_sends_nothing() {
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state().sent, 0);
-    assert!(harness.state().text.is_empty());
+    assert_eq!(harness.state().text, "");
 }
 
 #[test]

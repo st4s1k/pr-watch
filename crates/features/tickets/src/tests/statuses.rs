@@ -43,7 +43,7 @@ fn the_kept_names_come_with_no_call_to_jira_and_none_before_a_read() {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute("CREATE TABLE serve (name TEXT PRIMARY KEY, value TEXT)", [])
         .unwrap();
-    assert!(Statuses::kept_names(&conn).is_empty());
+    assert_eq!(Statuses::kept_names(&conn), Vec::<String>::new());
     let found = json!({"names": ["Open", "Done"], "cats": {}, "ids": {}});
     keep::Keep::on(&conn)
         .serve_put(KEY, &found.to_string())

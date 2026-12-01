@@ -319,5 +319,5 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
         checkouts.leftovers(&home.pr(), "head"),
         ["b.txt", "notes.txt"]
     );
-    assert!(checkouts.leftovers(&home.pr(), "old").is_empty());
+    assert_eq!(checkouts.leftovers(&home.pr(), "old"), Vec::<String>::new());
 }

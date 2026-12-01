@@ -613,11 +613,7 @@ impl World for Real {
     }
 
     fn week_full(&mut self) -> bool {
-        let line = fs::read_to_string(self.state().join(".progress-usage"))
-            .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-        line.and_then(|line| line["Ok"]["week"].as_f64())
-            .is_some_and(|week| week >= 100.0)
+        usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
     }
 
     fn agy_until(&mut self) -> Option<i64> {

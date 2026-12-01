@@ -25,6 +25,7 @@ use self::gate::GateRun;
 use self::logs::{Logs, Row};
 use self::report::Report;
 use self::series::Series;
+use self::week::Reading;
 use crate::cmds::devhome::DevHome;
 use crate::Error;
 use jiff::tz::TimeZone;
@@ -199,6 +200,11 @@ impl World {
             "--calibrate" => self.calibrate(rest, now),
             _ => Err(Error::Usage("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into())),
         }
+    }
+
+    pub fn week_full(&self, now: i64) -> bool {
+        let rows = Logs::new(self).since(now - WEEK);
+        Reading::week_now(self, now, &rows).is_some_and(|(used, _)| used >= 100.0)
     }
 
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {

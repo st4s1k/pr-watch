@@ -1,7 +1,7 @@
 use super::extra::Extra;
 use super::falls::Falls;
 use super::week::Reading;
-use super::{World, MINUTE};
+use super::{World, MINUTE, WEEK};
 use serde_json::{json, Map, Value};
 
 pub struct Real {
@@ -102,6 +102,7 @@ impl Real {
             if let Some(real) = age
                 .filter(|a| *a < Real::KEPT)
                 .and_then(|_| Real::of(w, &kept))
+                .filter(|real| real.week_reset > now)
             {
                 return Some(real);
             }
@@ -118,6 +119,18 @@ impl Real {
         let kept = Value::Object(kept);
         w.put(&file, &kept);
         w.put(&w.usage("usage-anchor.json"), &kept);
-        Real::of(w, &kept)
+        Real::of(w, &kept).map(|real| real.after_reset(now))
+    }
+
+    fn after_reset(mut self, now: i64) -> Real {
+        if self.week_reset <= now {
+            self.week = 0.0;
+            self.raw.insert("week".into(), json!(0.0));
+            self.raw.remove("rose");
+            while self.week_reset <= now {
+                self.week_reset += WEEK;
+            }
+        }
+        self
     }
 }

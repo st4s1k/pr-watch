@@ -210,7 +210,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A review's commands say why, and pr-watch's own sessions are held to it.](decisions/a-reviews-commands-say-why-and-pr-watchs-own.md)** — 2026-10-08
 - **[A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.](decisions/a-review-pass-does-pr-watchs-bookkeeping-in-two.md)** — 2026-10-30
 - **[Every review pass ends with one triage note](decisions/every-review-pass-ends-with-one-triage-note.md)** — 2026-11-10
-- **[Phone access is Same Wi-Fi only.](decisions/phone-access-is-same-wi-fi-only.md)** — 2026-09-30
 - **[Settings resolve per repo and author; the first is what a review may do.](decisions/settings-resolve-per-repo-and-author-the-first-is.md)** — 2026-10-02
 - **[The rules are four groups, checked as they are edited, with the effective settings under them.](decisions/the-rules-are-four-groups-checked-as-they-are.md)** — 2026-10-06
 - **[A group's whole name shows: the names take one column as wide as the longest.](decisions/a-groups-whole-name-shows-the-names-take-one.md)** — 2026-10-08
@@ -322,7 +321,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).](decisions/pr-watch-measures-itself-with-tracing-spans-kept-a.md)** — 2026-11-27
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
-- **[The window owns what is open; prw owns the data (2026-11-23).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
+- **[The window owns what is open; the data code owns the data (2026-11-23; one process, 2026-12-01).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04
 - **[The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).](decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md)** — 2026-09-26
 - **[Claude Code is logged out only when it says so.](decisions/claude-code-is-logged-out-only-when-it-says-so.md)** — 2026-10-06
@@ -341,7 +340,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A session PR Watch starts in tmux gets its own Docker config, `<state_dir>/docker`, never Docker Desktop's helper](decisions/a-session-pr-watch-starts-in-tmux-gets-its-own.md)** — 2026-10-13
 - **[After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true and the QA note in the story's one status comment; PR Watch moves the ticket in Jira.](decisions/after-its-pr-merges-pr-watchs-session-on-the.md)** — 2026-10-13
 - **[A hand lends the commands it names; a release lends its new words (2026-10-19).](decisions/a-hand-lends-the-commands-it-names-a-release-lends.md)** — 2026-10-19
-- **[PR Watch's commands in Rust are subcommands of one binary, `prw` (2026-10-19; the trial ended in Rust's favour, 2026-10-29).](decisions/pr-watchs-commands-in-rust-are-subcommands-of-one.md)** — 2026-10-19
+- **[PR Watch's commands in Rust are subcommands of two binaries: `prw` for reviews, `dlvr` for the rest (2026-12-01).](decisions/pr-watchs-commands-in-rust-are-subcommands-of-one.md)** — 2026-10-19
 - **[Jira moves map each point of a ticket's work to a status, by itself or asked first (2026-10-19).](decisions/jira-moves-map-each-point-of-a-tickets-work-to-a.md)** — 2026-10-19
 - **[PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).](decisions/pr-watch-logs-the-time-worked-on-each-subtask-in.md)** — 2026-11-04
 - **[PR Watch reads your plan's usage only after you turn the read on (2026-10-19).](decisions/pr-watch-reads-your-plans-usage-only-after-you.md)** — 2026-10-19
@@ -360,7 +359,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The Rust plan's last calls (2026-10-30).](decisions/the-rust-plans-last-calls.md)** — 2026-10-30
 - **[The first run is one screen, two when something blocks, and Settings holds the rest; the Rust setup item builds both (2026-10-30).](decisions/the-first-run-is-one-screen-two-when-something.md)** — 2026-10-30
 - **[Every script that ships with the app becomes a `prw` command, the skills' Python helpers too; `watch-events.sh` goes (2026-10-30).](decisions/every-script-that-ships-with-the-app-becomes-a-prw.md)** — 2026-10-30
-- **[`prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).](decisions/prw-serve-takes-its-saved-port-again-after-a.md)** — 2026-10-30
 - **[The pages' templates are minijinja's, read from files while developing and packed into the binary in a release (2026-10-30).](decisions/the-pages-templates-are-minijinjas-read-from-files.md)** — 2026-10-30
 - **[The page's small memory lives in pr-watch.db, not in the browser (2026-10-30).](decisions/the-pages-small-memory-lives-in-pr-watch-db-not-in.md)** — 2026-10-30
 - **[Every irreversible act has its own test, and the page's controls are listed before the switch (2026-10-30).](decisions/every-irreversible-act-has-its-own-test-and-the.md)** — 2026-10-30
@@ -460,7 +458,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[What a push fixed lives in the Push step, one row per fix, no hover box.](decisions/what-a-push-fixed-lives-in-the-push-step-one-row.md)** — 2026-10-27
 - **[prw's tables are enums with rows as data, in their feature's crate; the door reads only the data (2026-10-30).](decisions/prws-tables-are-enums-with-rows-as-data-in-their.md)** — 2026-10-30
 - **[A session says what it does through its hooks, never by its screen (prw, 2026-10-30).](decisions/a-session-says-what-it-does-through-its-hooks.md)** — 2026-10-29
-- **[The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).](decisions/the-check-loop-runs-inside-prw-serve-one-check-at.md)** — 2026-10-30
+- **[The check loop runs inside the app, one check at a time (2026-10-30; no `prw serve`, 2026-12-01).](decisions/the-check-loop-runs-inside-prw-serve-one-check-at.md)** — 2026-10-30
 - **[Pushing is the app's job, and a session only stages (prw, 2026-10-30).](decisions/pushing-is-the-apps-job-and-a-session-only-stages.md)** — 2026-10-27
 - **[Errors, Health and the logs are read through prw (prw, 2026-10-30).](decisions/errors-health-and-the-logs-are-read-through-prw.md)** — 2026-10-30
 - **[Auto-fix starts the fix session, and its words are the fix table's (prw, 2026-10-30).](decisions/auto-fix-starts-the-fix-session-and-its-words-are.md)** — 2026-10-30
@@ -551,7 +549,9 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Each type is tested alone: its parts come in through traits, and its test mocks them (2026-11-22).](decisions/each-type-is-tested-alone-its-parts-come-in.md)** — 2026-11-22
 - **[The window's controls list is its feature map: one test presses each listed control by label](decisions/the-windows-controls-list-is-its-feature-map-one.md)** — 2026-11-23
 - **[The devboard's ship runs fmt and clippy like the app's](decisions/the-devboards-ship-runs-fmt-and-clippy-like-the.md)** — 2026-11-23
-- **[The window never goes through a `prw` command; `prw` commands are for agents.](decisions/the-window-never-goes-through-a-prw-command.md)** — 2026-11-23
+- **[The window never goes through a command: it calls the Rust code in its own process (2026-12-01).](decisions/the-window-never-goes-through-a-prw-command.md)** — 2026-11-23
+- **[Two tools, kept apart in the code: `prw` reviews, `dlvr` delivers (2026-12-01).](decisions/two-tools-prw-reviews-others-prs-dlvr-delivers-yours.md)** — 2026-12-01
+- **[There is no server: the app is one process that holds the window and the loops (2026-12-01).](decisions/there-is-no-server-the-app-is-one-process-that.md)** — 2026-12-01
 - **[The runners' cargo builds on a disk of its own, whose fsevents log is off](decisions/the-runners-cargo-builds-on-a-disk-of-its-own.md)** — 2026-11-24
 - **[At most two cargo builds at once on this Mac](decisions/at-most-two-cargo-builds-at-once-on-this-mac.md)** — 2026-11-24
 - **[The window never waits: a wait on GitHub, Jira, git or a session shows a marker in its own place (2026-11-24).](decisions/the-window-never-waits-whatever-waits-on-github-ji.md)** — 2026-11-24
@@ -571,3 +571,5 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-11-23) The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31
 - **[(Retired 2026-11-23) The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09
 - **[(Retired 2026-11-26) Antigravity's quota shows behind a Quota link by its switch (2026-10-30).](decisions/antigravitys-quota-shows-behind-a-quota-link-by.md)** — 2026-10-30
+- **[(Retired 2026-12-01) `prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).](decisions/prw-serve-takes-its-saved-port-again-after-a.md)** — 2026-10-30
+- **[(Retired 2026-12-01) Phone access is Same Wi-Fi only.](decisions/phone-access-is-same-wi-fi-only.md)** — 2026-09-30

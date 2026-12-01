@@ -2,10 +2,10 @@
 name: prw-serve-takes-its-saved-port-again-after-a
 date: 2026-10-30
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# `prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).
+# (Retired 2026-12-01) `prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).
 
 The page keeps its own
 small state in the browser's localStorage (the open tab, folded bands, unsent chat text, the theme's copy, the tour's
@@ -18,3 +18,5 @@ Then (2026-10-30): the page's small memory moves into pr-watch.db ("The page's s
 in the browser"). So the port is kept for the phone's address instead (same Wi-Fi, at that port), and a new port
 would break it. The old page, until its cards move to htmx, still files its localStorage per port. Was: the port
 protected the page's localStorage.
+Retired 2026-12-01: there is no server and no port any more. "There is no server: the app is one process that holds the
+window and the loops" replaced it.

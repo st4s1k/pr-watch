@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# PR Watch's commands in Rust are subcommands of one binary, `prw` (2026-10-19; the trial ended in Rust's favour, 2026-10-29).
+# PR Watch's commands in Rust are subcommands of two binaries: `prw` for reviews, `dlvr` for the rest (2026-12-01).
 
 The source is `crates/` (one cargo workspace; it was `rust/` until 2026-11-06, crate `prw`); `prw
 libfile <path> [<entry>]` is the first and replaced `bin/jarentry.py`. The binary is `bin/prw` (built, never tracked).
@@ -15,7 +15,11 @@ jars and `.pom` files, this checkout's `node_modules` and `.venv/lib`, Go's and 
 leaves them. "This checkout" is the nearest folder up from the working directory that holds `.git`. This does not
 reopen "PR Watch stays Python". The trial measures, the maintainer decides.
 Was: PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).
+Was (until 2026-12-01): one binary `prw` held every part.
 Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
 runs on. A Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
 Then (2026-10-29): the trial ends in Rust's favour. Every piece PR Watch moves out of Python becomes a `prw`
 subcommand ("PR Watch moves to Rust one piece at a time").
+Then (2026-12-01): two binaries, built from the one workspace. `prw` is the review tool. `dlvr` is today's `prw`
+renamed, with My PRs and My tickets ("Two tools, kept apart in the code"). `libfile` and the other shared words stay in
+both where a session needs them.

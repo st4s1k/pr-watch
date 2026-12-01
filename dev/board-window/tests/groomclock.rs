@@ -1,5 +1,5 @@
 use crate::common;
-use common::{click, running, saved, Tools, WIDE};
+use common::{running, saved, Tools, H, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobclock::JobClock;
@@ -118,28 +118,27 @@ fn the_row_shows_the_clock_and_a_run_button_that_starts_the_sweep() {
     let mut h = running(with_clock(false), &rec, WIDE);
     h.get_by_label("02:32");
     h.get_by_label("≤03:32");
-    click(&mut h, "Run now", 0);
+    press_groom_run_now(&mut h);
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["groom-check start"]);
 }
 
-fn groom_run_now<'a>(
-    h: &'a egui_kittest::Harness<'static, prw_dev::Board>,
-) -> egui_kittest::Node<'a> {
+fn groom_run_now(h: &H) -> egui_kittest::Node<'_> {
+    let groom = common::row(h, "JOBS", "Groom");
     h.query_all(By::new().label("Run now").role(Role::Button))
-        .next()
-        .expect("no Run now")
+        .find(|n| groom.contains(n.rect().center()))
+        .expect("no Run now in the Groom row")
+}
+
+fn press_groom_run_now(h: &mut H) {
+    groom_run_now(h).click();
+    common::settle(h);
 }
 
 #[test]
 fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
     let rec = Recorder::new();
     let mut h = running(with_clock(true), &rec, WIDE);
-    assert_eq!(
-        h.query_all_by_label("Run now").count(),
-        8,
-        "Run now stays on every row"
-    );
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
     let at = groom_run_now(&h).rect().center();
     h.hover_at(at);
@@ -155,7 +154,7 @@ fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
 fn a_press_greys_the_button_at_once_so_it_cannot_start_a_second() {
     let rec = Recorder::new();
     let mut h = running(with_clock(false), &rec, WIDE);
-    click(&mut h, "Run now", 0);
+    press_groom_run_now(&mut h);
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
 }
 

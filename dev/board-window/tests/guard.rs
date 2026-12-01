@@ -1,4 +1,4 @@
-use prw_dev::guard::Guard;
+use prw_dev::guard::{Guard, RULES};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -118,7 +118,7 @@ fn an_agent_at_max_runs_only_on_fable() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_its_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe)
         .stdin(Stdio::piped())
@@ -135,8 +135,14 @@ fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 15);
-    assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
+    let printed = String::from_utf8_lossy(&list.stdout);
+    let names: Vec<&str> = printed
+        .lines()
+        .filter_map(|line| line.split_once(": ").map(|(name, _)| name))
+        .collect();
+    let rules: Vec<&str> = RULES.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, rules);
+    assert!(!printed.contains("build-load"));
     for gone in [
         "quiz-decisions",
         "quiz-away",
@@ -144,10 +150,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
         "quiz-words",
         "relative-link",
     ] {
-        assert!(
-            !String::from_utf8_lossy(&list.stdout).contains(gone),
-            "{gone} is back"
-        );
+        assert!(!printed.contains(gone), "{gone} is back");
     }
 }
 

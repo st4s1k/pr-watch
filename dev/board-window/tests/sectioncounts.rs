@@ -26,7 +26,7 @@ fn all_in(state: &str) -> Value {
 }
 
 #[test]
-fn five_green_rows_read_five_working_and_nothing_more() {
+fn green_rows_read_as_working_and_nothing_more() {
     assert_eq!(say(RowState::counts(&all_in("Running"))), "5 working");
 }
 

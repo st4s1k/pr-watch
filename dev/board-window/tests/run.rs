@@ -1267,7 +1267,7 @@ fn each_link_opens_its_page() {
 }
 
 #[test]
-fn both_by_size_rows_show_and_a_pick_writes_one_cell() {
+fn by_size_rows_show_and_a_pick_writes_one_cell() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Settings");

@@ -107,7 +107,7 @@ fn a_press_on_the_parts_row_opens_the_list() {
 }
 
 #[test]
-fn thirty_eight_parts_show_eight_rows() {
+fn a_long_parts_list_opens_on_its_last_page() {
     let mut h = building(Some(parts(38)));
     fold(&mut h, "Part 37 of 38");
     assert!(says(&h, "31–38 of 38"), "the page is not the last eight");

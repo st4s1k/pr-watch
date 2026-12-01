@@ -8,6 +8,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::testsjob::Outcome;
+use prw_dev::theme::CONTROL_HIGH;
 use prw_dev::{drawn, Board, Drawn, Recorder};
 use serde_json::Value;
 use std::fs;
@@ -206,6 +207,19 @@ pub fn click_in(h: &mut H, key: &str, name: &str) {
         .unwrap_or_else(|| panic!("no {name} button in {key}"))
         .click();
     settle(h);
+}
+
+pub fn row(h: &H, key: &str, words: &str) -> Rect {
+    let frame = card(h, key).frame;
+    let found = h
+        .query_all_by_label(words)
+        .map(|n| n.rect().center())
+        .find(|at| frame.contains(*at))
+        .unwrap_or_else(|| panic!("no {words} row in {key}"));
+    Rect::from_x_y_ranges(
+        frame.x_range(),
+        (found.y - CONTROL_HIGH / 2.0)..=(found.y + CONTROL_HIGH / 2.0),
+    )
 }
 
 pub fn choose(h: &mut H, dropdown: &str, option: &str) {

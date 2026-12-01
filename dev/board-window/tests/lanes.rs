@@ -6,7 +6,7 @@ use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
 use prw_dev::reader::flight::{Flight, InFlight};
-use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::queue::QueueRow;
 use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
@@ -388,7 +388,7 @@ fn the_lane_line_is_below_the_top_bar() {
         check_logs: vec![],
         parts: None,
         step: None,
-        vip: false,
+        priority: Default::default(),
         earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
@@ -436,11 +436,14 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
 }
 
 #[test]
-fn a_vip_row_has_a_bar_and_a_tint() {
+fn urgent_and_high_rows_have_a_bar_and_a_tint() {
     use prw_dev::theme::VIOLET;
     let mut r = world(false);
     common::queue(&mut r, "refactor", |q| {
-        q.rows.iter_mut().take(2).for_each(|x| x.vip = true)
+        q.rows
+            .iter_mut()
+            .take(2)
+            .for_each(|x| x.priority = Priority::High)
     });
     let mut h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
@@ -449,10 +452,10 @@ fn a_vip_row_has_a_bar_and_a_tint() {
             common::click_in(&mut h, "REFACTOR QUEUE", "Title");
         }
         assert!(
-            words(&h, "VIP · 2").is_empty(),
+            words(&h, "High · 2").is_empty(),
             "no label row (sorted: {sorted})"
         );
-        let (vip, plain) = (
+        let (marked, plain) = (
             words(&h, "Title of rust-serve").remove(0),
             words(&h, "Title of rust-chat").remove(0),
         );
@@ -460,26 +463,26 @@ fn a_vip_row_has_a_bar_and_a_tint() {
             .into_iter()
             .filter(|r| r.width() < 3.0 && frame.contains_rect(*r))
             .collect();
-        assert_eq!(bars.len(), 2, "one bar for each VIP row (sorted: {sorted})");
+        assert_eq!(bars.len(), 2, "one bar for each high row (sorted: {sorted})");
         let on = |rs: &[Rect], t: &Text| rs.iter().any(|r| r.y_range().contains(t.rect.center().y));
         assert!(
-            on(&bars, &vip) && !on(&bars, &plain),
-            "the bar is on the VIP row only (sorted: {sorted})"
+            on(&bars, &marked) && !on(&bars, &plain),
+            "the bar is on the high rows only (sorted: {sorted})"
         );
         assert!(
             bars.iter()
-                .all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < vip.rect.left()),
+                .all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < marked.rect.left()),
             "a bar is a row high"
         );
         let tints = fills(&h, VIOLET.gamma_multiply(0.10));
         assert!(
-            on(&tints, &vip) && !on(&tints, &plain),
-            "the tint is on the VIP row only (sorted: {sorted})"
+            on(&tints, &marked) && !on(&tints, &plain),
+            "the tint is on the high rows only (sorted: {sorted})"
         );
         assert_eq!(
-            vip.rect.left(),
+            marked.rect.left(),
             plain.rect.left(),
-            "a VIP title stands where a plain one does"
+            "a high title stands where a plain one does"
         );
     }
     let in_queue = |w: &str| {
@@ -489,18 +492,19 @@ fn a_vip_row_has_a_bar_and_a_tint() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        in_queue("VIP").len(),
+        in_queue("high").len(),
         1,
-        "the head says VIP once, no pill on a row"
+        "the head says high once"
     );
+    assert_eq!(in_queue("High").len(), 2, "a pill on each high row");
     assert!(
         in_queue("2").iter().any(|t| t.colour == VIOLET),
         "its count is violet"
     );
-    common::picture(&mut h, "vip-bar-and-tint", Some(frame));
+    common::picture(&mut h, "priority-bar-and-tint", Some(frame));
 }
 
-fn running(vip: bool) -> H {
+fn running(priority: Priority) -> H {
     let mut r = world(false);
     let stage = |name, state| Stage {
         name,
@@ -533,7 +537,7 @@ fn running(vip: bool) -> H {
         check_logs: vec![],
         parts: None,
         step: None,
-        vip,
+        priority,
         earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
@@ -543,10 +547,10 @@ fn running(vip: bool) -> H {
 }
 
 #[test]
-fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
+fn a_high_item_in_flight_has_a_tag_and_a_violet_bar() {
     use prw_dev::theme::{GREEN, VIOLET};
-    for vip in [true, false] {
-        let mut h = running(vip);
+    for priority in [Priority::High, Priority::Medium] {
+        let mut h = running(priority);
         let frame = card(&h, "REFACTOR IN FLIGHT").frame;
         let bar = |c| {
             fills(&h, c)
@@ -554,7 +558,7 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
                 .filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r))
                 .count()
         };
-        let tags: Vec<Text> = words(&h, "VIP")
+        let tags: Vec<Text> = words(&h, "High")
             .into_iter()
             .filter(|t| frame.contains_rect(t.rect))
             .collect();
@@ -562,24 +566,24 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
             .into_iter()
             .find(|t| frame.contains_rect(t.rect))
             .expect("the title");
-        if vip {
-            assert_eq!(tags.len(), 1, "one VIP tag in In flight");
+        if priority == Priority::High {
+            assert_eq!(tags.len(), 1, "one High tag in In flight");
             assert!(
                 tags[0].rect.left() > title.rect.right()
                     && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0,
                 "the tag is right of the title"
             );
             assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
-            common::picture(&mut h, "vip-in-flight", Some(frame));
+            common::picture(&mut h, "high-in-flight", Some(frame));
         } else {
-            assert!(tags.is_empty(), "no VIP tag on a plain item");
+            assert!(tags.is_empty(), "no tag on a medium item");
             assert_eq!((bar(VIOLET), bar(GREEN)), (0, 1), "the bar is green");
         }
     }
 }
 
 #[test]
-fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_line() {
+fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_line() {
     use prw_dev::theme::{GREEN, VIOLET};
     let case = common::Case::new("lanes");
     let title = "My tickets in Rust: Start and the plan as the old app did them";
@@ -589,10 +593,7 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
         json!({"title": title, "size": "L"}),
     );
     case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
-    case.tools.file(
-        "state/vip-refactor.json",
-        &json!([{"item": "my-tickets"}]).to_string(),
-    );
+    case.tools.priority("refactor", "my-tickets", "high");
     let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
     case.tools.file(
         "state/queue.log",
@@ -603,7 +604,7 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     at.overlay(&mut prw_dev::reader::Kept::default(), &mut read);
     let mut h = board(read, 2200.0);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    let tags: Vec<Text> = words(&h, "VIP")
+    let tags: Vec<Text> = words(&h, "High")
         .into_iter()
         .filter(|t| frame.contains_rect(t.rect))
         .collect();
@@ -622,7 +623,7 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     assert_eq!(
         tags.len(),
         2,
-        "a VIP tag on the flight and one on the Building line"
+        "a High tag on the flight and one on the Building line"
     );
     let right_of = |tag: &Text, title: &Text| {
         tag.rect.left() > title.rect.right() - 1.0
@@ -639,14 +640,14 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
             .count()
     };
     assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
-    common::picture(&mut h, "vip-in-flight-real", Some(frame));
+    common::picture(&mut h, "high-in-flight-real", Some(frame));
 }
 
 #[test]
-fn the_head_shows_no_vip_while_no_row_is_vip() {
+fn the_head_counts_no_high_while_no_row_is_high() {
     let h = board(world(false), 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
-    assert!(words(&h, "VIP")
+    assert!(words(&h, "high")
         .iter()
         .all(|t| !frame.contains_rect(t.rect)));
 }

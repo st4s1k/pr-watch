@@ -4,6 +4,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::reader::errors::Status;
 use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::items::Priority;
 use prw_dev::reader::testsjob::JobState;
 use prw_dev::{drawn, Board, Drawn};
 
@@ -590,30 +591,27 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
 }
 
 #[test]
-fn a_vip_row_offers_un_vip() {
+fn a_high_row_offers_the_four_priorities_in_its_menu() {
     let read = saved();
     let queue = common::queue_of(&read, "tools");
-    let vip = queue
+    let high = queue
         .rows
         .iter()
-        .find(|x| x.vip)
-        .expect("a VIP item in the read's Tools queue");
-    let title: String = vip.title.chars().take(30).collect();
+        .find(|x| x.priority == Priority::High)
+        .expect("a high item in the read's Tools queue");
+    let title: String = high.title.chars().take(30).collect();
     let mut h = board(WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    h.get_all_by_label_contains(&title)
-        .next()
-        .unwrap()
-        .click_secondary();
-    settle(&mut h);
-    settle(&mut h);
-    let buttons = |h: &Harness<'static, Board>, name: &str| {
-        h.query_all(By::new().label(name).role(Role::Button))
-            .count()
-    };
-    assert_eq!(buttons(&h, "VIP"), 0, "a VIP row offers VIP again");
-    assert_eq!(buttons(&h, "un-VIP"), 1, "a VIP row does not offer un-VIP");
+    common::open_priority(&mut h, &title);
+    for level in ["Urgent", "High", "Medium", "Low"] {
+        assert!(
+            h.query_all(By::new().label(level).role(Role::Button))
+                .count()
+                >= 1,
+            "no {level} in the submenu"
+        );
+    }
 }
 
 fn words(h: &Harness<'static, Board>) -> Vec<String> {

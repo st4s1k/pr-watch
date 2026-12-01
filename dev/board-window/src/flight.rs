@@ -5,6 +5,7 @@ use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::read::{gate_wait, holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
+use crate::reader::items::Priority;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
@@ -75,19 +76,19 @@ impl FlightPart {
                     Some(x),
                 ) = (&l.runner, &l.flight, building)
                 {
-                    return Self::building_row(ui, l.key, x, x.priority.goes_first());
+                    return Self::building_row(ui, l.key, x, x.priority);
                 }
                 match (&l.runner, &l.flight) {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
-                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.priority.goes_first()) {
+                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.priority) {
                             b.press_stage(l.key, name, f);
                         }
                         if let Some(x) = building
                             .filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item))
                         {
-                            Self::building_row(ui, l.key, x, x.priority.goes_first());
+                            Self::building_row(ui, l.key, x, x.priority);
                         }
                     }
                     (_, Ok(InFlight::Released { version, at })) => {
@@ -136,13 +137,13 @@ impl FlightPart {
         );
     }
 
-    fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, vip: bool) {
+    fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, priority: Priority) {
         grid(ui, &format!("{key} building"), 2, |ui| {
             row(ui, "Building", |ui| {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
                 let gap = ui.spacing().item_spacing.x;
-                let tag = if vip {
-                    Widths::text(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap
+                let tag = if priority.goes_first() {
+                    Widths::text(ui.ctx(), priority.label(), semibold(SMALL)) + 12.0 + gap
                 } else {
                     0.0
                 };
@@ -165,8 +166,8 @@ impl FlightPart {
                             regular(BODY),
                             TEXT,
                         );
-                        if vip {
-                            pill(ui, "VIP", Tone::Vip, false);
+                        if priority.goes_first() {
+                            priority.pill(ui);
                         }
                     },
                 );
@@ -279,15 +280,15 @@ impl FlightPart {
         f: &Flight,
         unit: Option<f64>,
         session: Option<RunnerSession>,
-        vip: bool,
+        priority: Priority,
     ) -> Option<StageName> {
         let web = b.web.clone();
         let web = web.as_str();
         let steps = session.is_some();
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
-            if vip {
-                pill(ui, "VIP", Tone::Vip, false);
+            if priority.goes_first() {
+                priority.pill(ui);
             }
         });
         let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
@@ -308,7 +309,11 @@ impl FlightPart {
         ui.add(
             egui::ProgressBar::new(Self::progress(&f.stages))
                 .desired_height(4.0)
-                .fill(if vip { VIOLET } else { GREEN }),
+                .fill(if priority.goes_first() {
+                    VIOLET
+                } else {
+                    GREEN
+                }),
         );
         if !f.earlier.is_empty() {
             quiet(ui, &f.earlier, TEXT3);

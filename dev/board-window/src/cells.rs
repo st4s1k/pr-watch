@@ -218,10 +218,11 @@ impl<'a> Cells<'a> {
                 if !words.is_empty() {
                     pill(ui, words, Self::pill_tone(words), false);
                 }
-                if r.vip {
-                    pill(ui, "VIP", Tone::Vip, false);
+                if r.priority.goes_first() {
+                    r.priority.pill(ui);
                 }
             }
+            Cell::Priority => r.priority.pill(ui),
             Cell::Quiet => {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
             }

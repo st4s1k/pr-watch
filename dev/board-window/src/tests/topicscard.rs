@@ -34,19 +34,19 @@ fn heading_counts_each_state_word_in_order() {
 }
 
 #[test]
-fn heading_counts_vip_first() {
-    let all = vec![topic("waiting, VIP (a red main)"), topic("digging")];
+fn heading_counts_high_first() {
+    let all = vec![topic("waiting, high (a red main)"), topic("digging")];
     let got: Vec<(String, String, Tone)> = TopicsCard::heading_facts(&all)
         .into_iter()
         .map(|f| (f.value, f.what, f.tone))
         .collect();
-    assert_eq!(got[0], ("1".to_string(), "VIP".to_string(), Tone::Vip));
+    assert_eq!(got[0], ("1".to_string(), "high".to_string(), Tone::Vip));
     assert_eq!(got.len(), 3);
 }
 
 #[test]
-fn heading_does_not_count_a_closed_vip_topic() {
-    let all = vec![topic("closed, VIP (a red main)"), topic("digging")];
+fn heading_does_not_count_a_closed_high_topic() {
+    let all = vec![topic("closed, high (a red main)"), topic("digging")];
     let got = TopicsCard::heading_facts(&all);
-    assert!(got.iter().all(|f| f.what != "VIP"));
+    assert!(got.iter().all(|f| f.what != "high"));
 }

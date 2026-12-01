@@ -1,12 +1,14 @@
 use crate::controls::Controls;
 use crate::icons::Icon;
+use crate::reader::items::Priority;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, Table};
-use crate::theme::{AMBER, VIOLET};
+use crate::theme::{AMBER, ICON_BOX, TEXT2, VIOLET};
 use crate::Board;
 use eframe::egui::{self, vec2, Rect, Response, Ui};
 
-pub const TIP: &str = "Right-click: Park, VIP, Pause here";
+pub const TIP: &str = "Right-click: Park, Priority, Pause here";
+pub const PRIORITY: &str = "Priority";
 pub const STOPS: &str = "Builds stop before this item";
 
 type Act<'a> = dyn Fn(&str, &Row) -> Cmd + 'a;
@@ -44,22 +46,45 @@ impl RowMenu {
         }
     }
 
+    fn offers(act: &Act, words: &str, r: &Row) -> bool {
+        let words = if words == PRIORITY {
+            Priority::High.label()
+        } else {
+            words
+        };
+        !act(words, r).is_empty()
+    }
+
     pub fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
-        !r.building && list.iter().any(|(_, w)| !act(w, r).is_empty())
+        !r.building && list.iter().any(|(_, w)| Self::offers(act, w, r))
     }
 
     pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
-        for &(icon, orig) in list.iter().filter(|(_, w)| !act(w, r).is_empty()) {
-            let (icon, words) = match (orig, &r.lifter) {
-                ("VIP", Some(by)) if r.vip => (Icon::Unvip, format!("un-VIP {}", by.title)),
-                ("VIP", None) if r.vip => (Icon::Unvip, "un-VIP".to_string()),
-                ("Pause here", _) if r.pause == PauseMark::Yours => {
-                    (Icon::Close, "Unpause".to_string())
-                }
-                _ => (icon, orig.to_string()),
+        for &(icon, orig) in list.iter().filter(|(_, w)| Self::offers(act, w, r)) {
+            if orig == PRIORITY {
+                Self::priority_menu(ui, b, icon, act, r);
+                continue;
+            }
+            let (icon, words) = match orig {
+                "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Unpause"),
+                _ => (icon, orig),
             };
-            Controls::row_action(ui, b, icon, &words, &r.title, act(orig, r));
+            Controls::row_action(ui, b, icon, words, &r.title, act(orig, r));
         }
+    }
+
+    fn priority_menu(ui: &mut Ui, b: &mut Board, icon: Icon, act: &Act, r: &Row) {
+        ui.menu_button((icon.image(ICON_BOX, TEXT2), PRIORITY), |ui| {
+            for level in Priority::ALL {
+                let mark = if level == r.priority {
+                    Icon::Fine
+                } else {
+                    Icon::Pending
+                };
+                let words = level.label();
+                Controls::row_action(ui, b, mark, words, &r.title, act(words, r));
+            }
+        });
     }
 
     pub fn menu(res: Response, b: &mut Board, t: &Table, r: &Row) {
@@ -100,12 +125,12 @@ impl RowMenu {
     }
 
     pub fn tint(ui: &Ui, r: &Row, first: bool) {
-        if r.vip {
+        if r.priority.goes_first() {
             prw_ui::tables::TableParts::row_tint(ui, VIOLET.gamma_multiply(0.10));
             if first {
                 let strip = prw_ui::tables::TableParts::row_bar(ui, VIOLET);
                 if let Some(by) = &r.lifter {
-                    Self::why_vip(ui, strip, &by.title);
+                    Self::why_lifted(ui, strip, r.priority, &by.title);
                 }
             }
         }
@@ -114,11 +139,11 @@ impl RowMenu {
         }
     }
 
-    fn why_vip(ui: &Ui, strip: Rect, marked: &str) {
-        let hover = format!("VIP because {marked} needs it");
+    fn why_lifted(ui: &Ui, strip: Rect, level: Priority, by: &str) {
+        let hover = format!("{} because {by} needs it", level.word());
         let place = Rect::from_min_size(strip.min, vec2(8.0, strip.height()));
         let mark = ui
-            .interact(place, ui.scope_id().with("vip-why"), egui::Sense::hover())
+            .interact(place, ui.scope_id().with("priority-why"), egui::Sense::hover())
             .on_hover_text(&hover);
         mark.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &hover));
         Self::own_tip(&mark);

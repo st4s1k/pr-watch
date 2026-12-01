@@ -5,17 +5,19 @@ use crate::lanecmd::LaneCmd;
 use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, holds, Lane};
-use crate::reader::items::{Kind, Size};
+use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
+use crate::rowmenu::PRIORITY;
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 
-const QUEUE: [Col; 5] = [
+const QUEUE: [Col; 6] = [
     col("#", Cell::Number),
     col("Name", Cell::Name),
     col("Title", Cell::Title),
+    col("Priority", Cell::Priority),
     col("Size", Cell::Pill),
     col("Kind", Cell::Quiet),
 ];
@@ -49,7 +51,8 @@ impl QueueCard {
     }
 
     pub(crate) fn gate_row(next: &[&QueueRow]) -> Option<usize> {
-        next.iter().position(|x| !x.priority.goes_first() && x.picture.is_empty())
+        next.iter()
+            .position(|x| x.priority != Priority::Urgent && x.picture.is_empty())
     }
 
     pub(crate) fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
@@ -64,12 +67,14 @@ impl QueueCard {
         let key = format!("{} QUEUE", l.title);
         let next = QueueRow::by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
         let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
-        let vips = next.iter().filter(|x| x.priority.goes_first()).count();
-        if vips > 0 {
-            facts.push(Fact {
-                lit: true,
-                ..fact(vips, "VIP", Tone::Vip)
-            });
+        for level in [Priority::Urgent, Priority::High] {
+            let count = next.iter().filter(|x| x.priority == level).count();
+            if count > 0 {
+                facts.push(Fact {
+                    lit: true,
+                    ..fact(count, level.word(), level.tone())
+                });
+            }
         }
         if !l.queue.bad.is_empty() {
             facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
@@ -77,11 +82,6 @@ impl QueueCard {
         let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
         let left_out = holds(&b.read).left_out(l.key, &ids);
-        let marked: Vec<&str> = next
-            .iter()
-            .filter(|x| x.priority.goes_first() && x.lifted_by.is_none())
-            .map(|x| x.id.as_str())
-            .collect();
         let first = Self::gate_row(&next);
         let home = std::env::var("HOME").unwrap_or_default();
         let rows = next
@@ -120,6 +120,7 @@ impl QueueCard {
                         (i + 1).to_string(),
                         x.id.clone(),
                         x.title.clone(),
+                        x.priority.label().into(),
                         x.size.map_or("", Size::word).into(),
                         Self::kind(x.kind.clone()),
                     ],
@@ -129,7 +130,7 @@ impl QueueCard {
                     note,
                     warn: !x.picture.is_empty(),
                     building: x.building,
-                    vip: x.priority.goes_first(),
+                    priority: x.priority,
                     lifter: x.lifted_by.clone(),
                     under: String::new(),
                     more: Self::queued(x),
@@ -162,14 +163,12 @@ impl QueueCard {
                     actions: Self::actions(&l.queue.rows),
                     menu: &[
                         (Icon::Park, "Park"),
-                        (Icon::Vip, "VIP"),
-                        (Icon::SortUp, "Move up"),
-                        (Icon::SortDown, "Move down"),
+                        (Icon::SortUp, PRIORITY),
                         (Icon::Pause, "Pause here"),
                     ],
                     act: &|what, row| {
                         let drawn = l.queue.rows.iter().any(|x| x.id == row.name && x.drawn);
-                        LaneCmd::queue_command(l.key, what, row, drawn, &marked)
+                        LaneCmd::queue_command(l.key, what, row, drawn)
                     },
                     first: 4,
                 };

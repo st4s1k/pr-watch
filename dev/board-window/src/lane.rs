@@ -125,10 +125,11 @@ impl Lanes {
                     x.sha.clone(),
                 ],
                 title: x.title.clone(),
-                vip: x.priority.goes_first(),
+                priority: x.priority,
                 more: [
                     if x.priority.goes_first() {
-                        vec!["Built first as VIP: past the Bugs wait.".to_string()]
+                        let level = x.priority.word();
+                        vec![format!("Built first as {level}: past the Bugs wait.")]
                     } else {
                         vec![]
                     },

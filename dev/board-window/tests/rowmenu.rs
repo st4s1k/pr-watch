@@ -7,11 +7,12 @@ use eframe::egui::accesskit::Role;
 use eframe::egui::{self, pos2};
 use egui_kittest::kittest::{By, Queryable};
 use prw_dev::reader::errors::Status;
-use prw_dev::reader::vipneeds::Lifter;
+use prw_dev::reader::items::Priority;
+use prw_dev::reader::priorityneeds::Lifter;
 use prw_dev::Recorder;
 use serde_json::{json, Value};
 
-const TIP: &str = "Right-click: Park, VIP, Pause here";
+const TIP: &str = "Right-click: Park, Priority, Pause here";
 const CUT_AT: f32 = 700.0;
 const STOPS: &str = "Builds stop before this item";
 
@@ -29,7 +30,7 @@ fn a_hovered_queue_row_has_no_buttons_and_says_right_click() {
     let mut h = board(WIDE);
     hover(&mut h, &first(&next(&read(), "queue", 0)));
     h.run_steps(4);
-    for name in ["Park", "VIP", "Pause here"] {
+    for name in ["Park", "Pause here", "High"] {
         assert_eq!(buttons(&h, name), 0, "{name} is drawn on the hovered row");
     }
     assert!(
@@ -39,7 +40,7 @@ fn a_hovered_queue_row_has_no_buttons_and_says_right_click() {
 }
 
 #[test]
-fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
+fn right_click_opens_park_priority_pause_here_and_each_runs_its_command() {
     let r = read();
     let (full0, id1) = (
         title(&next(&r, "queue", 0)["title"]),
@@ -48,13 +49,16 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     right_click(&mut h, &first(&next(&r, "queue", 1)));
-    for name in ["Park", "VIP", "Pause here"] {
+    for name in ["Park", "Pause here"] {
         assert_eq!(buttons(&h, name), 1, "no {name} in the menu");
     }
     h.get_by_label("Pause here").click();
     settle(&mut h);
-    right_click(&mut h, &first(&next(&r, "queue", 0)));
-    h.get_by_label("VIP").click();
+    common::open_priority(&mut h, &first(&next(&r, "queue", 0)));
+    h.query_all(By::new().label("High").role(Role::Button))
+        .next()
+        .expect("High in the submenu")
+        .click();
     settle(&mut h);
     right_click(&mut h, &first(&next(&r, "queue", 0)));
     h.get_by_label("Park").click();
@@ -64,7 +68,7 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
         rec.calls(),
         [
             format!("pause-at queue {id1}"),
-            format!("vip queue {full0}"),
+            format!("priority queue {full0} high"),
             format!("park - parked by you {full0} app")
         ]
     );
@@ -137,7 +141,7 @@ fn right_click_on_a_runner_row_ends_its_session() {
 }
 
 #[test]
-fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
+fn pause_here_on_the_runners_own_mark_places_a_pause_and_a_second_unpauses() {
     let mut r = read();
     let (id0, first0) = (
         title(&next(&r, "queue", 0)["id"]),
@@ -148,20 +152,8 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     right_click(&mut h, &first0);
     h.get_by_label("Pause here").click();
     settle(&mut h);
-    common::queue(&mut r, "queue", |q| q.rows[1].vip = true);
-    let full1 = title(&next(&r, "queue", 1)["title"]);
-    let mut h2 = running(r.clone(), &rec, WIDE);
-    right_click(&mut h2, &first(&next(&r, "queue", 1)));
-    h2.get_by_label("un-VIP").click();
-    settle(&mut h2);
-    wait_for(&mut h2, &rec, 2);
-    assert_eq!(
-        rec.calls(),
-        [
-            format!("pause-at queue {id0}"),
-            format!("unvip queue {full1}")
-        ]
-    );
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("pause-at queue {id0}")]);
 }
 
 fn tips_shown(h: &common::H) -> usize {
@@ -387,17 +379,16 @@ fn an_open_menu_shows_only_its_entrys_text() {
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     right_click(&mut h, &first(&next(&r, "queue", 0)));
-    hover_node(&mut h, "VIP", Role::Button, 0);
-    assert_eq!(tips_shown(&h), 1, "more than one hover text over VIP");
-    assert_eq!(painted(&h, "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it."), 1);
+    hover_node(&mut h, "Pause here", Role::Button, 0);
+    assert_eq!(tips_shown(&h), 1, "more than one hover text over Pause here");
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
 fn lifted_read() -> (Value, String, String) {
     let mut r = read();
     common::queue(&mut r, "queue", |q| {
-        q.rows[0].vip = true;
-        q.rows[1].vip = true;
+        q.rows[0].priority = Priority::High;
+        q.rows[1].priority = Priority::High;
         q.rows[1].lifted_by = Some(Lifter {
             lane: "tools".into(),
             title: "Marked B".into(),
@@ -411,160 +402,61 @@ fn lifted_read() -> (Value, String, String) {
 }
 
 #[test]
-fn a_lifted_row_offers_un_vip_of_the_marked_item_and_runs_it_in_its_lane() {
-    let (r, own, lifted) = lifted_read();
-    let rec = Recorder::new();
-    let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &first(&next(&r, "queue", 1)));
-    assert_eq!(
-        buttons(&h, "un-VIP"),
-        0,
-        "a plain un-VIP on a row with no mark"
-    );
-    h.get_by_label("un-VIP Marked B").click();
-    settle(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(
-        rec.calls(),
-        ["unvip tools Marked B".to_string()],
-        "not the lifted row {lifted}"
-    );
-    let mut h2 = running(r.clone(), &rec, WIDE);
-    right_click(&mut h2, &first(&next(&r, "queue", 0)));
-    h2.get_by_label("un-VIP").click();
-    settle(&mut h2);
-    wait_for(&mut h2, &rec, 2);
-    assert_eq!(rec.calls()[1], format!("unvip queue {own}"));
-}
-
-#[test]
-fn the_vip_mark_of_a_lifted_row_says_why_and_a_marked_rows_does_not() {
+fn the_mark_of_a_lifted_row_says_why_and_a_marked_rows_does_not() {
     let (r, _, _) = lifted_read();
     let rec = Recorder::new();
     let mut h = running(r, &rec, WIDE);
+    let why = "high because Marked B needs it";
+    assert_eq!(h.query_all_by_label(why).count(), 1, "one mark says why");
     assert_eq!(
-        h.query_all_by_label("VIP because Marked B needs it")
-            .count(),
-        1,
-        "one mark says why"
-    );
-    assert_eq!(
-        h.query_all_by_label_contains("VIP because").count(),
+        h.query_all_by_label_contains("because").count(),
         1,
         "the marked row has none"
     );
-    hover_node(&mut h, "VIP because Marked B needs it", Role::Image, 0);
-    assert_eq!(
-        painted(&h, "VIP because Marked B needs it"),
-        1,
-        "the hover text is shown"
-    );
+    hover_node(&mut h, why, Role::Image, 0);
+    assert_eq!(painted(&h, why), 1, "the hover text is shown");
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
-fn three_vips() -> (Value, [String; 3]) {
+#[test]
+fn queue_table_has_a_priority_column_and_its_menu() {
     let mut r = read();
     common::queue(&mut r, "queue", |q| {
+        let levels = Priority::ALL;
         q.rows
             .iter_mut()
             .filter(|x| !x.building)
-            .take(3)
-            .for_each(|x| x.vip = true)
+            .zip(levels.iter())
+            .for_each(|(x, level)| x.priority = *level)
     });
-    let titles = [0, 1, 2].map(|n| title(&next(&r, "queue", n)["title"]));
-    (r, titles)
-}
-
-fn places(h: &common::H, name: &str) -> Vec<egui::Rect> {
-    h.query_all(By::new().label(name).role(Role::Button))
-        .map(|n| n.rect())
-        .collect()
-}
-
-fn in_menu<'a>(
-    h: &'a common::H,
-    name: &'a str,
-    before: &[egui::Rect],
-) -> Option<egui_kittest::Node<'a>> {
-    h.query_all(By::new().label(name).role(Role::Button))
-        .find(|n| !before.contains(&n.rect()))
-}
-
-fn menu_of(r: &Value, rec: &Recorder, n: usize) -> (common::H, [bool; 2]) {
-    let mut h = running(r.clone(), rec, WIDE);
-    let before = [places(&h, "Move up"), places(&h, "Move down")];
-    right_click(&mut h, &first(&next(r, "queue", n)));
-    let offered = [
-        in_menu(&h, "Move up", &before[0]).is_some(),
-        in_menu(&h, "Move down", &before[1]).is_some(),
-    ];
-    (h, offered)
-}
-
-#[test]
-fn a_vip_row_offers_move_up_and_down_but_not_past_the_ends() {
-    let (r, _) = three_vips();
-    let rec = Recorder::new();
-    for (n, offered) in [(0, [false, true]), (1, [true, true]), (2, [true, false])] {
-        let (mut h, got) = menu_of(&r, &rec, n);
-        assert_eq!(got, offered, "VIP row {n}");
-        let card = common::card(&h, "FEATURES QUEUE").frame;
-        common::picture(&mut h, &format!("vip-move-menu-row-{}", n + 1), Some(card));
-    }
-}
-
-#[test]
-fn a_plain_row_and_a_lifted_row_have_no_move_entries() {
-    let (mut r, _) = three_vips();
-    common::queue(&mut r, "queue", |q| {
-        let at = q.rows.iter().position(|x| !x.building).unwrap() + 1;
-        q.rows[at].lifted_by = Some(Lifter {
-            lane: "tools".into(),
-            title: "Marked B".into(),
-        });
-    });
-    let rec = Recorder::new();
-    for n in [1, 3] {
-        assert_eq!(menu_of(&r, &rec, n).1, [false, false], "row {n}");
-    }
-}
-
-#[test]
-fn move_down_runs_vip_move_and_the_rows_swap_at_once() {
-    let (r, [one, two, three]) = three_vips();
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
-    let before = places(&h, "Move down");
-    right_click(&mut h, &first(&next(&r, "queue", 0)));
-    in_menu(&h, "Move down", &before)
-        .expect("Move down in the menu")
-        .click();
-    settle(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [format!("vip-move queue {one} down")]);
-    let at = |t: &str| {
-        h.get_by_label_contains(&t.chars().take(30).collect::<String>())
-            .rect()
-            .center()
-            .y
+    let queue = common::card(&h, "FEATURES QUEUE").frame;
+    let shown = |h: &common::H, words: &str| {
+        h.query_all_by_label(words)
+            .filter(|n| queue.contains(n.rect().center()))
+            .count()
     };
-    assert!(
-        at(&two) < at(&one) && at(&one) < at(&three),
-        "the first row did not move below the second"
-    );
-}
-
-#[test]
-fn move_up_runs_vip_move_up() {
-    let (r, [_, _, three]) = three_vips();
-    let rec = Recorder::new();
-    let mut h = running(r.clone(), &rec, WIDE);
-    let before = places(&h, "Move up");
-    right_click(&mut h, &first(&next(&r, "queue", 2)));
-    in_menu(&h, "Move up", &before)
-        .expect("Move up in the menu")
+    for words in ["Priority", "Urgent", "High", "Medium", "Low"] {
+        assert!(shown(&h, words) >= 1, "no {words} in the queue table");
+    }
+    common::open_priority(&mut h, &first(&next(&r, "queue", 2)));
+    for level in Priority::ALL {
+        assert!(
+            h.query_all(By::new().label(level.label()).role(Role::Button))
+                .count()
+                >= 1,
+            "no {} in the submenu",
+            level.label()
+        );
+    }
+    common::picture(&mut h, "priority-column-and-menu", None);
+    h.query_all(By::new().label("Urgent").role(Role::Button))
+        .next()
+        .expect("Urgent in the submenu")
         .click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [format!("vip-move queue {three} up")]);
+    let third = title(&next(&r, "queue", 2)["title"]);
+    assert_eq!(rec.calls(), [format!("priority queue {third} urgent")]);
 }

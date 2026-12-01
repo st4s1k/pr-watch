@@ -2,7 +2,7 @@ use crate::common;
 use common::{ago, at, commit_at, commit_files, git, plan_ended, session, Tools};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{By, Flight, InFlight};
-use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::laststep::LastStep;
 use prw_dev::reader::queue::{self, Prices};
 use prw_dev::reader::runner::Runner;
@@ -104,14 +104,14 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
 }
 
 #[test]
-fn a_vip_item_in_flight_is_vip() {
+fn a_high_item_in_flight_is_high() {
     let t = world(
-        "vip",
+        "high",
         json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "runner"}),
     );
-    assert!(!item_of(&t).vip, "no mark");
-    t.file("state/vip-tools.json", r#"[{"item": "the-tool"}]"#);
-    assert!(item_of(&t).vip, "its id is marked");
+    assert_eq!(item_of(&t).priority, Priority::Medium);
+    t.priority("tools", "the-tool", "high");
+    assert_eq!(item_of(&t).priority, Priority::High);
 }
 
 #[test]

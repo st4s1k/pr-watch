@@ -8,17 +8,22 @@ use crate::cmds::told::Told;
 use crate::control::{refused, tag_of};
 use crate::error::IoAt;
 use crate::reader::doctors::{LANES, RUNNERS};
-use crate::reader::items::{Item, Priority};
+use crate::reader::handorder::{Dropped, HandOrder};
+use crate::reader::items::{self, Item, Priority};
+use crate::reader::order::Order;
+use crate::reader::{priorityneeds, Kept};
 use crate::Error;
+use jiff::Timestamp;
 use serde_json::Value;
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 
 pub(crate) type LaneRow = (&'static str, &'static str, &'static str);
 
 pub const MAINTAINER: &str = "maintainer";
 pub const ARGS: &str =
     "<queue|bugs|testfix|tools|refactor> <item name or title start> <low|medium|high|urgent>";
+pub const MOVE_ARGS: &str = "<queue|bugs|testfix|tools|refactor> <id> before|after <id>";
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Setter {
@@ -119,9 +124,10 @@ impl Priority {
     }
 
     pub(crate) fn put(self, q: &Queue, folder: &str, id: &str, by: &str) -> Result<String, Error> {
-        let item = q.pairs.read(&Pairs::rel_of("queued", folder, id))?;
+        let state = q.where_is(folder, id, &["queued", "later"]);
+        let item = q.pairs.read(&Pairs::rel_of(state, folder, id))?;
         let title = item.title.clone();
-        q.pairs.write("queued", &item.with_priority(self, by))?;
+        q.pairs.write(state, &item.with_priority(self, by))?;
         Ok(title)
     }
 
@@ -174,6 +180,104 @@ impl Priority {
         }
     }
 
+    fn shown(q: &Queue, row: LaneRow) -> Vec<(String, Priority)> {
+        let state = DevHome::of(&q.tools).join("state");
+        let mut kept = Kept::default();
+        let items: Vec<Item> = items::folder(&mut kept, &q.pairs.root, row.0)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .collect();
+        let lifted = priorityneeds::lifted(&mut kept, &q.tools);
+        let level =
+            |at: usize| priorityneeds::level_of(&lifted, &items[at].id, items[at].priority());
+        let hand = HandOrder::read(&mut kept, &state, row.0);
+        let turn = Order::saved_turn(&mut kept, &state, row.0, row.1);
+        let picks = Order {
+            items: &items,
+            turn,
+            now: Timestamp::now(),
+        }
+        .picks();
+        let rows = picks.into_iter().map(|at| {
+            let (id, level) = (items[at].id.clone(), level(at));
+            (level, id.clone(), (id, level))
+        });
+        hand.arrange(rows.collect())
+    }
+
+    pub fn move_row(q: &Queue, args: &[String], setter: &Setter) -> Told {
+        let [lane, id, side, other] = args else {
+            return Priority::move_usage();
+        };
+        let (Some(row), "before" | "after") = (Priority::lane_of(lane), side.as_str()) else {
+            return Priority::move_usage();
+        };
+        let order = Priority::shown(q, row);
+        let level_of = |id: &str| {
+            order
+                .iter()
+                .find(|(queued, _)| queued == id)
+                .map(|(_, level)| *level)
+                .ok_or_else(|| refused(format!("no item called \"{id}\" in {}'s queue", row.2)))
+        };
+        let (level, target) = match (level_of(id), level_of(other)) {
+            (Ok(level), Ok(target)) => (level, target),
+            (Err(why), _) | (_, Err(why)) => return why,
+        };
+        if level != target {
+            return refused(format!(
+                "\"{id}\" is {}, \"{other}\" is {}: a row moves inside its own priority",
+                level.word(),
+                target.word()
+            ));
+        }
+        if id == other {
+            return Told::said(format!("\"{id}\" stays where it is\n"));
+        }
+        let wrote = Priority::locked(q, || {
+            Priority::keep_drop(q, row.0, &order, level, (id, side, other))
+        })
+        .and_then(|done| done);
+        if let Err(why) = wrote {
+            return Told::failed(1, why.to_string());
+        }
+        files::say(
+            &q.tools,
+            &format!(
+                "{}priority order: {id} {side} {other} (by {})",
+                tag_of(row.1),
+                setter.name()
+            ),
+        );
+        Told::said(format!("\"{id}\" is now {side} \"{other}\"\n"))
+    }
+
+    fn keep_drop(
+        q: &Queue,
+        folder: &str,
+        order: &[(String, Priority)],
+        level: Priority,
+        (id, side, other): (&str, &str, &str),
+    ) -> Result<(), Error> {
+        let mut rest: Vec<String> = order
+            .iter()
+            .filter(|(queued, own)| *own == level && queued != id)
+            .map(|(queued, _)| queued.clone())
+            .collect();
+        let at = rest.iter().position(|x| x == other).unwrap_or(0);
+        let drop = Dropped {
+            id: id.to_string(),
+            level,
+            ahead_of: rest.split_off(at + usize::from(side == "after")),
+        };
+        HandOrder::add(&DevHome::of(&q.tools).join("state"), folder, drop)
+    }
+
+    fn move_usage() -> Told {
+        Told::failed(2, format!("usage: prw-dev run priority-move {MOVE_ARGS}"))
+    }
+
     pub fn convert(q: &Queue) -> Result<(), Error> {
         let state = DevHome::of(&q.tools).join("state");
         let mut written = vec![];
@@ -181,7 +285,7 @@ impl Priority {
             for word in [id, name] {
                 let file = state.join(format!("vip-{word}.json"));
                 if file.is_file() {
-                    written.extend(Priority::convert_file(q, id, file)?);
+                    written.extend(Priority::convert_file(q, id, &file)?);
                 }
             }
         }
@@ -195,8 +299,8 @@ impl Priority {
         Ok(())
     }
 
-    fn convert_file(q: &Queue, lane: &str, file: PathBuf) -> Result<Vec<String>, Error> {
-        let text = fs::read_to_string(&file).at(file.display().to_string())?;
+    fn convert_file(q: &Queue, lane: &str, file: &Path) -> Result<Vec<String>, Error> {
+        let text = fs::read_to_string(file).at(file.display().to_string())?;
         let marks: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
         let mut written = vec![];
         for item in q.pairs.in_dir(lane) {
@@ -206,7 +310,7 @@ impl Priority {
                 written.push(q.pairs.write("queued", &high)?);
             }
         }
-        fs::remove_file(&file).at(file.display().to_string())?;
+        fs::remove_file(file).at(file.display().to_string())?;
         Ok(written)
     }
 }

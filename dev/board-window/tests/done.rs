@@ -2,8 +2,8 @@ use crate::common;
 use common::saved;
 use common::{ago, drawn_from, git, WIDE};
 use egui_kittest::kittest::Queryable;
-use prw_dev::reader::items::Priority;
 use prw_dev::reader::done::{read, DoneRow, LaneDone};
+use prw_dev::reader::items::Priority;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::{json, Value};
@@ -338,7 +338,10 @@ fn a_done_item_shows_its_size_and_its_high_mark_and_one_with_neither_shows_blank
     )
     .unwrap();
     let rows = r.rows("tools");
-    assert_eq!((rows[1].size.as_str(), rows[1].priority), ("M", Priority::High));
+    assert_eq!(
+        (rows[1].size.as_str(), rows[1].priority),
+        ("M", Priority::High)
+    );
     assert_eq!(
         (rows[0].size.as_str(), rows[0].priority),
         ("", Priority::Medium)

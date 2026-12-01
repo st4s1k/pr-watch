@@ -355,7 +355,9 @@ impl<'a> Run<'a> {
             };
             self.held = false;
             if queued > 0 {
-                return Err(self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.first_lifted().is_some())));
+                return Err(
+                    self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.first_lifted().is_some()))
+                );
             }
         }
         self.w.fetch();
@@ -407,7 +409,9 @@ impl<'a> Run<'a> {
                 pick.text = newest.clone();
             }
         }
-        if !std::mem::replace(&mut self.seeded, true) && self.keep_item.is_empty() && lifted.is_none()
+        if !std::mem::replace(&mut self.seeded, true)
+            && self.keep_item.is_empty()
+            && lifted.is_none()
         {
             self.keep_item = work
                 .iter()

@@ -143,7 +143,11 @@ impl RowMenu {
         let hover = format!("{} because {by} needs it", level.word());
         let place = Rect::from_min_size(strip.min, vec2(8.0, strip.height()));
         let mark = ui
-            .interact(place, ui.scope_id().with("priority-why"), egui::Sense::hover())
+            .interact(
+                place,
+                ui.scope_id().with("priority-why"),
+                egui::Sense::hover(),
+            )
             .on_hover_text(&hover);
         mark.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &hover));
         Self::own_tip(&mark);

@@ -388,7 +388,7 @@ fn the_lane_line_is_below_the_top_bar() {
         check_logs: vec![],
         parts: None,
         step: None,
-        priority: Default::default(),
+        priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
@@ -463,7 +463,11 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
             .into_iter()
             .filter(|r| r.width() < 3.0 && frame.contains_rect(*r))
             .collect();
-        assert_eq!(bars.len(), 2, "one bar for each high row (sorted: {sorted})");
+        assert_eq!(
+            bars.len(),
+            2,
+            "one bar for each high row (sorted: {sorted})"
+        );
         let on = |rs: &[Rect], t: &Text| rs.iter().any(|r| r.y_range().contains(t.rect.center().y));
         assert!(
             on(&bars, &marked) && !on(&bars, &plain),
@@ -491,11 +495,7 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
             .filter(|t| frame.contains_rect(t.rect))
             .collect::<Vec<_>>()
     };
-    assert_eq!(
-        in_queue("high").len(),
-        1,
-        "the head says high once"
-    );
+    assert_eq!(in_queue("high").len(), 1, "the head says high once");
     assert_eq!(in_queue("High").len(), 2, "a pill on each high row");
     assert!(
         in_queue("2").iter().any(|t| t.colour == VIOLET),

@@ -1169,7 +1169,7 @@ fn tend_sets_the_head_high_once_and_leaves_the_maintainers() {
     item["priority_by"] = "maintainer".into();
     fs::write(head, item.to_string()).unwrap();
     assert_eq!(tend_at(yours.path(), &all_up(), T0).unwrap(), "");
-    assert!(calls(&yours).is_empty());
+    assert_eq!(calls(&yours), Vec::<String>::new());
     let b = chain("gc-stuck-built");
     fake_queue(&b);
     log_line(&b, 60, &format!("[tools] start: {GUARD}"));

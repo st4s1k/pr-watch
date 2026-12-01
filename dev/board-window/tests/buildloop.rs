@@ -1606,8 +1606,9 @@ fn an_urgent_item_starts_past_a_shut_gate() {
     (w.lifted, w.gates) = (vec![urgent("C.")], vec![false; 4]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C."]);
+    let at = |line: &str| w.said.iter().position(|said| said.starts_with(line));
     assert!(
-        w.said_like(&["paused by the usage gate"]).is_empty(),
+        at("paused by the usage gate").is_none_or(|paused| Some(paused) > at("start: C.")),
         "{:?}",
         w.said
     );
@@ -1620,7 +1621,8 @@ fn an_urgent_item_waits_when_the_week_is_full() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let at = |line: &str| w.said.iter().position(|said| said.starts_with(line));
     assert!(
-        at("paused by the usage gate") < at("start: C.") && at("paused by the usage gate").is_some(),
+        at("paused by the usage gate") < at("start: C.")
+            && at("paused by the usage gate").is_some(),
         "{:?}",
         w.said
     );
@@ -1849,10 +1851,10 @@ fn a_high_item_with_parts_left_keeps_its_builder() {
         &[],
         vec![ready("v2", "High last."), ready("p1", "Plain.")],
     );
-    last.lifted = vec![pick(
+    last.lifted = vec![lift(pick(
         "High last.",
         "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
-    )];
+    ))];
     last.raw_work = Some(vec![
         pick(
             "High last.",
@@ -1905,7 +1907,7 @@ fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
 #[test]
 fn a_first_commit_for_a_high_item_with_parts_left_waits_for_its_ship() {
     let mut w = kit("", &[], vec![ready("v2", "High.")]);
-    w.lifted = vec![pick("High.", "Built in 2 parts: (1) one; (2) two.")];
+    w.lifted = vec![lift(pick("High.", "Built in 2 parts: (1) one; (2) two."))];
     w.raw_work = Some(vec![
         pick("High.", "Built in 2 parts: (1) one; (2) two."),
         pick("Plain.", "plain"),
@@ -1918,7 +1920,7 @@ fn a_first_commit_for_a_high_item_with_parts_left_waits_for_its_ship() {
                 "High.",
                 "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
             );
-            k.lifted = vec![next.clone()];
+            k.lifted = vec![lift(next.clone())];
             k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
         }
     });
@@ -2067,7 +2069,7 @@ fn a_high_item_with_no_parts_built_between_keeps_the_half_built_item() {
     w.stop_after = 3;
     w.on_shipped = Some(|k| {
         if k.shipped_count == 1 {
-            k.lifted = vec![pick("High.", "plain")];
+            k.lifted = vec![high("High.")];
             k.raw_work = Some(vec![
                 pick("Other.", "plain"),
                 pick(

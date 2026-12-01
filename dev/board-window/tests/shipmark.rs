@@ -319,8 +319,8 @@ fn a_kept_commit_follows_a_held_record_built_on_it() {
 }
 
 #[test]
-fn a_high_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when_the_high_is_marked()
-{
+fn a_high_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when_the_high_is_marked(
+) {
     let mut w = kit();
     w.flights = in_flight("Held item.");
     w.flights[0].1.checked = true;

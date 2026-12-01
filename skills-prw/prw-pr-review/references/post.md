@@ -261,6 +261,11 @@ One review with all the inline comments. Write its file with the Write tool, as 
 {"body": "", "comments": [{"path": "…/foo.ts", "line": 31, "body": "…"}]}
 ```
 
+A comment on a line the diff did not change also gets `"existing": true`, before you post:
+`{"path": "…/foo.ts", "line": 12, "body": "…", "existing": true}`. PR Watch then writes "Already there" in the comment,
+and such a finding never gets `--verdict request`.
+Why: the mark is added as the comment goes up; a review posted without it showed old code as the PR's own fault.
+
 <!-- one plain command per Bash call -->
 ```bash
 prw review post <repo> <pr> <file>

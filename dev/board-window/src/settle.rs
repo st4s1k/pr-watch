@@ -5,6 +5,7 @@ use crate::topics;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -179,18 +180,15 @@ pub fn handover(s: &Settle) -> String {
         )
     };
     for p in &s.points {
-        text += &format!("- {p}\n");
+        let _ = writeln!(text, "- {p}");
     }
     if !s.carried.trim().is_empty() {
-        text += &if s.from.is_empty() {
-            "\nThe maintainer's message, answer it first:\n".to_string()
+        let _ = if s.from.is_empty() {
+            writeln!(text, "\nThe maintainer's message, answer it first:")
         } else {
-            format!(
-                "\nNo new message. The waiting topic {0} opens now (~/.pr-watch-dev/topics/{0}.md). Its message, answer it first:\n",
-                s.from
-            )
+            writeln!(text, "\nNo new message. The waiting topic {0} opens now (~/.pr-watch-dev/topics/{0}.md). Its message, answer it first:", s.from)
         };
-        text += &format!("{}\n", s.carried);
+        let _ = writeln!(text, "{}", s.carried);
     }
     text
 }
@@ -221,8 +219,9 @@ fn save(tools: &Path) -> Result<(), Error> {
         let table = tools.join("memory/checks.md");
         let mut text = fs::read_to_string(&table).unwrap_or_else(|_| TABLE.to_string());
         for l in &s.lessons {
-            text += &format!(
-                "| {} | {} | {} |\n",
+            let _ = writeln!(
+                text,
+                "| {} | {} | {} |",
                 cell(&l.rule),
                 cell(&l.by),
                 cell(&l.mistake)
@@ -274,7 +273,10 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
     if let Some(next) = next {
         asked.push(next);
     }
-    let text: String = asked.iter().map(|a| format!("{a}\n")).collect();
+    let text: String = asked.iter().fold(String::new(), |mut out, a| {
+        let _ = writeln!(out, "{a}");
+        out
+    });
     if text != before {
         let _ = fs::write(&file, text);
     }

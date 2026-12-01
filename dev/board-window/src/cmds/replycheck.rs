@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
 
@@ -102,8 +103,7 @@ impl ReplyCheck {
 
     fn refusal(bare: &[String]) -> String {
         bare.iter()
-            .map(|pick| format!("A pick without its arguments: \"{pick}\". Say why it beats the other option (because …) and its cost (The downside of my pick is that …).\n"))
-            .collect()
+            .fold(String::new(), |mut out, pick| {  let _ = writeln!(out, "A pick without its arguments: \"{pick}\". Say why it beats the other option (because …) and its cost (The downside of my pick is that …)."); out })
     }
 
     pub fn main() -> i32 {

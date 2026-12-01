@@ -10,6 +10,7 @@ use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::{LandWorld, ToolsLand};
 use queueworld::{git, json_of, log, on_origin, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -692,10 +693,7 @@ fn recording_stopped_session(
 ) -> End {
     let file = tools.join("state/fix-opts.txt");
     let mut text = fs::read_to_string(&file).unwrap_or_default();
-    text.push_str(&format!(
-        "{label}|{}|{}|{}\n",
-        opts.item, opts.ends, opts.retry
-    ));
+    let _ = writeln!(text, "{label}|{}|{}|{}", opts.item, opts.ends, opts.retry);
     fs::write(&file, text).unwrap();
     End::stopped(String::new())
 }

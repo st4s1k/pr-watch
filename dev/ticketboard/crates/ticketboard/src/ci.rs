@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 use serde_json::Value;
 
@@ -144,7 +145,7 @@ impl Ci {
             .collect::<Vec<_>>()
             .join(", ");
         if !failed_names.is_empty() {
-            words += &format!(" ({})", failed_names.join(", "));
+            let _ = write!(words, " ({})", failed_names.join(", "));
         }
         if optional_failed > 0 {
             let noun = if optional_failed == 1 {
@@ -152,7 +153,7 @@ impl Ci {
             } else {
                 "checks"
             };
-            words += &format!(" · {optional_failed} optional {noun} failed");
+            let _ = write!(words, " · {optional_failed} optional {noun} failed");
         }
         let state = if failed > 0 {
             CiState::Failed

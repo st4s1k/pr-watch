@@ -5,6 +5,7 @@ use crate::reader::hang::Note;
 use crate::reader::procs::Proc;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
 
 const HELD_FILE: &str = ".watchdog-held";
 const PIDS_FILE: &str = ".watchdog-pids";
@@ -99,9 +100,10 @@ impl Seen {
             .collect();
         w.write(
             PIDS_FILE,
-            &now.iter()
-                .map(|(pid, at)| format!("{pid} {at}\n"))
-                .collect::<String>(),
+            &now.iter().fold(String::new(), |mut out, (pid, at)| {
+                let _ = writeln!(out, "{pid} {at}");
+                out
+            }),
         );
         now.into_iter().map(|(pid, at)| (pid.clone(), at)).collect()
     }

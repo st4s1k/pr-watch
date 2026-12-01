@@ -9,6 +9,7 @@ use prw_dev::ship::suite::Suite;
 use prw_dev::ship::{Commit, Replayed, ShipWorld, World};
 use prw_dev::Error;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 pub struct Kit {
     pub steps: Vec<String>,
@@ -317,7 +318,10 @@ impl World for Kit {
         self.changed.clone()
     }
     fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
-        let crates: String = checks.crates.iter().map(|c| format!(" {c}")).collect();
+        let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
+            let _ = write!(out, " {c}");
+            out
+        });
         self.step(format!("cargo free{crates} {sha}"));
         (
             if self.cargos.is_empty() {
@@ -499,7 +503,10 @@ impl ShipWorld for Kit {
         } else {
             ""
         };
-        let crates: String = checks.crates.iter().map(|c| format!(" {c}")).collect();
+        let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
+            let _ = write!(out, " {c}");
+            out
+        });
         self.step(format!("cargo{guard}{crates} {sha}"));
         if self.cargos.is_empty() {
             vec![]

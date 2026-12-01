@@ -1,6 +1,7 @@
 use crate::error::Error;
 use regex::Regex;
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -124,18 +125,18 @@ impl Split {
     pub fn index(&self) -> String {
         let mut out = format!("{TOP}\n");
         if !self.unreleased.is_empty() {
-            out.push_str(&format!("\n{}\n", self.unreleased));
+            let _ = writeln!(out, "\n{}", self.unreleased);
         }
         let mut month = "";
         for e in &self.entries {
             if &e.date[..7] != month {
                 month = &e.date[..7];
-                out.push_str(&format!("\n## {month}\n\n"));
+                let _ = writeln!(out, "\n## {month}\n");
             }
-            out.push_str(&format!("{}\n", e.line()));
+            let _ = writeln!(out, "{}", e.line());
         }
         if !self.unsplit.is_empty() {
-            out.push_str(&format!("\n## Unsplit\n\n{}\n", self.unsplit.join("\n")));
+            let _ = writeln!(out, "\n## Unsplit\n\n{}", self.unsplit.join("\n"));
         }
         out
     }

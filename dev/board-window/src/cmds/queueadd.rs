@@ -9,6 +9,7 @@ use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
 use crate::queue::Queue;
 use crate::reader::items::{lanes, Priority};
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
@@ -170,7 +171,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         );
     }
     if !Checks::has_queued(&text) {
-        text.push_str(&format!("\nQueued: {}", Queue::now()));
+        let _ = write!(text, "\nQueued: {}", Queue::now());
     }
     if !q.branch.ensure() {
         return told.fail(

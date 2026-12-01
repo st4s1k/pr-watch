@@ -132,7 +132,7 @@ fn a_changed_file_brings_a_new_read_with_the_change_in_it() {
 #[ignore = "speed goal, run by hand"]
 fn a_changed_file_shows_within_half_a_second() {
     let (took, _) = write_then_read("live-speed");
-    assert!(took < Duration::from_millis(500), "{:?}", took);
+    assert!(took < Duration::from_millis(500), "{took:?}");
 }
 
 #[test]

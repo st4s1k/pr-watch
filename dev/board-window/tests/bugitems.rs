@@ -7,6 +7,7 @@ use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::state::{JobFile, Step};
 use prw_dev::testsjob::JobWorld;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 const AT: &str = "2026-10-07 14:41";
 const ALONE_X: &str = "`cargo nextest run -E 'package(=prw) & (test(=testsuite::status::the_x) | test(=status::the_x))'`";
@@ -135,9 +136,10 @@ fn one_item_per_test_file_and_eight_new_at_most() {
     let twelve: Vec<String> = (0..12)
         .map(|n| fail(&format!("prw::file{n}::test")))
         .collect();
-    let queued: String = (0..4)
-        .map(|n| format!("**prw::file{n}::test fails on v1.2.0.** old\n"))
-        .collect();
+    let queued: String = (0..4).fold(String::new(), |mut out, n| {
+        let _ = writeln!(out, "**prw::file{n}::test fails on v1.2.0.** old");
+        out
+    });
     let mut some = Made {
         queue: queued,
         ..Made::default()

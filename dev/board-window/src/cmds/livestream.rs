@@ -1,6 +1,7 @@
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
 use serde_json::{Map, Value};
+use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -98,7 +99,7 @@ pub(crate) fn py_json(value: &Value) -> String {
                     _ => {
                         let mut units = [0u16; 2];
                         for u in c.encode_utf16(&mut units) {
-                            out.push_str(&format!("\\u{u:04x}"));
+                            let _ = write!(out, "\\u{u:04x}");
                         }
                     }
                 }

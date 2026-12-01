@@ -11,6 +11,7 @@ use crate::reader::items::{is_sha, lanes};
 use crate::reader::order::Order;
 use crate::reader::Kept;
 use serde_json::{json, Map, Value};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -75,7 +76,7 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
             r.insert(to.to_string(), json!(next));
         });
         if let Err(why) = wrote {
-            err.push_str(&format!("queue turns: {why}\n"));
+            let _ = writeln!(err, "queue turns: {why}");
         }
     }
     Told {

@@ -308,7 +308,7 @@ fn a_hand_over_section_changes_nothing_on_the_board() {
 }
 
 const FOLDER: &str = "/fixture/tickets/acme-invoices/ABC-140";
-const WORK_MD: &str = r#"# ABC-140 — INV-9: Refund Notes Carry Their Reason
+const WORK_MD: &str = r"# ABC-140 — INV-9: Refund Notes Carry Their Reason
 
 Story · one change in invoices
 
@@ -325,7 +325,7 @@ Story · one change in invoices
 | AC | What | Proven by | In |
 |---|---|---|---|
 | 1 | a refund note carries its reason | `RefundNoteTest#carriesReason` | ABC-140 |
-"#;
+";
 
 fn on_it() -> Fake {
     let pr = json!({"number": 400, "state": "OPEN", "baseRefName": "main", "headRefOid": "abc400",
@@ -400,7 +400,7 @@ fn with_no_branch_yet_the_tickets_row_is_to_do_and_planning_goes_on() {
     );
 }
 
-const FIXED_ELSEWHERE: &str = r#"# ABC-130 — Totals round the wrong way
+const FIXED_ELSEWHERE: &str = r"# ABC-130 — Totals round the wrong way
 
 Bug · fixed by acme-invoices #150 (ABC-98)
 
@@ -425,7 +425,7 @@ Bug · fixed by acme-invoices #150 (ABC-98)
 | AC | What | Proven by | In |
 |---|---|---|---|
 | 1 | totals round half up | QA retest on dev passed | ABC-130 |
-"#;
+";
 
 #[test]
 fn a_ticket_closed_in_jira_with_no_pr_of_its_own_open_is_done_every_step_and_its_acs_met() {

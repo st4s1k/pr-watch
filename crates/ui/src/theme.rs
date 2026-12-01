@@ -444,6 +444,7 @@ pub const SCREEN_SHARE: f32 = 0.8;
 pub const STAGES_SHARE: f32 = 0.92;
 pub const STAGES_LIST: f32 = 300.0;
 pub const CHIP_TEXT: f32 = 12.0;
+pub const CAPTION: f32 = 12.0;
 pub const MAP_TITLE: f32 = 15.0;
 pub const MAP_SMALL: f32 = 11.5;
 pub const MAP_GROUP: f32 = 13.0;

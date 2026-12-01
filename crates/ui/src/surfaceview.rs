@@ -1,0 +1,396 @@
+use crate::controls;
+use crate::spin::Spin;
+use crate::surface::{FieldKind, Held, Look, Node, Place};
+use crate::theme;
+use crate::widgets;
+use egui::accesskit::Role;
+use egui::{
+    Align, Frame, Layout, Modal, RichText, Separator, Slider, Stroke, TextEdit, Ui, WidgetInfo,
+};
+
+const CHAT_ABOUT: &str = "Chat about this";
+const DISMISS: &str = "Dismiss";
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum SurfaceGo {
+    Press(String),
+    Write(String, Held),
+    Close,
+}
+
+pub struct SurfaceView<'a> {
+    pub root: &'a Node,
+    pub pressed: &'a [String],
+    pub busy: Option<&'a str>,
+    pub fault: &'a str,
+}
+
+impl SurfaceView<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Option<SurfaceGo> {
+        let mut go = None;
+        ui.vertical(|ui| {
+            self.node(ui, self.root, &mut go);
+            if !self.fault.is_empty() {
+                widgets::refused(ui, self.fault);
+            }
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(self.closing_words()).clicked() {
+                        go = Some(SurfaceGo::Close);
+                    }
+                });
+            });
+        });
+        go
+    }
+
+    fn closing_words(&self) -> &'static str {
+        if self.root.offers_act() {
+            CHAT_ABOUT
+        } else {
+            DISMISS
+        }
+    }
+
+    fn node(&self, ui: &mut Ui, node: &Node, go: &mut Option<SurfaceGo>) {
+        match node {
+            Node::Text { words, caption } => Self::text(ui, words, *caption),
+            Node::Row { children, place } => self.row(ui, children, *place, go),
+            Node::Column { children, place } => {
+                ui.with_layout(Layout::top_down(Self::align(*place)), |ui| {
+                    self.each(ui, children, go);
+                });
+            }
+            Node::List { children, across } => {
+                if *across {
+                    ui.horizontal_wrapped(|ui| self.each(ui, children, go));
+                } else {
+                    ui.vertical(|ui| self.each(ui, children, go));
+                }
+            }
+            Node::Card(child) => self.card(ui, child, go),
+            Node::Divider { upright } => {
+                let line = Separator::default();
+                ui.add(if *upright {
+                    line.vertical()
+                } else {
+                    line.horizontal()
+                });
+            }
+            Node::Button {
+                id,
+                face,
+                look,
+                open,
+                ..
+            } => self.button(ui, id, face, *look, *open, go),
+            Node::TextField {
+                id,
+                label,
+                value,
+                hint,
+                kind,
+                fault,
+            } => {
+                Self::caption(ui, label);
+                let held = Self::text_field(ui, label, value, hint, *kind);
+                Self::fault(ui, fault);
+                Self::write(go, id, held);
+            }
+            Node::CheckBox {
+                id,
+                label,
+                on,
+                fault,
+            } => {
+                let mut ticked = *on;
+                let held = controls::checkbox(ui, &mut ticked, label)
+                    .changed()
+                    .then_some(Held::Flag(ticked));
+                Self::fault(ui, fault);
+                Self::write(go, id, held);
+            }
+            Node::Choice {
+                id, label, fault, ..
+            } => {
+                Self::caption(ui, label);
+                let held = Self::choice(ui, node);
+                Self::fault(ui, fault);
+                Self::write(go, id, held);
+            }
+            Node::Slider {
+                id,
+                label,
+                value,
+                min,
+                max,
+                steps,
+                fault,
+            } => {
+                let mut now = *value;
+                let mut slider = Slider::new(&mut now, *min..=*max).text(label.as_str());
+                if *steps > 0 {
+                    slider = slider.step_by((max - min) / f64::from(*steps));
+                }
+                let changed = ui.add(slider).changed();
+                Self::fault(ui, fault);
+                Self::write(go, id, changed.then_some(Held::Number(now)));
+            }
+            Node::Modal {
+                id,
+                trigger,
+                content,
+            } => self.modal(ui, id, trigger, content, go),
+            Node::Tabs { id, tabs } => self.tabs(ui, id, tabs, go),
+        }
+    }
+
+    fn each(&self, ui: &mut Ui, children: &[Node], go: &mut Option<SurfaceGo>) {
+        for child in children {
+            self.node(ui, child, go);
+        }
+    }
+
+    fn align(place: Place) -> Align {
+        match place {
+            Place::Start => Align::Min,
+            Place::Center => Align::Center,
+            Place::End => Align::Max,
+        }
+    }
+
+    fn text(ui: &mut Ui, words: &str, caption: bool) {
+        if caption {
+            let t = theme::tokens(ui.ctx());
+            ui.label(
+                RichText::new(words)
+                    .font(theme::regular(theme::CAPTION))
+                    .color(t.muted),
+            );
+        } else {
+            ui.label(words);
+        }
+    }
+
+    fn caption(ui: &mut Ui, label: &str) {
+        if !label.is_empty() {
+            Self::text(ui, label, true);
+        }
+    }
+
+    fn fault(ui: &mut Ui, fault: &str) {
+        if !fault.is_empty() {
+            widgets::refused(ui, fault);
+        }
+    }
+
+    fn write(go: &mut Option<SurfaceGo>, id: &str, held: Option<Held>) {
+        if let Some(held) = held {
+            *go = Some(SurfaceGo::Write(id.to_owned(), held));
+        }
+    }
+
+    fn row(&self, ui: &mut Ui, children: &[Node], place: Place, go: &mut Option<SurfaceGo>) {
+        ui.horizontal(|ui| match place {
+            Place::Start => self.each(ui, children, go),
+            Place::End => {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    for child in children.iter().rev() {
+                        self.node(ui, child, go);
+                    }
+                });
+            }
+            Place::Center => {
+                let key = ui.make_persistent_id("centred-width");
+                let wide = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or_default();
+                ui.add_space(((ui.available_width() - wide) / 2.0).max(theme::NO_GAP));
+                let left = ui.cursor().left();
+                self.each(ui, children, go);
+                let drawn = ui.min_rect().right() - left;
+                ui.data_mut(|d| d.insert_temp(key, drawn));
+                if (drawn - wide).abs() > f32::EPSILON {
+                    ui.ctx().request_discard("a centred row measured its width");
+                }
+            }
+        });
+    }
+
+    fn card(&self, ui: &mut Ui, child: &Node, go: &mut Option<SurfaceGo>) {
+        let t = theme::tokens(ui.ctx());
+        Frame::new()
+            .fill(t.raised)
+            .stroke(Stroke::new(theme::KIT_STROKE, t.raised_edge))
+            .corner_radius(theme::CARD_CORNER)
+            .inner_margin(theme::SMALL_MARGIN)
+            .show(ui, |ui| self.node(ui, child, go));
+    }
+
+    fn button(
+        &self,
+        ui: &mut Ui,
+        id: &str,
+        face: &Node,
+        look: Look,
+        open: bool,
+        go: &mut Option<SurfaceGo>,
+    ) {
+        let words = Some(face.words())
+            .filter(|w| !w.is_empty())
+            .unwrap_or_else(|| id.to_owned());
+        let enabled = open && !self.pressed.iter().any(|p| p == id);
+        ui.horizontal(|ui| {
+            let response = ui
+                .add_enabled_ui(enabled, |ui| match look {
+                    Look::Main => widgets::main_button(ui, &words),
+                    Look::Link => widgets::link(ui, &words, false),
+                    Look::Plain => ui.button(words.as_str()),
+                })
+                .inner;
+            if self.busy == Some(id) {
+                let t = theme::tokens(ui.ctx());
+                Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            }
+            if enabled && response.clicked() {
+                *go = Some(SurfaceGo::Press(id.to_owned()));
+            }
+        });
+    }
+
+    fn text_field(
+        ui: &mut Ui,
+        label: &str,
+        value: &str,
+        hint: &str,
+        kind: FieldKind,
+    ) -> Option<Held> {
+        let mut text = value.to_owned();
+        let edit = match kind {
+            FieldKind::Long => TextEdit::multiline(&mut text),
+            FieldKind::Short | FieldKind::Number | FieldKind::Hidden => {
+                TextEdit::singleline(&mut text)
+            }
+        }
+        .hint_text(hint)
+        .password(kind == FieldKind::Hidden);
+        let response = ui.add(edit);
+        let enabled = ui.is_enabled();
+        let name = if label.is_empty() { hint } else { label };
+        response.widget_info(|| WidgetInfo::labeled(Role::TextInput, enabled, name));
+        if kind == FieldKind::Number {
+            text.retain(|c| c.is_ascii_digit() || matches!(c, '.' | '-'));
+        }
+        (response.changed() && text != value).then_some(Held::Text(text))
+    }
+
+    fn choice(ui: &mut Ui, node: &Node) -> Option<Held> {
+        let Node::Choice {
+            id,
+            label,
+            options,
+            picked,
+            many,
+            chips,
+            search,
+            ..
+        } = node
+        else {
+            return None;
+        };
+        let mut shown: Vec<&(String, String)> = options.iter().collect();
+        if *search {
+            let needle = Self::filter(ui, id, label).to_lowercase();
+            shown.retain(|(_, words)| words.to_lowercase().contains(&needle));
+        }
+        let mut out = None;
+        let draw = |ui: &mut Ui| {
+            for (value, words) in shown {
+                let on = picked.contains(value);
+                let hit = if *chips {
+                    ui.selectable_label(on, words.as_str()).clicked()
+                } else if *many {
+                    let mut tick = on;
+                    controls::checkbox(ui, &mut tick, words).changed()
+                } else {
+                    ui.radio(on, words.as_str()).clicked()
+                };
+                if hit {
+                    out = Some(Held::Picked(Self::toggled(picked, value, *many)));
+                }
+            }
+        };
+        if *chips {
+            ui.horizontal_wrapped(draw);
+        } else {
+            draw(ui);
+        }
+        out
+    }
+
+    fn filter(ui: &mut Ui, id: &str, label: &str) -> String {
+        let key = ui.make_persistent_id(("filter", id));
+        let mut words = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
+        let response = ui.add(TextEdit::singleline(&mut words).hint_text("Filter"));
+        let enabled = ui.is_enabled();
+        response.widget_info(|| {
+            WidgetInfo::labeled(Role::TextInput, enabled, format!("Filter {label}"))
+        });
+        ui.data_mut(|d| d.insert_temp(key, words.clone()));
+        words
+    }
+
+    fn toggled(picked: &[String], value: &str, many: bool) -> Vec<String> {
+        if !many {
+            return vec![value.to_owned()];
+        }
+        let mut now: Vec<String> = picked.iter().filter(|p| *p != value).cloned().collect();
+        if now.len() == picked.len() {
+            now.push(value.to_owned());
+        }
+        now
+    }
+
+    fn modal(
+        &self,
+        ui: &mut Ui,
+        id: &str,
+        trigger: &Node,
+        content: &Node,
+        go: &mut Option<SurfaceGo>,
+    ) {
+        let key = ui.make_persistent_id(("modal", id));
+        let mut from_trigger = None;
+        self.node(ui, trigger, &mut from_trigger);
+        match from_trigger {
+            Some(SurfaceGo::Press(_)) => {
+                ui.data_mut(|d| d.insert_temp(key, true));
+            }
+            Some(other) => *go = Some(other),
+            None => {}
+        }
+        if ui.data(|d| d.get_temp::<bool>(key)).unwrap_or_default() {
+            let shown = Modal::new(key).show(ui.ctx(), |ui| self.node(ui, content, go));
+            if shown.should_close() {
+                ui.data_mut(|d| d.remove::<bool>(key));
+            }
+        }
+    }
+
+    fn tabs(&self, ui: &mut Ui, id: &str, tabs: &[(String, Node)], go: &mut Option<SurfaceGo>) {
+        let key = ui.make_persistent_id(("tabs", id));
+        let mut picked = ui
+            .data(|d| d.get_temp::<usize>(key))
+            .unwrap_or_default()
+            .min(tabs.len().saturating_sub(1));
+        ui.horizontal(|ui| {
+            for (at, (title, _)) in tabs.iter().enumerate() {
+                if ui.selectable_label(at == picked, title.as_str()).clicked() {
+                    picked = at;
+                }
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(key, picked));
+        if let Some((_, child)) = tabs.get(picked) {
+            self.node(ui, child, go);
+        }
+    }
+}

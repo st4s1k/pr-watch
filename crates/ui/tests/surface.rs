@@ -1,0 +1,257 @@
+use egui::accesskit::Role;
+use egui::{vec2, Context, FontDefinitions, FontFamily, Key};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_ui::surface::{FieldKind, Held, Look, Node, Place};
+use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
+use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+
+fn set_up(ctx: &Context) {
+    theme::install(ctx, &SPRING_NIGHT);
+    let mut defs = FontDefinitions::default();
+    let regular = defs.families[&FontFamily::Proportional].clone();
+    defs.families
+        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
+    ctx.set_fonts(defs);
+    egui_extras::install_image_loaders(ctx);
+}
+
+struct Shown {
+    root: Node,
+    pressed: Vec<String>,
+    gone: Vec<SurfaceGo>,
+}
+
+fn text(words: &str) -> Node {
+    Node::Text {
+        words: words.to_owned(),
+        caption: false,
+    }
+}
+
+fn button(id: &str, words: &str, acts: bool, open: bool) -> Node {
+    Node::Button {
+        id: id.to_owned(),
+        face: Box::new(text(words)),
+        look: Look::Main,
+        acts,
+        open,
+    }
+}
+
+fn field(fault: &str) -> Node {
+    Node::TextField {
+        id: "summary".to_owned(),
+        label: "Title".to_owned(),
+        value: "Add".to_owned(),
+        hint: "The PR's title".to_owned(),
+        kind: FieldKind::Short,
+        fault: fault.to_owned(),
+    }
+}
+
+fn column(children: Vec<Node>) -> Node {
+    Node::Column {
+        children,
+        place: Place::Start,
+    }
+}
+
+fn showing(root: Node, pressed: &[&str]) -> Harness<'static, Shown> {
+    let mut harness = Harness::builder()
+        .with_size(vec2(480.0, 360.0))
+        .with_context_setup(set_up)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            |ui, shown: &mut Shown| {
+                let view = SurfaceView {
+                    root: &shown.root,
+                    pressed: &shown.pressed,
+                    busy: None,
+                    fault: "",
+                };
+                if let Some(go) = view.show(ui) {
+                    shown.gone.push(go);
+                }
+            },
+            Shown {
+                root,
+                pressed: pressed.iter().map(|p| (*p).to_owned()).collect(),
+                gone: Vec::new(),
+            },
+        );
+    harness.run_steps(2);
+    harness
+}
+
+#[test]
+fn a_widget_with_an_act_closes_by_chat_about_this_and_one_without_by_dismiss() {
+    let acting = showing(
+        column(vec![text("Ready"), button("make", "Create it", true, true)]),
+        &[],
+    );
+    assert!(acting.query_by_label("Chat about this").is_some());
+    assert!(acting.query_by_label("Dismiss").is_none());
+    let telling = showing(column(vec![text("Auto-fix is on.")]), &[]);
+    assert!(telling.query_by_label("Dismiss").is_some());
+    assert!(telling.query_by_label("Chat about this").is_none());
+}
+
+#[test]
+fn the_closing_button_gives_close_and_a_button_gives_its_press() {
+    let mut harness = showing(column(vec![button("make", "Create it", true, true)]), &[]);
+    harness.get_by_label("Create it").click();
+    harness.run();
+    harness.get_by_label("Chat about this").click();
+    harness.run();
+    assert_eq!(
+        harness.state().gone,
+        vec![SurfaceGo::Press("make".to_owned()), SurfaceGo::Close]
+    );
+}
+
+#[test]
+fn a_pressed_button_and_a_button_with_a_failing_check_give_no_press() {
+    let root = column(vec![
+        button("make", "Create it", true, true),
+        button("post", "Post it", true, false),
+    ]);
+    let mut harness = showing(root, &["make"]);
+    harness.get_by_label("Create it").click();
+    harness.run();
+    harness.get_by_label("Post it").click();
+    harness.run();
+    assert!(harness.state().gone.is_empty());
+}
+
+#[test]
+fn typing_in_a_field_and_ticking_a_box_give_a_write_with_the_id() {
+    let root = column(vec![
+        field(""),
+        Node::CheckBox {
+            id: "notify".to_owned(),
+            label: "Tell the reviewers".to_owned(),
+            on: true,
+            fault: String::new(),
+        },
+    ]);
+    let mut harness = showing(root, &[]);
+    let input = harness.get_by_role_and_label(Role::TextInput, "Title");
+    input.click();
+    input.type_text("s");
+    harness.run_steps(2);
+    harness.get_by_label("Tell the reviewers").click();
+    harness.run();
+    let gone = &harness.state().gone;
+    assert!(
+        gone.iter().any(|go| matches!(
+            go,
+            SurfaceGo::Write(id, Held::Text(now)) if id == "summary" && now.contains('s')
+        )),
+        "{gone:?}"
+    );
+    assert!(
+        gone.contains(&SurfaceGo::Write("notify".to_owned(), Held::Flag(false))),
+        "{gone:?}"
+    );
+}
+
+#[test]
+fn a_field_with_a_fault_shows_its_message() {
+    let quiet = showing(column(vec![field("")]), &[]);
+    assert!(quiet.query_by_label("Write a title.").is_none());
+    let faulty = showing(column(vec![field("Write a title.")]), &[]);
+    assert!(faulty.query_by_label("Write a title.").is_some());
+}
+
+#[test]
+fn a_modal_opens_on_its_trigger_and_closes_on_esc() {
+    let root = Node::Modal {
+        id: "details".to_owned(),
+        trigger: Box::new(button("open", "Open details", false, true)),
+        content: Box::new(text("Inside the dialog")),
+    };
+    let mut harness = showing(root, &[]);
+    assert!(harness.query_by_label("Inside the dialog").is_none());
+    harness.get_by_label("Open details").click();
+    harness.run_steps(2);
+    assert!(harness.query_by_label("Inside the dialog").is_some());
+    harness.key_press(Key::Escape);
+    harness.run_steps(2);
+    assert!(harness.query_by_label("Inside the dialog").is_none());
+    assert!(harness.state().gone.is_empty());
+}
+
+#[test]
+fn tabs_show_only_the_picked_child() {
+    let root = Node::Tabs {
+        id: "views".to_owned(),
+        tabs: vec![
+            ("First".to_owned(), text("One body")),
+            ("Second".to_owned(), text("Two body")),
+        ],
+    };
+    let mut harness = showing(root, &[]);
+    assert!(harness.query_by_label("One body").is_some());
+    assert!(harness.query_by_label("Two body").is_none());
+    harness.get_by_label("Second").click();
+    harness.run_steps(2);
+    assert!(harness.query_by_label("One body").is_none());
+    assert!(harness.query_by_label("Two body").is_some());
+}
+
+#[test]
+fn every_node_kind_draws_with_no_unnamed_widget() {
+    let root = column(vec![
+        Node::Row {
+            children: vec![text("Left"), Node::Divider { upright: true }, text("Right")],
+            place: Place::Center,
+        },
+        Node::List {
+            children: vec![text("One"), text("Two")],
+            across: true,
+        },
+        Node::Card(Box::new(field(""))),
+        Node::Divider { upright: false },
+        Node::CheckBox {
+            id: "tick".to_owned(),
+            label: "Tick".to_owned(),
+            on: false,
+            fault: String::new(),
+        },
+        Node::Choice {
+            id: "who".to_owned(),
+            label: "Reviewers".to_owned(),
+            options: vec![
+                ("ana".to_owned(), "Ana".to_owned()),
+                ("bo".to_owned(), "Bo".to_owned()),
+            ],
+            picked: vec!["ana".to_owned()],
+            many: true,
+            chips: true,
+            search: true,
+            fault: String::new(),
+        },
+        Node::Slider {
+            id: "depth".to_owned(),
+            label: "Depth".to_owned(),
+            value: 2.0,
+            min: 0.0,
+            max: 4.0,
+            steps: 4,
+            fault: String::new(),
+        },
+        Node::Modal {
+            id: "more".to_owned(),
+            trigger: Box::new(button("more", "More", false, true)),
+            content: Box::new(text("More words")),
+        },
+        Node::Tabs {
+            id: "tabs".to_owned(),
+            tabs: vec![("Only".to_owned(), text("Only body"))],
+        },
+    ]);
+    let harness = showing(root, &[]);
+    let unnamed = harness.unnamed_widgets();
+    assert!(unnamed.is_empty(), "unnamed widgets: {unnamed:?}");
+}

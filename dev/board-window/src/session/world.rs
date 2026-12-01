@@ -628,11 +628,16 @@ impl World for Real {
         })
     }
 
-    fn waits_for_room(&mut self, back: Option<i64>) {
+    fn waits_for_room(&mut self, back: Option<i64>, full: bool) {
         let when = back.map_or("no refill time is known".to_string(), |until| {
             format!("the earliest refill is {}", Self::back_at(until))
         });
-        self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for the API credit or Antigravity ({when})"));
+        let line = if full {
+            format!("  the Claude week is full: no session takes the subscription, it waits for the API credit or Antigravity ({when})")
+        } else {
+            format!("  the usage gate has no room: the session waits for room or another source ({when})")
+        };
+        self.say(&line);
     }
 
     fn agy_missed(&mut self) -> u32 {

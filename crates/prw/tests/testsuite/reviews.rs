@@ -4006,6 +4006,25 @@ mod reviews_private {
             "{}",
             start.out
         );
+
+        let reads =
+            w.s.state()
+                .join("sessions")
+                .join(format!("{}.reads", review_id()));
+        let limits =
+            json!({"kind": "review", "folders": [w.s.home().join("own")], "reads_file": reads})
+                .to_string();
+        let guarded = |tool: &str| {
+            let call = json!({"tool_name": tool, "tool_input": {"file_path": folder.join("fix.txt")}, "cwd": w.s.home()});
+            w.s.prw_with(
+                &[("TMPDIR", "/var/empty")],
+                &call.to_string(),
+                &["guard", &limits],
+            )
+        };
+        let read = guarded("Read");
+        assert_eq!(read.code, 0, "{}", read.err);
+        assert_eq!(guarded("Write").code, 2, "a handed place is read only");
     }
 }
 

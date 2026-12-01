@@ -180,6 +180,13 @@ impl PrivateReview {
         state_dir.join("jobs").join(session).join("findings.json")
     }
 
+    fn hand_reads(state_dir: &StateDir, session: &str, places: &[String]) -> Result<(), Failure> {
+        let file = state_dir.session_reads(session);
+        std::fs::create_dir_all(file.parent().unwrap_or(state_dir))
+            .and_then(|()| std::fs::write(&file, places.join("\n")))
+            .map_err(|why| refused(format!("{} cannot be written: {why}", file.display())))
+    }
+
     pub fn start(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -278,6 +285,7 @@ impl PrivateReview {
         if places.is_empty() {
             said.push_str("staged work: none\n");
         }
+        Self::hand_reads(state_dir, session, &places)?;
         let staged = keep::Keep::on(ctx.conn).staged(key)?;
         let mut whole = !short
             && places.len() == 1

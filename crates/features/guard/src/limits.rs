@@ -21,6 +21,8 @@ struct Raw {
     #[serde(default)]
     keys_file: String,
     #[serde(default)]
+    reads_file: String,
+    #[serde(default)]
     tickets_dir: String,
     #[serde(default)]
     prw: String,
@@ -84,6 +86,11 @@ impl Limits {
                     .iter()
                     .flat_map(|folder| with_links(&resolve(&expand(folder), Path::new("/")))),
             )
+            .chain(
+                lines_of(&raw.reads_file)
+                    .iter()
+                    .map(|place| resolve(&expand(place), Path::new("/"))),
+            )
             .collect();
         Ok(Limits {
             kind,
@@ -91,7 +98,7 @@ impl Limits {
             memory: folders.first().and_then(|start| memory_folder(start)),
             folders,
             readable,
-            jira_keys: each_once(raw.jira_keys.into_iter().chain(more_keys(&raw.keys_file))),
+            jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
             prw: raw.prw,
             in_cache,
             in_ref,
@@ -181,7 +188,7 @@ fn memory_folder(start: &Path) -> Option<PathBuf> {
     })
 }
 
-fn more_keys(file: &str) -> Vec<String> {
+fn lines_of(file: &str) -> Vec<String> {
     if file.is_empty() {
         return Vec::new();
     }
@@ -189,7 +196,7 @@ fn more_keys(file: &str) -> Vec<String> {
         .unwrap_or_default()
         .lines()
         .map(str::trim)
-        .filter(|key| !key.is_empty())
+        .filter(|line| !line.is_empty())
         .map(String::from)
         .collect()
 }

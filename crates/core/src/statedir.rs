@@ -83,6 +83,10 @@ impl StateDir {
         self.join("sessions").join(format!("{id}.keys"))
     }
 
+    pub fn session_reads(&self, id: &str) -> PathBuf {
+        self.join("sessions").join(format!("{id}.reads"))
+    }
+
     pub fn ticket_work(&self, key: &str) -> PathBuf {
         self.join("tickets")
             .join(paths::ticket_of(key).replace(['/', '\\'], "_"))

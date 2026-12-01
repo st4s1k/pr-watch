@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A private review can read the staged fix it is told about
+
+- **Fixed** A private review of your PR can now read the files where the staged fix is. It could not before.
+  `prw review self-start` names those places, and the session may read them but not change them.
+
 ### Your PR goes on to merge after the fix session's push
 - **Fixed** A review's note your session left as it is, with no reply, no longer holds your PR in Fixing or Your call.
 - **Fixed** An approval whose inline comments are all answered or resolved is no longer an open comment.

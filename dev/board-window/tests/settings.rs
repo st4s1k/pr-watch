@@ -2,7 +2,7 @@ use crate::common;
 use common::saved;
 use common::{drawn_from, fold, keychain, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
-use prw_dev::reader::settings::{self, Settings, Source};
+use prw_dev::reader::settings::{self, RunsWhere, Settings, Source};
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::json;
@@ -590,4 +590,27 @@ fn runners_without_a_file_take_their_defaults() {
     );
     assert_eq!(s.lanes["tools"].build.model.as_deref(), Ok("sonnet"));
     assert_eq!(s.lanes[""].plan.model.as_deref(), Ok("by-size"));
+}
+
+#[test]
+fn runs_on_reads_mac_cloud_and_red() {
+    let t = Tools::new("set-runs-on");
+    assert_eq!(read_in(&t).lanes["tools"].runs_on, Ok(RunsWhere::Mac));
+    put(
+        &t,
+        json!({"tools": {"runs_on": "cloud"}, "bugs": {"runs_on": "mac"}, "tests": {"runs_on": "moon"}}),
+    );
+    let read = read_in(&t);
+    assert_eq!(read.lanes["tools"].runs_on, Ok(RunsWhere::Cloud));
+    assert_eq!(read.lanes["bugs"].runs_on, Ok(RunsWhere::Mac));
+    assert_eq!(read.lanes["refactor"].runs_on, Ok(RunsWhere::Mac));
+    let why = read.lanes["testfix"].runs_on.clone().unwrap_err();
+    assert!(
+        why.contains("tests runs_on \"moon\" is not a place"),
+        "{why}"
+    );
+    assert!(read
+        .unread()
+        .iter()
+        .any(|line| line.starts_with("Settings: ") && line.contains("is not a place")));
 }

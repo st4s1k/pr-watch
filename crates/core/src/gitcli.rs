@@ -578,6 +578,12 @@ impl Git for GitCli {
         self.done(dir, &["add", "--all"])
     }
 
+    fn top_level(&self, dir: &Path) -> Option<PathBuf> {
+        self.run(dir, &["rev-parse", "--show-toplevel"])
+            .ok()
+            .map(PathBuf::from)
+    }
+
     fn remote_url(&self, dir: &Path) -> Option<String> {
         self.run(dir, &["config", "remote.origin.url"]).ok()
     }

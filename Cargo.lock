@@ -4499,6 +4499,7 @@ name = "prw-jira"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "mockall",
  "prw-core",
  "prw-writing",
  "serde_json",

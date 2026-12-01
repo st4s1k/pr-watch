@@ -1,13 +1,15 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Reply};
 
 use crate::{failure, Word};
 
 pub(crate) struct Attachments<'a> {
-    pub key: &'a str,
-    pub dir: &'a str,
+    rest: &'a dyn JiraRest,
+    key: &'a str,
+    dir: &'a str,
 }
 
 impl Attachments<'_> {
@@ -23,10 +25,20 @@ impl Attachments<'_> {
             .collect()
     }
 
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let (key, dir) = (self.key, self.dir);
+    pub(crate) fn run(word: &Word, key: &str, dir: &str) -> Reply {
         let jira = word.open()?;
-        let issue = jira
+        Attachments {
+            rest: &jira,
+            key,
+            dir,
+        }
+        .save()
+    }
+
+    fn save(&self) -> Reply {
+        let (key, dir) = (self.key, self.dir);
+        let issue = self
+            .rest
             .get(&format!("/rest/api/3/issue/{key}?fields=attachment"))
             .map_err(failure)?;
         let mut files: Vec<_> = issue["fields"]["attachment"]
@@ -60,7 +72,8 @@ impl Attachments<'_> {
             };
             let path = Path::new(dir).join(kept);
             if fs::metadata(&path).map_or(true, |meta| meta.len() != size) {
-                let bytes = jira
+                let bytes = self
+                    .rest
                     .bytes(&format!("/rest/api/3/attachment/content/{id}"))
                     .map_err(failure)?;
                 fs::write(&path, bytes)
@@ -76,3 +89,7 @@ impl Attachments<'_> {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/attachments.rs"]
+mod tests;

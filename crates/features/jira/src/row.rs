@@ -3,34 +3,81 @@ use std::fs;
 use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::settings::Repo;
+use prw_core::store::{self, Connection};
 use prw_core::wire::{refused, usage, Failure, Reply};
 use serde_json::Value;
 
 use crate::mention::Mentions;
 use crate::status::Status;
-use crate::Word;
+use crate::{JiraTracker, Tracker, Word};
 
 const HEADING: &str = "Pull requests";
 
 pub(crate) struct Row<'a> {
-    pub key: &'a str,
-    pub pr: &'a str,
-    pub file: Option<&'a str>,
+    tracker: &'a dyn Tracker,
+    conn: &'a Connection,
+    key: &'a str,
+    pr: &'a str,
+    pull: Option<(String, u64)>,
+    dry_run: bool,
 }
 
 pub(crate) fn squeezed(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-impl Row<'_> {
-    fn pull(&self, word: &Word) -> Option<(String, u64)> {
-        let (name, number) = self.pr.rsplit_once('#')?;
+impl<'a> Row<'a> {
+    pub(crate) fn run(word: &Word, key: &str, pr: &str, file: Option<&str>) -> Reply {
+        let remove = word.args().has("--remove");
+        let text = match (file, remove) {
+            (Some(file), false) => {
+                Some(fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?)
+            }
+            (None, true) => None,
+            _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
+        };
+        let jira = word.open()?;
+        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let row = Row {
+            tracker: &JiraTracker::of(&jira),
+            conn: &conn,
+            key,
+            pr,
+            pull: Self::pull_named(word, pr),
+            dry_run: word.args().has("--dry-run"),
+        };
+        match text {
+            Some(text) => row.put(&text),
+            None => row.take_off(),
+        }
+    }
+
+    fn pull_named(word: &Word, pr: &str) -> Option<(String, u64)> {
+        let (name, number) = pr.rsplit_once('#')?;
         let number = number.trim().parse().ok()?;
         let repo = Settings::of(word.state_dir()).repo_called(name.trim())?;
         Some((repo.repo, number))
     }
 
-    fn names(&self, row: &Value, pull: Option<&(String, u64)>) -> bool {
+    fn status(&self) -> Status<'a> {
+        Status {
+            tracker: self.tracker,
+            conn: self.conn,
+            dry_run: self.dry_run,
+        }
+    }
+
+    fn put(&self, text: &str) -> Reply {
+        let row = self.new_row(text)?;
+        self.status()
+            .edit(self.key, |doc| self.with_row(doc, Some(row)))
+    }
+
+    fn take_off(&self) -> Reply {
+        self.status().edit(self.key, |doc| self.with_row(doc, None))
+    }
+
+    fn names(&self, row: &Value) -> bool {
         let pr = squeezed(self.pr);
         let text = squeezed(&adf::plain(row));
         let written = text.match_indices(&pr).any(|(at, _)| {
@@ -40,7 +87,7 @@ impl Row<'_> {
                 .is_some_and(|next| next.is_ascii_digit())
         });
         written
-            || pull.is_some_and(|(repo, number)| {
+            || self.pull.as_ref().is_some_and(|(repo, number)| {
                 adf::links(row)
                     .into_iter()
                     .filter_map(Repo::pull_of)
@@ -48,9 +95,9 @@ impl Row<'_> {
             })
     }
 
-    fn new_row(text: &str, jira: &prw_core::jira::Jira) -> Result<Value, Failure> {
+    fn new_row(&self, text: &str) -> Result<Value, Failure> {
         let mut doc = adf::to_adf(text);
-        Mentions::of(jira).fill(&mut doc)?;
+        Mentions::of(self.tracker).fill(&mut doc)?;
         let rows = doc["content"]
             .as_array()
             .filter(|nodes| nodes.len() == 1 && nodes[0]["type"] == "table")
@@ -65,12 +112,7 @@ impl Row<'_> {
         Ok(row)
     }
 
-    fn with_row(
-        &self,
-        doc: &Value,
-        pull: Option<&(String, u64)>,
-        row: Option<Value>,
-    ) -> Result<Vec<Value>, Failure> {
+    fn with_row(&self, doc: &Value, row: Option<Value>) -> Result<Vec<Value>, Failure> {
         let mut nodes = doc["content"].as_array().cloned().unwrap_or_default();
         let heading = nodes.iter().position(|node| {
             node["type"] == "heading" && adf::plain(node).trim().eq_ignore_ascii_case(HEADING)
@@ -95,7 +137,7 @@ impl Row<'_> {
         let found = rows
             .iter()
             .skip(1)
-            .position(|one| self.names(one, pull))
+            .position(|one| self.names(one))
             .map(|after_header| after_header + 1);
         match (found, row) {
             (Some(at), Some(row)) => rows[at]["content"] = row["content"].clone(),
@@ -113,19 +155,8 @@ impl Row<'_> {
         nodes[table]["content"] = Value::Array(rows);
         Ok(nodes)
     }
-
-    pub(crate) fn run(self, word: &Word) -> Reply {
-        let remove = word.args().has("--remove");
-        let row = match (self.file, remove) {
-            (Some(file), false) => {
-                Some(fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?)
-            }
-            (None, true) => None,
-            _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
-        };
-        let jira = word.open()?;
-        let row = row.map(|text| Self::new_row(&text, &jira)).transpose()?;
-        let pull = self.pull(word);
-        Status { word, jira: &jira }.edit(self.key, |doc| self.with_row(doc, pull.as_ref(), row))
-    }
 }
+
+#[cfg(test)]
+#[path = "tests/row.rs"]
+mod tests;

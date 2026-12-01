@@ -1,17 +1,16 @@
-use prw_core::jira::Jira;
 use prw_core::wire::{refused, Failure};
 use serde_json::{json, Value};
 
-use crate::failure;
 use crate::people::Match;
+use crate::{failure, Tracker};
 
 pub(crate) struct Mentions<'a> {
-    jira: &'a Jira,
+    tracker: &'a dyn Tracker,
 }
 
 impl<'a> Mentions<'a> {
-    pub fn of(jira: &'a Jira) -> Self {
-        Mentions { jira }
+    pub fn of(tracker: &'a dyn Tracker) -> Self {
+        Mentions { tracker }
     }
 
     pub fn asked(node: &Value) -> bool {
@@ -65,7 +64,7 @@ impl<'a> Mentions<'a> {
     }
 
     fn person(&self, after: &str) -> Result<Value, Failure> {
-        match Match::find(self.jira, after).map_err(failure)? {
+        match Match::on(self.tracker, after).map_err(failure)? {
             Match::One(one) => Ok(one),
             Match::Nobody { word, names } => {
                 let nearest = if names.is_empty() {

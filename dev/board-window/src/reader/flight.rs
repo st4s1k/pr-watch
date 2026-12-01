@@ -26,6 +26,7 @@ use crate::ship::cargo::Cargo;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -565,14 +566,14 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         Session::Plan => {
             let session = c.with.sessions.runner.iter().find(|s| s.pid == b.pid);
             let plan = Plan::running(session, b.minutes, b.seconds);
-            let left = (plan_expected - b.minutes as f64).max(0.0) + expected;
+            let left = (plan_expected - b.minutes.to_f64().unwrap_or_default()).max(0.0) + expected;
             let marked = (StageName::Plan, plan_expected);
             (Some(plan), stages::waits_plan(expected), left, marked)
         }
         Session::Build => {
             let plan = planstep::seen(kept, c.with.tools, c.lines, c.row.folder, &item)
                 .filter(|_| size != Some(Size::S));
-            let left = (expected - b.minutes as f64).max(0.0);
+            let left = (expected - b.minutes.to_f64().unwrap_or_default()).max(0.0);
             let ready = hm(c.now + SignedDuration::from_secs_f64(left * 60.0));
             let build = stages::building(b.minutes, b.seconds, expected, &ready);
             (plan, build, left, (StageName::Build, expected))

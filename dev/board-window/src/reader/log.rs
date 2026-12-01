@@ -65,7 +65,8 @@ impl PastLog<'_> {
         }
         let bytes = out.stdout;
         Some(if bytes.len() as u64 > WHOLE {
-            Self::tail(&bytes[bytes.len() - TAIL as usize..])
+            let tail = usize::try_from(TAIL).unwrap_or(usize::MAX);
+            Self::tail(&bytes[bytes.len() - tail..])
         } else {
             String::from_utf8_lossy(&bytes).into_owned()
         })

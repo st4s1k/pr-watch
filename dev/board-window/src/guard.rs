@@ -287,14 +287,16 @@ fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
 }
 
 fn later_than(line: &str, now: DateTime) -> Option<String> {
-    let (hour, minute) = (now.hour() as i32, now.minute() as i32);
+    let (hour, minute) = (now.hour(), now.minute());
     heads().iter().find_map(|re| {
         let c = re.captures(line)?;
         let (h, m) = (c["h"].parse::<i8>().ok()?, c["m"].parse::<i8>().ok()?);
         let date = c.name("d").and_then(|d| d.as_str().parse::<Date>().ok());
         let ahead = match date {
-            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour as i8, minute as i8, 0, 0) + SLACK,
-            None => (SLACK_MINUTES + 1..=720).contains(&(h as i32 * 60 + m as i32 - hour * 60 - minute)),
+            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour, minute, 0, 0) + SLACK,
+            None => (SLACK_MINUTES + 1..=720).contains(
+                &(i32::from(h) * 60 + i32::from(m) - i32::from(hour) * 60 - i32::from(minute)),
+            ),
         };
         let time = match date {
             Some(d) => format!("{d} {h:02}:{m:02}"),

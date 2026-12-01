@@ -1,8 +1,10 @@
 use crate::clock::Clock;
 use crate::curve::WEEK_MS;
+use crate::whole::Whole;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::ToSpan;
+use num_traits::ToPrimitive;
 
 const WEEK_MIN: f64 = 7.0 * 24.0 * 60.0;
 const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -13,8 +15,8 @@ pub struct WeekAxis;
 impl WeekAxis {
     pub fn when(x: f64) -> String {
         let at = x.clamp(0.0, 100.0) / 100.0 * WEEK_MIN + START_HOUR * 60.0;
-        let day = (at / (24.0 * 60.0)).floor() as usize % 7;
-        let min = at.rem_euclid(24.0 * 60.0).round() as i64;
+        let day = Whole::count((at / (24.0 * 60.0)).floor()) % 7;
+        let min = Whole::of(at.rem_euclid(24.0 * 60.0).round());
         format!("{} {:02}:{:02}", DAYS[day], min / 60, min % 60)
     }
 
@@ -22,7 +24,7 @@ impl WeekAxis {
         (1..7)
             .map(|d| {
                 (
-                    ((d as f64) * 24.0 - START_HOUR) * 60.0 / WEEK_MIN * 100.0,
+                    (d.to_f64().unwrap_or_default() * 24.0 - START_HOUR) * 60.0 / WEEK_MIN * 100.0,
                     DAYS[d],
                 )
             })
@@ -30,11 +32,12 @@ impl WeekAxis {
     }
 
     pub fn x_at(ms: f64, start: &str) -> Option<f64> {
-        Some((ms - Clock::iso(start, &TimeZone::system())? as f64) / WEEK_MS * 100.0)
+        let from = Clock::iso(start, &TimeZone::system())?.to_f64()?;
+        Some((ms - from) / WEEK_MS * 100.0)
     }
 
     pub fn hour(n: usize) -> String {
-        format!("{:02}", (START_HOUR as usize + n) % 24)
+        format!("{:02}", (Whole::count(START_HOUR) + n) % 24)
     }
 
     pub fn date(first: &str, d: i64) -> String {

@@ -5,6 +5,7 @@ use super::procs::{runs, Proc};
 use super::when::When;
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
+use crate::whole::Whole;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -308,10 +309,10 @@ pub fn read_at(
             ..base
         };
         if let Some(began) = began {
-            job.minutes = Some(((now.as_second() - began.as_second()).max(0) / 60) as u64);
+            job.minutes = Some(((now.as_second() - began.as_second()).max(0) / 60).cast_unsigned());
             job.since = hm(began);
             if let Some(exp) = job.expected {
-                let end = began + SignedDuration::from_mins(exp as i64);
+                let end = began + SignedDuration::from_mins(exp.cast_signed());
                 job.ends = hm(end.max(now));
             }
         }
@@ -360,7 +361,7 @@ pub fn read_at(
         .map_or(String::new(), at_of);
     let minutes = file["minutes"]
         .as_f64()
-        .map(|m| m as u64)
+        .map(Whole::unsigned)
         .or_else(|| run.and_then(|r| r.minutes));
     let tag = if result.is_none() { String::new() } else { tag };
     let pages = result == Some(Outcome::Failed) && file["pages"].as_bool() == Some(true);

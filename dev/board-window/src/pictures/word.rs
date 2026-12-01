@@ -1,4 +1,5 @@
 use super::realwords::{BUILT, CAPTION, MOCKUP, WHOLE};
+use crate::whole::Whole;
 use fancy_regex::Regex;
 use serde::Deserialize;
 
@@ -27,7 +28,7 @@ impl Word {
 
     fn number(n: f64) -> String {
         if n.fract() == 0.0 && n.abs() < 1e15 {
-            format!("{}", n as i64)
+            format!("{}", Whole::of(n))
         } else {
             n.to_string()
         }

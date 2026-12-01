@@ -3,7 +3,7 @@ use crate::paths::Paths;
 use crate::reader::series::WeekSeries;
 use serde_json::{json, Value};
 
-const HOURS: usize = 24;
+const HOURS: u32 = 24;
 
 #[derive(Clone, Copy)]
 struct Who {
@@ -117,9 +117,9 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {
             })
             .collect()
     };
-    let hour = (to - from) / HOURS as f64;
+    let hour = (to - from) / f64::from(HOURS);
     let rows: Vec<Who> = (0..HOURS)
-        .map(|h| w.climbs(from + h as f64 * hour, from + (h + 1) as f64 * hour))
+        .map(|h| w.climbs(from + f64::from(h) * hour, from + f64::from(h + 1) * hour))
         .collect();
     let sum = |key: fn(&Who) -> f64| rows.iter().map(key).sum::<f64>();
     let most = |key: fn(&Who) -> f64| rows.iter().map(key).fold(f64::NEG_INFINITY, f64::max);

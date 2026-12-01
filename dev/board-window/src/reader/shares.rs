@@ -258,7 +258,10 @@ fn ended(kept: &mut Kept, answers: &Path, names: &[&String], alive: &HashSet<&st
         .or_else(|_| fs::metadata(answers.join(format!("{newest}.sid"))))
         .ok()
         .and_then(|m| m.modified().ok());
-    at.is_none_or(|at| at.elapsed().is_ok_and(|age| age.as_secs() as i64 > ENDED))
+    at.is_none_or(|at| {
+        at.elapsed()
+            .is_ok_and(|age| age.as_secs().cast_signed() > ENDED)
+    })
 }
 
 pub fn read(

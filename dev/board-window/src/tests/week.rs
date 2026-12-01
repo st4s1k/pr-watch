@@ -1,4 +1,5 @@
 use super::*;
+use num_traits::ToPrimitive;
 
 #[test]
 fn an_x_reads_as_the_day_and_time() {
@@ -19,7 +20,10 @@ fn a_day_of_the_week_reads_as_its_date() {
 #[test]
 fn a_moment_is_an_x() {
     let start = "2026-10-26T05:00:00.503343+00:00";
-    let ms = Clock::iso(start, &TimeZone::system()).unwrap() as f64;
+    let ms = Clock::iso(start, &TimeZone::system())
+        .unwrap()
+        .to_f64()
+        .unwrap_or_default();
     assert_eq!(WeekAxis::x_at(ms, start), Some(0.0));
     let day = 24.0 * 3600.0 * 1000.0;
     assert!((WeekAxis::x_at(ms + day, start).unwrap() - 100.0 / 7.0).abs() < 1e-9);

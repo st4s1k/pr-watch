@@ -21,6 +21,7 @@ use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
 pub const APP_FEATURES: &str = "App features";
@@ -351,7 +352,7 @@ pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
             };
             Share {
                 words,
-                bar: x as f32,
+                bar: x.to_f32().unwrap_or_default(),
                 why: None,
             }
         }

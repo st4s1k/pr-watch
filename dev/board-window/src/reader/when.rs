@@ -19,7 +19,10 @@ impl When {
             0 => hm.to_string(),
             1 => format!("yesterday {hm}"),
             d if d < 7 => format!("{} {hm}", at.strftime("%a")),
-            _ => format!("{} {} {hm}", at.day(), MONTHS[at.month() as usize - 1]),
+            _ => {
+                let month = usize::from(at.month().unsigned_abs());
+                format!("{} {} {hm}", at.day(), MONTHS[month - 1])
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 use super::menu::Look;
+use num_traits::ToPrimitive;
 use tray_icon::Icon;
 
 const SIZE: u32 = 36;
@@ -16,7 +17,7 @@ impl MenuIcon {
         };
         let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default()).ok()?;
         let mut pixmap = resvg::tiny_skia::Pixmap::new(SIZE, SIZE)?;
-        let scale = SIZE as f32 / tree.size().width();
+        let scale = SIZE.to_f32().unwrap_or_default() / tree.size().width();
         resvg::render(
             &tree,
             resvg::tiny_skia::Transform::from_scale(scale, scale),
@@ -25,7 +26,10 @@ impl MenuIcon {
         let rgba: Vec<u8> = pixmap
             .pixels()
             .iter()
-            .flat_map(|px| [0, 0, 0, (px.alpha() as f32 * alpha) as u8])
+            .flat_map(|px| {
+                let faded = (f32::from(px.alpha()) * alpha).to_u8();
+                [0, 0, 0, faded.unwrap_or_default()]
+            })
             .collect();
         Icon::from_rgba(rgba, SIZE, SIZE).ok()
     }

@@ -1,5 +1,6 @@
 use super::items::{Item, Kind, Size};
 use super::{record, Kept};
+use crate::whole::Whole;
 use jiff::Timestamp;
 use serde_json::Value;
 use std::path::Path;
@@ -81,6 +82,6 @@ impl Order<'_> {
             Some(Value::String(s)) => s.trim().parse().ok(),
             _ => None,
         };
-        number.filter(|n| *n >= 0.0).map_or(0, |n| n as usize)
+        number.map_or(0, Whole::count)
     }
 }

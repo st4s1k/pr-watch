@@ -1,6 +1,7 @@
 use super::moves::Move;
 use super::table::Table;
 use crate::reader::hang::{awake, hours_minutes, Note};
+use crate::whole::Whole;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -65,7 +66,7 @@ impl Signal {
 
     fn number(limit: f64) -> String {
         if limit.fract() == 0.0 {
-            format!("{}", limit as i64)
+            format!("{}", Whole::of(limit))
         } else {
             limit.to_string()
         }

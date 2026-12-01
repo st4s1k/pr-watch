@@ -51,7 +51,11 @@ impl PartsRow {
         if self.queued {
             if self.part <= 1 {
                 return (
-                    format!("{} parts", self.total.unwrap_or(self.list.len() as u32)),
+                    format!(
+                        "{} parts",
+                        self.total
+                            .unwrap_or(u32::try_from(self.list.len()).unwrap_or(u32::MAX))
+                    ),
                     String::new(),
                     " · none built yet".into(),
                 );

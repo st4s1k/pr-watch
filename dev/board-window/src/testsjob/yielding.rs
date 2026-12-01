@@ -62,7 +62,7 @@ impl Yielding {
                 lines: Self::lines_of(log),
             };
         };
-        let group = child.id() as i32;
+        let group = child.id().cast_signed();
         RUN.store(group, Ordering::SeqCst);
         Self::on_end(Self::dies as extern "C" fn(libc::c_int) as libc::sighandler_t);
         let _going = Yielding(group);

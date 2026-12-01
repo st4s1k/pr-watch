@@ -240,6 +240,29 @@ fn chat_is_no_guarded_kind() {
 }
 
 #[test]
+fn a_session_that_reads_a_ticket_is_told_which_call_prints_its_description() {
+    let (s, _folder) = world();
+    for kind in ["review", "fix"] {
+        let block = words(&s, kind)["block"]
+            .as_str()
+            .expect("block")
+            .to_string();
+        let line = block
+            .lines()
+            .find(|line| line.starts_with("- `prw jira description`:"))
+            .expect("the description word");
+        assert!(
+            line.contains("`prw jira text <KEY>...` prints the description and comments"),
+            "{kind}: {line}"
+        );
+        assert!(
+            line.contains("`description <KEY> get <file>`"),
+            "{kind}: {line}"
+        );
+    }
+}
+
+#[test]
 fn a_session_writes_to_jira_only_on_its_ticket_family() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &["PRJ-1", "PRJ-2"]);

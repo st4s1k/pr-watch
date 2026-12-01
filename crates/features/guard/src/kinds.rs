@@ -146,6 +146,11 @@ const CHAT_SAY: Allowed = word(
     &[""],
     "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
 );
+macro_rules! ticket_text {
+    () => {
+        "`prw jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
+    };
+}
 const JIRA_READS: Allowed = word(
     Word::Jira,
     &[
@@ -158,7 +163,7 @@ const JIRA_READS: Allowed = word(
         "changes",
         "description",
     ],
-    "read a ticket",
+    concat!("read a ticket: ", ticket_text!()),
 );
 const JIRA: Allowed = word(
     Word::Jira,
@@ -177,7 +182,10 @@ const JIRA: Allowed = word(
         "changes",
         "description",
     ],
-    "comment on your ticket, change or remove a line of its status comment, move it, or read any ticket",
+    concat!(
+        "comment on your ticket, change or remove a line of its status comment, move it, or read any ticket: ",
+        ticket_text!()
+    ),
 );
 
 const REVIEW: Spec = Spec {

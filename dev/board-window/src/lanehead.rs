@@ -1,9 +1,11 @@
 use crate::cards::{Column, Head};
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
+use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, Lane};
 use crate::reader::buildcosts;
 use crate::reader::flight::{Flight, InFlight};
+use crate::reader::items::Priority;
 use crate::reader::queue::QueueRow;
 use crate::reader::runner::State;
 use crate::reader::shipping::StageState;
@@ -11,7 +13,13 @@ use crate::reader::stages::StageName;
 use crate::rowstate::RowState;
 use crate::theme::Tone;
 
-type Counts = (usize, Option<usize>, usize, usize);
+struct Counts {
+    waiting: usize,
+    urgent: usize,
+    done: Option<usize>,
+    parked: usize,
+    later: usize,
+}
 
 pub struct LaneHead;
 
@@ -67,22 +75,32 @@ impl LaneHead {
         }
     }
 
-    fn counts((waiting, done, parked, later): Counts) -> Vec<Fact> {
-        vec![
-            fact(waiting, "waiting", Tone::Plain),
-            Self::done_fact(done),
-            Self::parked_fact(parked),
-            Self::later_fact(later),
-        ]
+    fn urgent_fact(count: usize) -> Option<Fact> {
+        let level = Priority::Urgent;
+        (count > 0).then(|| Fact {
+            lit: true,
+            ..fact(count, level.word(), PriorityPill(level).tone())
+        })
+    }
+
+    fn counts(c: &Counts) -> Vec<Fact> {
+        let mut facts = vec![fact(c.waiting, "waiting", Tone::Plain)];
+        facts.extend(Self::urgent_fact(c.urgent));
+        facts.push(Self::done_fact(c.done));
+        facts.push(Self::parked_fact(c.parked));
+        facts.push(Self::later_fact(c.later));
+        facts
     }
 
     fn lane_counts(l: &Lane) -> Counts {
-        (
-            l.queue.rows.iter().filter(|x| !x.building).count(),
-            l.done.as_ref().ok().map(Vec::len),
-            l.parked.rows.len(),
-            l.later.rows.len(),
-        )
+        let waiting = || l.queue.rows.iter().filter(|x| !x.building);
+        Counts {
+            waiting: waiting().count(),
+            urgent: waiting().filter(|x| x.priority == Priority::Urgent).count(),
+            done: l.done.as_ref().ok().map(Vec::len),
+            parked: l.parked.rows.len(),
+            later: l.later.rows.len(),
+        }
     }
 
     fn lane_cost(l: &Lane) -> f64 {
@@ -108,18 +126,18 @@ impl LaneHead {
     }
 
     pub fn done_total(lanes: &[Lane]) -> Option<usize> {
-        lanes.iter().map(|l| Self::lane_counts(l).1).sum()
+        lanes.iter().map(|l| Self::lane_counts(l).done).sum()
     }
 
     pub fn totals(lanes: &[Lane], r: &serde_json::Value) -> Vec<Fact> {
         let each: Vec<_> = lanes.iter().map(Self::lane_counts).collect();
-        let done = Self::done_total(lanes);
-        let counts = Self::counts((
-            each.iter().map(|c| c.0).sum(),
-            done,
-            each.iter().map(|c| c.2).sum(),
-            each.iter().map(|c| c.3).sum(),
-        ));
+        let counts = Self::counts(&Counts {
+            waiting: each.iter().map(|c| c.waiting).sum(),
+            urgent: each.iter().map(|c| c.urgent).sum(),
+            done: Self::done_total(lanes),
+            parked: each.iter().map(|c| c.parked).sum(),
+            later: each.iter().map(|c| c.later).sum(),
+        });
         Self::with_week(counts, lanes.iter().map(Self::lane_cost).sum(), r)
     }
 
@@ -136,7 +154,7 @@ impl LaneHead {
         let tip = Self::idle_words(l)
             .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
             .filter(|full| *full != words);
-        let facts = Self::with_week(Self::counts(Self::lane_counts(l)), Self::lane_cost(l), r);
+        let facts = Self::with_week(Self::counts(&Self::lane_counts(l)), Self::lane_cost(l), r);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_tip(tip.unwrap_or_default())

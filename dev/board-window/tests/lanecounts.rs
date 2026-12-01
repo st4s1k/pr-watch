@@ -3,6 +3,7 @@ use common::{by, picture, running, saved, settle, WIDE};
 
 use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;
+use prw_dev::reader::items::Priority;
 use serde_json::json;
 
 fn later_items(n: usize) -> serde_json::Value {
@@ -151,4 +152,70 @@ fn the_lanes_title_says_under_a_tenth_for_a_small_sum() {
     let read = json!({"usage": {"week_unit": 10.0}});
     let total = LaneHead::totals(&costed(&read, &[0.2, 0.3]), &read);
     assert_eq!(total[1].value, "under 0.1\u{a0}%");
+}
+
+fn with_priorities(read: &serde_json::Value, rows: &[&[Priority]]) -> Vec<prw_dev::read::Lane> {
+    let mut all = lanes(read);
+    for (l, priorities) in all.iter_mut().zip(rows) {
+        l.queue.rows = priorities
+            .iter()
+            .map(|p| prw_dev::reader::queue::QueueRow {
+                priority: *p,
+                ..Default::default()
+            })
+            .collect();
+    }
+    for l in all.iter_mut().skip(rows.len()) {
+        l.queue.rows.clear();
+    }
+    all
+}
+
+#[test]
+fn a_lane_header_and_the_lanes_title_count_urgent_waiting_items_after_waiting() {
+    let all = with_priorities(
+        &json!({}),
+        &[&[Priority::Urgent, Priority::High], &[Priority::Medium]],
+    );
+    let head = LaneHead::of(&all[0], &json!({}));
+    assert_eq!(
+        words(&head.facts),
+        ["waiting", "urgent", "done", "parked", "later"]
+    );
+    let urgent = by(&head, "urgent");
+    assert_eq!(urgent.value, "1");
+    assert!(urgent.lit);
+    assert_eq!(format!("{:?}", urgent.tone), "Bad");
+    let total = LaneHead::totals(&all, &json!({}));
+    assert_eq!(
+        words(&total),
+        ["waiting", "urgent", "done", "parked", "later"]
+    );
+    assert_eq!(total[1].value, "1");
+    assert_eq!(format!("{:?}", total[1].tone), "Bad");
+    assert_eq!(
+        words(&LaneHead::of(&all[1], &json!({})).facts),
+        ["waiting", "done", "parked", "later"]
+    );
+}
+
+#[test]
+fn the_urgent_count_sits_after_the_week_and_skips_a_building_item() {
+    let read = json!({"usage": {"week_unit": 10.0}});
+    let mut all = with_priorities(&read, &[&[Priority::Urgent, Priority::Urgent]]);
+    all[0].queue.rows[1].building = true;
+    all[0].queue.rows[0].cost = Some(3.0);
+    let head = LaneHead::of(&all[0], &read);
+    assert_eq!(
+        words(&head.facts),
+        [
+            "waiting",
+            "of the week",
+            "urgent",
+            "done",
+            "parked",
+            "later"
+        ]
+    );
+    assert_eq!(by(&head, "urgent").value, "1");
 }

@@ -109,7 +109,13 @@ question is answered in words, never by the box itself.
     `/api/chat/widget/close` closes a widget and sends nothing.
     Left out of A2UI: the A2A extension, the capabilities messages, function calls both ways and `sendDataModel`.
     The values a session needs come in the action's `context`.
-    The toolkit draws a widget (`SurfaceView` in prw-ui), and the UI kit pane shows four in their five states.
+    The toolkit draws a widget (`SurfaceView` in prw-ui), and the UI kit pane shows five in their five states.
+    The ticket draft's row is the fifth: `DraftRow` in prw-ui, one part above the box, never a surface.
+    `prw ticket-draft <id> create [anyway]` and `update` make the calls of Create it, Create anyway and Update, so a
+    typed "create it" writes Jira as the press does. A draft that is gone answers its read with `written`, the
+    newest ticket made, so the row says "<KEY> created" after a typed create too.
+    The first prompt's widget advice has a second example, a Jira comment with Post it. The session posts it with
+    `prw jira comment <key> <file>` on that action, once.
     The window draws each open widget in the thread (`ChatSurface` in prw-window) and resolves its bindings, templates
     and checks with `Dynamic` (prw-core). Text typed in a widget stays across a read. A press posts the event with its
     `context` resolved; an `openUrl` press opens the address and sends nothing.
@@ -146,8 +152,8 @@ its session has no list and no guard.
 5. **The Ticket chat gets its own session.** *(M · behaviour)* Waits: state machine step 3. Remove `Spec.borrow`,
    `Borrow` and `told()`. The Ticket spec launches like New ticket's: its own context, no pr-implement, the "Chat"
    row, the idle end, End chat session, × hides. The card's answer stays a spec hook run first (rule 3.9). It gets
-   `ticket-draft`, and drafts any ticket you ask it for (2026-11-19). Only your press of
-   "Update <KEY>" writes Jira (DECISIONS 2026-10-21). The preview's highlight of body changes is not in this item.
+   `ticket-draft`, and drafts any ticket you ask it for (2026-11-19). Your press of
+   "Update <KEY>" writes Jira, and so does a typed "update it" (DECISIONS 2026-10-21, Then 2026-11-22). The preview's highlight of body changes is not in this item.
    Waits: the ticket-edit-diff mockup.
 
 Order: 1, 2 and 3 now, as they change no state. 4 and 5 wait for state machine step 3; 5 needs 4.

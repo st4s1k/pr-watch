@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One chat, docked on the right of the window with tabs, part 13: widgets, the draft row, the Jira comment and a typed "create it"
+- **Added** Type "create it" or "update it" in a chat over a ready draft. The ticket is made or changed in Jira,
+  as Create it or Update does. A second "create it" sends nothing again. The session runs
+  `prw ticket-draft <id> create`, `create anyway` or `update`.
+- **Added** A Jira comment the chat drafts comes as a widget with Post it. The session posts it on your press,
+  never before.
+- **Fixed** After a ticket is made by a typed "create it", the row above the box says "<KEY> created" with Open in
+  Jira. Before, it kept its old Create it.
+
 ### The chat draws the widgets its session puts in the thread
 - **Added** The chat now draws a widget its session puts in the thread, such as a set of buttons or a small form.
 - **Added** A press of a widget's button goes to the session and shows as your message. What you typed in its fields goes with it.

@@ -21,6 +21,7 @@ fn set_up(ctx: &Context) {
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
     ("codeblock.rs::show", "code-block"),
+    ("draftrow.rs::show", "widget-draft-row"),
     ("controls.rs::button_face", "plain-button"),
     ("controls.rs::plain_button", "plain-button"),
     ("controls.rs::walk", "walk-button"),
@@ -432,6 +433,7 @@ fn each_widget_part_shows_its_five_states() {
         "widget-dialog",
         "widget-switch",
         "widget-jira-comment",
+        "widget-draft-row",
     ] {
         let part = catalog.by_id(id).unwrap_or_else(|| panic!("no part {id}"));
         assert_eq!(part.kind(), PartKind::Card, "{id}");

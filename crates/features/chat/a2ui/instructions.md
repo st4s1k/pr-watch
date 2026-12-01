@@ -43,3 +43,26 @@ A button set:
   }
 ]
 ```
+
+A Jira comment to post:
+```json
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "jira-comment",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "components": [
+        {"id": "root", "component": "Card", "child": "body"},
+        {"id": "body", "component": "Column", "children": ["comment", "post"]},
+        {"id": "comment", "component": "Text", "text": "The migration already adds both columns, so this story keeps them."},
+        {"id": "post-text", "component": "Text", "text": "Post it"},
+        {"id": "post", "component": "Button", "child": "post-text", "variant": "primary",
+         "action": {"event": {"name": "post-jira-comment", "userMessage": "Post it",
+           "context": {"key": "PRJ-1", "file": "/path/to/comment.md"}}}}
+      ]
+    }
+  }
+]
+```
+On that action, run `prw jira comment <key> <file>` with the action's `key` and `file`, once. Post nothing before the press.

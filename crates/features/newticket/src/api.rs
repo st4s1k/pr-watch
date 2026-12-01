@@ -156,8 +156,19 @@ impl<'a> NewTicketApi<'a> {
                 shown["ready"] = json!(!busy && titled && row.is_some());
                 (200, shown)
             }
-            None => Self::missing(NOT_THERE),
+            None => Self::gone(&Chat::messages(conn, &id, 0)),
         }
+    }
+
+    fn gone(messages: &[Value]) -> (u16, Value) {
+        let (status, mut answer) = Self::missing(NOT_THERE);
+        if let Some(fields) = Draft::written(messages)
+            .map(|one| &one["fields"])
+            .filter(|fields| fields["said"].is_string())
+        {
+            answer["written"] = json!({"message": fields["said"], "link": fields["link"]});
+        }
+        (status, answer)
     }
 
     fn change_of(one: &Value) -> Value {

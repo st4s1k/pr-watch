@@ -157,6 +157,12 @@ impl DraftState {
     }
 
     fn took(&mut self, told: &Told) {
+        let written = &told.body["written"];
+        if !told.ok && written.is_object() && self.pressing.is_none() {
+            self.said = Some(Said::written(written));
+            self.written();
+            return;
+        }
         let Some(draft) = Some(told)
             .filter(|told| told.ok)
             .and_then(|told| Draft::parse(&told.body).ok())

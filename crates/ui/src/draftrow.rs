@@ -1,0 +1,94 @@
+use crate::{controls, theme, widgets};
+use egui::{Frame, Label, Margin, RichText, Ui};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DraftRowGo {
+    Open,
+    Write,
+    Link,
+}
+
+pub enum DraftRow<'a> {
+    Open {
+        heading: &'a str,
+        place: &'a str,
+        title: &'a str,
+        needs: &'a str,
+        refusal: &'a str,
+        press: &'a str,
+        busy: bool,
+    },
+    Made {
+        message: &'a str,
+        link: &'a str,
+    },
+}
+
+impl DraftRow<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Option<DraftRowGo> {
+        match self {
+            DraftRow::Made { message, link } => Self::made(ui, message, link),
+            DraftRow::Open {
+                heading,
+                place,
+                title,
+                needs,
+                refusal,
+                press,
+                busy,
+            } => {
+                let t = theme::tokens(ui.ctx());
+                Frame::new()
+                    .fill(t.raised)
+                    .inner_margin(Margin::same(theme::SMALL_MARGIN))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                RichText::new(*heading)
+                                    .font(theme::semibold(theme::BODY))
+                                    .color(t.text),
+                            );
+                            ui.label(RichText::new(*place).color(t.muted));
+                        });
+                        let title = if title.is_empty() {
+                            "(no title yet)"
+                        } else {
+                            title
+                        };
+                        ui.add(Label::new(RichText::new(title).color(t.text)).truncate());
+                        if !needs.is_empty() {
+                            ui.label(RichText::new(*needs).color(t.amber));
+                        }
+                        if !refusal.is_empty() {
+                            ui.label(RichText::new(*refusal).color(t.red));
+                        }
+                        ui.horizontal(|ui| {
+                            let open = ui.button("Open \u{203a}").clicked();
+                            let write = ui
+                                .add_enabled_ui(!busy, |ui| widgets::main_button(ui, press))
+                                .inner
+                                .clicked();
+                            match (write, open) {
+                                (true, _) => Some(DraftRowGo::Write),
+                                (false, true) => Some(DraftRowGo::Open),
+                                (false, false) => None,
+                            }
+                        })
+                        .inner
+                    })
+                    .inner
+            }
+        }
+    }
+
+    fn made(ui: &mut Ui, message: &str, link: &str) -> Option<DraftRowGo> {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            controls::dot(ui, t.green, true);
+            ui.label(RichText::new(message).color(t.text));
+            (!link.is_empty() && widgets::link(ui, "Open in Jira", true).clicked())
+                .then_some(DraftRowGo::Link)
+        })
+        .inner
+    }
+}

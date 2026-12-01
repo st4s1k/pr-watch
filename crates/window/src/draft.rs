@@ -4,6 +4,7 @@ use crate::draftwords::DraftWords;
 use crate::myprs::null_default;
 use crate::prw::Told;
 use serde::Deserialize;
+use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -13,7 +14,7 @@ pub struct Change {
     pub at: String,
     #[serde(deserialize_with = "null_default")]
     pub text: String,
-    pub undo: Option<serde_json::Value>,
+    pub undo: Option<Value>,
     #[serde(deserialize_with = "null_default")]
     pub undone: bool,
 }
@@ -82,7 +83,7 @@ pub struct Draft {
 }
 
 impl Draft {
-    pub fn parse(body: &serde_json::Value) -> Result<Draft, serde_json::Error> {
+    pub fn parse(body: &Value) -> Result<Draft, serde_json::Error> {
         let mut draft = Draft::deserialize(body)?;
         draft.words = DraftWords::of(&draft);
         if draft.body.diff.is_none() {
@@ -150,6 +151,16 @@ impl Said {
             link: text("link"),
             duplicate: text("duplicate"),
             changed: told.body["changed"] == true,
+        }
+    }
+
+    pub fn written(written: &Value) -> Said {
+        let text = |key: &str| written[key].as_str().unwrap_or_default().to_string();
+        Said {
+            ok: true,
+            message: text("message"),
+            link: text("link"),
+            ..Said::default()
         }
     }
 

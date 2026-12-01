@@ -24,3 +24,6 @@ get starved gotta do it now".
 
 Trade-off: a sparse image does not give space back while it is mounted, so it grows to its peak use. Each attach
 compacts it first.
+
+Then (2026-12-01): a look of target-sweep net compacts the disk at 50 GB of waste, as an attach does. New builds wait
+for it, an hour at most, and the free disk does not gate it.

@@ -286,6 +286,7 @@ impl Shipping {
         QueueBy::by_runner();
         let mut w = Real::at(tools, "");
         w.answer = word(1).to_string();
+        w.say_disk_waits();
         let lane = w.lane.clone();
         let how = Self::ship(&mut w, &lane, word(0), word(2));
         if !word(1).is_empty() {

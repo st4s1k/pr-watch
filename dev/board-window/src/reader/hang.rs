@@ -291,7 +291,7 @@ pub struct Running {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waiting {
     pub queued: bool,
-    pub job: bool,
+    pub told: bool,
     pub room: bool,
 }
 
@@ -350,12 +350,12 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Check, SYSTEMS_MINUTES, None);
         } else if CARGO_RUN.is_match(l) {
             r = now(Step::Check, u.cargo, None);
-        } else if JOB_WAIT.is_match(l) {
-            r = r.map(|x| x.marked(|w| w.job = true));
+        } else if JOB_WAIT.is_match(l) || l.contains(crate::buildsdisk::COMPACT_WAIT) {
+            r = r.map(|x| x.marked(|w| w.told = true));
         } else if hold_wait(l) {
             r = r.map(|x| x.marked(|w| w.queued = true));
         } else if turn(l) {
-            r = r.map(|x| x.resumed(at, |w| (w.queued, w.job) = (false, false)));
+            r = r.map(|x| x.resumed(at, |w| (w.queued, w.told) = (false, false)));
         } else if CHECKED_ON.is_match(l) {
             r = now(Step::Push, u.push, None);
         } else if ShipTimes::pushed_sha(l).is_some() {
@@ -372,7 +372,7 @@ pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
 }
 
 pub fn lock_waits(r: &Running, theirs: bool, cargo: bool) -> bool {
-    (theirs && r.step != Step::Check) || (r.waiting.queued && cargo) || r.waiting.job
+    (theirs && r.step != Step::Check) || (r.waiting.queued && cargo) || r.waiting.told
 }
 
 pub fn gave_up(log: &[String], name: &str) -> bool {

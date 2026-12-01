@@ -1,17 +1,30 @@
+use crate::diskfull::DiskFull;
 use crate::error::{Error, IoAt};
+use crate::ship::hold::TURN;
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::time::Duration;
 
 const NAME: &str = "prw-builds";
 const SIZE: &str = "200g";
 const NO_LOG: &str = ".fseventsd/no_log";
 const NO_INDEX: &str = ".metadata_never_index";
 const HDIUTIL: &str = "/usr/bin/hdiutil";
+pub const WASTE_GB: f64 = 50.0;
+const WANT_AGE: u64 = 3600;
+pub const COMPACTED_MARK: &str = "builds-compacted.at";
+const WANT_LOOK: Duration = Duration::from_secs(10);
+pub const COMPACT_WAIT: &str = "waits for the builds disk compact";
 pub const NOT_MOUNTED: &str =
     "builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds)";
+
+type Say = Box<dyn Fn(&str) + Send + Sync>;
+
+static SAY: OnceLock<Say> = OnceLock::new();
 
 pub struct BuildsDisk {
     image: PathBuf,
@@ -39,6 +52,43 @@ impl BuildsDisk {
         let device = |path: &Path| fs::metadata(path).map(|m| m.dev()).ok();
         let above = self.mount.parent().and_then(device);
         device(&self.mount).is_some_and(|own| above.is_some_and(|up| up != own))
+    }
+
+    pub fn want(&self) -> PathBuf {
+        let dev = self.image.parent().unwrap_or(&self.image);
+        dev.join("state/builds-compact.want")
+    }
+
+    pub fn age_of(mark: &Path) -> Option<u64> {
+        let at = fs::metadata(mark).and_then(|m| m.modified()).ok()?;
+        Some(at.elapsed().map_or(0, |age| age.as_secs()))
+    }
+
+    pub fn image_gb(&self) -> f64 {
+        fs::metadata(&self.image).map_or(0.0, |m| DiskFull::gb(m.blocks() * 512))
+    }
+
+    pub fn waste_gb(&self) -> f64 {
+        if !self.mounted() {
+            return 0.0;
+        }
+        (self.image_gb() - DiskFull::used_gb(&self.mount)).max(0.0)
+    }
+
+    pub fn say_waits_through(say: impl Fn(&str) + Send + Sync + 'static) {
+        let _ = SAY.set(Box::new(say));
+    }
+
+    pub fn ready(&self, program: &Path, say: &dyn Fn(&str), mut pause: impl FnMut()) {
+        let wanted = || Self::age_of(&self.want()).is_some_and(|age| age < WANT_AGE);
+        if program.starts_with(&self.mount) || !wanted() {
+            return;
+        }
+        say(&format!("  {COMPACT_WAIT}, then runs its cargo"));
+        while wanted() {
+            pause();
+        }
+        say(&format!("  {TURN}runs its cargo"));
     }
 
     pub fn twin(&self, folder: &Path) -> PathBuf {
@@ -77,6 +127,13 @@ impl BuildsDisk {
     }
 
     pub fn aim(&self, cmd: &mut Command) {
+        let program = std::env::current_exe().unwrap_or_default();
+        let say = |line: &str| {
+            if let Some(say) = SAY.get() {
+                say(line);
+            }
+        };
+        self.ready(&program, &say, || std::thread::sleep(WANT_LOOK));
         if !self.mounted() {
             return;
         }

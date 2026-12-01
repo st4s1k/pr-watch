@@ -1,7 +1,8 @@
 use prw_dev::buildsdisk::BuildsDisk;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("buildsdisk-{name}-{}", std::process::id()));
@@ -81,5 +82,72 @@ fn a_disk_not_mounted_leaves_cargo_where_it_built() {
     cargo.arg("build").current_dir(&dev);
     disk.aim(&mut cargo);
     assert!(cargo.get_envs().all(|(key, _)| key != "CARGO_TARGET_DIR"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn wanted(dir: &Path) -> BuildsDisk {
+    let disk = BuildsDisk::of(&dir.join("home"));
+    fs::create_dir_all(disk.want().parent().unwrap()).unwrap();
+    fs::write(disk.want(), "").unwrap();
+    disk
+}
+
+#[test]
+fn a_build_start_waits_while_the_compact_is_wanted() {
+    let dir = temp("want");
+    let disk = wanted(&dir);
+    let mut pauses = 0;
+    let said = std::cell::RefCell::new(vec![]);
+    let say = |line: &str| said.borrow_mut().push(line.to_string());
+    disk.ready(Path::new("/w/prw-dev"), &say, || {
+        pauses += 1;
+        if pauses == 3 {
+            fs::remove_file(disk.want()).unwrap();
+        }
+    });
+    assert_eq!(pauses, 3);
+    assert_eq!(
+        said.into_inner(),
+        [
+            "  waits for the builds disk compact, then runs its cargo",
+            "  waited its turn and now runs its cargo"
+        ]
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_stale_want_lets_the_build_go() {
+    let dir = temp("stale-want");
+    let disk = wanted(&dir);
+    fs::File::options()
+        .write(true)
+        .open(disk.want())
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_hours(2))
+        .unwrap();
+    let mut pauses = 0;
+    disk.ready(Path::new("/w/prw-dev"), &|_| {}, || {
+        pauses += 1;
+        fs::remove_file(disk.want()).unwrap();
+    });
+    assert_eq!(pauses, 0, "a runner never waits forever");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_program_that_runs_from_the_disk_never_waits() {
+    let dir = temp("own-want");
+    let disk = wanted(&dir);
+    let mut pauses = 0;
+    disk.ready(
+        &disk.mount().join("dev/target/debug/deps/all"),
+        &|_| {},
+        || {
+            pauses += 1;
+            fs::remove_file(disk.want()).unwrap();
+        },
+    );
+    assert_eq!(pauses, 0, "it holds the disk the compact waits for");
     let _ = fs::remove_dir_all(&dir);
 }

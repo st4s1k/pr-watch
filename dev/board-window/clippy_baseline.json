@@ -425,9 +425,7 @@
     "clippy::float_cmp": 2
   },
   "src/diskfull.rs": {
-    "clippy::borrow_as_ptr": 1,
-    "clippy::cast_lossless": 1,
-    "clippy::cast_precision_loss": 1
+    "clippy::borrow_as_ptr": 1
   },
   "src/error.rs": {
     "clippy::return_self_not_must_use": 1
@@ -1767,7 +1765,6 @@
   },
   "tests/targetsweep.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::default_trait_access": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unwrap_used": 7
   },

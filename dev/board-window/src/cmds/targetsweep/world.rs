@@ -14,6 +14,9 @@ pub trait World {
     fn now(&self) -> SystemTime;
     fn builds_disk(&self) -> PathBuf;
     fn builds_mounted(&self) -> bool;
+    fn builds_waste_gb(&self) -> f64;
+    fn builds_image_gb(&self) -> f64;
+    fn builds_want(&self) -> PathBuf;
     fn compact_builds(&self) -> Result<(), Error>;
 }
 
@@ -26,6 +29,18 @@ impl World for Real {
 
     fn builds_mounted(&self) -> bool {
         BuildsDisk::here().mounted()
+    }
+
+    fn builds_waste_gb(&self) -> f64 {
+        BuildsDisk::here().waste_gb()
+    }
+
+    fn builds_image_gb(&self) -> f64 {
+        BuildsDisk::here().image_gb()
+    }
+
+    fn builds_want(&self) -> PathBuf {
+        BuildsDisk::here().want()
     }
 
     fn compact_builds(&self) -> Result<(), Error> {

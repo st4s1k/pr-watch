@@ -8,6 +8,7 @@ use crate::cmds::devhome::DevHome;
 use busy::Busy;
 use disk::Disk;
 
+use crate::buildsdisk::{COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
 use crate::Error;
@@ -15,6 +16,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::SystemTime;
 
 const ARGS: &str = "usage: prw-dev run target-sweep stamp <folder> | used <folder> | drop <folder> | drop --hook | net";
 pub const NO_SWEEP: &str = "cargo-sweep is not installed: prw-dev run setup rust";
@@ -251,45 +253,68 @@ impl TargetSweep {
         String::new()
     }
 
-    fn compact(w: &dyn World, tools: &Path, folders: &[PathBuf]) -> Option<String> {
-        let free = || folders.first().map_or(100.0, |f| w.free_gb(f));
-        let mark = DevHome::of(tools).join("state/builds-compact.at");
-        let lately = fs::metadata(&mark)
-            .and_then(|m| m.modified())
-            .is_ok_and(|at| {
-                w.now()
-                    .duration_since(at)
-                    .map_or(true, |d| d.as_secs() < HOUR)
-            });
-        if lately || !w.builds_mounted() || free() >= crate::diskfull::LOW_GB {
+    fn compact(w: &dyn World, tools: &Path) -> Option<String> {
+        let want = w.builds_want();
+        let wanted = want.exists();
+        if !w.builds_mounted() {
+            let _ = fs::remove_file(&want);
             return None;
         }
-        let busy = Busy::of(w);
-        let disk = w.builds_disk();
-        if folders.iter().chain([&disk]).any(|f| busy.holds(f)) {
+        let mark = DevHome::of(tools).join("state/builds-compact.at");
+        let waste = w.builds_waste_gb();
+        if !wanted && (Self::within_the_hour(&mark, w.now()) || waste < WASTE_GB) {
             return None;
+        }
+        if !wanted {
+            let _ = fs::write(&want, "");
+        }
+        if Busy::of(w).holds(&w.builds_disk()) {
+            let line = if !wanted {
+                "builds disk: compact wanted, new builds wait up to an hour"
+            } else if Self::within_the_hour(&want, w.now()) {
+                return None;
+            } else {
+                let _ = fs::remove_file(&want);
+                let _ = fs::write(&mark, "");
+                "builds disk: not compacted: held for an hour, builds go on"
+            };
+            say(tools, line);
+            return Some(line.into());
         }
         let _ = fs::write(&mark, "");
-        let line = match w.compact_builds() {
-            Ok(()) => format!("builds disk: compacted, main disk {:.0} GB free", free()),
+        let before = w.builds_image_gb();
+        let compacted = w.compact_builds();
+        let _ = fs::remove_file(&want);
+        let line = match compacted {
+            Ok(()) => {
+                let _ = fs::write(DevHome::of(tools).join("state").join(COMPACTED_MARK), "");
+                format!(
+                    "builds disk: compacted, main disk {:.0} GB free, {:.0} of {waste:.0} GB waste given back",
+                    w.free_gb(tools),
+                    before - w.builds_image_gb()
+                )
+            }
             Err(e) => format!("builds disk: not compacted: {e}"),
         };
         say(tools, &line);
         Some(line)
     }
 
+    fn within_the_hour(mark: &Path, now: SystemTime) -> bool {
+        fs::metadata(mark)
+            .and_then(|m| m.modified())
+            .is_ok_and(|at| now.duration_since(at).map_or(true, |d| d.as_secs() < HOUR))
+    }
+
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
         let mark = DevHome::of(tools).join("state/target-sweep.at");
-        let fresh = fs::metadata(&mark)
-            .and_then(|m| m.modified())
-            .is_ok_and(|at| now.duration_since(at).map_or(true, |d| d.as_secs() < HOUR));
-        if fresh && free >= LOW_GB {
-            return String::new();
+        let mut said: Vec<String> = Self::compact(w, tools).into_iter().collect();
+        if Self::within_the_hour(&mark, now) && free >= LOW_GB {
+            return said.join("\n");
         }
         let _ = fs::write(&mark, "");
-        let mut said = vec![];
         let mut seen: Option<Busy> = None;
         let disk = w.builds_disk();
         let folders: Vec<PathBuf> = places.iter().flat_map(|p| Disk::folders(p)).collect();
@@ -327,7 +352,6 @@ impl TargetSweep {
                 said.extend(Self::delete(tools, target, &why));
             }
         }
-        said.extend(Self::compact(w, tools, &folders));
         said.join("\n")
     }
 }

@@ -1,3 +1,4 @@
+use prw_dev::buildsdisk::{BuildsDisk, COMPACTED_MARK};
 use prw_dev::cmds::targetsweep::{TargetSweep, World};
 use prw_dev::reader::procs::Proc;
 use prw_dev::Error;
@@ -40,6 +41,10 @@ struct Fake {
     now: SystemTime,
     builds: PathBuf,
     compacted: std::cell::Cell<u32>,
+    image: std::cell::Cell<f64>,
+    used: f64,
+    want: PathBuf,
+    refused: bool,
 }
 
 impl World for Fake {
@@ -51,7 +56,23 @@ impl World for Fake {
     }
     fn compact_builds(&self) -> Result<(), Error> {
         self.compacted.set(self.compacted.get() + 1);
+        if self.refused {
+            return Err(Error::Failed("hdiutil detach: busy".into()));
+        }
+        self.image.set(self.used + 1.0);
         Ok(())
+    }
+    fn builds_waste_gb(&self) -> f64 {
+        if !self.builds_mounted() {
+            return 0.0;
+        }
+        (self.image.get() - self.used).max(0.0)
+    }
+    fn builds_image_gb(&self) -> f64 {
+        self.image.get()
+    }
+    fn builds_want(&self) -> PathBuf {
+        self.want.clone()
     }
     fn procs(&self) -> Result<Vec<Proc>, Error> {
         self.procs.clone().map_err(Error::Failed)
@@ -74,7 +95,11 @@ fn idle(hours: u64) -> Fake {
         free: 100.0,
         now: SystemTime::now() + Duration::from_secs(hours * HOUR),
         builds: PathBuf::from("/var/empty/no-builds-disk"),
-        compacted: Default::default(),
+        compacted: std::cell::Cell::default(),
+        image: std::cell::Cell::default(),
+        used: 0.0,
+        want: PathBuf::from("/var/empty/no-want"),
+        refused: false,
     }
 }
 
@@ -435,35 +460,160 @@ fn the_net_deletes_a_stale_target_beside_a_fresh_one() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn a_low_main_disk_compacts_the_builds_disk_only_while_no_runner_builds() {
-    let dir = temp("compact");
-    let tools = dir.join("clone/dev");
-    let work = folder(&dir.join("work/dev"));
+fn wasting(dir: &Path, image: f64, free: f64) -> Fake {
     let builds = dir.join("builds");
     fs::create_dir_all(&builds).unwrap();
-    let low = |cwds: Vec<(String, PathBuf)>, free: f64| Fake {
-        cwds: Ok(cwds),
+    Fake {
         free,
-        builds: builds.clone(),
+        builds,
+        image: std::cell::Cell::new(image),
+        used: 6.9,
+        want: dir.join("want"),
         ..idle(0)
+    }
+}
+
+#[test]
+fn the_state_of_2026_11_30_compacts() {
+    let dir = temp("waste-1130");
+    let tools = dir.join("clone/dev");
+    let work = folder(&dir.join("work/dev"));
+    let w = Fake {
+        cwds: Ok(vec![("7".into(), fs::canonicalize(&work).unwrap())]),
+        ..wasting(&dir, 200.0, 15.0)
     };
-    let places = [dir.join("work")];
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(
+        w.compacted.get(),
+        1,
+        "a session in a work folder is no build"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
 
-    let building = low(vec![("7".into(), fs::canonicalize(&work).unwrap())], 3.0);
-    TargetSweep::net_at(&building, &tools, &places);
-    assert_eq!(building.compacted.get(), 0, "a build works in a folder");
+#[test]
+fn waste_over_50_gb_compacts_with_room_on_the_main_disk() {
+    let dir = temp("waste-room");
+    let tools = dir.join("clone/dev");
+    let w = wasting(&dir, 200.0, 200.0);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
+    assert!(tools.join("state").join(COMPACTED_MARK).exists());
+    assert!(
+        log(&tools).iter().any(|l| l.contains(
+            "builds disk: compacted, main disk 200 GB free, 192 of 193 GB waste given back"
+        )),
+        "{:?}",
+        log(&tools)
+    );
+    assert!(!w.want.exists(), "the builds go on");
+    let _ = fs::remove_dir_all(&dir);
+}
 
-    let room = low(vec![], 25.0);
-    TargetSweep::net_at(&room, &tools, &places);
-    assert_eq!(room.compacted.get(), 0, "25 GB free is room enough");
+#[test]
+fn a_build_on_the_disk_sets_the_want_and_waits() {
+    let dir = temp("waste-busy");
+    let tools = dir.join("clone/dev");
+    let mut w = wasting(&dir, 200.0, 200.0);
+    let rustc = format!("rustc --out-dir {}/dev/target", w.builds.display());
+    w.procs = Ok(vec![proc("42", &rustc)]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 0, "a running build is never stopped");
+    assert!(w.want.exists(), "new builds wait");
+    w.procs = Ok(vec![]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1, "a want does not wait for the hour");
+    assert!(!w.want.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
 
-    let quiet = low(vec![], 3.0);
-    TargetSweep::net_at(&quiet, &tools, &places);
-    TargetSweep::net_at(&quiet, &tools, &places);
-    assert_eq!(quiet.compacted.get(), 1, "once an hour at most");
-    assert!(log(&tools)
-        .iter()
-        .any(|l| l.ends_with("builds disk: compacted, main disk 3 GB free")));
+fn aged(path: &Path, hours: u64) {
+    fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(hours * HOUR))
+        .unwrap();
+}
+
+#[test]
+fn a_disk_held_for_an_hour_lets_the_builds_go() {
+    let dir = temp("waste-held");
+    let tools = dir.join("clone/dev");
+    let disk = BuildsDisk::of(&dir.join("home"));
+    fs::create_dir_all(disk.want().parent().unwrap()).unwrap();
+    let mut w = Fake {
+        want: disk.want(),
+        ..wasting(&dir, 200.0, 200.0)
+    };
+    let shell = format!("{}/dev/target/debug/deps/hung", w.builds.display());
+    w.procs = Ok(vec![proc("42", &shell)]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(
+        log(&tools).iter().any(|l| l.contains("new builds wait")),
+        "{:?}",
+        log(&tools)
+    );
+    aged(&w.want, 2);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let mut pauses = 0;
+    disk.ready(Path::new("/w/prw-dev"), &|_| {}, || {
+        pauses += 1;
+        fs::remove_file(disk.want()).unwrap();
+    });
+    assert_eq!(pauses, 0, "a look does not start the hour again");
+    assert!(
+        log(&tools).iter().any(|l| l.contains("builds go on")),
+        "{:?}",
+        log(&tools)
+    );
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(!w.want.exists(), "the next wait is an hour off");
+    assert_eq!(w.compacted.get(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failing_compact_still_shows_in_health_after_a_day() {
+    let dir = temp("waste-refused");
+    let tools = dir.join("clone/dev");
+    let mark = tools.join("state").join(COMPACTED_MARK);
+    aged(&mark, 48);
+    let w = Fake {
+        refused: true,
+        ..wasting(&dir, 200.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
+    assert_eq!(BuildsDisk::age_of(&mark).map(|age| age / HOUR), Some(48));
+    fs::remove_file(&mark).unwrap();
+    aged(&tools.join("state/builds-compact.at"), 2);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(BuildsDisk::age_of(&mark), None);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn waste_under_50_gb_does_nothing() {
+    let dir = temp("waste-small");
+    let tools = dir.join("clone/dev");
+    let w = wasting(&dir, 40.0, 15.0);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 0);
+    assert!(!w.want.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn two_looks_without_a_want_compact_once_an_hour() {
+    let dir = temp("waste-hour");
+    let tools = dir.join("clone/dev");
+    let w = wasting(&dir, 200.0, 15.0);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    w.image.set(156.9);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
     let _ = fs::remove_dir_all(&dir);
 }

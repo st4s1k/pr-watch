@@ -103,16 +103,39 @@ fn a_fold_is_told_to_say_each_part() {
 }
 
 #[test]
-fn a_fold_builds_its_next_unbuilt_part_only_one_commit_per_part() {
+fn a_fold_builds_every_part_not_yet_built_one_commit_per_part() {
     let note = On::fold_note(3);
     assert!(
-        note.contains("next unbuilt part only") && note.contains("one commit per part"),
+        note.contains("every part not yet built") && note.contains("one commit per part"),
         "{note}"
     );
     assert!(
-        !note.contains("ONE commit") && !note.contains("Build them in that order"),
+        !note.contains("next unbuilt part only") && !note.contains("ONE commit"),
         "{note}"
     );
+}
+
+#[test]
+fn an_item_built_in_parts_is_told_to_write_all_parts_then_check_once() {
+    let task = On {
+        base: "b",
+        dev: DEV,
+        lane: "",
+    }
+    .build_prompt("P", "", "X.", "/t/state/items/x.part-1.item");
+    for said in [
+        "build ALL its parts not yet built",
+        "one commit per part",
+        "\"<title before its colon>, part N: <what>\"",
+        "LSP tool (rust-analyzer is on)",
+        "Write every part first. Then compile and test ONCE, fix what fails, and check again",
+        "write the file for those parts only and end READY with the last commit",
+        "the next build goes on at the first unbuilt part",
+        "The runner reviews all your commits once",
+    ] {
+        assert!(task.contains(said), "{said}: {task}");
+    }
+    assert!(!task.contains("The last part writes no file"), "{task}");
 }
 
 #[test]
@@ -166,13 +189,13 @@ fn a_review_names_its_commit_its_file_and_for_a_refactor_the_five_questions() {
     let plain = On::review_prompt(
         "REVIEW\n",
         "/w/pr-watch-work/dev",
-        "abc1234",
+        ("base12", "abc1234"),
         "/t/state/plans/x-review.md",
         "An item.",
         false,
     );
-    assert_eq!(plain, "REVIEW\n\nRUNNER NOTE: review `git -C /w/pr-watch-work/dev show abc1234`; edit and commit nothing; write the finds to /t/state/plans/x-review.md.\n\nYour item: An item.");
-    assert!(On::review_prompt("R", "/f", "s", "/x", "I.", true)
+    assert_eq!(plain, "REVIEW\n\nRUNNER NOTE: review `git -C /w/pr-watch-work/dev log -p --reverse base12..abc1234` (one commit, or one per part); edit and commit nothing; write the finds to /t/state/plans/x-review.md.\n\nYour item: An item.");
+    assert!(On::review_prompt("R", "/f", ("b", "s"), "/x", "I.", true)
         .contains("/x. This is a Refactor item: ask the five questions too.\n\nYour item: I."));
 }
 
@@ -241,7 +264,13 @@ fn the_parts_note_asks_one_section_per_part_and_is_empty_for_one_part() {
         "{note}"
     );
     assert!(
-        note.contains("<size> is S, M, L or XL, the size of that part alone"),
+        note.contains("<size> is S, M, L or XL, the size of that part alone: the devboard's Parts list shows it, and it picks no model."),
+        "{note}"
+    );
+    assert!(
+        note.contains(
+            "One build session gets this whole plan and builds every part not yet built."
+        ),
         "{note}"
     );
     assert_eq!(On::parts_note(1), "");

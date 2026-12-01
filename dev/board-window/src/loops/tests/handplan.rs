@@ -127,7 +127,7 @@ fn part_two_with_a_kept_plan_starts_no_session() {
     assert!(fake.labels.is_empty(), "{:?}", fake.labels);
     assert_eq!(code, 0);
     assert!(
-        told.ends_with("## Part 2\nsecond") && !told.contains("first"),
+        told.contains("## Part 1\nfirst") && told.ends_with("## Part 2\nsecond"),
         "{told}"
     );
 }

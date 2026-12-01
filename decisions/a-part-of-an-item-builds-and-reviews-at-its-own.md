@@ -5,13 +5,20 @@ section: how-we-build
 state: in force
 ---
 
-# A part of an item built in parts is built and reviewed at its own size
+# An item built in parts is built in one session and reviewed once, at the item's size
 
-The plan stays at the item's size. Each part is built and reviewed by the models of its own size, and an S part has no
-review, as an S item has none. The plan session writes each part's size in its heading,
-`## Part <N> (<S|M|L|XL>): <title>`. A part with no size takes the item's. An item with one part keeps the item's size,
-so a one-part XL still gets Fable. The review log line `review: <size>, ...` and the devboard's parts table show the
-part's size.
-Why: the maintainer, 2026-12-01, "there is a possiblity of an xl item without multiple parts, so we can keep fable for
-XL, but parts should use models appropriate to individual part size". The night before, part 12 of an XL Refactor item
-ran two Fable high reviews, the second 1.46 M units for 0 finds.
+One build session writes all the parts not yet built, in order, one commit per part, each with its tests. It compiles
+and tests once after the last part, fixes what fails and checks again. It looks names, types and signatures up with the
+LSP tool, not with the compiler. The item then goes through its checks and one review over all its commits, its fixes
+and its ship, and leaves the queue. A session that ends early (context or time) after some parts writes the item's text
+with a "Part N built" line for each part built and ends READY with its last commit: the item stays queued, and the next
+build goes on at the first unbuilt part.
+
+Plan, build, review, fix and second review all run at the item's size, whatever size the plan's part headings say. The
+plan's part sizes stay only for the devboard's Parts list. The lane's cost sum counts a waiting split item once: one
+build and one review at the item's size.
+Why: the maintainer, 2026-12-01: the reviews cost more than the builds. Part 1 of `session-stop-resume` was a 0.21 M
+build, and a review averages 0.3 M with half of them adding a fix and a second review, so five parts meant five review
+rounds. "Write it all, with tests, check only once, fix failures, check again."
+This replaces the rule of the same day that built and reviewed each part at its own size ("parts should use models
+appropriate to individual part size"): a part is no longer a build of its own.

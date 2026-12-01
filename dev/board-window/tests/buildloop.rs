@@ -71,6 +71,7 @@ struct Kit {
     touches: Vec<String>,
     lost_commit: bool,
     item_size: String,
+    names_parts: bool,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -416,7 +417,7 @@ impl BuildWorld for Kit {
         true
     }
     fn part_path(&mut self, item: &str, n: u32) -> String {
-        if self.part_files.iter().any(|(title, ..)| title == item) {
+        if self.names_parts || self.part_files.iter().any(|(title, ..)| title == item) {
             format!("/t/state/items/{item}.part-{n}.item")
         } else {
             String::new()
@@ -1406,7 +1407,7 @@ fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
         "{:?}",
         w.said
     );
-    assert!(w.tasks[2].contains("RUNNER NOTE: review `git -C ../pr-watch-work/dev show sha1`; edit and commit nothing; write the finds to /t/state/plans/x-item-review.md."), "{}", w.tasks[2]);
+    assert!(w.tasks[2].contains("RUNNER NOTE: review `git -C ../pr-watch-work/dev log -p --reverse main0..sha1` (one commit, or one per part); edit and commit nothing; write the finds to /t/state/plans/x-item-review.md."), "{}", w.tasks[2]);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
     let mut small = kit("", &[], vec![ready("sha1", "Item.")]);
     (small.raw_work, small.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
@@ -2401,8 +2402,10 @@ fn three_parts_with_a_plan_that_fits_start_one_plan_session() {
     let builds = w.of_label("build");
     assert_eq!(builds.len(), 3, "{:?}", w.steps);
     assert!(
-        builds[1].0.contains("B2") && !builds[1].0.contains("C3") && !builds[1].0.contains("A1"),
-        "{}",
+        ["A1", "B2", "C3"]
+            .iter()
+            .all(|part| builds[1].0.contains(part)),
+        "the build gets the whole plan: {}",
         builds[1].0
     );
     assert_eq!(builds[0].1.plans, ["a.txt"]);
@@ -2425,7 +2428,7 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 #[test]
-fn each_part_of_an_xl_item_is_built_and_reviewed_at_its_own_size() {
+fn every_step_of_an_xl_item_built_in_parts_runs_at_the_items_size_whatever_the_plan_says() {
     let plan = "shared\n## Part 1 (S): a\nA1\n## Part 2 (M): b\nB2\n## Part 3 (L): c\nC3";
     let mut w = sized_plan(
         "XL",
@@ -2433,6 +2436,7 @@ fn each_part_of_an_xl_item_is_built_and_reviewed_at_its_own_size() {
         vec![
             plan_ready(),
             ready("p1", "Parts."),
+            reviewed(),
             ready("p2", "Parts."),
             reviewed(),
             ready("p3", "Parts."),
@@ -2444,53 +2448,62 @@ fn each_part_of_an_xl_item_is_built_and_reviewed_at_its_own_size() {
         sizes_of(&w),
         pairs(&[
             ("plan", "XL"),
-            ("build", "S"),
-            ("build", "M"),
-            ("review", "M"),
-            ("build", "L"),
-            ("review", "L"),
+            ("build", "XL"),
+            ("review", "XL"),
+            ("build", "XL"),
+            ("review", "XL"),
+            ("build", "XL"),
+            ("review", "XL"),
         ]),
         "{:?}",
         w.steps
     );
     assert_eq!(
         w.said_like(&["review:"]),
-        [
-            "review: M, opus high, no answer (cut off)",
-            "review: L, fable high, no answer (cut off)"
-        ]
+        ["review: XL, fable high, no answer (cut off)"; 3]
     );
 }
 
 #[test]
-fn a_part_with_no_size_in_the_plan_uses_the_items() {
-    let plan = "shared\n## Part 1: a\nA1\n## Part 2 (S): b\nB2\n## Part 3: c\nC3";
-    let mut w = sized_plan(
-        "XL",
-        plan,
+fn one_build_session_is_asked_for_all_the_parts_left_and_one_review_follows() {
+    let mut w = kit(
+        "",
+        &[],
         vec![
-            plan_ready(),
-            ready("p1", "Parts."),
-            reviewed(),
-            ready("p2", "Parts."),
+            ended("READY /t/plan.md", "opus"),
             ready("p3", "Parts."),
-            reviewed(),
+            ended("READY 0 finds", "opus"),
         ],
     );
+    let text = format!("**Parts.** *(M · bug)* {}", three_parts(1));
+    w.raw_work = Some(vec![Pick {
+        text,
+        size: "M".into(),
+        ..pick("Parts.", "")
+    }]);
+    w.stop_after = 3;
+    w.names_parts = true;
     run(&mut w);
     assert_eq!(
-        sizes_of(&w),
-        pairs(&[
-            ("plan", "XL"),
-            ("build", "XL"),
-            ("review", "XL"),
-            ("build", "S"),
-            ("build", "XL"),
-            ("review", "XL"),
-        ]),
+        w.starting("session"),
+        ["session plan", "session build", "session review"],
         "{:?}",
         w.steps
     );
+    let build = &w.tasks[1];
+    assert!(
+        build.contains("build ALL its parts not yet built")
+            && build.contains("one commit per part")
+            && build.contains("compile and test ONCE")
+            && build.contains("LSP tool"),
+        "{build}"
+    );
+    assert!(
+        w.tasks[2].contains("log -p --reverse main0..p3"),
+        "{}",
+        w.tasks[2]
+    );
+    assert!(w.has("ship p3"), "{:?}", w.steps);
 }
 
 #[test]
@@ -2613,7 +2626,7 @@ fn a_fix_cut_off_goes_on_from_its_built_commit_and_plans_nothing_new() {
         ]
     );
     assert!(
-        w.tasks[4].contains("git cherry-pick sha1")
+        w.tasks[4].contains("git cherry-pick $(git merge-base HEAD sha1)..sha1")
             && w.tasks[4].contains("A review found these 2 things")
             && w.tasks[4].ends_with("THE PLAN"),
         "{}",
@@ -2703,7 +2716,7 @@ fn a_resume_cut_off_is_gone_on_from_at_the_next_start_too() {
     run(&mut w);
     assert_eq!(w.count("session plan"), 1, "{:?}", w.steps);
     assert!(
-        w.tasks[5].contains("git cherry-pick sha1"),
+        w.tasks[5].contains("git cherry-pick $(git merge-base HEAD sha1)..sha1"),
         "{}",
         w.tasks[5]
     );
@@ -2725,7 +2738,8 @@ fn a_runner_that_died_in_a_review_goes_on_from_the_built_commit() {
         run(&mut w);
         assert_eq!(w.count("session plan"), 0, "{:?}", w.steps);
         assert!(
-            w.tasks[0].contains("git cherry-pick sha1") && !w.tasks[0].contains("A review found"),
+            w.tasks[0].contains("git cherry-pick $(git merge-base HEAD sha1)..sha1")
+                && !w.tasks[0].contains("A review found"),
             "{}",
             w.tasks[0]
         );

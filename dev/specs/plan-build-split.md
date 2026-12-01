@@ -25,12 +25,11 @@ the runner's: two sessions per item.
    `READY <path>`, `WAITING <title> · <why>` (a decision only the maintainer can make, as the build's step 8), or
    `FAILED <title> · <why>`. It edits nothing in the repo and commits nothing.
    An item built in parts is planned once (2026-11-26, `loops/planfit.rs`). Part 1 writes one section per part,
-   headed `## Part <N> (<size>): <title>`, after the notes every part shares. The size is that part's own: its build and review use it (2026-12-01). Beside the plan, `<slug>.base` keeps the commit,
-   the item's part list and the plan session. A later part reuses the plan. Its build gets the shared notes and its own
-   section. It plans again in the same file when its section is missing or the part list changed. It plans again too
+   headed `## Part <N> (<size>): <title>`, after the notes every part shares. The size is that part's own and only the devboard's Parts list shows it: every step uses the item's size (2026-12-01). Beside the plan, `<slug>.base` keeps the commit,
+   the item's part list and the plan session. A later build, after a session that stopped early, reuses the plan. A build gets the whole plan and builds every part not yet built, in one session (2026-12-01). It plans again in the same file when its section is missing or the part list changed. It plans again too
    when the commit is gone or another item changed a file the plan names. From the built commit until its reviews end, the runner
    keeps it in `<slug>.kept` beside the plan. After a stopped or cut-off fix, or a runner that died, the next start
-   cherry-picks that commit, fixes the finds left and runs the reviews left. It does not plan or build the part again.
+   cherry-picks the commits that start made (one per part), fixes the finds left and runs the reviews left. It does not plan or build the parts again.
 2. **Build.** The build session (label `build`, the lane's build settings): Sonnet, high (medium for an S item). Its
    prompt is today's, plus the PLAN NOTE and the plan's text. It builds the plan, test first, and reads only what the
    plan names.

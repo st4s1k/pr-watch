@@ -16,3 +16,6 @@ Then (2026-11-14 12:33, commit 8f46791a5). A fold's build does the next unbuilt 
 the maintainer, 2026-11-14 12:05, "fold them and have them shipped in parts".
 Then (2026-11-23 14:55). The next part builds on the built part while it is in its checks. The rule is "Part N+1 of an item
 starts from part N's checked commit while part N is still in its checks".
+Then (2026-12-01). One build session writes all the parts not yet built, one commit per part, and the item is checked
+and reviewed once. A session cut off after some parts leaves the item queued, and the next build goes on at the first
+unbuilt part. See "An item built in parts is built in one session and reviewed once, at the item's size".

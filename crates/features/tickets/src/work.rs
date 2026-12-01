@@ -10,7 +10,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
 use prw_sessions::launch::{self, Launcher};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use serde_json::{json, Value};
 
 use crate::pick::RepoPick;
@@ -201,6 +201,7 @@ impl Work {
                 .map(Into::into),
             input: &input,
             short: false,
+            pass: Pass::Full,
         };
         Ok(started(Launcher::of(state_dir).start(&job)?, key))
     }

@@ -15,7 +15,7 @@ fn a_jira_key_is_letters_a_dash_and_digits() {
 
 mod list {
     use super::*;
-    use prw_sessions::options::Job;
+    use prw_sessions::options::{Job, Pass};
 
     fn name(kind: Kind, ticket: &str) -> String {
         Job {
@@ -26,6 +26,7 @@ mod list {
             folder: None,
             input: "",
             short: false,
+            pass: Pass::Full,
         }
         .name()
     }

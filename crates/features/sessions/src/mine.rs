@@ -8,7 +8,7 @@ use prw_core::statedir::StateDir;
 use prw_core::{clock, store};
 
 use crate::end::End;
-use crate::options::Job;
+use crate::options::{Job, Pass};
 use crate::record::{Claim, Record};
 use crate::Session;
 
@@ -54,6 +54,7 @@ impl<'a> Mine<'a> {
             folder: None,
             input: "",
             short: false,
+            pass: Pass::Full,
         };
         Record {
             id: job.name(),

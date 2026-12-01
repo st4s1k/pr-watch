@@ -11,7 +11,7 @@ use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_sessions::end::End;
 use prw_sessions::event::Event;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::yours::{OpenPr, Yours};
@@ -122,6 +122,7 @@ impl SessionsWords<'_> {
             folder: args.flag("--folder").map(PathBuf::from),
             input: flag("--input"),
             short: false,
+            pass: Pass::Full,
         };
         let started = Launcher::of(self.app.state_dir())
             .start(&job)

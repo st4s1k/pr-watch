@@ -9,7 +9,7 @@ use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::Job;
+use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use serde_json::{json, Value};
@@ -68,6 +68,7 @@ impl<'a> ChatSession<'a> {
             folder: Some(origin.folder.clone()),
             input: &input,
             short: false,
+            pass: Pass::Full,
         };
         let resumed = self
             .own_ended(conn)

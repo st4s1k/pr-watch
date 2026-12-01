@@ -42,3 +42,36 @@ fn recheck_lines_with_rebased_head_names_git_range_diff_and_no_git_fetch() {
     assert!(text.contains("git range-diff"), "{text}");
     assert!(!text.contains("git fetch"), "{text}");
 }
+
+#[test]
+fn rechecks_matches_the_pass_line() {
+    let repo = Repo {
+        repo: "acme/orders".into(),
+        name: "orders".into(),
+        host: String::new(),
+        me: "me".into(),
+        folder: String::new(),
+    };
+    let pr = PrKey::new("acme-orders", 192);
+    let cases = [
+        ("", "abe13d0", false, false),
+        ("abe13d0", "abe13d0", false, false),
+        ("abe13d0", "abe13d0", true, true),
+        ("abe13d0", "9ef10c3", false, true),
+    ];
+    for (since, head, decided, recheck) in cases {
+        let lines =
+            crate::PrivateReview::recheck_lines(&repo, &pr, "main", since, head, decided, false);
+        assert_eq!(
+            crate::PrivateReview::rechecks(since, head, decided),
+            recheck,
+            "{since} {head} {decided}"
+        );
+        assert_eq!(
+            lines[0].starts_with("pass: a recheck"),
+            recheck,
+            "{}",
+            lines[0]
+        );
+    }
+}

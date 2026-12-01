@@ -84,6 +84,7 @@ impl<'a> Launcher<'a> {
             since: clock::now(),
             began: clock::now(),
             state: "starting".into(),
+            pass: job.pass,
             folder: job
                 .folder
                 .as_ref()
@@ -125,21 +126,25 @@ impl<'a> Launcher<'a> {
             .pr
             .parse::<PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
-        let repo = session.repo();
-        let job = Job {
-            kind,
-            repo,
-            pr: &pr,
+        let job = Self::job_again(&session, &pr, input);
+        let claude = env::claude()?;
+        Record::restart(&mut conn, id, clock::now())?;
+        self.go(&mut conn, &job, &session, &claude, true)
+    }
+
+    fn job_again<'b>(session: &'b Record, pr: &'b str, input: &'b str) -> Job<'b> {
+        Job {
+            kind: session.kind,
+            repo: session.repo(),
+            pr,
             ticket: &session.key,
             folder: Some(session.folder.clone())
                 .filter(|folder| !folder.is_empty())
                 .map(PathBuf::from),
             input,
             short: false,
-        };
-        let claude = env::claude()?;
-        Record::restart(&mut conn, id, clock::now())?;
-        self.go(&mut conn, &job, &session, &claude, true)
+            pass: session.pass,
+        }
     }
 
     fn go(

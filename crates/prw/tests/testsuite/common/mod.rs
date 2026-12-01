@@ -37,6 +37,7 @@ pub fn session_id(
         folder: None,
         input: "",
         short: false,
+        pass: prw_sessions::options::Pass::Full,
     };
     Box::leak(job.name().into_boxed_str())
 }

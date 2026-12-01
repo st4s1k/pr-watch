@@ -5,8 +5,53 @@ use std::path::PathBuf;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
+use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
 use crate::keepgoing::{self, Nudges};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pass {
+    #[default]
+    Full,
+    Recheck,
+    MineFirst,
+    MineRecheck,
+    Description,
+}
+
+impl Pass {
+    const ALL: [Pass; 5] = [
+        Pass::Full,
+        Pass::Recheck,
+        Pass::MineFirst,
+        Pass::MineRecheck,
+        Pass::Description,
+    ];
+
+    pub fn row(self) -> &'static str {
+        match self {
+            Pass::Full => "full",
+            Pass::Recheck => "recheck",
+            Pass::MineFirst => "mine_first",
+            Pass::MineRecheck => "mine_recheck",
+            Pass::Description => "description",
+        }
+    }
+}
+
+impl ToSql for Pass {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(self.row().into())
+    }
+}
+
+impl FromSql for Pass {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        let row = value.as_str()?;
+        let kept = Self::ALL.into_iter().find(|pass| pass.row() == row);
+        Ok(kept.unwrap_or_default())
+    }
+}
 
 pub struct Job<'a> {
     pub kind: Kind,
@@ -16,6 +61,7 @@ pub struct Job<'a> {
     pub folder: Option<PathBuf>,
     pub input: &'a str,
     pub short: bool,
+    pub pass: Pass,
 }
 
 impl Job<'_> {
@@ -76,9 +122,9 @@ impl Options {
         }
     }
 
-    fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
+    fn row_and_task(kind: Kind, pass: Pass) -> (&'static str, &'static str) {
         match kind {
-            Kind::Review => ("full", "review"),
+            Kind::Review => (pass.row(), "review"),
             Kind::Fix => ("fix", "fix the findings and comments of"),
             Kind::Conflict => ("conflict", "solve the conflict with main of"),
             Kind::Check => ("checks", "fix the failing check of"),
@@ -123,12 +169,17 @@ impl Options {
         prompt
     }
 
-    pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
-        let (row, task) = Self::row_and_task(job.kind);
-        let (mut name, effort) = Settings::of(state_dir).model_of(row);
+    pub fn model(job: &Job, settings: &Settings) -> Model {
+        let (row, _) = Self::row_and_task(job.kind, job.pass);
+        let (mut name, effort) = settings.model_of(row);
         if job.kind == Kind::Watch && name.is_empty() {
             name = "sonnet".into();
         }
+        Model { name, effort }
+    }
+
+    pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
+        let (_, task) = Self::row_and_task(job.kind, job.pass);
         let prompt = if job.kind == Kind::Chat {
             job.input.to_string()
         } else {
@@ -137,7 +188,7 @@ impl Options {
         Options {
             prompt,
             system: Self::skills_file(job, state_dir),
-            model: Model { name, effort },
+            model: Self::model(job, &Settings::of(state_dir)),
             words: job.kind,
             folder: job
                 .folder

@@ -537,8 +537,8 @@ Start and restart run builders 1 to n. A builder whose number is over the count 
 time. The watchdog and the health check watch builders 1 to n of every build lane; a builder over the count is not watched. The devboard shows one In flight card per running builder under its lane, "In flight, builder n". The lane's title adds up its waiting items' costs in % of the week. Each is priced for the model and effort that the lane's Settings build it with. The lane's title on the devboard has + Add builder and −. + writes the count one up and starts the new builder when the lane runs; − writes it one down, and the last builder ends after its item. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
 
 A fold (an item with 2 or more part files) says "Built in <N> parts" in its first text file (`queuedir fold` writes it), so the runner builds it in parts like any item built in parts. Its build runs `prw-dev run part-built <N> <words>`
-after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while
-it builds. The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
+after each part (the build prompt says so); that is one line in queue.log. While it builds, In flight shows the title alone as long as more than one part is
+left, then "part 7 of 7: <words>". The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
 
 ## The tools runner (2026-10-07)
 

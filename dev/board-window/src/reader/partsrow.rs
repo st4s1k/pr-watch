@@ -34,6 +34,8 @@ pub struct PartsRow {
     pub unread: Option<String>,
     #[serde(default)]
     pub queued: bool,
+    #[serde(default)]
+    pub last: u32,
 }
 
 impl PartsRow {
@@ -71,9 +73,13 @@ impl PartsRow {
                 .map_or(String::new(), |(at, _)| format!(" · last push {at}"));
             return (head, when, String::new());
         }
+        let named = if self.last > self.part {
+            format!("Parts {}-{}", self.part, self.last)
+        } else {
+            format!("Part {}", self.part)
+        };
         let head = format!(
-            "Part {}{}",
-            self.part,
+            "{named}{}",
             self.total.map_or(String::new(), |t| format!(" of {t}"))
         );
         let Some((at, _)) = self.last_push.as_ref().filter(|_| !open) else {
@@ -212,14 +218,21 @@ pub fn read(
     now: Timestamp,
 ) -> Option<PartsRow> {
     let parts = parts_of(md)?;
-    let part = parts.next.as_ref().map_or(parts.built + 1, |p| p.n);
     let mut list = parts::lines_of(md);
+    if !since.is_empty() {
+        for line in list.iter_mut().filter(|l| l.mark == PartMark::ToCome) {
+            line.mark = PartMark::Hand;
+        }
+    }
     let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
     let (unread, after) = match part_commits(kept, at.repo, title) {
         Ok(commits) => {
             let mut newest: Option<Timestamp> = None;
-            for line in list.iter_mut().filter(|l| l.mark == PartMark::Done) {
+            let landed =
+                |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
+            for line in list.iter_mut().filter(landed) {
                 if let Some((sha, when, time)) = commits.get(&line.n) {
+                    line.mark = PartMark::Done;
                     line.commit = sha.clone();
                     line.when = when.clone();
                     newest = Some(newest.map_or(*time, |was| was.max(*time)));
@@ -269,8 +282,13 @@ pub fn read(
             hand.words = words;
         }
     }
+    let mut hands = list.iter().filter(|l| l.mark == PartMark::Hand).map(|l| l.n);
+    let first = hands.next();
+    let last = hands.last().unwrap_or(0);
+    let part = first.unwrap_or_else(|| parts.next.as_ref().map_or(parts.built + 1, |p| p.n));
     Some(PartsRow {
         part,
+        last,
         total: parts.total,
         pushes,
         last_push,
@@ -302,15 +320,24 @@ pub fn queued(
 }
 
 pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
-    let Some(last) = row.list.last_mut().filter(|l| l.mark == PartMark::Hand) else {
+    let rows = row.list.len();
+    let Some((at_row, hand)) = row
+        .list
+        .iter_mut()
+        .enumerate()
+        .find(|(_, l)| l.mark == PartMark::Hand)
+    else {
         return;
     };
+    if at_row + 1 != rows {
+        return;
+    }
     let (Some(commit), Some(at)) = (ShipTimes::pushed_sha(pushed), stamp_at(pushed)) else {
         return;
     };
-    last.mark = PartMark::Done;
-    last.commit = commit.chars().take(7).collect();
-    last.when = at
+    hand.mark = PartMark::Done;
+    hand.commit = commit.chars().take(7).collect();
+    hand.when = at
         .to_zoned(TimeZone::system())
         .strftime("%m-%d %H:%M")
         .to_string();

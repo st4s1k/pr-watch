@@ -8,6 +8,7 @@ use super::lanes::{stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
+use super::planstep::{self, Plan};
 use super::procs::{self, Proc};
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
@@ -238,20 +239,22 @@ impl Ctx<'_> {
         Some((name, hang::awake(r.since, self.now, &self.asleep), r.usual))
     }
 
-    pub(super) fn stuck_build(&self, expected: f64) -> Option<(StageName, f64, f64)> {
+    pub(super) fn stuck_build(
+        &self,
+        name: StageName,
+        expected: f64,
+    ) -> Option<(StageName, f64, f64)> {
         let since = stamp_at(self.lines.iter().rfind(|l| l.contains(" start: "))?)
             .filter(|_| !self.held)?;
         let life = hang::newest(
             hang::last_at(self.lines),
-            self.steps().get("build").copied().flatten(),
+            self.steps()
+                .get(&name.word().to_lowercase())
+                .copied()
+                .flatten(),
         );
-        hang::stuck(self.now, since, life, expected, &self.asleep).then(|| {
-            (
-                StageName::Build,
-                hang::awake(since, self.now, &self.asleep),
-                expected,
-            )
-        })
+        hang::stuck(self.now, since, life, expected, &self.asleep)
+            .then(|| (name, hang::awake(since, self.now, &self.asleep), expected))
     }
 
     pub(super) fn mark(&self, stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>) {
@@ -556,16 +559,23 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         .rfind(|l| l.contains(" start: "))
         .and_then(|l| stamp_at(l))
         .unwrap_or_else(|| hang::since(c.now, b.seconds));
-    let build = match b.stage {
-        Session::Plan => stages::planning(b.minutes, &hm(began)),
+    let now = c.now.to_zoned(TimeZone::system());
+    let plan_expected = buildcosts::plan_minutes(kept, c.with.tools, sized.0);
+    let (plan, build, left, marked) = match b.stage {
+        Session::Plan => {
+            let session = c.with.sessions.runner.iter().find(|s| s.pid == b.pid);
+            let plan = Plan::running(session, b.minutes, b.seconds);
+            let left = (plan_expected - b.minutes as f64).max(0.0) + expected;
+            let marked = (StageName::Plan, plan_expected);
+            (Some(plan), stages::waits_plan(expected), left, marked)
+        }
         Session::Build => {
+            let plan = planstep::seen(kept, c.with.tools, c.lines, c.row.folder, &item)
+                .filter(|_| size != Some(Size::S));
             let left = (expected - b.minutes as f64).max(0.0);
-            stages::building(
-                b.minutes,
-                b.seconds,
-                expected,
-                &hm(c.now + SignedDuration::from_secs_f64(left * 60.0)),
-            )
+            let ready = hm(c.now + SignedDuration::from_secs_f64(left * 60.0));
+            let build = stages::building(b.minutes, b.seconds, expected, &ready);
+            (plan, build, left, (StageName::Build, expected))
         }
     };
     let at = Where {
@@ -578,9 +588,13 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     } else {
         partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now)
     };
-    let mut all = vec![build];
+    let mut all: Vec<Stage> = plan
+        .map(|p| stages::plan_stage(p, plan_expected, &now))
+        .into_iter()
+        .collect();
+    all.push(build);
     all.extend(stages::to_come(u.push, u.release));
-    c.mark(&mut all, c.stuck_build(expected));
+    c.mark(&mut all, c.stuck_build(marked.0, marked.1));
     Ok(Flight {
         item: Fold {
             title: &item,
@@ -597,10 +611,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         stages: all,
         since: hm(began),
         by: None,
-        release_eta: hm(c.now
-            + SignedDuration::from_secs_f64(
-                ((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0,
-            )),
+        release_eta: hm(c.now + SignedDuration::from_secs_f64((left + u.push + u.release) * 60.0)),
         vip,
         check_logs: vec![],
         parts: row,

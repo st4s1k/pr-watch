@@ -1,5 +1,5 @@
 use crate::common;
-use common::{ago, at, commit_at, commit_files, git, session, Tools};
+use common::{ago, at, commit_at, commit_files, git, plan_ended, session, Tools};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{By, Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
@@ -648,4 +648,112 @@ fn the_build_stage_after_the_build_names_the_session_of_the_build_that_names_its
         "another item's session is never offered"
     );
     assert_eq!(build(&[]), "");
+}
+
+fn at_build(t_name: &str, item: &str, size: &str, stage: &str) -> Tools {
+    world(
+        t_name,
+        json!({"item": item, "size": size, "stage": stage, "since": "2026-10-30T10:00:00", "by": "runner"}),
+    )
+}
+
+fn names(f: &Flight) -> Vec<StageName> {
+    f.stages.iter().map(|s| s.name).collect()
+}
+
+const WITH_PLAN: [StageName; 5] = [
+    StageName::Plan,
+    StageName::Build,
+    StageName::Check,
+    StageName::Merge,
+    StageName::Live,
+];
+
+#[test]
+fn a_plan_session_running_shows_plan_running_and_build_waiting() {
+    let t = at_build("plan-runs", "Another tool.", "M", "build");
+    let sessions = Sessions {
+        runner: vec![session("tools", "plan", "201", 4, "")],
+        ..Sessions::default()
+    };
+    let f = match flight_of(&t, &sessions, &[]) {
+        Ok(InFlight::Item(f)) => *f,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(names(&f), WITH_PLAN);
+    assert_eq!(
+        (f.stages[0].state, f.stages[0].value.as_str()),
+        (Running, "4")
+    );
+    assert_eq!(words(&f.stages[1]), (Waits, "–", "", "after the plan"));
+}
+
+#[test]
+fn an_ended_plan_is_done_with_its_minutes_and_build_runs() {
+    let t = at_build("plan-ended", "Another tool.", "M", "build");
+    plan_ended(&t, "tools", "Another tool.");
+    let f = item_of(&t);
+    assert_eq!(
+        words(&f.stages[0]),
+        (Done, "12", "min", "10:00 – 10:12 · Opus 5.5 medium")
+    );
+    assert_eq!(f.stages[0].session, "sid-plan");
+    assert_eq!(f.stages[1].state, Running);
+}
+
+#[test]
+fn a_part_that_reuses_the_plan_shows_reused_and_no_session() {
+    let t = at_build("plan-reused", "Another tool.", "M", "build");
+    let f = match flight_with(
+        &t,
+        &Sessions::default(),
+        &[],
+        &["  part 2 reuses the plan a.md"],
+    ) {
+        Ok(InFlight::Item(f)) => *f,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(words(&f.stages[0]), (Done, "✓", "", "reused the plan"));
+    assert_eq!(f.stages[0].session, "");
+}
+
+#[test]
+fn an_item_of_size_s_has_no_plan_step() {
+    let t = at_build("plan-none", "The tool.", "S", "build");
+    let f = match flight_with(
+        &t,
+        &Sessions::default(),
+        &[],
+        &["  part 2 reuses the plan a.md"],
+    ) {
+        Ok(InFlight::Item(f)) => *f,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(names(&f), WITH_PLAN[1..]);
+}
+
+#[test]
+fn a_planned_item_at_check_keeps_plan_done() {
+    let t = at_build("plan-check", "Another tool.", "M", "check");
+    plan_ended(&t, "tools", "Another tool.");
+    let f = item_of(&t);
+    assert_eq!(names(&f), WITH_PLAN);
+    assert_eq!(f.stages[0].state, Done);
+}
+
+#[test]
+fn a_plan_answers_size_is_looked_up_only_once() {
+    let t = at_build("plan-size-kept", "Another tool.", "M", "build");
+    plan_ended(&t, "tools", "Another tool.");
+    let sessions = Sessions {
+        runner: vec![session("tools", "plan", "201", 4, "")],
+        ..Sessions::default()
+    };
+    let expected = || match flight_of(&t, &sessions, &[]) {
+        Ok(InFlight::Item(f)) => f.stages[0].unit.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(expected(), "of ~12 min");
+    std::fs::remove_file(t.path().join("queue/tools/another-tool.json")).unwrap();
+    assert_eq!(expected(), "of ~12 min");
 }

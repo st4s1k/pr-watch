@@ -5,14 +5,16 @@ use super::holds::{iso, tools_paused_at};
 use super::items::{self, dots_off, same_title, Kind, Size};
 use super::laststep::LastStep;
 use super::partsrow;
+use super::planstep::{self, Plan};
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
-use super::stages::{Stage, StageName};
+use super::stages::{self, Stage, StageName};
 use super::vipneeds;
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::Error;
+use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -183,7 +185,7 @@ fn minutes(
     Some(wall.saturating_sub(held / 60))
 }
 
-fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
+fn timed_stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
     let mut at = r.at.clone();
     let current = STAGES.iter().position(|s| s.0 == r.stage).unwrap_or(0);
     if let Some(since) = r.since {
@@ -326,6 +328,23 @@ fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastSte
     .filter(|l| !l.words.is_empty())
 }
 
+fn plan_of(
+    kept: &mut Kept,
+    tools: &Path,
+    r: &Record,
+    sessions: &Sessions,
+    lines: &[String],
+) -> Option<Plan> {
+    let running = sessions
+        .runner
+        .iter()
+        .find(|s| r.stage == StageName::Build && s.lane == "tools" && s.label == "plan");
+    match running {
+        Some(s) => Some(Plan::running(Some(s), s.minutes, s.minutes * 60)),
+        None => planstep::seen(kept, tools, lines, "tools", &r.item),
+    }
+}
+
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -339,7 +358,7 @@ pub fn read(
         return Ok(InFlight::Nothing);
     };
     let paused = tools_paused_at(kept, &DevHome::of(tools).join("state"));
-    let mut all = stages(r, paused, now);
+    let mut all = timed_stages(r, paused, now);
     all[0].session = build_session(r, built).into();
     let stop = paused.unwrap_or(now);
     if let (StageName::Check, Some(f)) = (r.stage, &r.failed) {
@@ -362,11 +381,20 @@ pub fn read(
     if r.stage == StageName::Live && r.note.starts_with("waits:") && clone_has_main(tools)? {
         all[3].detail = "waits for the runner".into();
     }
-    let began = r.since.map_or(String::new(), hm);
     let (size, kind) = (
         r.size.map_or("", Size::word),
         r.kind.as_ref().map_or("", Kind::word),
     );
+    let plan = plan_of(kept, tools, r, sessions, lines).filter(|_| r.size != Some(Size::S));
+    if let Some(plan) = plan {
+        if matches!(plan, Plan::Running { .. }) {
+            all[0] = stages::waits_plan(all[0].weight);
+        }
+        let expected = buildcosts::plan_minutes(kept, tools, size);
+        let now = now.to_zoned(TimeZone::system());
+        all.insert(0, stages::plan_stage(plan, expected, &now));
+    }
+    let began = r.since.map_or(String::new(), hm);
     let file = queued(kept, tools, &r.item);
     let where_at = partsrow::Where {
         repo: &tools.join(".."),

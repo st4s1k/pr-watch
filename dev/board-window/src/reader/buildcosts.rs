@@ -1,6 +1,7 @@
 use super::building::Building;
 use super::items::{self, same_title, Kind, Size};
 use super::models;
+use super::planstep;
 use super::queue::QueueRow;
 use super::sessions::Cost;
 use super::settings::{BySize, LaneSet};
@@ -11,6 +12,7 @@ use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use regex::Regex;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -21,6 +23,7 @@ const KEPT: usize = 60;
 const NEW: usize = 2;
 const ENDED: i64 = 12 * 3600;
 const LAST: usize = 10;
+const PLAN_MINUTES: f64 = 10.0;
 const PRICES: [(&str, f64); 4] = [
     ("fable", 40.0),
     ("opus", 20.0),
@@ -83,7 +86,7 @@ pub(crate) fn window_pct(cost: f64, unit: f64) -> f64 {
     round(cost / unit, 1)
 }
 
-fn took(answer: &Path) -> Option<f64> {
+pub(super) fn span(answer: &Path) -> Option<(Timestamp, Timestamp)> {
     let c = STAMP.captures(answer.file_name()?.to_str()?)?;
     let n = |i: usize| {
         c.get(i)
@@ -95,10 +98,53 @@ fn took(answer: &Path) -> Option<f64> {
         .to_zoned(TimeZone::system())
         .ok()?;
     let written = Timestamp::try_from(fs::metadata(answer).ok()?.modified().ok()?).ok()?;
+    Some((began.timestamp(), written))
+}
+
+fn took(answer: &Path) -> Option<f64> {
+    let (began, written) = span(answer)?;
     Some(round(
-        (written.as_millisecond() - began.timestamp().as_millisecond()) as f64 / 60000.0,
+        (written.as_millisecond() - began.as_millisecond()) as f64 / 60000.0,
         1,
     ))
+}
+
+fn plan_size(kept: &mut Kept, tools: &Path, named: &Path, answer: &Path) -> Option<String> {
+    let said = kept.read(named).unwrap_or_default();
+    let (lane, title) = planstep::lane_and_title(&said)?;
+    let lane = if lane == "tests" { "testfix" } else { lane };
+    let ended = !kept.read(answer).unwrap_or_default().trim().is_empty();
+    ended.then(|| tagged(kept, tools, lane, title).0)
+}
+
+pub(super) fn plan_minutes(kept: &mut Kept, tools: &Path, size: &str) -> f64 {
+    let home = DevHome::of(tools);
+    let answers = home.join("sessions");
+    let file = home.join("state").join(".board-plan-sizes.json");
+    let mut sizes: BTreeMap<String, String> = stored(kept, &file);
+    let names = planstep::items_in(&answers);
+    let names = &names[names.len().saturating_sub(KEPT)..];
+    let before = sizes.len();
+    sizes.retain(|n, _| names.contains(n));
+    let mut changed = sizes.len() != before;
+    let mut took_each = vec![];
+    for name in names {
+        let answer = answers.join(name.trim_end_matches(".item"));
+        if !sizes.contains_key(name) {
+            let Some(found) = plan_size(kept, tools, &answers.join(name), &answer) else {
+                continue;
+            };
+            sizes.insert(name.clone(), found);
+            changed = true;
+        }
+        if sizes.get(name).is_some_and(|s| s == size) {
+            took_each.extend(took(&answer));
+        }
+    }
+    if changed {
+        keep(&file, &sizes);
+    }
+    middle(took_each).map_or(PLAN_MINUTES, |m| round(m, 0))
 }
 
 fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
@@ -258,10 +304,14 @@ fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     true
 }
 
-fn stored(kept: &mut Kept, state: &Path) -> BTreeMap<String, Entry> {
-    kept.json(&state.join(".board-build-costs.json"))
+fn stored<T: DeserializeOwned>(kept: &mut Kept, file: &Path) -> BTreeMap<String, T> {
+    kept.json(file)
         .and_then(|j| serde_json::from_value(j).ok())
         .unwrap_or_default()
+}
+
+fn keep<T: Serialize>(file: &Path, entries: &BTreeMap<String, T>) {
+    super::kept::save(file, &serde_json::to_string(entries).unwrap_or_default());
 }
 
 pub fn read(kept: &mut Kept, tools: &Path, claude: &Path) -> Vec<Built> {
@@ -273,7 +323,8 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         DevHome::of(tools).join("state"),
         DevHome::of(tools).join("sessions"),
     );
-    let mut store = stored(kept, &state);
+    let costs = state.join(".board-build-costs.json");
+    let mut store: BTreeMap<String, Entry> = stored(kept, &costs);
     let mut names: Vec<String> = fs::read_dir(&answers)
         .into_iter()
         .flatten()
@@ -328,10 +379,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     }
     if changed {
         store.retain(|n, _| names.contains(n));
-        super::kept::save(
-            &state.join(".board-build-costs.json"),
-            &serde_json::to_string(&store).unwrap_or_default(),
-        );
+        keep(&costs, &store);
     }
     let built = |e: &Entry| {
         Some(Built {

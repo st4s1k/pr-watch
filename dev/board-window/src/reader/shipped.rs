@@ -9,6 +9,7 @@ use super::items::{dots_off, Kind, Size};
 use super::lanes::stamp_at;
 use super::parts;
 use super::partsrow::{self, Where};
+use super::planstep;
 use super::procs;
 use super::runners::{self, Rerun};
 use super::ship::ShipTimes;
@@ -285,9 +286,15 @@ pub(super) fn shipped(
     } else {
         release.opens(Opens::release(&own, c.with.log))
     };
-    let mut all = vec![build, check, push, release];
+    let release_eta = release_eta(&own, &check, t, u, c.now);
+    let until_checked = c.lines.get(..=at).unwrap_or_default();
+    let plan = planstep::seen(kept, c.with.tools, until_checked, c.row.folder, &item)
+        .map(|p| stages::plan_stage(p, 0.0, &now));
+    let mut all: Vec<Stage> = plan
+        .into_iter()
+        .chain([build, check, push, release])
+        .collect();
     c.mark(&mut all, ship.and_then(|s| c.stuck_ship(u, s)));
-    let release_eta = release_eta(&own, &all[1], t, u, c.now);
     let ItemFile {
         id,
         size,

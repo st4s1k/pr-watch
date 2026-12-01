@@ -152,6 +152,8 @@ impl LaneHead {
             .find(|s| matches!(s.state, StageState::Running | StageState::Held))?;
         Some(
             match (stage.name, stage.step.as_str(), flight.since.as_str()) {
+                (StageName::Plan, _, "") => "Planning".into(),
+                (StageName::Plan, _, since) => format!("Planning · since {since}"),
                 (StageName::Build, _, "") => "Building".into(),
                 (StageName::Build, _, since) => format!("Building · since {since}"),
                 (StageName::Check, "", _) => "Checking".into(),

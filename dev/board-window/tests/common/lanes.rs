@@ -14,6 +14,23 @@ use std::path::PathBuf;
 
 pub type Flights = Vec<(&'static str, Result<InFlight, Error>)>;
 
+pub fn plan_ended(t: &Tools, lane: &str, title: &str) {
+    let answer = "sessions/20261030-1000-plan.txt";
+    t.file(answer, "READY x");
+    t.file(&format!("{answer}.item"), &format!("{lane}\n{title}\n"));
+    t.file(&format!("{answer}.sid"), "sid-plan\n");
+    t.file(&format!("{answer}.model"), "claude-opus-5-5\n");
+    t.file(
+        &format!("{answer}.source"),
+        r#"{"source": "claude", "model": "opus", "effort": "medium"}"#,
+    );
+    let file = std::fs::File::options()
+        .write(true)
+        .open(t.path().join(answer))
+        .unwrap();
+    file.set_modified(at("2026-10-30 10:12").into()).unwrap();
+}
+
 pub const LOOPS: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 pub struct Lanes {

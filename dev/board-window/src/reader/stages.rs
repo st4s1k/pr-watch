@@ -1,13 +1,19 @@
+use super::buildcosts::round;
 use super::hang::{hours_minutes, usually};
+use super::planstep::Plan;
 use super::shipping::{Ship, StageState};
 use super::stagelog::Opens;
+use super::when::When;
 use crate::Error;
+use jiff::Zoned;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum StageName {
+    Plan,
     Build,
     Check,
     Push,
@@ -19,6 +25,7 @@ pub enum StageName {
 impl StageName {
     pub fn word(self) -> &'static str {
         match self {
+            StageName::Plan => "Plan",
             StageName::Build => "Build",
             StageName::Check => "Check",
             StageName::Push => "Push",
@@ -149,16 +156,83 @@ pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage
     .fraction(fraction)
 }
 
-pub fn planning(minutes: u64, since: &str) -> Stage {
+pub fn planning(minutes: u64, seconds: u64, expected: f64, ready: &str, on: &str) -> Stage {
+    let building = building(minutes, seconds, expected, ready);
+    Stage {
+        name: StageName::Plan,
+        detail: joined(on, &building.detail),
+        ..building
+    }
+}
+
+fn joined(first: &str, then: &str) -> String {
+    [first, then]
+        .into_iter()
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+pub fn planned(minutes: f64, (from, to): (&str, &str), on: &str, sid: &str, ready: bool) -> Stage {
+    let (state, value, unit, detail) = if ready {
+        let span = format!("{from} – {to}");
+        let value = format!("{minutes}");
+        (StageState::Done, value, "min", joined(&span, on))
+    } else {
+        let why = "no plan came".to_string();
+        (StageState::Failed, "✕".to_string(), "", why)
+    };
     Stage::new(
-        StageName::Build,
-        StageState::Running,
-        minutes.to_string(),
-        "min",
-        format!("planning · since {since}"),
-        30.0,
+        StageName::Plan,
+        state,
+        value,
+        unit,
+        detail,
+        minutes.max(1.0),
     )
-    .fraction(0.5)
+    .session(sid)
+}
+
+pub fn reused() -> Stage {
+    Stage::new(
+        StageName::Plan,
+        StageState::Done,
+        "✓",
+        "",
+        "reused the plan",
+        1.0,
+    )
+}
+
+pub fn waits_plan(expected: f64) -> Stage {
+    Stage::waits(StageName::Build, "after the plan", expected)
+}
+
+pub fn plan_stage(plan: Plan, expected: f64, now: &Zoned) -> Stage {
+    match plan {
+        Plan::Running {
+            minutes,
+            seconds,
+            on,
+        } => {
+            let usual = Duration::try_from_secs_f64(expected * 60.0).unwrap_or_default();
+            let left = usual.saturating_sub(Duration::from_secs(minutes * 60));
+            let ready = now.timestamp() + left;
+            planning(minutes, seconds, expected, &When::said(ready, now), &on)
+        }
+        Plan::Ended {
+            from,
+            to,
+            on,
+            sid,
+            ready,
+        } => {
+            let minutes = round(to.duration_since(from).as_secs_f64() / 60.0, 0);
+            let (from, to) = (When::said(from, now), When::said(to, now));
+            planned(minutes, (&from, &to), &on, &sid, ready)
+        }
+        Plan::Reused => reused(),
+    }
 }
 
 pub fn to_come(push: f64, release: f64) -> Vec<Stage> {

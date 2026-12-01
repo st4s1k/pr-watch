@@ -168,3 +168,36 @@ fn a_second_press_on_check_shuts_the_log() {
     click_in(&mut h, "REFACTOR IN FLIGHT", "Check");
     assert!(!h.state().stage_open("refactor", StageName::Check));
 }
+
+fn with_plan(plan: Stage) -> Value {
+    let mut f = in_check();
+    f.stages.insert(0, plan);
+    read_in_check(f)
+}
+
+#[test]
+fn a_press_on_plan_opens_its_session_and_a_reused_plan_is_no_link() {
+    let done = Stage::new(
+        StageName::Plan,
+        StageState::Done,
+        "12",
+        "min",
+        "09:40 – 09:52",
+        12.0,
+    )
+    .session("sid-plan");
+    let mut h = running(with_plan(done), &Recorder::new(), WIDE);
+    assert!(is_button(&h, "Plan"));
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Plan");
+    assert!(h.state().stage_open("refactor", StageName::Plan));
+    let reused = Stage::new(
+        StageName::Plan,
+        StageState::Done,
+        "✓",
+        "",
+        "reused the plan",
+        1.0,
+    );
+    let h = running(with_plan(reused), &Recorder::new(), WIDE);
+    assert!(!is_button(&h, "Plan"));
+}

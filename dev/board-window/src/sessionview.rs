@@ -56,11 +56,11 @@ impl Target {
         }
     }
 
-    pub fn of_build(sid: &str) -> Target {
+    pub fn of_ended(sid: &str, label: &str) -> Target {
         Target {
             pid: String::new(),
             sid: sid.into(),
-            label: "build".into(),
+            label: label.into(),
             agy: false,
             live: PathBuf::new(),
         }

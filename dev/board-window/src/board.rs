@@ -366,7 +366,9 @@ impl Board {
             .is_some_and(|(lane, open)| lane == at && *open == name);
         named
             && match name {
-                StageName::Build => self.session.as_ref().is_some_and(|v| v.at == at),
+                StageName::Plan | StageName::Build => {
+                    self.session.as_ref().is_some_and(|v| v.at == at)
+                }
                 _ => self
                     .check
                     .as_ref()
@@ -389,13 +391,14 @@ impl Board {
             return;
         }
         match name {
-            StageName::Build => {
+            StageName::Plan | StageName::Build => {
                 let over = f
                     .stages
                     .iter()
-                    .find(|s| s.name == StageName::Build && !s.session.is_empty());
+                    .find(|s| s.name == name && !s.session.is_empty());
+                let label = name.word().to_lowercase();
                 match (over, read::runner_session(&self.read, at)) {
-                    (Some(s), _) => self.open_session(at, Target::of_build(&s.session)),
+                    (Some(s), _) => self.open_session(at, Target::of_ended(&s.session, &label)),
                     (None, Some(s)) => self.open_session(at, Target::of_runner(&s)),
                     (None, None) => {}
                 }

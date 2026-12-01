@@ -678,8 +678,8 @@ pub fn install_board(ctx: &Context) {
 
 pub mod board {
     pub use super::{
-        regular, semibold, BODY, CARD_CORNER, CONTROL_CORNER, CONTROL_HIGH, GAP, HEADING, ICON_BOX,
-        LANE, MARK_BOX, PILL_CORNER, SMALL,
+        regular, semibold, BAR_GAP, BODY, CARD_CORNER, CONTROL_CORNER, CONTROL_HIGH, GAP, HEADING,
+        ICON_BOX, LANE, MARK_BOX, NO_GAP, PILL_CORNER, SMALL, SMALL_GAP,
     };
     use super::{Color32, Context, Palette, DEVBOARD};
 

@@ -40,3 +40,5 @@ builder. Its row draws the pair greyed, and the hover says "The Tools lane build
 asks whether Tools should run more. Why: the maintainer picked any lane, any count on 2026-11-08, but the build left
 Tools out and the row gave no reason. Tools runs its own loop in one worktree, and the load was 149 on 10 cores at
 21:43.
+
+Also (2026-12-01). A wait for the Mac never stops a cargo build already running. The runners only hold new starts. Why: at 14:15 a ticket session waited over 6 min while dev builds ran with load about 185. The maintainer asked that running builds go on.

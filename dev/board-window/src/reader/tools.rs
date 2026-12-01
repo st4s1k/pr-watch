@@ -275,7 +275,7 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
             .find(|s| s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?;
         return running.cost.as_ref().ok().and_then(|c| match c {
             Cost::Units(u) => Some(*u),
-            Cost::Tokens(_) | Cost::NoReply => None,
+            Cost::Tokens(_) | Cost::NoReply | Cost::NotCounted => None,
         });
     }
     let mine = || built.iter().rev().filter(|b| b.lane == "tools");

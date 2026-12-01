@@ -5,6 +5,8 @@ use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
 use crate::queue::text::slug_of;
 use crate::reader::parts::Parts;
+use crate::reader::settings::RunsWhere;
+use crate::session::cloud::CloudTask;
 use crate::session::{End, Session};
 
 pub(super) struct OneItem<'a> {
@@ -137,6 +139,20 @@ impl Build for OneItem<'_> {
 
     fn review_on(&mut self, size: &str) -> String {
         self.w.review_on(size)
+    }
+
+    fn cloud_task(&mut self, plan: &str) -> Option<CloudTask> {
+        if self.w.runs_on() != RunsWhere::Cloud {
+            return None;
+        }
+        let prefix = format!("cloud/{}/{}", self.w.lane(), slug_of(&self.pick.title));
+        let branch = format!("{prefix}-{}", self.w.cloud_tries(&prefix) + 1);
+        let own = self.w.cloud_prompt();
+        Some(CloudTask {
+            task: On::cloud_prompt(&own, &self.pick.spec(), plan, &branch),
+            branch,
+            wait_minutes: self.w.cloud_wait(),
+        })
     }
 }
 

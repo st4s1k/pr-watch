@@ -37,6 +37,7 @@ impl SessionCmd {
             ends: a.ends,
             item: a.item,
             no_source_wait: false,
+            cloud: None,
             over: Some(&mut over),
         };
         let ended = Session::run(&mut w, prompt, label, opts);

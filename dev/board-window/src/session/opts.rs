@@ -10,6 +10,7 @@ pub struct Opts<'a> {
     pub ends: String,
     pub item: String,
     pub no_source_wait: bool,
+    pub cloud: Option<super::cloud::CloudTask>,
     pub over: Option<&'a mut dyn FnMut() -> bool>,
 }
 

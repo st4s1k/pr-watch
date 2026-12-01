@@ -2,6 +2,7 @@ use super::agy::{self, AgyCatalog};
 use super::models::{self, ModelRow};
 use super::sources::Orders;
 use super::{record, Kept};
+use crate::cmds::files::object;
 use crate::session::pool::KeyRest;
 use crate::Error;
 use serde::{Deserialize, Serialize};
@@ -140,6 +141,16 @@ impl Default for LaneSet {
 }
 
 impl LaneSet {
+    pub fn in_file(file: &Path, env: &str) -> LaneSet {
+        let all = object(file);
+        let (key, id) = LANES
+            .iter()
+            .find(|(key, _)| *key == env)
+            .copied()
+            .unwrap_or(LANES[0]);
+        lane(&record(all.get(id).or_else(|| all.get(key))), id)
+    }
+
     pub fn resolved(&self, sizes: &BySize, stage: &str, size: &str) -> (String, String) {
         let part = if stage == "plan" {
             &self.plan

@@ -17,8 +17,11 @@ use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
 use crate::reader::doctors::LANES;
+use crate::reader::hang;
 use crate::reader::items::same_title;
+use crate::reader::lanes::tagged;
 use crate::reader::parts::Parts;
+use crate::reader::settings::{LaneSet, RunsWhere};
 use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::cargo::Cargo;
@@ -497,6 +500,32 @@ impl BuildWorld for Real {
 
     fn review_on(&mut self, size: &str) -> String {
         LaneStart(&self.ship).review_on(size)
+    }
+
+    fn runs_on(&mut self) -> RunsWhere {
+        LaneSet::in_file(&self.ship.state("sessions.json"), &self.ship.lane.env)
+            .runs_on
+            .unwrap_or_default()
+    }
+
+    fn cloud_tries(&mut self, prefix: &str) -> usize {
+        let repo = self.ship.q.branch.repo.clone();
+        let pattern = format!("refs/heads/{prefix}-*");
+        self.git(&repo, &["ls-remote", "origin", &pattern])
+            .stdout
+            .lines()
+            .count()
+    }
+
+    fn cloud_prompt(&mut self) -> String {
+        LaneStart(&self.ship).cloud_prompt()
+    }
+
+    fn cloud_wait(&mut self) -> f64 {
+        let log = fs::read_to_string(self.ship.state("queue.log")).unwrap_or_default();
+        let all: Vec<String> = log.lines().map(String::from).collect();
+        let mine = tagged(&all, &self.ship.lane.tag);
+        hang::stuck_after(hang::usuals(&mine, &all).build)
     }
 
     fn plan_file(&mut self, slug: &str) -> String {

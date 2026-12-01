@@ -865,7 +865,8 @@ fn a_wrong_plan_gets_one_more_plan() {
         w.asks[3].1,
         Ask {
             plans: vec!["a.txt".into(), "a.txt".into()],
-            before: vec!["a.txt".into()]
+            before: vec!["a.txt".into()],
+            ..Ask::default()
         }
     );
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);

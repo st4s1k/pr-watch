@@ -18,6 +18,10 @@ impl LaneStart<'_> {
         fs::read_to_string(self.0.q.tools.join("runner/prompt-plan.md")).unwrap_or_default()
     }
 
+    pub fn cloud_prompt(&self) -> String {
+        fs::read_to_string(self.0.q.tools.join("runner/prompt-cloud.md")).unwrap_or_default()
+    }
+
     pub fn review_prompt(&self) -> String {
         fs::read_to_string(self.0.q.tools.join("runner/prompt-review.md")).unwrap_or_default()
     }
@@ -78,6 +82,7 @@ impl LaneStart<'_> {
             size: size.to_string(),
             plans: ask.plans.clone(),
             before: ask.before.clone(),
+            cloud: ask.cloud.clone(),
             ends: ship.lane.folder.clone(),
             item: item.to_string(),
             ..Opts::default()

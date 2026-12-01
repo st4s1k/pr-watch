@@ -87,6 +87,11 @@ pub struct Fake {
     pub refill: usize,
     pub room_waits: Vec<Option<i64>>,
     pub item_parked: fn(&str, usize, usize) -> bool,
+    pub company: bool,
+    pub cloud_out: VecDeque<&'static str>,
+    pub cloud_tips: VecDeque<Option<(&'static str, &'static str)>>,
+    pub cloud_tasks: Vec<String>,
+    pub cloud_blocks: Vec<String>,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -131,6 +136,11 @@ pub fn world(runs: &[Run]) -> Fake {
         refill: usize::MAX,
         room_waits: vec![],
         item_parked: |_, _, _| false,
+        company: false,
+        cloud_out: VecDeque::new(),
+        cloud_tips: VecDeque::new(),
+        cloud_tasks: vec![],
+        cloud_blocks: vec![],
     }
 }
 
@@ -327,6 +337,22 @@ impl World for Fake {
     }
     fn commit_of(&mut self, sha: &str) -> String {
         (self.commit)(sha)
+    }
+    fn company(&mut self, _: &str) -> bool {
+        self.company
+    }
+    fn cloud_start(&mut self, task: &str) -> String {
+        self.cloud_tasks.push(task.to_string());
+        self.cloud_out.pop_front().unwrap_or("").to_string()
+    }
+    fn cloud_tip(&mut self, _: &str) -> Option<(String, String)> {
+        self.cloud_tips
+            .pop_front()
+            .flatten()
+            .map(|(parent, message)| (parent.to_string(), message.to_string()))
+    }
+    fn cloud_blocked(&mut self, why: &str) {
+        self.cloud_blocks.push(why.to_string());
     }
     fn usage(&mut self, sids: &[String]) -> String {
         format!("$0.42 of [{}]", sids.join(","))

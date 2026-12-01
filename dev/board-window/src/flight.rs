@@ -256,6 +256,9 @@ impl FlightPart {
                     };
                     ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate())
                         .on_hover_text(hover);
+                    if let Some(link) = &on.link {
+                        crate::controls::web_link(ui, "Cloud session", link);
+                    }
                 }
                 Err(why) => {
                     ui.label(RichText::new("source unknown").color(RED))

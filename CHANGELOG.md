@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One chat, docked on the right of the window with tabs, part 17: questions
+- **Added** The list at the top of My tickets is **Questions**. A row's chat icon opens the chat with the question's
+  parts and its card, and you decide there in words.
+- **Changed** A card's question shows **Chat** in place of its answer box. The answer boxes, **Copy**, **Copy for
+  Jira** and **Add a decision** are gone.
+- **Changed** A decision made in the chat needs no link. `prw press question <KEY> <id> "<answer>" [<link>]` answers a
+  question for the session that asked.
+
 ### One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips
 - **Added** A card's chat lists the card's sessions at its top, yours first, each with "live" or "idle 33 min", since
   when and its branch. More than four fold.

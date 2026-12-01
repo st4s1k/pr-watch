@@ -739,7 +739,7 @@ impl Tab {
         } else {
             String::new()
         };
-        let questions = Others::questions(conn, &keys, &site);
+        let questions = Others::questions(conn, &keys);
         let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
             "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
             "points": data["points"] == true, "waiting": waiting(&shown), "groups": shown, "versions": versions,

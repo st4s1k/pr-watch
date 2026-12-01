@@ -114,9 +114,10 @@ itself is refused), as prw-pr-implement's "A question for someone else" shows
 one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. When the code already
 does what the ticket asks, go on with your pick and raise a note: `--note` last instead of `--blocks`. Never raise a
 blocking question for it. Example: SHOP-40 asks for the columns `void_reason` and `voided_at`, and migration `V12`
-already added both: keep them, raise a note that names `V12`, and go on. Their answer comes back
-with the link to where it was decided: run `prw decided <KEY> <id> "<what you read, one line>"`, then put the decision,
-with its link, in the PR's description and your reply.
+already added both: keep them, raise a note that names `V12`, and go on. The answer comes back from your user's
+chat, where they decide the question, as PR Watch's message: run `prw decided <KEY> <id> "<what you read, one line>"`,
+then put the decision in the PR's description and your reply, with its link when it has one. An answer decided in the
+chat may have no link. Why: the maintainer, 2026-11-22, a question opens the chat and your user decides it there.
 
 ## Your commands
 
@@ -230,7 +231,7 @@ Nothing else is written anywhere.
 | Claim and answers | what PR Watch told you | ack or settle, within 10 min; a claim lasts in every stage until `unclaim`, until the PR closes or merges, or until your session ends | `prw ack $REPO $PR`, `prw settled $REPO $PR <id> <outcome> "<why>"`, `prw claim $REPO $PR`, `prw unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |
 | A ticket's question on My tickets, answered elsewhere | the question your ticket's session asked | taken back from the card, with why; a step never clears it | `prw unask <KEY> "<why>"` |
-| A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `prw question <KEY> --for "<who>" --blocks "<what>\|none" --file <json> --pr $REPO#$PR`, `prw decided <KEY> <id> "<what you read>"` |
+| A question for someone else | the answer from your user's chat, as PR Watch's message, its link if any | one question in parts; then what you read of the answer | `prw question <KEY> --for "<who>" --blocks "<what>\|none" --file <json> --pr $REPO#$PR`, `prw decided <KEY> <id> "<what you read>"` |
 | A ticket the work needs | — | one ask for it, then you go on | `prw ticket-needed <KEY> --what "<line>" --why "<line>"` |
 | An ask for a ticket whose work went into a PR of your ticket | — | the ask leaves My tickets | `prw ticket-needed-done <KEY> <id> --why "<line>"` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>" --pr $REPO $PR` |

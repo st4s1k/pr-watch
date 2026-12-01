@@ -1319,3 +1319,105 @@ mod chat_widgets {
         server.stop();
     }
 }
+
+mod chat_questions {
+    use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
+
+    use common::chatworld::{chat, open, open_started, serve_at};
+    use common::ticketworld::{post, prompt, say, setup, ticket, T0};
+    use serde_json::json;
+
+    #[test]
+    fn a_questions_chat_starts_with_its_parts_and_its_card() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "t", T0);
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let parts = w.s.home().join("q.json");
+        let asked = json!({"title": "Nullable flag", "why": "The ticket does not say.", "case": "An old order has no flag.",
+            "rules": [{"name": "Orders rule", "link": "https://docs.example.test/r1", "says": "Flags default to false."}],
+            "today": "The flag is a plain boolean.", "choices": ["Nullable", "Default false"],
+            "pick": "b", "pickWhy": "it matches the rule.", "checked": "The rules and the code."});
+        std::fs::write(&parts, asked.to_string()).unwrap();
+        let said = say(
+            &w,
+            (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "t"),
+            &[
+                "question",
+                "PRJ-2121",
+                "--for",
+                "architect",
+                "--blocks",
+                "the build",
+                "--file",
+                parts.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(said.code, 0, "{}", said.err);
+
+        let id = open(
+            &server,
+            "Chat",
+            json!({"key": "PRJ-2121", "question": "q1"}),
+        );
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "what do we pick?"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        let first = prompt(&w, "t", 1);
+        let question = "Question PRJ-2121/q1 for the architect: Nullable flag";
+        for part in [
+            question,
+            "Why: The ticket does not say.",
+            "Case: An old order has no flag.",
+            "Rule: Orders rule (https://docs.example.test/r1): Flags default to false.",
+            "Today: The flag is a plain boolean.",
+            "a) Nullable\nb) Default false\nc) Something else",
+            "Pick: b, it matches the rule.",
+            "Blocks: the build",
+            "Checked: The rules and the code.",
+            "Card PRJ-2121,",
+        ] {
+            assert!(first.contains(part), "{part} in {first}");
+        }
+        assert!(
+            first.find(question) < first.find("Card PRJ-2121,"),
+            "the question stands before the card: {first}"
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_questions_chat_and_its_tickets_chat_each_hold_a_session_of_their_own() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "t", T0);
+        let card = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let first = open_started(
+            &server,
+            "Chat",
+            json!({"key": "PRJ-2121", "question": "q1"}),
+        );
+        let second = open_started(
+            &server,
+            "Chat",
+            json!({"key": "PRJ-2121", "question": "q2"}),
+        );
+
+        let sessions: Vec<String> = [&card, &first, &second]
+            .iter()
+            .map(|id| chat(&server, id)["session"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(sessions[0], session_id(Kind::Chat, "PRJ-2121", "", ""));
+        for (one, other) in [(0, 1), (0, 2), (1, 2)] {
+            assert_ne!(sessions[one], sessions[other], "{sessions:?}");
+        }
+        for session in &sessions {
+            assert_ne!(w.state_of(session), "ended", "{session}");
+        }
+        server.stop();
+    }
+}

@@ -14,7 +14,7 @@ use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
 use prw_newticket::card::ChatCard;
 use prw_reads::cardtext::CardText;
-use prw_tickets::CommentSeen;
+use prw_tickets::{CommentSeen, Others};
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -66,6 +66,12 @@ impl ChatRoutes {
                     .filter(|chat| chat.args["key"].is_string() || chat.args["pr"].is_string());
                 if let Some(chat) = carded {
                     body["sessions"] = view.sessions(&ChatCard::of(conn, &chat));
+                    if let Some(key) = chat.args["key"].as_str() {
+                        let asked = chat.args["question"].as_str();
+                        if Others::waits(conn, key, asked) {
+                            body["waits"] = json!(true);
+                        }
+                    }
                 }
                 (code, body)
             })
@@ -106,12 +112,20 @@ impl ChatRoutes {
         if ChatSession::live(&conn, &chat).is_some() {
             return String::new();
         }
-        let Some(target) = chat.card() else {
-            return String::new();
-        };
-        CardText::of(&CardSources::of(&shared.state_dir))
-            .text(target, clock::now())
-            .unwrap_or_default()
+        let asked = chat.args["key"]
+            .as_str()
+            .zip(chat.args["question"].as_str())
+            .and_then(|(key, id)| Others::question_text(&conn, key, id));
+        let card = chat.card().and_then(|target| {
+            CardText::of(&CardSources::of(&shared.state_dir))
+                .text(target, clock::now())
+                .ok()
+        });
+        [asked, card]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n\n")
     }
 
     async fn card_of(app: &State<App>, request: &Value) -> String {

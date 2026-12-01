@@ -13,7 +13,6 @@ mod check;
 mod claimer;
 mod claims;
 mod cleanup;
-mod codenames;
 mod columns;
 mod comments;
 mod commentseen;

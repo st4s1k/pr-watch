@@ -6,8 +6,10 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{Holds, ALL};
+use crate::control::runners::ERRORS;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
+use crate::loops::pass::Pass;
 use crate::reader::holds::pause_id;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
@@ -257,6 +259,14 @@ impl ErrorsWorld for Real {
 
     fn say(&mut self, line: &str) {
         self.log(line);
+    }
+
+    fn code(&mut self) -> String {
+        Pass::own_code()
+    }
+
+    fn restart_me(&mut self) {
+        crate::control::World::ask_restart(&self.ship.q.tools, &[ERRORS]);
     }
 }
 

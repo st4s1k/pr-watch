@@ -51,8 +51,6 @@ struct Kit {
     page_test_files: Vec<String>,
     changed: Vec<String>,
     since: Vec<Option<Vec<String>>>,
-    restart_marks: bool,
-    restart_said: String,
     message: String,
     joined: Option<String>,
 }
@@ -94,8 +92,6 @@ fn kit() -> Kit {
         page_test_files: vec![],
         changed: vec!["devboard/x.ts".into()],
         since: vec![Some(vec!["runner/x.ts".into()])],
-        restart_marks: false,
-        restart_said: String::new(),
         message: String::new(),
         joined: None,
     }
@@ -358,13 +354,6 @@ impl LandWorld for Kit {
         self.told.push(line.into());
         self.tell_works
     }
-    fn restart(&mut self) -> String {
-        self.step("restart".into());
-        self.restart_said.clone()
-    }
-    fn restarting(&mut self) -> bool {
-        self.restart_marks
-    }
     fn rebase_on_main(&mut self) -> Option<Vec<String>> {
         self.step("rebase".into());
         if self.clash.is_none() {
@@ -447,68 +436,19 @@ fn passes_and_lands() {
 }
 
 #[test]
-fn runner_files_restart() {
+fn a_merge_is_done_at_once_and_a_waiting_row_goes_done_once_the_clone_has_it() {
     let mut w = kit();
-    w.changed = names(&["runner/x.sh", "devboard/y.ts"]);
-    w.restart_said =
-        "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs".into();
-    w.restart_marks = true;
+    w.changed = names(&["runner/prompt.md"]);
     ToolsLand::land(&mut w, ITEM, BRANCH);
-    assert!(w.has("restart"));
-    assert_eq!(w.flights.last().unwrap(), "live --note waits for the runners' restart, each after its item; the board reloads by itself");
-    assert!(w.says("  restart on the new files (restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs)"));
-    ToolsLand::settle_live(&mut w);
-    assert_eq!(w.flights.len(), 3, "it still waits for the restart");
-    w.restart_marks = false;
-    ToolsLand::settle_live(&mut w);
-    assert_eq!(
-        w.flights.last().unwrap(),
-        "done --if live --note the runners restarted on it"
-    );
+    assert_eq!(w.flights.last().unwrap(), "done --note live in the clone");
 
-    let mut none = kit();
-    none.changed = names(&["runner/x.sh"]);
-    none.restart_said = "stays stopped: pr-watch-bugs pr-watch-tools-runner".into();
-    ToolsLand::land(&mut none, ITEM, BRANCH);
-    assert!(none
-        .says("  restart on the new files (stays stopped: pr-watch-bugs pr-watch-tools-runner)"));
-    assert_eq!(
-        none.flights.last().unwrap(),
-        "done --note no runner to restart: each starts on the new files"
-    );
-
-    for (file, restarts) in [
-        ("runner/prompt.md", true),
-        ("run-queue.sh", false),
-        ("devboard/hooks/register.tsx", false),
-        ("devboard/hooks/reader/queue.ts", false),
-        ("board-window/src/x.rs", false),
-    ] {
-        let mut board = kit();
-        board.changed = names(&[file]);
-        ToolsLand::land(&mut board, ITEM, BRANCH);
-        assert_eq!(board.has("restart"), restarts, "{file}");
-    }
-
-    let mut other = kit();
-    other.takes = vec![Taken {
-        waits: String::new(),
-        moved: names(&["runner/prompt.md"]),
-        behind: 0,
-    }];
-    ToolsLand::settle_live(&mut other);
-    assert!(other.has("restart"));
-    assert_eq!(
-        other.flights.last().unwrap(),
-        "done --if live --note no runner to restart: each starts on the new files"
-    );
     let mut quiet = kit();
     ToolsLand::settle_live(&mut quiet);
     assert_eq!(
         (quiet.steps, quiet.flights),
         (
             names(&["take main"]),
-            names(&["done --if live --note the runners restarted on it"])
+            names(&["done --if live --note live in the clone"])
         )
     );
 }

@@ -1,8 +1,11 @@
 use super::builder::LaneBuilder;
 use super::logs::LogDay;
 use super::originlock::Origin;
-use super::{RealTmux, Tmux};
+use super::runners::HEALTH;
+use super::{RealTmux, Tmux, World};
 use crate::cmds::files;
+use crate::loops::pass::Pass;
+use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -48,9 +51,15 @@ impl HealthLoop<'_> {
     }
 
     fn run(&self) -> i32 {
+        let code = Pass::own_code();
         loop {
             self.pass();
             std::thread::sleep(EVERY);
+            if Pass::own_code() != code {
+                files::say(self.tools, &format!("health: {NEW_CODE}"));
+                World::ask_restart(self.tools, &[HEALTH]);
+                return 0;
+            }
         }
     }
 }

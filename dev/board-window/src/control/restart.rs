@@ -129,6 +129,20 @@ impl Restarts<'_> {
         lines(&[said.join(" · ")])
     }
 
+    fn start_ended(&self, name: &str) {
+        let w = self.w;
+        if let Some(b) = LaneBuilder::of_tmux(name) {
+            if b.n <= LaneBuilder::builders_of(&w.read("sessions.json"), b.row.0) {
+                LoopSessions { w }.start_runner(name, "");
+            }
+        } else if [ERRORS, HEALTH].contains(&name)
+            && !w.there(STOPPED)
+            && !self.turned_off(LoopSessions::key_of(name))
+        {
+            LoopSessions { w }.start_named(name);
+        }
+    }
+
     pub(crate) fn restart_wait(&self) -> Told {
         let w = self.w;
         loop {
@@ -142,12 +156,7 @@ impl Restarts<'_> {
                     left = true;
                     continue;
                 }
-                let over = LaneBuilder::of_tmux(name).is_some_and(|b| {
-                    b.n > LaneBuilder::builders_of(&w.read("sessions.json"), b.row.0)
-                });
-                if !over && LaneBuilder::of_tmux(name).is_some() {
-                    LoopSessions { w }.start_runner(name, "");
-                }
+                self.start_ended(name);
                 w.remove(&mark);
             }
             if !left {

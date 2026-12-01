@@ -7,6 +7,8 @@ pub mod world;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
 use crate::loops::cmd::UntilStop;
+use crate::loops::pass::Pass;
+use crate::loops::passworld::NEW_CODE;
 use crate::program::PROGRAM;
 use serde_json::Value;
 use std::path::Path;
@@ -29,6 +31,8 @@ pub trait ErrorsWorld {
     fn tell(&mut self, line: &str);
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
+    fn code(&mut self) -> String;
+    fn restart_me(&mut self);
 }
 
 pub struct ErrorsLoop;
@@ -39,13 +43,14 @@ impl ErrorsLoop {
             w.nap(NAP);
             w.stopped()
         };
+        let code = Pass::own_code();
         UntilStop {
             failed: "  the errors loop failed in prw-dev",
             bye: "stopped by you",
         }
         .run(
             || Real::at(tools),
-            |w| Self::run(w),
+            |w| Self::run(w, &code),
             |w, line| w.say(line),
             rest,
         )
@@ -131,10 +136,14 @@ impl ErrorsLoop {
         true
     }
 
-    pub fn run(w: &mut dyn ErrorsWorld) {
+    pub fn run(w: &mut dyn ErrorsWorld, code: &str) {
         w.untake(&[]);
         while Self::look(w) {
             w.nap(NAP);
+            if !w.stopped() && w.code() != code {
+                w.say(NEW_CODE);
+                return w.restart_me();
+            }
         }
     }
 }

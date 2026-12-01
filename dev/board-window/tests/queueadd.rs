@@ -5,6 +5,7 @@ use prw_dev::cmds::strings::Strings;
 use prw_dev::cmds::unpark::Unpark;
 use prw_dev::queue::checks::Checks;
 use prw_dev::queue::scrub::Scrub;
+use prw_dev::reader::items::Priority;
 use queueworld::*;
 use serde_json::json;
 use std::fs;
@@ -672,33 +673,38 @@ fn topic(w: &World, dir: &str, name: &str, state: &str) {
 }
 
 #[test]
-fn an_item_of_a_vip_topic_is_vip_also_from_done() {
-    let w = ready("add-vip-topic");
-    topic(&w, "", "a", "waiting, VIP (a lane cannot build)");
-    topic(&w, "done", "b", "closed, VIP (a red main)");
+fn an_item_takes_its_topics_priority_urgent_as_high_also_from_done() {
+    let w = ready("add-high-topic");
+    topic(&w, "", "a", "waiting, urgent (a lane cannot build)");
+    topic(&w, "done", "b", "closed, high (a red main)");
     let one = item("First fix.", "S", "bug", "Topic: dev/topics/a.md\n");
     let two = item("Second fix.", "S", "bug", "Topic: `dev/topics/b.md`\n");
     let first = add(&w, "one", &one, &["--lane", "tools"]);
     assert_eq!(first.0, 0, "{first:?}");
     assert_eq!(add(&w, "two", &two, &["--lane", "tools"]).0, 0);
-    let text = fs::read_to_string(w.q.tools.join("state/vip-tools.json")).unwrap();
-    let marks: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    let who: Vec<&str> = marks.iter().map(|m| m["who"].as_str().unwrap()).collect();
-    assert_eq!(who, ["topic a", "topic b"]);
-    assert!(log(&w.q).contains("VIP: First fix. (by topic a)"));
+    for id in ["one", "two"] {
+        let read = w.q.pairs.read(&format!("tools/{id}.json")).unwrap();
+        assert_eq!(
+            (read.priority, read.priority_by.as_deref()),
+            (Some(Priority::High), Some("queue-add")),
+            "{id}"
+        );
+    }
+    assert!(log(&w.q).contains("priority high: First fix. (by topic a)"));
 }
 
 #[test]
-fn an_item_of_a_plain_or_missing_topic_is_not_vip() {
+fn an_item_of_a_plain_or_missing_topic_is_medium() {
     let w = ready("add-plain-topic");
     topic(&w, "", "p", "waiting");
     let plain = item("Plain fix.", "S", "bug", "Topic: dev/topics/p.md\n");
     let gone = item("Lost fix.", "S", "bug", "Topic: dev/topics/none.md\n");
     let (code, out, _) = add(&w, "plain", &plain, &["--lane", "tools"]);
     assert_eq!(code, 0);
-    assert!(!out.contains("VIP"), "{out}");
+    assert!(!out.contains("priority"), "{out}");
     let (code, out, _) = add(&w, "gone", &gone, &["--lane", "tools"]);
     assert_eq!(code, 0);
-    assert_eq!(out.matches("not marked VIP").count(), 1, "{out}");
-    assert!(!w.q.tools.join("state/vip-tools.json").exists());
+    assert_eq!(out.matches("priority medium").count(), 1, "{out}");
+    let read = w.q.pairs.read("tools/gone.json").unwrap();
+    assert_eq!(read.priority, Some(Priority::Medium));
 }

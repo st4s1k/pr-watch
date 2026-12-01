@@ -640,7 +640,7 @@ fn the_flag_wins_and_the_topic_waits_a_stop() {
 fn two_settled_topics_one_per_stop_in_name_order() {
     let repo = Repo::new("ask-two");
     topic_file(&repo, "a", "settled");
-    topic_file(&repo, "b", "settled, VIP (a block)");
+    topic_file(&repo, "b", "settled, high (a block)");
     assert_eq!(stop_in(&repo, CHAT), "settle\n");
     assert_eq!(asked(&repo), "a\n");
     assert_eq!(stop_in(&repo, CHAT), "settle\n");

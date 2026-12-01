@@ -53,6 +53,9 @@ pub mod unpark;
 pub mod usage;
 
 use crate::control;
+use crate::queue::priority::Setter;
+use crate::queue::Queue;
+use crate::reader::items::Priority;
 use crate::ship::lints::{self, Lints};
 use crate::Error;
 use buildcost::BuildCost;
@@ -162,9 +165,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("docsweep", docsweep::ARGS, docsweep::HELP),
     ("split-decisions", splitdecisions::ARGS, splitdecisions::HELP),
     ("split-changelog", splitchangelog::ARGS, splitchangelog::HELP),
-    ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the Bugs wait only.\nThe usage gate, Pause, Pause here and Stop still hold it."),
-    ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
-    ("vip-move", "<queue|bugs|testfix|tools|refactor> <item name or title start> up|down", "move a VIP item one place in its lane's VIP order.\nRefused when it is not VIP, or already first (up) or last (down)."),
+    ("priority", crate::queue::priority::ARGS, "set an item's priority. A lane builds the highest first. Urgent passes the usage gate and only the maintainer sets it (the devboard).\nFrom a shell it never sets urgent and never changes a priority the maintainer set."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to ~/.pr-watch-dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
     ("release", "[again]", "main's head cut as the next release: it waits for the bugs queued at the last release, then runs the full suite (red: nothing is cut).\nagain: a doctor's cut again, which does not wait for the bugs but runs the suite."),
@@ -205,7 +206,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "split-decisions" => splitdecisions::Split::run(tools, rest),
         "split-changelog" => splitchangelog::Split::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
-        "vip" | "unvip" | "vip-move" => crate::queue::vip::Vip::main(tools, args).press(),
+        "priority" => Priority::set(&Queue::at(tools), rest, &Setter::Maintainer).press(),
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
@@ -318,7 +319,9 @@ pub fn main(args: &[String]) -> i32 {
         "queuedir" => return queuedir::main(&tools, &args[1..]),
         "queue-add" => return queueadd::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
-        "vip" | "unvip" | "vip-move" => return crate::queue::vip::Vip::main(&tools, args).print(),
+        "priority" => {
+            return Priority::set(&Queue::at(&tools), &args[1..], &Setter::of_env()).print()
+        }
         "part-built" => return PartBuilt::main(&tools, &args[1..]),
         "park" => return crate::ship::park::Park::main(&tools, &args[1..]),
         "release" => return crate::ship::release::ReleaseCut::main(&tools, &args[1..]),

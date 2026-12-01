@@ -1,5 +1,7 @@
 use crate::cmds::devhome::DevHome;
+use crate::reader::items::Priority;
 use serde_json::{json, Value};
+use std::cmp::Reverse;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -60,7 +62,7 @@ pub fn open(tools: &Path) -> Vec<Topic> {
             ))
         })
         .collect();
-    topics.sort_by_key(|t| !(t.vip() && !t.closed()));
+    topics.sort_by_key(|t| Reverse(t.rank()));
     topics
 }
 
@@ -93,16 +95,25 @@ impl Topic {
         self.state.starts_with("closed")
     }
 
-    pub fn vip(&self) -> bool {
-        let rest = &self.state[state_word(&self.state).len()..];
-        rest.strip_prefix(", VIP")
-            .is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric()))
+    pub fn level(&self) -> Option<Priority> {
+        let rest = self.state[state_word(&self.state).len()..].strip_prefix(", ")?;
+        let word: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
+        if word == "VIP" {
+            return Some(Priority::High);
+        }
+        Priority::of_word(&word)
+    }
+
+    fn rank(&self) -> Priority {
+        self.level()
+            .filter(|_| !self.closed())
+            .unwrap_or_default()
     }
 }
 
 pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
     let (closed, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::closed);
-    live.sort_by_key(|t| (!t.vip(), state_word(&t.state) != "waiting"));
+    live.sort_by_key(|t| (Reverse(t.rank()), state_word(&t.state) != "waiting"));
     (live, closed)
 }
 

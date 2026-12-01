@@ -6,15 +6,15 @@ use crate::error::Error;
 use crate::queue::checks::Checks;
 use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
-use crate::queue::vip::Vip;
 use crate::queue::Queue;
-use crate::reader::items::lanes;
+use crate::reader::items::{lanes, Priority};
 use std::io::Write;
 use std::path::Path;
 
 pub const ARGS: &str =
     "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). A line `Topic: dev/topics/<name>.md` of a VIP topic marks the item VIP. A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+const BY: &str = "queue-add";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 #[derive(Default)]
 pub struct Said {
@@ -59,27 +59,29 @@ fn topic_of(text: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-fn mark_by_topic(q: &Queue, text: &str, lane: &str, id: &str, told: &mut Said) {
-    let Some(name) = topic_of(text) else { return };
-    match crate::topics::read(&q.tools, name) {
-        Some(t) if t.vip() => {
-            let marked = Vip(q).on(
-                &[lane.to_string(), id.to_string()],
-                &format!("topic {name}"),
-                &Queue::iso_now(),
-            );
-            let said = if marked.err.is_empty() {
-                &marked.out
-            } else {
-                &marked.err
-            };
-            told.line(said.lines().next().unwrap_or("VIP mark failed"));
+fn stamp(q: &Queue, text: &str, lane: &str, id: &str) -> Result<Option<String>, Error> {
+    let mut told = None;
+    let topic = topic_of(text).map(|name| (name, crate::topics::read(&q.tools, name)));
+    let (level, who) = match topic {
+        Some((name, Some(t))) => match t.level() {
+            Some(level) => (level.min(Priority::High), Some(name)),
+            None => (Priority::Medium, None),
+        },
+        Some((name, None)) => {
+            told = Some(format!(
+                "no ~/.pr-watch-dev/topics/{name}.md: priority medium"
+            ));
+            (Priority::Medium, None)
         }
-        Some(_) => {}
-        None => told.line(&format!(
-            "no ~/.pr-watch-dev/topics/{name}.md: not marked VIP"
-        )),
+        None => (Priority::Medium, None),
+    };
+    let title = level.put(q, lane, id, BY)?;
+    if let Some(name) = who {
+        let by = format!("topic {name}");
+        level.say(q, lane, &title, &by);
+        told = Some(format!("\"{title}\" is {}, by {by}", level.word()));
     }
+    Ok(told)
 }
 
 pub fn add_on(q: &Queue, args: &[String]) -> Said {
@@ -190,15 +192,18 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let got = with_lock(&lock, || {
         let id = q.add(&lane, name, &text)?;
+        let stamped = stamp(q, &text, &lane, &id)?;
         q.branch.save(&format!("added: {}", Checks::title(&text)));
-        Ok::<_, Error>(id)
+        Ok::<_, Error>((id, stamped))
     })
     .and_then(|r| r);
     match got {
         Err(why) => told.fail(1, &format!("not queued: {why}")),
-        Ok(id) => {
+        Ok((id, stamped)) => {
             told.line(&format!("wrote ~/.pr-watch-dev/queue/{lane}/{id}.json"));
-            mark_by_topic(q, &text, &lane, &id, &mut told);
+            if let Some(line) = &stamped {
+                told.line(line);
+            }
             told.added = Some((lane, id));
             told
         }

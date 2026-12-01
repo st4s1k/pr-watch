@@ -46,7 +46,7 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
                                                       (replace, replace-part and drop-part are refused on an item being built)
   prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
-  prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, marked VIP and 'Retry alone: <why>'
+  prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, high and with 'Retry alone: <why>'
   prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
   prw-dev run queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
   prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs and confirmed kept

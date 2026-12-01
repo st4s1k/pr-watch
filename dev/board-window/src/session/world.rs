@@ -24,6 +24,7 @@ use crate::control::{
     start::STOPPED,
 };
 use crate::loops::gate::GateAsk;
+use crate::loops::lanequeue::LaneQueue;
 use crate::memory::Memory;
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
@@ -614,6 +615,10 @@ impl World for Real {
 
     fn week_full(&mut self) -> bool {
         usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
+    }
+
+    fn urgent(&mut self, item: &str) -> bool {
+        LaneQueue(&self.ship).is_urgent(item)
     }
 
     fn agy_until(&mut self) -> Option<i64> {

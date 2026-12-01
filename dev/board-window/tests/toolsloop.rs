@@ -169,6 +169,9 @@ impl PassWorld for Kit {
     fn gate(&mut self) -> bool {
         next(&mut self.gates).unwrap_or(true)
     }
+    fn week_full(&mut self) -> bool {
+        false
+    }
     fn room(&mut self) -> String {
         next(&mut self.rooms).unwrap_or_default()
     }

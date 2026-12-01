@@ -246,7 +246,7 @@ impl<'a> Run<'a> {
                 return true;
             }
             self.w.say(&format!(
-                "  {} kept, not shipped: the item before it waits for the Bugs queue",
+                "  {} kept, not shipped: the item before it waits for the App bugs queue",
                 short(built)
             ));
             return true;

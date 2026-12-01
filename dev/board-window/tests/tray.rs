@@ -135,7 +135,7 @@ fn a_row_is_the_lane_heads_words() {
     let bugs = lanes(&r).into_iter().find(|l| l.key == "bugs").unwrap();
     let pill = LaneHead::of(&bugs, &r).pill.unwrap().0;
     assert!(
-        Shown::of(&r).rows.contains(&format!("Bugs · {pill}")),
+        Shown::of(&r).rows.contains(&format!("App bugs · {pill}")),
         "{:?}",
         Shown::of(&r).rows
     );
@@ -144,7 +144,7 @@ fn a_row_is_the_lane_heads_words() {
     assert!(
         Shown::of(&down)
             .rows
-            .contains(&"Bugs · Not running".to_string()),
+            .contains(&"App bugs · Not running".to_string()),
         "{:?}",
         Shown::of(&down).rows
     );

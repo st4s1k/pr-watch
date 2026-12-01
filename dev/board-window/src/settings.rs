@@ -12,7 +12,6 @@ use crate::Board;
 use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 const INSET: f32 = 6.0;
 
@@ -77,9 +76,9 @@ fn wide(ui: &Ui) -> Option<Wide> {
             .collect();
         widest(names)
     };
-    let runner = LANES
+    let runner = RUNNERS
         .iter()
-        .fold(text_width(ui, "Runner", regular(BODY)), |m, n| {
+        .fold(text_width(ui, "Runner", regular(BODY)), |m, (_, n)| {
             m.max(text_width(ui, n, semibold(BODY)))
         });
     Some(Wide {
@@ -429,7 +428,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
             }
         })
         .body(|mut body| {
-            for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
+            for (key, lane) in RUNNERS {
                 body.row(CONTROL_HIGH, |mut row| {
                     row.col(|ui| {
                         ui.label(row_name(lane));
@@ -486,7 +485,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
             }
         })
         .body(|mut body| {
-            for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
+            for (key, lane) in RUNNERS {
                 body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
                         ui.label(row_name(lane));

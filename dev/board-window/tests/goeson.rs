@@ -37,7 +37,7 @@ fn the_lane_header_says_waits_for_room() {
     let h = drawn(read());
     assert!(
         shows(&h, "Waits for room · 17:35"),
-        "no until in the Bugs pill"
+        "no until in the App bugs pill"
     );
     assert!(
         !shows(&h, "Paused for usage"),
@@ -147,7 +147,7 @@ fn bugs_first_row(h: &H) -> bool {
 fn the_held_row_says_why_in_grey_after_its_title() {
     assert!(
         bugs_first_row(&drawn(read())),
-        "no gate note on the Bugs lane's first row"
+        "no gate note on the App bugs lane's first row"
     );
     let mut r = read();
     runner(&mut r, "bugs", |x| {
@@ -178,7 +178,7 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
             .query_all_by_label_contains("Waits for room · 17:35")
             .count()
     };
-    assert!(count(r) < count(read()), "the Bugs row loses its gate note");
+    assert!(count(r) < count(read()), "the App bugs row loses its gate note");
 }
 
 #[test]

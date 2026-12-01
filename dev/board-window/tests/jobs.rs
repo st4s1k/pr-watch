@@ -93,7 +93,7 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
         doc.tip
     );
     assert!(
-        doc.tip.contains("Features: 0 of 3 in 12 h")
+        doc.tip.contains("App features: 0 of 3 in 12 h")
             && doc.tip.contains("Refactor: 1 of 3 in 12 h"),
         "{}",
         doc.tip
@@ -111,7 +111,7 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
     h.hover_at(next.center());
     common::settle(&mut h);
     common::settle(&mut h);
-    h.get_by_label_contains("Features: 0 of 3 in 12 h");
+    h.get_by_label_contains("App features: 0 of 3 in 12 h");
 }
 
 #[test]

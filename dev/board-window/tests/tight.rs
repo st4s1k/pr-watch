@@ -54,7 +54,7 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
             .find(|r| runners.contains(r.center()))
             .unwrap()
     };
-    let (a, b) = (named("Bugs"), named("Tests"));
+    let (a, b) = (named("App bugs"), named("Tests"));
     assert!(
         (b.center().y - a.center().y - (ROW + GAP)).abs() <= 0.5,
         "a runner's row is not {ROW} high: {}",

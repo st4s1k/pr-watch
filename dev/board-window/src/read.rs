@@ -1,6 +1,7 @@
 use crate::control::builder::LaneBuilder;
 use crate::gatewords::GateWords;
 use crate::reader::done::LaneDone;
+use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::gateheld::GatePause;
@@ -191,8 +192,8 @@ fn lane_of(r: &Value, key: &'static str, title: &'static str, name: &'static str
 
 pub fn lanes(r: &Value) -> Vec<Lane> {
     vec![
-        lane_of(r, "queue", "FEATURES", "Features"),
-        lane_of(r, "bugs", "BUGS", "Bugs"),
+        lane_of(r, "queue", "FEATURES", APP_FEATURES),
+        lane_of(r, "bugs", "BUGS", APP_BUGS),
         lane_of(r, "testfix", "TESTS", "Tests"),
         lane_of(r, "tools", "TOOLS", "Tools"),
         lane_of(r, "refactor", "REFACTOR", "Refactor"),

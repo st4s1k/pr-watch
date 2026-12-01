@@ -179,8 +179,8 @@ fn each_lane_has_its_own_icon() {
     }
     let mut seen = vec![];
     for (key, name) in [
-        ("FEATURES", "Features"),
-        ("BUGS", "Bugs"),
+        ("FEATURES", "App features"),
+        ("BUGS", "App bugs"),
         ("TESTS", "Tests"),
         ("TOOLS", "Tools"),
         ("REFACTOR", "Refactor"),

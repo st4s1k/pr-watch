@@ -237,7 +237,7 @@ impl LaneHead {
                 Tone::Plain,
                 false,
             ),
-            _ => ("Waits for Bugs".into(), Tone::Plain, false),
+            _ => ("Waits for App bugs".into(), Tone::Plain, false),
         }
     }
 }

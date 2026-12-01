@@ -1,6 +1,7 @@
 pub mod all;
 pub mod branch;
 pub mod checks;
+pub mod devbug;
 pub mod found;
 pub mod joined;
 pub mod pairs;

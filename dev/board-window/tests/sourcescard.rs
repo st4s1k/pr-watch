@@ -204,7 +204,7 @@ fn skip_lines_cover_order_rows() {
     assert!(
         in_card
             .iter()
-            .any(|w| w.starts_with("Features build: API credit ")
+            .any(|w| w.starts_with("App features build: API credit ")
                 && w.ends_with(" is skipped, it is excluded")),
         "missing Order runner API skip line: {in_card:?}"
     );

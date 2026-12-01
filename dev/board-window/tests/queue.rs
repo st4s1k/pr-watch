@@ -692,7 +692,7 @@ fn an_xxl_file_is_a_red_row_counted_in_the_header() {
         unread.iter().any(|l| l
             .as_str()
             .unwrap()
-            .starts_with("Features's Queue: app/x.json")),
+            .starts_with("App features's Queue: app/x.json")),
         "{unread:?}"
     );
     let mut r = saved();

@@ -132,7 +132,7 @@ impl Lanes {
                 more: [
                     if x.priority.goes_first() {
                         let level = x.priority.word();
-                        vec![format!("Built first as {level}: past the Bugs wait.")]
+                        vec![format!("Built first as {level}: past the App bugs wait.")]
                     } else {
                         vec![]
                     },

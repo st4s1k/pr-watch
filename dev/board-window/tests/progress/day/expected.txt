@@ -12,7 +12,7 @@ Running now
   Tests    v1.106.2 failed (changed: 40 tests, 5 min, 16:02): test_newest_first, test_every_tab; 1…
            v1.106.3 is next
   Tools    The groom runs once a day · building · writing its first test
-  Bugs     Waits for room · 17:35
+  App bugs Waits for room · 17:35
            12 in its list
   Fixes    The tests runner fixes a test (65f0df5) · release with the next release
   Refactor running

@@ -354,7 +354,7 @@ impl RunningNow<'_> {
             RunningNow::row("Build", now.build()),
             RunningNow::row("Tests", tests),
             RunningNow::row("Tools", now.tools()),
-            RunningNow::row("Bugs", now.bugs("bugs", "bug")),
+            RunningNow::row("App bugs", now.bugs("bugs", "bug")),
             RunningNow::row("Fixes", now.bugs("testfix", "test")),
             RunningNow::row("Refactor", now.bugs("refactor", "Refactor item")),
             RunningNow::row("Errors", now.came_back()),

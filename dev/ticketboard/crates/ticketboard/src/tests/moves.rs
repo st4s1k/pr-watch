@@ -55,16 +55,19 @@ fn status_of(known: &Known, key: &str) -> Option<String> {
 fn a_linked_tickets_new_status_is_told_and_the_story_its_subtasks_and_the_first_read_are_not() {
     let none = Known::default();
     let (first, said) = moves(&none, &moved("ABC-200", "Done"));
-    assert!(said.is_empty());
+    assert_eq!(said, Vec::<String>::new());
     assert_eq!(first.status.len(), 1);
     assert_eq!(status_of(&first, "ABC-200").as_deref(), Some("Done"));
     let (seen, _) = moves(&none, &card());
     let mut workflow = moved("ABC-100", "Done");
     ticket(&mut workflow, "ABC-102")["status"] = json!("Done");
-    assert!(moves(&seen, &workflow).1.is_empty());
+    assert_eq!(moves(&seen, &workflow).1, Vec::<String>::new());
     let (then, said) = moves(&seen, &moved("ABC-200", "Done"));
     assert_eq!(said, [TOLD.replace(", by qa.one", "")]);
-    assert!(moves(&then, &moved("ABC-200", "Done")).1.is_empty());
+    assert_eq!(
+        moves(&then, &moved("ABC-200", "Done")).1,
+        Vec::<String>::new()
+    );
     let mut by = moved("ABC-200", "Done");
     by["events"]
         .as_array_mut()
@@ -75,7 +78,7 @@ fn a_linked_tickets_new_status_is_told_and_the_story_its_subtasks_and_the_first_
     let mut other = moved("ABC-200", "Done");
     other["story"] = json!("ABC-110");
     let (learned, said) = moves(&seen, &other);
-    assert!(said.is_empty());
+    assert_eq!(said, Vec::<String>::new());
     assert_eq!(learned.story, "ABC-110");
     for failed in [
         json!({"ok": false, "why": "no", "tickets": [], "events": [], "new": 0}),
@@ -125,7 +128,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
     let none = Known::default();
     let (seen, _) = moves(&none, &with_prs(Some(vec![pr("open")])));
     let first = with_prs(Some(vec![pr("deployed")]));
-    assert!(moves(&none, &first).1.is_empty());
+    assert_eq!(moves(&none, &first).1, Vec::<String>::new());
     let link = " ABC-100 links ABC-200 as \"relates to\".";
     let (merged, said) = moves(&seen, &with_prs(Some(vec![pr("deploying")])));
     assert_eq!(
@@ -135,7 +138,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
         )]
     );
     let (lost, said) = moves(&merged, &with_prs(None));
-    assert!(said.is_empty());
+    assert_eq!(said, Vec::<String>::new());
     assert_eq!(lost.prs["ABC-200"][URL], "deploying");
     let (green, said) = moves(&lost, &with_prs(Some(vec![pr("deployed")])));
     assert_eq!(
@@ -157,7 +160,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
     );
     let mut elsewhere = with_prs(Some(vec![pr("closed")]));
     elsewhere["story"] = json!("ABC-110");
-    assert!(moves(&seen, &elsewhere).1.is_empty());
+    assert_eq!(moves(&seen, &elsewhere).1, Vec::<String>::new());
 }
 
 #[test]

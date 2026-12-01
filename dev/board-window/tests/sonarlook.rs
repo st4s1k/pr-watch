@@ -403,7 +403,7 @@ fn a_hole_in_a_bundled_file_is_one_bug_item() {
         let mut w = made(None, vec![]);
         (w.vendor, w.osv) = (vendor, osv);
         VendorLook::run(&mut w, "v1.2.3");
-        assert!(w.added.is_empty());
+        assert_eq!(w.added, []);
         w.said
     };
     let there = || Ok((listed.clone(), vec!["htmx.min.js".to_string()]));
@@ -420,5 +420,5 @@ fn a_hole_in_a_bundled_file_is_one_bug_item() {
         look(Err("VENDORED.json: not read\nmore".into()), None),
         ["osv v1.2.3: failed, VENDORED.json: not read"]
     );
-    assert!(look(Ok((vec![], vec![])), None).is_empty());
+    assert_eq!(look(Ok((vec![], vec![])), None), Vec::<String>::new());
 }

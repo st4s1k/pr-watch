@@ -136,5 +136,5 @@ fn a_review_that_asks_for_changes_is_news_a_comment_review_needs_5_words_an_appr
     assert_eq!(kinds, ["changes", "review", "review"]);
     let mut answered = pull;
     answered["comments"] = json!({"nodes": [comment("z", "2026-11-05T10:30:00Z", user("dev-one"), "On it", json!({}))]});
-    assert!(keys(answered).is_empty());
+    assert_eq!(keys(answered), Vec::<String>::new());
 }

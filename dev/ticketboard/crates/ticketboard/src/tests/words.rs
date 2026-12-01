@@ -18,7 +18,7 @@ fn where_names_the_repos_and_an_alias_is_what_the_name_adds() {
         Words::where_repos("platform repo, via `CHANNEL-INVOICES-PLATFORM.md`"),
         ["platform"]
     );
-    assert!(Words::where_repos("").is_empty());
+    assert_eq!(Words::where_repos(""), Vec::<String>::new());
     let aliases: Vec<String> = ["acme-platform", "acme-architecture", "acme-pricing"]
         .iter()
         .map(|n| Words::repo_alias("acme-svc-billing", n))

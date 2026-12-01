@@ -21,7 +21,10 @@ fn loose_and_packed_refs_give_the_branches_that_carry_a_key() {
     let real = Real::open(&config("")).expect("git is installed");
     let found = real.key_branches(&temp.0.join("acme-platform"), &keys);
     assert_eq!(found, ["feature/ABC-1", "feature/ABC-3-x", "fix/ABC-2"]);
-    assert!(real.key_branches(&temp.0.join("none"), &keys).is_empty());
+    assert_eq!(
+        real.key_branches(&temp.0.join("none"), &keys),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

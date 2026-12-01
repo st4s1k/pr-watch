@@ -163,7 +163,7 @@ fn check_lesson_kept_in_the_table() {
         "",
         vec![lesson(2, Fix::Check, "DECISIONS.md")],
     );
-    assert!(refusals(&s, &repo.0).is_empty());
+    assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
     assert_eq!(
         repo.run("save", &serde_json::to_string(&s).unwrap())
             .status
@@ -186,7 +186,7 @@ fn handover_holds_paths_only() {
     let repo = Repo::new("paths");
     fs::write(repo.0.join("DECISIONS.md"), "x\n".repeat(7000)).unwrap();
     let good = settle(&["DECISIONS.md:6160", "DECISIONS.md#chats"], "", vec![]);
-    assert!(refusals(&good, &repo.0).is_empty());
+    assert_eq!(refusals(&good, &repo.0), Vec::<String>::new());
     let copied = settle(&["Chats settle by topic, not by size"], "", vec![]);
     let said = refusals(&copied, &repo.0);
     assert_eq!(said.len(), 1);
@@ -277,7 +277,7 @@ fn bad_topic_names_and_a_done_topics_own_file_refused() {
     }
     assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1);
     let mut s = settle(&["dev/topics/build-rows.md"], "", vec![]);
-    assert!(refusals(&s, &repo.0).is_empty());
+    assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
     s.done = true;
     assert_eq!(refusals(&s, &repo.0).len(), 1);
 }

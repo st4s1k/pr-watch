@@ -368,7 +368,7 @@ fn stop_ends_the_loop_at_its_top() {
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said, [STARTED, "stopped (STOP-tools file)"]);
     assert_eq!(w.steps, ["settle live", "unstop"]);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
 }
 
 #[test]
@@ -636,7 +636,7 @@ fn no_worktree_stops_the_loop() {
         w.said.last().unwrap(),
         &format!("stopping: no worktree at {WT} for {BRANCH} (see queue.log)")
     );
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
 }
 
 #[test]
@@ -729,7 +729,7 @@ fn a_stop_while_paused_starts_no_session() {
         false
     });
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert!(!w.steps.iter().any(|step| step.starts_with("fresh tree")));
 }
 

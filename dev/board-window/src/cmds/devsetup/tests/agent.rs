@@ -66,7 +66,7 @@ fn reload_boots_out_and_bootstraps_when_loaded() {
         missing_calls.push(args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
         true
     });
-    assert!(missing_calls.is_empty());
+    assert_eq!(missing_calls, Vec::<Vec<String>>::new());
 
     let file = root.join("local.pr-watch-runner.plist");
     std::fs::write(&file, "<plist/>").unwrap();

@@ -118,7 +118,7 @@ fn a_parked_row_queued_again_is_left_out_in_bugs_kept_in_tools() {
     t.item("parked/tools", "c", same);
     t.item("bugs", "b", json!({"title": "The same title"}));
     t.item("app", "d", json!({"title": "The same title."}));
-    assert!(parked_in(&t, "bugs").rows.is_empty());
+    assert_eq!(parked_in(&t, "bugs").rows, []);
     assert_eq!(parked_in(&t, "tools").rows.len(), 1);
 }
 
@@ -151,7 +151,7 @@ fn a_size_xxl_file_is_a_red_row_counted_in_the_header() {
         .replace("\"S\"", "\"XXL\"");
     std::fs::write(&file, text).unwrap();
     let l = parked_in(&t, "tools");
-    assert!(l.rows.is_empty());
+    assert_eq!(l.rows, []);
     assert!(
         l.bad[0].starts_with("parked/tools/x.json") && l.bad[0].contains("XXL"),
         "{:?}",

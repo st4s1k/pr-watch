@@ -60,9 +60,11 @@ fn a_check_is_a_line_with_its_urls_on_it_or_right_under_it() {
             vec![A.to_string(), B.to_string()]
         )]
     );
-    assert!(one(&format!(
-        "Check: AC 5 waits on 404 from nothing yet\nCheck AC 5 waits for 404 from {A}"
-    ))
-    .is_empty());
-    assert!(one("").is_empty());
+    assert_eq!(
+        one(&format!(
+            "Check: AC 5 waits on 404 from nothing yet\nCheck AC 5 waits for 404 from {A}"
+        )),
+        []
+    );
+    assert_eq!(one(""), []);
 }

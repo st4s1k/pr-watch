@@ -165,7 +165,7 @@ fn a_full_lane_gets_nothing_and_reads_no_measure() {
 fn no_measure_with_a_number_is_one_line_and_no_item() {
     let mut w = made(0, Some(vec![measure(Kind::File, "a.rs", 0)]));
     finder_pass(&mut w);
-    assert!(w.added.is_empty());
+    assert_eq!(w.added, []);
     assert_eq!(
         w.said,
         ["finder: the Refactor lane holds 0 of 3 and the measures show nothing to queue"]
@@ -218,7 +218,7 @@ fn clippy_s_lints_are_counted_by_name_most_first_and_other_lines_skipped() {
             ("clippy::a".to_string(), 1)
         ]
     );
-    assert!(lints_of("warning: no json here\n").is_empty());
+    assert_eq!(lints_of("warning: no json here\n"), []);
 }
 
 #[test]
@@ -333,7 +333,7 @@ fn the_slowest_tests_are_read_from_nextest_s_pass_lines() {
             ("prw::testsuite a::b".to_string(), 1)
         ]
     );
-    assert!(slow_of("nothing here").is_empty());
+    assert_eq!(slow_of("nothing here"), []);
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn each_crate_s_strays_come_from_the_shape_counts() {
             (Kind::Shape, "e".to_string(), 2)
         ]
     );
-    assert!(shape_of("not json").is_empty());
+    assert_eq!(shape_of("not json"), []);
 }
 
 #[test]
@@ -369,7 +369,7 @@ fn unused_dependencies_are_counted_by_crate() {
             (Kind::Unused, "core".to_string(), 1)
         ]
     );
-    assert!(unused_of("didn't find any unused dependencies\n").is_empty());
+    assert_eq!(unused_of("didn't find any unused dependencies\n"), []);
 }
 
 #[test]

@@ -275,7 +275,7 @@ fn clear_done_is_greyed_while_no_error_is_done() {
     );
     h.get_by_label("Clear done").click();
     h.run_steps(8);
-    assert!(rec.calls().is_empty());
+    assert_eq!(rec.calls(), Vec::<String>::new());
 }
 
 #[test]
@@ -715,10 +715,13 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
-    assert!(h.state().read["done"]["queue"]["Ok"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        h.state().read["done"]["queue"]["Ok"]
+            .as_array()
+            .unwrap()
+            .as_slice(),
+        Vec::<serde_json::Value>::new()
+    );
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();

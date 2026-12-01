@@ -85,7 +85,7 @@ fn the_over_and_the_stop_end_a_wait() {
     };
     assert!(starts(&mut there, "bugs", true));
     assert!(!starts(&mut there, "bugs", false));
-    assert!(there.slept.is_empty());
+    assert_eq!(there.slept, Vec::<u64>::new());
     let mut looks = 0;
     let mut over = || {
         looks += 1;

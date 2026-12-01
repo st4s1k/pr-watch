@@ -12,7 +12,7 @@ fn missing_releases_go_oldest_first_by_number() {
         Mirror::missing(&from, &have),
         tags(&["v1.9.1", "v1.9.2", "v1.10.0"])
     );
-    assert!(Mirror::missing(&have, &from).is_empty());
+    assert_eq!(Mirror::missing(&have, &from), Vec::<String>::new());
 }
 
 #[test]

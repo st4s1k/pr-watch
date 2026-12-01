@@ -466,19 +466,21 @@ fn an_excluded_model_is_dropped_and_reported_by_skipped_excluded() {
         ),
         [agy("gemini-4-hydrogen")]
     );
-    assert!(skipped_of(
-        &with_hydrogen,
-        Source::Order,
-        Masters {
-            api: true,
-            agy: false
-        },
-        "sonnet",
-        "build",
-        &cat,
-        &o.excluded
-    )
-    .is_empty());
+    assert_eq!(
+        skipped_of(
+            &with_hydrogen,
+            Source::Order,
+            Masters {
+                api: true,
+                agy: false
+            },
+            "sonnet",
+            "build",
+            &cat,
+            &o.excluded
+        ),
+        []
+    );
     let api_ex = BTreeMap::from([("api".to_string(), vec!["sonnet".to_string()])]);
     assert_eq!(
         chain_of(
@@ -608,16 +610,18 @@ fn an_excluded_subscription_model_is_dropped_and_does_not_truncate() {
         ),
         [Step::Subscription]
     );
-    assert!(chain_of(
-        &o.build,
-        Source::Subscription,
-        ON,
-        "sonnet",
-        "build",
-        &cat,
-        &sub_ex
-    )
-    .is_empty());
+    assert_eq!(
+        chain_of(
+            &o.build,
+            Source::Subscription,
+            ON,
+            "sonnet",
+            "build",
+            &cat,
+            &sub_ex
+        ),
+        []
+    );
     assert_eq!(
         chain_of(&o.plan, Source::Order, ON, "opus", "plan", &cat, &sub_ex),
         [Step::Api, Step::Subscription]
@@ -629,16 +633,18 @@ fn an_excluded_claude_alias_also_drops_full_claude_model_ids() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let sub_ex = BTreeMap::from([("subscription".to_string(), vec!["opus".to_string()])]);
-    assert!(chain_of(
-        &o.plan,
-        Source::Antigravity,
-        ON,
-        "claude-opus-5-5",
-        "doctor",
-        &cat,
-        &sub_ex
-    )
-    .is_empty());
+    assert_eq!(
+        chain_of(
+            &o.plan,
+            Source::Antigravity,
+            ON,
+            "claude-opus-5-5",
+            "doctor",
+            &cat,
+            &sub_ex
+        ),
+        []
+    );
     assert_eq!(
         skipped_of(
             &o.plan,
@@ -845,7 +851,10 @@ fn equal_mapped_claude_never_fable_and_exclusions_check_mapped_model() {
         Chain::of(&plan, Source::Order, ON, &neon_xhigh, "triage"),
         [agy(NEON), Step::Api, Step::Subscription]
     );
-    assert!(Chain::skipped_excluded(&plan, Source::Order, ON, &neon_xhigh, "triage").is_empty());
+    assert_eq!(
+        Chain::skipped_excluded(&plan, Source::Order, ON, &neon_xhigh, "triage"),
+        []
+    );
 
     let neon_high = row_at(NEON, "high");
     for excluded_name in ["opus", "claude-opus-5-5"] {
@@ -884,8 +893,9 @@ fn equal_mapped_claude_never_fable_and_exclusions_check_mapped_model() {
         Chain::of(&src_sonnet, Source::Order, ON, &neon_high, "triage"),
         [agy(NEON), Step::Api, Step::Subscription]
     );
-    assert!(
-        Chain::skipped_excluded(&src_sonnet, Source::Order, ON, &neon_high, "triage").is_empty()
+    assert_eq!(
+        Chain::skipped_excluded(&src_sonnet, Source::Order, ON, &neon_high, "triage"),
+        []
     );
 }
 

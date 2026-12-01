@@ -379,7 +379,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     let w = sweeping("tidy");
     sweep(&w, &["begin"]);
     assert_eq!(sweep(&w, &["queue"]), "nothing drifted");
-    assert!(ids(&w, "app").is_empty());
+    assert_eq!(ids(&w, "app"), Vec::<String>::new());
     assert_eq!(record(&w)["queued"], json!([]));
     sweep(&w, &["begin"]);
     assert_eq!(

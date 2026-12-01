@@ -90,10 +90,10 @@ fn our_share_is_the_builds_by_work_folder_the_sessions_and_prw_dev() {
 
 #[test]
 fn a_machine_with_none_of_ours_has_no_rows() {
-    assert!(Procs::parse("  PID  %CPU    RSS UCOMM            ARGS\n    1  11.8  20880 launchd          /sbin/launchd\n").ours().is_empty());
+    assert_eq!(Procs::parse("  PID  %CPU    RSS UCOMM            ARGS\n    1  11.8  20880 launchd          /sbin/launchd\n").ours(), []);
 }
 
 #[test]
 fn a_line_that_is_not_a_process_is_skipped() {
-    assert!(Procs::parse("garbage\n\n").by_cpu(8).is_empty());
+    assert_eq!(Procs::parse("garbage\n\n").by_cpu(8), []);
 }

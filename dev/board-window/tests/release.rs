@@ -299,7 +299,7 @@ fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
     let mut held = kit();
     held.lists("bugs", Some(&["a"]), Some(&["a"]));
     ReleaseCut::after_hand_done(&mut held, "bugs");
-    assert!(held.holds.is_empty());
+    assert_eq!(held.holds, []);
     assert_eq!(
         told(&held),
         ["  release waits for 1 bug queued at the last release"]
@@ -635,7 +635,7 @@ fn bugs_above_the_mark_hold_the_chain_and_no_suite_runs() {
     w.lists("bugs", Some(&["a"]), Some(&["a"]));
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("suite").is_empty(), "{:?}", w.steps);
-    assert!(w.steps_of("cut ").is_empty());
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
 
     let mut after = kit();
     after.lists("bugs", Some(&["a"]), Some(&["b"]));
@@ -669,7 +669,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     w.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
-    assert!(w.steps_of("cut ").is_empty());
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
     assert_eq!(
         w.said.last().unwrap(),
@@ -705,7 +705,7 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
     w.adds = vec!["bug-x".into()];
     w.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("cut ").is_empty());
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
 
     w.bugs_now
@@ -723,7 +723,7 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
     again.matched = vec!["bug-x".into()];
     again.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut again);
-    assert!(again.steps_of("cut ").is_empty());
+    assert_eq!(again.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&again, "tests"), ids(&["bug-x"]));
 }
 
@@ -798,7 +798,7 @@ fn a_suite_the_mac_slept_through_cuts_nothing_and_says_why() {
     w.kind = "minor".into();
     w.suites = vec![Suite::Stopped("the Mac slept during it".into())];
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("cut ").is_empty());
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(w.said.last().unwrap(), "  release waits: the suite on main0 did not count (the Mac slept during it); the next cut runs it again");
     assert_eq!(w.kind, "minor");
 }
@@ -855,7 +855,7 @@ fn a_red_suite_of_page_tests_only_releases() {
     let mut pages = kit();
     pages.suites = vec![red("test_pages::a")];
     ReleaseCut::cut(&mut pages);
-    assert!(pages.steps_of("queue ").is_empty());
+    assert_eq!(pages.steps_of("queue "), Vec::<&str>::new());
     assert_eq!(pages.steps_of("cut "), ["cut v1.3.0 at main0"]);
 
     let mut gallery = kit();
@@ -863,7 +863,7 @@ fn a_red_suite_of_page_tests_only_releases() {
         "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme",
     )];
     ReleaseCut::cut(&mut gallery);
-    assert!(gallery.steps_of("queue ").is_empty());
+    assert_eq!(gallery.steps_of("queue "), Vec::<&str>::new());
     assert_eq!(gallery.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
@@ -949,7 +949,7 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     let mut w = kit();
     w.lists("bugs", Some(&["bug-a"]), Some(&["bug-a"]));
     assert!(ReleaseCut::waits(&mut w, true).is_some());
-    assert!(w.said.is_empty());
+    assert_eq!(w.said, Vec::<String>::new());
     assert_eq!(listed(&w, "bugs"), ids(&["bug-a"]));
 
     let mut fresh = kit();
@@ -968,7 +968,7 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
         ReleaseCut::waits(&mut parked, true).as_deref(),
         Some("  release waits on \"prw::a::b fails\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)")
     );
-    assert!(parked.said.is_empty());
+    assert_eq!(parked.said, Vec::<String>::new());
     assert_eq!(parked.topics.len(), 1);
     assert_eq!(parked.topics[0].0, "red-prw-a-b");
     assert!(ReleaseCut::waits(&mut parked, true).is_some());
@@ -1098,7 +1098,7 @@ fn a_paused_docs_sweep_cuts_the_tag_and_runs_no_sweep() {
     let mut w = unswept();
     w.docs_stop = Some("its Pause is on".into());
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("docs sweep").is_empty());
+    assert_eq!(w.steps_of("docs sweep"), Vec::<&str>::new());
     assert!(
         w.said
             .contains(&"  docs sweep not run (its Pause is on): release goes".to_string()),
@@ -1113,7 +1113,7 @@ fn a_sweep_begun_after_the_newest_tag_is_not_run_again() {
     let mut w = unswept();
     w.swept_at = Some(5 * 3600);
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("docs sweep").is_empty());
+    assert_eq!(w.steps_of("docs sweep"), Vec::<&str>::new());
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
@@ -1164,7 +1164,8 @@ fn an_app_page_that_did_not_queue_is_a_failed_sweep_not_no_drift() {
 #[test]
 fn no_app_page_is_no_ids_and_no_error() {
     let r = record(r#"{"queued": ["docs/development/dev-tools.md"], "waiting": [], "failed": []}"#);
-    assert!(Docs::app_ids(&r, vec!["docs-sweep".to_string()])
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        Docs::app_ids(&r, vec!["docs-sweep".to_string()]).unwrap(),
+        Vec::<String>::new()
+    );
 }

@@ -541,7 +541,7 @@ fn an_open_pr_carries_its_head_and_checks_a_pr_with_none_carries_neither() {
         ("test", "fail", true, job, "")
     );
     let bare = board(&Fake::new(), "");
-    assert!(sub(&bare, "ABC-103").prs.is_empty());
+    assert_eq!(sub(&bare, "ABC-103").prs, []);
     for p in bare.subtasks.iter().flat_map(|s| &s.prs) {
         assert_eq!((p.head.as_str(), p.deploy.is_none()), ("", true));
     }

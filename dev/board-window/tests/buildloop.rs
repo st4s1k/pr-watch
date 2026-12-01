@@ -742,7 +742,7 @@ fn an_item_built_in_parts_moves_by_its_text() {
         .collect();
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session build"), 5);
-    assert!(w.said_like(&["no progress"]).is_empty());
+    assert_eq!(w.said_like(&["no progress"]), Vec::<&str>::new());
 }
 
 #[test]
@@ -870,7 +870,7 @@ fn cut_off_by_the_login_it_builds_again_with_no_wait() {
         ["  the login failed: the same item again once it works"]
     );
     assert_eq!(w.count("set aside main0"), 1);
-    assert!(w.said_like(&["stopping"]).is_empty());
+    assert_eq!(w.said_like(&["stopping"]), Vec::<&str>::new());
     assert_eq!(w.slept, BETWEEN + IDLE_WAIT);
 }
 
@@ -1100,7 +1100,7 @@ fn a_tests_item_that_passes_on_main_is_dropped_with_no_session() {
     ];
     w.rechecks = vec![vec![]];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert!(
         w.has("recheck main0 t::a::test_b")
             && w.has("drop A test.: passes on main main0: done, no session")
@@ -1346,7 +1346,7 @@ fn high_items_build_in_their_order_past_the_bugs() {
     assert_eq!(w.built(), ["C.", "A.", "B."]);
     assert_eq!(w.pasts, [true, true, true]);
     assert_eq!(w.count("left the queue"), 3);
-    assert!(w.lifted.is_empty());
+    assert_eq!(w.lifted, []);
 }
 
 #[test]
@@ -1367,7 +1367,7 @@ fn your_pause_holds_a_high_item() {
         false
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.lifted, [high("Second.")]);
 }
 
@@ -1472,7 +1472,7 @@ fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
     (small.raw_work, small.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
     run(&mut small);
     assert_eq!(small.count("session"), 1);
-    assert!(small.said_like(&["review"]).is_empty());
+    assert_eq!(small.said_like(&["review"]), Vec::<&str>::new());
 }
 
 #[test]

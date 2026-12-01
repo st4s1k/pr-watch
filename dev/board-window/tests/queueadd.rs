@@ -264,7 +264,7 @@ fn a_refactor_item_needs_its_kind_and_gain() {
         );
         assert_eq!((none.0, none.2.as_str()), (1, want));
     }
-    assert!(files(&w.q, "refactor").is_empty());
+    assert_eq!(files(&w.q, "refactor"), Vec::<String>::new());
     let kind = add(&w, "r", &item("Tidy one piece.", "S", "behaviour", "Gain: 3 lines deleted\nConfirmed: the maintainer, 2026-11-08: \"yes\".\nFollows: DECISIONS Rule one\n"), &["--lane", "refactor"]);
     assert_eq!(kind.0, 1);
     assert!(kind.2.contains("is kind refactor"), "{}", kind.2);

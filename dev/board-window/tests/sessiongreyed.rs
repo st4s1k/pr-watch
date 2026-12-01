@@ -318,7 +318,7 @@ fn clean_up_is_greyed_while_nothing_is_idle() {
     assert!(says(&h, "No idle session to clean up."));
     h.get_by_label("Clean up").click();
     settle(&mut h);
-    assert!(rec.calls().is_empty());
+    assert_eq!(rec.calls(), Vec::<String>::new());
     assert!(h.state().failed.is_empty());
 }
 

@@ -194,7 +194,7 @@ fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_ma
         "another wait is no switch"
     );
     let none = Tools::new("holds-off-none");
-    assert!(read_in(&none).off.is_empty());
+    assert_eq!(read_in(&none).off, Vec::<String>::new());
 }
 
 #[test]

@@ -47,7 +47,7 @@ fn split_gives_each_builder_its_own_lines() {
         "its own lines are its lane's"
     );
     assert_eq!(of("bugs2"), ["2026-11-04 10:02 start: a bug"]);
-    assert!(of("bugs").is_empty());
+    assert_eq!(of("bugs"), Vec::<String>::new());
 }
 
 #[test]

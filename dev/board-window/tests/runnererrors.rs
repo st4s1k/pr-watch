@@ -141,13 +141,21 @@ fn a_stop_with_no_reason_and_a_time_later_than_now_is_yesterday() {
 #[test]
 fn a_runner_stopped_by_you_or_finished_gives_none() {
     let d = json!({"runner": stop("stopped (STOP file)", "09:15", "An item."), "bugs": {"runner": stop("the queue is empty", "09:15", "An item.")}});
-    assert!(RunnerErrors::of(&d, &now()).is_empty());
-    assert!(RunnerErrors::of(
-        &json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}),
-        &now()
-    )
-    .is_empty());
-    assert!(RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()).is_empty());
+    assert_eq!(
+        RunnerErrors::of(&d, &now()),
+        Vec::<serde_json::Value>::new()
+    );
+    assert_eq!(
+        RunnerErrors::of(
+            &json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}),
+            &now()
+        ),
+        Vec::<serde_json::Value>::new()
+    );
+    assert_eq!(
+        RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()),
+        Vec::<serde_json::Value>::new()
+    );
 }
 
 #[test]

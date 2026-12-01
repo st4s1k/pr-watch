@@ -152,7 +152,7 @@ fn a_model_with_no_efforts_has_no_effort_picker() {
     settle(&mut h);
     settle(&mut h);
     h.get_by_label(NO_EFFORT);
-    assert!(rec.calls().is_empty());
+    assert_eq!(rec.calls(), Vec::<String>::new());
 }
 
 #[test]

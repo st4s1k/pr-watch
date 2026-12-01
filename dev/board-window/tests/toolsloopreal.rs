@@ -117,7 +117,7 @@ fn the_first_item_follows_the_queue_rule() {
 fn new_items_are_the_files_added_since_the_last_look() {
     let (w, real) = made("new-items");
     queued(&w, "old-one", "Old one.", json!({}));
-    assert!(LaneQueue(&real.ship).new_items().is_empty());
+    assert_eq!(LaneQueue(&real.ship).new_items(), Vec::<String>::new());
     put(
         &w.q,
         "queued",
@@ -131,7 +131,7 @@ fn new_items_are_the_files_added_since_the_last_look() {
     assert!(
         git(&w.origin, &["ls-tree", "-r", "--name-only", "queue"]).contains("tools/new-one.json")
     );
-    assert!(LaneQueue(&real.ship).new_items().is_empty());
+    assert_eq!(LaneQueue(&real.ship).new_items(), Vec::<String>::new());
     fs::write(
         w.q.tools.join("state/queue-seen-tools.json"),
         "[\"old-one.item\"]",

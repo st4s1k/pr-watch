@@ -41,7 +41,7 @@ fn old_world(name: &str) -> (World, PathBuf, DevMove) {
 fn every_old_folder_lands_in_the_new_home_once() {
     let (w, home, mv) = old_world("devmove-all");
     let said = mv.run().unwrap();
-    assert!(!said.is_empty());
+    assert_ne!(said, Vec::<String>::new());
     for rel in [
         "sessions/a.pid",
         "topics/t.md",
@@ -209,7 +209,7 @@ fn a_failed_step_puts_the_moved_ones_back() {
     fs::create_dir_all(&home).unwrap();
     fs::write(home.join("mockups"), "a file in the way").unwrap();
     let why = mv.run().unwrap_err().to_string();
-    assert!(!why.is_empty());
+    assert_ne!(why, "");
     let tools = w.clone.join("dev");
     for rel in [
         "sessions/a.pid",

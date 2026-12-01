@@ -110,7 +110,7 @@ fn ensure_makes_and_pushes_an_empty_branch() {
         git(&w.origin, &["rev-parse", "--verify", "queue"]),
         git(&w.clone, &["rev-parse", "queue"])
     );
-    assert!(on_origin(&w).is_empty());
+    assert_eq!(on_origin(&w), Vec::<String>::new());
     assert_eq!(git(&w.clone, &["rev-parse", "main"]), before);
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
     assert!(!git(&w.clone, &["status", "--porcelain", "dev"]).contains("queue"));
@@ -134,7 +134,7 @@ fn done_moves_the_pair_in_one_commit() {
         call(&w.q, &["done", "tools", "One thing.", "abc1234"]),
         Ok(String::new())
     );
-    assert!(files(&w.q, "tools").is_empty());
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     let done: Value = serde_json::from_str(&at_done(&w, "done/tools/one.json")).unwrap();
     assert_eq!(done["done"], json!({"sha": "abc1234"}));
     assert_eq!(at_done(&w, "items/one.md"), "Words of One thing.");
@@ -240,7 +240,7 @@ fn needs(q: &Queue, rel: &str) -> Vec<String> {
 fn shipped_frees_the_waiting_items() {
     let w = waiting_world("shipped-frees");
     assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
-    assert!(needs(&w.q, "tools/b.json").is_empty());
+    assert_eq!(needs(&w.q, "tools/b.json"), Vec::<String>::new());
     assert_eq!(needs(&w.q, "tools/e.json"), vec!["x"]);
     assert_eq!(needs(&w.q, "tools/f.json"), vec!["typo"]);
     assert!(
@@ -252,7 +252,7 @@ fn shipped_frees_the_waiting_items() {
         w.q.pairs.root.join("tools/d.json").exists(),
         "the later item is queued"
     );
-    assert!(needs(&w.q, "tools/c.json").is_empty());
+    assert_eq!(needs(&w.q, "tools/c.json"), Vec::<String>::new());
     assert!(log(&w.q).contains("waits for A. done"));
     assert!(!w.q.pairs.root.join("done/tools/a.json").exists());
     assert!(!w.q.pairs.root.join("items/a.md").exists());
@@ -316,7 +316,7 @@ fn park_and_unpark() {
         true,
     );
     assert!(call(&w.q, &["park", "tools", "One thing.", "a question"]).is_ok());
-    assert!(files(&w.q, "tools").is_empty());
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     let parked = json_of(&w.q, "parked/tools/one.json");
     assert_eq!(parked["parked"]["why"], "a question");
     assert_eq!(parked["parked"]["at"].as_str().unwrap().len(), 16);
@@ -409,7 +409,7 @@ fn later_and_queue_it() {
     assert!(log(&w.q).contains("tools: One thing.: queued → later (a good idea) by hand"));
     assert!(call(&w.q, &["park", "tools", "Two things.", "a question"]).is_ok());
     assert!(call(&w.q, &["later", "tools", "Two things.", "a thought"]).is_ok());
-    assert!(files(&w.q, "parked/tools").is_empty());
+    assert_eq!(files(&w.q, "parked/tools"), Vec::<String>::new());
     assert!(json_of(&w.q, "later/tools/two.json")
         .get("parked")
         .is_none());
@@ -433,7 +433,7 @@ fn drop_deletes_or_goes_to_later_or_leaves() {
     let w = ready("drop-three");
     add(&w.q, "one", "One thing.");
     assert!(call(&w.q, &["drop", "tools", "One thing.", "board polish"]).is_ok());
-    assert!(on_origin(&w).is_empty());
+    assert_eq!(on_origin(&w), Vec::<String>::new());
     let said = log(&w.q);
     let sha = said
         .split("restore from ")
@@ -549,7 +549,7 @@ fn remove_finds_queued_later_and_parked() {
             "{title}"
         );
     }
-    assert!(on_origin(&w).is_empty());
+    assert_eq!(on_origin(&w), Vec::<String>::new());
     assert_eq!(
         log(&w.q).lines().filter(|l| l.contains("→ gone")).count(),
         3
@@ -571,7 +571,7 @@ fn a_whole_name_beats_a_start() {
         &["remove", "tools", "Board polish.", "shipped in abc1234"]
     )
     .is_ok());
-    assert!(files(&w.q, "later/tools").is_empty());
+    assert_eq!(files(&w.q, "later/tools"), Vec::<String>::new());
     assert_eq!(files(&w.q, "tools"), vec!["long.json"]);
 }
 
@@ -892,7 +892,10 @@ fn a_title_with_backticks_is_found_by_the_subject_without_them() {
         w.q.exact("tools", "Four dead tests go: the 122 s wait and door_entry"),
         ["four"]
     );
-    assert!(w.q.exact("tools", "Four dead tests go").is_empty());
+    assert_eq!(
+        w.q.exact("tools", "Four dead tests go"),
+        Vec::<String>::new()
+    );
 }
 
 fn text_file(w: &World, name: &str, text: &str) -> String {

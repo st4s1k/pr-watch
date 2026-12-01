@@ -211,7 +211,7 @@ fn drop_notes_where_a_queued_item_went() {
             pair("Good one", "left")
         ]
     );
-    assert!(files(&w.q, "tools").is_empty());
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     let gone = run(&w, &["drop", "tools", "Shipped", "in abc1234"]);
     assert_eq!(
         (gone.0, gone.2.as_str()),
@@ -234,12 +234,12 @@ fn drop_refuses_a_cut() {
     );
     assert_eq!(files(&w.q, "tools"), vec!["now.json"]);
     assert_eq!(run(&w, &["drop", "tools", "Now", "folded into X"]).0, 0);
-    assert!(files(&w.q, "tools").is_empty());
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     assert_eq!(
         run(&w, &["drop", "tools", "Later", "split into A and B"]).0,
         0
     );
-    assert!(files(&w.q, "later/tools").is_empty());
+    assert_eq!(files(&w.q, "later/tools"), Vec::<String>::new());
 }
 
 #[test]
@@ -660,7 +660,7 @@ fn a_whole_title_in_later_beats_a_title_start_in_the_queue() {
         run(&w, &["drop", "tools", "Groom digest", "shipped in abc1234"]).0,
         0
     );
-    assert!(files(&w.q, "later/tools").is_empty());
+    assert_eq!(files(&w.q, "later/tools"), Vec::<String>::new());
     assert_eq!(files(&w.q, "tools"), vec!["long.json"]);
 }
 

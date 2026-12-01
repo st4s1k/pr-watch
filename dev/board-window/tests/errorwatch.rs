@@ -178,10 +178,10 @@ impl WatchWorld for Made {
 fn the_first_run_notes_what_is_there_and_tells_only_what_comes_after_once() {
     let mut k = Made::new();
     k.records = vec![record("a", json!({})), record("b", json!({}))];
-    assert!(k.take(0).is_empty());
+    assert_eq!(k.take(0), Vec::<String>::new());
     k.records.push(record("c", json!({})));
     assert_eq!(k.take(0), ["c"]);
-    assert!(k.take(20).is_empty());
+    assert_eq!(k.take(20), Vec::<String>::new());
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn new_records_within_ten_minutes_of_a_batch_wait_for_the_next() {
     k.records.push(record("b", json!({})));
     assert_eq!(k.take(0), ["b"]);
     k.records.push(record("c", json!({})));
-    assert!(k.take(5).is_empty());
+    assert_eq!(k.take(5), Vec::<String>::new());
     assert_eq!(k.take(11), ["c"]);
 }
 
@@ -206,7 +206,7 @@ fn recovered_acknowledged_and_info_records_are_not_told_one_failing_again_is() {
         record("b", json!({"acknowledged": true})),
         record("c", json!({"severity": "info"})),
     ];
-    assert!(k.take(0).is_empty());
+    assert_eq!(k.take(0), Vec::<String>::new());
     k.records = vec![record(
         "a",
         json!({"failingSince": "2026-10-06T19:00:00Z", "firstSeen": "2026-10-06T19:00:00Z", "recoveredAt": "2026-10-06T18:00:00Z"}),
@@ -225,8 +225,8 @@ fn nothing_is_told_while_the_health_check_is_red_and_what_recovered_meanwhile_ne
         record("b", json!({})),
         record("c", json!({})),
     ];
-    assert!(k.take(0).is_empty());
-    assert!(k.take(4).is_empty());
+    assert_eq!(k.take(0), Vec::<String>::new());
+    assert_eq!(k.take(4), Vec::<String>::new());
     k.health = Some(json!({"green": true, "at": "2026-10-06T21:00:00"}));
     k.records = vec![
         record("a", json!({})),
@@ -364,7 +364,7 @@ fn one_given_back_and_closed_in_pr_watch_meanwhile_is_settled_as_gone() {
     k.taken(&["a"]);
     ErrorWatch::untake(&mut k, &words(&["a"]));
     k.records = vec![record("a", json!({"acknowledged": true}))];
-    assert!(k.take(1).is_empty());
+    assert_eq!(k.take(1), Vec::<String>::new());
     assert_eq!(
         k.outcome(0),
         &json!({"kind": "gone", "text": "closed in PR Watch before the triage", "title": null, "at": "2026-10-06T21:01:00"})
@@ -453,7 +453,7 @@ fn a_failed_read_starts_no_triage_and_says_why_a_good_read_clears_it() {
         ((0, "[]"), "prw errors gave no \"errors\" list"),
     ] {
         k.read = Some((read.0, read.1.to_string()));
-        assert!(k.take(0).is_empty());
+        assert_eq!(k.take(0), Vec::<String>::new());
         assert_eq!(k.unread.last().unwrap().as_deref(), Some(why));
     }
     k.read = None;
@@ -538,14 +538,14 @@ fn a_runner_error_is_taken_once_not_again_on_a_second_read() {
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     assert_eq!(k.take(0), [RUNNER]);
-    assert!(k.take(11).is_empty());
+    assert_eq!(k.take(11), Vec::<String>::new());
     let e = &k.store[0];
     assert_eq!(
         json!([e["id"], e["source"], e["lane"], e["failingSince"]]),
         json!([RUNNER, "Tests runner", "tools", "2026-10-06T20:00:00"])
     );
     k.runner = Some(vec![]);
-    assert!(k.take(22).is_empty());
+    assert_eq!(k.take(22), Vec::<String>::new());
 }
 
 #[test]
@@ -577,7 +577,7 @@ fn settle_acknowledges_no_runner_id_in_pr_watch() {
     assert_eq!(k.calls, [words(&["errors-ack", "r1"])]);
     k.calls.clear();
     k.cli(&["--settle", RUNNER]);
-    assert!(k.calls.is_empty());
+    assert_eq!(k.calls, Vec::<Vec<String>>::new());
 }
 
 #[test]
@@ -635,9 +635,9 @@ fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_no
     assert!(k.outcome(0).is_null());
     k.runner = Some(vec![runner(json!({"failingSince": "2026-10-07T09:15:00"}))]);
     assert_eq!(k.take(22), [RUNNER]);
-    assert!(k.take(33).is_empty());
+    assert_eq!(k.take(33), Vec::<String>::new());
     k.runner = Some(vec![runner(json!({"failingSince": "2026-10-08T09:15:00"}))]);
-    assert!(k.take(44).is_empty());
+    assert_eq!(k.take(44), Vec::<String>::new());
     k.runner = Some(vec![]);
     k.take(55);
     k.runner = Some(vec![runner(json!({}))]);
@@ -658,7 +658,7 @@ fn a_wrong_call_says_the_usage_and_fails() {
         assert_eq!(k.cli(argv), format!("FAILED {USAGE}"), "{argv:?}");
     }
     assert_eq!(k.cli(&["--ack"]), "0");
-    assert!(k.calls.is_empty());
+    assert_eq!(k.calls, Vec::<Vec<String>>::new());
 }
 
 fn real(name: &str) -> (Real, std::path::PathBuf) {
@@ -711,7 +711,7 @@ fn the_real_world_keeps_both_files_as_node_wrote_them_and_the_newest_200() {
         .collect();
     assert!(left.is_empty(), "{left:?}");
     fs::write(tools.join("state/errors.json"), "not json").unwrap();
-    assert!(w.store().is_empty());
+    assert_eq!(w.store(), []);
 }
 
 #[test]

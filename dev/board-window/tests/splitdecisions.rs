@@ -70,12 +70,14 @@ fn the_index_has_a_line_under_each_heading_and_the_retired_last() {
         .to_string();
     assert_eq!(product.lines().filter(|l| l.starts_with("- **")).count(), 2);
     assert!(product.contains("- **[The word stays \"check\" (2026-10-20).](decisions/the-word-stays-check.md)** — 2026-10-20"));
-    assert!(after("## How we build\n")
-        .split("## ")
-        .next()
-        .unwrap()
-        .trim()
-        .is_empty());
+    assert_eq!(
+        after("## How we build\n")
+            .split("## ")
+            .next()
+            .unwrap()
+            .trim(),
+        ""
+    );
     assert!(after("## Retired\n").contains(
         "- **[(Retired 2026-10-29) Bugs come last.](decisions/bugs-come-last.md)** — 2026-10-01"
     ));

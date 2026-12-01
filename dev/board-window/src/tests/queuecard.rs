@@ -32,6 +32,6 @@ fn yes_is_an_action_only_when_a_row_is_drawn() {
         drawn: true,
         ..QueueRow::default()
     };
-    assert!(QueueCard::actions(&[plain.clone(), held]).is_empty());
+    assert_eq!(QueueCard::actions(&[plain.clone(), held]), []);
     assert_eq!(QueueCard::actions(&[plain, drawn]).len(), 1);
 }

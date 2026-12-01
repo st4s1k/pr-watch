@@ -130,7 +130,7 @@ fn the_lines_read_done_hand_and_to_come() {
             },
         ]
     );
-    assert!(lines_of("Why: a plain item with no parts.\n").is_empty());
+    assert_eq!(lines_of("Why: a plain item with no parts.\n"), []);
 }
 
 #[test]

@@ -142,20 +142,20 @@ fn a_part_need_is_no_missing_item_and_counts_met_when_built() {
         why_of(&t, "Needs part 5"),
         ["parked, and its needs are all done: is it still waiting?"]
     );
-    assert!(why_of(&t, "Needs part 6").is_empty());
+    assert_eq!(why_of(&t, "Needs part 6"), Vec::<String>::new());
 }
 
 #[test]
 fn a_resolved_flag_goes_and_the_check_writes_no_ask() {
     let t = Tools::new("gc-board");
     stale_waits(&t);
-    assert!(!why_of(&t, "PR review has two checks").is_empty());
+    assert_ne!(why_of(&t, "PR review has two checks"), Vec::<String>::new());
     fs::remove_file(
         t.path()
             .join("queue/later/refactor/pr-review-two-checks.json"),
     )
     .unwrap();
-    assert!(why_of(&t, "PR review has two checks").is_empty());
+    assert_eq!(why_of(&t, "PR review has two checks"), Vec::<String>::new());
     assert_eq!(flags(&t).len(), 3);
     assert!(
         !t.path().join("state/groom.json").exists(),
@@ -210,7 +210,7 @@ fn a_parked_reason_that_names_a_done_item_is_flagged() {
         why_of(&t, "Parked on a named item"),
         ["its reason names rust-switch, which is done"]
     );
-    assert!(why_of(&t, "Parked on a word").is_empty());
+    assert_eq!(why_of(&t, "Parked on a word"), Vec::<String>::new());
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_file_or_folder_git_shows_deleted_is_flagged_and_one_still_there_is_not() {
             "names a file git deleted: bin/old.py"
         ]
     );
-    assert!(why_of(&t, "Names a file there").is_empty());
+    assert_eq!(why_of(&t, "Names a file there"), Vec::<String>::new());
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn a_decisions_quote_that_matches_no_title_is_flagged_and_a_shortened_title_is_n
         ["a DECISIONS quote that is no heading: Shipping never waits for tests"]
     );
     assert_eq!(why_of(&t, "Quote q2").len(), 1);
-    assert!(why_of(&t, "Quote q3").is_empty());
+    assert_eq!(why_of(&t, "Quote q3"), Vec::<String>::new());
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn twins_and_a_later_item_with_no_valuable_line_are_flagged() {
         why_of(&t, "Later bare"),
         ["in later without a Valuable line"]
     );
-    assert!(why_of(&t, "Later kept").is_empty());
+    assert_eq!(why_of(&t, "Later kept"), Vec::<String>::new());
 }
 
 #[test]
@@ -749,10 +749,10 @@ fn tend_starts_a_runner_that_is_down_while_its_lane_holds_an_item() {
     );
     let up: HashSet<String> = ["pr-watch-refactor".to_string()].into_iter().collect();
     assert_eq!(tend_at(t.path(), &up, T0).unwrap(), "");
-    assert!(calls(&t).is_empty());
+    assert_eq!(calls(&t), Vec::<String>::new());
     t.file("state/.restart-pr-watch-refactor", "");
     assert_eq!(tend_at(t.path(), &HashSet::new(), T0).unwrap(), "");
-    assert!(calls(&t).is_empty());
+    assert_eq!(calls(&t), Vec::<String>::new());
 }
 
 #[test]
@@ -822,7 +822,7 @@ fn the_tick_starts_a_runner_that_went_down_within_the_hour_and_tells_it() {
     assert!(tick_at(t.path(), &all_up(), T0)
         .unwrap()
         .contains("flagged"));
-    assert!(calls(&t).is_empty());
+    assert_eq!(calls(&t), Vec::<String>::new());
     assert_eq!(
         tick_at(t.path(), &all_up(), T0 + 60).unwrap(),
         "",
@@ -1160,7 +1160,7 @@ fn tend_sets_the_head_high_once_and_leaves_the_maintainers() {
     );
     t.priority("tools", "code-shape-guard", "high");
     assert_eq!(tend_at(t.path(), &all_up(), T0).unwrap(), "");
-    assert!(calls(&t).is_empty());
+    assert_eq!(calls(&t), Vec::<String>::new());
     let yours = chain("gc-stuck-yours");
     fake_queue(&yours);
     let head = yours.path().join("queue/tools/code-shape-guard.json");
@@ -1174,7 +1174,7 @@ fn tend_sets_the_head_high_once_and_leaves_the_maintainers() {
     fake_queue(&b);
     log_line(&b, 60, &format!("[tools] start: {GUARD}"));
     assert_eq!(tend_at(b.path(), &all_up(), T0).unwrap(), "");
-    assert!(calls(&b).is_empty());
+    assert_eq!(calls(&b), Vec::<String>::new());
 }
 
 #[test]

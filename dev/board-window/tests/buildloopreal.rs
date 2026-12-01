@@ -312,7 +312,7 @@ fn the_loops_own_queue_moves_are_the_runners() {
         json!({}),
         true,
     );
-    assert!(real.new_items().is_empty());
+    assert_eq!(real.new_items(), Vec::<String>::new());
 
     real.drop_item("Old one.", "passes on main abc1234: done, no session");
     assert!(!w.q.pairs.root.join("refactor/old-one.json").exists());

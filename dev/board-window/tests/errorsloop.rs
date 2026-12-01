@@ -271,7 +271,7 @@ fn stop_ends_the_loop_at_its_top_first_what_a_stopped_loop_took_is_given_back() 
     ErrorsLoop::run(&mut w, "built");
     assert_eq!(w.calls, ["untake"]);
     assert_eq!(w.said, ["stopped by you"]);
-    assert!(w.naps.is_empty());
+    assert_eq!(w.naps, Vec::<u64>::new());
 }
 
 #[test]

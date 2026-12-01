@@ -65,38 +65,26 @@
     "clippy::redundant_closure_for_method_calls": 3
   },
   "src/tests/board.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 1
   },
-  "src/tests/checks.rs": {
-    "clippy::assert_is_empty": 2
-  },
+  "src/tests/checks.rs": {},
   "src/tests/jirasync.rs": {
     "clippy::needless_pass_by_value": 3
   },
-  "src/tests/moves.rs": {
-    "clippy::assert_is_empty": 7
-  },
+  "src/tests/moves.rs": {},
   "src/tests/news.rs": {
     "clippy::needless_pass_by_value": 2,
     "clippy::unnecessary_wraps": 1
   },
-  "src/tests/real.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "src/tests/real.rs": {},
   "src/tests/says.rs": {
-    "clippy::assert_is_empty": 1,
     "clippy::needless_pass_by_value": 5
   },
   "src/tests/sessions.rs": {
     "clippy::needless_pass_by_value": 1
   },
-  "src/tests/subtask.rs": {
-    "clippy::assert_is_empty": 1
-  },
-  "src/tests/words.rs": {
-    "clippy::assert_is_empty": 1
-  },
+  "src/tests/subtask.rs": {},
+  "src/tests/words.rs": {},
   "src/work.rs": {
     "clippy::needless_for_each": 1
   },

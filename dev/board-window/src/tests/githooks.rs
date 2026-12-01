@@ -33,7 +33,7 @@ fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
         live_after_parts("Live after prw-dev run setup hooks, then more"),
         ["hooks"]
     );
-    assert!(live_after_parts("Live after nothing\nlive after prw-dev run setup board\n  see Live after prw-dev run setup x").is_empty());
+    assert_eq!(live_after_parts("Live after nothing\nlive after prw-dev run setup board\n  see Live after prw-dev run setup x"), Vec::<String>::new());
 }
 
 #[test]
@@ -48,10 +48,12 @@ fn the_mark_after_a_sentence_end_counts_but_a_quoted_one_does_not() {
         live_after_parts("Done? Live after prw-dev run setup board"),
         ["board"]
     );
-    assert!(live_after_parts(
-        "see Live after prw-dev run setup x, and Done.Live after prw-dev run setup y"
-    )
-    .is_empty());
+    assert_eq!(
+        live_after_parts(
+            "see Live after prw-dev run setup x, and Done.Live after prw-dev run setup y"
+        ),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

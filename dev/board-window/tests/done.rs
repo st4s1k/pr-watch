@@ -250,7 +250,7 @@ fn one_press_empties_that_lane_only() {
     r.done("bugs", "a", "Bugs item", &r.a, 10 * DAY);
     assert_eq!(r.rows("tools").len(), 1);
     r.press("lane-tools.json", &ago(0)[..19]);
-    assert!(r.rows("tools").is_empty());
+    assert_eq!(r.rows("tools"), []);
     assert_eq!(titles(&r.rows("bugs")), ["Bugs item"]);
     r.done("tools", "u", "Next item", &r.a, -1);
     assert_eq!(titles(&r.rows("tools")), ["Next item"]);
@@ -278,7 +278,7 @@ fn the_item_in_flight_that_is_live_is_not_in_done() {
         json!({"item": "Going live", "stage": "live"}).to_string(),
     )
     .unwrap();
-    assert!(r.rows("tools").is_empty());
+    assert_eq!(r.rows("tools"), []);
 }
 
 #[test]

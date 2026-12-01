@@ -444,12 +444,14 @@ impl<'a> Launcher<'a> {
         let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
+        let handed = matches!(options.words, Kind::Review);
         let limits = json!({
             "kind": options.words.word(),
             "folders": folders,
             "read": self.read_folders(options.words, on_ticket),
             "jira_keys": [job.ticket],
             "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
+            "reads_file": if handed { state_dir.session_reads(id) } else { PathBuf::new() },
             "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
             "prw": prw,
         });

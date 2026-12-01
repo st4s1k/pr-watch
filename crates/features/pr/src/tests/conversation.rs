@@ -185,7 +185,7 @@ fn a_thread_a_bot_opened_is_listed_when_a_teammate_resolves_it() {
     assert_eq!(found, ["a", "b"]);
 }
 
-fn approval_with_inline(body: &str, threads: Value) -> Vec<String> {
+fn approval_with_inline(body: &str, threads: &Value) -> Vec<String> {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
     let pull = pull(json!({
         "reviews": {"nodes": [
@@ -213,7 +213,7 @@ const SUMMARY: &str = "Approved with two small things left to read, see the line
 fn an_approval_whose_inline_comments_are_all_answered_or_resolved_is_no_say() {
     let ids = approval_with_inline(
         SUMMARY,
-        json!([inline("t-1", true, "ann"), inline("t-2", false, "me")]),
+        &json!([inline("t-1", true, "ann"), inline("t-2", false, "me")]),
     );
     assert!(ids.is_empty(), "{ids:?}");
 }
@@ -222,12 +222,12 @@ fn an_approval_whose_inline_comments_are_all_answered_or_resolved_is_no_say() {
 fn an_approval_with_one_inline_comment_unanswered_stays_a_say() {
     let ids = approval_with_inline(
         SUMMARY,
-        json!([inline("t-1", true, "ann"), inline("t-2", false, "ann")]),
+        &json!([inline("t-1", true, "ann"), inline("t-2", false, "ann")]),
     );
     assert_eq!(ids, ["R-1"]);
 }
 
 #[test]
 fn an_approval_with_text_and_no_inline_comment_stays_a_say() {
-    assert_eq!(approval_with_inline(SUMMARY, json!([])), ["R-1"]);
+    assert_eq!(approval_with_inline(SUMMARY, &json!([])), ["R-1"]);
 }

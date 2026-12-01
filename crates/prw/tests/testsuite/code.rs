@@ -1075,7 +1075,10 @@ mod crates_layout {
         "dev/board-window/src/cmds/targetsweep/mod.rs",
     ];
 
-    const LEFTOVERS: &[&str] = &["dev/board-window/src/cmds/targetsweep/mod.rs: rust/target"];
+    const LEFTOVERS: &[&str] = &[
+        "dev/board-window/src/cmds/targetsweep/mod.rs: rust/target",
+        "dev/board-window/tests/targetsweep.rs: rust/target",
+    ];
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

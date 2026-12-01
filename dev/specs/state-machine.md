@@ -152,6 +152,11 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   example "Unsaved changes left from an earlier session. Keep or Set aside". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
   push that fails on the network (offline, down, rate limit, login) is tried again at the next check.
+- The app's Your call for open comments or findings notes them (2026-12-01). One with no note is known by its why and
+  counts as noted. Such a why says that no fix session lives at its limit. Or fix sessions did not start, or ended with
+  work waiting. Or a fix job ended in your call, or the open work waits for you. The app moves it out after two checks
+  with nothing open. It goes to Merging, where the app moves next, or to Waits for GitHub when Merge does not take it.
+  A merge refused at the head, or unsaved files, keep it. Any other call with no note stays until your press.
 - Set aside (it was called Throw away) on a PR in Your call for those unsaved changes sends it on. The dev chat added
   this on 2026-11-06 to match Keep. It first asks in the page's dialog and names the files. Then it saves them in a git
   stash of the PR's copy. After a failed fix start the copy is cleaned and the fix session starts at the PR's head, as

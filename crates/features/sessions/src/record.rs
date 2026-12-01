@@ -276,6 +276,18 @@ impl Record {
         .map_err(Error::Db)
     }
 
+    pub fn last_of_pr(conn: &Connection, pr: &str, kind: Kind) -> Result<Option<Record>, Error> {
+        conn.query_row(
+            &format!(
+                "SELECT {COLUMNS} FROM sessions WHERE pr = ?1 AND kind = ?2 ORDER BY began DESC LIMIT 1"
+            ),
+            params![pr, kind],
+            Self::read,
+        )
+        .optional()
+        .map_err(Error::Db)
+    }
+
     pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
         if ticket.is_empty() {
             return Ok(None);

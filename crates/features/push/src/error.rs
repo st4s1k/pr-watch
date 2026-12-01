@@ -6,6 +6,8 @@ pub enum Error {
     Checkouts(#[from] prw_core::CheckoutsError),
     #[error(transparent)]
     CoreGit(#[from] prw_core::GitError),
+    #[error(transparent)]
+    Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
     Git(String),
     #[error("{0}")]

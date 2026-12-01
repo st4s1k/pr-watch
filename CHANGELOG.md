@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your PR goes on to merge after the fix session's push
+- **Fixed** A review's note your session left as it is, with no reply, no longer holds your PR in Fixing or Your call.
+- **Fixed** An approval whose inline comments are all answered or resolved is no longer an open comment.
+- **Fixed** A PR in Your call for open comments goes on to merge by itself once they are settled.
+- **Fixed** With **Private review**, PR Watch reopens your fix session after the push so it resolves the fixed threads.
+
 ### A chat's session can keep a widget in its thread
 - **Added** A chat's session can put a widget in the thread with `prw chat <id> widget`, in A2UI v1.0 messages.
   PR Watch checks each message against A2UI's schemas and refuses a wrong one with A2UI's `error`.

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review pass stays on the head it reviews
+
+- **Fixed** In a pass, `prw read pr <repo> <n> file` and `grep` read the head the pass locked, even
+  after a push.
+- **Fixed** A post that GitHub refuses after an amend or force-push says that the PR moved. It also says
+  how to end the pass.
+
 ### The session viewer scrolls back and opens at the dialog's size
 
 - **Fixed** The viewer of a live or ended session now scrolls back through up to 5000 lines. Before, the

@@ -1,6 +1,7 @@
 use super::devhome::DevHome;
 use crate::loops::digs::Dig;
 use crate::queue::Queue;
+use anyhow::{bail, Context, Result};
 use jiff::Zoned;
 use std::fs;
 use std::path::Path;
@@ -29,21 +30,18 @@ pub fn mark(topic_file: &Path, on: bool) {
     }
 }
 
-fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), String> {
+fn add(tools: &Path, topic: &str, brief: &str) -> Result<()> {
     let topic_file = DevHome::of(tools).join(format!("topics/{topic}.md"));
     if !topic_file.is_file() {
-        return Err(format!("no topic file: {}", topic_file.display()));
+        bail!("no topic file: {}", topic_file.display());
     }
     let q = Queue::at(tools);
     if !q.branch.ensure() {
-        return Err("the queue's folder is not there (see queue.log)".to_string());
+        bail!("the queue's folder is not there (see queue.log)");
     }
     let file = Dig::file(&q.pairs.root, topic);
     if file.exists() {
-        return Err(format!(
-            "a dig of {topic} is there already: {}",
-            file.display()
-        ));
+        bail!("a dig of {topic} is there already: {}", file.display());
     }
     let dig = Dig {
         topic: topic.to_string(),
@@ -53,7 +51,7 @@ fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), String> {
         state: Dig::QUEUED.to_string(),
     };
     dig.write(&q.pairs.root)
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+        .with_context(|| file.display().to_string())?;
     mark(&topic_file, true);
     q.branch.save(&format!("dig queued: {topic}"));
     Ok(())
@@ -70,7 +68,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
             0
         }
         Err(why) => {
-            eprintln!("{why}");
+            eprintln!("{why:#}");
             1
         }
     }

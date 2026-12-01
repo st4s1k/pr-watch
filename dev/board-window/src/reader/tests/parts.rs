@@ -1,4 +1,4 @@
-use super::super::vipneeds::lifted_of;
+use super::super::priorityneeds::lifted_of;
 use super::*;
 use serde_json::Value;
 use std::collections::HashMap;

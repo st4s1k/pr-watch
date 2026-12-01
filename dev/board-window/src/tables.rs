@@ -3,7 +3,7 @@ use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
-use crate::reader::vipneeds::Lifter;
+use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
 use crate::theme::{self, regular, BODY, SMALL, TEXT2, TEXT3};

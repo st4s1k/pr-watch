@@ -78,7 +78,8 @@ fn to_json_writes_what_node_wrote() {
     "sha": "abc1234",
     "version": "v1.2.3"
   },
-  "vip": true
+  "priority": "high",
+  "priority_by": "maintainer"
 }
 "#;
     let item = check(text, "tools/x.json", "tools").unwrap();
@@ -260,22 +261,27 @@ fn shipped_frees_the_waiting_items() {
     );
     let kept: Value = serde_json::from_str(&at_done(&w, "done/tools/a.json")).unwrap();
     assert_eq!(kept["done"], json!({"sha": "abc1234"}));
-    assert!(kept.get("vip").is_none());
+    assert!(kept.get("priority").is_none());
 }
 
 #[test]
-fn a_vip_done_file_says_so_and_its_mark_goes() {
-    let w = waiting_world("vip-done");
-    let marks = w.q.tools.join("state/vip-tools.json");
-    fs::write(
-        &marks,
-        r#"[{"item":"a","title":"A.","who":"you","at":"2026-11-08T10:00:00"}]"#,
-    )
-    .unwrap();
+fn a_done_file_keeps_its_priority() {
+    let w = waiting_world("priority-done");
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "a",
+        "A.",
+        json!({"priority": "high", "priority_by": "groom"}),
+        true,
+    );
     assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
     let kept: Value = serde_json::from_str(&at_done(&w, "done/tools/a.json")).unwrap();
-    assert_eq!(kept["vip"], json!(true));
-    assert!(!marks.exists(), "the mark is gone");
+    assert_eq!(
+        (&kept["priority"], &kept["priority_by"]),
+        (&json!("high"), &json!("groom"))
+    );
 }
 
 #[test]

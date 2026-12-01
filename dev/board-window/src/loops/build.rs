@@ -49,8 +49,7 @@ pub trait BuildWorld: PassWorld {
     fn keep(&mut self);
     fn parts(&mut self, item: &str) -> usize;
     fn claim(&mut self, item: &str) -> bool;
-    fn vip_item(&mut self) -> Option<Pick>;
-    fn vip_done(&mut self, name: &str);
+    fn first_lifted(&mut self) -> Option<Pick>;
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         let _ = pick;
         true

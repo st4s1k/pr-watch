@@ -28,8 +28,8 @@ fn made(name: &str) -> (World, Real) {
     (w, real)
 }
 
-fn vip_item(ship: &Ship) -> Option<Pick> {
-    LaneQueue(ship).vip_item(&|_| false)
+fn lifted(ship: &Ship) -> Option<Pick> {
+    LaneQueue(ship).first_lifted(&|_| false)
 }
 
 fn queued(w: &World, id: &str, title: &str, extra: Value) {
@@ -87,7 +87,8 @@ fn the_first_item_follows_the_queue_rule() {
             name: "b-plain.json".into(),
             title: "B plain.".into(),
             text: first.text.clone(),
-            size: "M".into()
+            size: "M".into(),
+            ..Pick::default()
         }
     );
     assert!(
@@ -139,38 +140,24 @@ fn new_items_are_the_files_added_since_the_last_look() {
 }
 
 #[test]
-fn a_vip_mark_whose_item_left_is_dropped() {
-    let (w, real) = made("vip-left");
+fn the_lifted_pick_is_the_first_high_item_and_its_need_goes_first() {
+    let (w, real) = made("lifted-pick");
     let ship = &real.ship;
     queued(&w, "other", "Other.", json!({}));
     queued(&w, "here", "Here.", json!({}));
-    assert_eq!(vip_item(ship), None);
+    assert_eq!(lifted(ship), None);
 
-    let file = w.q.tools.join("state/vip-tools.json");
-    let mark = |id: &str, title: &str| json!({"item": id, "title": title, "who": "you", "at": ""});
-    fs::write(
-        &file,
-        json!([mark("gone", "Gone."), mark("here", "Here.")]).to_string(),
-    )
-    .unwrap();
-    assert_eq!(vip_item(ship).unwrap().name, "here.json");
-    let left: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-    assert_eq!(left, json!([mark("here", "Here.")]));
+    queued(&w, "here", "Here.", json!({"priority": "high"}));
+    assert_eq!(lifted(ship).unwrap().name, "here.json");
 
     queued(&w, "needed", "Needed.", json!({}));
-    queued(&w, "here", "Here.", json!({"needs": ["needed"]}));
-    assert_eq!(vip_item(ship).unwrap().name, "needed.json");
-
-    fs::write(
-        w.q.pairs.root.join("items/here.md"),
-        "Built in 3 parts.\nPart 1 built 2026-11-10.\n",
-    )
-    .unwrap();
-    LaneQueue(ship).vip_done("here.json");
-    assert!(file.exists());
-    fs::write(w.q.pairs.root.join("items/here.md"), "Words of Here.\n").unwrap();
-    LaneQueue(ship).vip_done("here.json");
-    assert!(!file.exists());
+    queued(
+        &w,
+        "here",
+        "Here.",
+        json!({"priority": "high", "needs": ["needed"]}),
+    );
+    assert_eq!(lifted(ship).unwrap().name, "needed.json");
 }
 
 #[test]
@@ -231,8 +218,8 @@ fn picked(ship: &Ship) -> Option<Pick> {
     None
 }
 
-fn vip_picked(ship: &Ship) -> Option<Pick> {
-    while let Some(pick) = LaneQueue(ship).vip_item(&|_| false) {
+fn lifted_picked(ship: &Ship) -> Option<Pick> {
+    while let Some(pick) = lifted(ship) {
         if LaneQueue(ship).picture_ready(&pick) {
             return Some(pick);
         }
@@ -302,28 +289,22 @@ fn an_item_whose_picture_is_there_builds() {
 }
 
 #[test]
-fn a_vip_pick_with_a_missing_picture_is_held() {
-    let (w, real) = with_pictures("vip-missing-picture");
+fn a_high_pick_with_a_missing_picture_is_held() {
+    let (w, real) = with_pictures("high-missing-picture");
     let ship = &real.ship;
-    queued(&w, "vip-one", "VIP one.", json!({}));
+    let high = || json!({"priority": "high"});
+    queued(&w, "high-one", "High one.", high());
     fs::write(
-        w.q.pairs.root.join("items/vip-one.md"),
-        "Missing ~/.pr-watch-dev/mockups/vip/one.png.\n",
+        w.q.pairs.root.join("items/high-one.md"),
+        "Missing ~/.pr-watch-dev/mockups/high/one.png.\n",
     )
     .unwrap();
-    queued(&w, "vip-two", "VIP two.", json!({}));
+    queued(&w, "high-two", "High two.", high());
     queued(&w, "plain", "Plain.", json!({}));
-    let file = w.q.tools.join("state/vip-tools.json");
-    let mark = |id: &str, title: &str| json!({"item": id, "title": title, "who": "you", "at": ""});
-    fs::write(
-        &file,
-        json!([mark("vip-one", "VIP one."), mark("vip-two", "VIP two.")]).to_string(),
-    )
-    .unwrap();
 
-    assert_eq!(vip_picked(ship).unwrap().name, "vip-two.json");
-    LaneQueue(ship).vip_done("vip-two.json");
-    assert_eq!(vip_picked(ship), None);
+    assert_eq!(lifted_picked(ship).unwrap().name, "high-two.json");
+    fs::remove_file(w.q.pairs.root.join("tools/high-two.json")).unwrap();
+    assert_eq!(lifted_picked(ship), None);
     assert_eq!(picked(ship).unwrap().name, "plain.json");
 }
 

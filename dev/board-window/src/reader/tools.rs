@@ -2,14 +2,14 @@ use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
 use super::holds::{iso, tools_paused_at};
-use super::items::{self, dots_off, same_title, Kind, Size};
+use super::items::{self, dots_off, same_title, Kind, Priority, Size};
 use super::laststep::LastStep;
 use super::partsrow;
 use super::planstep::{self, Plan};
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{self, Stage, StageName};
-use super::vipneeds;
+use super::priorityneeds;
 use super::{text, Kept};
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
@@ -306,12 +306,15 @@ fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
         .map_or("", |b| b.sid.as_str())
 }
 
-fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
+fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String, Priority)> {
     let found = items::folder(kept, &DevHome::of(tools).join("queue"), "tools")
         .rows
         .into_iter()
         .find(|(i, _, _)| same_title(&i.title, title));
-    found.map(|(i, md, _)| (i.id, md))
+    found.map(|(i, md, _)| {
+        let level = i.priority();
+        (i.id, md, level)
+    })
 }
 
 fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastStep> {
@@ -408,7 +411,7 @@ pub fn read(
     };
     let parts = file
         .as_ref()
-        .and_then(|(id, md)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));
+        .and_then(|(id, md, _)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));
     Ok(InFlight::Item(Box::new(Flight {
         item: r.item.clone(),
         commit: String::new(),
@@ -421,9 +424,9 @@ pub fn read(
         since: began,
         by: Some(r.by),
         release_eta: String::new(),
-        vip: file
-            .as_ref()
-            .is_some_and(|(id, _)| vipneeds::lifted(kept, tools).contains(id)),
+        priority: file.as_ref().map_or(Priority::default(), |(id, _, own)| {
+            priorityneeds::level_of(&priorityneeds::lifted(kept, tools), id, *own)
+        }),
         check_logs: Some(r.branch.trim_start_matches("tools/"))
             .filter(|b| !b.is_empty())
             .map(|b| ("check".to_string(), format!("sessions/tools-check-{b}.log")))

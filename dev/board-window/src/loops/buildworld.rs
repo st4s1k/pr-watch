@@ -405,18 +405,14 @@ impl BuildWorld for Real {
         self.builder.claim(item)
     }
 
-    fn vip_item(&mut self) -> Option<Pick> {
+    fn first_lifted(&mut self) -> Option<Pick> {
         let shipping = self.builder.ship_title();
-        LaneQueue(&self.ship).vip_item(&|pick| {
+        LaneQueue(&self.ship).first_lifted(&|pick| {
             self.builder.taken_by_other(&pick.title)
                 || (!shipping.is_empty()
                     && same_title(&shipping, &pick.title)
                     && !self.has_parts_left(&pick.title, &pick.text))
         })
-    }
-
-    fn vip_done(&mut self, name: &str) {
-        LaneQueue(&self.ship).vip_done(name);
     }
 
     fn picture_ready(&mut self, pick: &Pick) -> bool {

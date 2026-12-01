@@ -35,6 +35,42 @@ pub struct Step {
     pub done: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum Priority {
+    Low,
+    #[default]
+    Medium,
+    High,
+    Urgent,
+}
+
+impl Priority {
+    pub const ALL: [Priority; 4] = [
+        Priority::Urgent,
+        Priority::High,
+        Priority::Medium,
+        Priority::Low,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Priority::Low => "low",
+            Priority::Medium => "medium",
+            Priority::High => "high",
+            Priority::Urgent => "urgent",
+        }
+    }
+
+    pub fn of_word(word: &str) -> Option<Priority> {
+        Priority::ALL.into_iter().find(|p| p.word() == word)
+    }
+
+    pub fn goes_first(self) -> bool {
+        self >= Priority::High
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
@@ -67,10 +103,29 @@ pub struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub done: Option<Done>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Priority>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub vip: Option<bool>,
 }
 
 impl Item {
+    pub fn priority(&self) -> Priority {
+        self.priority.unwrap_or(if self.vip == Some(true) {
+            Priority::High
+        } else {
+            Priority::Medium
+        })
+    }
+
+    pub(crate) fn modern(mut self) -> Item {
+        if self.vip.take() == Some(true) {
+            self.priority.get_or_insert(Priority::High);
+        }
+        self
+    }
+
     pub(crate) fn queued_at(&self) -> Option<i64> {
         let at: jiff::civil::DateTime = self.queued.as_deref()?.replace(' ', "T").parse().ok()?;
         Some(

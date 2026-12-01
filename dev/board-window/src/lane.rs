@@ -125,9 +125,9 @@ impl Lanes {
                     x.sha.clone(),
                 ],
                 title: x.title.clone(),
-                vip: x.vip,
+                vip: x.priority.goes_first(),
                 more: [
-                    if x.vip {
+                    if x.priority.goes_first() {
                         vec!["Built first as VIP: past the Bugs wait.".to_string()]
                     } else {
                         vec![]

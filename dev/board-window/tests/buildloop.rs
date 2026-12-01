@@ -5,6 +5,7 @@ use prw_dev::loops::build::{BuildLoop, BuildWorld};
 use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::Ask;
+use prw_dev::reader::items::Priority;
 use prw_dev::reader::parts::Parts;
 use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::limitwait::LimitWait;
@@ -45,7 +46,7 @@ struct Kit {
     no_park: bool,
     gates: Vec<bool>,
     bug_counts: Vec<usize>,
-    vips: Vec<Pick>,
+    lifted: Vec<Pick>,
     hide_shipping: bool,
     on_main: Vec<String>,
     head: String,
@@ -111,6 +112,7 @@ fn pick(title: &str, body: &str) -> Pick {
         title: title.into(),
         text: format!("**{title}** *(S · bug)* {body}"),
         size: "S".into(),
+        level: Priority::Medium,
     }
 }
 
@@ -310,7 +312,7 @@ impl BuildWorld for Kit {
         if title.is_empty() {
             vec![]
         } else {
-            [vec![pick(&title, &body)], self.vips.clone()].concat()
+            [vec![pick(&title, &body)], self.lifted.clone()].concat()
         }
     }
     fn pull(&mut self) {}
@@ -330,12 +332,12 @@ impl BuildWorld for Kit {
         let answer = next(&mut self.ships).unwrap_or_else(|| "shipped".into());
         if answer == "shipped"
             && self
-                .vips
+                .lifted
                 .iter()
-                .any(|vip| vip.title == title && !Parts::not_last(&vip.text))
+                .any(|p| p.title == title && !Parts::not_last(&p.text))
         {
-            self.step("vip done".into());
-            self.vips.retain(|vip| vip.title != title);
+            self.step("left the queue".into());
+            self.lifted.retain(|p| p.title != title);
         }
         match (answer.as_str(), self.mark_after) {
             (_, Some(mark)) => self.shipped = mark(sha),
@@ -368,7 +370,7 @@ impl BuildWorld for Kit {
                     .map(|(t, b)| pick(t, b).text)
             })
             .or_else(|| {
-                self.vips
+                self.lifted
                     .iter()
                     .find(|p| p.title == title)
                     .map(|p| p.text.clone())
@@ -445,25 +447,21 @@ impl BuildWorld for Kit {
     fn claim(&mut self, item: &str) -> bool {
         item != self.refused
     }
-    fn vip_item(&mut self) -> Option<Pick> {
+    fn first_lifted(&mut self) -> Option<Pick> {
         let shipping = self
             .flying
             .is_some()
             .then(|| self.titles.last().cloned())
             .flatten()
             .filter(|_| self.hide_shipping);
-        self.vips
+        self.lifted
             .iter()
-            .find(|vip| Some(&vip.title) != shipping.as_ref() || self.parts_left(vip))
+            .find(|p| Some(&p.title) != shipping.as_ref() || self.parts_left(p))
             .cloned()
     }
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         self.pictured.push(pick.title.clone());
         next(&mut self.pictures).unwrap_or(true)
-    }
-    fn vip_done(&mut self, name: &str) {
-        self.step("vip done".into());
-        self.vips.retain(|vip| vip.name != name);
     }
     fn sweep(&mut self, verb: &str) {
         self.step(format!("sweep {verb}"));
@@ -1287,12 +1285,19 @@ fn an_item_that_does_not_replay_onto_a_held_one_is_said_and_built_again() {
     assert!(!w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
 }
 
-fn mark(title: &str) -> Pick {
-    pick(title, "x")
+fn lift(pick: Pick) -> Pick {
+    Pick {
+        level: Priority::High,
+        ..pick
+    }
+}
+
+fn high(title: &str) -> Pick {
+    lift(pick(title, "x"))
 }
 
 #[test]
-fn vip_marks_build_in_mark_order_past_the_bugs() {
+fn high_items_build_in_their_order_past_the_bugs() {
     let mut w = kit(
         "",
         &["First.", "First.", "First.", ""],
@@ -1302,44 +1307,44 @@ fn vip_marks_build_in_mark_order_past_the_bugs() {
             ready("sha3", "B."),
         ],
     );
-    w.vips = vec![mark("C."), mark("A."), mark("B.")];
+    w.lifted = vec![high("C."), high("A."), high("B.")];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C.", "A.", "B."]);
     assert_eq!(w.pasts, [true, true, true]);
-    assert_eq!(w.count("vip done"), 3);
-    assert!(w.vips.is_empty());
+    assert_eq!(w.count("left the queue"), 3);
+    assert!(w.lifted.is_empty());
 }
 
 #[test]
-fn a_vip_pass_clears_the_bugs_count() {
+fn a_high_pass_clears_the_bugs_count() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
-    (w.vips, w.bug_counts, w.stop_after) = (vec![mark("C.")], vec![2], 1);
+    (w.lifted, w.bug_counts, w.stop_after) = (vec![high("C.")], vec![2], 1);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C."]);
     assert!(w.marks.contains(&0) && !w.marks.contains(&2));
 }
 
 #[test]
-fn your_pause_holds_a_vip_mark() {
+fn your_pause_holds_a_high_item() {
     let mut w = kit("", &["First.", "Third."], vec![ready("sha1", "Second.")]);
-    w.vips = vec![mark("Second.")];
+    w.lifted = vec![high("Second.")];
     w.on_ready = Some(|w| {
         w.stopping = true;
         false
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.tasks.is_empty());
-    assert_eq!(w.vips, [mark("Second.")]);
+    assert_eq!(w.lifted, [high("Second.")]);
 }
 
-fn marked_once(w: &mut Kit) {
+fn lifted_once(w: &mut Kit) {
     if !w.asked {
-        (w.asked, w.vips) = (true, vec![mark("Second.")]);
+        (w.asked, w.lifted) = (true, vec![high("Second.")]);
     }
 }
 
 #[test]
-fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
+fn a_high_item_built_on_a_held_item_stays_high_and_builds_again() {
     let mut w = kit(
         "",
         &["First.", "First.", "First.", ""],
@@ -1350,16 +1355,16 @@ fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
         ],
     );
     w.ships = vec!["held".into()];
-    w.on_session = Some(marked_once);
+    w.on_session = Some(lifted_once);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built()[1..], ["Second.", "Second."]);
     assert_eq!(w.pasts, [false, true]);
-    assert_eq!(w.count("vip done"), 1);
+    assert_eq!(w.count("left the queue"), 1);
     assert_eq!(w.count("follow"), 0, "{:?}", w.steps);
 }
 
 #[test]
-fn a_vip_build_cut_off_keeps_its_mark() {
+fn a_high_build_cut_off_stays_high() {
     let mut limited = ended("", "opus");
     (limited.limited, limited.limit_wait) = (
         true,
@@ -1373,25 +1378,25 @@ fn a_vip_build_cut_off_keeps_its_mark() {
         &["First.", "First.", ""],
         vec![limited, ready("sha1", "Second.")],
     );
-    w.vips = vec![mark("Second.")];
+    w.lifted = vec![high("Second.")];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let steps: Vec<&String> = w
         .steps
         .iter()
-        .filter(|s| *s == "vip done" || s.starts_with("session"))
+        .filter(|s| *s == "left the queue" || s.starts_with("session"))
         .collect();
-    assert_eq!(steps, ["session build", "session build", "vip done"]);
+    assert_eq!(steps, ["session build", "session build", "left the queue"]);
 }
 
 #[test]
-fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
+fn an_item_made_high_during_the_wait_before_a_session_goes_first() {
     let mut w = kit(
         "",
         &["First.", "First.", ""],
         vec![ready("sha1", "Second."), ready("sha2", "First.")],
     );
     w.on_ready = Some(|w| {
-        marked_once(w);
+        lifted_once(w);
         true
     });
     run(&mut w);
@@ -1543,9 +1548,9 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
 }
 
 #[test]
-fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
+fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
-    (w.vips, w.gates) = (vec![mark("C.")], vec![false]);
+    (w.lifted, w.gates) = (vec![high("C.")], vec![false]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let at = |line: &str| {
         w.said
@@ -1568,13 +1573,13 @@ fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
 }
 
 #[test]
-fn a_vip_part_starts_after_the_last_one_is_pushed_when_the_gate_opens() {
+fn a_high_part_starts_after_the_last_one_is_pushed_when_the_gate_opens() {
     let mut w = kit(
         "",
         &["First.", "First.", ""],
         vec![ready("sha1", "C."), ready("sha2", "C.")],
     );
-    (w.vips, w.gates, w.hide_shipping) = (vec![mark("C.")], vec![true, false], true);
+    (w.lifted, w.gates, w.hide_shipping) = (vec![high("C.")], vec![true, false], true);
     w.ships = vec!["shipped".into(); 2];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session build"), 2, "{:?}", w.steps);
@@ -1605,7 +1610,7 @@ fn a_held_commit_ships_with_the_gate_shut_once_bugs_are_empty() {
 }
 
 #[test]
-fn a_lane_with_no_vip_and_nothing_held_starts_nothing_at_a_shut_gate() {
+fn a_lane_with_nothing_high_and_nothing_held_starts_nothing_at_a_shut_gate() {
     let mut w = kit("", &[""], vec![]);
     w.gates = vec![false];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
@@ -1728,50 +1733,58 @@ fn an_item_with_no_parts_left_lets_the_next_item_start_during_its_check() {
 }
 
 #[test]
-fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
+fn a_high_item_with_parts_left_keeps_its_builder() {
     let mut w = kit(
         "",
         &[],
         vec![
-            ready("v1", "VIP."),
-            ready("v2", "VIP."),
+            ready("v1", "High."),
+            ready("v2", "High."),
+            ready("f1", "Fresh."),
             ready("p1", "Plain."),
         ],
     );
-    w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
+    w.lifted = vec![lift(pick("High.", "Built in 2 parts: (1) one; (2) two."))];
     w.raw_work = Some(vec![
-        pick("VIP.", "Built in 2 parts: (1) one; (2) two."),
+        lift(pick("High.", "Built in 2 parts: (1) one; (2) two.")),
         pick("Plain.", "plain"),
     ]);
     w.hide_shipping = true;
-    w.stop_after = 3;
+    w.stop_after = 4;
     w.on_session = Some(|k| {
         if k.tasks.len() == 1 {
             k.part_files
-                .push(("VIP.".into(), 1, pick("VIP.", &two_parts(1)).text));
+                .push(("High.".into(), 1, pick("High.", &two_parts(1)).text));
+            let parts = lift(pick("High.", "Built in 2 parts: (1) one; (2) two."));
+            k.lifted = vec![high("Fresh."), parts.clone()];
+            k.raw_work = Some(vec![high("Fresh."), parts, pick("Plain.", "plain")]);
         }
     });
     w.on_shipped = Some(|k| {
         k.part_files.clear();
         if k.shipped_count == 1 {
-            let next = pick(
-                "VIP.",
+            let next = lift(pick(
+                "High.",
                 "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
-            );
-            k.vips = vec![next.clone()];
-            k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
+            ));
+            k.lifted = vec![high("Fresh."), next.clone()];
+            k.raw_work = Some(vec![high("Fresh."), next, pick("Plain.", "plain")]);
+        } else if k.shipped_count == 2 {
+            k.lifted = vec![high("Fresh.")];
+            k.raw_work = Some(vec![high("Fresh."), pick("Plain.", "plain")]);
         } else {
-            k.vips.clear();
+            k.lifted.clear();
             k.raw_work = Some(vec![pick("Plain.", "plain")]);
         }
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.built(), ["VIP.", "VIP.", "Plain."]);
+    assert_eq!(w.built(), ["High.", "High.", "Fresh.", "Plain."]);
     assert_eq!(
         w.said_like(&["start: "]),
         [
-            "start: VIP.",
-            "start: VIP. (while the item before is tested)",
+            "start: High.",
+            "start: High. (while the item before is tested)",
+            "start: Fresh. (while the item before is tested)",
             "start: Plain. (while the item before is tested)"
         ]
     );
@@ -1779,15 +1792,15 @@ fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
     let mut last = kit(
         "",
         &[],
-        vec![ready("v2", "VIP last."), ready("p1", "Plain.")],
+        vec![ready("v2", "High last."), ready("p1", "Plain.")],
     );
-    last.vips = vec![pick(
-        "VIP last.",
+    last.lifted = vec![pick(
+        "High last.",
         "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
     )];
     last.raw_work = Some(vec![
         pick(
-            "VIP last.",
+            "High last.",
             "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
         ),
         pick("Plain.", "plain"),
@@ -1795,7 +1808,7 @@ fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
     last.hide_shipping = true;
     last.stop_after = 2;
     assert_eq!(run(&mut last), LoopEnd::Stopped);
-    assert_eq!(last.built(), ["VIP last.", "Plain."]);
+    assert_eq!(last.built(), ["High last.", "Plain."]);
     assert!(
         last.says("start: Plain. (while the item before is tested)"),
         "{:?}",
@@ -1835,11 +1848,11 @@ fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
 }
 
 #[test]
-fn a_first_commit_for_a_vip_item_with_parts_left_waits_for_its_ship() {
-    let mut w = kit("", &[], vec![ready("v2", "VIP.")]);
-    w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
+fn a_first_commit_for_a_high_item_with_parts_left_waits_for_its_ship() {
+    let mut w = kit("", &[], vec![ready("v2", "High.")]);
+    w.lifted = vec![pick("High.", "Built in 2 parts: (1) one; (2) two.")];
     w.raw_work = Some(vec![
-        pick("VIP.", "Built in 2 parts: (1) one; (2) two."),
+        pick("High.", "Built in 2 parts: (1) one; (2) two."),
         pick("Plain.", "plain"),
     ]);
     w.hide_shipping = true;
@@ -1847,16 +1860,16 @@ fn a_first_commit_for_a_vip_item_with_parts_left_waits_for_its_ship() {
     w.on_shipped = Some(|k| {
         if k.shipped_count == 1 {
             let next = pick(
-                "VIP.",
+                "High.",
                 "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
             );
-            k.vips = vec![next.clone()];
+            k.lifted = vec![next.clone()];
             k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
         }
     });
     assert_eq!(BuildLoop::run(&mut w, "v1"), LoopEnd::Stopped);
-    assert_eq!(w.built(), ["VIP."]);
-    assert_eq!(w.said_like(&["start: "]), ["start: VIP."]);
+    assert_eq!(w.built(), ["High."]);
+    assert_eq!(w.said_like(&["start: "]), ["start: High."]);
     assert!(
         w.tasks[0].contains("Part 1 built 2026-11-24")
             && w.tasks[0].contains("build on commit main0"),
@@ -1981,13 +1994,13 @@ fn a_first_commit_of_a_plain_item_with_parts_left_waits_for_its_ship() {
 }
 
 #[test]
-fn a_vip_with_no_parts_built_between_keeps_the_half_built_item() {
+fn a_high_item_with_no_parts_built_between_keeps_the_half_built_item() {
     let mut w = kit(
         "",
         &[],
         vec![
             ready("p1", "Parts."),
-            ready("v1", "VIP."),
+            ready("v1", "High."),
             ready("p2", "Parts."),
         ],
     );
@@ -1999,21 +2012,21 @@ fn a_vip_with_no_parts_built_between_keeps_the_half_built_item() {
     w.stop_after = 3;
     w.on_shipped = Some(|k| {
         if k.shipped_count == 1 {
-            k.vips = vec![pick("VIP.", "plain")];
+            k.lifted = vec![pick("High.", "plain")];
             k.raw_work = Some(vec![
                 pick("Other.", "plain"),
                 pick(
                     "Parts.",
                     "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.",
                 ),
-                pick("VIP.", "plain"),
+                pick("High.", "plain"),
             ]);
         } else {
-            k.vips.clear();
+            k.lifted.clear();
         }
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.built(), ["Parts.", "VIP.", "Parts."]);
+    assert_eq!(w.built(), ["Parts.", "High.", "Parts."]);
 }
 
 fn two_parts(built: u32) -> String {

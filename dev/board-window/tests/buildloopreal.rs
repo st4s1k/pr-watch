@@ -440,9 +440,9 @@ fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
         "its batch build made no commit for it"
     );
     assert_eq!(
-        real.vip_item().unwrap().title,
+        real.first_lifted().unwrap().title,
         "B test.",
-        "the retried item is VIP: the loop takes it first"
+        "the retried item is high: the loop takes it first"
     );
     assert!(log(&w.q).contains("[testfix]   retry alone \"B test.\": its batch build made no commit for it (top of the queue, built alone next)\n"), "{}", log(&w.q));
     assert!(
@@ -595,8 +595,8 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
 }
 
 #[test]
-fn real_vip_item_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
-    let w = ready("vip-parts-real");
+fn the_lifted_pick_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
+    let w = ready("high-parts-real");
     fs::write(
         w.q.tools.join("state/sessions.json"),
         r#"{"bugs": {"builders": 2}}"#,
@@ -604,61 +604,38 @@ fn real_vip_item_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
     .unwrap();
     let mut one = real_of(&w, "bugs", "");
     let mut two = real_of(&w, "bugs", "2");
-    put(
-        &w.q,
-        "queued",
-        "bugs",
-        "vip-parts",
-        "VIP parts.",
-        json!({}),
-        true,
-    );
-    put(
-        &w.q,
-        "queued",
-        "bugs",
-        "vip-plain",
-        "VIP plain.",
-        json!({}),
-        true,
-    );
+    for (id, title) in [("high-parts", "High parts."), ("high-plain", "High plain.")] {
+        let high = json!({"priority": "high"});
+        put(&w.q, "queued", "bugs", id, title, high, true);
+    }
     fs::write(
-        w.q.pairs.root.join("items/vip-parts.md"),
+        w.q.pairs.root.join("items/high-parts.md"),
         "Built in 2 parts: (1) one; (2) two.\n",
     )
     .unwrap();
-    fs::write(
-        w.q.tools.join("state/vip-bugs.json"),
-        json!([
-            {"item": "vip-parts", "title": "VIP parts.", "who": "you", "at": ""},
-            {"item": "vip-plain", "title": "VIP plain.", "who": "you", "at": ""}
-        ])
-        .to_string(),
-    )
-    .unwrap();
-    let sha = commit(&w, "VIP parts, part 1: one");
-    one.ship(&sha, "VIP parts.", true);
-    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
-    assert_eq!(two.vip_item().unwrap().title, "VIP plain.");
+    let sha = commit(&w, "High parts, part 1: one");
+    one.ship(&sha, "High parts.", true);
+    assert_eq!(one.first_lifted().unwrap().title, "High parts.");
+    assert_eq!(two.first_lifted().unwrap().title, "High plain.");
 
-    let part_file = w.q.tools.join("state/items/bugs-vip-parts.part-1.item");
+    let part_file = w.q.tools.join("state/items/bugs-high-parts.part-1.item");
     fs::create_dir_all(part_file.parent().unwrap()).unwrap();
-    fs::write(&part_file, "**VIP parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n").unwrap();
-    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
+    fs::write(&part_file, "**High parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n").unwrap();
+    assert_eq!(one.first_lifted().unwrap().title, "High parts.");
 
-    fs::write(&part_file, "**VIP parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.\n").unwrap();
-    assert_eq!(one.vip_item().unwrap().title, "VIP plain.");
+    fs::write(&part_file, "**High parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.\n").unwrap();
+    assert_eq!(one.first_lifted().unwrap().title, "High plain.");
 
     fs::write(&part_file, "").unwrap();
-    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
+    assert_eq!(one.first_lifted().unwrap().title, "High parts.");
 
     fs::remove_file(&part_file).unwrap();
     fs::write(
-        w.q.pairs.root.join("items/vip-parts.md"),
+        w.q.pairs.root.join("items/high-parts.md"),
         "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n",
     )
     .unwrap();
-    assert_eq!(one.vip_item().unwrap().title, "VIP plain.");
+    assert_eq!(one.first_lifted().unwrap().title, "High plain.");
 
     fs::write(w.tmp.join("go"), "").unwrap();
     assert_eq!(one.shipped(), "shipped");
@@ -745,29 +722,6 @@ fn a_fresh_build_clears_a_stale_plain_file_but_keeps_the_one_in_its_checks() {
 }
 
 #[test]
-fn real_vip_item_follows_the_order_vip_move_leaves() {
-    let w = ready("vip-move-real");
-    let mut real = real_of(&w, "bugs", "");
-    for (id, title) in [("vip-a", "VIP a."), ("vip-b", "VIP b.")] {
-        put(&w.q, "queued", "bugs", id, title, json!({}), true);
-        assert_eq!(
-            prw_dev::queue::vip::Vip(&w.q)
-                .on(&["bugs".to_string(), id.to_string()], "you", "")
-                .code,
-            0
-        );
-    }
-    assert_eq!(real.vip_item().unwrap().title, "VIP a.");
-    assert_eq!(
-        prw_dev::queue::vip::Vip(&w.q)
-            .shift(&["bugs".to_string(), "vip-b".to_string(), "up".to_string()])
-            .code,
-        0
-    );
-    assert_eq!(real.vip_item().unwrap().title, "VIP b.");
-}
-
-#[test]
 fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
     use prw_dev::ship::World;
     let w = ready("held-by-hand");
@@ -802,26 +756,4 @@ fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
 
     fs::write(state.join("holds.json"), r#"{"paused": {"all": "x"}}"#).unwrap();
     assert_eq!(held(&mut ship), ["a-bug", "b-bug", "c-bug"]);
-}
-
-#[test]
-fn real_vip_item_follows_the_item_id_when_the_title_was_reworded() {
-    let w = ready("vip-reworded-real");
-    let mut one = real_of(&w, "bugs", "");
-    put(
-        &w.q,
-        "queued",
-        "bugs",
-        "vip-reworded",
-        "The new wording.",
-        json!({}),
-        true,
-    );
-    fs::write(
-        w.q.tools.join("state/vip-bugs.json"),
-        json!([{"item": "vip-reworded", "title": "The old wording.", "who": "you", "at": ""}])
-            .to_string(),
-    )
-    .unwrap();
-    assert_eq!(one.vip_item().unwrap().title, "The new wording.");
 }

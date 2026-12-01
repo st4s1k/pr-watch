@@ -59,7 +59,7 @@ impl How {
                 part.stderr(err);
             }
             if past {
-                part.env("VIP", "1");
+                part.env("LIFTED", "1");
             }
             let ran = part.status();
             let code = ran.as_ref().ok().map(|status| status.code().unwrap_or(1));

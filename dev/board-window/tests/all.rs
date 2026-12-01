@@ -109,6 +109,7 @@ mod pre_commit_hook;
 mod pre_push_hook;
 mod pressheld;
 mod procs;
+mod priority;
 mod progress;
 mod push;
 mod queue;

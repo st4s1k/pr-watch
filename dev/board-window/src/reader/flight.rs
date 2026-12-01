@@ -3,7 +3,7 @@ use super::building::{Building, Session};
 use super::fold::Fold;
 use super::hang::{self, Note, Step};
 use super::holds::Holds;
-use super::items::{self, dots_off, Kind, Size};
+use super::items::{self, dots_off, Kind, Priority, Size};
 use super::lanes::{stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
@@ -16,7 +16,7 @@ use super::ship::ShipTimes;
 use super::shipped::{own_suites, shipped};
 use super::shipping::{Ship, StageState, CHECKED, ITEM_CHANGED};
 use super::stages::{self, Stage, StageName};
-use super::vipneeds;
+use super::priorityneeds;
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -51,7 +51,7 @@ pub struct Flight {
     #[serde(default)]
     pub release_eta: String,
     #[serde(default)]
-    pub vip: bool,
+    pub priority: Priority,
     #[serde(default)]
     pub check_logs: Vec<(String, String)>,
     #[serde(default)]
@@ -187,7 +187,7 @@ pub(super) struct Ctx<'a> {
     pub(super) cargo: bool,
     pub(super) waited: Option<Timestamp>,
     pub(super) asleep: Vec<Note>,
-    pub(super) vip: &'a [String],
+    pub(super) lifted: &'a [(String, Priority)],
 }
 
 impl Ctx<'_> {
@@ -292,7 +292,7 @@ pub fn read(
     let cargo_lock = home
         .map(|home| Cargo::holders(&home, &mut |path| kept.read(path)))
         .unwrap_or_default();
-    let vip = vipneeds::lifted(kept, with.tools);
+    let lifted = priorityneeds::lifted(kept, with.tools);
     let asleep = hang::notes(
         &kept
             .read(&DevHome::of(with.tools).join("state/.mac-sleep"))
@@ -342,7 +342,7 @@ pub fn read(
             cargo,
             waited,
             asleep: asleep.clone(),
-            vip: &vip,
+            lifted: &lifted,
         };
         out.push((row.key, lane(kept, &c)));
     }
@@ -478,7 +478,7 @@ pub(super) struct ItemFile {
     pub size: Option<Size>,
     pub kind: Option<Kind>,
     pub md: Vec<String>,
-    pub vip: bool,
+    pub priority: Priority,
 }
 
 pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
@@ -494,13 +494,13 @@ pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
                 .iter()
                 .map(|p| kept.read(&queue.join(p)).unwrap_or_default())
                 .collect();
-            let vip = c.vip.contains(&i.id);
+            let priority = priorityneeds::level_of(c.lifted, &i.id, i.priority());
             return ItemFile {
                 id: i.id,
                 size: Some(i.size),
                 kind: Some(i.kind),
                 md,
-                vip,
+                priority,
             };
         }
     }
@@ -536,7 +536,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         size,
         kind,
         md: parts,
-        vip,
+        priority,
     } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
     let sized = (
@@ -612,7 +612,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         since: hm(began),
         by: None,
         release_eta: hm(c.now + SignedDuration::from_secs_f64((left + u.push + u.release) * 60.0)),
-        vip,
+        priority,
         check_logs: vec![],
         parts: row,
         step: None,

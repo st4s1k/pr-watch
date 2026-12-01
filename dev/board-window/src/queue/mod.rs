@@ -5,6 +5,7 @@ pub mod found;
 pub mod pairs;
 pub mod partfiles;
 pub mod pictures;
+pub mod priority;
 pub mod ran;
 pub mod scrub;
 pub mod specs;
@@ -296,6 +297,9 @@ impl Queue {
             cut: got.item.cut.or(old.cut),
             done: got.item.done.or(old.done),
             group: old.group,
+            priority: old.priority,
+            priority_by: old.priority_by,
+            vip: old.vip,
             steps: old.steps,
             content: old.content,
             ..got.item
@@ -382,6 +386,12 @@ impl Queue {
         }
         let size = serde_json::from_value(serde_json::json!(size))
             .map_err(|e| Error::Unread(format!("{}: {e}", Pairs::rel_of("queued", lane, &id))))?;
+        let top = parts
+            .iter()
+            .max_by_key(|p| (p.priority(), p.priority_by.as_deref() == Some("maintainer")))
+            .expect("a fold has parts")
+            .clone()
+            .modern();
         let made = Item {
             id: id.clone(),
             title: title.to_string(),
@@ -400,6 +410,8 @@ impl Queue {
             parked: None,
             cut: None,
             done: None,
+            priority: top.priority,
+            priority_by: top.priority_by,
             vip: None,
         };
         self.pairs.write("queued", &made)?;
@@ -407,7 +419,6 @@ impl Queue {
         for part in ids {
             let _ = fs::remove_file(self.pairs.root.join(Pairs::rel_of("queued", lane, part)));
         }
-        Vip(self).folded(lane, ids, &id, title)?;
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!(
             "{lane}: folded {} items into {title} by {}",
@@ -841,7 +852,6 @@ impl Queue {
 
     pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
-        let vip = Vip(self).marks(lane).iter().any(|m| m["item"] == name);
         let done = if is_version(mark) {
             Done {
                 sha: None,
@@ -860,14 +870,10 @@ impl Queue {
             "done",
             |i| Item {
                 done: Some(done),
-                vip: if vip { Some(true) } else { i.vip },
                 ..i
             },
             &format!("done {mark}"),
         )?;
-        if vip {
-            let _ = Vip(self).done(lane, name);
-        }
         Ok(went)
     }
 

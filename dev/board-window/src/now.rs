@@ -1,7 +1,7 @@
 use crate::read::{errors, holds, queue, usage};
 use crate::reader::gaterule::Gate;
 use crate::reader::holds::{now_hm, By, Holds, Pause};
-use crate::reader::items::Listed;
+use crate::reader::items::{Listed, Priority};
 use crate::reader::queue::QueueRow;
 use crate::rowstate::LANES;
 use serde_json::{json, Value};
@@ -90,13 +90,15 @@ impl Press {
                     q.rows
                         .iter_mut()
                         .filter(|x| x.title == word(2))
-                        .for_each(|x| x.vip = on)
+                        .for_each(|x| {
+                            x.priority = if on { Priority::High } else { Priority::Medium }
+                        })
                 });
             }
             "vip-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
                 let marked: Vec<usize> = (0..q.rows.len())
                     .filter(|&i| {
-                        q.rows[i].vip && q.rows[i].lifted_by.is_none() && !q.rows[i].building
+                        q.rows[i].priority.goes_first() && q.rows[i].lifted_by.is_none() && !q.rows[i].building
                     })
                     .collect();
                 let at = marked.iter().position(|&i| q.rows[i].title == word(2));

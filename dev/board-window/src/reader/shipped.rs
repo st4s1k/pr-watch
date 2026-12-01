@@ -300,7 +300,7 @@ pub(super) fn shipped(
         size,
         kind,
         md: parts,
-        vip,
+        priority,
     } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
     let place = Where {
@@ -347,7 +347,7 @@ pub(super) fn shipped(
         since: String::new(),
         by: None,
         release_eta,
-        vip,
+        priority,
         check_logs: super::flight::ship_logs(&commit),
         parts: row,
         step: None,

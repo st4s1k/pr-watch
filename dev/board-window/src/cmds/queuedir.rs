@@ -5,6 +5,7 @@ use crate::loops::handholds::HandHolds;
 use crate::queue::pictures::Waits;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
+use crate::reader::items::Priority;
 use crate::Error;
 use std::path::Path;
 
@@ -90,6 +91,17 @@ fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     }
 }
 
+fn synced(q: &Queue) -> Went {
+    if let Err(why) = Priority::convert(q) {
+        q.not_queued(&format!("queue check: VIP marks not converted: {why}"));
+    }
+    if q.sync() {
+        Went::Pushed
+    } else {
+        Went::NotPushed
+    }
+}
+
 fn wanted(how: &str, count: usize) -> bool {
     match how {
         "ensure" | "sync" => count == 1,
@@ -125,8 +137,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     with_lock(&lock, || match how {
-        "sync" if q.sync() => Went::Pushed,
-        "sync" => Went::NotPushed,
+        "sync" => synced(q),
         "fold" => fold(q, word(1), word(2), word(3), &args[4..]),
         _ => change(q, how, word(1), word(2), word(3), word(4)),
     })

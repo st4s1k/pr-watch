@@ -1,5 +1,6 @@
 use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
+use super::items::Priority;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
@@ -23,7 +24,7 @@ pub struct DoneRow {
     #[serde(default)]
     pub size: String,
     #[serde(default)]
-    pub vip: bool,
+    pub priority: Priority,
 }
 
 pub type LaneDone = Result<Vec<DoneRow>, String>;
@@ -106,7 +107,7 @@ fn item_of(
     tools: &Path,
     id: &str,
     c: &Commit,
-) -> (String, String, bool) {
+) -> (String, String, Priority) {
     let queue = DevHome::of(tools).join("queue");
     let base = c.file.rsplit('/').next().unwrap_or(&c.file);
     let done = format!("done/{id}/{base}");
@@ -129,8 +130,19 @@ fn item_of(
     (
         md.unwrap_or_default().trim().to_string(),
         size,
-        json["vip"] == true,
+        priority_of(&json),
     )
+}
+
+fn priority_of(json: &Value) -> Priority {
+    json["priority"]
+        .as_str()
+        .and_then(Priority::of_word)
+        .unwrap_or(if json["vip"] == true {
+            Priority::High
+        } else {
+            Priority::Medium
+        })
 }
 
 fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
@@ -161,7 +173,7 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
         sonar: String::new(),
         md: String::new(),
         size: String::new(),
-        vip: false,
+        priority: Priority::default(),
     }
 }
 
@@ -215,11 +227,11 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
             Ok(rows
                 .into_iter()
                 .map(|(at, sha, c)| {
-                    let (md, size, vip) = item_of(kept, &repo, tools, id, c);
+                    let (md, size, priority) = item_of(kept, &repo, tools, id, c);
                     DoneRow {
                         md,
                         size,
-                        vip,
+                        priority,
                         ..row(at, sha, c)
                     }
                 })

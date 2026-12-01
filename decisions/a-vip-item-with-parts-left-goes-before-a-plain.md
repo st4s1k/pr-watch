@@ -18,3 +18,5 @@ VIP item with parts left wins the builder over a plain item."
 
 Then (2026-11-23, later). The builder does not wait for the last part's push. It builds the next part on the part in its
 checks, as "Part N+1 of an item starts from part N's checked commit while part N is still in its checks" says.
+
+Then (2026-12-01). A high item with parts left keeps this rule. See "A queue item has a priority: low, medium, high or urgent; it replaces VIP".

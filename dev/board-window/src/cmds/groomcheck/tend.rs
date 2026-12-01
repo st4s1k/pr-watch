@@ -7,7 +7,7 @@ use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
 use crate::reader::order::Order;
-use crate::reader::vipneeds;
+use crate::reader::priorityneeds;
 use crate::reader::{runner, runners, Kept};
 use crate::Error;
 use jiff::Timestamp;
@@ -216,7 +216,10 @@ pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());
-    let vip = vipneeds::lifted(&mut Kept::default(), tools);
+    let vip: Vec<String> = priorityneeds::lifted(&mut Kept::default(), tools)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     let moves = plan(
         &w,
         &holds,

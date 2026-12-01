@@ -213,7 +213,7 @@ impl<'a> Run<'a> {
         true
     }
 
-    pub fn ship_ready(&mut self, built: &str, item: &str, text: &str, vip: bool) -> bool {
+    pub fn ship_ready(&mut self, built: &str, item: &str, text: &str, lifted: bool) -> bool {
         let before = self.base.clone();
         let (same, parks) = (
             self.shipping && same_title(&self.shipping_title, item),
@@ -233,7 +233,7 @@ impl<'a> Run<'a> {
                 return true;
             }
             self.held = false;
-            let kept = if vip {
+            let kept = if lifted {
                 built.to_string()
             } else {
                 self.w.follow(built, &before, item)
@@ -281,7 +281,7 @@ impl<'a> Run<'a> {
             sha = moved;
         }
         let (more, newest) = self.parts_of_ship(item, text);
-        self.w.ship(&sha, item, vip);
+        self.w.ship(&sha, item, lifted);
         self.shipping = true;
         self.shipping_title = item.to_string();
         self.parts_left = more;
@@ -328,16 +328,16 @@ impl<'a> Run<'a> {
         if self.shipping && self.parts_left && self.newest.is_empty() && !self.wait_for_parts() {
             return Err(STOPPING);
         }
-        let mut vip = self.w.vip_item();
+        let mut lifted = self.w.first_lifted();
         if self.shipping
-            && vip.as_ref().is_some_and(|v| {
+            && lifted.as_ref().is_some_and(|v| {
                 self.shipping_title.is_empty() && self.has_parts_left(&v.title, &v.text)
             })
         {
             if !self.wait_for_parts() {
                 return Err(STOPPING);
             }
-            vip = self.w.vip_item();
+            lifted = self.w.first_lifted();
         }
         let shut = !off && !self.w.gate();
         if shut && self.shipping && !self.finish(false) {
@@ -347,7 +347,7 @@ impl<'a> Run<'a> {
             return Err(self.wait(|w| lock.wait(w)));
         }
         if self.w.lane().is_empty() {
-            let queued = if vip.is_some() {
+            let queued = if lifted.is_some() {
                 self.w.mark_bugs(0);
                 0
             } else {
@@ -355,14 +355,14 @@ impl<'a> Run<'a> {
             };
             self.held = false;
             if queued > 0 {
-                return Err(self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.vip_item().is_some())));
+                return Err(self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.first_lifted().is_some())));
             }
         }
         self.w.fetch();
-        if self.shipping && vip.is_none() && self.w.held_behind() && !self.finish(false) {
+        if self.shipping && lifted.is_none() && self.w.held_behind() && !self.finish(false) {
             return Err(STOPPING);
         }
-        if !self.shipping && vip.is_none() {
+        if !self.shipping && lifted.is_none() {
             if let Some((sha, title)) = self.w.resumable().filter(|(_, title)| self.w.claim(title))
             {
                 let text = self.w.item_text(&title);
@@ -399,7 +399,7 @@ impl<'a> Run<'a> {
         let mut work = self.w.work_at(&from);
         if self.shipping && !self.newest.is_empty() {
             let (title, newest) = (self.shipping_title.clone(), self.newest.clone());
-            for pick in vip
+            for pick in lifted
                 .iter_mut()
                 .chain(work.iter_mut())
                 .filter(|p| same_title(&p.title, &title))
@@ -407,14 +407,14 @@ impl<'a> Run<'a> {
                 pick.text = newest.clone();
             }
         }
-        if !std::mem::replace(&mut self.seeded, true) && self.keep_item.is_empty() && vip.is_none()
+        if !std::mem::replace(&mut self.seeded, true) && self.keep_item.is_empty() && lifted.is_none()
         {
             self.keep_item = work
                 .iter()
                 .find(|p| Parts::half_built(&p.text))
                 .map_or(String::new(), |p| p.title.clone());
         }
-        if vip.is_none() && work.is_empty() {
+        if lifted.is_none() && work.is_empty() {
             if !self.finish(false) {
                 return Err(STOPPING);
             }
@@ -427,7 +427,7 @@ impl<'a> Run<'a> {
             });
         }
         self.w.set_idle(false);
-        Ok((vip, work, from))
+        Ok((lifted, work, from))
     }
 
     fn wait(&mut self, wait: impl FnOnce(&mut dyn BuildWorld)) -> Next {
@@ -444,7 +444,7 @@ impl<'a> Run<'a> {
     }
 
     pub fn pass(&mut self, lock: &mut LockGate, bugs: &mut BugsLook, code: &str) -> Next {
-        let (vip, work, from) = match self.pick(lock, bugs, code) {
+        let (lifted, work, from) = match self.pick(lock, bugs, code) {
             Ok(picked) => picked,
             Err(next) => return next,
         };
@@ -455,13 +455,17 @@ impl<'a> Run<'a> {
                     .cloned()
             })
             .flatten();
-        if vip.is_none() && kept.is_none() {
+        if lifted.is_none() && kept.is_none() {
             self.keep_item.clear();
         }
-        let Some(pick) = vip.clone().or(kept).or_else(|| work.first().cloned()) else {
+        let ahead = match (lifted.clone(), kept) {
+            (Some(lifted), Some(kept)) if kept.level >= lifted.level => Some(kept),
+            (lifted, kept) => lifted.or(kept),
+        };
+        let Some(pick) = ahead.or_else(|| work.first().cloned()) else {
             return Next::Again;
         };
-        if vip.is_none() && self.built.stuck(&pick.text) {
+        if lifted.is_none() && self.built.stuck(&pick.text) {
             if !self.finish(false) {
                 return STOPPING;
             }
@@ -482,7 +486,7 @@ impl<'a> Run<'a> {
         if !self.w.ready() {
             return self.again_on(from);
         }
-        if self.w.vip_item().map(|now| now.name) != vip.as_ref().map(|vip| vip.name.clone()) {
+        if self.w.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone()) {
             return self.again_on(from);
         }
         if !self.w.claim(&pick.title) {
@@ -499,7 +503,7 @@ impl<'a> Run<'a> {
             self.built.again();
             return self.again_on(from);
         }
-        let picked = if self.w.lane() == "testfix" && vip.is_none() {
+        let picked = if self.w.lane() == "testfix" && lifted.is_none() {
             BatchItem::pick(&work)
         } else {
             vec![]
@@ -534,15 +538,7 @@ impl<'a> Run<'a> {
         })
         .expect("its build folder is always made clean");
         self.w.sweep("used");
-        let cut = end.stopped || end.cut_off();
-        let over = end.result.starts_with("WAITING")
-            || !EndWords(&end.result).cannot_check().is_empty()
-            || !EndWords(&end.result).crate_cycle().is_empty()
-            || !cut;
-        if vip.is_some() && !end.result.starts_with("READY") && over {
-            self.w.vip_done(&pick.name);
-        }
-        self.ended(&end, &pick, from, &batch, vip.is_some())
+        self.ended(&end, &pick, from, &batch, lifted.is_some())
     }
 
     fn ended(
@@ -551,7 +547,7 @@ impl<'a> Run<'a> {
         pick: &Pick,
         from: String,
         batch: &[BatchItem],
-        vip: bool,
+        lifted: bool,
     ) -> Next {
         let item = pick.title.as_str();
         let (sha, cannot) = (
@@ -578,7 +574,7 @@ impl<'a> Run<'a> {
                 return self.again_on(from);
             }
             if (batch.len() > 1 && !self.retry_unbuilt(batch, &from, sha))
-                || !self.ship_ready(sha, item, &pick.text, vip)
+                || !self.ship_ready(sha, item, &pick.text, lifted)
             {
                 return STOPPING;
             }

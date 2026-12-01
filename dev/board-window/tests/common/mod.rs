@@ -375,6 +375,13 @@ impl Tools {
         fs::write(at, text).unwrap();
     }
 
+    pub fn priority(&self, sub: &str, id: &str, level: &str) {
+        let at = self.0.join(format!("queue/{sub}/{id}.json"));
+        let mut item: Value = serde_json::from_str(&fs::read_to_string(&at).unwrap()).unwrap();
+        item["priority"] = level.into();
+        fs::write(at, item.to_string()).unwrap();
+    }
+
     pub fn item(&self, sub: &str, id: &str, extra: Value) {
         let lane = sub.rsplit('/').next().unwrap();
         let mut item = serde_json::json!({"id": id, "title": format!("Title of {id}."), "size": "S", "kind": "feature",

@@ -22,6 +22,7 @@ fn item(n: u32, size: &str, tests: &[String], extra: &str) -> Pick {
         ),
         title,
         size: size.into(),
+        ..Pick::default()
     }
 }
 

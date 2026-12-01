@@ -57,6 +57,19 @@ pub struct QueueRow {
 }
 
 impl QueueRow {
+    pub fn left_cost(&self) -> f64 {
+        let left = self
+            .parts
+            .as_ref()
+            .and_then(|p| {
+                p.total
+                    .map(|total| (total + 1).saturating_sub(p.part.max(1)))
+            })
+            .unwrap_or(1);
+        let builds = left.saturating_sub(u32::from(self.building));
+        self.cost.unwrap_or(0.0) * f64::from(builds)
+    }
+
     pub fn picture_words(&self) -> &'static str {
         match (self.picture.is_empty(), self.no_agent) {
             (true, _) => "",

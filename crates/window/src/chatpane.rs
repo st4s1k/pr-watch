@@ -4,7 +4,7 @@ use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::{DraftGo, DraftRow};
 use crate::sessions::Watch;
-use eframe::egui::{Align, Button, Frame, Margin, Panel, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Button, Frame, Label, Layout, Margin, Panel, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -182,7 +182,9 @@ impl ChatPane<'_> {
         go: &mut Option<ChatGo>,
     ) {
         for message in &thread.messages {
-            if message.kind == "draft" && !self.state.draft.is_ready() {
+            if message.kind == "draft"
+                && (Thread::is_empty_draft(message) || !self.state.draft.is_ready())
+            {
                 continue;
             }
             let fresh = divider == Some(message.n);
@@ -215,27 +217,9 @@ impl ChatPane<'_> {
         let ended = thread.chat.is_ended();
         if thread.busy && !ended {
             ui.add_space(theme::SMALL_GAP);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-                prw_ui::spin::Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                let began = clock::parse(&thread.now_since).filter(|_| !thread.working.is_empty());
-                let words = match began {
-                    Some(began) => {
-                        ui.ctx()
-                            .request_repaint_after(std::time::Duration::from_secs(1));
-                        RichText::new(format!(
-                            "{} \u{b7} {}",
-                            thread.working,
-                            clock::held(clock::now() - began)
-                        ))
-                    }
-                    None => RichText::new(&thread.working),
-                };
-                ui.label(words.color(t.muted));
-                if !thread.chat.borrowed && self.stop(ui) {
-                    *go = Some(ChatGo::Stop);
-                }
-            });
+            if self.working_row(ui, thread) {
+                *go = Some(ChatGo::Stop);
+            }
         }
         if thread.no_answer {
             Self::system(ui, "No answer after 10 minutes.");
@@ -253,6 +237,36 @@ impl ChatPane<'_> {
         if ended {
             Self::system(ui, "This chat has ended.");
         }
+    }
+
+    fn working_row(&self, ui: &mut Ui, thread: &Thread) -> bool {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+            prw_ui::spin::Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            let began = clock::parse(&thread.now_since).filter(|_| !thread.working.is_empty());
+            let words = match began {
+                Some(began) => {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_secs(1));
+                    format!(
+                        "{} \u{b7} {}",
+                        thread.working,
+                        clock::held(clock::now() - began)
+                    )
+                }
+                None => thread.working.clone(),
+            };
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let stopped = !thread.chat.borrowed && self.stop(ui);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add(Label::new(RichText::new(words).color(t.muted)).truncate());
+                });
+                stopped
+            })
+            .inner
+        })
+        .inner
     }
 
     fn stop(&self, ui: &mut Ui) -> bool {

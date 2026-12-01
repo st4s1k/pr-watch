@@ -3,6 +3,7 @@ use prw_core::chat::{Chat, ENDED};
 use prw_core::check::{Place, Round};
 use prw_core::log;
 use prw_core::session::client::Client;
+use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
@@ -21,6 +22,7 @@ use crate::origin::Origin;
 
 const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
+const UNTOLD: &str = "untold";
 
 pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
@@ -53,6 +55,41 @@ impl<'a> ChatSession<'a> {
 
     pub fn idle_over(last: i64, now: i64) -> bool {
         now - last >= IDLE
+    }
+
+    fn deliver(&self, conn: &Connection, line: &str) -> Result<(), ClientError> {
+        Self::live(conn, self.chat).map_or(Ok(()), |record| {
+            Client::new(self.state_dir).send(&record.host, line)
+        })
+    }
+
+    pub fn hear(&self, conn: &mut Connection, key: &str, n: i64, line: &str, now: i64) {
+        if let Err(why) = self.deliver(conn, line) {
+            Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
+            Chat::status(
+                conn,
+                &self.chat.id,
+                &format!("Its session did not take the key {key}: {why}. PR Watch sends it again."),
+                now,
+            );
+        }
+    }
+
+    fn hear_again(&self, conn: &mut Connection) {
+        let id = &self.chat.id;
+        if Self::live(conn, self.chat).is_none() {
+            return;
+        }
+        for message in Chat::messages(conn, id, 0) {
+            let (Some(n), Some(line)) = (message["n"].as_i64(), message["fields"][UNTOLD].as_str())
+            else {
+                continue;
+            };
+            match self.deliver(conn, line) {
+                Ok(()) => Chat::mark(conn, id, n, UNTOLD, Value::Null),
+                Err(why) => log::action(&format!("chat {id}: {why}")),
+            }
+        }
     }
 
     pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
@@ -256,6 +293,7 @@ pub(crate) fn sweep(round: &mut Round) {
                 }
             })
         } else {
+            session.hear_again(conn);
             Ok(())
         };
         if let Err(why) = outcome {

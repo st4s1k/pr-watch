@@ -50,6 +50,19 @@ fn answer(ok: bool, body: Value) -> Told {
     Told { ok, body }
 }
 
+fn gone() -> Told {
+    answer(
+        false,
+        json!({"ok": false, "message": "That draft is not there any more."}),
+    )
+}
+
+fn made(prw: Watching) -> Watching {
+    let mut reads = vec![draft(|_| {})];
+    reads.extend((0..200).map(|_| gone()));
+    prw.tool_read_answers("/api/newticket/draft", reads)
+}
+
 fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.query_all_by_label(label).next().is_some()
 }
@@ -96,7 +109,7 @@ fn create_it_posts_once_with_the_version_you_saw_and_the_made_ticket_replaces_th
             json!({"ok": true, "message": "SHOP-4999 created.", "link": "https://example.test/browse/SHOP-4999"}),
         )],
     );
-    let mut harness = drafted("draft-create.json", prw);
+    let mut harness = drafted("draft-create.json", made(prw));
     harness.get_by_label("Create it").click();
     harness.run_steps(8);
     assert_eq!(
@@ -109,22 +122,6 @@ fn create_it_posts_once_with_the_version_you_saw_and_the_made_ticket_replaces_th
         !shown(&harness, "Create it"),
         "a made ticket has no button to make it again"
     );
-    let reads = seen
-        .lock()
-        .unwrap()
-        .tool_reads
-        .iter()
-        .filter(|path| path.starts_with("/api/newticket/draft"))
-        .count();
-    harness.run_steps(40);
-    let after = seen
-        .lock()
-        .unwrap()
-        .tool_reads
-        .iter()
-        .filter(|path| path.starts_with("/api/newticket/draft"))
-        .count();
-    assert_eq!(reads, after, "a made ticket has no draft to read");
 }
 
 #[test]
@@ -140,7 +137,7 @@ fn a_possible_duplicate_asks_create_anyway_and_that_press_says_so() {
             answer(true, json!({"ok": true, "message": "SHOP-5000 created."})),
         ],
     );
-    let mut harness = drafted("draft-duplicate.json", prw);
+    let mut harness = drafted("draft-duplicate.json", made(prw));
     harness.get_by_label("Create it").click();
     harness.run_steps(8);
     harness.get_by_label("SHOP-4512 looks close. Create anyway?");
@@ -273,15 +270,95 @@ fn a_refusal_goes_stale_when_the_draft_moves_on_but_a_made_ticket_stays() {
         state.said.is_none(),
         "the draft changed: an old refusal says nothing now"
     );
+}
 
-    state.said = Some(Said {
-        ok: true,
-        message: "SHOP-1 created.".into(),
-        ..Said::default()
-    });
-    state.read(&prw, "ab12cd34");
-    state.poll(&prw, Some("ab12cd34"), 2.0, false);
+fn polled(state: &mut prw_window::draftstate::DraftState, prw: &Watching, now: f64) {
+    state.read(prw, "ab12cd34");
+    state.poll(prw, Some("ab12cd34"), now, false);
+}
+
+#[test]
+fn a_made_ticket_gives_way_to_the_next_draft() {
+    use prw_window::draftstate::DraftState;
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_read_answers(
+            "/api/newticket/draft",
+            vec![
+                draft(|_| {}),
+                gone(),
+                draft(|body| {
+                    body["version"] = json!(1);
+                    body["ready"] = json!(false);
+                }),
+                draft(|body| body["version"] = json!(1)),
+            ],
+        )
+        .tool_post_answers(
+            "/api/newticket/create",
+            vec![answer(
+                true,
+                json!({"ok": true, "message": "SHOP-1 created."}),
+            )],
+        );
+    let mut state = DraftState::default();
+    polled(&mut state, &prw, 0.0);
+    state.create(&prw, "ab12cd34", false);
+    state.poll(&prw, None, 1.0, false);
     assert!(state.is_created());
+    polled(&mut state, &prw, 2.0);
+    assert!(state.is_created(), "no draft: the made ticket stays");
+    polled(&mut state, &prw, 3.0);
+    assert!(state.is_created(), "a draft not ready: it stays");
+    polled(&mut state, &prw, 4.0);
+    assert!(!state.is_created(), "the next draft has its own Create");
+    assert!(state.is_ready());
+}
+
+#[test]
+fn the_draft_is_read_again_after_create() {
+    use prw_window::draftstate::DraftState;
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/newticket/create",
+        vec![answer(
+            true,
+            json!({"ok": true, "message": "SHOP-1 created."}),
+        )],
+    );
+    let mut state = DraftState::default();
+    polled(&mut state, &prw, 0.0);
+    state.create(&prw, "ab12cd34", false);
+    state.poll(&prw, None, 1.0, false);
+    state.poll(&prw, Some("ab12cd34"), 2.0, true);
+    state.poll(&prw, Some("ab12cd34"), 3.0, true);
+    assert!(state.is_created() || state.is_ready());
+    assert!(state.next_wait(4.0, true, true).is_some());
+}
+
+#[test]
+fn an_empty_draft_row_is_not_drawn() {
+    let (prw, _) = Watching::new();
+    let mut thread: Value = serde_json::from_str(common::watching::CHAT_WORLD).unwrap();
+    thread["messages"].as_array_mut().unwrap().push(json!({
+        "n": 90, "who": "session", "kind": "draft", "text": "",
+        "fields": {"label": "Draft 0 \u{b7} Task \u{b7} \"\"", "version": 0}
+    }));
+    let prw = prw.tool_read_answers(
+        "/api/chat",
+        vec![Told {
+            ok: true,
+            body: thread,
+        }],
+    );
+    let harness = drafted("draft-empty.json", prw);
+    assert!(
+        harness
+            .query_all_by_label_contains("Draft 0")
+            .next()
+            .is_none(),
+        "an empty draft makes no card"
+    );
 }
 
 #[test]

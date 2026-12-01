@@ -11,6 +11,7 @@ use crate::draft::Draft;
 use crate::plan::Plan;
 
 const MAX_BODY: usize = 1 << 20;
+const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
 
 pub struct DraftWords<'a> {
     state_dir: &'a StateDir,
@@ -145,14 +146,20 @@ impl<'a> DraftWords<'a> {
         (out, Some(plan))
     }
 
+    fn open_draft(&mut self, chat: &str) -> Option<Value> {
+        Draft::new(self.conn, chat)
+            .load()
+            .filter(|one| one["version"].as_i64() > Some(0))
+    }
+
     fn show(&mut self, chat: &Chat) -> String {
-        let (found, _) = Draft::new(self.conn, &chat.id)
-            .update(|_| ())
-            .unwrap_or_default();
+        let Some(found) = self.open_draft(&chat.id) else {
+            return NO_DRAFT.to_string();
+        };
         let (lines, plan) = self.plan_lines(&found);
         let printed = format!("{}{lines}", Draft::lines(&found));
         let messages = Chat::messages(self.conn, &chat.id, 0);
-        let row = messages
+        let row = Draft::since_written(&messages)
             .iter()
             .rev()
             .find(|one| one["kind"] == "draft" && one["fields"]["version"] == found["version"])
@@ -333,10 +340,10 @@ impl<'a> DraftWords<'a> {
                 }
                 self.edit(&chat, key)
             }
-            DraftWord::Needs => {
-                let (found, ()) = Draft::new(self.conn, id).update(|_| ()).map_err(usage)?;
-                self.needs(&found)
-            }
+            DraftWord::Needs => match self.open_draft(id) {
+                Some(found) => self.needs(&found),
+                None => Ok(NO_DRAFT.to_string()),
+            },
             DraftWord::Show(shape) => {
                 shape?;
                 Ok(self.show(&chat))

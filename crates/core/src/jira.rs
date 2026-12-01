@@ -116,7 +116,7 @@ pub struct Jira {
 }
 
 impl Jira {
-    fn site_of(state_dir: &StateDir) -> String {
+    pub fn site_of(state_dir: &StateDir) -> String {
         Settings::of(state_dir)
             .setting("jira_site")
             .as_str()

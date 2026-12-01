@@ -63,6 +63,16 @@ impl<'a> Draft<'a> {
             "labels": [], "priority": "", "like": "", "looks-like": "", "links": []}})
     }
 
+    pub fn since_written(messages: &[Value]) -> &[Value] {
+        let written = messages.iter().rposition(|one| {
+            one["kind"] == "status"
+                && one["fields"]["link"]
+                    .as_str()
+                    .is_some_and(|link| !link.is_empty())
+        });
+        &messages[written.map_or(0, |at| at + 1)..]
+    }
+
     pub fn load(&self) -> Option<Value> {
         let data: String = self
             .conn

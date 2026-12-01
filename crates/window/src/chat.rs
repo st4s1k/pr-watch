@@ -1,3 +1,4 @@
+use crate::chatlinks::ChatLinks;
 use crate::chattext::{Block, ChatText};
 use crate::myprs::null_default;
 use crate::sessions::Watch;
@@ -86,6 +87,8 @@ pub struct Fields {
     pub id: String,
     #[serde(deserialize_with = "null_default")]
     pub build: String,
+    #[serde(deserialize_with = "null_default")]
+    pub version: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -184,11 +187,21 @@ pub struct Thread {
     pub no_answer: bool,
     pub seen: Option<i64>,
     pub terminal: Option<Watch>,
+    #[serde(deserialize_with = "null_default")]
+    pub links: ChatLinks,
 }
 
 impl Thread {
     pub fn parse(body: &serde_json::Value) -> Result<Thread, serde_json::Error> {
-        Thread::deserialize(body)
+        let mut thread = Thread::deserialize(body)?;
+        for message in &mut thread.messages {
+            thread.links.blocks(&mut message.blocks);
+        }
+        Ok(thread)
+    }
+
+    pub fn is_empty_draft(message: &Message) -> bool {
+        message.kind == "draft" && message.fields.version == 0
     }
 
     pub fn last(&self) -> i64 {

@@ -11,7 +11,7 @@
     {"n": 3, "at": "2026-11-23T14:33:00Z", "who": "session", "kind": "changed", "run": false, "settled": false, "buttons": [],
       "text": "Changed: type", "fields": {"old": "Task", "new": "Story", "undo": "1"}},
     {"n": 4, "at": "2026-11-23T14:34:00Z", "who": "session", "kind": "draft", "run": false, "settled": false, "buttons": [], "text": "",
-      "fields": {"label": "Draft 2 · Task · \"Close the payment check when an order is voided\" · 6 criteria"}}
+      "fields": {"label": "Draft 2 · Task · \"Close the payment check when an order is voided\" · 6 criteria", "version": 2}}
   ],
   "live": null, "busy": true, "now": "", "nowSince": "2026-11-23T14:43:01Z", "noAnswer": false, "seen": 4, "working": "Reading the ticket"
 }

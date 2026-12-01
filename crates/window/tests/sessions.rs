@@ -11,8 +11,11 @@ use egui_kittest::{
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
+use prw_window::screendialog::ScreenDialog;
 use prw_window::sessionkeys::SessionKeys;
-use prw_window::sessions::{ScreenView, SessionRow, SessionsAnswer, SessionsState};
+use prw_window::sessions::{
+    Screen, ScreenSize, ScreenView, SessionRow, SessionsAnswer, SessionsState,
+};
 use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
 use std::sync::{Arc, Mutex};
 
@@ -250,11 +253,19 @@ fn a_session_of_yours_opens_no_screen() {
     assert!(harness.state().state.sessions.screen.is_none());
 }
 
+fn opened(prw: &Watching) -> SessionsState {
+    let mut state = SessionsState::default();
+    state.open(prw, "review-api-212".into(), "api #212 · review".into());
+    state.screen.as_mut().unwrap().fit(130, 40);
+    state.poll(prw, 0.0, false);
+    state.poll(prw, 0.0, false);
+    state
+}
+
 #[test]
 fn a_live_screen_is_read_every_2_s_and_an_ended_one_once() {
     let (prw, seen) = Watching::new();
-    let mut state = SessionsState::default();
-    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    let mut state = opened(&prw);
     state.poll(&prw, 0.0, false);
     assert_eq!(screens(&seen).len(), 1, "read at once");
     assert!(state.screen.as_ref().is_some_and(ScreenView::is_live));
@@ -271,12 +282,11 @@ fn a_live_screen_is_read_every_2_s_and_an_ended_one_once() {
 
     let (prw, seen) = Watching::new();
     let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
-    let mut state = SessionsState::default();
-    state.open(&prw, "review-api-209".into(), "api #209 · review".into());
+    let mut state = opened(&prw);
     for now in [0.0, 2.0, 4.0, 60.0] {
         state.poll(&prw, now, false);
     }
-    assert_eq!(screens(&seen), ["review-api-209"], "an ended one, once");
+    assert_eq!(screens(&seen).len(), 1, "an ended one, once");
     assert_eq!(state.next_wait(60.0, false), None);
 }
 
@@ -284,8 +294,7 @@ fn a_live_screen_is_read_every_2_s_and_an_ended_one_once() {
 fn a_failed_read_of_a_screen_keeps_the_last_one_and_says_why() {
     let (prw, _) = Watching::new();
     let prw = prw.screen_answers(vec![Ok(screen_world()), Err("prw serve is gone".into())]);
-    let mut state = SessionsState::default();
-    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    let mut state = opened(&prw);
     state.poll(&prw, 0.0, false);
     state.poll(&prw, SCREEN_EVERY, false);
     state.poll(&prw, SCREEN_EVERY + 0.1, false);
@@ -302,8 +311,7 @@ fn a_failed_read_of_a_screen_keeps_the_last_one_and_says_why() {
 fn a_failed_first_read_of_a_screen_is_asked_again() {
     let (prw, seen) = Watching::new();
     let prw = prw.screen_answers(vec![Err("prw serve is gone".into()), Ok(screen_world())]);
-    let mut state = SessionsState::default();
-    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    let mut state = opened(&prw);
     state.poll(&prw, 0.0, false);
     let view = state.screen.as_ref().unwrap();
     assert_eq!(view.failed.as_deref(), Some("prw serve is gone"));
@@ -404,8 +412,7 @@ fn escape_closes_the_screen() {
 #[test]
 fn a_closed_screen_is_not_read_again() {
     let (prw, seen) = Watching::new();
-    let mut state = SessionsState::default();
-    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    let mut state = opened(&prw);
     state.poll(&prw, 0.0, false);
     state.close_screen(&prw);
     state.poll(&prw, SCREEN_EVERY * 3.0, false);
@@ -454,14 +461,20 @@ fn a_live_screen_is_sized_once_for_each_size_its_dialog_asks_and_gets_its_own_si
 #[test]
 fn a_screen_that_is_not_live_is_not_sized_and_has_no_size_to_give_back() {
     let (prw, seen) = Watching::new();
-    let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
+    let prw = prw
+        .screen_answers(vec![Ok(ended_screen_world())])
+        .refusing_sizes();
     let mut state = SessionsState::default();
     state.open(&prw, "review-api-212".into(), "api #212 · review".into());
     state.screen.as_mut().unwrap().fit(130, 40);
     state.poll(&prw, 0.0, false);
     state.poll(&prw, 0.1, false);
     state.close_screen(&prw);
-    assert!(sizes(&seen).is_empty(), "an ended session has no terminal");
+    assert_eq!(
+        sizes(&seen),
+        [api_212(130, 40)],
+        "asked before the read, refused, nothing goes back"
+    );
 
     let (prw, seen) = Watching::new();
     let mut state = SessionsState::default();
@@ -1036,4 +1049,184 @@ fn the_allow_input_pictures() {
         .click();
     harness.run_steps(6);
     save(&mut harness, "3-keys-are-sent.png");
+}
+
+fn printed(history: usize, shown: usize) -> Screen {
+    printed_from(0, history, shown)
+}
+
+fn printed_from(first: usize, history: usize, shown: usize) -> Screen {
+    let rows: Vec<_> = (first..first + history + shown)
+        .map(|n| serde_json::json!([{"text": format!("row {n}"), "fg": "text", "bg": "ground"}]))
+        .collect();
+    let world = serde_json::json!({"live": true, "ended": "", "history": history, "rows": rows});
+    Screen::parse(&world.to_string()).unwrap()
+}
+
+fn added(from: usize, new: usize, kept: usize, shown: usize) -> Screen {
+    let mut screen = printed_from(from, new, shown);
+    screen.adds = true;
+    screen.kept = kept;
+    screen
+}
+
+fn viewing(name: &str, screen: Screen) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    seen.lock().unwrap().screen_now = Some(screen);
+    let mut harness = sessions_window(name, prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    (harness, seen)
+}
+
+fn drawn(harness: &Harness<'static, App>) -> Vec<usize> {
+    let mut rows: Vec<usize> = harness
+        .query_all_by_label_contains("row ")
+        .filter_map(|node| node.accesskit_node().value())
+        .filter_map(|words| words.strip_prefix("row ")?.parse().ok())
+        .collect();
+    rows.sort_unstable();
+    rows
+}
+
+fn wheel(harness: &mut Harness<'static, App>, up: f32) {
+    let middle = harness.ctx.content_rect().center();
+    harness.event(eframe::egui::Event::PointerMoved(middle));
+    harness.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, up),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Wheel,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    harness.run_steps(30);
+}
+
+fn row_height(harness: &Harness<'static, App>) -> f32 {
+    let font = eframe::egui::FontId::monospace(prw_ui::theme::CODE_SIZE);
+    harness.ctx.fonts_mut(|fonts| fonts.row_height(&font))
+}
+
+#[test]
+fn with_history_the_screen_starts_at_the_bottom_and_scrolls_back() {
+    let (mut harness, seen) = viewing("sessions-history.json", printed(100, 20));
+    let at_open = drawn(&harness);
+    assert_eq!(at_open.last(), Some(&119), "{at_open:?}");
+    assert!(!at_open.contains(&0), "{at_open:?}");
+    wheel(&mut harness, 100_000.0);
+    assert_eq!(drawn(&harness).first(), Some(&0));
+    assert!(
+        seen.lock().unwrap().keys.is_empty(),
+        "scrolling sends no key"
+    );
+
+    let (mut harness, _) = viewing("sessions-no-history.json", printed(0, 20));
+    let before = harness.get_by_label("row 0").rect();
+    wheel(&mut harness, 100_000.0);
+    assert_eq!(harness.get_by_label("row 0").rect(), before);
+    assert_eq!(drawn(&harness), (0..20).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_screen_scrolled_up_stays_on_its_lines_across_reads() {
+    let (mut harness, seen) = viewing("sessions-scrolled-up.json", printed(100, 20));
+    let up = 3.0 * row_height(&harness);
+    wheel(&mut harness, up);
+    let kept = drawn(&harness);
+    assert!(!kept.contains(&119), "scrolled up: {kept:?}");
+    let reads = screens(&seen).len();
+    seen.lock().unwrap().screen_now = Some(printed(102, 20));
+    harness.run_steps(12);
+    assert!(screens(&seen).len() > reads, "a new read landed");
+    assert_eq!(drawn(&harness).first(), kept.first());
+
+    wheel(&mut harness, -100_000.0);
+    assert_eq!(drawn(&harness).last(), Some(&121));
+    seen.lock().unwrap().screen_now = Some(printed(104, 20));
+    harness.run_steps(12);
+    assert_eq!(drawn(&harness).last(), Some(&123), "it follows again");
+}
+
+#[test]
+fn a_screen_scrolled_up_stays_on_its_lines_when_the_oldest_ones_drop() {
+    let (mut harness, seen) = viewing("sessions-full-history.json", printed(100, 20));
+    let up = 3.0 * row_height(&harness);
+    wheel(&mut harness, up);
+    let kept = drawn(&harness);
+    let top = harness.get_by_label(&format!("row {}", kept[2])).rect();
+    seen.lock().unwrap().screen_now = Some(added(100, 2, 100, 20));
+    harness.run_steps(12);
+    assert_eq!(drawn(&harness), kept);
+    let now = harness.get_by_label(&format!("row {}", kept[2])).rect();
+    assert!((now.top() - top.top()).abs() < 1.0, "{now:?}, was {top:?}");
+}
+
+#[test]
+fn the_first_read_waits_for_the_resize_to_the_dialogs_columns() {
+    for (name, answer) in [
+        (
+            "sessions-held-size.json",
+            Ok(ScreenSize { cols: 80, rows: 24 }),
+        ),
+        (
+            "sessions-held-refusal.json",
+            Err("no size taken".to_string()),
+        ),
+    ] {
+        let (prw, seen) = Watching::new();
+        let mut harness = sessions_window(name, prw.holding_sizes());
+        harness.get_by_label_contains("api #212 · review").click();
+        harness.run_steps(12);
+        assert_eq!(sizes(&seen).len(), 1, "the size is asked first");
+        let font = eframe::egui::FontId::monospace(prw_ui::theme::CODE_SIZE);
+        let width = harness.ctx.fonts_mut(|fonts| fonts.glyph_width(&font, 'm'));
+        let dialog = harness.ctx.content_rect().width() * prw_ui::theme::SCREEN_SHARE;
+        assert!(f32::from(sizes(&seen)[0].1) * width > dialog * 0.8);
+        assert!(screens(&seen).is_empty(), "no read while it is pending");
+        assert!(harness.query_by_label("Sizing…").is_some());
+        let held = seen.lock().unwrap().held_sizes.remove(0);
+        held.send(answer).unwrap();
+        harness.run_steps(2);
+        assert_eq!(screens(&seen).len(), 1, "read at once, not 2 s later");
+        harness.run_steps(2);
+        assert!(harness.query_by_label("Sizing…").is_none());
+    }
+}
+
+#[test]
+fn only_the_rows_in_view_are_drawn() {
+    let view = |top: f32, bottom: f32| {
+        eframe::egui::Rect::from_min_max(
+            eframe::egui::pos2(0.0, top),
+            eframe::egui::pos2(100.0, bottom),
+        )
+    };
+    assert_eq!(ScreenDialog::in_view(view(0.0, 220.0), 22.0, 5020), 0..11);
+    assert_eq!(
+        ScreenDialog::in_view(view(2200.0, 2420.0), 22.0, 5020),
+        99..111
+    );
+
+    let (harness, _) = viewing("sessions-5000.json", printed(5000, 20));
+    let rows = drawn(&harness);
+    assert_eq!(rows.last(), Some(&5019));
+    assert!(rows.len() < 100, "{} rows built", rows.len());
+}
+
+#[test]
+fn a_read_asks_only_for_the_lines_after_the_ones_it_has() {
+    let mut first = printed(100, 20);
+    first.cursor = "0.100".into();
+    let (mut harness, seen) = viewing("sessions-since.json", first);
+    let mut more = added(100, 2, 102, 20);
+    more.cursor = "0.102".into();
+    seen.lock().unwrap().screen_now = Some(more);
+    harness.run_steps(12);
+    assert_eq!(drawn(&harness).last(), Some(&121));
+    wheel(&mut harness, 100_000.0);
+    assert_eq!(drawn(&harness).first(), Some(&0), "the old lines stay");
+    let sinces = seen.lock().unwrap().sinces.clone();
+    assert_eq!(sinces[0], "");
+    assert!(sinces.contains(&"0.100".to_string()), "{sinces:?}");
+    assert_eq!(sinces.last().unwrap(), "0.102");
 }

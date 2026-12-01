@@ -150,7 +150,7 @@ impl Prw for Panelled {
     fn sessions(&self, _page: usize) -> Reply<SessionsAnswer> {
         silent()
     }
-    fn session_screen(&self, _id: String) -> Reply<Screen> {
+    fn session_screen(&self, _id: String, _since: String) -> Reply<Screen> {
         silent()
     }
     fn reveal(&self, _reveal: Reveal) -> Reply<String> {

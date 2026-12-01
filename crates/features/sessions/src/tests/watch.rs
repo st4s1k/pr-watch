@@ -28,10 +28,6 @@ fn the_answer_gives_each_run_its_hues_and_marks() {
             {"text": "x", "fg": {"rgb": [1, 2, 3]}, "bg": "ground", "bold": false, "dim": false, "italic": false, "under": true},
         ])
     );
-    let page = watched.context();
-    assert_eq!(page["rows"][0][0]["class"], "fg2 bold", "{page}");
-    assert_eq!(page["rows"][0][2]["style"], "color:#010203", "{page}");
-    assert_eq!(page["rows"][0][2]["class"], "under", "{page}");
 }
 
 #[test]
@@ -43,7 +39,9 @@ fn an_ended_sessions_last_screen_says_when_it_ended_and_is_not_live() {
         "Success",
         1_000_000,
     );
-    let answer = Watched::read(&dir, "t1").expect("a kept screen").answer();
+    let answer = Watched::read(&dir, "t1", "")
+        .expect("a kept screen")
+        .answer();
     assert_eq!(answer["live"], false, "{answer}");
     assert_eq!(answer["rows"][0][0]["text"], "bye", "{answer}");
     assert!(!answer["ended"].as_str().unwrap().is_empty(), "{answer}");
@@ -58,9 +56,34 @@ fn an_unfit_id_has_no_screen() {
         json!({"cols": 10, "rows": 1, "ansi": "secret"}).to_string(),
     )
     .unwrap();
-    assert!(Watched::read(&dir, "../outside").is_none());
-    assert!(Watched::read(&dir, "a..b").is_none());
-    assert!(Watched::read(&dir, "").is_none());
-    assert!(Watched::read(&dir, &"a".repeat(121)).is_none());
+    assert!(Watched::read(&dir, "../outside", "").is_none());
+    assert!(Watched::read(&dir, "a..b", "").is_none());
+    assert!(Watched::read(&dir, "", "").is_none());
+    assert!(Watched::read(&dir, &"a".repeat(121), "").is_none());
     let _ = std::fs::remove_dir_all(&*dir);
+}
+
+#[test]
+fn history_rows_come_before_the_screen_in_order() {
+    let page = |from: usize| {
+        let lines: Vec<String> = (from..from + 10).map(|n| format!("h{n}")).collect();
+        json!({"ansi": lines.join("\r\n"), "rows": 10})
+    };
+    let shown: Vec<String> = (0..10).map(|n| format!("s{n}")).collect();
+    let mut screen = json!({
+        "cols": 20, "rows": 10, "ansi": shown.join("\r\n"),
+        "history": [page(0), page(10), page(20)],
+    });
+    let answer = Watched::from(&screen, true, 0).answer();
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 40, "{answer}");
+    for (row, text) in [(0, "h0"), (29, "h29"), (30, "s0"), (39, "s9")] {
+        assert_eq!(answer["rows"][row][0]["text"], text, "row {row}");
+    }
+    assert_eq!(answer["history"], 30);
+
+    screen.as_object_mut().unwrap().remove("history");
+    let answer = Watched::from(&screen, false, 0).answer();
+    assert_eq!(answer["rows"].as_array().unwrap().len(), 10, "{answer}");
+    assert_eq!(answer["rows"][0][0]["text"], "s0");
+    assert_eq!(answer["history"], 0);
 }

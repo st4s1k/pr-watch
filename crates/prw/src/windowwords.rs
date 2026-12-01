@@ -658,8 +658,12 @@ impl Prw for Served {
         self.read(path, "Sessions", SessionsAnswer::parse)
     }
 
-    fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>> {
-        let path = format!("/api/sessions/screen?id={}", Query::encoded(&id));
+    fn session_screen(&self, id: String, since: String) -> Receiver<Result<Screen, String>> {
+        let path = format!(
+            "/api/sessions/screen?id={}&since={}",
+            Query::encoded(&id),
+            Query::encoded(&since)
+        );
         self.read(path, "session screen", Screen::parse)
     }
 

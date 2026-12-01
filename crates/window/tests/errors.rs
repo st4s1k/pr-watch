@@ -141,6 +141,7 @@ impl Prw for Recorder {
     fn session_screen(
         &self,
         _id: String,
+        _since: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
         std::sync::mpsc::channel().1
     }

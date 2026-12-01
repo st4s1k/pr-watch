@@ -60,6 +60,10 @@ pub struct Watched {
     pub live: bool,
     pub ended: String,
     rows: Vec<Vec<Run>>,
+    history: usize,
+    cursor: String,
+    adds: bool,
+    kept: u64,
 }
 
 impl Watched {
@@ -71,11 +75,11 @@ impl Watched {
                 .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
     }
 
-    pub fn read(state_dir: &StateDir, id: &str) -> Option<Watched> {
+    pub fn read(state_dir: &StateDir, id: &str, since: &str) -> Option<Watched> {
         if !Self::fits(id) {
             return None;
         }
-        match Client::new(state_dir).screen(id) {
+        match Client::new(state_dir).screen_with_history(id, since) {
             Ok(screen) => Some(Watched::from(&screen, true, 0)),
             Err(_) => {
                 let screen = LastScreens::new(state_dir).of(id)?;
@@ -83,19 +87,6 @@ impl Watched {
                 Some(Watched::from(&screen, false, ended.unwrap_or(0)))
             }
         }
-    }
-
-    pub fn context(&self) -> Value {
-        let rows: Vec<Vec<Value>> = self
-            .rows
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|run| json!({"text": run.text, "class": run.look.class(), "style": run.look.style()}))
-                    .collect()
-            })
-            .collect();
-        json!({"live": self.live, "ended": self.ended, "rows": rows})
     }
 
     pub fn answer(&self) -> Value {
@@ -114,21 +105,49 @@ impl Watched {
                     .collect()
             })
             .collect();
-        json!({"ok": true, "live": self.live, "ended": self.ended, "rows": rows})
+        json!({
+            "ok": true, "live": self.live, "ended": self.ended, "history": self.history, "rows": rows,
+            "cursor": self.cursor, "adds": self.adds, "kept": self.kept,
+        })
     }
 
     fn from(screen: &Value, live: bool, ended: i64) -> Watched {
         let size = |name: &str| screen[name].as_u64().unwrap_or(0).clamp(1, MOST) as u16;
-        let rows = match screen["ansi"].as_str() {
+        let mut rows = Watched::history(&screen["history"], size("cols"), size("rows"));
+        let history = rows.len();
+        rows.extend(match screen["ansi"].as_str() {
             Some(ansi) => Watched::paint(ansi, size("cols"), size("rows")),
             None => Watched::plain(screen["lines"].as_array()),
-        };
+        });
         let ended = if live || ended == 0 {
             String::new()
         } else {
             clock::when(ended, clock::now())
         };
-        Watched { live, ended, rows }
+        Watched {
+            live,
+            ended,
+            rows,
+            history,
+            cursor: screen["cursor"].as_str().unwrap_or_default().to_string(),
+            adds: screen["adds"].as_bool().unwrap_or(false),
+            kept: screen["kept"].as_u64().unwrap_or(0),
+        }
+    }
+
+    fn history(pages: &Value, cols: u16, rows: u16) -> Vec<Vec<Run>> {
+        pages
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|page| {
+                let kept = page["rows"].as_u64().and_then(|n| usize::try_from(n).ok());
+                let ansi = page["ansi"].as_str().unwrap_or_default();
+                Watched::paint_rows(ansi, cols, rows)
+                    .into_iter()
+                    .take(kept.unwrap_or(0))
+            })
+            .collect()
     }
 
     fn plain(lines: Option<&Vec<Value>>) -> Vec<Vec<Run>> {
@@ -146,12 +165,20 @@ impl Watched {
     }
 
     fn paint(ansi: &str, cols: u16, rows: u16) -> Vec<Vec<Run>> {
+        let mut painted = Watched::paint_rows(ansi, cols, rows);
+        while painted.last().is_some_and(Vec::is_empty) {
+            painted.pop();
+        }
+        painted
+    }
+
+    fn paint_rows(ansi: &str, cols: u16, rows: u16) -> Vec<Vec<Run>> {
         let (rows, cols) = (rows.max(1), cols.max(1));
         let nonzero = |n: u16| NonZeroU16::new(n).unwrap_or(NonZeroU16::MIN);
         let mut parser = vt100::Parser::new(nonzero(rows), nonzero(cols), 0);
         parser.process(ansi.as_bytes());
         let screen = parser.screen();
-        let mut painted: Vec<Vec<Run>> = (0..rows)
+        (0..rows)
             .map(|row| {
                 let mut runs: Vec<Run> = Vec::new();
                 for cell in (0..cols).filter_map(|col| screen.cell(row, col)) {
@@ -175,11 +202,7 @@ impl Watched {
                 Watched::trim_end(&mut runs);
                 runs
             })
-            .collect();
-        while painted.last().is_some_and(Vec::is_empty) {
-            painted.pop();
-        }
-        painted
+            .collect()
     }
 
     fn trim_end(runs: &mut Vec<Run>) {
@@ -232,44 +255,6 @@ impl Look {
             italic: cell.italic(),
             under: cell.underline(),
         }
-    }
-
-    fn class(&self) -> String {
-        let mut classes = Vec::new();
-        match self.text {
-            Hue::Text | Hue::Rgb(..) => {}
-            Hue::Ground => classes.push("fg-ground".to_string()),
-            Hue::Ansi(n) => classes.push(format!("fg{n}")),
-        }
-        match self.ground {
-            Hue::Ground | Hue::Rgb(..) => {}
-            Hue::Text => classes.push("bg-text".to_string()),
-            Hue::Ansi(n) => classes.push(format!("bg{n}")),
-        }
-        let marks = [
-            (self.bold, "bold"),
-            (self.dim, "dim"),
-            (self.italic, "italic"),
-            (self.under, "under"),
-        ];
-        classes.extend(
-            marks
-                .iter()
-                .filter(|(on, _)| *on)
-                .map(|(_, mark)| (*mark).to_string()),
-        );
-        classes.join(" ")
-    }
-
-    fn style(&self) -> String {
-        let mut style = Vec::new();
-        if let Hue::Rgb(r, g, b) = self.text {
-            style.push(format!("color:#{r:02x}{g:02x}{b:02x}"));
-        }
-        if let Hue::Rgb(r, g, b) = self.ground {
-            style.push(format!("background:#{r:02x}{g:02x}{b:02x}"));
-        }
-        style.join(";")
     }
 }
 

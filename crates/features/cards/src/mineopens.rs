@@ -435,3 +435,7 @@ fn place_of(thread: &Value) -> Value {
     };
     json!({"url": text(&thread["url"]), "title": title, "text": said})
 }
+
+#[cfg(test)]
+#[path = "tests/mineopens.rs"]
+mod tests;

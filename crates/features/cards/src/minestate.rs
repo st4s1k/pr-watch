@@ -441,3 +441,7 @@ pub fn on_cards(answer: &mut Value, now: i64) {
         card["mineFold"] = fold;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/minestate.rs"]
+mod tests;

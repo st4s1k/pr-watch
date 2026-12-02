@@ -412,3 +412,7 @@ impl<'a> Ready<'a> {
         json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(items)})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ready.rs"]
+mod tests;

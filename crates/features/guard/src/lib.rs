@@ -22,3 +22,7 @@ pub use kinds::{has_word, parse as parse_kind, says, spec, Spec};
 pub use limits::{CacheUsage, RefRepo, Tracked};
 pub use pass::{hook, mac_waits};
 pub use words::KindWords;
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod world;

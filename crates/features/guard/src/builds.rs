@@ -151,3 +151,7 @@ impl BuildCall<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/builds.rs"]
+mod tests;

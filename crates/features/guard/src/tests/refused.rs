@@ -1,0 +1,218 @@
+use crate::world::{bash, limits, nothing_to_add, refusal_record, refusal_records, refused, world};
+
+#[test]
+fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
+    let (s, folder) = world();
+    let conflict = limits("conflict", &folder, &[]);
+
+    let grep = bash(&s, &conflict, &folder, r#"git grep -l -i "x" -- "*.java""#);
+    assert!(refused(&grep), "{}", grep.err);
+    assert!(grep.err.contains("Grep tool"), "{}", grep.err);
+    assert!(!grep.err.contains("PR Watch does git grep"), "{}", grep.err);
+    let hint = nothing_to_add(&s, "git grep");
+    assert!(hint.contains("Grep tool"), "{hint}");
+
+    let stash = bash(&s, &conflict, &folder, "git stash");
+    assert!(refused(&stash), "{}", stash.err);
+    let gap = refusal_record(&s, "git stash");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+    let hint = gap["fixHint"].as_str().unwrap_or_default();
+    assert!(hint.contains("lacks it"), "{hint}");
+}
+
+#[test]
+fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let wrong = bash(&s, &review, &folder, "prw read foo x");
+    assert!(refused(&wrong), "{}", wrong.err);
+    assert!(wrong.err.contains("prw read takes"), "{}", wrong.err);
+    let hint = nothing_to_add(&s, "prw read foo");
+    assert!(hint.contains("prw read takes"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+}
+
+#[test]
+fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+
+    let edit = bash(&s, &fix, &folder, "gh pr edit 196 --body-file body.md");
+    assert!(refused(&edit), "{}", edit.err);
+    assert!(edit.err.contains("prw pr-edit"), "{}", edit.err);
+    let hint = nothing_to_add(&s, "gh pr edit");
+    assert!(hint.contains("prw pr-edit"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+}
+
+#[test]
+fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+
+    let single = bash(&s, &fix, &folder, "grep -nE 'Skipped: [0-9]+$' build.log");
+    assert_eq!(single.code, 0, "{}", single.err);
+    assert_eq!(refusal_records(&s), 0, "an allowed step leaves no record");
+
+    let double = bash(&s, &fix, &folder, r#"grep -nE "Skipped: $N" build.log"#);
+    assert!(refused(&double), "{}", double.err);
+    assert!(double.err.contains("use single quotes"), "{}", double.err);
+    let hint = nothing_to_add(&s, "grep -nE");
+    assert!(hint.contains("only its quotes were refused"), "{hint}");
+    assert!(hint.contains("use single quotes"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+
+    let pipe = bash(&s, &fix, &folder, "cat build.log | wc -l");
+    assert!(refused(&pipe), "{}", pipe.err);
+    nothing_to_add(&s, "cat build.log");
+}
+
+#[test]
+fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let pipe = bash(&s, &review, &folder, "prw read code orders a|b");
+    assert!(refused(&pipe), "{}", pipe.err);
+    assert!(
+        pipe.err.contains("one plain command per call"),
+        "{}",
+        pipe.err
+    );
+    let hint = nothing_to_add(&s, "prw read code orders a|b");
+    assert!(hint.contains("shell form"), "{hint}");
+
+    let open = bash(&s, &review, &folder, "prw read code orders 'a");
+    assert!(refused(&open), "{}", open.err);
+    assert!(open.err.contains("a quote is not closed"), "{}", open.err);
+    let hint = nothing_to_add(&s, "prw read code orders 'a");
+    assert!(hint.contains("shell form"), "{hint}");
+
+    let quoted = bash(&s, &review, &folder, "prw read code orders 'a|b'");
+    assert_eq!(quoted.code, 0, "{}", quoted.err);
+
+    let curl = bash(&s, &review, &folder, "curl x");
+    assert!(refused(&curl), "{}", curl.err);
+    let gap = refusal_record(&s, "curl x");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+    assert!(gap["fixHint"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("lacks it"));
+}
+
+#[test]
+fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
+    let (s, folder) = world();
+    for kind in ["plan", "build", "fix"] {
+        let fetch = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "git fetch origin main",
+        );
+        assert!(refused(&fetch), "{kind}: {}", fetch.err);
+        assert!(
+            fetch.err.contains("PR Watch fetched origin"),
+            "{kind}: {}",
+            fetch.err
+        );
+        assert!(
+            fetch.err.contains("git show origin/main:<path>"),
+            "{kind}: {}",
+            fetch.err
+        );
+        assert!(
+            fetch.err.contains("git log origin/main"),
+            "{kind}: {}",
+            fetch.err
+        );
+        let hint = nothing_to_add(
+            &s,
+            &format!("A {kind} session: a step was refused: git fetch"),
+        );
+        assert!(hint.contains("kept off on purpose"), "{hint}");
+    }
+    assert_eq!(refusal_records(&s), 3, "one record per kind");
+}
+
+#[test]
+fn a_refused_cp_is_info_and_names_the_scratchpad() {
+    let (s, folder) = world();
+    let cp = bash(
+        &s,
+        &limits("fix", &folder, &[]),
+        &folder,
+        "cp a.sh /tmp/x/a.sh",
+    );
+    assert!(refused(&cp), "{}", cp.err);
+    assert!(cp.err.contains("Read and Write tools"), "{}", cp.err);
+    let hint = nothing_to_add(&s, "A fix session: a step was refused: cp");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
+fn a_refused_git_option_that_writes_a_file_is_info() {
+    let (s, folder) = world();
+    let show = bash(
+        &s,
+        &limits("fix", &folder, &[]),
+        &folder,
+        "git show HEAD~1:a.sh --output=old.sh",
+    );
+    assert!(refused(&show), "{}", show.err);
+    assert!(
+        show.err
+            .contains("--output=old.sh can write a file or run a command"),
+        "{}",
+        show.err
+    );
+    let hint = nothing_to_add(&s, "A fix session: a step was refused: git show");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
+fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let start = bash(&s, &build, &folder, "prw ticket-start API-1");
+    assert!(refused(&start), "{}", start.err);
+    assert!(
+        start.err.contains(
+            "prw ticket-start runs only in API-1's chat, when the user asks. Ask there with prw chat"
+        ),
+        "{}",
+        start.err
+    );
+    let hint = nothing_to_add(&s, "prw ticket-start");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+
+    let nope = bash(&s, &build, &folder, "prw nope");
+    assert!(refused(&nope), "{}", nope.err);
+    assert!(
+        nope.err
+            .contains("prw nope is not a word of a build session. Your words: "),
+        "{}",
+        nope.err
+    );
+    let gap = refusal_record(&s, "prw nope");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
+#[test]
+fn a_bare_form_of_a_review_word_names_the_full_word_and_is_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let bare = bash(&s, &review, &folder, "prw heartbeat orders 301 --step 3");
+    assert!(refused(&bare), "{}", bare.err);
+    assert!(
+        bare.err.contains("prw review heartbeat <repo> <pr>"),
+        "{}",
+        bare.err
+    );
+    let record = refusal_record(&s, "prw heartbeat");
+    assert_eq!(record["severity"], "info", "{record}");
+}

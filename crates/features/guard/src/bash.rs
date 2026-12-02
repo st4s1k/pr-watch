@@ -117,3 +117,7 @@ impl BashCall<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/bash.rs"]
+mod tests;

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::action::Word;
+use prw_core::statedir::StateDir;
 use serde_json::Value;
 
 use crate::bash::BashCall;
@@ -36,10 +37,15 @@ pub(crate) struct ToolCall<'a> {
     pub(crate) cwd: PathBuf,
     pub(crate) session: Option<&'a str>,
     pub(crate) limits: &'a Limits,
+    pub(crate) state_dir: Option<&'a StateDir>,
 }
 
 impl<'a> ToolCall<'a> {
-    pub(crate) fn of(call: &'a Value, limits: &'a Limits) -> ToolCall<'a> {
+    pub(crate) fn of(
+        call: &'a Value,
+        limits: &'a Limits,
+        state_dir: Option<&'a StateDir>,
+    ) -> ToolCall<'a> {
         let cwd = call["cwd"]
             .as_str()
             .map(PathBuf::from)
@@ -51,6 +57,7 @@ impl<'a> ToolCall<'a> {
             cwd,
             session: call["session_id"].as_str(),
             limits,
+            state_dir,
         }
     }
 

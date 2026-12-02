@@ -24,3 +24,9 @@ plan's last reset. It is counted over the units one % costs on this Mac, learned
 (`usage/perpoint.json`). With the read off, the tab shows PR Watch's passes and units of the last 7 days only. The
 switch's help is one sentence, so its consent line is never behind More. The page grows about 3.7 KB (the component,
 the tour's stop): `dashboard_bytes` raised.
+
+Then (2026-12-02, topic usage-429): a 429 is a wait, not a fault. The app asks again after the time Retry-After gives,
+never sooner than 5 minutes. From the first 429 the card says the server is busy and shows the estimate with its age.
+Errors gets a record only after 2 hours of 429 with no reading. Other failures keep the hour. Why: the server answered
+429 from 07:54 while the dev tools' read worked; a busy server is nothing the maintainer can fix. The maintainer,
+2026-12-02: 6 hours was "a very long time", then "ok" to 2 hours.

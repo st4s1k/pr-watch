@@ -549,3 +549,7 @@ fn kind<'v>(owners: &[&'v Value], wanted: &str) -> Option<&'v Value> {
         .find(|owner| text(&owner["kind"]) == wanted)
         .copied()
 }
+
+#[cfg(test)]
+#[path = "tests/minesteps.rs"]
+mod tests;

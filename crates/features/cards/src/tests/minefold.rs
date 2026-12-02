@@ -1,0 +1,291 @@
+use crate::minefold::MineFold;
+use prw_core::clock;
+use serde_json::{json, Value};
+
+const NOW: &str = "2026-11-02T10:00:00Z";
+
+fn fold(pr: &Value) -> Value {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    MineFold::json(pr, clock::parse(NOW).unwrap())
+}
+
+fn card(findings: Value, items: Value, more: Value) -> Value {
+    let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
+        "review": {"reviewedAt": "2026-11-02T09:22:00Z"},
+        "ready": {"line": {"state": "not", "left": 1}}});
+    pr["review"]["findings"] = findings;
+    pr["ready"]["line"]["items"] = items.clone();
+    pr["ready"]["missing"] = items;
+    if let Value::Object(fields) = more {
+        for (key, value) in fields {
+            pr[key] = value;
+        }
+    }
+    pr
+}
+
+fn point(number: u32, kind: &str, say: &str, owner: &str) -> Value {
+    json!({"point": number, "kind": kind, "say": say, "owner": owner})
+}
+
+fn ids(fold: &Value) -> Vec<&str> {
+    let rows = fold["rows"].as_array().unwrap();
+    rows.iter().map(|row| row["id"].as_str().unwrap()).collect()
+}
+
+fn finding(id: &str, severity: &str, more: Value) -> Value {
+    let mut found = json!({"id": id, "severity": severity, "problem": format!("Problem {id}. More words."),
+        "file": "src/limits.rs", "line": 25});
+    if let Value::Object(fields) = more {
+        for (key, value) in fields {
+            found[key] = value;
+        }
+    }
+    found
+}
+
+fn told_session() -> Value {
+    json!({"state": "telling", "name": "API-12-orders", "session": "s1", "number": 12,
+        "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"},
+        "claimed": {"by": "session", "at": "2026-11-02T09:50:00Z"}})
+}
+
+#[test]
+fn rows_follow_the_points_and_a_criterion_a_finding_names_is_that_findings_row() {
+    let findings = json!([
+        finding("f1", "major", json!({})),
+        finding("f2", "critical", json!({"ac": "5"})),
+    ]);
+    let items = json!([
+        point(1, "findings", "2 findings · you", "you"),
+        point(6, "running", "test running", "GitHub"),
+    ]);
+    let drawn = fold(&card(findings.clone(), items, json!({})));
+    assert_eq!(
+        ids(&drawn),
+        ["f2", "f1", "running-test running"],
+        "critical first"
+    );
+    let running = &drawn["rows"][2];
+    assert_eq!(running["glyph"], "spin");
+    assert_eq!(running["mark"], "run");
+    assert_eq!(running["owner"]["name"], "GitHub");
+
+    let by_gap = json!([
+        point(3, "gap", "AC 5 is not met · you", "you"),
+        point(
+            5,
+            "questions",
+            "A question waits · a teammate",
+            "a teammate"
+        ),
+    ]);
+    let mut gap = by_gap[0].clone();
+    gap["ac"] = json!("5");
+    let drawn = fold(&card(findings, json!([gap, by_gap[1]]), json!({})));
+    assert_eq!(
+        ids(&drawn),
+        ["f2", "questions-A question waits · a teammate"],
+        "the finding that names the criterion is its row, and no other finding is listed"
+    );
+    assert_eq!(drawn["rows"][0]["point"], 3, "the criterion's point");
+}
+
+#[test]
+fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
+    let findings = json!([finding("f1", "major", json!({"title": "A short title"}))]);
+    let items = json!([point(1, "findings", "1 finding · API-12", "API-12")]);
+    let told = fold(&card(
+        findings.clone(),
+        items.clone(),
+        json!({"thread": {"tell": told_session()}}),
+    ));
+    let owner = &told["rows"][0]["owner"];
+    assert_eq!(
+        (&owner["kind"], &owner["name"], &owner["id"]),
+        (&json!("told"), &json!("API-12"), &json!("s1"))
+    );
+    assert_eq!(told["told"], true);
+    assert!(owner["title"]
+        .as_str()
+        .unwrap()
+        .contains("claimed #12 at 09:50"));
+    assert_eq!(owner["ask"]["id"], "orders#12 f1");
+    assert_eq!(owner["ask"]["head"], "A short title · limits.rs:25");
+
+    let alone = fold(&card(findings.clone(), items.clone(), json!({})));
+    let owner = &alone["rows"][0]["owner"];
+    assert_eq!(
+        (&owner["kind"], &owner["name"]),
+        (&json!("you"), &json!("You"))
+    );
+    assert_eq!(alone["told"], false);
+
+    let owners =
+        json!({"f1": {"kind": "on it", "who": "API-7-orders", "since": "2026-11-02T09:57:00Z"}});
+    let elsewhere = fold(&card(
+        findings,
+        items,
+        json!({"thread": {"owners": owners}}),
+    ));
+    let owner = &elsewhere["rows"][0]["owner"];
+    assert_eq!(
+        (&owner["kind"], &owner["name"], &owner["id"]),
+        (&json!("session"), &json!("API-7"), &json!("API-7-orders"))
+    );
+}
+
+#[test]
+fn a_call_with_comments_open_is_one_row_of_yours() {
+    let threads = json!([{"id": "PRRT_1", "label": "c1", "by": "lena", "path": "src/a.rs", "line": 8,
+        "said": {"state": "your call"}, "comments": [{"by": "lena", "text": "Why not reuse it?"}]}]);
+    let mut call = point(
+        7,
+        "calls",
+        "Fix sessions ended, 1 comment still open · you",
+        "you",
+    );
+    call["link"] = json!({"text": "lena's comment", "url": "https://github.example/c1"});
+    let items = json!([point(2, "comments", "1 comment · you", "you"), call]);
+    let more = json!({"state": "your_call", "fromReviewers": {"threads": threads},
+        "thread": {"tell": {"state": "none"}}});
+    let drawn = fold(&card(json!([]), items, more));
+    assert_eq!(ids(&drawn), ["ended"]);
+    let row = &drawn["rows"][0];
+    assert_eq!(
+        (&row["kind"], &row["call"]),
+        (&json!("ended"), &json!(true))
+    );
+    assert!(row.get("open").is_none());
+    assert_eq!(row["link"]["text"], "lena's comment");
+    assert_eq!(row["ref"], "your call");
+    assert_eq!(row["owner"]["kind"], "call");
+    assert_eq!(
+        row["owner"]["start"], true,
+        "nobody has it: Start a fix session"
+    );
+}
+
+#[test]
+fn a_new_call_is_a_new_part_so_what_you_kept_for_an_old_one_is_forgotten() {
+    let call = point(
+        7,
+        "calls",
+        "Fix sessions ended, 1 comment still open · you",
+        "you",
+    );
+    let part = |thread: &str| {
+        let threads =
+            json!([{"id": thread, "label": "c1", "by": "lena", "comments": [{"text": "Why?"}]}]);
+        let more = json!({"state": "your_call", "fromReviewers": {"threads": threads},
+            "thread": {"tell": {"state": "none"}}});
+        let drawn = fold(&card(json!([]), json!([call.clone()]), more));
+        drawn["rows"][0]["part"].clone()
+    };
+    assert_eq!(part("PRRT_1"), json!("row ended PRRT_1"));
+    assert_ne!(
+        part("PRRT_1"),
+        part("PRRT_2"),
+        "the next call starts as it starts"
+    );
+}
+
+#[test]
+fn the_group_over_open_items_with_nobody_never_says_starts_at() {
+    let findings = json!([finding("f1", "major", json!({}))]);
+    let items = json!([point(1, "findings", "1 finding · you", "you")]);
+    let tell = json!({"state": "none", "startsAt": "2026-11-02T10:07:00Z"});
+    let drawn = fold(&card(findings, items, json!({"thread": {"tell": tell}})));
+    let owner = drawn["rows"][0]["owner"].to_string();
+    assert!(owner.contains("No session"), "{owner}");
+    assert!(!owner.to_lowercase().contains("starts at"), "{owner}");
+}
+
+#[test]
+fn a_rows_clock_shows_only_when_it_differs_from_its_groups() {
+    let findings = json!([
+        finding("f1", "major", json!({})),
+        finding("f2", "major", json!({})),
+        finding("f3", "major", json!({})),
+    ]);
+    let owners = json!({
+        "f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"},
+        "f2": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:51:00Z"},
+        "f3": {"kind": "sent", "who": "API-12-orders", "at": "2026-11-02T09:55:00Z"},
+    });
+    let items = json!([point(1, "findings", "3 findings · API-12", "API-12")]);
+    let more = json!({"thread": {"tell": told_session(), "owners": owners}});
+    let drawn = fold(&card(findings, items, more));
+    let clock = |at: usize| drawn["rows"][at]["clock"].clone();
+    assert_eq!(clock(0), json!(null), "the group's own");
+    assert_eq!(
+        clock(1),
+        json!({"text": "on it 9 min", "tone": "blue", "since": "2026-11-02T09:51:00Z"})
+    );
+    assert_eq!(
+        clock(2),
+        json!({"text": "told 09:55", "tone": "blue", "since": null})
+    );
+    let title = drawn["rows"][0]["owner"]["title"].as_str().unwrap();
+    assert!(
+        title.starts_with("on it 3 min"),
+        "the group's words lead the hover: {title}"
+    );
+}
+
+#[test]
+fn the_green_line_names_the_clear_points_and_optional_checks_fold_apart() {
+    let findings = json!([finding("f1", "major", json!({}))]);
+    let items = json!([point(3, "gap", "AC 2 is not met · you", "you")]);
+    let mut gap = items[0].clone();
+    gap["ac"] = json!("2");
+    let ci =
+        json!({"state": "amber", "passed": 9, "failing": [{"name": "lint", "required": false}]});
+    let drawn = fold(&card(findings.clone(), json!([gap]), json!({"ci": ci})));
+    let green = drawn["green"].as_str().unwrap();
+    assert_eq!(
+        green,
+        "Review, comments, waits, questions, your call: clear"
+    );
+    assert!(
+        !green.contains("checks"),
+        "optional checks fold apart: {green}"
+    );
+    assert_eq!(
+        drawn["soft"]["summary"],
+        "1 optional check failed · 9 passed"
+    );
+    assert_eq!(drawn["soft"]["rows"][0]["owner"]["kind"], "soft");
+    assert_eq!(drawn["soft"]["rows"][0]["mark"], "check-soft");
+
+    let items = json!([
+        point(1, "review", "Review", "you"),
+        point(2, "comments", "1 comment · you", "you")
+    ]);
+    let none = fold(&card(json!([]), items, json!({})));
+    assert_eq!(
+        none["green"],
+        "Criteria, waits, questions, checks, your call: clear"
+    );
+    assert_eq!(none["soft"], json!(null));
+    let heads = fold(&card(
+        json!([]),
+        json!([]),
+        json!({"ready": {"missing": [], "headsUp": ["the doc lags"],
+        "line": {"state": "not", "left": 1, "items": [point(1, "wait", "It waits · you", "you")]}}}),
+    ));
+    assert_eq!(heads["heads"], json!(["the doc lags"]));
+}
+
+#[test]
+fn a_ready_pr_has_no_rows() {
+    let ready =
+        json!({"missing": [], "line": {"state": "ready", "left": 0, "checks": false, "items": []}});
+    let drawn = fold(&card(json!([]), json!([]), json!({"ready": ready})));
+    assert_eq!(drawn["line"]["state"], "ready");
+    assert_eq!(drawn["rows"], json!([]));
+    assert_eq!(drawn["green"], "");
+    assert_eq!(drawn["told"], false);
+    let unchecked = json!({"repo": "orders", "number": 12});
+    assert_eq!(fold(&unchecked), json!(null), "no ready check, no fold");
+}

@@ -95,3 +95,7 @@ impl PushNotes {
         shown
     }
 }
+
+#[cfg(test)]
+#[path = "tests/push_notes.rs"]
+mod tests;

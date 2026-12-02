@@ -442,3 +442,7 @@ impl Line {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/minefold.rs"]
+mod tests;

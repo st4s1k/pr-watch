@@ -844,8 +844,7 @@
     "clippy::needless_pass_by_value": 5
   },
   "crates/prw/tests/testsuite/cards.rs": {
-    "clippy::match_bool": 1,
-    "clippy::needless_pass_by_value": 35
+    "clippy::needless_pass_by_value": 5
   },
   "crates/prw/tests/testsuite/check_loop.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,

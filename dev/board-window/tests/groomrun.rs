@@ -28,6 +28,7 @@ struct Fake {
     summary: &'static str,
     unreached: Option<&'static str>,
     waits: usize,
+    paused: bool,
 }
 
 fn world(scope: &'static str) -> Fake {
@@ -47,6 +48,7 @@ fn world(scope: &'static str) -> Fake {
         summary: DID,
         unreached: None,
         waits: 0,
+        paused: false,
     }
 }
 
@@ -68,6 +70,9 @@ impl GroomWorld for Fake {
     }
     fn take(&mut self) -> Vec<String> {
         std::mem::take(&mut self.wants)
+    }
+    fn paused(&mut self) -> bool {
+        self.paused
     }
     fn lock(&mut self) -> bool {
         !std::mem::replace(&mut self.locked, true)
@@ -673,4 +678,44 @@ fn a_runners_call_wants_its_titles_and_a_wrong_call_exits_2() {
         !t.state(".groomed").exists() && !t.state("groom.json").exists(),
         "no session began"
     );
+}
+
+#[test]
+fn a_paused_groom_keeps_the_wants_and_starts_nothing() {
+    let mut w = world("queues");
+    w.paused = true;
+    assert_eq!(groom_on(&mut w, "Queue", &titles(&["One.", "Two."])), 0);
+    assert_eq!(w.wants, ["Queue\tOne.", "Queue\tTwo."]);
+    assert!(!w.locked && w.tasks.is_empty());
+    assert_eq!(
+        w.steps,
+        ["say groom: paused by you, 2 wait for Resume"],
+        "the waiting line"
+    );
+    assert!(!sweep_on(&mut w) && !w.locked && w.tasks.is_empty());
+    w.paused = false;
+    assert_eq!(groom_on(&mut w, "", &[]), 1);
+    assert_eq!(w.tasks.len(), 1, "one session for the lines kept");
+    assert_eq!(w.wants, Vec::<String>::new());
+}
+
+#[test]
+fn the_real_world_reads_the_pause_from_the_holds() {
+    let t = Temp::new("paused");
+    let mut w = real(&t.0, "queues");
+    assert!(!w.paused());
+    fs::write(
+        t.state("holds.json"),
+        r#"{"paused": {"groom": "2026-11-21T22:44:00"}}"#,
+    )
+    .unwrap();
+    assert!(w.paused());
+    let mut sweep = real(&t.0, "all");
+    assert!(sweep.paused());
+    std::env::set_var("PRW_GROOM_NOW", "1");
+    assert!(!sweep.paused(), "Run now passes the pause");
+    assert!(w.paused(), "an add does not");
+    std::env::remove_var("PRW_GROOM_NOW");
+    fs::write(t.state("holds.json"), "{}").unwrap();
+    assert!(!w.paused());
 }

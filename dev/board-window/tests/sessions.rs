@@ -981,3 +981,39 @@ fn the_row_and_in_flight_of_a_cloud_build_say_cloud_default_model_with_the_link(
     h.get_by_label_contains("Cloud · default model · usage not counted (cloud)");
     h.get_by_label("Cloud session");
 }
+
+#[test]
+fn the_first_word_names_the_step_the_source_file_holds() {
+    let cases = [
+        (
+            r#","step":"subscription""#,
+            Some("subscription"),
+            "Subscription",
+        ),
+        (r#","step":"api""#, Some("api"), "API credit"),
+        (r#","step":"antigravity""#, Some("antigravity"), "Claude"),
+        (r#","step":"other""#, None, "Claude"),
+        ("", None, "Claude"),
+    ];
+    for (n, (field, step, first)) in cases.iter().enumerate() {
+        let w = World::new(&format!("sessions-step-{n}"));
+        let name = "20261031-100000-build.txt";
+        let source = format!(
+            r#"{{"source":"claude"{field},"model":"sonnet","effort":"high","out_till":0}}"#
+        );
+        w.record("103", "sid-c", &w.clone.join("dev"), json!({}));
+        w.answer(name, "103", &[(".source", source.as_str())]);
+        let table = runner_table(
+            &w.t.path().join("sessions").join(name).to_string_lossy(),
+            "claude -p # Who does what",
+        );
+        let got = seen(&w, &table, at(NOW));
+        let on = got.runner[0].runs_on.as_ref().unwrap();
+        assert_eq!(on.step.as_deref(), *step, "{field}");
+        assert_eq!(
+            on.words(at(NOW), &zone()),
+            format!("{first} · Sonnet 5.5 high"),
+            "{field}"
+        );
+    }
+}

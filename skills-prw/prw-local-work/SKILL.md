@@ -26,20 +26,15 @@ closes the ticket in Jira or hands your user what you could not do.
 
 ## Record it
 
-Write one text with a heading per part: the part, the commands, the answers, the ids, the times and its mark.
+Write one text with a heading per part. Under it put the commands, the answers, the ids, the times and its mark.
 Follow the `prw-writing-std` skill.
 
 1. Append it to WORK.md in the ticket's folder as a section titled `## Local work <KEY> <date>`. Never edit an
    older section of that file.
 2. Post the same text with `prw jira comment <KEY> <file with that text>`. On a second run add `--update <id>` with the
    id the first run printed.
-3. Write `$WORK/local.json`, then say you are done. PR Watch reads this file and never your log:
-
-```json
-{"parts": [{"part": "<what>", "result": "pass", "why": "<one line>"}]}
-```
-
-`result` is `pass`, `fail` or `yours`. `why` says what you saw, or for `yours` what stops you.
-
-4. Run `prw step <KEY> worked`. It is refused when `local.json` is missing or has a mistake; fix the file and run it
-   again. With a `fail` it says the ticket stays at Local work: your user reads the failing part on the card.
+3. Write the result file the first prompt names, in the shape it gives, then run the done command it names. PR Watch
+   reads that file and never your log. `result` is `pass`, `fail` or `yours`. `why` says what you saw, or for `yours`
+   what stops you.
+4. The done command is refused when the file is missing or has a mistake; fix the file and run it again. With a
+   `fail` it says the ticket stays at Local work, and your user reads the failing part on the card.

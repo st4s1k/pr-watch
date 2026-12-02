@@ -9,6 +9,7 @@ use crate::claimer::Claimer;
 use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::lefthand::LeftByHand;
+use crate::localwork::LocalWork;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::remind::Remind;
@@ -59,6 +60,8 @@ impl Stage<'_> {
             format!("Your own task · {why}")
         } else if let Some(task) = LeftByHand::task(conn, key, Some(&state)) {
             task
+        } else if let Some(part) = LocalWork::failed_at(state_dir, key, Some(&state)) {
+            format!("Local work · failed: {part}")
         } else if let Some(row) = claimed {
             row
         } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {

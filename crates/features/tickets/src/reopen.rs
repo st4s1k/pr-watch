@@ -4,6 +4,7 @@ use prw_core::table::{Registry, Who};
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::localwork::LocalWork;
 use crate::prs::{self, Pr};
 use crate::read::{self, Read};
 use crate::step::Step;
@@ -47,8 +48,9 @@ impl Reopen<'_> {
         Work::of(conn, key).is_some_and(|work| !work.branch.is_empty())
     }
 
-    pub fn keep_branch(&self, conn: &mut Connection) -> Result<(), Error> {
+    pub fn restart(&self, conn: &mut Connection) -> Result<(), Error> {
         let key = self.key;
+        LocalWork::clear(self.state_dir, conn, key);
         let mut work = Work::of(conn, key).unwrap_or(Work {
             repo: String::new(),
             folder: String::new(),
@@ -74,7 +76,7 @@ impl Reopen<'_> {
             return Err(Error::Refused(Self::not_done(&ticket, key)));
         }
         ticket.advance((conn, reg), (StepEvent::Reopened, why), who, now)?;
-        self.keep_branch(conn)
+        self.restart(conn)
     }
 
     fn free(&self, conn: &Connection) -> Result<(), Error> {

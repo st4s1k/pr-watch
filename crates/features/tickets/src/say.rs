@@ -7,6 +7,7 @@ use crate::claims::Claims;
 use crate::dialog::Dialog;
 use crate::ended::Ended;
 use crate::lefthand::LeftByHand;
+use crate::localwork::LocalWork;
 use crate::moves::{lowered, Moves};
 use crate::plan::Plan;
 use crate::prs::Pr;
@@ -108,6 +109,11 @@ impl OwnerLine<'_> {
             (format!("your own task · {why}."), true)
         } else if let Some(task) = LeftByHand::task(conn, key, step) {
             (lowered(&task), true)
+        } else if let Some(part) = LocalWork::failed_at(state_dir, key, step) {
+            (
+                format!("local work failed: {part}. Fix it, then close {key} in Jira."),
+                true,
+            )
         } else if step == Some("done") {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {
@@ -160,6 +166,10 @@ impl OwnerLine<'_> {
                 Some("test") => ("it runs the repo's tests.".to_string(), false),
                 Some("pr") => (Self::opened(prs), false),
                 Some("finishing") => (Self::finishing(conn, key, prs), false),
+                Some("local") => (
+                    "its local work session does the part by hand on this Mac.".to_string(),
+                    false,
+                ),
                 Some(_) => ("the delivery is over.".to_string(), false),
             }
         };

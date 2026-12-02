@@ -6180,7 +6180,7 @@ mod tickets_jira {
         }
     }
 
-    fn local_result(s: &Sandbox, parts: Value) {
+    fn local_result(s: &Sandbox, parts: &Value) {
         let work = s.state().join("tickets").join("PRJ-2");
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(work.join("local.json"), json!({"parts": parts}).to_string()).unwrap();
@@ -6191,7 +6191,7 @@ mod tickets_jira {
         let parts = json!([{"part": "sign in", "result": "pass", "why": "ok"}]);
         for (subtask, qa, moved) in [(true, "Yes", "31"), (false, "No", "31")] {
             let (jira, s) = hand_world(subtask, None, Some("By hand: walk the flow"), qa);
-            local_result(&s, parts.clone());
+            local_result(&s, &parts);
             check(&s);
             assert_eq!(sent_to(&jira), [moved], "subtask {subtask}, QA says {qa}");
             assert_eq!(left_lines(&s), 0);
@@ -6206,7 +6206,7 @@ mod tickets_jira {
             {"part": "walk the staging flow", "result": "yours", "why": "no sign-in"}
         ]);
         let (jira, s) = hand_world(true, None, Some("By hand: sign in, walk the flow"), "Yes");
-        local_result(&s, parts);
+        local_result(&s, &parts);
         check(&s);
         assert_eq!(sent_to(&jira), ["51"]);
         let tab = tab(&s).to_string();

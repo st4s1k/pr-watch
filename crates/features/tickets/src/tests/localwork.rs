@@ -129,8 +129,8 @@ fn a_ticket_at_local_work_starts_one_session_and_the_next_check_none() {
 fn a_ticket_not_at_local_work_starts_no_session() {
     let mut world = World::at("not-at", Some("sign in"), &[]);
     let mock = Mock::default();
-    assert!(check(&mut world, &mock).is_empty());
-    assert!(mock.0.borrow().is_empty());
+    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
+    assert_eq!(mock.0.borrow().len(), 0);
     assert_eq!(world.state(), "finishing");
 }
 
@@ -143,7 +143,7 @@ fn a_ticket_with_a_result_file_already_starts_no_session() {
     )
     .unwrap();
     let mock = Mock::default();
-    assert!(check(&mut world, &mock).is_empty());
+    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
 }
 
 #[test]
@@ -260,4 +260,84 @@ fn a_passed_ticket_leaves_nothing_to_the_user() {
         prs: &[],
     };
     assert_eq!(left.keep(&world.reg, &mut world.conn, "Closed", 3), None);
+}
+
+fn card(world: &World) -> (String, String) {
+    let plan = crate::plan::Plan::of(&world.dir, KEY);
+    let said = crate::say::OwnerLine {
+        state_dir: &world.dir,
+        key: KEY,
+        plan: &plan,
+        prs: &[],
+    }
+    .of(&world.conn);
+    let stage = crate::stage::Stage {
+        conn: &world.conn,
+        key: KEY,
+    }
+    .of(&world.dir, None, false)
+    .unwrap();
+    (
+        said["say"].as_str().unwrap().to_string(),
+        stage["text"].as_str().unwrap().to_string(),
+    )
+}
+
+#[test]
+fn the_card_at_local_work_says_a_session_works_and_names_no_task_for_the_user() {
+    let world = World::at("card-working", Some("sign in"), &[("by_hand", "check")]);
+    let (said, stage) = card(&world);
+    assert_eq!(
+        said,
+        "its local work session does the part by hand on this Mac."
+    );
+    assert_eq!(stage, "Local work · working");
+}
+
+#[test]
+fn the_card_at_local_work_names_a_failed_part_as_the_users_to_fix() {
+    let world = World::at("card-fail", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass"), ("claims", "fail")]);
+    let (said, stage) = card(&world);
+    assert_eq!(
+        said,
+        "local work failed: claims. Fix it, then close PRJ-1 in Jira."
+    );
+    assert_eq!(stage, "Local work · failed: claims");
+}
+
+#[test]
+fn the_card_after_local_work_shows_yours_only_for_a_yours_part() {
+    let mut world = World::at("card-yours", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
+    world.say("worked").unwrap();
+    let (said, stage) = card(&world);
+    assert_eq!(said, "your own task · deploy.");
+    assert_eq!(stage, "Your own task · deploy");
+
+    let mut passed = World::at("card-passed", Some("sign in"), &[("by_hand", "check")]);
+    result(&passed, &[("sign in", "pass")]);
+    passed.say("worked").unwrap();
+    let (said, stage) = card(&passed);
+    assert!(!said.contains("your own task"), "{said}");
+    assert!(!stage.contains("Your own task"), "{stage}");
+}
+
+#[test]
+fn a_reopened_ticket_gets_a_second_local_work_session() {
+    let mut world = World::at("again", Some("sign in"), &[("by_hand", "check")]);
+    let mock = Mock::default();
+    assert_eq!(check(&mut world, &mock), ["started"]);
+    result(&world, &[("sign in", "pass")]);
+    assert!(check(&mut world, &mock).is_empty(), "no second run yet");
+    crate::reopen::Reopen {
+        state_dir: &world.dir,
+        key: KEY,
+    }
+    .restart(&mut world.conn)
+    .unwrap();
+    assert!(!LocalWork::file(&world.dir, KEY).exists(), "the old result");
+    assert!(LocalWork::of(&world.dir, KEY).is_none());
+    assert_eq!(check(&mut world, &mock), ["started"]);
+    assert_eq!(mock.0.borrow().len(), 2);
 }

@@ -8,7 +8,7 @@ use crate::prs::Pr;
 use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::WorkError;
+use crate::{LocalWorkError, WorkError};
 
 const NOTE: &str = "local-work";
 const FILE: &str = "local.json";
@@ -22,7 +22,7 @@ pub(crate) enum Outcome {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Part {
-    pub part: String,
+    pub what: String,
     pub outcome: Outcome,
     pub why: String,
 }
@@ -59,23 +59,24 @@ impl Launches for Sessions {
 }
 
 impl Part {
-    fn of(one: &Value) -> Result<Part, String> {
+    fn of(one: &Value) -> Result<Part, LocalWorkError> {
         let part = one["part"].as_str().unwrap_or("").trim();
         if part.is_empty() {
-            return Err("a part has no \"part\" text".into());
+            return Err(LocalWorkError::NoPart);
         }
         let outcome = match one["result"].as_str().unwrap_or("") {
             "pass" => Outcome::Pass,
             "fail" => Outcome::Fail,
             "yours" => Outcome::Yours,
             other => {
-                return Err(format!(
-                    "\"{part}\" has result \"{other}\": use pass, fail or yours"
-                ))
+                return Err(LocalWorkError::BadResult {
+                    part: part.into(),
+                    result: other.into(),
+                })
             }
         };
         Ok(Part {
-            part: part.into(),
+            what: part.into(),
             outcome,
             why: one["why"].as_str().unwrap_or("").trim().into(),
         })
@@ -87,20 +88,27 @@ impl LocalWork {
         state_dir.ticket_work(key).join(FILE)
     }
 
-    pub(crate) fn read(state_dir: &StateDir, key: &str) -> Result<Self, String> {
+    pub(crate) fn read(state_dir: &StateDir, key: &str) -> Result<Self, LocalWorkError> {
         let file = Self::file(state_dir, key);
-        let text = std::fs::read_to_string(&file)
-            .map_err(|why| format!("{} cannot be read: {why}", file.display()))?;
-        let body: Value = serde_json::from_str(&text)
-            .map_err(|why| format!("{} is not JSON: {why}", file.display()))?;
-        let parts = body["parts"]
-            .as_array()
-            .map(|list| list.iter().map(Part::of).collect::<Result<Vec<_>, _>>())
-            .unwrap_or_else(|| Err("it has no \"parts\" list".into()))?;
+        let text = std::fs::read_to_string(&file).map_err(|why| LocalWorkError::Unread {
+            file: file.clone(),
+            why,
+        })?;
+        let body: Value =
+            serde_json::from_str(&text).map_err(|why| LocalWorkError::NotJson { file, why })?;
+        let Some(list) = body["parts"].as_array() else {
+            return Err(LocalWorkError::NoList);
+        };
+        let parts = list.iter().map(Part::of).collect::<Result<Vec<_>, _>>()?;
         if parts.is_empty() {
-            return Err("its \"parts\" list is empty".into());
+            return Err(LocalWorkError::Empty);
         }
         Ok(Self { parts })
+    }
+
+    pub(crate) fn clear(state_dir: &StateDir, conn: &Connection, key: &str) {
+        let _ = std::fs::remove_file(Self::file(state_dir, key));
+        let _ = keep::Keep::on(conn).note_del(NOTE, key);
     }
 
     pub(crate) fn of(state_dir: &StateDir, key: &str) -> Option<Self> {
@@ -111,12 +119,21 @@ impl LocalWork {
         self.parts.iter().find(|one| one.outcome == Outcome::Fail)
     }
 
+    pub(crate) fn failed_at(state_dir: &StateDir, key: &str, step: Option<&str>) -> Option<String> {
+        if !matches!(step, Some("local" | "over")) {
+            return None;
+        }
+        Self::of(state_dir, key)?
+            .failed()
+            .map(|part| part.what.clone())
+    }
+
     pub(crate) fn yours(&self) -> Option<String> {
         let words: Vec<&str> = self
             .parts
             .iter()
             .filter(|one| one.outcome == Outcome::Yours)
-            .map(|one| one.part.as_str())
+            .map(|one| one.what.as_str())
             .collect();
         (!words.is_empty()).then(|| words.join("; "))
     }

@@ -1,3 +1,4 @@
+use super::builders::Builder;
 use super::lanequeue::LaneQueue;
 use super::pass::{HasPass, Pass};
 use super::pick::Pick;
@@ -6,7 +7,9 @@ use super::starts::LaneStart;
 use super::tools::ToolsWorld;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::groom;
+use crate::control::builder::LaneBuilder;
 use crate::queue::joined::Joined;
+use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::queueby::QueueBy;
@@ -21,14 +24,29 @@ const LANE: &str = "tools";
 pub struct Real {
     land: Land,
     pass: Pass,
+    builder: Builder,
 }
 
 impl Real {
     pub fn at(tools: &Path) -> Real {
+        let land = Land::at(tools);
+        let claims = (
+            land.ship.state(&format!("builders-{LANE}.json")),
+            land.ship.lane.builder.to_string(),
+        );
+        let builder = Builder::new(Some(claims), Self::count(&land.ship));
         Real {
-            land: Land::at(tools),
+            land,
             pass: Pass::at(tools),
+            builder,
         }
+    }
+
+    fn count(ship: &Ship) -> u32 {
+        LaneBuilder::builders_of(
+            &fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(),
+            LANE,
+        )
     }
 
     fn ship(&self) -> &Ship {
@@ -122,11 +140,15 @@ impl ToolsWorld for Real {
     }
 
     fn first_item(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).first_item()
+        let mut kept = Kept::default();
+        let queue = LaneQueue(self.ship());
+        let mut free = queue.buildable(&mut kept);
+        free.retain(|item| !self.builder.taken_by_other(&item.title));
+        queue.ordered(&mut kept, &free).into_iter().next()
     }
 
     fn first_lifted(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).first_lifted(&|_| false)
+        LaneQueue(self.ship()).first_lifted(&|pick| self.builder.taken_by_other(&pick.title))
     }
 
     fn picture_ready(&mut self, pick: &Pick) -> bool {
@@ -187,5 +209,18 @@ impl ToolsWorld for Real {
 
     fn hold_while(&mut self) {
         MacWait::hold_while(&mut self.land.ship, &mut Hold::default());
+    }
+
+    fn claim(&mut self, item: &str) -> bool {
+        self.builder.claim(item)
+    }
+
+    fn over(&mut self) -> Option<u32> {
+        let count = Self::count(self.ship());
+        (self.ship().lane.builder > count).then_some(count)
+    }
+
+    fn leave(&mut self) {
+        self.builder.leave();
     }
 }

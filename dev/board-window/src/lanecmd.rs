@@ -14,7 +14,6 @@ use eframe::egui::{RichText, Ui};
 use serde_json::Value;
 
 const BY_YOU: &str = "parked by you";
-const ONE_AT_A_TIME: &str = "The Tools lane builds one item at a time.";
 
 pub struct LaneCmd;
 
@@ -149,46 +148,37 @@ impl LaneCmd {
     }
 
     pub fn builder_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
-        let tools = l.key == "tools";
         let own = if l.key == "queue" { "" } else { l.key };
-        let n = if tools {
-            1
-        } else {
-            crate::read::settings(&b.read)
-                .lanes
-                .get(own)
-                .map_or(1, |s| s.builders)
-        };
+        let n = crate::read::settings(&b.read)
+            .lanes
+            .get(own)
+            .map_or(1, |s| s.builders);
         let runner = crate::settings::owner(own);
         let set = |count: u32| cmd(&["set-setting", runner, "builders", &count.to_string()]);
         let mut steps = set(n + 1);
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
-        if tools {
-            let add = ui.add_enabled(
-                false,
-                Controls::button_face(Icon::Plus, "Add builder", Kind::Plain),
-            );
-            add.on_disabled_hover_text(ONE_AT_A_TIME);
-        } else {
-            Controls::action(ui, b, Icon::Plus, "Add builder", l.name, Kind::Plain, steps);
-        }
+        Controls::action(
+            ui,
+            b,
+            Icon::Plus,
+            "Add a worker",
+            l.name,
+            Kind::Plain,
+            steps,
+        );
         ui.label(RichText::new(n.to_string()).color(TEXT2));
-        let why = if tools {
-            Some(ONE_AT_A_TIME)
-        } else {
-            (n < 2).then_some("One builder is the least.")
-        };
         Controls::quiet_tip(
             ui,
             b,
             Icon::Minus,
-            "Remove builder",
+            "Remove a worker",
             l.name,
-            "The last builder stops after its item.",
-            why,
+            "Writes one worker less. The last worker ends after its item.",
+            (n < 2).then_some("One worker is the least."),
             set(n.saturating_sub(1).max(1)),
         );
+        ui.label(RichText::new("Workers").color(TEXT2));
     }
 }

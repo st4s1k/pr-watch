@@ -520,52 +520,67 @@ mod drawn_tag {
 }
 
 fn builders_board(
+    lane: &str,
     n: u32,
     on: bool,
     rec: &Recorder,
 ) -> egui_kittest::Harness<'static, prw_dev::Board> {
     let mut r = saved();
-    r["settings"]["lanes"]["bugs"]["builders"] = n.into();
-    r["runners"]["bugs"]["Ok"]["running"] = on.into();
+    r["settings"]["lanes"][lane]["builders"] = n.into();
+    r["runners"][lane]["Ok"]["running"] = on.into();
     let mut h = running(r, rec, WIDE);
     settle(&mut h);
     h
 }
 
 #[test]
-fn add_builder_writes_the_count_and_starts_it() {
-    let rec = Recorder::new();
-    let mut h = builders_board(2, true, &rec);
-    click(&mut h, "Add builder", 1);
-    wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["set-setting bugs builders 3", "start-bugs"]);
-    let rec = Recorder::new();
-    let mut h = builders_board(2, true, &rec);
-    click(&mut h, "Remove builder", 1);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting bugs builders 1"]);
+fn add_a_worker_writes_the_count_and_starts_it() {
+    for (lane, at) in [("bugs", 1), ("tools", 3)] {
+        let rec = Recorder::new();
+        let mut h = builders_board(lane, 2, true, &rec);
+        click(&mut h, "Add a worker", at);
+        wait_for(&mut h, &rec, 2);
+        assert_eq!(
+            rec.calls(),
+            [
+                format!("set-setting {lane} builders 3"),
+                format!("start-{lane}")
+            ]
+        );
+        let rec = Recorder::new();
+        let mut h = builders_board(lane, 2, true, &rec);
+        click(&mut h, "Remove a worker", at);
+        wait_for(&mut h, &rec, 1);
+        assert_eq!(rec.calls(), [format!("set-setting {lane} builders 1")]);
+    }
 }
 
 #[test]
-fn one_builder_greys_remove_and_tools_draws_its_pair_greyed() {
+fn one_worker_greys_remove_and_every_lane_draws_the_same_stepper() {
     use egui_kittest::kittest::{NodeT, Queryable};
-    let h = builders_board(1, false, &Recorder::new());
+    let h = builders_board("bugs", 1, false, &Recorder::new());
     let each = |label: &str| h.query_all_by_label(label).count();
     assert!(
-        h.query_all_by_label("Remove builder")
+        h.query_all_by_label("Remove a worker")
             .all(|n| n.accesskit_node().is_disabled()),
-        "Remove builder is on at one builder"
+        "Remove a worker is on at one worker"
     );
     assert_eq!(
-        (each("Add builder"), each("Remove builder")),
-        (5, 5),
-        "one pair for each build lane, and Tools'"
+        (
+            each("Add a worker"),
+            each("Remove a worker"),
+            each("Workers")
+        ),
+        (5, 5, 5),
+        "one stepper for each build lane, Tools too"
     );
-    let off = h
-        .query_all_by_label("Add builder")
-        .filter(|n| n.accesskit_node().is_disabled())
-        .count();
-    assert_eq!(off, 1, "only the Tools pair is greyed");
+    assert_eq!(
+        h.query_all_by_label("Add a worker")
+            .filter(|n| n.accesskit_node().is_disabled())
+            .count(),
+        0,
+        "no + is greyed"
+    );
     assert!(
         h.query_all_by_label("1").count() >= 5,
         "each row shows its count"

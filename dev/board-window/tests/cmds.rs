@@ -1049,7 +1049,7 @@ fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
 }
 
 #[test]
-fn set_setting_builders_writes_a_number_and_refuses_tools_and_zero() {
+fn set_setting_builders_writes_a_number_and_refuses_zero() {
     let t = tools("builders-count");
     fs::write(
         t.join("state/sessions.json"),
@@ -1076,9 +1076,11 @@ fn set_setting_builders_writes_a_number_and_refuses_tools_and_zero() {
             "{bad}"
         );
     }
-    assert!(press(&t, &["set-setting", "tools", "builders", "2"])
-        .unwrap_err()
-        .contains("one builder"));
+    press(&t, &["set-setting", "tools", "builders", "2"]).unwrap();
+    assert_eq!(
+        json_of(&t.join("state/sessions.json"))["tools"]["builders"],
+        2
+    );
 }
 
 #[test]

@@ -457,12 +457,11 @@ fn start_starts_builders_one_to_n_of_a_lane() {
     let tools = Lab::new("tools2", &[]);
     tools.put("sessions.json", r#"{"tools": {"builders": 2}}"#);
     tools.run(&["start-tools"]);
-    assert_eq!(
-        tools.calls().len(),
-        1,
-        "the tools runner has its own loop, one builder: {:?}",
-        tools.calls()
-    );
+    let t = tools.t.display().to_string();
+    assert_eq!(tools.calls(), vec![
+        format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner-2 LANE=tools BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+    ]);
     let queue = Lab::new("queue", &[]);
     queue.run(&["start-queue"]);
     assert!(

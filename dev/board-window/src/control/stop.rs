@@ -1,4 +1,4 @@
-use super::builder::{LaneBuilder, BUILD_LANES};
+use super::builder::{tools_flight, LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, Kind};
 use super::runners::{
     LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
@@ -82,7 +82,6 @@ impl StopAll<'_> {
             .take(RUNNERS)
             .filter(|l| BUILD_LANES.contains(&l.0))
         {
-            let own = Lane::of(row.1, "", "", "").dev;
             let ran = LoopSessions { w: self.w }
                 .running()
                 .into_iter()
@@ -93,8 +92,8 @@ impl StopAll<'_> {
                 });
             for n in (2..=LaneBuilder::builders_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2))
             {
-                let (dev, fix) = LaneBuilder::folders(&own, n);
-                all.extend([dev, fix]);
+                let lane = Lane::of(row.1, &n.to_string(), "", "");
+                all.extend([lane.dev, lane.fix]);
             }
         }
         all.sort();
@@ -281,11 +280,15 @@ impl StopAll<'_> {
             self.keep(&w.ends.work(&name), &name, STOPPED_BY_YOU);
         }
         self.tests_off(&Self::stamp_of(&w.ends.now()));
-        let flight = w.read("tools-flight.json");
-        if flight.contains("\"by\": \"runner\"")
-            && (flight.contains("\"stage\": \"build\"") || flight.contains("\"stage\": \"check\""))
-        {
-            w.remove("tools-flight.json");
+        for n in 1..=LaneBuilder::builders_of(&w.read("sessions.json"), "tools") {
+            let file = tools_flight(n);
+            let flight = w.read(&file);
+            if flight.contains("\"by\": \"runner\"")
+                && (flight.contains("\"stage\": \"build\"")
+                    || flight.contains("\"stage\": \"check\""))
+            {
+                w.remove(&file);
+            }
         }
         self.append(STOPPED, &format!("ended {}", Self::stamp_of(&w.ends.now())));
         self.say(

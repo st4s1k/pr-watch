@@ -67,6 +67,13 @@ impl Timing {
         }
     }
 
+    pub fn secs(&self, minutes: u32) -> u64 {
+        match self.mode(minutes) {
+            Mode::Manual => 0,
+            Mode::Every(secs) => secs,
+        }
+    }
+
     pub fn words(&self, minutes: u32) -> String {
         let after = if self.working(minutes) {
             ""

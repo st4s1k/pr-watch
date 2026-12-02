@@ -4,7 +4,7 @@ mod builds;
 mod ci;
 pub mod exclude;
 mod folders;
-mod hooks;
+pub mod hooks;
 mod machine;
 mod macos;
 pub mod mirror;

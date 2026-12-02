@@ -1088,7 +1088,11 @@ fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
         "words with no bold title keep the head"
     );
     assert_eq!(md(&w.q, "x.md"), "Only words.\n");
-    assert_eq!(last(&w), "part: New title.");
+    assert_eq!(
+        last(&w),
+        "rewritten: New title.",
+        "a rewrite by hand is no shipped part, so Done never shows it"
+    );
     assert!(call(
         &w.q,
         &[

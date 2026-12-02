@@ -35,7 +35,7 @@ fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
     let merged = prs.iter().filter(|pr| pr.merged).count();
     let after_merge = matches!(
         step,
-        Some(Step::Finishing | Step::MovingJira | Step::YourCall | Step::Done)
+        Some(Step::Finishing | Step::Local | Step::MovingJira | Step::YourCall | Step::Done)
     );
     merged.max(usize::from(after_merge))
 }

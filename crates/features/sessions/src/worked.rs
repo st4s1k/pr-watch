@@ -17,9 +17,10 @@ use crate::stretch::Stretch;
 
 const LEAST: i64 = 60;
 const NOTE: &str = "worklog";
-const LOGS: [Kind; 5] = [
+const LOGS: [Kind; 6] = [
     Kind::Plan,
     Kind::Build,
+    Kind::Local,
     Kind::Fix,
     Kind::Check,
     Kind::Conflict,

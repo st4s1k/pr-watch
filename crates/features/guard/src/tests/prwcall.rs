@@ -26,6 +26,35 @@ fn a_session_may_list_its_own_words_and_run_no_other_guard_call() {
 }
 
 #[test]
+fn local_session_jira_comment_own_key_allowed() {
+    let (s, folder) = world();
+    let local = limits("local", &folder, &["PRJ-1"]);
+    assert_eq!(
+        bash(&s, &local, &folder, "prw jira comment PRJ-1 note.md").code,
+        0
+    );
+    assert!(refused(&bash(
+        &s,
+        &local,
+        &folder,
+        "prw jira comment PRJ-9 note.md"
+    )));
+}
+
+#[test]
+fn local_session_jira_transition_refused() {
+    let (s, folder) = world();
+    let local = limits("local", &folder, &["PRJ-1"]);
+    for call in [
+        "prw jira transition PRJ-1 31",
+        "prw jira qa PRJ-1 --yes",
+        "prw jira create body.md",
+    ] {
+        assert!(refused(&bash(&s, &local, &folder, call)), "{call}");
+    }
+}
+
+#[test]
 fn a_session_writes_to_jira_only_on_its_ticket_family() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &["PRJ-1", "PRJ-2"]);

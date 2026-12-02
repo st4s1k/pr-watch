@@ -188,6 +188,25 @@ const JIRA: Allowed = word(
     ),
 );
 
+const JIRA_NOTES: Allowed = word(
+    Word::Jira,
+    &[
+        "comment",
+        "fetch",
+        "search",
+        "root",
+        "text",
+        "render",
+        "attachments",
+        "changes",
+        "description",
+    ],
+    concat!(
+        "comment on your ticket, or read any ticket: ",
+        ticket_text!()
+    ),
+);
+
 const REVIEW: Spec = Spec {
     words: &[
         WAITING,
@@ -456,6 +475,24 @@ const PLAN: Spec = Spec {
     retired: &[],
 };
 
+const LOCAL: Spec = Spec {
+    words: &[STEP, NOW, WRITING, CONFIG, REPORT, READ_REFS, JIRA_NOTES],
+    skills: &[
+        "prw-local-work",
+        "prw-jira-ticket",
+        "prw-check-reference",
+        "prw-writing-std",
+    ],
+    git_writes: &[],
+    put_back: PutBack::Head,
+    gh: &["pr view", "pr diff", "run list", "api"],
+    builds: true,
+    scripts: false,
+    web: &[],
+    resumes: true,
+    retired: &[],
+};
+
 const BUILD: Spec = Spec {
     words: &[
         STEP,
@@ -579,6 +616,7 @@ pub fn spec(kind: Kind) -> &'static Spec {
         Kind::Check => &CHECK,
         Kind::Plan => &PLAN,
         Kind::Build => &BUILD,
+        Kind::Local => &LOCAL,
         Kind::Chat => &YOURS,
         Kind::Watch => &WATCH,
         Kind::Mine => &YOURS,

@@ -7,9 +7,10 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 
-pub const ENDED: [&str; 6] = [
+pub const ENDED: [&str; 7] = [
     "pr",
     "finishing",
+    "local",
     "moving_jira",
     "your_call",
     "done",

@@ -138,9 +138,13 @@ impl Ask {
     fn answers(kind: Kind) -> bool {
         match kind {
             Kind::Plan | Kind::Build | Kind::Chat => true,
-            Kind::Review | Kind::Fix | Kind::Conflict | Kind::Check | Kind::Watch | Kind::Mine => {
-                false
-            }
+            Kind::Review
+            | Kind::Fix
+            | Kind::Conflict
+            | Kind::Check
+            | Kind::Local
+            | Kind::Watch
+            | Kind::Mine => false,
         }
     }
 

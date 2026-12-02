@@ -604,7 +604,7 @@ impl Moves<'_> {
             .filter_map(|row| row["key"].as_str())
             .filter(|other| *other != key && round.story_of(other) == Some(story))
             .all(|other| match steps.get(other).and_then(Ticket::step) {
-                Some(Step::MovingJira | Step::YourCall | Step::Over) => false,
+                Some(Step::Local | Step::MovingJira | Step::YourCall | Step::Over) => false,
                 Some(Step::Done) => !finished(other) || other > key,
                 _ => true,
             })

@@ -130,6 +130,7 @@ impl Options {
             Kind::Check => ("checks", "fix the failing check of"),
             Kind::Plan => ("planning", "read and plan"),
             Kind::Build => ("building", "build"),
+            Kind::Local => ("local", "do the part by hand of"),
             Kind::Chat => ("chat", ""),
             Kind::Watch => ("watch", "look at"),
             Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
@@ -137,7 +138,8 @@ impl Options {
     }
 
     fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
-        let on_ticket = matches!(job.kind, Kind::Plan | Kind::Build) && !job.ticket.contains('@');
+        let on_ticket =
+            matches!(job.kind, Kind::Plan | Kind::Build | Kind::Local) && !job.ticket.contains('@');
         let file = state_dir.ticket_work(job.ticket).join("skills.md");
         (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
     }

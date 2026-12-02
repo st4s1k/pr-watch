@@ -474,9 +474,9 @@ fn the_items_own_failed_tests_come_from_its_suite_log() {
 }
 
 #[test]
-fn an_off_builder_says_its_number() {
-    let w = Lanes::new("stuck-builder", ONLY_QUEUE);
-    w.t.file("state/sessions.json", r#"{"bugs":{"builders":2}}"#);
+fn an_off_worker_says_its_number() {
+    let w = Lanes::new("stuck-worker", ONLY_QUEUE);
+    w.t.file("state/sessions.json", r#"{"bugs":{"workers":2}}"#);
     let rows = rows_of(
         &w,
         &["10:00 start: x"],
@@ -489,7 +489,7 @@ fn an_off_builder_says_its_number() {
         words,
         vec![
             "2 bugs wait: the bug runner is not running",
-            "2 bugs wait: builder 2 of the bug runner is not running"
+            "2 bugs wait: worker 2 of the bug runner is not running"
         ]
     );
 }

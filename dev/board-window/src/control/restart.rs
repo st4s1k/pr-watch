@@ -1,7 +1,7 @@
-use super::builder::LaneBuilder;
 use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
 use super::start::STOPPED;
+use super::worker::LaneWorker;
 use super::{lines, World};
 use crate::cmds::told::Told;
 use crate::program::Program;
@@ -63,7 +63,7 @@ impl Restarts<'_> {
         let w = self.w;
         for name in names {
             w.touch(&format!("{MARK}{name}"));
-            if LaneBuilder::of_tmux(name).is_some() {
+            if LaneWorker::of_tmux(name).is_some() {
                 Holds::set(
                     &w.dir(),
                     Kind::Stopped,
@@ -131,8 +131,8 @@ impl Restarts<'_> {
 
     fn start_ended(&self, name: &str) {
         let w = self.w;
-        if let Some(b) = LaneBuilder::of_tmux(name) {
-            if b.n <= LaneBuilder::builders_of(&w.read("sessions.json"), b.row.0) {
+        if let Some(b) = LaneWorker::of_tmux(name) {
+            if b.n <= LaneWorker::workers_of(&w.read("sessions.json"), b.row.0) {
                 LoopSessions { w }.start_runner(name, "");
             }
         } else if [ERRORS, HEALTH].contains(&name)

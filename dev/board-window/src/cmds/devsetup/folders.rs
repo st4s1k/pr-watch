@@ -3,8 +3,10 @@ use super::exclude::Exclude;
 use super::Setup;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devmove::DevMove;
+use crate::cmds::files;
 use crate::control::RealTmux;
 use crate::githooks::GitHooks;
+use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -160,6 +162,34 @@ impl Folders {
         }
     }
 
+    pub(crate) fn to_workers(state: &Path) -> Vec<String> {
+        let mut moved = Vec::new();
+        let sessions = state.join("sessions.json");
+        let has = |lane: &Value| lane.get("builders").is_some();
+        if files::object(&sessions).values().any(has) {
+            let _ = files::update_record(&sessions, |all| {
+                for lane in all.values_mut().filter_map(Value::as_object_mut) {
+                    if let Some(count) = lane.remove("builders") {
+                        lane.entry("workers").or_insert(count);
+                    }
+                }
+            });
+            moved.push("sessions.json: builders is workers".to_string());
+        }
+        let claims = fs::read_dir(state).into_iter().flatten().flatten();
+        for from in claims.map(|e| e.path()) {
+            let name = from.file_name().map(|n| n.to_string_lossy().to_string());
+            let Some(rest) = name.as_deref().and_then(|n| n.strip_prefix("builders-")) else {
+                continue;
+            };
+            let to = state.join(format!("workers-{rest}"));
+            if !to.exists() && fs::rename(&from, &to).is_ok() {
+                moved.push(format!("builders-{rest}: now workers-{rest}"));
+            }
+        }
+        moved
+    }
+
     fn move_home(s: &Setup) -> bool {
         let Some(mv) = DevMove::of(&s.t) else {
             return false;
@@ -173,7 +203,9 @@ impl Folders {
         }
         match mv.run() {
             Ok(lines) => {
-                lines.iter().for_each(|line| s.say(line));
+                for line in &lines {
+                    s.say(line);
+                }
                 if !lines.is_empty() {
                     if let Err(e) = GitHooks::install(&s.t) {
                         s.say(format!("the git hooks did not link to the new folder: {e}"));
@@ -204,6 +236,10 @@ impl Folders {
                 let _ = fs::copy(s.t.join("defaults").join(name), &file);
                 s.say(format!("{name}: the default"));
             }
+        }
+        let state = DevHome::of(&s.t).join("state");
+        for line in Self::to_workers(&state) {
+            s.say(line);
         }
         let stopped = DevHome::of(&s.t).join("state/STOPPED");
         if !s.ran_before && !stopped.exists() {
@@ -244,3 +280,7 @@ impl Folders {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/folders.rs"]
+mod tests;

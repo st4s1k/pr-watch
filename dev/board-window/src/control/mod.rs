@@ -1,4 +1,3 @@
-pub(crate) mod builder;
 pub mod health;
 pub mod healthloop;
 pub mod holds;
@@ -12,6 +11,7 @@ pub mod status;
 pub(crate) mod stop;
 pub mod stopworld;
 mod tmux;
+pub(crate) mod worker;
 
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;

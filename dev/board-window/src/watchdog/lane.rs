@@ -1,8 +1,8 @@
 use super::WatchWorld;
-use crate::control::builder::LaneBuilder;
 use crate::control::holds::ALL;
 use crate::control::id_of;
 use crate::control::runners::LoopSessions;
+use crate::control::worker::LaneWorker;
 use crate::reader::doctors::{LANES as ROWS, RUNNERS};
 use crate::reader::lanes::watched;
 
@@ -39,13 +39,13 @@ impl Lane {
         ROWS.iter().enumerate().map(row).collect()
     }
 
-    pub fn builders(sessions: &str, panes: &[(String, String)]) -> Vec<Lane> {
-        LaneBuilder::present(sessions, panes)
+    pub fn workers(sessions: &str, panes: &[(String, String)]) -> Vec<Lane> {
+        LaneWorker::present(sessions, panes)
             .into_iter()
             .map(|b| Lane {
                 key: b.key(),
-                name: LaneBuilder::kept(LaneBuilder::name(b.row.3, b.n)),
-                tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)),
+                name: LaneWorker::kept(LaneWorker::name(b.row.3, b.n)),
+                tmux: LaneWorker::kept(LaneWorker::tmux(b.row.4, b.n)),
                 runner: true,
                 pause: Some(b.row.1),
             })
@@ -121,12 +121,12 @@ impl Lane {
     }
 
     pub(crate) fn env(&self) -> String {
-        let Some(LaneBuilder { row, n }) = LaneBuilder::of_tmux(self.tmux) else {
+        let Some(LaneWorker { row, n }) = LaneWorker::of_tmux(self.tmux) else {
             return String::new();
         };
         let state = if row.0 == "app" { "" } else { row.1 };
         if n >= 2 {
-            format!("{state} BUILDER={n}")
+            format!("{state} WORKER={n}")
         } else {
             state.to_string()
         }

@@ -113,7 +113,7 @@ fn each_lane_says_its_own_fold_with_its_own_tag() {
         starts.map(|s| format!("2026-11-06 09:00 {s}\n")).concat(),
     )
     .unwrap();
-    for (lane, builder, n) in [
+    for (lane, worker, n) in [
         ("", "", "2"),
         ("testfix", "1", "2"),
         ("refactor", "1", "2"),
@@ -123,7 +123,7 @@ fn each_lane_says_its_own_fold_with_its_own_tag() {
         let told = PartBuilt::run_on(
             &w.q,
             lane,
-            builder,
+            worker,
             &[n.to_string(), "x".to_string()],
             "2026-11-06",
         );
@@ -134,7 +134,7 @@ fn each_lane_says_its_own_fold_with_its_own_tag() {
                 out: String::new(),
                 err: String::new()
             },
-            "{lane} {builder}"
+            "{lane} {worker}"
         );
     }
     let said: Vec<String> = log(&w.q)

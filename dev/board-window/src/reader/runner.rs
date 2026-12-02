@@ -11,7 +11,7 @@ use super::stages::StageName;
 use super::tools;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::{tools_flight, LaneBuilder};
+use crate::control::worker::{tools_flight, LaneWorker};
 use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
@@ -101,12 +101,12 @@ const ROWS: [Row; 5] = [
     },
 ];
 
-fn rows(builders: &[LaneBuilder]) -> Vec<Row> {
+fn rows(workers: &[LaneWorker]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
-    all.extend(builders.iter().map(|b| {
+    all.extend(workers.iter().map(|b| {
         Row {
             key: b.key(),
-            tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)),
+            tmux: LaneWorker::kept(LaneWorker::tmux(b.row.4, b.n)),
             alive: r"prw-dev run loop",
             idle: None,
             empty: ROWS
@@ -124,7 +124,7 @@ pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
     if let Some(r) = ROWS.iter().find(|r| r.key == key) {
         return Some(r.tmux);
     }
-    LaneBuilder::of_key(key).map(|b| LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)))
+    LaneWorker::of_key(key).map(|b| LaneWorker::kept(LaneWorker::tmux(b.row.4, b.n)))
 }
 
 pub fn trees(table: &[Proc], panes: &[(String, String)], keys: &[&str]) -> Vec<HashSet<String>> {
@@ -332,7 +332,7 @@ pub fn read_when(
 ) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = DevHome::of(tools).join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
-    let rows = rows(&LaneBuilder::present(&sessions, with.panes));
+    let rows = rows(&LaneWorker::present(&sessions, with.panes));
     let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();
     let table = match with.table {
         Ok(t) => t,

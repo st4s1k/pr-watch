@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 const TAKEN: [&str; 19] = [
     "LANE",
-    "BUILDER",
+    "WORKER",
     "HELD",
     "WHO",
     "FIRST",

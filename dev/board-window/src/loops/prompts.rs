@@ -34,7 +34,7 @@ impl On<'_> {
         format!("../pr-watch-work/{}", Self::name_of(dir))
     }
 
-    fn builder_note(dev: &str) -> String {
+    fn worker_note(dev: &str) -> String {
         let own = Self::name_of(dev);
         let Some(n) = own
             .rsplit_once('-')
@@ -43,7 +43,7 @@ impl On<'_> {
         else {
             return String::new();
         };
-        format!(" You are builder {n} of this lane: wherever the steps or the note name the lane's build or fix folder, use ../pr-watch-work/{own} and ../pr-watch-work/{own}-fix; never touch the others, other builders work there.")
+        format!(" You are worker {n} of this lane: wherever the steps or the note name the lane's build or fix folder, use ../pr-watch-work/{own} and ../pr-watch-work/{own}-fix; never touch the others, other workers work there.")
     }
 
     fn lane_note(lane: &str) -> String {
@@ -109,7 +109,7 @@ impl On<'_> {
             "{}\n\nRUNNER NOTE, overrides step 1's base: build on commit {base}, not origin/main: `git -C {folder} checkout -B <branch> {base}`.{}{} It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).{}\n\nYour item: {item}{part}",
             prompt.trim_end(),
             Self::lane_note(lane),
-            Self::builder_note(dev),
+            Self::worker_note(dev),
             Self::test_note(lane, tests)
         )
     }
@@ -134,7 +134,7 @@ impl On<'_> {
             "testfix" => TESTS_PLAN_NOTE,
             _ => "",
         };
-        let note = Self::builder_note(dev);
+        let note = Self::worker_note(dev);
         let own = if note.is_empty() {
             own.to_string()
         } else {

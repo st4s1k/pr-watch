@@ -1,6 +1,6 @@
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::reader::hang::{self, hours_minutes};
 use crate::reader::items::{self, dots_off};
 use crate::reader::{lanes, parts};
@@ -26,7 +26,7 @@ pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
 fn lane_lines(log: &[String], state: &str) -> Vec<Vec<String>> {
     lanes::split(log)
         .into_iter()
-        .filter(|(k, _)| *k == state || LaneBuilder::of_key(k).is_some_and(|b| b.row.1 == state))
+        .filter(|(k, _)| *k == state || LaneWorker::of_key(k).is_some_and(|b| b.row.1 == state))
         .map(|(_, lines)| lines)
         .collect()
 }

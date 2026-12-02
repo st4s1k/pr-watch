@@ -1,6 +1,6 @@
-use super::builder::{tools_flight, LaneBuilder};
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
+use super::worker::{tools_flight, LaneWorker};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside, update_record};
@@ -151,7 +151,7 @@ impl Pauses<'_> {
         else {
             return;
         };
-        for n in 1..=LaneBuilder::builders_of(&w.read("sessions.json"), "tools") {
+        for n in 1..=LaneWorker::workers_of(&w.read("sessions.json"), "tools") {
             self.add_held_to(start, &tools_flight(n));
         }
     }

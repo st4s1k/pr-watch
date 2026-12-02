@@ -1304,7 +1304,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
     let (tools, answer) = (q.tools.clone(), tmp.join("answer"));
     for name in [
         "PR_WATCH_REPO",
-        "BUILDER",
+        "WORKER",
         "WHO",
         "LIFTED",
         "QUEUE_GIT",

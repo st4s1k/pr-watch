@@ -19,10 +19,10 @@ use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
 use crate::control::{
-    builder::LaneBuilder,
     holds::{Holds, ALL},
     id_of,
     start::STOPPED,
+    worker::LaneWorker,
 };
 use crate::loops::gate::GateAsk;
 use crate::loops::lanequeue::LaneQueue;
@@ -86,7 +86,7 @@ impl Real {
         LANES
             .iter()
             .find(|l| l.1 == state)
-            .map_or(String::new(), |l| LaneBuilder::tmux(l.4, lane.builder))
+            .map_or(String::new(), |l| LaneWorker::tmux(l.4, lane.worker))
     }
 
     fn gemini_key(&mut self) -> &str {

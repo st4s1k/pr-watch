@@ -770,7 +770,7 @@ fn park_and_a_priority_change_the_rows_at_once() {
 }
 
 #[test]
-fn the_second_builders_item_leaves_the_refactor_queue() {
+fn the_second_workers_item_leaves_the_refactor_queue() {
     let t = Tools::new("refactor2-out");
     t.item("refactor", "a", json!({}));
     t.item("refactor", "b", json!({}));
@@ -779,7 +779,7 @@ fn the_second_builders_item_leaves_the_refactor_queue() {
     assert_eq!(
         ids(&rows),
         ["a"],
-        "builder 2's item shows in its own part, not here"
+        "worker 2's item shows in its own part, not here"
     );
 }
 

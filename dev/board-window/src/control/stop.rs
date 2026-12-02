@@ -1,10 +1,10 @@
-use super::builder::{tools_flight, LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, Kind};
 use super::runners::{
     LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
     WATCHDOG,
 };
 use super::start::STOPPED;
+use super::worker::{tools_flight, LaneWorker, BUILD_LANES};
 use super::{lines, refused, World};
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 use crate::cmds::files;
@@ -60,14 +60,14 @@ impl StopAll<'_> {
             .is_some_and(|time| !time.contains(' '))
     }
 
-    fn more_builders(&self) -> Vec<(String, String)> {
+    fn more_workers(&self) -> Vec<(String, String)> {
         let mut found: Vec<_> = LoopSessions { w: self.w }
             .running()
             .into_iter()
             .filter_map(|(name, _)| {
-                LaneBuilder::of_tmux(&name)
+                LaneWorker::of_tmux(&name)
                     .filter(|b| b.n >= 2)
-                    .map(|b| (name, format!("{}'s builder {}", b.row.3, b.n)))
+                    .map(|b| (name, format!("{}'s worker {}", b.row.3, b.n)))
             })
             .collect();
         found.sort();
@@ -86,12 +86,11 @@ impl StopAll<'_> {
                 .running()
                 .into_iter()
                 .filter_map(|(name, _)| {
-                    LaneBuilder::of_tmux(&name)
+                    LaneWorker::of_tmux(&name)
                         .filter(|b| b.row.0 == row.0)
                         .map(|b| b.n)
                 });
-            for n in (2..=LaneBuilder::builders_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2))
-            {
+            for n in (2..=LaneWorker::workers_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2)) {
                 let lane = Lane::of(row.1, &n.to_string(), "", "");
                 all.extend([lane.dev, lane.fix]);
             }
@@ -181,7 +180,7 @@ impl StopAll<'_> {
             .filter(|(name, _)| self.w.tmux.has(name))
             .map(|(_, what)| what.to_string())
             .collect();
-        on.extend(self.more_builders().into_iter().map(|(_, what)| what));
+        on.extend(self.more_workers().into_iter().map(|(_, what)| what));
         if on.is_empty() {
             String::new()
         } else {
@@ -263,7 +262,7 @@ impl StopAll<'_> {
         for name in LOOPS.iter().map(|l| l.0).chain([HEALTH]) {
             w.tmux.kill(name);
         }
-        for (name, _) in self.more_builders() {
+        for (name, _) in self.more_workers() {
             w.tmux.kill(&name);
         }
         for name in [SWEEP, DOCS_SWEEP, DIG] {
@@ -280,7 +279,7 @@ impl StopAll<'_> {
             self.keep(&w.ends.work(&name), &name, STOPPED_BY_YOU);
         }
         self.tests_off(&Self::stamp_of(&w.ends.now()));
-        for n in 1..=LaneBuilder::builders_of(&w.read("sessions.json"), "tools") {
+        for n in 1..=LaneWorker::workers_of(&w.read("sessions.json"), "tools") {
             let file = tools_flight(n);
             let flight = w.read(&file);
             if flight.contains("\"by\": \"runner\"")

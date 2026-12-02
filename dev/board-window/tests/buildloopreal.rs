@@ -33,8 +33,8 @@ fn stand_in(dir: &Path, plan: &str) -> How {
     }
 }
 
-fn real_of(w: &World, lane: &str, builder: &str) -> Real {
-    let mut ship = Ship::on(queue_of(&w.clone), Lane::of(lane, builder, "", ""));
+fn real_of(w: &World, lane: &str, worker: &str) -> Real {
+    let mut ship = Ship::on(queue_of(&w.clone), Lane::of(lane, worker, "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;
     Real::on(ship, stand_in(&w.tmp, "wait"))
@@ -470,11 +470,11 @@ fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
 }
 
 #[test]
-fn three_builders_of_a_lane_never_take_the_same_item() {
-    let w = ready("three-builders");
+fn three_workers_of_a_lane_never_take_the_same_item() {
+    let w = ready("three-workers");
     fs::write(
         w.q.tools.join("state/sessions.json"),
-        r#"{"bugs": {"builders": 3}}"#,
+        r#"{"bugs": {"workers": 3}}"#,
     )
     .unwrap();
     let mut one = real_of(&w, "bugs", "");
@@ -486,7 +486,7 @@ fn three_builders_of_a_lane_never_take_the_same_item() {
     let main = git(&w.clone, &["rev-parse", "origin/main"]);
     let claims = || -> Value {
         serde_json::from_str(
-            &fs::read_to_string(w.q.tools.join("state/builders-bugs.json")).unwrap(),
+            &fs::read_to_string(w.q.tools.join("state/workers-bugs.json")).unwrap(),
         )
         .unwrap()
     };
@@ -522,7 +522,7 @@ fn three_builders_of_a_lane_never_take_the_same_item() {
 
     fs::write(
         w.q.tools.join("state/sessions.json"),
-        r#"{"bugs": {"builders": 2}}"#,
+        r#"{"bugs": {"workers": 2}}"#,
     )
     .unwrap();
     let mut again = real_of(&w, "bugs", "");
@@ -553,7 +553,7 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
         .env("LANE", "bugs");
     for name in [
         "PR_WATCH_REPO",
-        "BUILDER",
+        "WORKER",
         "FIRST",
         "HELD",
         "WHO",
@@ -599,7 +599,7 @@ fn the_lifted_pick_keeps_own_shipping_with_parts_left_and_skips_taken_by_other()
     let w = ready("high-parts-real");
     fs::write(
         w.q.tools.join("state/sessions.json"),
-        r#"{"bugs": {"builders": 2}}"#,
+        r#"{"bugs": {"workers": 2}}"#,
     )
     .unwrap();
     let mut one = real_of(&w, "bugs", "");
@@ -646,7 +646,7 @@ fn real_work_at_shows_an_item_with_parts_left_while_it_ships() {
     let w = ready("work-parts-real");
     fs::write(
         w.q.tools.join("state/sessions.json"),
-        r#"{"bugs": {"builders": 2}}"#,
+        r#"{"bugs": {"workers": 2}}"#,
     )
     .unwrap();
     let mut one = real_of(&w, "bugs", "");
@@ -668,7 +668,7 @@ fn real_work_at_shows_an_item_with_parts_left_while_it_ships() {
     let sha = commit(&w, "Parts item, part 1: one");
     let shown = |real: &mut Real| real.work_at(&sha).iter().any(|p| p.title == "Parts item.");
     assert!(two.claim("Parts item."));
-    assert!(!shown(&mut one), "builder 2 holds it");
+    assert!(!shown(&mut one), "worker 2 holds it");
     two.leave();
     one.ship(&sha, "Parts item.", false);
     assert!(

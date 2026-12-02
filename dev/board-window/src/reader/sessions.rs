@@ -6,7 +6,7 @@ use super::transcripts;
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -289,10 +289,10 @@ fn runner_sessions(
         ("dig", crate::loops::digs::DIG),
     ];
     for (tmux, _) in panes {
-        if let Some(b) = LaneBuilder::of_tmux(tmux).filter(|b| b.n >= 2) {
+        if let Some(b) = LaneWorker::of_tmux(tmux).filter(|b| b.n >= 2) {
             let key = b.key();
             if !lanes.iter().any(|(k, _)| *k == key) {
-                lanes.push((key, LaneBuilder::kept(tmux.clone())));
+                lanes.push((key, LaneWorker::kept(tmux.clone())));
             }
         }
     }

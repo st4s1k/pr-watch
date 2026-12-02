@@ -60,11 +60,7 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     std::env::set_var("HOME", &dir);
     std::env::set_var("PATH", "/usr/bin:/bin");
     fs::write(state.join(".lane-ids"), "").unwrap();
-    fs::write(
-        state.join("sessions.json"),
-        r#"{"refactor":{"builders":2}}"#,
-    )
-    .unwrap();
+    fs::write(state.join("sessions.json"), r#"{"refactor":{"workers":2}}"#).unwrap();
     fs::write(
         state.join("holds.json"),
         r#"{"paused": {"all": "2026-11-12T10:00:00"}}"#,

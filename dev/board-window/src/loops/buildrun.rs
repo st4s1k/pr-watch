@@ -310,7 +310,7 @@ impl<'a> Run<'a> {
             return Err(if self.finish(false) {
                 self.w.leave();
                 self.w.say(&format!(
-                    "stopped: the lane's builders went down to {count}; this one ends"
+                    "stopped: the lane's workers went down to {count}; this one ends"
                 ));
                 Next::End(LoopEnd::Stopped)
             } else {

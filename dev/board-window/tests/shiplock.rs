@@ -208,8 +208,8 @@ fn no_lock_is_taken_while_stopped_says_now() {
 
 #[test]
 fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
-    let of = |lane, builder, who| {
-        let l = Lane::of(lane, builder, who, "");
+    let of = |lane, worker, who| {
+        let l = Lane::of(lane, worker, who, "");
         [l.who, l.tag, l.marks, l.folder]
     };
     assert_eq!(of("", "", ""), ["the runner", "", "", "app"]);

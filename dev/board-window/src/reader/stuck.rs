@@ -9,7 +9,7 @@ use super::suitelog;
 use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::targetsweep::NET_FAILED;
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -104,19 +104,19 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             "",
         ));
     }
-    let builders: Vec<(&'static str, String, &str, &str)> = seen
+    let workers: Vec<(&'static str, String, &str, &str)> = seen
         .runners
         .iter()
         .filter_map(|(key, _)| {
-            let LaneBuilder { row: lane, n } = LaneBuilder::of_key(key)?;
+            let LaneWorker { row: lane, n } = LaneWorker::of_key(key)?;
             let (_, name, noun) = WAITING.iter().chain([&FEATURE]).find(|w| w.0 == lane.1)?;
-            Some((*key, LaneBuilder::name(name, n), lane.1, *noun))
+            Some((*key, LaneWorker::name(name, n), lane.1, *noun))
         })
         .collect();
     let lanes = WAITING
         .iter()
         .map(|(key, name, noun)| (*key, name.to_string(), *key, *noun))
-        .chain(builders);
+        .chain(workers);
     for (key, name, lane, noun) in lanes {
         let Some(r) = runner(key) else { continue };
         let waiting = seen

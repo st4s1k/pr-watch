@@ -568,7 +568,7 @@ fn a_loop_in_another_runners_pane_is_not_the_tools_runners() {
 }
 
 #[test]
-fn the_second_refactor_builder_builds_on_its_own() {
+fn the_second_refactor_worker_builds_on_its_own() {
     let t = Tools::new("refactor2");
     let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
     case.panes
@@ -586,7 +586,7 @@ fn the_second_refactor_builder_builds_on_its_own() {
     assert_eq!(
         of(&all, "refactor").state,
         State::Off,
-        "nor the first Refactor builder's"
+        "nor the first Refactor worker's"
     );
 }
 
@@ -631,9 +631,9 @@ fn a_tests_program_is_no_feature_runner_and_a_push_by_hand_is_one() {
 }
 
 #[test]
-fn every_builder_of_a_lane_is_read_by_its_key() {
-    let t = Tools::new("builders-bugs");
-    t.file("state/sessions.json", r#"{"bugs":{"builders":3}}"#);
+fn every_worker_of_a_lane_is_read_by_its_key() {
+    let t = Tools::new("workers-bugs");
+    t.file("state/sessions.json", r#"{"bugs":{"workers":3}}"#);
     let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  700     1    10:00 /x/board-window/target/release/prw-dev run loop\n"));
     case.panes.retain(|(tmux, _)| tmux != "pr-watch-bugs");
     for (tmux, pid) in [("pr-watch-bugs-2", "600"), ("pr-watch-bugs-3", "700")] {
@@ -647,9 +647,9 @@ fn every_builder_of_a_lane_is_read_by_its_key() {
 }
 
 #[test]
-fn a_builder_of_a_lane_on_antigravity_is_not_paused_either() {
-    let t = Tools::new("builders-agy");
-    t.file("state/sessions.json", r#"{"bugs":{"builders":2}}"#);
+fn a_worker_of_a_lane_on_antigravity_is_not_paused_either() {
+    let t = Tools::new("workers-agy");
+    t.file("state/sessions.json", r#"{"bugs":{"workers":2}}"#);
     let mut case = Case::new(&format!(
         "{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n"
     ));
@@ -661,6 +661,6 @@ fn a_builder_of_a_lane_on_antigravity_is_not_paused_either() {
     assert_eq!(
         (of(&all, "bugs").paused, of(&all, "bugs2").paused),
         (None, None),
-        "the lane's builders spend none of the week either"
+        "the lane's workers spend none of the week either"
     );
 }

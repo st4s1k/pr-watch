@@ -1,6 +1,6 @@
-use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
+use super::worker::{LaneWorker, BUILD_LANES};
 use super::World;
 use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::devhome::DevHome;
@@ -96,10 +96,10 @@ impl Lane {
             })
             .collect();
         for l in LANES.iter().take(5).filter(|l| BUILD_LANES.contains(&l.0)) {
-            all.extend((2..=LaneBuilder::builders_of(sessions, l.0)).map(|n| Lane {
-                key: LaneBuilder::kept(LaneBuilder::marks("", l.1, n)),
-                name: LaneBuilder::kept(LaneBuilder::name(l.3, n)),
-                tmux: LaneBuilder::kept(LaneBuilder::tmux(l.4, n)),
+            all.extend((2..=LaneWorker::workers_of(sessions, l.0)).map(|n| Lane {
+                key: LaneWorker::kept(LaneWorker::marks("", l.1, n)),
+                name: LaneWorker::kept(LaneWorker::name(l.3, n)),
+                tmux: LaneWorker::kept(LaneWorker::tmux(l.4, n)),
                 runner: true,
                 pause: Some(l.0),
             }));

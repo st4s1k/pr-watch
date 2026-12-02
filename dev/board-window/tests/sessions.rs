@@ -820,7 +820,7 @@ fn the_row_and_in_flight_say_where_the_session_runs_and_red_when_they_cannot() {
 }
 
 #[test]
-fn a_session_under_the_second_refactor_builder_is_its_own() {
+fn a_session_under_the_second_refactor_worker_is_its_own() {
     let w = World::new("sessions-rust2");
     let table = runner_table(
         &w.t.path().join("sessions/x-build.txt").to_string_lossy(),
@@ -925,7 +925,7 @@ fn runs_on_names_the_review_after_the_build() {
 }
 
 #[test]
-fn a_features_builder_session_is_named_for_its_lane() {
+fn a_features_worker_session_is_named_for_its_lane() {
     assert_eq!(
         prw_dev::runners::session_name("queue2", "build"),
         "App features build"

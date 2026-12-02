@@ -43,20 +43,20 @@ impl PartBuilt {
         Ok(format!("  part {part} of {total} built: {}", words.trim()))
     }
 
-    pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str) -> Told {
+    pub fn run_on(q: &Queue, lane: &str, worker: &str, args: &[String], today: &str) -> Told {
         let [n, words @ ..] = args else {
             return Self::usage();
         };
         if words.is_empty() {
             return Self::usage();
         }
-        let own = Lane::of(lane, builder, "", "");
+        let own = Lane::of(lane, worker, "", "");
         let key = if lane.is_empty() { "queue" } else { lane };
         let log = PastLog {
             path: &DevHome::of(&q.tools).join("state/queue.log"),
         }
         .lines(&mut Kept::default(), today);
-        let lines = if own.builder >= 2 {
+        let lines = if own.worker >= 2 {
             tagged(&log, &own.tag)
         } else {
             split(&log)
@@ -91,7 +91,7 @@ impl PartBuilt {
         Self::run_on(
             &Queue::at(tools),
             &env("LANE"),
-            &env("BUILDER"),
+            &env("WORKER"),
             args,
             &today,
         )

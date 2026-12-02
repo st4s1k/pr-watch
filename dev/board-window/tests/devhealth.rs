@@ -72,7 +72,7 @@ fn world() -> Facts {
             .iter()
             .map(|id| (id.to_string(), 0))
             .collect::<BTreeMap<_, _>>(),
-        sessions: r#"{"refactor":{"builders":2}}"#.into(),
+        sessions: r#"{"refactor":{"workers":2}}"#.into(),
         board: board(),
         builds_mounted: true,
         builds_waste_gb: 0.0,
@@ -271,7 +271,7 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
     let second = without(world(), "pr-watch-refactor-2");
     assert_eq!(
         lines(Facts::lanes_run, &second),
-        ["builder 2 of the Refactor runner is not running · watchdog"]
+        ["worker 2 of the Refactor runner is not running · watchdog"]
     );
     assert_eq!(
         lines(
@@ -282,16 +282,16 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
             }
         ),
         none(),
-        "it counts only with 2 builders"
+        "it counts only with 2 workers"
     );
     let mut third = Facts {
-        sessions: r#"{"bugs":{"builders":3}}"#.into(),
+        sessions: r#"{"bugs":{"workers":3}}"#.into(),
         ..world()
     };
     third.up.insert("pr-watch-bugs-2".into());
     assert_eq!(
         lines(Facts::lanes_run, &third),
-        ["builder 3 of the bug runner is not running · watchdog"]
+        ["worker 3 of the bug runner is not running · watchdog"]
     );
 }
 

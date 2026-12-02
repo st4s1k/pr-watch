@@ -436,31 +436,31 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
 }
 
 #[test]
-fn start_starts_builders_one_to_n_of_a_lane() {
+fn start_starts_workers_one_to_n_of_a_lane() {
     let three = Lab::new("bugs3", &[]);
-    three.put("sessions.json", r#"{"bugs": {"builders": 3}}"#);
+    three.put("sessions.json", r#"{"bugs": {"workers": 3}}"#);
     three.run(&["start-bugs"]);
     let t = three.t.display().to_string();
     assert_eq!(three.calls(), vec![
         format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-bugs-2 LANE=bugs BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-bugs-3 LANE=bugs BUILDER=3 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-2 LANE=bugs WORKER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-3 LANE=bugs WORKER=3 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let one = Lab::new("refactor1", &[]);
     one.run(&["start-refactor"]);
     assert_eq!(
         one.calls().len(),
         1,
-        "no sessions.json: one builder, {:?}",
+        "no sessions.json: one worker, {:?}",
         one.calls()
     );
     let tools = Lab::new("tools2", &[]);
-    tools.put("sessions.json", r#"{"tools": {"builders": 2}}"#);
+    tools.put("sessions.json", r#"{"tools": {"workers": 2}}"#);
     tools.run(&["start-tools"]);
     let t = tools.t.display().to_string();
     assert_eq!(tools.calls(), vec![
         format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-tools-runner-2 LANE=tools BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner-2 LANE=tools WORKER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let queue = Lab::new("queue", &[]);
     queue.run(&["start-queue"]);
@@ -736,7 +736,7 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         &json!({"stopped": all, "waiting": {"bugs": "usage"}}).to_string(),
     );
     lab.put(".restarting", "");
-    lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
+    lab.put("sessions.json", r#"{"refactor": {"workers": 2}}"#);
     let Told { code, out, .. } = lab.run(&["start", "abc1234"]);
     let t = lab.t.display().to_string();
     assert_eq!(
@@ -754,7 +754,7 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         format!("start pr-watch-testfix LANE=testfix FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
         format!("start pr-watch-tools-runner LANE=tools FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
         format!("start pr-watch-refactor LANE=refactor FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor-2 LANE=refactor WORKER=2 FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
         format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let holds = lab.holds();
@@ -773,16 +773,16 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         9,
         "every one runs now: none starts again, no tenth"
     );
-    let one = Lab::new("start-one-builder", &[]);
+    let one = Lab::new("start-one-worker", &[]);
     one.run(&["start"]);
     assert_eq!(one.started().len(), 9);
     assert!(!one.started().contains(&"pr-watch-refactor-2".to_string()));
 }
 
 #[test]
-fn restart_wait_leaves_a_builder_over_the_count_off() {
+fn restart_wait_leaves_a_worker_over_the_count_off() {
     let lab = Lab::new("wait-over", &[]);
-    lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
     lab.put(".restart-pr-watch-bugs-3", "");
     lab.run(&["restart-wait"]);
     assert!(
@@ -1135,7 +1135,7 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
             .filter(|n| n.starts_with("pr-watch-refactor"))
             .collect::<Vec<_>>(),
         vec!["pr-watch-refactor"],
-        "the second builder stays off"
+        "the second worker stays off"
     );
     assert!(!one.state(".restart-pr-watch-refactor-2").exists());
     let taken = Lab::new("wait-taken", &["pr-watch-queue", "pr-watch-tests"]);
@@ -1351,7 +1351,7 @@ fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
     let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
     assert_eq!(
         stopped.lines().nth(1),
-        Some("waits: the tests job, the Refactor runner's builder 2, on their items")
+        Some("waits: the tests job, the Refactor runner's worker 2, on their items")
     );
     assert_eq!(*lab.slept.borrow(), vec![5]);
     let started = Lab::new("wait-start", &["pr-watch-tests"]);
@@ -1373,7 +1373,7 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
         "tools-flight.json",
         "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n",
     );
-    lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
+    lab.put("sessions.json", r#"{"refactor": {"workers": 2}}"#);
     lab.run(&["stop-wait"]);
     let names = [
         "dev",
@@ -1590,9 +1590,9 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
 }
 
 #[test]
-fn start_adds_a_builder_to_a_running_lane_and_keeps_its_stop_after() {
+fn start_adds_a_worker_to_a_running_lane_and_keeps_its_stop_after() {
     let lab = Lab::new("add", &["pr-watch-bugs"]);
-    lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
     lab.put(
         "holds.json",
         r#"{"stopped": {"bugs": {"at": "x", "why": ""}}}"#,

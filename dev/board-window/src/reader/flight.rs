@@ -22,7 +22,7 @@ use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::ship::cargo::Cargo;
 use crate::Error;
 use jiff::tz::TimeZone;
@@ -146,7 +146,7 @@ const ROWS: [Row; 4] = [
 fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
     for (key, _) in runners {
-        let Some(LaneBuilder { row: lane, n }) = LaneBuilder::of_key(key) else {
+        let Some(LaneWorker { row: lane, n }) = LaneWorker::of_key(key) else {
             continue;
         };
         let Some(base) = ROWS.iter().find(|r| r.key == lane.1) else {
@@ -156,7 +156,7 @@ fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
             key,
             folder: base.folder,
             how: base.how,
-            dog: LaneBuilder::kept(LaneBuilder::name(base.dog, n)),
+            dog: LaneWorker::kept(LaneWorker::name(base.dog, n)),
             own: key,
         });
     }
@@ -321,7 +321,7 @@ pub fn read(
             || with
                 .held
                 .lanes
-                .contains_key(LaneBuilder::of_key(row.key).map_or(row.key, |b| b.row.1));
+                .contains_key(LaneWorker::of_key(row.key).map_or(row.key, |b| b.row.1));
         let own = keys
             .iter()
             .position(|k| *k == row.key)

@@ -39,7 +39,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
   Stop now.
 - Then: what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
-  `../pr-watch-work/bugfix`, each builder's folders (`refactor`, `refactor-2`, `bugs-3` and their fix folders) or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
+  `../pr-watch-work/bugfix`, each worker's folders (`refactor`, `refactor-2`, `bugs-3` and their fix folders) or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".
 - **Start**: `prw-dev run start`: an end that runs finishes first (up to a minute), STOPPED and the runners' stops go, every Pause stays (only Resume ends it),

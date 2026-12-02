@@ -569,15 +569,15 @@ fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
 
 #[test]
 fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
-    let t = tools("builders");
+    let t = tools("workers");
     fs::write(
         t.join("state/sessions.json"),
-        r#"{"refactor":{"builders":1,"plan":{"model":"opus"}}}"#,
+        r#"{"refactor":{"workers":1,"plan":{"model":"opus"}}}"#,
     )
     .unwrap();
     press(&t, &["set-setting", "refactor", "plan.model", "haiku"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["refactor"]["builders"], 1);
+    assert_eq!(file["refactor"]["workers"], 1);
     assert_eq!(file["refactor"]["plan"]["model"], "haiku");
 }
 
@@ -1049,36 +1049,39 @@ fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
 }
 
 #[test]
-fn set_setting_builders_writes_a_number_and_refuses_zero() {
-    let t = tools("builders-count");
+fn set_setting_workers_writes_a_number_and_refuses_builders() {
+    let t = tools("workers-count");
     fs::write(
         t.join("state/sessions.json"),
         r#"{"bugs":{"workflows":true}}"#,
     )
     .unwrap();
-    press(&t, &["set-setting", "bugs", "builders", "3"]).unwrap();
+    press(&t, &["set-setting", "bugs", "workers", "3"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["bugs"]["builders"], 3, "a number, not text");
+    assert_eq!(file["bugs"]["workers"], 3, "a number, not text");
     assert_eq!(
         file["bugs"]["workflows"], true,
         "the lane's other keys stay"
     );
     assert!(
-        log(&t).contains("setting: bugs builders: 1 → 3"),
+        log(&t).contains("setting: bugs workers: 1 → 3"),
         "{}",
         log(&t)
     );
+    assert!(press(&t, &["set-setting", "bugs", "builders", "2"])
+        .unwrap_err()
+        .starts_with("usage:"));
     for bad in ["0", "x"] {
         assert!(
-            press(&t, &["set-setting", "bugs", "builders", bad])
+            press(&t, &["set-setting", "bugs", "workers", bad])
                 .unwrap_err()
                 .starts_with("usage:"),
             "{bad}"
         );
     }
-    press(&t, &["set-setting", "tools", "builders", "2"]).unwrap();
+    press(&t, &["set-setting", "tools", "workers", "2"]).unwrap();
     assert_eq!(
-        json_of(&t.join("state/sessions.json"))["tools"]["builders"],
+        json_of(&t.join("state/sessions.json"))["tools"]["workers"],
         2
     );
 }

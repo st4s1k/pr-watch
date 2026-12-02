@@ -146,6 +146,20 @@ impl Programs for HostPrograms {
             .envs(env.iter().map(|(name, value)| (name, value)));
         process::run(command, "docker", DOCKER_LIMIT).map(|reply| reply.out)
     }
+
+    fn prw(&self, args: &[String]) -> io::Result<Child> {
+        let mut command = Command::new(std::env::current_exe()?);
+        command
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
+        command.spawn()
+    }
 }
 
 pub fn find(name: &str) -> Option<PathBuf> {

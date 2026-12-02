@@ -1,9 +1,4 @@
-use prw_core::github::{Github, ReviewEvent, Standing, Wrote};
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::prreads::PrReads;
-use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -69,7 +64,7 @@ impl Lock {
         keep::Keep::on(conn).note_del(LOCK, key)
     }
 
-    fn running(
+    pub(crate) fn running(
         &self,
         conn: &Connection,
         key: &str,
@@ -115,7 +110,7 @@ impl Lock {
             .collect()
     }
 
-    fn finished(
+    pub(crate) fn finished(
         &self,
         conn: &Connection,
         key: &str,
@@ -149,127 +144,5 @@ impl Lock {
         } else {
             LockBody::finished(&ended, &plan, &repos)
         })
-    }
-
-    pub fn put_up(
-        conn: &mut Connection,
-        repo: &Repo,
-        pr: &PrKey,
-        session: &str,
-        head: &str,
-        now: i64,
-        state_dir: &StateDir,
-    ) -> Result<Lock, Error> {
-        let key = &pr.to_string();
-        let mut lock = Lock {
-            session: session.into(),
-            head: head.into(),
-            step: 1,
-            began: now,
-            at: now,
-            ..Lock::default()
-        };
-        let body = lock.running(conn, key, now, state_dir)?;
-        lock.put(conn, key)?;
-        let wrote = Github::find()?.review(
-            repo,
-            pr.number(),
-            ReviewEvent::RequestChanges,
-            head,
-            &body,
-            &[],
-        );
-        if matches!(wrote, Wrote::Unreached(_) | Wrote::Refused(_)) {
-            Self::del(conn, key)?;
-        }
-        lock.id = wrote.landed()?;
-        lock.put(conn, key)?;
-        Ok(lock)
-    }
-
-    fn adopt(&mut self, conn: &mut Connection, repo: &Repo, pr: &PrKey) -> Result<bool, Error> {
-        let reviews = Github::find()?.reviews(repo, pr.number())?;
-        let found = reviews
-            .iter()
-            .filter(|one| {
-                one["user"]["login"] == repo.me.as_str()
-                    && one["state"] == "CHANGES_REQUESTED"
-                    && one["commit_id"] == self.head.as_str()
-                    && prw_pr::lockline::of(one["body"].as_str().unwrap_or_default()).is_some()
-            })
-            .filter_map(|one| one["id"].as_i64())
-            .max();
-        let Some(id) = found else {
-            return Ok(false);
-        };
-        self.id = id.to_string();
-        self.put(conn, &pr.to_string())?;
-        Ok(true)
-    }
-
-    fn dismissed_by_hand(&self, repo: &Repo, pr: &PrKey) -> bool {
-        matches!(
-            Github::find().and_then(|github| github.standing(repo, pr.number(), &self.id)),
-            Ok(Standing::Dismissed | Standing::Gone)
-        )
-    }
-
-    pub fn refresh(
-        &mut self,
-        conn: &mut Connection,
-        repo: &Repo,
-        pr: &PrKey,
-        now: i64,
-        state_dir: &StateDir,
-    ) -> Result<(), Error> {
-        let key = &pr.to_string();
-        if !self.id.is_empty() && !self.dismissed_by_hand(repo, pr) {
-            let body = self.running(conn, key, now, state_dir)?;
-            Github::find()?
-                .edit_review(repo, pr.number(), &self.id, &body)
-                .landed()?;
-        }
-        self.at = now;
-        Ok(self.put(conn, key)?)
-    }
-
-    fn off_already(&self, repo: &Repo, pr: &PrKey) -> bool {
-        Github::find().is_ok_and(|github| github.review_off(repo, pr.number(), &self.id))
-    }
-
-    pub fn take_off(
-        &self,
-        conn: &mut Connection,
-        repo: &Repo,
-        pr: &PrKey,
-        now: i64,
-        state_dir: &StateDir,
-        off: Off,
-    ) -> Result<(), Error> {
-        let key = &pr.to_string();
-        let mut found;
-        let lock = if self.id.is_empty() {
-            found = self.clone();
-            if !found.adopt(conn, repo, pr)? {
-                prw_core::log::action(&format!(
-                    "{key}: no review of the lock was posted: record dropped"
-                ));
-                return Ok(Self::del(conn, key)?);
-            }
-            &found
-        } else {
-            self
-        };
-        if lock.off_already(repo, pr) {
-            prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
-            return Ok(Self::del(conn, key)?);
-        }
-        let body = lock.finished(conn, key, now, state_dir, off)?;
-        let github = Github::find()?;
-        github
-            .edit_review(repo, pr.number(), &lock.id, &body)
-            .landed()?;
-        github.dismiss(repo, pr.number(), &lock.id, OFF).landed()?;
-        Ok(Self::del(conn, key)?)
     }
 }

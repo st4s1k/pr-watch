@@ -19,6 +19,7 @@ pub use prw_settings::level;
 mod fixedwords;
 mod lock;
 mod lockbody;
+mod lockpost;
 mod lockqa;
 mod mine;
 mod netcut;

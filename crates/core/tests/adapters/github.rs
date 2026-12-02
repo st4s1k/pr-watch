@@ -342,6 +342,28 @@ mod github_owner_first {
         );
     }
 
+    #[test]
+    fn a_review_that_is_gone_is_off_and_not_dismissed() {
+        let s = sandbox(json!([
+            {"args": ["api", "repos/acme/orders/pulls/167/reviews/55", "--jq", ".state"], "stdout": "",
+             "stderr": "gh: Not Found (HTTP 404)", "code": 1},
+            {"args": ["api", "repos/acme/orders/pulls/167"], "stdout": facts("open", "abc")},
+            {"args": ["api", "repos/acme/orders/pulls/167/reviews/55/dismissals"], "stdout": "{}"}
+        ]));
+        let github = Github::find().expect("the fake gh");
+        assert!(prw_core::prreads::PrReads::review_off(
+            &github,
+            &repo(),
+            167,
+            "55"
+        ));
+        assert_eq!(
+            github.dismiss(&repo(), 167, "55", "released"),
+            Wrote::Already
+        );
+        assert!(seen(&s).iter().all(|call| !call.contains("dismissals")));
+    }
+
     fn approved(facts: &str, reviews: serde_json::Value) -> (Wrote, usize) {
         let s = sandbox(json!([
             {"args": ["api", "repos/acme/orders/pulls/167", "--jq"], "stdout": facts},
@@ -705,6 +727,29 @@ mod github_owner_repo {
         assert!(
             call.len()
                 > "api repos/acme/orders/issues/167/comments --jq .id -f body=the words".len()
+        );
+    }
+
+    #[test]
+    fn an_inline_edit_is_one_patch_with_the_footer_on_it_once() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "{}"}]));
+        let github = Github::find().expect("the fake gh");
+        let wrote = github.edit_inline(&repo(), "17375", "Rename this.");
+        assert!(matches!(wrote, Wrote::Done(_)));
+        let calls = seen(&s);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert!(
+            calls[0].starts_with(
+                "api repos/acme/orders/pulls/comments/17375 -X PATCH -f body=Rename this."
+            ),
+            "{}",
+            calls[0]
+        );
+        assert_eq!(
+            calls[0].matches("🤖 Written by AI.").count(),
+            1,
+            "{}",
+            calls[0]
         );
     }
 

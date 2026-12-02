@@ -1,4 +1,5 @@
 use prw_core::check::Round;
+use prw_core::github::Github;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
@@ -46,7 +47,12 @@ impl Act {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
         Self::lacking(state_dir);
-        SessionWords::sweep(ctx, state_dir);
+        match Github::find() {
+            Ok(github) => {
+                SessionWords::new(state_dir, &github, &github, &HostPrograms).sweep(ctx);
+            }
+            Err(why) => log::action(&format!("review: the locks are not swept: {why}")),
+        }
         let done = Close::run(ctx, state_dir)
             .and_then(|()| Self::settle(ctx, state_dir))
             .and_then(|()| TicketPrint::watch(ctx, state_dir))

@@ -1,8 +1,9 @@
 use prw_core::claude;
 use prw_core::config::Settings;
-use prw_core::github::{Facts, Github, Inline, Thread};
+use prw_core::github::{Facts, Inline, Thread};
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
@@ -19,6 +20,7 @@ use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
 use crate::lock::{Lock, Off};
+use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
@@ -37,9 +39,36 @@ pub struct Beat<'a> {
     pub skips: Vec<&'a str>,
 }
 
-pub struct SessionWords;
+pub struct SessionWords<'a> {
+    state_dir: &'a StateDir,
+    reads: &'a dyn PrReads,
+    writes: &'a dyn PrWrites,
+    programs: &'a dyn Programs,
+}
 
-impl SessionWords {
+impl<'a> SessionWords<'a> {
+    pub fn new(
+        state_dir: &'a StateDir,
+        reads: &'a dyn PrReads,
+        writes: &'a dyn PrWrites,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            reads,
+            writes,
+            programs,
+        }
+    }
+
+    fn locks(&self) -> LockPost<'_> {
+        LockPost::new(self.state_dir, self.reads, self.writes)
+    }
+
+    fn end(&self) -> EndPass<'_> {
+        EndPass::new(self.state_dir, self.reads, self.writes, self.programs)
+    }
+
     fn gh(result: Result<String, prw_core::GithubError>) -> Said {
         result.map_err(|e| refused(e.to_string()))
     }
@@ -61,15 +90,11 @@ impl SessionWords {
             .map(|claim| claim.head)
     }
 
-    fn reviewable(
-        state_dir: &StateDir,
-        repo: &Repo,
-        pr: &PrKey,
-        full: bool,
-    ) -> Result<Facts, Failure> {
+    fn reviewable(&self, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
         let key = pr.to_string();
-        let facts = Github::find()
-            .and_then(|github| github.facts(repo, pr.number()))
+        let facts = self
+            .reads
+            .facts(repo, pr.number())
             .map_err(|e| refused(e.to_string()))?;
         if !facts.open {
             return Err(refused(format!("{key} is not open")));
@@ -79,7 +104,7 @@ impl SessionWords {
                 "{key} is your own PR: its review is private"
             )));
         }
-        if Level::of(state_dir, &repo.name, &facts.author).level == "none" && !full {
+        if Level::of(self.state_dir, &repo.name, &facts.author).level == "none" && !full {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
             )));
@@ -88,8 +113,8 @@ impl SessionWords {
     }
 
     pub fn claim_pr(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
@@ -97,7 +122,7 @@ impl SessionWords {
         full: bool,
     ) -> Said {
         let key = pr.to_string();
-        let facts = Self::reviewable(state_dir, repo, pr, full)?;
+        let facts = self.reviewable(repo, pr, full)?;
         let head = head.unwrap_or(&facts.head);
         Claim::take(
             ctx.conn,
@@ -110,15 +135,15 @@ impl SessionWords {
     }
 
     pub fn start_pass(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
         full: bool,
     ) -> Said {
         let key = pr.to_string();
-        let facts = Self::reviewable(state_dir, repo, pr, full)?;
+        let facts = self.reviewable(repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
         Claim::take(
@@ -127,7 +152,7 @@ impl SessionWords {
             Claim::new(session, &facts.head, &facts.author, ctx.now),
             full || news,
         )?;
-        let level = Level::of(state_dir, &repo.name, &facts.author);
+        let level = Level::of(self.state_dir, &repo.name, &facts.author);
         let approved = ctx
             .picture(&key)
             .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
@@ -135,20 +160,20 @@ impl SessionWords {
             Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
         }
         Plan::clear(ctx.conn, &key)?;
-        let mut lock =
-            match Lock::put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now, state_dir) {
-                Ok(lock) => lock,
-                Err(line) => {
-                    Claim::release(ctx.conn, &key, session)?;
-                    return Err(refused(format!("{key}: the lock did not go up: {line}")));
-                }
-            };
-        if let Err(why) =
-            Github::find().and_then(|github| github.fold_old_reviews(repo, pr.number(), &lock.id))
+        let mut lock = match self
+            .locks()
+            .put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now)
         {
+            Ok(lock) => lock,
+            Err(line) => {
+                Claim::release(ctx.conn, &key, session)?;
+                return Err(refused(format!("{key}: the lock did not go up: {line}")));
+            }
+        };
+        if let Err(why) = self.writes.fold_old_reviews(repo, pr.number(), &lock.id) {
             prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
         }
-        if let Err(why) = lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir) {
+        if let Err(why) = self.locks().refresh(&mut lock, ctx.conn, repo, pr, ctx.now) {
             prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
         }
         let _ = Runs::begin(ctx, &key, session, 1);
@@ -158,7 +183,7 @@ impl SessionWords {
         });
         let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
             Some(old) if !full && old != facts.head => {
-                RebaseLine::of(state_dir, repo, pr.number(), &facts, &old).unwrap_or_default()
+                RebaseLine::of(self.state_dir, repo, pr.number(), &facts, &old).unwrap_or_default()
             }
             _ => String::new(),
         };
@@ -185,13 +210,7 @@ impl SessionWords {
             .ok_or_else(|| usage(format!("{word} is not a skipped step (<1 to 6>=<why>)")))
     }
 
-    pub fn heartbeat(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        repo: &Repo,
-        pr: &PrKey,
-        beat: &Beat,
-    ) -> Said {
+    pub fn heartbeat(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, beat: &Beat) -> Said {
         let session = beat.session;
         let key = pr.to_string();
         Self::held(ctx, &key, session)?;
@@ -213,7 +232,8 @@ impl SessionWords {
         }
         lock.detail = beat.detail.map_or(lock.detail.clone(), str::to_string);
         lock.waiting = beat.waiting.unwrap_or_default().to_string();
-        lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir)
+        self.locks()
+            .refresh(&mut lock, ctx.conn, repo, pr, ctx.now)
             .map_err(refused)?;
         let _ = Runs::moved(ctx, &key, lock.step as usize);
         let step = lock.step.clamp(1, 6);
@@ -232,9 +252,9 @@ impl SessionWords {
             .unwrap_or_default()
     }
 
-    pub fn threads(repo: &Repo, pr: &PrKey) -> Said {
+    pub fn threads(&self, repo: &Repo, pr: &PrKey) -> Said {
         let mut out = String::new();
-        for thread in Self::gh_threads(repo, pr)? {
+        for thread in self.gh_threads(repo, pr)? {
             let state = thread
                 .resolved_by
                 .map_or("open".to_string(), |by| format!("resolved by {by}"));
@@ -260,26 +280,28 @@ impl SessionWords {
         Ok(out)
     }
 
-    fn gh_threads(repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
-        Github::find()
-            .and_then(|github| github.threads(repo, pr.number()))
+    fn gh_threads(&self, repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
+        self.reads
+            .threads(repo, pr.number())
             .map_err(|e| refused(e.to_string()))
     }
 
-    pub fn resolve(repo: &Repo, thread: &str) -> Said {
+    pub fn resolve(&self, repo: &Repo, thread: &str) -> Said {
         Self::gh(
-            Github::find()
-                .and_then(|github| github.resolve(repo, thread).landed())
+            self.writes
+                .resolve(repo, thread)
+                .landed()
                 .map(|_| format!("{thread}: resolved\n")),
         )
     }
 
-    pub fn resolve_own(repo: &Repo, thread: &str) -> Said {
-        let began = Github::find()
-            .and_then(|github| github.thread_starter(repo, thread))
+    pub fn resolve_own(&self, repo: &Repo, thread: &str) -> Said {
+        let began = self
+            .reads
+            .thread_starter(repo, thread)
             .map_err(|e| refused(e.to_string()))?;
         match began {
-            Some(author) if author == repo.me => Self::resolve(repo, thread),
+            Some(author) if author == repo.me => self.resolve(repo, thread),
             Some(author) => Err(refused(format!(
                 "{thread} was begun by {author}, not by {}: only its author closes it",
                 repo.me
@@ -288,15 +310,16 @@ impl SessionWords {
         }
     }
 
-    pub fn hide(repo: &Repo, pr: &PrKey, review: &str) -> Said {
+    pub fn hide(&self, repo: &Repo, pr: &PrKey, review: &str) -> Said {
         Self::gh(
-            Github::find()
-                .and_then(|github| github.hide_review(repo, pr.number(), review).landed())
+            self.writes
+                .hide_review(repo, pr.number(), review)
+                .landed()
                 .map(|_| format!("review {review}: folded away\n")),
         )
     }
 
-    pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -> Said {
+    pub fn post(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -> Said {
         let key = pr.to_string();
         let claim = Self::held(ctx, &key, session)?;
         let text = Self::file_text(file)?;
@@ -313,10 +336,9 @@ impl SessionWords {
             })
             .collect();
         let body = review["body"].as_str().unwrap_or_default();
-        let github = Github::find().map_err(|e| refused(e.to_string()))?;
         let id = Posting {
-            writes: &github,
-            reads: &github,
+            writes: self.writes,
+            reads: self.reads,
         }
         .send(repo, pr, &claim.head, body, &inline)?;
         let findings = if inline.is_empty() && !body.trim().is_empty() {
@@ -335,6 +357,7 @@ impl SessionWords {
     }
 
     pub fn edit(
+        &self,
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
@@ -350,13 +373,13 @@ impl SessionWords {
                     .to_string(),
             ));
         }
-        let github = Github::find().map_err(|e| refused(e.to_string()))?;
-        let author = github
+        let author = self
+            .reads
             .comment_author(repo, comment)
             .map_err(|e| refused(e.to_string()))?;
         match author {
             Some(author) if author == repo.me => Self::gh(
-                github
+                self.writes
                     .edit_inline(repo, comment, &body)
                     .landed()
                     .map(|_| format!("comment {comment}: edited\n")),
@@ -380,20 +403,16 @@ impl SessionWords {
         }
     }
 
-    pub fn release(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        repo: &Repo,
-        pr: &PrKey,
-        session: &str,
-    ) -> Said {
+    pub fn release(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {
         let key = pr.to_string();
         let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
         if held.is_some() && !ReviewPass::of(&key).end_pending(ctx) {
             Runs::stopped(ctx, &key, false);
         }
         let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-            Some(lock) => lock.take_off(ctx.conn, repo, pr, ctx.now, state_dir, Off::Early),
+            Some(lock) => self
+                .locks()
+                .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early),
             None => Ok(()),
         };
         Claim::release(ctx.conn, &key, session)?;
@@ -422,7 +441,8 @@ impl SessionWords {
         ))
     }
 
-    pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
+    pub fn sweep(&self, ctx: &mut Ctx) -> usize {
+        let state_dir = self.state_dir;
         let mut off = 0;
         let settings = Settings::of(state_dir);
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
@@ -440,10 +460,15 @@ impl SessionWords {
             if live && !ReviewPass::of(&key).end_pending(ctx) {
                 let mut lock = lock;
                 if ctx.now - lock.at >= lock::REFRESH {
-                    let _ = lock.refresh(ctx.conn, &repo, &pr, ctx.now, state_dir);
+                    let _ = self
+                        .locks()
+                        .refresh(&mut lock, ctx.conn, &repo, &pr, ctx.now);
                 }
             } else if !live {
-                match lock.take_off(ctx.conn, &repo, &pr, ctx.now, state_dir, Off::Early) {
+                match self
+                    .locks()
+                    .take_off(&lock, ctx.conn, &repo, &pr, ctx.now, Off::Early)
+                {
                     Ok(()) => {
                         Self::lock_recovered(state_dir, &key);
                         off += 1;
@@ -452,12 +477,12 @@ impl SessionWords {
                 }
             }
         }
-        EndPass::resume(ctx, state_dir);
+        self.end().resume(ctx);
         off
     }
 
-    pub fn tidy(ctx: &mut Ctx, state_dir: &StateDir) -> String {
-        match Self::sweep(ctx, state_dir) {
+    pub fn tidy(&self, ctx: &mut Ctx) -> String {
+        match self.sweep(ctx) {
             0 => "tidy: nothing to do\n".into(),
             1 => "tidy: 1 lock taken off\n".into(),
             many => format!("tidy: {many} locks taken off\n"),

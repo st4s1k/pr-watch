@@ -1,12 +1,13 @@
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
-use std::process::{Child, Command, Stdio};
+use std::process::Child;
 use std::time::{Duration, Instant};
 
-use prw_core::github::{Github, ReviewEvent, Thread, Wrote};
+use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
 use prw_core::settings::Repo;
@@ -18,6 +19,7 @@ use serde_json::Value;
 use crate::claim::{Claim, EndAsk, Triage};
 use crate::level::Level;
 use crate::lock::{Lock, Off};
+use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::view::View;
@@ -34,9 +36,28 @@ pub struct Ask<'a> {
     pub no_mark: bool,
 }
 
-pub struct EndPass;
+pub struct EndPass<'a> {
+    state_dir: &'a StateDir,
+    reads: &'a dyn PrReads,
+    writes: &'a dyn PrWrites,
+    programs: &'a dyn Programs,
+}
 
-impl EndPass {
+impl<'a> EndPass<'a> {
+    pub fn new(
+        state_dir: &'a StateDir,
+        reads: &'a dyn PrReads,
+        writes: &'a dyn PrWrites,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            reads,
+            writes,
+            programs,
+        }
+    }
+
     fn answer_within() -> Duration {
         std::env::var("PRW_ANSWER_MS")
             .ok()
@@ -46,8 +67,8 @@ impl EndPass {
 
     #[allow(clippy::disallowed_methods)]
     pub fn run(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         ask: &Ask,
@@ -74,23 +95,24 @@ impl EndPass {
                     "record what this pass checked first: prw review ask/answer, or prw review limit",
                 ));
             }
-            if let Some(why) = Level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict)
+            if let Some(why) =
+                Level::of(self.state_dir, &repo.name, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
             }
             if ask.verdict == "approve"
-                && Self::holds_approval(ask.note.as_deref(), &Self::threads_or_none(repo, pr))
+                && Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr))
             {
                 return Err(refused(format!(
                     "{key}: the note lists an open ask: it holds the approval: end with --verdict comment; another reviewer's question goes under Other reviewers"
                 )));
             }
-            if ask.verdict == "approve" && Self::off_default_base(repo, pr) {
+            if ask.verdict == "approve" && self.off_default_base(repo, pr) {
                 return Err(refused(format!(
                     "{key}: Base is not the default branch: no approval: end with --verdict comment"
                 )));
             }
-            if ask.verdict == "request" && Self::only_existing(pr, repo) {
+            if ask.verdict == "request" && self.only_existing(pr, repo) {
                 return Err(refused(format!(
                 "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
             )));
@@ -125,7 +147,7 @@ impl EndPass {
             Some(_) => {}
         }
         let began = pass.ending(ctx)?.map_or(0, |ending| ending.version);
-        let mut posting = Self::start(state_dir, pr)?;
+        let mut posting = self.start(pr)?;
         let ends = Instant::now() + Self::answer_within();
         loop {
             let posted = !matches!(posting.try_wait(), Ok(None));
@@ -155,40 +177,27 @@ impl EndPass {
         }
     }
 
-    fn only_existing(pr: &PrKey, repo: &Repo) -> bool {
-        Github::find()
-            .and_then(|github| github.threads(repo, pr.number()))
+    fn only_existing(&self, pr: &PrKey, repo: &Repo) -> bool {
+        self.reads
+            .threads(repo, pr.number())
             .is_ok_and(|threads| Thread::only_existing(&threads, &repo.me))
     }
 
-    #[allow(clippy::disallowed_methods)]
-    fn start(state_dir: &StateDir, pr: &PrKey) -> Result<Child, Failure> {
-        let program = std::env::current_exe()
-            .map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
-        let mut command = Command::new(program);
-        command
-            .args(["review", "finish", pr.repo()])
-            .arg(pr.number().to_string())
-            .arg("--state-dir")
-            .arg(state_dir)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
-        command
-            .spawn()
+    fn start(&self, pr: &PrKey) -> Result<Child, Failure> {
+        let args = [
+            "review".to_string(),
+            "finish".to_string(),
+            pr.repo().to_string(),
+            pr.number().to_string(),
+            "--state-dir".to_string(),
+            self.state_dir.to_string_lossy().into_owned(),
+        ];
+        self.programs
+            .prw(&args)
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
 
-    pub fn finish(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        repo: &Repo,
-        pr: &PrKey,
-    ) -> Result<(), Failure> {
+    pub fn finish(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
         let key = pr.to_string();
         let pass = ReviewPass::of(&key);
         let Some(mut ending) = pass.ending(ctx)? else {
@@ -212,7 +221,7 @@ impl EndPass {
             pass.receipt(ctx, PassEvent::Done, ending.version, "no claim")?;
             return Ok(());
         };
-        match Self::post_all(ctx, state_dir, repo, pr, &claim, &ask, &mut ending) {
+        match self.post_all(ctx, repo, pr, &claim, &ask, &mut ending) {
             Ok(()) => {
                 pass.keep_run(ctx, &claim, ask.no_mark);
                 if ask.no_mark {
@@ -227,11 +236,11 @@ impl EndPass {
                 let _ = pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string());
             }
         }
-        View::write(ctx, state_dir)
+        View::write(ctx, self.state_dir)
     }
 
-    pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
-        let settings = Settings::of(state_dir);
+    pub fn resume(&self, ctx: &mut Ctx) {
+        let settings = Settings::of(self.state_dir);
         for key in ReviewPass::keys_in(ctx, "ending").unwrap_or_default() {
             let stuck = ReviewPass::of(&key)
                 .ending(ctx)
@@ -242,14 +251,14 @@ impl EndPass {
                 continue;
             };
             if let (true, Some(repo)) = (stuck, settings.repo(pr_key.repo())) {
-                let _ = Self::finish(ctx, state_dir, &repo, &pr_key);
+                let _ = self.finish(ctx, &repo, &pr_key);
             }
         }
     }
 
     fn post_all(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         claim: &Claim,
@@ -257,8 +266,8 @@ impl EndPass {
         ending: &mut Ending,
     ) -> Result<(), Error> {
         let key = pr.to_string();
-        let facts = Github::find()?.facts(repo, pr.number())?;
-        let level = Level::of(state_dir, &repo.name, &claim.author);
+        let facts = self.reads.facts(repo, pr.number())?;
+        let level = Level::of(self.state_dir, &repo.name, &claim.author);
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
@@ -272,7 +281,8 @@ impl EndPass {
                             .flatten(),
                     )
                 };
-                held.take_off(ctx.conn, repo, pr, ctx.now, state_dir, off)?;
+                LockPost::new(self.state_dir, self.reads, self.writes)
+                    .take_off(&held, ctx.conn, repo, pr, ctx.now, off)?;
             }
             ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
         }
@@ -281,7 +291,7 @@ impl EndPass {
             let mut why = "none";
             if facts.open {
                 if facts.head == claim.head {
-                    carried = Self::verdict(ctx, repo, pr, &level, claim, ask, facts.to_default())?;
+                    carried = self.verdict(ctx, repo, pr, claim, ask, facts.to_default())?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -295,7 +305,7 @@ impl EndPass {
         }
         if !ending.has(PassEvent::Note) {
             if let (true, false, Some(text)) = (facts.open, carried, &ask.note) {
-                Self::triage_note(ctx, repo, pr, &claim.head, text)?;
+                self.triage_note(ctx, repo, pr, &claim.head, text)?;
             }
             ending.receipt(ctx, &key, PassEvent::Note, "note")?;
         }
@@ -316,16 +326,14 @@ impl EndPass {
         level.no_approval()
     }
 
-    fn off_default_base(repo: &Repo, pr: &PrKey) -> bool {
-        Github::find()
-            .and_then(|github| github.facts(repo, pr.number()))
+    fn off_default_base(&self, repo: &Repo, pr: &PrKey) -> bool {
+        self.reads
+            .facts(repo, pr.number())
             .is_ok_and(|facts| !facts.to_default())
     }
 
-    fn threads_or_none(repo: &Repo, pr: &PrKey) -> Vec<Thread> {
-        Github::find()
-            .and_then(|github| github.threads(repo, pr.number()))
-            .unwrap_or_default()
+    fn threads_or_none(&self, repo: &Repo, pr: &PrKey) -> Vec<Thread> {
+        self.reads.threads(repo, pr.number()).unwrap_or_default()
     }
 
     fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
@@ -349,22 +357,23 @@ impl EndPass {
     }
 
     fn verdict(
+        &self,
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
-        level: &Level,
         claim: &Claim,
         ask: &EndAsk,
         to_default: bool,
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
+        let level = Level::of(self.state_dir, &repo.name, &claim.author);
         let head = claim.head.as_str();
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,
                 Self::note_body(
                     head,
-                    &Github::find()?.threads(repo, pr.number())?,
+                    &self.reads.threads(repo, pr.number())?,
                     &repo.me,
                     ask.note.as_deref().unwrap_or(""),
                 ),
@@ -377,16 +386,16 @@ impl EndPass {
             _ => return Ok(false),
         };
         let old = Triage::get(ctx.conn, key)?;
-        let github = Github::find()?;
         let wrote = match event {
-            ReviewEvent::Approve => github.approve(repo, pr.number(), head),
+            ReviewEvent::Approve => self.writes.approve(repo, pr.number(), head),
             ReviewEvent::RequestChanges | ReviewEvent::Comment => {
-                github.review(repo, pr.number(), event, head, &body, &[])
+                self.writes
+                    .review(repo, pr.number(), event, head, &body, &[])
             }
         };
         let id = Self::found_if_unsure(wrote, || {
             let first = body.lines().next().unwrap_or_default();
-            let reviews = github.reviews(repo, pr.number()).ok()?;
+            let reviews = self.reads.reviews(repo, pr.number()).ok()?;
             Self::newest(&reviews, &repo.me, |one| {
                 one["state"] == "COMMENTED"
                     && one["commit_id"] == head
@@ -399,12 +408,12 @@ impl EndPass {
         if carried {
             let triage = Triage { id, review: true };
             triage.put(ctx.conn, key)?;
-            triage.replace(old, repo, pr)?;
+            triage.replace(old, repo, pr, self.writes);
         }
         let offer = (carried
             && !level.comments_only()
             && to_default
-            && !Self::holds_approval(ask.note.as_deref(), &Self::threads_or_none(repo, pr)))
+            && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr)))
         .then_some(head);
         if offer.is_some() || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
@@ -510,6 +519,7 @@ impl EndPass {
     }
 
     fn triage_note(
+        &self,
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
@@ -517,12 +527,16 @@ impl EndPass {
         text: &str,
     ) -> Result<(), Error> {
         let key = &pr.to_string();
-        let github = Github::find()?;
         let old = Triage::get(ctx.conn, key)?;
-        let body = Self::note_body(head, &github.threads(repo, pr.number())?, &repo.me, text);
-        let id = Self::found_if_unsure(github.note(repo, pr.number(), &body), || {
+        let body = Self::note_body(
+            head,
+            &self.reads.threads(repo, pr.number())?,
+            &repo.me,
+            text,
+        );
+        let id = Self::found_if_unsure(self.writes.note(repo, pr.number(), &body), || {
             let first = body.lines().next().unwrap_or_default();
-            let notes = github.conversation(repo, pr.number()).ok()?;
+            let notes = self.reads.conversation(repo, pr.number()).ok()?;
             Self::newest(&notes, &repo.me, |one| {
                 one["body"]
                     .as_str()
@@ -531,7 +545,8 @@ impl EndPass {
         })?;
         let triage = Triage { id, review: false };
         triage.put(ctx.conn, key)?;
-        triage.replace(old, repo, pr)
+        triage.replace(old, repo, pr, self.writes);
+        Ok(())
     }
 }
 

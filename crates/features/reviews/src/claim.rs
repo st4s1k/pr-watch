@@ -1,4 +1,3 @@
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
@@ -8,7 +7,6 @@ use prw_core::wire::{refused, Failure};
 use serde::{Deserialize, Serialize};
 
 use crate::note::Note;
-use crate::Error;
 
 const CLAIM: &str = "review-claim";
 const DONE: &str = "review-done";
@@ -157,20 +155,18 @@ pub struct Triage {
 }
 
 impl Triage {
-    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), Error> {
-        let github = Github::find()?;
+    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey, writes: &dyn PrWrites) {
         let Some(old) = old.filter(|old| old.id != self.id) else {
-            return Ok(());
+            return;
         };
         let wrote = if old.review {
-            github.hide_review(repo, pr.number(), &old.id)
+            writes.hide_review(repo, pr.number(), &old.id)
         } else {
-            github.delete_comment(repo, &old.id)
+            writes.delete_comment(repo, &old.id)
         };
         if let Err(why) = wrote.landed() {
             prw_core::log::action(&format!("{pr}: the earlier triage {} stays: {why}", old.id));
         }
-        Ok(())
     }
 
     pub fn get(conn: &Connection, key: &str) -> Result<Option<Triage>, Failure> {

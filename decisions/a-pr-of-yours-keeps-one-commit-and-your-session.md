@@ -40,3 +40,7 @@ A reply says what is done or names the staged change, never a later action. A re
 "before merge", "later", "I'll" or "gets reworded" and nothing staged is refused with one line that names `--message-file`.
 `fixed` on a thread that asks for the commit message needs a staged message. Why: accounts#187's reply said "Fixed in the next push"
 and resolved the thread, and nobody reworded the commit.
+Then (2026-12-02, the dev chat added it, same item). An ask in a teammate's thread that the head does not meet goes back to the fix
+session. This holds when the thread is answered or resolved. PR Watch finds the ask by its words: "commit message", "commit msg", "reword" and
+"squash message". It keeps the head's message when it first sees the ask. It hands one change per ask when the head still has that
+message. PR Watch still never resolves a thread itself.

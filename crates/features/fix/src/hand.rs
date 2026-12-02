@@ -27,6 +27,7 @@ impl Hand {
         what: &str,
         why: Option<&str>,
         finding: Option<&str>,
+        by: &str,
     ) -> Result<String, Failure> {
         let key = pr_key.to_string();
         let pr = PullRequest::load(ctx, &key)?;
@@ -70,7 +71,6 @@ impl Hand {
             .why(what)
             .send(ctx.conn, ctx.reg, ctx.now)?;
         keep::Keep::on(ctx.conn).note_put(WHAT, &format!("{key}/{id}"), what)?;
-        let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
         let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
         let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
         keep::Keep::on(ctx.conn).note_put(DETAIL, &format!("{key}/{id}"), &detail.to_string())?;

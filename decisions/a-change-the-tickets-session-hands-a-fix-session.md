@@ -70,3 +70,8 @@ while your checkout has unpushed work on the branch, the pull note to a session 
 its end once the push is seen and the replies posted, or once you give the PR back on the card".
 Then (2026-10-27), state machine step 5 says no push word. The fix session reports "fixes staged" and PR Watch pushes
 with a lease. The maintainer: "Yes, PR Watch pushes".
+Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away).
+PR Watch hands a change itself, by "PR Watch", once per ask. That is when a teammate's answered or resolved thread asks for the commit
+message and the head still has the old one. The change carries the reviewer's link and the head's message. The session stages the new message
+with `prw settled <h-id> fixed --message-file <file>` and PR Watch pushes it. There is no fifth outcome. Why: accounts#187's resolved
+thread asked for a commit message that nobody changed.

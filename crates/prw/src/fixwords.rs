@@ -55,6 +55,7 @@ impl FixWords<'_> {
                 what,
                 args.flag("--why"),
                 args.flag("--finding"),
+                &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into()),
             ),
             Fix::Claim(pr) => Claim::take(&mut ctx, &pr),
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),

@@ -68,3 +68,9 @@ are the app's inner work. No screen names them and no skill of yours has to load
 yours together at each start. Push, PR, merge and Jira stay the guard's, with no append or replace. Each row says
 when its pieces load and whether they were found. The maintainer's reason, 2026-12-02, "those skills are internal app
 work, I'd rather do composition over inheritance, than make the user know and remember app specific skills".
+A skill holds no infrastructure. PR Watch adds its step's start and end to the session at the start, apart from any skill.
+They are what the step must leave behind, the claim and the push. So a skill that replaces a step changes its
+rules only, and the state machine stays PR Watch's. A good replacing skill is its writer's job. The maintainer's
+reason, 2026-12-02, "this is the responsibility of a dev to write a good skill, also skills should not include
+infrastructure details, those should be auto injected into the session at the beginning, this way state machine
+remains separate from skill specific details".

@@ -64,3 +64,9 @@ Then (2026-11-24): one exception to the rule above. A Your call that is behind m
 Behind main on two checks, whoever made the call (DECISIONS "A My PRs card that needs work on the branch gives a line
 and a prompt"). Staged fixes and conflicts keep their hold, and so does a Your call the rebase made itself. Why: the
 maintainer, 2026-11-24, "I don't see an issue with rebasing while something waits for me" on [rebase-1].
+
+Then (2026-12-02, topic stuck-states): a state whose owner is gone counts its owner's job as ended. Fixing, Pushing,
+Check failing and Reworking with no live owner session follow the picture after two checks, as a job's end does, not
+after their 55 to 70 awake minutes. The owner's life is read from the session records, no probe. Why: ten one-off fixes
+for Fixing came from one cause, a gone owner left the card to its limit (dig of 2026-12-02). The dev chat's pick; the
+maintainer took it without going through the reasons, being busy (2026-12-02).

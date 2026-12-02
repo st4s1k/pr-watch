@@ -79,6 +79,8 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         unread: vec![("web".into(), 4, "took too long".into())],
         seen: ["orders".to_string()].into(),
         failed: Vec::new(),
+        stuck: Vec::new(),
+        worked: Vec::new(),
         prs: Vec::new(),
         found: vec![pic(1), pic(2)],
         before: [(key(1), pic(1))].into(),

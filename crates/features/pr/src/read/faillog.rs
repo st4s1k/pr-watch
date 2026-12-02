@@ -27,7 +27,7 @@ impl<'a> Faillog<'a> {
         clock::stamp(at)[11..16].to_string()
     }
 
-    pub fn failed(&self, conn: &mut Connection, why: &str, now: i64) -> Option<String> {
+    pub fn failed(&self, conn: &mut Connection, why: &str, now: i64) -> Option<(String, bool)> {
         let repo = self.repo;
         let _ = keep::Keep::on(conn).note_put(keep::READ_TRIED, repo, &now.to_string());
         let (since, said) = match self.kept(conn) {
@@ -40,14 +40,15 @@ impl<'a> Faillog<'a> {
             _ => (now, false),
         };
         let _ = keep::Keep::on(conn).note_put(KIND, repo, &format!("{since}|{now}|{why}"));
-        Some(if said {
+        let line = if said {
             format!(
                 "{repo} still failing since {} UTC: {why}",
                 Self::hour_minute(since)
             )
         } else {
             why.to_string()
-        })
+        };
+        Some((line, said))
     }
 
     pub fn worked(&self, conn: &mut Connection) -> Option<String> {
@@ -61,3 +62,7 @@ impl<'a> Faillog<'a> {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/faillog.rs"]
+mod tests;

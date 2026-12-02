@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use super::node::Node;
 use super::repo::Got;
-use super::Repos;
+use super::{waits, Repos};
 use crate::answer::Pull;
 use crate::check::JiraStep;
 use crate::picture::Picture;
@@ -77,4 +77,12 @@ fn a_cut_node_is_reported_as_not_read() {
         "GitHub's read is cut (missing field `merged`)".to_string(),
     )];
     assert_eq!(report.unread, unread);
+}
+
+#[test]
+fn only_a_wait_skips_a_repo_and_an_answer_of_github_fails_the_check() {
+    assert!(waits("reading docs failed: gh: HTTP 502"));
+    assert!(waits("reading docs failed: dial tcp: no such host"));
+    assert!(!waits("reading docs failed: gh: HTTP 404"));
+    assert!(!waits("reading docs failed: took too long"));
 }

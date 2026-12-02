@@ -102,6 +102,18 @@ impl Record {
     }
 
     pub fn recovered(state_dir: &StateDir, source: &str) {
+        Self::recovered_where(state_dir, source, 0, "");
+    }
+
+    pub fn recovered_repo(state_dir: &StateDir, source: &str, repo: &str) {
+        Self::recovered_where(state_dir, source, 1, repo);
+    }
+
+    pub fn recovered_unnamed(state_dir: &StateDir, source: &str) {
+        Self::recovered_where(state_dir, source, 2, "");
+    }
+
+    fn recovered_where(state_dir: &StateDir, source: &str, mode: i64, repo: &str) {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
         };
@@ -109,8 +121,9 @@ impl Record {
             return;
         };
         let marked = tx.execute(
-            "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL",
-            params![clock::now(), source],
+            "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
+            AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
+            params![clock::now(), source, mode, repo],
         );
         if marked.is_ok() {
             let _ = tx.commit();

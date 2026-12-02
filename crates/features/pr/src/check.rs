@@ -23,6 +23,8 @@ pub struct Report {
     pub unread: Vec<(String, u64, String)>,
     pub seen: HashSet<String>,
     pub failed: Vec<(String, String)>,
+    pub stuck: Vec<(String, String)>,
+    pub worked: Vec<String>,
     pub prs: Vec<(Answer, String)>,
     pub found: Vec<Picture>,
     pub before: HashMap<String, Picture>,
@@ -79,6 +81,7 @@ pub struct RepoRead {
     pub start: i64,
     pub end: i64,
     pub error: Option<String>,
+    pub skipped: Option<String>,
     pub prs: usize,
     pub calls: Vec<Call>,
 }

@@ -70,8 +70,10 @@ impl Reads<'_> {
                 .collect();
             let ran = repo.start > 0;
             shown.push(json!({"name": repo.name, "start": ran.then(|| clock::stamp_ms(repo.start)),
-                "end": ran.then(|| clock::stamp_ms(repo.end)), "error": repo.error, "slow": slow, "calls": calls}));
-            if let Some(why) = &repo.error {
+                "end": ran.then(|| clock::stamp_ms(repo.end)), "error": repo.error, "skipped": repo.skipped, "slow": slow, "calls": calls}));
+            if let Some(why) = &repo.skipped {
+                lines.push(line(&format!("{}: skipped: {why}", repo.name), true));
+            } else if let Some(why) = &repo.error {
                 lines.push(line(&format!("{}: failed: {why}", repo.name), true));
             } else {
                 count += repo.prs;

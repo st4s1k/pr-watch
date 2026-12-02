@@ -102,7 +102,7 @@ impl<'a> ChatSession<'a> {
         let resumed = self
             .own_ended(conn)
             .map_or_else(String::new, |record| record.id);
-        match Launcher::of(state_dir).start_chat(&job, &resumed) {
+        match Launcher::of(state_dir).start_chat(&job, &resumed, self.named()) {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
                 Chat::set(conn, &chat.id, Some(id), "started", "")?;
@@ -134,8 +134,14 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn name(&self, conn: &Connection) -> String {
-        let origin = Origin::of(self.state_dir, conn, self.chat);
-        Self::job(&origin, "").name()
+        match self.named() {
+            "" => Self::job(&Origin::of(self.state_dir, conn, self.chat), "").name(),
+            named => named.into(),
+        }
+    }
+
+    fn named(&self) -> &str {
+        self.chat.args["name"].as_str().unwrap_or("")
     }
 
     fn own_ended(&self, conn: &Connection) -> Option<Record> {

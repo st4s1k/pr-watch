@@ -20,3 +20,4 @@ interface is `prw <word> --json`").
 Then (2026-11-21): the developer edition is the one exception, a build with the cargo feature `dev` that docks the
 devboard's cards as panes. A release leaves the feature out, so it still never depends on the devboard ("The developer
 edition"). The shared toolkit crate `prw-ui` holds no PR Watch state, so the devboard importing it breaks nothing here.
+Then (2026-12-02): the devboard imports `prw-window`, `prw-chat`, `prw-sessions` and `prw-core` for its own chat only. The Changed 2026-12-02 paragraph of [The devboard needs no chat…](the-devboard-needs-no-chat-every-fact-shows-on-its.md) says so. The chat args `folder` and `name` and `use_program` are general and name no board.

@@ -146,3 +146,11 @@ fn a_repo_chat_starts_in_your_folder_of_the_repo() {
         "a repo with no folder of yours gives the chat's own"
     );
 }
+
+#[test]
+fn a_clean_chat_with_a_folder_arg_runs_in_that_folder() {
+    let world = World::new("folder-arg");
+    let there = world.orders.join("elsewhere");
+    let origin = world.origin(json!({"folder": there, "repo": "orders"}));
+    assert_eq!(origin.folder, there);
+}

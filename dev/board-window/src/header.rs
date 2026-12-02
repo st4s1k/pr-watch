@@ -42,6 +42,14 @@ impl Header {
             + 28.0
             + status::width(ui, b)
             + SIDES;
+        let fixed = if b.tools.is_some() {
+            fixed
+                + Widths::text(&ctx, "Chat", regular(BODY))
+                + 2.0 * ui.spacing().button_padding.x
+                + BETWEEN
+        } else {
+            fixed
+        };
         let done = crate::donebutton::width(ui, b) + BETWEEN;
         let show_done = fixed + done <= ui.available_width();
         let fixed = if show_done { fixed + done } else { fixed };
@@ -55,6 +63,18 @@ impl Header {
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(4.0);
+                if b.tools.is_some() {
+                    let text = RichText::new("Chat").font(regular(BODY)).color(TEXT2);
+                    let chat = ui.add(
+                        egui::Button::new(text)
+                            .frame_when_inactive(false)
+                            .selected(b.dock.open),
+                    );
+                    if chat.clicked() {
+                        b.dock.open = !b.dock.open;
+                    }
+                    ui.add_space(BETWEEN);
+                }
                 if follows {
                     ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
                 }

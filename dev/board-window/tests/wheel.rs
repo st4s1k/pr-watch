@@ -135,7 +135,7 @@ fn press(h: &mut H, name: &str) {
 
 #[test]
 fn the_wheel_moves_the_rows_a_row_at_a_time() {
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     select(&mut h);
     assert_eq!(range(&h), "1–4 of 19");
     let top = card(&h, KEY).frame.min.y;
@@ -149,7 +149,7 @@ fn the_wheel_moves_the_rows_a_row_at_a_time() {
 
 #[test]
 fn the_arrows_still_move_a_whole_window() {
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     select(&mut h);
     press(&mut h, "Next page");
     assert_eq!(range(&h), "5–8 of 19");
@@ -161,7 +161,7 @@ fn the_arrows_still_move_a_whole_window() {
 
 #[test]
 fn at_the_last_row_a_selected_table_keeps_the_wheel() {
-    let mut h = board(960.0);
+    let mut h = board(1083.0);
     let top = card(&h, KEY).frame.min.y;
     select(&mut h);
     wheel(&mut h, 40.0);
@@ -184,7 +184,7 @@ fn at_the_last_row_a_selected_table_keeps_the_wheel() {
 
 #[test]
 fn an_unselected_table_leaves_the_wheel_to_the_board() {
-    let mut h = board(880.0);
+    let mut h = board(1003.0);
     let top = card(&h, KEY).frame.min.y;
     wheel(&mut h, 4.0);
     assert_eq!(range(&h), "1–4 of 19");
@@ -194,7 +194,7 @@ fn an_unselected_table_leaves_the_wheel_to_the_board() {
 
 #[test]
 fn a_click_selects_a_table_and_outside_or_escape_deselects_it() {
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     select(&mut h);
     assert_eq!(borders(&h), 1, "a selected table has a border");
     let frame = card(&h, KEY).frame;
@@ -325,7 +325,7 @@ fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
     }
     b.rows.insert(KEY.into(), size);
     let mut h = Harness::builder()
-        .with_size(vec2(700.0, 880.0))
+        .with_size(vec2(700.0, 1003.0))
         .with_pixels_per_point(2.0)
         .with_render_cursor(false)
         .build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
@@ -402,7 +402,7 @@ fn centre_of(h: &H, words: &str) -> egui::Pos2 {
 
 #[test]
 fn a_first_click_only_selects_the_table() {
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     assert!(h.state().selected.is_none());
     let row = centre_of(&h, "Row 01");
     click(&mut h, row);
@@ -413,14 +413,14 @@ fn a_first_click_only_selects_the_table() {
     click(&mut h, row);
     assert!(h.state().opened.is_none());
 
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     let head = centre_of(&h, "Title");
     click(&mut h, head);
     assert!(h.state().sorts.is_empty(), "the head only selected");
     click(&mut h, head);
     assert!(!h.state().sorts.is_empty(), "then it sorts");
 
-    let mut h = board(940.0);
+    let mut h = board(1063.0);
     let frame = card(&h, KEY).frame;
     let arrow = h
         .query_all(By::new().label("Next page"))

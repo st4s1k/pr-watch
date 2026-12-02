@@ -29,6 +29,7 @@ use crate::memory::Memory;
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
+use crate::reader::itemcosts;
 use crate::reader::settings::{job, LaneSet, Source, JOBS};
 use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::when::When;
@@ -294,6 +295,14 @@ impl World for Real {
                     == "stopped"
             }
         }
+    }
+
+    fn item_session(&mut self, folder: &str, title: &str, answer: &str) {
+        let tools = self.tools().to_path_buf();
+        itemcosts::started_now(&tools, folder, title, answer, |size| {
+            let set = self.settings("build", size);
+            (set.model, set.effort)
+        });
     }
 
     fn item_parked(&mut self, item: &str) -> bool {

@@ -7,6 +7,7 @@ use crate::queue::pictures::Waits;
 use crate::queue::priority::Priorities;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
+use crate::reader::itemcosts;
 use crate::Error;
 use std::path::Path;
 
@@ -298,6 +299,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             if !matches!(first, Went::Pushed) {
                 return first;
             }
+            itemcosts::shipped_now(&q.tools, &name);
             let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name));
             let back = q.shipped(lane, &name, &title);
             let freed = if back.is_empty() {

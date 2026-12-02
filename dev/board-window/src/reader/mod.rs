@@ -25,6 +25,7 @@ pub mod gaterule;
 pub mod handorder;
 pub mod hang;
 pub mod holds;
+pub mod itemcosts;
 pub mod items;
 pub mod jobclock;
 pub mod jobrows;

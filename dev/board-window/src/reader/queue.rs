@@ -1,6 +1,7 @@
 use super::buildcosts::{price, Built};
 use super::handorder::HandOrder;
 use super::holds::{PAUSE_ROWS, RUNNERS};
+use super::itemcosts::Costs;
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Priority, Size};
 use super::order::Order;
 use super::parked::waits_on_you;
@@ -58,16 +59,11 @@ pub struct QueueRow {
 
 impl QueueRow {
     pub fn left_cost(&self) -> f64 {
-        let left = self
-            .parts
-            .as_ref()
-            .and_then(|p| {
-                p.total
-                    .map(|total| (total + 1).saturating_sub(p.part.max(1)))
-            })
-            .unwrap_or(1);
-        let builds = left.saturating_sub(u32::from(self.building));
-        self.cost.unwrap_or(0.0) * f64::from(builds)
+        if self.building {
+            0.0
+        } else {
+            self.cost.unwrap_or(0.0)
+        }
     }
 
     pub fn picture_words(&self) -> &'static str {
@@ -135,6 +131,7 @@ impl QueueRow {
 
 pub struct Prices<'a> {
     pub built: &'a [Built],
+    pub items: &'a Costs,
     pub usual: &'a [(&'static str, Option<f64>)],
     pub unit: Option<f64>,
     pub tools_ran: Option<u64>,
@@ -477,6 +474,7 @@ pub fn read(
             price(
                 &mut listed.rows,
                 prices.built,
+                prices.items,
                 usual,
                 prices.unit,
                 None,
@@ -535,6 +533,7 @@ pub fn read(
             price(
                 &mut listed.rows,
                 prices.built,
+                prices.items,
                 usual,
                 prices.unit,
                 building,

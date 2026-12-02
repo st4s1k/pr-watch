@@ -82,3 +82,10 @@ did not read. The card said "No PR yet" and offered a Stop that Done refuses. Th
 ticket. The design is the reconcile loop of Kubernetes controllers. The maintainer, 14:31: "I wonder if we are trying
 to hardcode each possible case or there is a way to have a simple and robust algorithm", then "Both parts" to
 [jira-state-1] at 14:53 (topic jira-state). Built by the item `jira-move-step`.
+
+Then (2026-12-02): a part by hand goes to a Check step first. After the merge, a session in the ticket's folder runs
+each `By hand:` check it can do on this Mac. Examples are a sign-in, a token's claims, a SQL query and an API call. It writes
+what it ran and saw in one Jira comment and in `CHECK-<KEY>.md` in the ticket folder, then closes the subtask. This is
+work on the ticket with no PR. Only a part it cannot do becomes your task. That is another person's step, a sign-in it lacks,
+or a deploy. Why: the maintainer, 2026-12-02: "can't a session do it? still work doable locally, no?", then "results
+written in jira and a markdown locally, so that everything is documented".

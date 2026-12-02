@@ -283,3 +283,22 @@ fn two_writers_at_once_lose_no_row() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(rec.len(), 8);
 }
+
+#[test]
+fn with_no_shipped_item_on_record_the_table_has_no_rows() {
+    let now = at("2026-12-16T09:00:00Z");
+    assert_eq!(table(&Costs::new(), now), vec![]);
+    let started = with(vec![("a".into(), ItemCost::default())]);
+    assert_eq!(table(&started, now), vec![]);
+}
+
+#[test]
+fn one_shipped_item_on_record_brings_the_table_even_when_older_than_two_weeks() {
+    let rec = with(vec![(
+        "old".into(),
+        shipped("M", "bug", 1, Some(90.0), 9.0),
+    )]);
+    let rows = table(&rec, at("2026-12-31T09:00:00Z"));
+    assert_eq!(rows.len(), 4);
+    assert!(rows.iter().all(|r| r.items == 0));
+}

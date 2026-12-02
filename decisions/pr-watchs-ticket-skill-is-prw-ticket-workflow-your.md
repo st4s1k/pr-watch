@@ -18,10 +18,13 @@ Step one is done by hand on the maintainer's Mac, with the TEAM.md edit and `THI
 `skills-prw/ticket-workflow/`. The repo folder keeps its name until step two, because the installers (`bin/skillsync.py`,
 `skills.rs`) find the skill by that name. Step two is the queue item prw-skill-rename in `later/rust`. It is one rename
 in the installer, the session lists and the tests, and it waits for the port (2026-11-03 22:30). Until then the
-hand-made `prw-ticket-workflow` on his Mac gets no release updates.
+hand-made `prw-ticket-workflow` on the maintainer's Mac gets no release updates.
 Then (2026-11-05): Settings › Claude Code's "Ticket-workflow skill" row showed off and "Not installed." while
 `prw-ticket-workflow` was installed, because it still asked for `ticket-workflow`. The maintainer: "this is weird".
 For this one skill step two is done now. The release ships `skills-prw/prw-ticket-workflow`. The row and its switch
 read and install that name. The switch never reads, moves or removes the user's `ticket-workflow`. It used to move
 a real folder of that name aside and carry its files over. "Open TEAM.md" is gone from the panel, because the team
 rules sit in the user's own skill. The other eleven skills still wait for step two.
+Then (2026-12-02): in PR Watch's own sessions your `ticket-workflow` no longer loads `prw-ticket-workflow` first. PR
+Watch composes its step and your pieces itself ("Your instructions", the same day). Why: the maintainer, 2026-12-02:
+"composition over inheritance".

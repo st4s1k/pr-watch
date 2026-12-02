@@ -61,3 +61,10 @@ Jira moves meet the guard. The guard and the switch rule now settle those.
 Then (2026-10-16) a decision record that differs from the ticket is no longer asked. The ticket wins, and the session
 flags it in plan.md and the PR and goes on, as ticket-workflow says ("PR Watch's sessions settle by rule what a rule
 answers").
+Then (2026-12-02) composition, not inheritance. Settings › Claude Code lists the flow's steps in plain words. They are plan and build, private
+review, fix, review of others' PRs, conflict and check. Each shows PR Watch's own default, clearly marked.
+Per step you keep the default, append your own (a skill, a file or a text) or replace it with yours. The prw- skills
+are the app's inner work. No screen names them and no skill of yours has to load one. PR Watch puts its own and
+yours together at each start. Push, PR, merge and Jira stay the guard's, with no append or replace. Each row says
+when its pieces load and whether they were found. The maintainer's reason, 2026-12-02, "those skills are internal app
+work, I'd rather do composition over inheritance, than make the user know and remember app specific skills".

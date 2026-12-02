@@ -11,11 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
-### A review ask to fix a commit message is answered
+### A fix session can reword a commit through PR Watch
 
-- **Fixed** A fix session now answers a reviewer's ask to fix a commit message. It cannot reword a commit.
-  So it puts the true text in the PR's title and description, which a squash merge uses.
-  When that cannot carry it, it hands the ask to you with the reason.
+- **Fixed** A fix session now answers a reviewer's ask to fix a commit message with the true message. It stages the
+  message with `prw settled ... fixed --message-file <file>`. PR Watch amends the PR's one commit with it and pushes
+  with the lease, as for any fix. A squash merge uses the title and description, so the session fixes those too.
+- **Changed** A PR with more than one commit refuses a staged message and says to fold the commits into one first.
 
 ### A review session can view the image files a PR adds
 

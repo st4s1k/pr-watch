@@ -11,6 +11,7 @@ use prw_pr::pr::Pr;
 
 use crate::note::MARKER;
 use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
+use crate::reword::Reword;
 
 use super::*;
 
@@ -33,7 +34,7 @@ fn pushing(name: &str) -> World {
 fn committed() -> MockGit {
     let mut git = MockGit::new();
     git.expect_staged().returning(|_| true);
-    git.expect_amend().times(1).returning(|_| Ok(()));
+    git.expect_amend().times(1).returning(|_, _| Ok(()));
     git
 }
 
@@ -245,4 +246,74 @@ fn a_held_push_keeps_why_until_your_checkout_is_clear() {
     assert_eq!(world.note(HOLD, KEY), Some(why));
     assert_eq!(held(&mut world, &checkout(true)), None);
     assert_eq!(world.note(HOLD, KEY), None);
+}
+
+const OLD_MESSAGE: &str = "Grants return GRANTED or ALREADY_GRANTED";
+const NEW_MESSAGE: &str = "Grants return a boolean";
+
+fn message_only(amends: usize) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    git.expect_message()
+        .withf(|_, rev| rev == "HEAD")
+        .returning(|_, _| Ok(OLD_MESSAGE.into()));
+    git.expect_amend()
+        .withf(|_, message| message.as_deref() == Some(NEW_MESSAGE))
+        .times(amends)
+        .returning(|_, _| Ok(()));
+    no_local_branch(&mut git);
+    git.expect_head().returning(|_| Ok("pushed".into()));
+    git
+}
+
+fn reworded(world: &mut World, text: &str) {
+    Reword(KEY).keep(&mut world.ctx(NOW), text).unwrap();
+}
+
+#[test]
+fn a_staged_message_alone_is_amended_with_it_and_pushed_with_the_lease() {
+    let mut world = pushing("reword-lands");
+    reworded(&mut world, NEW_MESSAGE);
+    let folder = world.worktree();
+    let mut git = message_only(1);
+    git.expect_push_leased()
+        .withf(move |at, branch, read| at == folder && branch == BRANCH && read == "read")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    assert_eq!(outcome, Outcome::Pushed);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert_eq!(Reword(KEY).kept(&world.ctx(NOW)).unwrap(), None);
+}
+
+#[test]
+fn a_lost_lease_keeps_the_staged_message() {
+    let mut world = pushing("reword-lost");
+    reworded(&mut world, NEW_MESSAGE);
+    let mut git = message_only(1);
+    git.expect_push_leased()
+        .times(1)
+        .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
+    git.expect_remote_head()
+        .returning(|_, _| Ok(Some("theirs".into())));
+    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    assert_eq!(outcome, Outcome::LeaseLost);
+    assert_eq!(
+        Reword(KEY).kept(&world.ctx(NOW)).unwrap().as_deref(),
+        Some(NEW_MESSAGE)
+    );
+}
+
+#[test]
+fn a_message_the_head_already_has_is_not_amended_again() {
+    let mut world = pushing("reword-twice");
+    reworded(&mut world, OLD_MESSAGE);
+    let folder = world.worktree();
+    let mut git = message_only(0);
+    git.expect_push_leased()
+        .withf(move |at, _, read| at == folder && read == "read")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let (outcome, _) = quietly(&mut world, &git).unwrap();
+    assert_eq!(outcome, Outcome::Pushed);
 }

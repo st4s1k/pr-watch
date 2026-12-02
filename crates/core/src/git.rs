@@ -62,7 +62,8 @@ pub trait Git: Send + Sync {
     fn rebasing_branch(&self, dir: &Path) -> Option<String>;
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError>;
     fn default_branch(&self, dir: &Path) -> String;
-    fn amend(&self, dir: &Path) -> Result<(), Failed>;
+    fn amend(&self, dir: &Path, message: Option<String>) -> Result<(), Failed>;
+    fn message(&self, dir: &Path, rev: &str) -> Result<String, Failed>;
     fn push_leased(&self, dir: &Path, branch: &str, read: &str) -> Result<(), Failed>;
     fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<String>, Failed>;
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed>;

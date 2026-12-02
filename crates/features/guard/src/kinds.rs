@@ -286,7 +286,7 @@ const FIX: Spec = Spec {
         word(
             Word::Settled,
             &[""],
-            "close an item: `<repo> <pr> <id> fixed|no-code|no-change|not-mine \"<why>\"` [--reply <text>] [--folder <path> | --diff <file>]",
+            "close an item: `<repo> <pr> <id> fixed|no-code|no-change|not-mine \"<why>\"` [--reply <text>] [--message-file <file>] [--folder <path> | --diff <file>]",
         ),
         word(
             Word::YourCall,

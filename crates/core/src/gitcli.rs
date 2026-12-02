@@ -426,8 +426,15 @@ impl Git for GitCli {
         .unwrap_or_else(|| "main".into())
     }
 
-    fn amend(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["commit", "--amend", "--no-edit", "--quiet"])
+    fn amend(&self, dir: &Path, message: Option<String>) -> Result<(), Failed> {
+        match message {
+            Some(text) => self.done(dir, &["commit", "--amend", "--quiet", "-m", &text]),
+            None => self.done(dir, &["commit", "--amend", "--no-edit", "--quiet"]),
+        }
+    }
+
+    fn message(&self, dir: &Path, rev: &str) -> Result<String, Failed> {
+        self.run(dir, &["log", "-1", "--format=%B", rev])
     }
 
     fn push_leased(&self, dir: &Path, branch: &str, read: &str) -> Result<(), Failed> {

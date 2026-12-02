@@ -37,3 +37,7 @@ impl From<&str> for Error {
         Error::Refused(line.into())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

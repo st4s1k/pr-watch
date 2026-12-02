@@ -34,6 +34,7 @@ pub fn hook(
     in_ref: limits::RefRepo,
     tracked: limits::Tracked,
 ) -> ExitCode {
+    let state_dir = StateDir::find(None).ok();
     let mut input = String::new();
     let verdict = std::io::stdin()
         .read_to_string(&mut input)
@@ -44,20 +45,24 @@ pub fn hook(
                 return Ok((Pass::Plain, String::new()));
             }
             let limits = limits::Limits::parse(limits, in_cache, in_ref, tracked)?;
-            let heavy = ToolCall::of(&call, &limits).check().inspect_err(|line| {
-                Refused {
-                    kind: limits.kind.word(),
-                    call: &call,
-                    line,
-                }
-                .told();
-            })?;
+            let state_dir = state_dir.as_ref();
+            let heavy = ToolCall::of(&call, &limits, state_dir)
+                .check()
+                .inspect_err(|line| {
+                    Refused {
+                        kind: limits.kind.word(),
+                        call: &call,
+                        line,
+                        state_dir,
+                    }
+                    .told();
+                })?;
             Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
         });
     match verdict {
         Ok((Pass::Heavy, cwd)) => {
-            if let Ok(state_dir) = StateDir::find(None) {
-                Macwait::new(&state_dir).hold(&cwd);
+            if let Some(state_dir) = &state_dir {
+                Macwait::new(state_dir).hold(&cwd);
             }
             ExitCode::SUCCESS
         }

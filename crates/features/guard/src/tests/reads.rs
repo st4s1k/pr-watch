@@ -1,0 +1,178 @@
+use crate::world::{bash, limits, refusal_records, refused, world};
+
+#[test]
+fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let limits = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &limits, &folder, command);
+        for command in [
+            "pgrep -f plexus.classworlds.launcher.Launcher",
+            "pgrep -fl x",
+            "pgrep -fla x",
+            "pgrep -f -l x",
+        ] {
+            assert_eq!(run(command).code, 0, "{kind}: {command}");
+        }
+        for command in [
+            "pgrep",
+            "pgrep -fl",
+            "pgrep -u me x",
+            "pgrep -x x",
+            "pgrep -n x",
+            "pgrep -P 1 x",
+            "pgrep -9 x",
+            "pgrep -fl x y",
+            "pgrep -fl x | xargs kill",
+            "while pgrep x; do sleep 1; done",
+        ] {
+            assert!(refused(&run(command)), "{kind}: {command}");
+        }
+    }
+}
+
+#[test]
+fn a_session_may_look_at_one_process_with_ps_o_and_p_only() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let limits = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &limits, &folder, command);
+        let before = refusal_records(&s);
+        for command in [
+            "ps -o etime= -p 38063",
+            "ps -o pid=,lstart=,stat= -p 1",
+            "ps -ww -o command= -p 1,2",
+            "ps -ax -O etime",
+        ] {
+            let said = run(command);
+            assert_eq!(said.code, 0, "{kind}: {command}: {}", said.err);
+        }
+        assert_eq!(
+            refusal_records(&s),
+            before,
+            "an allowed step leaves no record"
+        );
+        for command in [
+            "ps -E -p 1",
+            "ps eww -p 1",
+            "ps -e",
+            "ps -U root",
+            "ps -o etime= -p x",
+            "ps -o etime= -p",
+            "ps -o 'etime=$x' -p 1",
+        ] {
+            assert!(refused(&run(command)), "{kind}: {command}");
+        }
+    }
+}
+
+#[test]
+fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    assert_eq!(run("bash -n a.txt").code, 0);
+    assert_eq!(run(&format!("bash -n {folder}/a.txt")).code, 0);
+    for command in [
+        "bash a.txt",
+        "bash -c ls",
+        "bash -x a.txt",
+        "bash -n",
+        "bash -n a.txt b.txt",
+        "bash -n ../x.sh",
+        "bash -n /etc/profile",
+        "bash",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+}
+
+#[test]
+fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash(&s, &plan, &folder, command);
+    assert_eq!(run("kubectl kustomize").code, 0);
+    assert_eq!(
+        run("kubectl kustomize accounts-bootstrap/overlays/holodeck").code,
+        0
+    );
+    assert_eq!(run(&format!("kubectl kustomize {folder}/overlays")).code, 0);
+    for command in [
+        "kubectl get pods",
+        "kubectl apply -f a.yaml",
+        "kubectl kustomize -o out.yaml dir",
+        "kubectl kustomize --enable-helm dir",
+        "kubectl kustomize --enable-alpha-plugins dir",
+        "kubectl kustomize ../other",
+        "kubectl kustomize /etc",
+        "kubectl kustomize https://example.com/repo",
+        "kubectl kustomize git::https://example.com/repo",
+        "kubectl kustomize a b",
+        "kubectl",
+    ] {
+        let out = run(command);
+        assert!(
+            refused(&out)
+                && out
+                    .err
+                    .contains("kubectl runs only as kubectl kustomize [<dir>] in your folder"),
+            "{command}: code={} err={}",
+            out.code,
+            out.err
+        );
+    }
+}
+
+#[test]
+fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "docker info",
+        "docker version",
+        "docker info --format \"{{.ServerVersion}}\"",
+        "ls ~/.m2/settings.xml /var/run/docker.sock ~/.docker/run/docker.sock",
+        "stat /var/run/docker.sock",
+    ] {
+        let said = bash(&s, &build, &folder, command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        "docker run alpine",
+        "docker ps",
+        "docker info --format",
+        "cat /var/run/docker.sock",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    for command in ["docker info", "ls /var/run/docker.sock"] {
+        assert!(refused(&bash(&s, &review, &folder, command)), "{command}");
+    }
+}
+
+#[test]
+fn a_build_session_looks_at_local_docker_images_and_changes_none() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "docker image inspect apicurio/apicurio-registry:3.2.3 quay.io/apicurio/apicurio-registry:3.2.3 --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Created}} {{.RepoDigests}}'",
+        "docker image inspect alpine",
+        "docker image inspect -f '{{.Id}}' alpine",
+        "docker inspect alpine",
+        "docker inspect --format '{{.Architecture}}' alpine redis",
+    ] {
+        let said = bash(&s, &build, &folder, command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        "docker image rm alpine",
+        "docker image inspect",
+        "docker image inspect --format",
+        "docker inspect",
+        "docker run alpine",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
+}

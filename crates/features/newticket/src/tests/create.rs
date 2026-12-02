@@ -1,0 +1,294 @@
+use mockall::predicate::{always, eq};
+use prw_core::action::DraftWord;
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
+use serde_json::{json, Value};
+
+use crate::draft::Draft;
+use crate::world::{creating, fields, made, refused, screen, World, BODY, NOW, SITE};
+
+fn subtask(w: &mut World, jira: &dyn JiraRest, more: &[&str]) {
+    let mut pairs = vec![
+        "type=Sub-task",
+        "project=PRJ",
+        "parent=PRJ-2121",
+        "summary=A subtask",
+    ];
+    pairs.extend_from_slice(more);
+    w.set(jira, &pairs).unwrap();
+}
+
+fn pressing(w: &mut World, pid: u32, at: i64) {
+    let chat = w.chat.id.clone();
+    Draft::new(&mut w.conn, &chat)
+        .update(|one| one["pressing"] = json!({"pid": pid, "at": at}))
+        .unwrap();
+}
+
+const GONE_PID: u32 = 2_147_483_647;
+
+#[test]
+fn a_create_sends_one_post_with_the_converted_body() {
+    let mut w = World::new("create-sends");
+    let (jira, sent) = creating(Ok(made()));
+    w.set(
+        &jira,
+        &[
+            "type=Sub-task",
+            "project=PRJ",
+            "parent=PRJ-2121",
+            "summary=Add the retry flag",
+            "like=PRJ-2121",
+            "labels=orders",
+        ],
+    )
+    .unwrap();
+    w.say(&jira, DraftWord::Body(Ok(BODY))).unwrap();
+    let version = w.draft().unwrap()["version"].clone();
+    let request = json!({"chat": w.chat.id, "version": 1});
+    let stale = w.api().make(&request, Ok(&jira)).1;
+
+    let request = json!({"chat": w.chat.id, "version": version});
+    let pressed = w.api().make(&request, Ok(&jira)).1;
+    let again = w.press(&jira);
+
+    assert_eq!(stale["changed"], true, "{stale}");
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_eq!(pressed["key"], "PRJ-2300");
+    assert_eq!(pressed["link"], format!("{SITE}/browse/PRJ-2300"));
+    let fields = fields(&sent);
+    assert_eq!(fields["project"]["key"], "PRJ");
+    assert_eq!(fields["issuetype"]["id"], "10002");
+    assert_eq!(fields["summary"], "Add the retry flag");
+    assert_eq!(fields["parent"]["key"], "PRJ-2121");
+    assert_eq!(
+        fields["assignee"]["accountId"], "me-id",
+        "under your story it is yours"
+    );
+    assert_eq!(fields["labels"], json!(["orders"]), "not the sibling's");
+    let kinds: Vec<&str> = fields["description"]["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["paragraph", "paragraph", "heading", "orderedList"]);
+    assert!(w.draft().is_none(), "the draft is gone");
+    assert!(w
+        .rows("status")
+        .iter()
+        .any(|one| one["text"].as_str().unwrap().contains("PRJ-2300 created")));
+    assert_eq!(again["ok"], false, "never a second create: {again}");
+}
+
+#[test]
+fn a_field_jira_requires_is_asked_never_guessed() {
+    let mut w = World::new("create-asks");
+    let jira = screen();
+    w.set(&jira, &["type=Task", "project=PRJ", "summary=A task"])
+        .unwrap();
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert_eq!(
+        pressed["message"],
+        "Jira needs Team for this ticket: ask in the chat."
+    );
+}
+
+#[test]
+fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_press() {
+    let mut w = World::new("create-update");
+    let mut jira = screen();
+    jira.expect_put()
+        .withf(|path, body| {
+            path == "/rest/api/3/issue/PRJ-2121"
+                && body["fields"]["description"]
+                    .to_string()
+                    .contains("The new words.")
+        })
+        .times(1)
+        .returning(|_, _| Ok(Value::Null));
+    w.say(
+        &jira,
+        DraftWord::Edit {
+            key: "PRJ-2121",
+            shape: Ok(()),
+        },
+    )
+    .unwrap();
+    w.say(
+        &jira,
+        DraftWord::Body(Ok("# Add the void flag\n\nThe new words.\n")),
+    )
+    .unwrap();
+
+    let request = json!({"chat": w.chat.id});
+    let updated = w.api().change(&request, Ok(&jira)).1;
+
+    assert_eq!(updated["ok"], true, "{updated}");
+    assert_eq!(updated["message"], "PRJ-2121 updated.");
+}
+
+#[test]
+fn a_failed_create_ends_in_one_dot() {
+    let mut w = World::new("create-one-dot");
+    let (jira, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
+    subtask(&mut w, &jira, &["assignee=Dora Kay"]);
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(
+        pressed["message"],
+        "Jira refused the assignee Dora Kay. Ask in the chat for another one."
+    );
+}
+
+#[test]
+fn a_refused_field_keeps_jiras_words() {
+    let mut w = World::new("create-refused-field");
+    let (jira, _) = creating(refused("HTTP 400: components: Component is required."));
+    subtask(&mut w, &jira, &[]);
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert_eq!(
+        pressed["message"],
+        "Jira did not accept it: HTTP 400: components: Component is required. Ask in the chat to change it."
+    );
+    assert!(w.draft().is_some(), "the draft is kept");
+}
+
+#[test]
+fn an_assignee_refused_with_another_field_keeps_both() {
+    let mut w = World::new("create-refused-both");
+    let (jira, _) = creating(refused(
+        "HTTP 400: assignee: Please select a valid user.; components: Component is required.",
+    ));
+    subtask(&mut w, &jira, &["assignee=Dora Kay"]);
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(
+        pressed["message"],
+        "Jira did not accept it: HTTP 400: assignee: Please select a valid user.; components: Component is required. Ask in the chat to change it."
+    );
+}
+
+#[test]
+fn a_refused_assignee_without_a_name_keeps_jiras_words() {
+    let mut w = World::new("create-refused-me");
+    let (jira, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
+    subtask(&mut w, &jira, &["assignee=me"]);
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(
+        pressed["message"],
+        "Jira did not accept it: HTTP 400: assignee: Please select a valid user. Ask in the chat to change it."
+    );
+}
+
+#[test]
+fn the_criteria_reach_jira_in_order_with_their_numbers() {
+    let mut w = World::new("create-criteria");
+    let (jira, sent) = creating(Ok(made()));
+    subtask(&mut w, &jira, &[]);
+    let body = "## Acceptance criteria\n\n1. **Void a paid order**  \n   **Given** a paid order  \n   **Then** it is voided\n\n2. **Void a free order**  \n   **Given** a free order  \n   **Then** it is voided\n";
+    w.say(&jira, DraftWord::Body(Ok(body))).unwrap();
+
+    assert_eq!(w.press(&jira)["ok"], true);
+
+    let fields = fields(&sent);
+    let lists: Vec<&Value> = fields["description"]["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["type"] == "orderedList")
+        .collect();
+    let orders: Vec<i64> = lists
+        .iter()
+        .map(|one| one["attrs"]["order"].as_i64().unwrap())
+        .collect();
+    assert_eq!(orders, [1, 2], "{fields}");
+    for (list, title) in lists.iter().zip(["Void a paid order", "Void a free order"]) {
+        assert!(list.to_string().contains(title), "{title} in {list}");
+    }
+}
+
+#[test]
+fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
+    let mut w = World::new("create-dead-press");
+    let (jira, sent) = creating(Ok(made()));
+    w.titled(&jira);
+
+    pressing(&mut w, std::process::id(), NOW);
+    let held = w.press(&jira);
+    pressing(&mut w, GONE_PID, NOW);
+    let freed = w.press(&jira);
+
+    assert_eq!(held["message"], "It is being sent now.", "{held}");
+    assert_eq!(freed["ok"], true, "{freed}");
+    assert_eq!(sent.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
+    let mut w = World::new("create-stuck-press");
+    let (jira, sent) = creating(Ok(made()));
+    w.titled(&jira);
+    let stuck = prw_core::clock::LOCK_STUCK;
+
+    pressing(&mut w, std::process::id(), NOW - stuck + 1);
+    let held = w.press(&jira);
+    pressing(&mut w, std::process::id(), NOW - stuck);
+    let freed = w.press(&jira);
+
+    assert_eq!(held["message"], "It is being sent now.", "{held}");
+    assert_eq!(freed["ok"], true, "{freed}");
+    assert_eq!(sent.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn with_no_jira_login_a_draft_says_what_it_lacks_and_a_full_one_sends_nothing() {
+    let mut w = World::new("create-no-login");
+    let jira = screen();
+    let no_login = Fail::NoLogin("no Jira login saved".into());
+    let chat = w.chat.id.clone();
+    w.say_in(&chat, Err(&no_login), DraftWord::Set(&["project=PRJ"]))
+        .unwrap();
+    let request = json!({"chat": chat});
+
+    let untitled = w.api().make(&request, Err(&no_login)).1;
+    w.set(&jira, &["summary=A task"]).unwrap();
+    let full = w.api().make(&request, Err(&no_login)).1;
+
+    assert_eq!(
+        untitled["message"],
+        "The draft has no summary yet. Ask in the chat."
+    );
+    assert_eq!(
+        full["message"],
+        "Jira refused: your login or its rights do not let you do this. Check your email and token on the setup page, then try again."
+    );
+    assert!(w.draft().is_some(), "the draft is kept");
+}
+
+#[test]
+fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
+    let mut w = World::new("create-link");
+    let (mut jira, _) = creating(Ok(made()));
+    jira.expect_post()
+        .with(eq("/rest/api/3/issueLink"), always())
+        .times(1)
+        .returning(|_, _| Ok(Value::Null));
+    w.titled(&jira);
+    w.set(&jira, &["link=is blocked by PRJ-2122"]).unwrap();
+
+    let pressed = w.press(&jira);
+
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_eq!(pressed["notLinked"], json!([]), "{pressed}");
+}

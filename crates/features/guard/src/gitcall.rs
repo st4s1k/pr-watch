@@ -2,7 +2,6 @@ use std::path::Path;
 
 use prw_core::action::Word;
 use prw_core::lent::Lent;
-use prw_core::statedir::StateDir;
 
 use crate::keptoff::KeptOff;
 use crate::kinds::MAIN;
@@ -210,8 +209,10 @@ impl<'a> GitCall<'a> {
         self.call
             .limits
             .may_write(&self.folder.to_string_lossy(), cwd)
-            && StateDir::find(None)
-                .is_ok_and(|state| Lent::new(&state).allows(&cwd.join(self.folder), &words))
+            && self
+                .call
+                .state_dir
+                .is_some_and(|state| Lent::new(state).allows(&cwd.join(self.folder), &words))
     }
 
     fn push_line(&self) -> String {
@@ -230,3 +231,7 @@ impl<'a> GitCall<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/gitcall.rs"]
+mod tests;

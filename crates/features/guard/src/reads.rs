@@ -216,3 +216,7 @@ impl ReadCall<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reads.rs"]
+mod tests;

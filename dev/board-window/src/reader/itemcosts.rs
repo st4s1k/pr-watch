@@ -142,6 +142,9 @@ pub fn table(rec: &Costs, now: Timestamp) -> Vec<SizeRow> {
             .parse::<Timestamp>()
             .is_ok_and(|t| now.as_second() - t.as_second() <= DAYS * 86400)
     };
+    if !rec.values().any(|r| !r.shipped.is_empty()) {
+        return vec![];
+    }
     SIZES
         .iter()
         .map(|size| {

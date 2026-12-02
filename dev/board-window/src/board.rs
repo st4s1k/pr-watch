@@ -86,7 +86,8 @@ const ROWS: &str = "rows";
 const CHART: &str = "chart";
 const DAY: &str = "day";
 
-const FOLDED: [&str; 7] = [
+const FOLDED: [&str; 8] = [
+    "ESTIMATES",
     "SETTINGS",
     "JOBSET",
     "NOTIFICATIONS",

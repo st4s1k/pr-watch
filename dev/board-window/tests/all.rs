@@ -34,6 +34,7 @@ mod commit_msg_hook;
 mod company;
 mod control;
 mod costly;
+mod costtable;
 mod decisions_writing_hook;
 mod devchat;
 mod devhealth;

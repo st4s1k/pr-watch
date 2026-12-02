@@ -8,8 +8,10 @@ use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
+use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
+use crate::localwork::LocalWork;
 use crate::mirror::Mirror;
 use crate::plan::Plan;
 use crate::prs::Pr;
@@ -17,7 +19,7 @@ use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-const STEPS: [(&str, StepEvent, &str); 8] = [
+const STEPS: [(&str, StepEvent, &str); 9] = [
     ("read", StepEvent::Read, "read"),
     ("plan", StepEvent::Plan, "plan"),
     ("planned", StepEvent::Written, "plan_ready"),
@@ -26,6 +28,7 @@ const STEPS: [(&str, StepEvent, &str); 8] = [
     ("pr", StepEvent::PrOpened, "pr"),
     ("done", StepEvent::Delivered, "moving_jira"),
     ("local", StepEvent::ByHand, "local"),
+    ("worked", StepEvent::Worked, "moving_jira"),
 ];
 const LONGEST_REPLY: usize = 2000;
 
@@ -64,6 +67,9 @@ impl Words<'_> {
                 )));
             }
         }
+        if word == "worked" {
+            return self.worked(reg, state_dir, conn, now);
+        }
         let by_hand = word == "done"
             && Ticket::of(conn, key).kept_state() == Some("finishing")
             && Plan::of(state_dir, key).hand.is_some();
@@ -74,6 +80,29 @@ impl Words<'_> {
         Ok(format!(
             "{key}: step done; a part by hand is left, so a Local work session does it next"
         ))
+    }
+
+    fn worked(
+        &self,
+        reg: &Registry,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        now: i64,
+    ) -> Result<String, Error> {
+        let Self { session, key } = *self;
+        let local = LocalWork::read(state_dir, key)
+            .map_err(|why| Error::Refused(format!("{key}: write $WORK/local.json first: {why}")))?;
+        if let Some(part) = local.failed() {
+            return Ok(format!("{key}: stays at Local work: {} failed", part.part));
+        }
+        let line = self.reached(reg, conn, "worked", now)?;
+        let Some(yours) = local.yours() else {
+            return Ok(line);
+        };
+        let by = if session.is_empty() { "cli" } else { session };
+        let own = Claims::own(state_dir, reg, conn, key, by, &yours, now)
+            .unwrap_or_else(|refused| refused.to_string());
+        Ok(format!("{line}\n{own}"))
     }
 
     pub(crate) fn reached(

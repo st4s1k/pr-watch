@@ -2280,7 +2280,7 @@ mod tickets_finish {
     }
 
     #[test]
-    fn step_done_with_by_hand_makes_an_own_task_with_no_button() {
+    fn step_done_with_by_hand_starts_local_work_and_only_a_yours_part_is_an_own_task() {
         let jira = jira_with(&[]);
         let w = world(&jira);
         at_pr(&w);
@@ -2296,7 +2296,27 @@ mod tickets_finish {
         assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
         let done = say(&w, ("x", "hand"), &["step", "PRJ-2", "done"]);
         assert_eq!(done.code, 0, "{}", done.err);
-        assert!(done.out.contains("your own task"), "{}", done.out);
+        assert!(done.out.contains("Local work session"), "{}", done.out);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "local");
+        assert!(row(&w, "PRJ-2")["stage"]["text"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("Local work"));
+        check_with(&w, "2026-11-02T09:03:00Z", "hand");
+        assert!(
+            common::wait(|| w.sessions().iter().any(|one| one["kind"] == "local")),
+            "a Local work session starts"
+        );
+        let early = say(&w, ("x", "hand"), &["step", "PRJ-2", "worked"]);
+        assert_ne!(early.code, 0, "no local.json yet");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "local");
+        std::fs::write(
+            folder.join("local.json"),
+            r#"{"parts":[{"part":"sign in as an admin","result":"pass","why":"token has the claims"},{"part":"walk the void flow in staging","result":"yours","why":"no staging sign-in"}]}"#,
+        )
+        .unwrap();
+        let worked = say(&w, ("x", "hand"), &["step", "PRJ-2", "worked"]);
+        assert_eq!(worked.code, 0, "{}", worked.err);
         assert_eq!(kept(&w, "PRJ-2")["state"], "moving_jira");
         check_with(&w, "2026-11-02T09:05:00Z", "hand");
         assert_eq!(kept(&w, "PRJ-2")["state"], "done");
@@ -2305,6 +2325,11 @@ mod tickets_finish {
         assert_eq!(
             row["stage"]["text"],
             "Your own task · walk the void flow in staging"
+        );
+        assert_eq!(
+            heard_local(&w),
+            1,
+            "one Local work session, not one per check"
         );
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
@@ -2317,6 +2342,13 @@ mod tickets_finish {
             1,
             "{told}"
         );
+    }
+
+    fn heard_local(w: &World) -> usize {
+        w.sessions()
+            .iter()
+            .filter(|one| one["kind"] == "local")
+            .count()
     }
 
     #[test]
@@ -6146,6 +6178,43 @@ mod tickets_jira {
             check(&s);
             assert_eq!(sent_to(&jira), ["51"], "subtask {subtask}, QA says {qa}");
         }
+    }
+
+    fn local_result(s: &Sandbox, parts: Value) {
+        let work = s.state().join("tickets").join("PRJ-2");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("local.json"), json!({"parts": parts}).to_string()).unwrap();
+    }
+
+    #[test]
+    fn a_local_work_that_passed_every_part_moves_the_merged_ticket_by_its_merge_row() {
+        let parts = json!([{"part": "sign in", "result": "pass", "why": "ok"}]);
+        for (subtask, qa, moved) in [(true, "Yes", "31"), (false, "No", "31")] {
+            let (jira, s) = hand_world(subtask, None, Some("By hand: walk the flow"), qa);
+            local_result(&s, parts.clone());
+            check(&s);
+            assert_eq!(sent_to(&jira), [moved], "subtask {subtask}, QA says {qa}");
+            assert_eq!(left_lines(&s), 0);
+            assert!(!tab(&s).to_string().contains("Your own task"));
+        }
+    }
+
+    #[test]
+    fn a_local_work_that_left_a_yours_part_moves_the_ticket_by_the_hand_row() {
+        let parts = json!([
+            {"part": "sign in", "result": "pass", "why": "ok"},
+            {"part": "walk the staging flow", "result": "yours", "why": "no sign-in"}
+        ]);
+        let (jira, s) = hand_world(true, None, Some("By hand: sign in, walk the flow"), "Yes");
+        local_result(&s, parts);
+        check(&s);
+        assert_eq!(sent_to(&jira), ["51"]);
+        let tab = tab(&s).to_string();
+        assert!(
+            tab.contains("Your own task · walk the staging flow"),
+            "{tab}"
+        );
+        assert!(!tab.contains("Your own task · sign in"), "{tab}");
     }
 
     #[test]

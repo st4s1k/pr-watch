@@ -4,6 +4,7 @@ use prw_core::table::Registry;
 use prw_core::{keep, log};
 
 use crate::claims::Claims;
+use crate::localwork::LocalWork;
 use crate::plan::Plan;
 use crate::prs::Pr;
 
@@ -38,7 +39,10 @@ impl LeftByHand<'_> {
             key,
             prs,
         } = *self;
-        let what = Plan::of(state_dir, key).hand?;
+        let what = match LocalWork::of(state_dir, key) {
+            Some(local) => local.yours()?,
+            None => Plan::of(state_dir, key).hand?,
+        };
         let merged: Vec<&str> = prs
             .iter()
             .filter(|pr| pr.merged)

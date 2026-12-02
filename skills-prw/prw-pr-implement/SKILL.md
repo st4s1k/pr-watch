@@ -58,9 +58,10 @@ folder.
    A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw yield $KEY "<why>"`
    last; it ends this session.
    A ticket with code and a part by hand (a walk in staging no session can run): write `By hand: <what>` in plan.md,
-   build the code as always, and ask your user nothing about the hand part. After the merge PR Watch moves the
-   ticket to Pending, and it is your user's own task once you say `step $KEY done`. No code at all stays `prw yield`.
-   Why: the maintainer, 2026-11-11: "put it in pending after code is merged, and I'll resolve it in chats".
+   build the code as always, and ask your user nothing about the hand part. After the merge, once you say `step $KEY done`,
+   a Local work session does each part it can on this Mac and records it in Jira and WORK.md. Only a part it cannot do
+   is your user's own task, in Pending. No code at all stays `prw yield`.
+   Why: the maintainer, 2026-12-02: "can't a session do it? still work doable locally, no?".
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.

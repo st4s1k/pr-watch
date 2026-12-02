@@ -1,0 +1,176 @@
+use mockall::predicate::eq;
+use prw_core::account::{Account, MockAccount};
+use prw_core::github::Unread;
+use prw_core::process::{Failed, STOPPED};
+use prw_core::reach::Reach;
+use serde_json::{json, Value};
+
+use super::GithubChecks;
+use crate::github::{SILENT, UNCHECKED};
+use crate::Error;
+
+fn unread(why: &str, reach: Reach) -> Unread {
+    Unread {
+        why: why.into(),
+        reach,
+    }
+}
+
+fn offline() -> Unread {
+    unread("error connecting to github.example.com", Reach::Offline)
+}
+
+fn orders(more: &[Value]) -> Value {
+    let mut repos = vec![json!({"repo": "acme/orders", "name": "orders"})];
+    repos.extend(more.iter().cloned());
+    json!({"me": "me", "repos": repos})
+}
+
+fn checked(account: &dyn Account, clean: &Value) -> (Value, Value) {
+    let asked = GithubChecks::of(Ok(account)).checks(clean);
+    (Value::Object(asked.errors), Value::Object(asked.notes))
+}
+
+#[test]
+fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .with(eq("github.com"))
+        .returning(|_| Ok("me".into()));
+    account
+        .expect_unreadable()
+        .with(eq("github.com"), eq("acme/orders"))
+        .returning(|_, _| None);
+    assert_eq!(checked(&account, &orders(&[])), (json!({}), json!({})));
+}
+
+#[test]
+fn a_save_goes_through_while_github_does_not_answer() {
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Err(offline()));
+    account
+        .expect_unreadable()
+        .returning(|_, _| Some(offline()));
+    let (errors, notes) = checked(&account, &orders(&[]));
+    assert_eq!(errors, json!({}));
+    assert_eq!(notes["repos.0"], UNCHECKED);
+    assert_eq!(notes["github.com"], SILENT);
+}
+
+#[test]
+fn a_save_is_refused_when_gh_is_not_logged_in() {
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .returning(|_| Err(unread("gh: Bad credentials (HTTP 401)", Reach::Answered)));
+    account.expect_unreadable().returning(|_, _| None);
+    let (errors, notes) = checked(&account, &orders(&[]));
+    assert_eq!(
+        errors,
+        json!({"me": "gh is not logged in to github.com: gh auth login --hostname github.com"})
+    );
+    assert_eq!(notes, json!({}));
+}
+
+#[test]
+fn a_login_as_someone_else_names_both() {
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Ok("octo".into()));
+    account.expect_unreadable().returning(|_, _| None);
+    let (errors, _) = checked(&account, &orders(&[]));
+    assert_eq!(errors, json!({"me": "gh is logged in as octo, not me"}));
+}
+
+#[test]
+fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Ok("me".into()));
+    account
+        .expect_unreadable()
+        .with(eq("github.com"), eq("acme/orders"))
+        .returning(|_, _| Some(offline()));
+    account
+        .expect_unreadable()
+        .with(eq("github.com"), eq("acme/ghost"))
+        .returning(|_, _| Some(unread("gh: Not Found (HTTP 404)", Reach::Answered)));
+    let ghost = json!({"repo": "acme/ghost", "name": "ghost"});
+    let (errors, notes) = checked(&account, &orders(&[ghost]));
+    assert_eq!(
+        errors,
+        json!({"repos.1": "not readable with gh: gh: Not Found (HTTP 404)"})
+    );
+    assert_eq!(notes["repos.0"], UNCHECKED);
+}
+
+#[test]
+fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .with(eq("github.com"))
+        .returning(|_| Ok("me".into()));
+    account
+        .expect_login()
+        .with(eq("ghe.acme.test"))
+        .returning(|_| Ok("me".into()));
+    account.expect_unreadable().returning(|_, _| None);
+    let other = json!({"repo": "acme/ledger", "host": "ghe.acme.test", "me": "me.acme"});
+    let (errors, _) = checked(&account, &orders(&[other]));
+    assert_eq!(
+        errors,
+        json!({"repos.1": "gh is logged in as me, not me.acme"})
+    );
+}
+
+#[test]
+fn with_no_gh_each_login_is_not_logged_in_and_each_repo_names_why() {
+    let missing = unread("gh is not installed", Reach::Turned);
+    let asked = GithubChecks::of(Err(&missing)).checks(&orders(&[]));
+    assert_eq!(
+        Value::Object(asked.errors),
+        json!({
+            "me": "gh is not logged in to github.com: gh auth login --hostname github.com",
+            "repos.0": "not readable with gh: gh is not installed",
+        })
+    );
+}
+
+#[test]
+fn the_login_is_said_and_a_silent_github_is_named_so() {
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .with(eq("github.com"))
+        .returning(|_| Ok("me".into()));
+    assert_eq!(
+        GithubChecks::of(Ok(&account)).login_of("github.com").ok(),
+        Some("me".into())
+    );
+    let mut silent = MockAccount::new();
+    silent.expect_login().returning(|_| Err(offline()));
+    let refused = GithubChecks::of(Ok(&silent)).login_of("github.com");
+    assert!(matches!(refused, Err(Error::Refused(why)) if why == SILENT));
+}
+
+#[test]
+fn a_repo_gh_cannot_read_is_named_with_why() {
+    let mut account = MockAccount::new();
+    account
+        .expect_unreadable()
+        .with(eq("github.com"), eq("acme/missing"))
+        .returning(|_, _| Some(unread("HTTP 404: Not Found", Reach::Answered)));
+    assert_eq!(
+        GithubChecks::of(Ok(&account)).readable("github.com", "acme/missing"),
+        Some("HTTP 404: Not Found".into())
+    );
+}
+
+#[test]
+fn a_call_killed_at_its_limit_got_no_answer_and_one_stopped_with_its_check_was_never_asked() {
+    let timed_out = unread("gh did not answer in time", Failed::TimedOut.reach());
+    assert!(GithubChecks::silent(&timed_out));
+    let stopped = format!("gh {STOPPED}");
+    let said = unread(&stopped, Failed::Said(stopped.clone()).reach());
+    assert!(!GithubChecks::silent(&said));
+}

@@ -1,6 +1,8 @@
 use prw_core::action::{Hours, Parsed, Refs};
+use prw_core::github::Github;
 use prw_core::notify;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_settings::actions::Press;
@@ -59,7 +61,9 @@ impl SettingsWords<'_> {
         let number: u64 = number
             .parse()
             .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
-        let shown = PrSwitches::of(self.state_dir, &PrKey::new(repo, number))
+        let found = Github::find();
+        let reads = found.as_ref().map(|github| github as &dyn PrReads);
+        let shown = PrSwitches::of(self.state_dir, &PrKey::new(repo, number), reads)
             .read()
             .map_err(refused)?;
         Ok(if self.args.json() {

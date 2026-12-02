@@ -133,7 +133,7 @@ fn set_part(state_dir: &StateDir, key: &str, value: Value) -> Value {
 
 #[test]
 fn a_switch_of_the_table_is_saved_as_on_or_off_and_anything_else_is_refused() {
-    let state_dir = world("switch", &json!({"me": "me"}));
+    let state_dir = world("table-switch", &json!({"me": "me"}));
     for (sent, kept) in [
         (json!("true"), true),
         (json!("false"), false),

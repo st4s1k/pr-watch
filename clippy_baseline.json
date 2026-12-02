@@ -691,9 +691,6 @@
   "crates/features/settings/src/usagekeys.rs": {
     "clippy::match_same_arms": 1
   },
-  "crates/features/settings/tests/fields_read.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
   "crates/features/switch/src/old_files/oldfiles.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },

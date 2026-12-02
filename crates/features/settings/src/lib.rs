@@ -9,6 +9,7 @@ mod error;
 pub mod fields;
 pub mod file;
 pub mod github;
+pub mod githubchecks;
 pub mod intervals;
 pub mod jiralogin;
 pub mod labels;

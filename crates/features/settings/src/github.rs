@@ -1,11 +1,9 @@
-use std::collections::BTreeMap;
-
 use prw_core::account::Account;
 use prw_core::github::{Github, Unread};
-use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
+use crate::githubchecks::GithubChecks;
 use crate::Error;
 
 pub const UNCHECKED: &str = "not checked, GitHub does not answer";
@@ -17,134 +15,24 @@ pub struct Asked {
     pub notes: Map<String, Value>,
 }
 
-fn find() -> Result<Github, Unread> {
-    Github::find().map_err(|why| Unread {
+fn asked<T>(ask: impl FnOnce(&GithubChecks) -> T) -> T {
+    let found = Github::find().map_err(|why| Unread {
         why: why.to_string(),
         reach: Reach::Turned,
-    })
-}
-
-fn login_asked(host: &str) -> Result<String, Unread> {
-    find()?.login(host)
-}
-
-fn read_asked(host: &str, repo: &str) -> Option<Unread> {
-    match find() {
-        Ok(github) => github.unreadable(host, repo),
-        Err(unread) => Some(unread),
-    }
-}
-
-fn silent(unread: &Unread) -> bool {
-    matches!(unread.reach, Reach::Lost | Reach::Offline) && !unread.why.contains(STOPPED)
+    });
+    ask(&GithubChecks::of(
+        found.as_ref().map(|github| github as &dyn Account),
+    ))
 }
 
 pub fn login_of(host: &str) -> Result<String, Error> {
-    login_asked(host).map_err(|unread| {
-        Error::Refused(if silent(&unread) {
-            SILENT.into()
-        } else {
-            unread.why
-        })
-    })
+    asked(|checks| checks.login_of(host))
 }
 
 pub fn readable(host: &str, repo: &str) -> Option<String> {
-    read_asked(host, repo).map(|unread| unread.why)
+    asked(|checks| checks.readable(host, repo))
 }
 
 pub fn checks(clean: &Value) -> Asked {
-    let default_host = clean["github_host"]
-        .as_str()
-        .unwrap_or("github.com")
-        .to_string();
-    let repos: Vec<(String, String, String)> = clean["repos"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|repo| {
-            let own = |key: &str| repo[key].as_str().filter(|text| !text.is_empty());
-            (
-                own("host").unwrap_or(&default_host).to_string(),
-                own("repo").unwrap_or("").to_string(),
-                own("me").or(clean["me"].as_str()).unwrap_or("").to_string(),
-            )
-        })
-        .collect();
-    let mut wanted: BTreeMap<(String, String), String> = BTreeMap::new();
-    for (index, (host, _, login)) in repos.iter().enumerate() {
-        let field = if *host == default_host && clean["me"].as_str() == Some(login) {
-            "me".to_string()
-        } else {
-            format!("repos.{index}")
-        };
-        wanted.entry((host.clone(), login.clone())).or_insert(field);
-    }
-    let (logins, reads) = std::thread::scope(|scope| {
-        let mut hosts: Vec<&String> = wanted.keys().map(|(host, _)| host).collect();
-        hosts.dedup();
-        let logins: Vec<_> = hosts
-            .iter()
-            .map(|host| ((*host).clone(), scope.spawn(|| login_asked(host))))
-            .collect();
-        let reads: Vec<_> = repos
-            .iter()
-            .map(|(host, repo, _)| scope.spawn(|| read_asked(host, repo)))
-            .collect();
-        (
-            logins
-                .into_iter()
-                .map(|(host, handle)| (host, handle.join().ok()))
-                .collect::<BTreeMap<_, _>>(),
-            reads
-                .into_iter()
-                .map(|handle| handle.join().ok())
-                .collect::<Vec<_>>(),
-        )
-    });
-    let mut asked = Asked::default();
-    for ((host, login), field) in &wanted {
-        match logins.get(host).cloned().flatten() {
-            Some(Err(unread)) if silent(&unread) => {
-                asked.notes.insert(host.clone(), json!(SILENT));
-            }
-            Some(Err(_)) | None => {
-                asked.errors.insert(
-                    field.clone(),
-                    json!(format!(
-                        "gh is not logged in to {host}: gh auth login --hostname {host}"
-                    )),
-                );
-            }
-            Some(Ok(found)) if found != *login => {
-                asked.errors.insert(
-                    field.clone(),
-                    json!(format!("gh is logged in as {found}, not {login}")),
-                );
-            }
-            Some(Ok(_)) => {}
-        }
-    }
-    for (index, read) in reads.into_iter().enumerate() {
-        match read {
-            Some(Some(unread)) if silent(&unread) => {
-                asked
-                    .notes
-                    .insert(format!("repos.{index}"), json!(UNCHECKED));
-                asked.notes.insert(repos[index].0.clone(), json!(SILENT));
-            }
-            Some(Some(unread)) => {
-                asked
-                    .errors
-                    .entry(format!("repos.{index}"))
-                    .or_insert(json!(format!("not readable with gh: {}", unread.why)));
-            }
-            _ => {}
-        }
-    }
-    asked
+    asked(|checks| checks.checks(clean))
 }
-
-#[cfg(test)]
-#[path = "tests/github.rs"]
-mod tests;

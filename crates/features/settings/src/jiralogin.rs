@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::jira::{self, Fail, Jira, Login};
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 
 pub struct JiraLogin;
@@ -21,17 +22,21 @@ impl JiraLogin {
             .map_or("HTTP 401".into(), |code| format!("HTTP {code}"))
     }
 
-    pub fn who(site: &str, login: Login) -> (bool, String) {
-        if login.email.is_empty() || login.token.is_empty() {
-            return Self::said(false, "Write your work email and paste the token first.");
+    pub fn who(jira: Result<&dyn JiraRest, &Fail>) -> (bool, String) {
+        match jira {
+            Ok(jira) => Self::answered(jira.me().as_deref()),
+            Err(fail) => Self::answered(Err(fail)),
         }
-        match Jira::with(site, login).and_then(|jira| jira.me()) {
+    }
+
+    fn answered(me: Result<&str, &Fail>) -> (bool, String) {
+        match me {
             Ok(name) => Self::said(true, format!("Connected as {name}")),
             Err(Fail::Refused(line)) => Self::said(
                 false,
                 format!(
                     "{}: Jira refused this email and token. Use your work email. A personal address fails even with a good token.",
-                    Self::refused_with(&line)
+                    Self::refused_with(line)
                 ),
             ),
             Err(Fail::Failed {
@@ -75,7 +80,11 @@ impl JiraLogin {
             email: pick(email, saved.as_ref().map(|login| login.email.as_str())),
             token: pick(token, saved.as_ref().map(|login| login.token.as_str())),
         };
-        Self::who(&site, login)
+        if login.email.is_empty() || login.token.is_empty() {
+            return Self::said(false, "Write your work email and paste the token first.");
+        }
+        let jira = Jira::with(&site, login);
+        Self::who(jira.as_ref().map(|jira| jira as &dyn JiraRest))
     }
 
     pub fn save(email: &str, token: &str) -> (bool, String) {
@@ -101,3 +110,7 @@ impl JiraLogin {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/jiralogin.rs"]
+mod tests;

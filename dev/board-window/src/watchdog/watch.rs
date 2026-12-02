@@ -62,6 +62,7 @@ impl Watch {
             Watch::guarded(w, "dig look", Daily::dig_look);
             Watch::guarded(w, "orphan net", |w| w.orphan_net());
             Watch::guarded(w, "target net", |w| w.target_net());
+            Watch::guarded(w, "sonar net", |w| w.sonar_net());
         }
     }
 

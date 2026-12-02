@@ -44,8 +44,8 @@ impl Up for Made {
         self.started.set(self.starts);
         self.starts
     }
-    fn clear_mcp(&self) {
-        self.calls.borrow_mut().push("clear");
+    fn used(&self) {
+        self.calls.borrow_mut().push("used");
     }
     fn killed(&self) -> bool {
         self.oom
@@ -62,7 +62,7 @@ fn a_stopped_container_is_started_and_waited_for() {
         ..made()
     };
     assert!(up(&w, 2, 1).unwrap());
-    assert_eq!(*w.calls.borrow(), ["clear", "start"]);
+    assert_eq!(*w.calls.borrow(), ["used", "start"]);
     assert_eq!(w.waits.get(), 1);
 }
 
@@ -86,7 +86,7 @@ fn a_server_already_up_gets_no_start() {
         ..made()
     };
     assert!(!up(&w, 2, 1).unwrap());
-    assert!(w.calls.borrow().is_empty());
+    assert_eq!(*w.calls.borrow(), ["used"]);
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn a_running_container_that_is_not_up_yet_is_waited_for_not_started() {
         ..made()
     };
     assert!(!up(&w, 2, 1).unwrap());
-    assert!(w.calls.borrow().is_empty());
+    assert_eq!(*w.calls.borrow(), ["used"]);
 }
 
 #[test]
@@ -154,4 +154,22 @@ fn no_container_a_failed_start_docker_down_and_never_up_each_say_their_line() {
         .to_string(),
         "SonarQube not up after 3 min"
     );
+}
+
+#[test]
+fn up_writes_the_stamp_each_call() {
+    let w = Made {
+        up_at_start: true,
+        ..made()
+    };
+    up(&w, 2, 1).unwrap();
+    assert_eq!(*w.calls.borrow(), ["used"]);
+}
+
+#[test]
+fn a_hung_docker_call_ends_at_its_limit() {
+    let started = std::time::Instant::now();
+    let ended = bounded(Command::new("sleep").arg("30"), Duration::from_millis(300));
+    assert!(ended.timed_out);
+    assert!(started.elapsed() < Duration::from_secs(10));
 }

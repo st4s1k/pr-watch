@@ -2,19 +2,31 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use super::devhome::DevHome;
+use super::limited;
 use crate::Error;
+
+pub const USED: &str = "sonar-used.at";
+
+pub fn used_now() {
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let _ = std::fs::write(DevHome::mac().join("state").join(USED), at.to_string());
+}
 
 pub trait Up {
     fn docker_up(&self) -> bool;
     fn status_up(&self) -> bool;
     fn running(&self) -> Option<bool>;
     fn start(&self) -> bool;
-    fn clear_mcp(&self);
+    fn used(&self);
     fn killed(&self) -> bool;
     fn sleep(&self, secs: u64);
 }
 
 pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
+    w.used();
     if !w.docker_up() {
         return Err(Error::Failed("Docker not running".into()));
     }
@@ -25,7 +37,6 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
         .running()
         .ok_or_else(|| Error::Failed("no SonarQube container".into()))?;
     if !running {
-        w.clear_mcp();
         if !w.start() {
             return Err(Error::Failed("SonarQube container did not start".into()));
         }
@@ -51,9 +62,55 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
     )))
 }
 
+const LOOK_LIMIT: Duration = Duration::from_secs(20);
+const STOP_LIMIT: Duration = Duration::from_secs(120);
+
+pub fn bounded(cmd: &mut Command, limit: Duration) -> limited::Ended {
+    cmd.stdin(Stdio::null());
+    limited::run(cmd, limit, &|| false, &mut |child| {
+        unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
+    })
+}
+
 pub struct Real;
 
 impl Real {
+    pub fn since() -> Option<i64> {
+        let ended = bounded(
+            Command::new("docker").args([
+                "inspect",
+                "-f",
+                "{{.State.Running}} {{.State.StartedAt}}",
+                "sonarqube",
+            ]),
+            LOOK_LIMIT,
+        );
+        if ended.status != 0 || ended.timed_out {
+            return None;
+        }
+        let (running, at) = ended.log.trim().split_once(' ')?;
+        if running != "true" {
+            return None;
+        }
+        at.parse::<jiff::Timestamp>().ok().map(|t| t.as_second())
+    }
+
+    pub fn stop() -> Result<(), Error> {
+        let ended = bounded(
+            Command::new("docker").args(["stop", "-t", "60", "sonarqube"]),
+            STOP_LIMIT,
+        );
+        if ended.timed_out {
+            return Err(Error::Failed("docker did not answer".to_string()));
+        }
+        if ended.status == 0 {
+            return Ok(());
+        }
+        Err(Error::Failed(
+            ended.log.lines().next().unwrap_or("no word").to_string(),
+        ))
+    }
+
     fn docker(args: &[&str]) -> Option<String> {
         let out = Command::new("docker")
             .args(args)
@@ -87,12 +144,8 @@ impl Up for Real {
     fn start(&self) -> bool {
         Self::docker(&["start", "sonarqube"]).is_some()
     }
-    fn clear_mcp(&self) {
-        let ids =
-            Self::docker(&["ps", "-aq", "--filter", "ancestor=mcp/sonarqube"]).unwrap_or_default();
-        for id in ids.split_whitespace() {
-            Self::docker(&["rm", "-f", id]);
-        }
+    fn used(&self) {
+        used_now()
     }
     fn killed(&self) -> bool {
         Self::docker(&["inspect", "-f", "{{.State.OOMKilled}}", "sonarqube"])

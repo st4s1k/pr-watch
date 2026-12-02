@@ -119,7 +119,7 @@ impl Machine {
             s.say("server: up at localhost:9000");
         } else {
             s.say("server: not up at localhost:9000");
-            s.need("docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community");
+            s.need("docker run -d --name sonarqube -p 9000:9000 sonarqube:community");
             return;
         }
         if Setup::quiet(Command::new(&cli).args(["auth", "status"])) {

@@ -406,4 +406,5 @@ impl WatchWorld for Made {
     }
     fn target_net(&mut self) {}
     fn orphan_net(&mut self) {}
+    fn sonar_net(&mut self) {}
 }

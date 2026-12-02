@@ -21,6 +21,7 @@ use std::path::Path;
 pub(crate) type LaneRow = (&'static str, &'static str, &'static str);
 
 pub const MAINTAINER: &str = "maintainer";
+pub const DEV_CHAT: &str = "dev-chat";
 pub const ARGS: &str =
     "<queue|bugs|testfix|tools|refactor> <item name or title start> <low|medium|high|urgent>";
 pub const MOVE_ARGS: &str = "<queue|bugs|testfix|tools|refactor> <id> before|after <id>";
@@ -47,15 +48,21 @@ impl Setter {
         }
     }
 
+    pub fn holds(by: Option<&str>) -> bool {
+        matches!(by, Some(MAINTAINER | DEV_CHAT))
+    }
+
     pub(super) fn refusal(&self, item: &Item, level: Priority) -> Option<String> {
         if *self == Setter::Maintainer {
             return None;
         }
-        if level == Priority::Urgent {
+        let dev_chat_urgent = self.name() == DEV_CHAT && level == Priority::Urgent;
+        if level == Priority::Urgent && !dev_chat_urgent {
             return Some("only the maintainer sets urgent".to_string());
         }
-        (item.priority_by.as_deref() == Some(MAINTAINER))
-            .then(|| format!("\"{}\" keeps the maintainer's priority", item.title))
+        let by = item.priority_by.as_deref().filter(|_| !dev_chat_urgent);
+        by.filter(|by| Setter::holds(Some(by)))
+            .map(|by| format!("\"{}\" keeps the {by}'s priority", item.title))
     }
 }
 

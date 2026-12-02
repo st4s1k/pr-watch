@@ -26,13 +26,13 @@ pub(crate) fn tools_flight(n: u32) -> String {
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct LaneBuilder {
+pub(crate) struct LaneWorker {
     pub(crate) row: &'static LaneRow,
     pub(crate) n: u32,
 }
 
-impl LaneBuilder {
-    pub(crate) fn builders_of(sessions: &str, lane: &str) -> u32 {
+impl LaneWorker {
+    pub(crate) fn workers_of(sessions: &str, lane: &str) -> u32 {
         Self::count(
             serde_json::from_str::<Value>(sessions)
                 .ok()
@@ -42,13 +42,15 @@ impl LaneBuilder {
     }
 
     pub(crate) fn count(lane: Option<&Value>) -> u32 {
-        let n = lane.and_then(|l| l.get("builders")?.as_u64());
+        let n = lane.and_then(|l| l.get("workers")?.as_u64());
         n.filter(|n| *n >= 1)
             .map_or(1, |n| u32::try_from(n).unwrap_or(u32::MAX))
     }
 
     pub(crate) fn kept(name: String) -> &'static str {
-        let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+        let mut names = NAMES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(known) = names.get(name.as_str()) {
             return known;
         }
@@ -58,7 +60,7 @@ impl LaneBuilder {
     }
 
     pub(crate) fn name(lane_name: &str, n: u32) -> String {
-        format!("builder {n} of {lane_name}")
+        format!("worker {n} of {lane_name}")
     }
 
     pub(crate) fn tmux(lane_tmux: &str, n: u32) -> String {
@@ -89,9 +91,9 @@ impl LaneBuilder {
         (format!("{dev}-{n}"), format!("{dev}-{n}-fix"))
     }
 
-    pub(crate) fn of_tmux(name: &str) -> Option<LaneBuilder> {
+    pub(crate) fn of_tmux(name: &str) -> Option<LaneWorker> {
         if let Some(row) = LANES.iter().take(RUNNERS).find(|l| l.4 == name) {
-            return Some(LaneBuilder { row, n: 1 });
+            return Some(LaneWorker { row, n: 1 });
         }
         LANES
             .iter()
@@ -103,18 +105,18 @@ impl LaneBuilder {
                     .parse::<u32>()
                     .ok()
                     .filter(|n| *n >= 2 && digits.bytes().all(|b| b.is_ascii_digit()))?;
-                Some(LaneBuilder { row, n })
+                Some(LaneWorker { row, n })
             })
     }
 
-    pub(crate) fn present(sessions: &str, panes: &[(String, String)]) -> Vec<LaneBuilder> {
+    pub(crate) fn present(sessions: &str, panes: &[(String, String)]) -> Vec<LaneWorker> {
         let mut all = Vec::new();
         for r in LANES
             .iter()
             .take(RUNNERS)
             .filter(|r| BUILD_LANES.contains(&r.0))
         {
-            let count = Self::builders_of(sessions, r.0);
+            let count = Self::workers_of(sessions, r.0);
             let mut ns: Vec<u32> = (2..=count).collect();
             ns.extend(
                 panes
@@ -125,7 +127,7 @@ impl LaneBuilder {
             );
             ns.sort_unstable();
             ns.dedup();
-            all.extend(ns.into_iter().map(|n| LaneBuilder { row: r, n }));
+            all.extend(ns.into_iter().map(|n| LaneWorker { row: r, n }));
         }
         all
     }
@@ -134,17 +136,17 @@ impl LaneBuilder {
         Self::kept(Self::marks("", self.row.1, self.n))
     }
 
-    pub(crate) fn of_key(key: &str) -> Option<LaneBuilder> {
+    pub(crate) fn of_key(key: &str) -> Option<LaneWorker> {
         let state = key.trim_end_matches(|c: char| c.is_ascii_digit());
         let n = key[state.len()..].parse::<u32>().ok().filter(|n| *n >= 2)?;
         let row = LANES
             .iter()
             .take(RUNNERS)
             .find(|r| r.1 == state && BUILD_LANES.contains(&r.0))?;
-        Some(LaneBuilder { row, n })
+        Some(LaneWorker { row, n })
     }
 }
 
 #[cfg(test)]
-#[path = "tests/builder.rs"]
+#[path = "tests/worker.rs"]
 mod tests;

@@ -1,7 +1,7 @@
 use super::{split, watched};
 
 #[test]
-fn watched_keys_every_builder_by_its_mark() {
+fn watched_keys_every_worker_by_its_mark() {
     let log = [
         "2026-11-04 10:00 [bugs 2] start: X.",
         "2026-11-04 10:01 [queue 3] start: Y.",
@@ -26,7 +26,7 @@ fn watched_keys_every_builder_by_its_mark() {
 }
 
 #[test]
-fn split_gives_each_builder_its_own_lines() {
+fn split_gives_each_worker_its_own_lines() {
     let log = [
         "2026-11-04 10:00 [refactor 2] start: an item",
         "2026-11-04 10:01 [refactor] start: another",

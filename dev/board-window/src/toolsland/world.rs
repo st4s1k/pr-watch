@@ -5,7 +5,7 @@ use super::taken::Taken;
 use super::LandWorld;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
-use crate::control::builder::tools_flight;
+use crate::control::worker::tools_flight;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
@@ -61,7 +61,7 @@ impl Real {
     }
 
     fn tree_name(&self) -> String {
-        if self.ship.lane.builder >= 2 {
+        if self.ship.lane.worker >= 2 {
             self.ship.lane.dev.clone()
         } else {
             TREE.to_string()
@@ -230,7 +230,7 @@ impl LandWorld for Real {
     fn flight(&mut self, args: &[&str]) {
         let file = self
             .ship
-            .state(&tools_flight(self.ship.lane.builder))
+            .state(&tools_flight(self.ship.lane.worker))
             .display()
             .to_string();
         let mut all: Vec<String> = args.iter().map(|word| word.to_string()).collect();

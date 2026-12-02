@@ -60,7 +60,7 @@ impl ShipTimes<'_> {
             own("refactor"),
         ];
         for (key, _) in apart {
-            if let Some(b) = crate::control::builder::LaneBuilder::of_key(key) {
+            if let Some(b) = crate::control::worker::LaneWorker::of_key(key) {
                 all.push((key, of(key).or_else(|| of(b.row.1)).or_else(|| of("queue"))));
             }
         }

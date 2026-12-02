@@ -15,7 +15,7 @@ use super::stages::StageName;
 use super::tools::Record;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::queue::pictures::{drawn, Waits};
 use crate::Error;
 use jiff::Timestamp;
@@ -503,7 +503,7 @@ pub fn read(
             let held = in_check.filter(|s| building.is_none() && s.check == StageState::Done);
             let others: Vec<&str> = runners
                 .iter()
-                .filter(|(key, _)| LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == *name))
+                .filter(|(key, _)| LaneWorker::of_key(key).is_some_and(|b| b.row.1 == *name))
                 .filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str()))
                 .chain(held.map(|s| s.title.as_str()))
                 .collect();

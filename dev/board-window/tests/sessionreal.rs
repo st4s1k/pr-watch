@@ -136,7 +136,7 @@ impl Home {
             .env("PRW_DEV", env!("CARGO_BIN_EXE_prw-dev"));
         for name in [
             "LANE",
-            "BUILDER",
+            "WORKER",
             "WHO",
             "HELD",
             "QUEUE_BY",

@@ -1131,10 +1131,10 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
 fn two_tools_workers_build_two_different_items() {
     let claims = Claims::default();
     let mut first = kit();
-    first.shared = Some((claims.clone(), 1));
+    first.shared = Some((Rc::clone(&claims), 1));
     assert!(ToolsWorld::claim(&mut first, ITEM));
     let mut second = kit();
-    second.shared = Some((claims.clone(), 2));
+    second.shared = Some((Rc::clone(&claims), 2));
     second.items = vec![Some(small()), Some(sized(SECOND, "S"))];
     second.sessions = vec![ended("READY abc Second item.", "opus")];
     assert_eq!(ToolsLoop::run(&mut second), LoopEnd::Stopped);

@@ -4,13 +4,13 @@ use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
-pub struct Builder {
+pub struct Worker {
     claims: Option<(PathBuf, String)>,
     building: String,
     shipping: Option<(String, JoinHandle<String>)>,
 }
 
-impl Builder {
+impl Worker {
     pub fn taken_by(record: &Map<String, Value>, me: &str, title: &str) -> bool {
         let held_by_other = |held: &Value| {
             held.as_str().is_some_and(|held| {
@@ -26,19 +26,19 @@ impl Builder {
         })
     }
 
-    pub fn new(claims: Option<(PathBuf, String)>, count: u32) -> Builder {
-        let builder = Builder {
+    pub fn new(claims: Option<(PathBuf, String)>, count: u32) -> Worker {
+        let worker = Worker {
             claims,
             building: String::new(),
             shipping: None,
         };
-        if let Some((file, _)) = &builder.claims {
+        if let Some((file, _)) = &worker.claims {
             let _ = update_record(file, |record| {
-                record.retain(|who, _| who.parse::<u32>().map_or(true, |n| n <= count))
+                record.retain(|who, _| who.parse::<u32>().map_or(true, |n| n <= count));
             });
         }
-        builder.note();
-        builder
+        worker.note();
+        worker
     }
 
     fn held<'a>(&'a self, building: &'a str) -> Vec<&'a str> {
@@ -57,7 +57,7 @@ impl Builder {
     fn note(&self) {
         if let Some((file, me)) = &self.claims {
             let _ = update_record(file, |record| {
-                drop(record.insert(me.clone(), json!(self.held(&self.building))))
+                drop(record.insert(me.clone(), json!(self.held(&self.building))));
             });
         }
     }
@@ -123,5 +123,5 @@ impl Builder {
 }
 
 #[cfg(test)]
-#[path = "tests/builders.rs"]
+#[path = "tests/workers.rs"]
 mod tests;

@@ -1,4 +1,4 @@
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::gatewords::GateWords;
 use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;
@@ -205,13 +205,13 @@ pub fn lanes(r: &Value) -> Vec<Lane> {
     ]
 }
 
-pub fn builders(r: &Value, key: &str, title: &str, name: &str) -> Vec<Lane> {
+pub fn workers(r: &Value, key: &str, title: &str, name: &str) -> Vec<Lane> {
     let mut found: Vec<(u32, &str)> = r["runners"]
         .as_object()
         .into_iter()
         .flatten()
         .filter_map(|(k, _)| {
-            LaneBuilder::of_key(k)
+            LaneWorker::of_key(k)
                 .filter(|b| b.row.1 == key)
                 .map(|b| (b.n, k.as_str()))
         })
@@ -222,9 +222,9 @@ pub fn builders(r: &Value, key: &str, title: &str, name: &str) -> Vec<Lane> {
         .map(|(n, k)| {
             lane_of(
                 r,
-                LaneBuilder::kept(k.to_string()),
-                LaneBuilder::kept(format!("{title} {n}")),
-                LaneBuilder::kept(format!("{name} {n}")),
+                LaneWorker::kept(k.to_string()),
+                LaneWorker::kept(format!("{title} {n}")),
+                LaneWorker::kept(format!("{name} {n}")),
             )
         })
         .collect()

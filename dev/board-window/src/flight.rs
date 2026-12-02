@@ -36,10 +36,10 @@ impl FlightPart {
     pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         let key = format!("{} IN FLIGHT", l.title);
         let owner = l.name.to_lowercase();
-        let builder = crate::control::builder::LaneBuilder::of_key(l.key);
-        let lane = builder.map_or(l.key, |b| b.row.1);
-        let head = builder.map_or("In flight".to_string(), |b| {
-            format!("In flight, builder {}", b.n)
+        let worker = crate::control::worker::LaneWorker::of_key(l.key);
+        let lane = worker.map_or(l.key, |b| b.row.1);
+        let head = worker.map_or("In flight".to_string(), |b| {
+            format!("In flight, worker {}", b.n)
         });
         b.sync_stage(l.key, l.flight.as_ref().ok().and_then(InFlight::item));
         part(

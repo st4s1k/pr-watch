@@ -22,8 +22,8 @@ use self::priority::{Priorities, Setter};
 use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
-use crate::control::builder::LaneBuilder;
 use crate::control::stopworld::RealEnds;
+use crate::control::worker::LaneWorker;
 use crate::reader::building::open_start;
 use crate::reader::handorder::HandOrder;
 use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
@@ -547,7 +547,7 @@ impl Queue {
         split(&log)
             .iter()
             .filter(|(key, _)| {
-                *key == state || LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == state)
+                *key == state || LaneWorker::of_key(key).is_some_and(|b| b.row.1 == state)
             })
             .any(|(_, lines)| {
                 open_start(lines)

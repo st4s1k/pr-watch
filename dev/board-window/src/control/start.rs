@@ -1,8 +1,8 @@
-use super::builder::LaneBuilder;
 use super::holds::{Holds, Kind};
 use super::runners::{
     LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
 };
+use super::worker::LaneWorker;
 use super::{lines, World};
 use crate::cmds::told::Told;
 use crate::reader::doctors::{LANES, RUNNERS};
@@ -84,8 +84,8 @@ impl Starts<'_> {
         for name in [BUGS, TESTFIX, TOOLS, REFACTOR] {
             loops.start_lane(name, "");
         }
-        for n in 2..=LaneBuilder::builders_of(&w.read("sessions.json"), "app") {
-            loops.start_runner(&LaneBuilder::tmux(QUEUE, n), "");
+        for n in 2..=LaneWorker::workers_of(&w.read("sessions.json"), "app") {
+            loops.start_runner(&LaneWorker::tmux(QUEUE, n), "");
         }
         if !loops.start_runner(QUEUE, first) {
             return lines(&[format!("already running: tmux attach -t {QUEUE}")]);

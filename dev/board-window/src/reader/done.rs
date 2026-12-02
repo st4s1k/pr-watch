@@ -3,7 +3,7 @@ use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::items::Priority;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::{tools_flight, LaneBuilder};
+use crate::control::worker::{tools_flight, LaneWorker};
 use crate::room::plain;
 use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::Error;
@@ -39,8 +39,8 @@ pub struct Read {
 const TOOLS: &str = "tools";
 
 pub(crate) fn name(key: &str) -> &'static str {
-    if let Some(LaneBuilder { row: lane, n }) = LaneBuilder::of_key(key) {
-        return LaneBuilder::kept(format!("{} {n}", name(lane.1)));
+    if let Some(LaneWorker { row: lane, n }) = LaneWorker::of_key(key) {
+        return LaneWorker::kept(format!("{} {n}", name(lane.1)));
     }
     match key {
         "queue" => APP_FEATURES,

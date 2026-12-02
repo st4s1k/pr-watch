@@ -1,6 +1,6 @@
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
 use crate::control::runners::{ERRORS, HEALTH, TESTS, WATCHDOG};
+use crate::control::worker::LaneWorker;
 use crate::control::Tmux;
 use crate::error::Error;
 use std::fs;
@@ -161,7 +161,7 @@ impl DevMove {
         let idle =
             !state.join("queue.log").exists() || stopped.lines().any(|l| l.starts_with("ended "));
         let runs = |name: &String| {
-            LaneBuilder::of_tmux(name).is_some()
+            LaneWorker::of_tmux(name).is_some()
                 || [ERRORS, HEALTH, TESTS, WATCHDOG].contains(&name.as_str())
         };
         idle && !tmux.list().iter().any(runs)

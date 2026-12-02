@@ -1,13 +1,13 @@
-use super::builders::Builder;
 use super::lanequeue::LaneQueue;
 use super::pass::{HasPass, Pass};
 use super::pick::Pick;
 use super::plan::Ask;
 use super::starts::LaneStart;
 use super::tools::ToolsWorld;
+use super::workers::Worker;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::groom;
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::queue::joined::Joined;
 use crate::reader::Kept;
 use crate::session::End;
@@ -24,26 +24,26 @@ const LANE: &str = "tools";
 pub struct Real {
     land: Land,
     pass: Pass,
-    builder: Builder,
+    worker: Worker,
 }
 
 impl Real {
     pub fn at(tools: &Path) -> Real {
         let land = Land::at(tools);
         let claims = (
-            land.ship.state(&format!("builders-{LANE}.json")),
-            land.ship.lane.builder.to_string(),
+            land.ship.state(&format!("workers-{LANE}.json")),
+            land.ship.lane.worker.to_string(),
         );
-        let builder = Builder::new(Some(claims), Self::count(&land.ship));
+        let worker = Worker::new(Some(claims), Self::count(&land.ship));
         Real {
             land,
             pass: Pass::at(tools),
-            builder,
+            worker,
         }
     }
 
     fn count(ship: &Ship) -> u32 {
-        LaneBuilder::builders_of(
+        LaneWorker::workers_of(
             &fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(),
             LANE,
         )
@@ -143,12 +143,12 @@ impl ToolsWorld for Real {
         let mut kept = Kept::default();
         let queue = LaneQueue(self.ship());
         let mut free = queue.buildable(&mut kept);
-        free.retain(|item| !self.builder.taken_by_other(&item.title));
+        free.retain(|item| !self.worker.taken_by_other(&item.title));
         queue.ordered(&mut kept, &free).into_iter().next()
     }
 
     fn first_lifted(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).first_lifted(&|pick| self.builder.taken_by_other(&pick.title))
+        LaneQueue(self.ship()).first_lifted(&|pick| self.worker.taken_by_other(&pick.title))
     }
 
     fn picture_ready(&mut self, pick: &Pick) -> bool {
@@ -212,15 +212,15 @@ impl ToolsWorld for Real {
     }
 
     fn claim(&mut self, item: &str) -> bool {
-        self.builder.claim(item)
+        self.worker.claim(item)
     }
 
     fn over(&mut self) -> Option<u32> {
         let count = Self::count(self.ship());
-        (self.ship().lane.builder > count).then_some(count)
+        (self.ship().lane.worker > count).then_some(count)
     }
 
     fn leave(&mut self) {
-        self.builder.leave();
+        self.worker.leave();
     }
 }

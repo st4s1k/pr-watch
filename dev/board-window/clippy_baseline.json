@@ -49,9 +49,6 @@
   "src/cmds/devsetup/builds.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "src/cmds/devsetup/folders.rs": {
-    "clippy::needless_for_each": 1
-  },
   "src/cmds/devsetup/hooks.rs": {
     "clippy::expect_used": 4
   },
@@ -272,9 +269,6 @@
   "src/cmds/usage/workday.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "src/control/builder.rs": {
-    "clippy::redundant_closure_for_method_calls": 1
-  },
   "src/control/health.rs": {
     "clippy::bool_to_int_with_if": 1,
     "clippy::expect_used": 1
@@ -401,9 +395,6 @@
   },
   "src/loops/batch.rs": {
     "clippy::expect_used": 2
-  },
-  "src/loops/builders.rs": {
-    "clippy::semicolon_if_nothing_returned": 2
   },
   "src/loops/buildrun.rs": {
     "clippy::expect_used": 1,

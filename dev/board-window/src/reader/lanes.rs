@@ -1,7 +1,7 @@
 use super::doctors::{LANES, RUNNERS};
 use super::jobs::job_lines;
 use super::Kept;
-use crate::control::builder::{LaneBuilder, BUILD_LANES};
+use crate::control::worker::{LaneWorker, BUILD_LANES};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use regex::Regex;
@@ -93,7 +93,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         ("tools", tagged(log, TOOLS)),
         ("refactor", tagged(log, REFACTOR)),
     ];
-    all.extend(builders_lines(log));
+    all.extend(workers_lines(log));
     all
 }
 
@@ -115,7 +115,7 @@ pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     all
 }
 
-fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
+fn workers_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut seen: Vec<(String, u32)> = vec![];
     for l in log {
         let Some(tag) = text(l)
@@ -140,8 +140,8 @@ fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     seen.into_iter()
         .map(|(state, n)| {
             (
-                LaneBuilder::kept(LaneBuilder::marks("", &state, n)),
-                tagged(log, &LaneBuilder::tag(&state, n)),
+                LaneWorker::kept(LaneWorker::marks("", &state, n)),
+                tagged(log, &LaneWorker::tag(&state, n)),
             )
         })
         .collect()

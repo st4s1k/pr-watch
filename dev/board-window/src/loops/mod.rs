@@ -1,7 +1,6 @@
 pub mod batch;
 mod bugslook;
 pub mod build;
-pub mod builders;
 mod builditem;
 mod buildrun;
 pub mod buildworld;
@@ -25,3 +24,4 @@ pub mod shipbeside;
 pub mod starts;
 pub mod tools;
 pub mod toolsworld;
+pub mod workers;

@@ -147,14 +147,14 @@ impl LaneCmd {
         cmd(&["lane-mark", l.key, "doneSeen", &now_iso()])
     }
 
-    pub fn builder_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
+    pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let own = if l.key == "queue" { "" } else { l.key };
         let n = crate::read::settings(&b.read)
             .lanes
             .get(own)
-            .map_or(1, |s| s.builders);
+            .map_or(1, |s| s.workers);
         let runner = crate::settings::owner(own);
-        let set = |count: u32| cmd(&["set-setting", runner, "builders", &count.to_string()]);
+        let set = |count: u32| cmd(&["set-setting", runner, "workers", &count.to_string()]);
         let mut steps = set(n + 1);
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));

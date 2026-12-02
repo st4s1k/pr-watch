@@ -10,7 +10,7 @@ use crate::lanehead::LaneHead;
 use crate::later::LaterPart;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
-use crate::read::{builders, item_costs, lanes, usage, Lane};
+use crate::read::{item_costs, lanes, usage, workers, Lane};
 use crate::reader::flight::InFlight;
 use crate::run::Then;
 use crate::sessionview::View;
@@ -78,13 +78,13 @@ impl Lanes {
             b,
             first,
             LaneHead::of(l, &b.read),
-            |ui, b| LaneCmd::builder_buttons(ui, b, l),
+            |ui, b| LaneCmd::worker_buttons(ui, b, l),
             |ui, b| {
                 ui.add_space(6.0);
                 FlightPart::show(ui, b, l, unit);
                 View::under(ui, b, l.key);
                 Open::under(ui, b, l.key);
-                for each in builders(&b.read, l.key, l.title, l.name) {
+                for each in workers(&b.read, l.key, l.title, l.name) {
                     if each.runner.as_ref().is_ok_and(|r| r.running)
                         || matches!(each.flight, Ok(InFlight::Item(_)))
                     {

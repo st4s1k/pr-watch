@@ -1,7 +1,7 @@
-use super::builder::{LaneBuilder, BUILD_LANES};
 use super::health::{watchdog_dead, watchdog_look_of};
 use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::start::STOPPED;
+use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, tag_of, World};
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
@@ -69,34 +69,34 @@ impl LoopSessions<'_> {
             .tmux
             .list()
             .into_iter()
-            .filter_map(|name| LaneBuilder::of_tmux(&name).map(|b| (name, b.row.0)))
+            .filter_map(|name| LaneWorker::of_tmux(&name).map(|b| (name, b.row.0)))
             .collect()
     }
 
     pub(crate) fn key_of(tmux: &str) -> &'static str {
-        let row = LaneBuilder::of_tmux(tmux).map(|b| b.row.0);
+        let row = LaneWorker::of_tmux(tmux).map(|b| b.row.0);
         row.or_else(|| LANES.iter().find(|l| l.4 == tmux).map(|l| l.0))
             .unwrap_or(WATCHDOG_KEY)
     }
 
     pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
         let run = Program::run_line(Path::new(t));
-        let (lane, builder) = match LaneBuilder::of_tmux(name) {
-            Some(LaneBuilder { row, n }) => (
+        let (lane, worker) = match LaneWorker::of_tmux(name) {
+            Some(LaneWorker { row, n }) => (
                 if row.0 == "app" {
                     String::new()
                 } else {
                     format!("LANE={} ", row.1)
                 },
                 if n >= 2 {
-                    format!("BUILDER={n} ")
+                    format!("WORKER={n} ")
                 } else {
                     String::new()
                 },
             ),
             None => (String::new(), String::new()),
         };
-        format!("{lane}{builder}FIRST={first} {NICE} {run} loop")
+        format!("{lane}{worker}FIRST={first} {NICE} {run} loop")
     }
 
     pub(crate) fn tests_command(t: &str) -> String {
@@ -176,7 +176,7 @@ impl LoopSessions<'_> {
             return false;
         }
         w.remove(&format!("{MARK}{name}"));
-        if LaneBuilder::of_tmux(name).is_none_or(|b| b.n < 2) {
+        if LaneWorker::of_tmux(name).is_none_or(|b| b.n < 2) {
             let id = Self::key_of(name);
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");
             Holds::set_wait(&w.dir(), id, "");
@@ -190,13 +190,13 @@ impl LoopSessions<'_> {
 
     pub(crate) fn start_lane(&self, name: &str, first: &str) {
         self.start_runner(name, first);
-        let Some(LaneBuilder { row, .. }) =
-            LaneBuilder::of_tmux(name).filter(|b| BUILD_LANES.contains(&b.row.0))
+        let Some(LaneWorker { row, .. }) =
+            LaneWorker::of_tmux(name).filter(|b| BUILD_LANES.contains(&b.row.0))
         else {
             return;
         };
-        for n in 2..=LaneBuilder::builders_of(&self.w.read("sessions.json"), row.0) {
-            self.start_runner(&LaneBuilder::tmux(name, n), "");
+        for n in 2..=LaneWorker::workers_of(&self.w.read("sessions.json"), row.0) {
+            self.start_runner(&LaneWorker::tmux(name, n), "");
         }
     }
 

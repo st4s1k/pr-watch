@@ -1,6 +1,5 @@
 use super::batch::BatchItem;
 use super::build::BuildWorld;
-use super::builders::Builder;
 use super::lanequeue::LaneQueue;
 use super::pass::{HasPass, Pass};
 use super::pick::Pick;
@@ -8,11 +7,12 @@ use super::plan::Ask;
 use super::prompts::On;
 use super::shipbeside::How;
 use super::starts::LaneStart;
+use super::workers::Worker;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groom, queuedir};
-use crate::control::builder::{LaneBuilder, BUILD_LANES};
+use crate::control::worker::{LaneWorker, BUILD_LANES};
 use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
@@ -42,7 +42,7 @@ pub struct Real {
     pass: Pass,
     pub ship: Ship,
     how: How,
-    builder: Builder,
+    worker: Worker,
 }
 
 impl HasPass for Real {
@@ -84,19 +84,19 @@ impl Real {
         let lane = Self::build_lane(&ship);
         let claims = lane.map(|l| {
             (
-                ship.state(&format!("builders-{}.json", l.1)),
-                ship.lane.builder.to_string(),
+                ship.state(&format!("workers-{}.json", l.1)),
+                ship.lane.worker.to_string(),
             )
         });
         let count = lane.map_or(1, |l| {
-            LaneBuilder::builders_of(
+            LaneWorker::workers_of(
                 &fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(),
                 l.0,
             )
         });
         Real {
             pass,
-            builder: Builder::new(claims, count),
+            worker: Worker::new(claims, count),
             ship,
             how,
         }
@@ -237,7 +237,7 @@ impl BuildWorld for Real {
         } else {
             self.subjects(MAIN, sha)
         };
-        let shipping = self.builder.ship_title();
+        let shipping = self.worker.ship_title();
         let mut kept = Kept::default();
         let mut free = LaneQueue(&self.ship).buildable(&mut kept);
         let ships = |title: &str| {
@@ -245,7 +245,7 @@ impl BuildWorld for Real {
                 || (!shipping.is_empty() && same_title(&shipping, title))
         };
         free.retain(|item| {
-            if self.builder.taken_by_other(&item.title) {
+            if self.worker.taken_by_other(&item.title) {
                 return false;
             }
             !ships(&item.title)
@@ -290,7 +290,7 @@ impl BuildWorld for Real {
             title.to_string()
         };
         let ship = self.how.start(&self.ship, sha, &title, past);
-        self.builder.ship(title, ship);
+        self.worker.ship(title, ship);
     }
 
     fn resumable(&mut self) -> Option<(String, String)> {
@@ -333,7 +333,7 @@ impl BuildWorld for Real {
     }
 
     fn shipped(&mut self) -> String {
-        self.builder.shipped()
+        self.worker.shipped()
     }
 
     fn last_shipped(&mut self) -> String {
@@ -404,13 +404,13 @@ impl BuildWorld for Real {
     }
 
     fn claim(&mut self, item: &str) -> bool {
-        self.builder.claim(item)
+        self.worker.claim(item)
     }
 
     fn first_lifted(&mut self) -> Option<Pick> {
-        let shipping = self.builder.ship_title();
+        let shipping = self.worker.ship_title();
         LaneQueue(&self.ship).first_lifted(&|pick| {
-            self.builder.taken_by_other(&pick.title)
+            self.worker.taken_by_other(&pick.title)
                 || (!shipping.is_empty()
                     && same_title(&shipping, &pick.title)
                     && !self.has_parts_left(&pick.title, &pick.text))
@@ -571,14 +571,14 @@ impl BuildWorld for Real {
 
     fn over(&mut self) -> Option<u32> {
         let lane = Self::build_lane(&self.ship)?;
-        let count = LaneBuilder::builders_of(
+        let count = LaneWorker::workers_of(
             &fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(),
             lane.0,
         );
-        (self.ship.lane.builder > count).then_some(count)
+        (self.ship.lane.worker > count).then_some(count)
     }
 
     fn leave(&mut self) {
-        self.builder.leave();
+        self.worker.leave();
     }
 }

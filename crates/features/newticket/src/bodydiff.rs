@@ -188,3 +188,7 @@ impl BodyDiff {
         json!({"kind": kind, "parts": parts})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/bodydiff.rs"]
+mod tests;

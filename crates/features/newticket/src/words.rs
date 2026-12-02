@@ -1,6 +1,7 @@
 use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED};
-use prw_core::jira::{adf, Jira};
+use prw_core::jira::adf;
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
@@ -11,6 +12,7 @@ use std::fmt::Write as _;
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::plan::Plan;
+use crate::JiraPart;
 
 const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
@@ -19,19 +21,26 @@ pub struct DraftWords<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
     now: i64,
+    jira: JiraPart<'a>,
 }
 
 impl<'a> DraftWords<'a> {
-    pub fn new(state_dir: &'a StateDir, conn: &'a mut Connection, now: i64) -> Self {
+    pub fn new(
+        state_dir: &'a StateDir,
+        conn: &'a mut Connection,
+        now: i64,
+        jira: JiraPart<'a>,
+    ) -> Self {
         Self {
             state_dir,
             conn,
             now,
+            jira,
         }
     }
 
-    fn jira(&self) -> Result<Jira, Failure> {
-        Jira::open(self.state_dir).map_err(|fail| usage(fail.to_string()))
+    fn jira(&self) -> Result<&'a dyn JiraRest, Failure> {
+        self.jira.map_err(|fail| usage(fail.to_string()))
     }
 
     fn kept_as_given(value: &str) -> bool {
@@ -42,7 +51,7 @@ impl<'a> DraftWords<'a> {
         value.is_empty() || value == "me" || Match::is_account_id(value) || id_and_name
     }
 
-    fn assignee(value: &str, jira: &Jira) -> Result<String, Failure> {
+    fn assignee(value: &str, jira: &dyn JiraRest) -> Result<String, Failure> {
         let unnamed = match Match::account(jira, value) {
             Ok((id, name)) => return Ok(format!("{id} ({name})")),
             Err(unnamed) => unnamed,
@@ -89,9 +98,10 @@ impl<'a> DraftWords<'a> {
         if found["fields"]["project"] == "" {
             return ("Create: set project first\n".into(), None);
         }
-        let planned = Jira::open(self.state_dir)
-            .map_err(|fail| fail.to_string())
-            .and_then(|jira| Plan::new(&jira).of(found).map_err(|why| why.to_string()));
+        let planned = self
+            .jira
+            .map_err(ToString::to_string)
+            .and_then(|jira| Plan::new(jira).of(found).map_err(|why| why.to_string()));
         let plan = match planned {
             Ok(Some(plan)) => plan,
             Ok(None) => return (String::new(), None),
@@ -192,7 +202,7 @@ impl<'a> DraftWords<'a> {
             );
         }
         let jira = self.jira()?;
-        let plan = Plan::new(&jira);
+        let plan = Plan::new(jira);
         let (type_id, meta) = plan
             .createmeta(project, given["type"].as_str().unwrap_or("Task"))
             .map_err(usage)?;
@@ -259,6 +269,7 @@ impl<'a> DraftWords<'a> {
     fn press(&mut self, id: &str, update: bool, anyway: bool) -> Result<String, Failure> {
         let request = json!({"chat": id, "anyway": anyway});
         let found = Draft::new(self.conn, id).load();
+        let jira = self.jira;
         let mut api = NewTicketApi::new(self.state_dir, self.conn, self.now);
         let (status, answer) = match (found, update) {
             (None, _) => {
@@ -277,8 +288,8 @@ impl<'a> DraftWords<'a> {
             (Some(found), true) if found["mode"] == "create" => {
                 return Err(usage("this draft makes a new ticket: run `create`"));
             }
-            (Some(_), false) => api.make(&request),
-            (Some(_), true) => api.change(&request),
+            (Some(_), false) => api.make(&request, jira),
+            (Some(_), true) => api.change(&request, jira),
         };
         let message = answer["message"].as_str().unwrap_or("");
         if status == 200 {
@@ -309,7 +320,7 @@ impl<'a> DraftWords<'a> {
                     .collect::<Result<_, _>>()
                     .map_err(usage)?;
                 if pairs.iter().any(|(name, _)| name == "link") {
-                    let kinds = Plan::new(&self.jira()?).link_types().map_err(|why| {
+                    let kinds = Plan::new(self.jira()?).link_types().map_err(|why| {
                         usage(format!("could not read the site's link types: {why}"))
                     })?;
                     for (_, value) in pairs.iter().filter(|(name, _)| name == "link") {
@@ -326,7 +337,7 @@ impl<'a> DraftWords<'a> {
                         .iter_mut()
                         .filter(|(name, value)| name == "assignee" && !Self::kept_as_given(value))
                     {
-                        *value = Self::assignee(value, &jira)?;
+                        *value = Self::assignee(value, jira)?;
                     }
                 }
                 let (found, parts) = Draft::new(self.conn, id)
@@ -368,3 +379,7 @@ impl<'a> DraftWords<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/words.rs"]
+mod tests;

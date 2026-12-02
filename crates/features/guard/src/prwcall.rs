@@ -1,7 +1,6 @@
 use prw_core::action::{GrepWords, Word, REFS_USAGE};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
 use std::fmt::Write as _;
 
@@ -253,16 +252,14 @@ impl PrwCall<'_> {
     }
 
     fn called(&self, named: &str) -> Option<String> {
-        let state_dir = StateDir::find(None).ok()?;
-        Settings::of(&state_dir)
+        Settings::of(self.call.state_dir?)
             .repo_called(named)
             .map(|repo| repo.name)
     }
 
     fn own_repo(&self) -> Option<String> {
         let id = std::env::var("PR_WATCH_BACKGROUND").ok()?;
-        let state_dir = StateDir::find(None).ok()?;
-        let db = prw_core::store::open(&state_dir.db()).ok()?;
+        let db = prw_core::store::open(&self.call.state_dir?.db()).ok()?;
         let pr: String = db
             .query_row("SELECT pr FROM sessions WHERE id = ?1", [&id], |row| {
                 row.get(0)
@@ -282,3 +279,7 @@ impl PrwCall<'_> {
             .join(", ")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/prwcall.rs"]
+mod tests;

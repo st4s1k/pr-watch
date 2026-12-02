@@ -308,9 +308,6 @@
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unused_self": 1
   },
-  "crates/features/guard/src/prwcall.rs": {
-    "clippy::unused_self": 2
-  },
   "crates/features/guard/src/tests/ghcall.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },

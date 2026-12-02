@@ -1,0 +1,133 @@
+use prw_core::action::DraftWord;
+use prw_core::chat::Chat;
+use prw_core::session::Kind;
+use prw_sessions::record::{Claim, Record};
+use prw_sessions::Session;
+use serde_json::json;
+
+use crate::api::NewTicketApi;
+use crate::world::{creating, made, screen, World, BODY, SITE};
+
+fn session_of(w: &mut World) -> String {
+    let wanted = Record {
+        id: "chat-session".into(),
+        kind: Kind::Chat,
+        key: w.chat.id.clone(),
+        ..Record::default()
+    };
+    let (Claim::Placed(id) | Claim::Resumed(id) | Claim::Has(id)) =
+        Record::claim_chat(&mut w.conn, &wanted, "").unwrap();
+    Chat::set(&mut w.conn, &w.chat.id, Some(&id), "started", "").unwrap();
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+    id
+}
+
+#[test]
+fn the_draft_read_names_its_fields_and_its_newest_change() {
+    let mut w = World::new("api-read");
+    let jira = screen();
+    w.set(
+        &jira,
+        &[
+            "type=Sub-task",
+            "project=PRJ",
+            "parent=PRJ-2121",
+            "summary=Add the retry flag",
+            "like=PRJ-2121",
+        ],
+    )
+    .unwrap();
+    w.say(&jira, DraftWord::Body(Ok(BODY))).unwrap();
+
+    let draft = w.read();
+
+    assert_eq!(draft["parent"], "PRJ-2121", "{draft}");
+    assert_eq!(draft["like"], "PRJ-2121", "{draft}");
+    assert!(draft["copied"].is_array(), "{draft}");
+    assert_eq!(draft["empty"], json!(["Assignee", "Sprint"]), "{draft}");
+    assert_eq!(draft["ready"], false, "not shown yet: {draft}");
+    let newest = w.rows("changed").pop().unwrap();
+    assert_eq!(draft["change"]["n"], newest["n"], "{draft}");
+    assert_eq!(draft["change"]["text"], newest["text"], "{draft}");
+}
+
+#[test]
+fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
+    let mut w = World::new("api-title");
+    let jira = screen();
+    w.set(&jira, &["summary=Add the retry flag"]).unwrap();
+    let before = w.draft().unwrap()["version"].as_i64().unwrap();
+    let chat = w.chat.id.clone();
+
+    let empty = w.api().title(&json!({"chat": chat, "summary": "  "}));
+    let typed = w
+        .api()
+        .title(&json!({"chat": chat, "summary": "Add the retry flag, capped"}));
+    let after = w.draft().unwrap();
+    let changed = w.rows("changed");
+    let token = changed.last().unwrap()["fields"]["undo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let chat = w.chat.clone();
+    let undone = NewTicketApi::undo(&mut w.conn, &chat, &token);
+
+    assert_eq!(empty.0, 400, "{}", empty.1);
+    assert_eq!(typed.1["ok"], true, "{}", typed.1);
+    assert_eq!(after["version"].as_i64(), Some(before + 1));
+    assert_eq!(after["fields"]["summary"], "Add the retry flag, capped");
+    assert_eq!(changed.len(), 2, "{changed:?}");
+    assert!(undone.is_some());
+    assert_eq!(
+        w.draft().unwrap()["fields"]["summary"],
+        "Add the retry flag"
+    );
+}
+
+#[test]
+fn draft_is_ready_once_shown_and_hidden_while_edited() {
+    let mut w = World::new("api-ready");
+    let jira = screen();
+    let session = session_of(&mut w);
+    let state = |w: &mut World, state: Session| {
+        Record::set_state(&mut w.conn, &session, state).unwrap();
+    };
+
+    w.set(&jira, &["type=Task"]).unwrap();
+    w.show(&jira);
+    state(&mut w, Session::Idle);
+    let untitled = w.read()["ready"].clone();
+    state(&mut w, Session::Working);
+    w.titled(&jira);
+    let shown_working = w.read()["ready"].clone();
+    state(&mut w, Session::Idle);
+    let shown_idle = w.read()["ready"].clone();
+    state(&mut w, Session::Working);
+    w.set(&jira, &["summary=Another"]).unwrap();
+    let edited_working = w.read()["ready"].clone();
+    state(&mut w, Session::Idle);
+    let edited_idle = w.read()["ready"].clone();
+
+    assert_eq!(untitled, false, "an empty title is not ready");
+    assert_eq!(
+        shown_working, true,
+        "shown, the session works on other work"
+    );
+    assert_eq!(shown_idle, true, "shown and idle");
+    assert_eq!(edited_working, false, "edited, not yet shown");
+    assert_eq!(edited_idle, true, "a session that is not working");
+}
+
+#[test]
+fn a_gone_drafts_read_says_what_was_written() {
+    let mut w = World::new("api-gone");
+    let (jira, _) = creating(Ok(made()));
+    w.titled(&jira);
+    w.say(&jira, DraftWord::Create { anyway: false }).unwrap();
+
+    let read = w.read();
+
+    assert_eq!(read["ok"], false, "{read}");
+    assert_eq!(read["written"]["message"], "PRJ-2300 created.", "{read}");
+    assert_eq!(read["written"]["link"], format!("{SITE}/browse/PRJ-2300"));
+}

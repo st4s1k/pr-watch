@@ -10,6 +10,8 @@ use prw_chat::session::ChatSession;
 use prw_chat::view::View;
 use prw_core::chat::Chat;
 use prw_core::clock;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
 use prw_newticket::card::ChatCard;
@@ -253,7 +255,9 @@ impl ChatRoutes {
     async fn create(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).make(&request)
+                let jira = Jira::open(&shared.state_dir);
+                NewTicketApi::new(&shared.state_dir, conn, clock::now())
+                    .make(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
             })
             .await
     }
@@ -261,7 +265,9 @@ impl ChatRoutes {
     async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).change(&request)
+                let jira = Jira::open(&shared.state_dir);
+                NewTicketApi::new(&shared.state_dir, conn, clock::now())
+                    .change(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
             })
             .await
     }

@@ -2,7 +2,8 @@ use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
 use prw_core::clock::LOCK_STUCK;
 use prw_core::computer::Computer;
-use prw_core::jira::{adf, Fail, Jira};
+use prw_core::jira::{adf, Fail};
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -14,20 +15,30 @@ use crate::Error;
 
 const NOT_THERE: &str = "That draft is not there any more.";
 
+pub type JiraPart<'a> = Result<&'a dyn JiraRest, &'a Fail>;
+
 pub(crate) struct Press<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
     chat: &'a str,
     now: i64,
+    jira: JiraPart<'a>,
 }
 
 impl<'a> Press<'a> {
-    pub fn new(state_dir: &'a StateDir, conn: &'a mut Connection, chat: &'a str, now: i64) -> Self {
+    pub fn new(
+        state_dir: &'a StateDir,
+        conn: &'a mut Connection,
+        chat: &'a str,
+        now: i64,
+        jira: JiraPart<'a>,
+    ) -> Self {
         Self {
             state_dir,
             conn,
             chat,
             now,
+            jira,
         }
     }
 
@@ -95,7 +106,7 @@ impl<'a> Press<'a> {
             })
     }
 
-    fn links(jira: &Jira, key: &str, given: &[Value]) -> Vec<String> {
+    fn links(jira: &dyn JiraRest, key: &str, given: &[Value]) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
         }
@@ -232,15 +243,15 @@ impl<'a> Press<'a> {
                 json!({"duplicate": like}),
             );
         }
-        let jira = match Jira::open(self.state_dir) {
+        let jira = match self.jira {
             Ok(jira) => jira,
-            Err(fail) => return self.failed(&fail, "the new ticket"),
+            Err(fail) => return self.failed(fail, "the new ticket"),
         };
         let found = match self.take() {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let (key, yours) = match self.send(&jira, &found) {
+        let (key, yours) = match self.send(jira, &found) {
             Ok(made) => made,
             Err(refused) => {
                 self.release();
@@ -249,7 +260,7 @@ impl<'a> Press<'a> {
         };
         let link = format!("{}/browse/{key}", jira.site());
         let undone = Self::links(
-            &jira,
+            jira,
             &key,
             given["links"].as_array().map_or(&[][..], Vec::as_slice),
         );
@@ -270,7 +281,7 @@ impl<'a> Press<'a> {
         )
     }
 
-    fn send(&self, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
+    fn send(&self, jira: &dyn JiraRest, found: &Value) -> Result<(String, bool), (u16, Value)> {
         let said = |why: Error| Self::answer(409, &why.to_string(), json!({}));
         let plan = Plan::new(jira);
         let given = &found["fields"];
@@ -338,9 +349,9 @@ impl<'a> Press<'a> {
         }
         let key = found["key"].as_str().unwrap_or("").to_string();
         let what = format!("the change to {key}");
-        let jira = match Jira::open(self.state_dir) {
+        let jira = match self.jira {
             Ok(jira) => jira,
-            Err(fail) => return self.failed(&fail, &what),
+            Err(fail) => return self.failed(fail, &what),
         };
         let found = match self.take() {
             Ok(found) => found,
@@ -387,3 +398,7 @@ impl<'a> Press<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/create.rs"]
+mod tests;

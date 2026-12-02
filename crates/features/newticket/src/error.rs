@@ -45,3 +45,7 @@ impl From<Error> for String {
         why.to_string()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

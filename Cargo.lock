@@ -4753,6 +4753,7 @@ dependencies = [
 name = "prw-newticket"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-chat",
  "prw-core",
  "prw-errors",

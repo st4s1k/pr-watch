@@ -1,0 +1,171 @@
+use std::path::Path;
+
+use prw_core::lent::{wanted, Lent};
+
+use crate::pass::Pass;
+use crate::world::{bash, limits, pass, refused, world};
+
+#[test]
+fn a_plan_session_may_read_its_remotes_and_not_change_them() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    for read in ["git remote", "git remote -v", "git remote get-url origin"] {
+        let out = bash(&s, &plan, &folder, read);
+        assert_eq!(out.code, 0, "{read}: {}", out.err);
+    }
+    let dir = &folder;
+    let named = bash(
+        &s,
+        &plan,
+        &folder,
+        &format!("git -C {dir} remote get-url origin"),
+    );
+    assert_eq!(named.code, 0, "{}", named.err);
+    for write in [
+        "git remote add x https://example.com/x.git",
+        "git remote set-url origin https://example.com/x.git",
+        "git remote remove origin",
+        "git remote update",
+    ] {
+        assert!(refused(&bash(&s, &plan, &folder, write)), "{write}");
+    }
+}
+
+#[test]
+fn a_build_session_makes_a_script_executable_in_its_folder_and_nothing_else() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    assert_eq!(run("git update-index --chmod=+x a.txt").code, 0);
+    assert_eq!(
+        run(&format!("git -C {folder} update-index --chmod=+x a.txt")).code,
+        0
+    );
+    for command in [
+        "git update-index --chmod=-x a.txt",
+        "git update-index --cacheinfo 100755,abc,a.txt",
+        "git update-index --index-info",
+        "git update-index --assume-unchanged a.txt",
+        "git update-index --add a.txt",
+        "git update-index a.txt",
+        "git update-index --chmod=+x",
+        "git update-index --chmod=+x ../x.sh",
+        "git update-index --chmod=+x /etc/hosts",
+        "git -C /etc update-index --chmod=+x a.txt",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "git update-index --chmod=+x a.txt"
+    )));
+}
+
+#[test]
+fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let run = |command: &str| bash(&s, &fix, &folder, command);
+    assert_eq!(run("git checkout HEAD -- a.sh").code, 0);
+    assert_eq!(
+        run(&format!("git -C {folder} checkout HEAD -- a.sh b.sh")).code,
+        0
+    );
+    assert_eq!(run("git restore a.sh").code, 0);
+    for command in [
+        "git checkout main",
+        "git checkout -b other",
+        "git checkout HEAD",
+        "git checkout HEAD --",
+        "git checkout HEAD -- ../x.sh",
+        "git checkout HEAD -- /etc/hosts",
+        "git -C /etc checkout HEAD -- a.sh",
+        "git restore",
+        "git restore --source=main a.sh",
+        "git restore --staged a.sh",
+        "git restore ../x.sh",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "git checkout HEAD -- a.sh"
+    )));
+}
+
+#[test]
+fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let run = |command: &str| bash(&s, &fix, &folder, command);
+    for command in [
+        "git checkout origin/main -- a.sh",
+        "git restore --source origin/main a.sh",
+    ] {
+        let out = run(command);
+        assert_eq!(out.code, 0, "{command}: {}", out.err);
+    }
+    for command in [
+        "git checkout origin/main",
+        "git checkout origin/main --",
+        "git checkout origin/main -- ../x.sh",
+        "git checkout origin/main -- /etc/hosts",
+        "git restore --source origin/main",
+        "git restore --source origin/main ../x.sh",
+        "git restore --source main a.sh",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "git checkout origin/main -- a.sh",
+        "git restore --source origin/main a.sh",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
+}
+
+#[test]
+fn a_conflict_session_takes_one_side_of_a_file_and_a_build_session_does_not() {
+    let (s, folder) = world();
+    let conflict = limits("conflict", &folder, &[]);
+    let run = |command: &str| bash(&s, &conflict, &folder, command);
+    assert_eq!(run("git checkout --ours -- a.java").code, 0);
+    assert_eq!(run("git checkout --theirs -- a.java").code, 0);
+    for command in [
+        "git checkout --ours -- ../x",
+        "git checkout --theirs -- /etc/hosts",
+        "git checkout --ours a.java",
+    ] {
+        let out = run(command);
+        assert!(refused(&out), "{command}");
+        assert!(out.err.contains("--theirs -- <path>"), "{}", out.err);
+    }
+    let build = limits("build", &folder, &[]);
+    let out = bash(&s, &build, &folder, "git checkout --ours -- a.java");
+    assert!(refused(&out), "{}", out.err);
+    assert!(!out.err.contains("--theirs"), "{}", out.err);
+}
+
+#[test]
+fn a_lent_rebase_passes_in_its_folder_and_no_other_command_does() {
+    let (s, folder) = world();
+    let guard = limits("fix", &folder, &[]);
+    let rebase = "git rebase --onto 1111111 2222222";
+    let hand = wanted(&format!("rebase it: {rebase}, then push"));
+    Lent::new(&s.state_dir)
+        .set("orders#167", Path::new(&folder), &hand)
+        .unwrap();
+
+    let lent = pass(&s, &guard, &folder, rebase);
+    let other = pass(&s, &guard, &folder, "git rebase main");
+
+    assert!(matches!(lent, Ok(Pass::Lent)), "the hand's own command");
+    assert!(other.is_err(), "no other command");
+}

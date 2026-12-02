@@ -1,17 +1,17 @@
 use crate::Error;
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use serde_json::{json, Map, Value};
 
 const ISSUE: &str = "/rest/api/3/issue";
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];
 
 pub struct Plan<'a> {
-    jira: &'a Jira,
+    rest: &'a dyn JiraRest,
 }
 
 impl<'a> Plan<'a> {
-    pub fn new(jira: &'a Jira) -> Self {
-        Self { jira }
+    pub fn new(rest: &'a dyn JiraRest) -> Self {
+        Self { rest }
     }
 
     pub fn createmeta(
@@ -20,7 +20,7 @@ impl<'a> Plan<'a> {
         type_name: &str,
     ) -> Result<(String, Vec<Value>), Error> {
         let types = self
-            .jira
+            .rest
             .get(&format!("{ISSUE}/createmeta/{project}/issuetypes"))?;
         let list = types["issueTypes"].as_array().cloned().unwrap_or_default();
         let found = list
@@ -45,7 +45,7 @@ impl<'a> Plan<'a> {
                 }
             })?;
         let id = found["id"].as_str().unwrap_or("").to_string();
-        let meta = self.jira.get(&format!(
+        let meta = self.rest.get(&format!(
             "{ISSUE}/createmeta/{project}/issuetypes/{id}?maxResults=200"
         ))?;
         Ok((id, meta["fields"].as_array().cloned().unwrap_or_default()))
@@ -55,7 +55,7 @@ impl<'a> Plan<'a> {
         if key.is_empty() {
             return Ok(json!({}));
         }
-        Ok(self.jira.get(&format!("{ISSUE}/{key}"))?["fields"].clone())
+        Ok(self.rest.get(&format!("{ISSUE}/{key}"))?["fields"].clone())
     }
 
     fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, Error> {
@@ -266,7 +266,7 @@ impl<'a> Plan<'a> {
 
     pub fn link_types(&self) -> Result<Vec<Value>, Error> {
         Ok(
-            self.jira.get("/rest/api/3/issueLinkType")?["issueLinkTypes"]
+            self.rest.get("/rest/api/3/issueLinkType")?["issueLinkTypes"]
                 .as_array()
                 .cloned()
                 .unwrap_or_default(),

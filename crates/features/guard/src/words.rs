@@ -100,3 +100,7 @@ impl KindWords {
         Ok(words.block())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/words.rs"]
+mod tests;

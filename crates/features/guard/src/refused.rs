@@ -23,6 +23,7 @@ pub(crate) struct Refused<'a> {
     pub(crate) kind: &'a str,
     pub(crate) call: &'a Value,
     pub(crate) line: &'a Error,
+    pub(crate) state_dir: Option<&'a StateDir>,
 }
 
 impl Refused<'_> {
@@ -55,7 +56,7 @@ impl Refused<'_> {
     }
 
     pub(crate) fn told(&self) {
-        let Ok(state_dir) = StateDir::find(None) else {
+        let Some(state_dir) = self.state_dir else {
             return;
         };
         let line = self.line;
@@ -75,6 +76,10 @@ impl Refused<'_> {
         error.detail = Some(line.to_string());
         error.fix_hint = Some(format!("{WENT_ON} {hint}"));
         error.reporter = prw_errors::Report::caller();
-        error.send(&state_dir);
+        error.send(state_dir);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refused.rs"]
+mod tests;

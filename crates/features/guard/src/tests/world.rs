@@ -1,0 +1,144 @@
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use prw_core::statedir::StateDir;
+use prw_core::store;
+use prw_errors::Record;
+use serde_json::{json, Value};
+
+use crate::limits::Limits;
+use crate::pass::Pass;
+use crate::refused::Refused;
+use crate::tools::ToolCall;
+use crate::Error;
+
+pub(crate) const KINDS: [&str; 6] = ["review", "fix", "conflict", "check", "plan", "build"];
+
+static WORLDS: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) struct World {
+    root: PathBuf,
+    pub state_dir: StateDir,
+}
+
+pub(crate) struct Said {
+    pub code: i32,
+    pub err: String,
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn no_cache(_: &str, _: &str, _: &Path) -> Option<&'static str> {
+    None
+}
+
+fn no_ref(_: &Path) -> Option<String> {
+    None
+}
+
+fn untracked(_: &Path) -> bool {
+    false
+}
+
+pub(crate) fn world() -> (World, String) {
+    let n = WORLDS.fetch_add(1, Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("prw-guard-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let work = root.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("a.txt"), "a\n").unwrap();
+    let state_dir = StateDir::new(root.join("state"));
+    std::fs::create_dir_all(root.join("state")).unwrap();
+    std::fs::write(
+        state_dir.config(),
+        json!({"notifications": false}).to_string(),
+    )
+    .unwrap();
+    let folder = work.to_string_lossy().into_owned();
+    (World { root, state_dir }, folder)
+}
+
+pub(crate) fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
+    json!({"kind": kind, "folders": [folder], "jira_keys": jira_keys}).to_string()
+}
+
+pub(crate) fn pass(s: &World, limits: &str, folder: &str, command: &str) -> Result<Pass, Error> {
+    let limits = Limits::parse(limits, no_cache, no_ref, untracked).unwrap();
+    ToolCall::of(&bash_call(folder, command), &limits, Some(&s.state_dir)).check()
+}
+
+fn bash_call(folder: &str, command: &str) -> Value {
+    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder})
+}
+
+pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
+    let limits = Limits::parse(limits, no_cache, no_ref, untracked).unwrap();
+    let state_dir = Some(&s.state_dir);
+    match ToolCall::of(call, &limits, state_dir).check() {
+        Ok(_) => Said {
+            code: 0,
+            err: String::new(),
+        },
+        Err(line) => {
+            Refused {
+                kind: limits.kind.word(),
+                call,
+                line: &line,
+                state_dir,
+            }
+            .told();
+            Said {
+                code: 2,
+                err: format!("PR Watch's guard: {line}.\n"),
+            }
+        }
+    }
+}
+
+pub(crate) fn bash(s: &World, limits: &str, folder: &str, command: &str) -> Said {
+    hook(s, limits, &bash_call(folder, command))
+}
+
+pub(crate) fn refused(said: &Said) -> bool {
+    said.code == 2 && said.err.lines().count() == 1 && !said.err.trim().is_empty()
+}
+
+fn records(s: &World) -> Vec<Value> {
+    let conn = store::open(&s.state_dir.db()).unwrap();
+    Record::list(&conn, true)
+        .unwrap()
+        .into_iter()
+        .map(|record| {
+            json!({"severity": record.severity, "message": record.message,
+                "detail": record.detail, "fixHint": record.fix_hint})
+        })
+        .collect()
+}
+
+pub(crate) fn refusal_records(s: &World) -> usize {
+    records(s).len()
+}
+
+pub(crate) fn refusal_record(s: &World, step: &str) -> Value {
+    records(s)
+        .into_iter()
+        .find(|record| {
+            record["message"]
+                .as_str()
+                .is_some_and(|message| message.contains(step))
+        })
+        .unwrap_or_else(|| panic!("no record of {step}"))
+}
+
+pub(crate) fn nothing_to_add(s: &World, step: &str) -> String {
+    let record = refusal_record(s, step);
+    assert_eq!(record["severity"], "info", "{record}");
+    let hint = record["fixHint"].as_str().unwrap_or_default().to_string();
+    assert!(hint.contains("nothing is to add"), "{hint}");
+    assert!(!hint.contains("lacks it"), "{hint}");
+    hint
+}

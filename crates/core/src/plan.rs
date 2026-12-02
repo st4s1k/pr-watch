@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::Value;
 
+use crate::clock;
 use crate::computer::Computer;
 use crate::PlanError;
 
@@ -13,6 +14,8 @@ const USER_AGENT: &str = "claude-code/2.1.0";
 const LIMIT: Duration = Duration::from_secs(10);
 const LIMIT_STAND_IN: &str = "PRW_PLAN_LIMIT_MS";
 const TYPE_STAND_IN: &str = "PRW_PLAN_TYPE";
+pub const SHORTEST_WAIT: i64 = 300;
+pub const LONGEST_WAIT: i64 = 7200;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
@@ -54,12 +57,37 @@ pub fn read() -> Result<Plan, PlanError> {
         .header("User-Agent", USER_AGENT)
         .send()
         .map_err(|_| PlanError::NoNetwork)?;
+    if answer.status().as_u16() == 429 {
+        let asked = answer
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| retry_after(value, clock::now()));
+        return Err(PlanError::Limited {
+            until: asked.map(|until| {
+                until.clamp(clock::now() + SHORTEST_WAIT, clock::now() + LONGEST_WAIT)
+            }),
+        });
+    }
     if !answer.status().is_success() {
         return Err(PlanError::Http(answer.status().as_u16()));
     }
     let text = answer.text().map_err(|_| PlanError::NoNetwork)?;
     let body: Value = serde_json::from_str(&text).map_err(|_| PlanError::AnswerChanged)?;
     parse(&body, kind).ok_or(PlanError::AnswerChanged)
+}
+
+fn retry_after(value: &str, now: i64) -> Option<i64> {
+    let value = value.trim();
+    value
+        .parse::<i64>()
+        .ok()
+        .map(|seconds| now + seconds)
+        .or_else(|| {
+            chrono::DateTime::parse_from_rfc2822(value)
+                .ok()
+                .map(|date| date.timestamp())
+        })
 }
 
 fn limit() -> Duration {

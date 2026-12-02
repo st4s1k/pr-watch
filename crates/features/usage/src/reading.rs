@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::share::{Passes, Span};
 use crate::store::Note;
+use crate::words::UsageWords;
 
 const LAST: Note = Note {
     kind: "usage-plan",
@@ -21,7 +22,14 @@ const FAILED: Note = Note {
 };
 const KEPT: i64 = 300;
 pub const ESTIMATED_FOR: i64 = 3600;
+const WAITING_FOR: i64 = plan::LONGEST_WAIT;
 const MESSAGE: &str = "Can't read your Claude plan's usage";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wait {
+    pub until: i64,
+    pub asked: bool,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reading {
@@ -32,6 +40,7 @@ pub struct Reading {
     pub kind: Option<String>,
     pub at: i64,
     pub estimated: bool,
+    pub waiting: Option<Wait>,
 }
 
 fn moment(text: &str) -> Option<i64> {
@@ -71,6 +80,7 @@ impl Reading {
             kind: plan.kind.clone(),
             at,
             estimated: false,
+            waiting: None,
         })
     }
 
@@ -85,6 +95,7 @@ impl Reading {
                 kind: found["kind"].as_str().map(String::from),
                 at: found["at"].as_i64()?,
                 estimated: false,
+                waiting: None,
             })
         })())
     }
@@ -161,20 +172,40 @@ impl Current {
         if let Some(last) = last.as_ref().filter(|last| now - last.at < KEPT) {
             return Ok(Current::Read(last.clone()));
         }
-        if failure["at"].as_i64().is_some_and(|at| now - at < KEPT) {
+        if Current::holds(&failure, now) {
             return Current::unread(conn, now, last, &failure, passes);
         }
         let read = plan::read()
             .and_then(|got| Reading::of_plan(&got, now).ok_or(PlanError::AnswerChanged));
         match read {
             Err(why) => {
+                let (until, asked) = match &why {
+                    PlanError::Limited { until } => (
+                        Some(until.unwrap_or(now + plan::SHORTEST_WAIT)),
+                        until.is_some(),
+                    ),
+                    PlanError::NoNetwork
+                    | PlanError::Http(_)
+                    | PlanError::AnswerChanged
+                    | PlanError::NotLoggedIn => (None, false),
+                };
                 let why = why.to_string();
                 let since = failure["since"].as_i64().unwrap_or(now);
-                let failure = json!({"since": since, "at": now, "why": why});
+                let failure =
+                    json!({"since": since, "at": now, "why": why, "until": until, "asked": asked});
                 FAILED.put(conn, &failure)?;
                 let found = Current::unread(conn, now, last, &failure, passes)?;
-                if matches!(found, Current::Failed { .. }) {
-                    Report::new("usage", "warning", &format!("{MESSAGE}: {why}")).send(state_dir);
+                if let Current::Failed { since, .. } = found {
+                    if until.is_none() {
+                        Report::new("usage", "warning", &format!("{MESSAGE}: {why}"))
+                            .send(state_dir);
+                    } else if now - since >= WAITING_FOR {
+                        let told = format!(
+                            "{MESSAGE}: {why}, waiting since {}",
+                            UsageWords::at(since, now)
+                        );
+                        Report::new("usage", "warning", &told).send(state_dir);
+                    }
                 }
                 Ok(found)
             }
@@ -188,6 +219,12 @@ impl Current {
         }
     }
 
+    fn holds(failure: &Value, now: i64) -> bool {
+        let at = failure["at"].as_i64();
+        let until = failure["until"].as_i64().or(at.map(|at| at + KEPT));
+        until.is_some_and(|until| now < until)
+    }
+
     fn unread(
         conn: &Connection,
         now: i64,
@@ -195,11 +232,20 @@ impl Current {
         failure: &Value,
         passes: &Passes,
     ) -> Result<Current, Failure> {
-        if let Some(last) = last.as_ref().filter(|last| now - last.at < ESTIMATED_FOR) {
+        let until = failure["until"].as_i64();
+        let estimated_for = if until.is_some() {
+            WAITING_FOR
+        } else {
+            ESTIMATED_FOR
+        };
+        if let Some(last) = last.as_ref().filter(|last| now - last.at < estimated_for) {
             let per_point = [Span::Week.learned(conn)?, Span::Window.learned(conn)?];
-            return Ok(Current::Read(
-                last.estimate(now, per_point, |since| passes.total(since)),
-            ));
+            let mut found = last.estimate(now, per_point, |since| passes.total(since));
+            found.waiting = until.map(|until| Wait {
+                until,
+                asked: failure["asked"] == json!(true),
+            });
+            return Ok(Current::Read(found));
         }
         Ok(Current::Failed {
             since: last

@@ -284,3 +284,16 @@ fn a_session_started_again_for_a_new_pass_keeps_that_pass() {
     let kept = Record::get(&conn, "again").unwrap().unwrap();
     assert_eq!(kept.pass, options::Pass::MineRecheck);
 }
+
+#[test]
+fn a_local_work_session_runs_beside_the_ticket_build_and_never_beside_another_local_one() {
+    let mut conn = memory();
+    let build = claimed_by(&mut conn, "API-1-orders-build", Kind::Build, "API-1", "");
+    assert_eq!(build, Claim::Placed("API-1-orders-build".into()));
+    let local = claimed_by(&mut conn, "API-1-orders-local", Kind::Local, "API-1", "");
+    assert_eq!(local, Claim::Placed("API-1-orders-local".into()));
+    let again = claimed_by(&mut conn, "API-1-orders-local-2", Kind::Local, "API-1", "");
+    assert_eq!(again, Claim::Has("API-1-orders-local".into()));
+    let other = claimed_by(&mut conn, "API-1-orders-plan", Kind::Plan, "API-1", "");
+    assert_eq!(other, Claim::Has("API-1-orders-build".into()));
+}

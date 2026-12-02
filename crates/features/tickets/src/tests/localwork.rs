@@ -161,3 +161,103 @@ fn done_with_no_part_by_hand_goes_to_moving_in_jira() {
     world.say("done").unwrap();
     assert_eq!(world.state(), "moving_jira");
 }
+
+fn result(world: &World, parts: &[(&str, &str)]) {
+    let parts: Vec<Value> = parts
+        .iter()
+        .map(|(part, result)| json!({"part": part, "result": result, "why": "seen"}))
+        .collect();
+    std::fs::write(
+        LocalWork::file(&world.dir, KEY),
+        json!({"parts": parts}).to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn worked_with_every_part_passed_moves_the_ticket_on() {
+    let mut world = World::at("worked-pass", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass"), ("claims", "pass")]);
+    let said = world.say("worked").unwrap();
+    assert_eq!(said, "PRJ-1: step worked");
+    assert_eq!(world.state(), "moving_jira");
+    assert!(crate::claims::Claims::own_task(&world.conn, KEY).is_none());
+}
+
+#[test]
+fn worked_with_a_failed_part_names_it_and_keeps_the_ticket_at_local_work() {
+    let mut world = World::at("worked-fail", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass"), ("claims", "fail")]);
+    let said = world.say("worked").unwrap();
+    assert_eq!(said, "PRJ-1: stays at Local work: claims failed");
+    assert_eq!(world.state(), "local");
+}
+
+#[test]
+fn worked_with_a_yours_part_moves_the_ticket_on() {
+    let mut world = World::at("worked-yours", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
+    world.say("worked").unwrap();
+    assert_eq!(world.state(), "moving_jira");
+    assert!(crate::claims::Claims::own_task(&world.conn, KEY).is_some());
+}
+
+#[test]
+fn worked_with_no_result_file_or_a_wrong_one_is_refused() {
+    let mut world = World::at("worked-none", Some("sign in"), &[("by_hand", "check")]);
+    let none = world.say("worked").unwrap_err().to_string();
+    assert!(none.contains("write $WORK/local.json first"), "{none}");
+    result(&world, &[("sign in", "maybe")]);
+    let wrong = world.say("worked").unwrap_err().to_string();
+    assert!(wrong.contains("use pass, fail or yours"), "{wrong}");
+    assert_eq!(world.state(), "local");
+}
+
+#[test]
+fn only_the_yours_parts_are_left_to_the_user() {
+    let mut world = World::at(
+        "yours",
+        Some("sign in; walk staging"),
+        &[("by_hand", "check")],
+    );
+    result(
+        &world,
+        &[
+            ("sign in", "pass"),
+            ("walk staging", "yours"),
+            ("deploy", "yours"),
+        ],
+    );
+    let local = LocalWork::of(&world.dir, KEY).unwrap();
+    assert_eq!(local.yours().as_deref(), Some("walk staging; deploy"));
+    assert!(local.failed().is_none());
+    let prs = [Pr {
+        repo: "orders".into(),
+        number: "7".into(),
+        merged: true,
+        closed: true,
+    }];
+    let left = crate::lefthand::LeftByHand {
+        state_dir: &world.dir,
+        key: KEY,
+        prs: &prs,
+    };
+    left.keep(&world.reg, &mut world.conn, "Pending", 3);
+    assert_eq!(
+        crate::lefthand::LeftByHand::task(&world.conn, KEY, Some("moving_jira")).as_deref(),
+        Some("Yours: walk staging; deploy. Then close PRJ-1 in Jira.")
+    );
+}
+
+#[test]
+fn a_passed_ticket_leaves_nothing_to_the_user() {
+    let mut world = World::at("passed", Some("sign in"), &[("by_hand", "check")]);
+    result(&world, &[("sign in", "pass")]);
+    assert_eq!(LocalWork::of(&world.dir, KEY).unwrap().yours(), None);
+    let left = crate::lefthand::LeftByHand {
+        state_dir: &world.dir,
+        key: KEY,
+        prs: &[],
+    };
+    assert_eq!(left.keep(&world.reg, &mut world.conn, "Closed", 3), None);
+}

@@ -31,6 +31,7 @@ mod checklog;
 mod checklogview;
 mod cloudcompare;
 mod cloudsession;
+mod cloudstart;
 mod cmds;
 mod commit_msg_hook;
 mod company;

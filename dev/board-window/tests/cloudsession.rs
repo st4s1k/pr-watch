@@ -120,11 +120,11 @@ fn a_prompt_that_names_a_company_runs_on_the_mac_and_says_why() {
 }
 
 #[test]
-fn a_bundle_upload_starts_no_cloud_session_and_names_the_github_app() {
+fn a_start_with_no_link_says_what_the_cli_said_and_asks_for_nothing() {
     for out in [
         "Uploading a bundle of your repository...\n",
         "Not uploading this working tree: git is older than 2.31\n",
-        "",
+        "Error: --cloud requires an interactive terminal.\n",
     ] {
         let mut w = Fake {
             cloud_out: [out].into(),
@@ -133,9 +133,40 @@ fn a_bundle_upload_starts_no_cloud_session_and_names_the_github_app() {
         let end = run(&mut w);
         assert_eq!(end.result, "READY abc1234 build", "{out}");
         assert_eq!(bins(&w), ["claude"], "{out}");
-        assert_eq!(w.cloud_blocks, [BLOCKER], "{out}");
-        assert!(BLOCKER.contains("Claude GitHub App"));
+        assert!(
+            said(&w, &format!("no cloud session started: {}", out.trim_end())),
+            "{out}: {:?}",
+            w.said
+        );
+        assert!(!said(&w, "GitHub App"), "{out}: {:?}", w.said);
+        assert_eq!(w.cloud_blocks.len(), 0, "{out}");
     }
+}
+
+#[test]
+fn a_start_that_timed_out_says_so_and_asks_for_nothing() {
+    let mut w = Fake {
+        cloud_timeout: Some(180),
+        ..mac_only()
+    };
+    let end = run(&mut w);
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(said(&w, "timed out after 180 s"), "{:?}", w.said);
+    assert!(!said(&w, "GitHub App"), "{:?}", w.said);
+    assert_eq!(w.cloud_blocks.len(), 0);
+}
+
+#[test]
+fn an_output_that_names_the_github_app_asks_for_the_app() {
+    let mut w = Fake {
+        cloud_out: ["Error: the Claude GitHub App is not installed on st4s1k/pr-watch\n"].into(),
+        ..mac_only()
+    };
+    let end = run(&mut w);
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.cloud_blocks, [BLOCKER]);
+    assert!(said(&w, BLOCKER), "{:?}", w.said);
 }
 
 #[test]

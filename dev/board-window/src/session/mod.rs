@@ -3,6 +3,7 @@ pub mod agylog;
 mod asked;
 pub mod chain;
 pub mod cloud;
+pub mod cloudstart;
 pub mod cmd;
 pub mod company;
 mod end;
@@ -38,6 +39,7 @@ use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
 use cloud::{Cloud, CloudEnd, BLOCKER};
+use cloudstart::CloudStart;
 use ends::Ends;
 use goeson::GoesOn;
 use jiff::Timestamp;
@@ -129,9 +131,9 @@ pub trait World {
     fn agy_ok(&mut self);
     fn credit_used_up(&mut self, next: &str);
     fn commit_of(&mut self, sha: &str) -> String;
-    fn cloud_start(&mut self, task: &str) -> String {
+    fn cloud_start(&mut self, task: &str) -> CloudStart {
         let _ = task;
-        String::new()
+        CloudStart::said("")
     }
     fn cloud_tip(&mut self, branch: &str) -> Option<(String, String)> {
         let _ = branch;
@@ -640,11 +642,15 @@ impl Session {
                 return Ok(false);
             }
             CloudEnd::Failed(why) => w.write(answer, &format!("FAILED {item} · {why}\n")),
-            CloudEnd::Blocked => {
+            CloudEnd::NeedsApp => {
                 w.say(&format!(
                     "  build session: no cloud session started: {BLOCKER}"
                 ));
                 w.cloud_blocked(BLOCKER);
+                return Ok(false);
+            }
+            CloudEnd::Blocked(why) => {
+                w.say(&format!("  build session: no cloud session started: {why}"));
                 return Ok(false);
             }
             CloudEnd::Silent => return Ok(false),

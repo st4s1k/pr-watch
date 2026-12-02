@@ -5,6 +5,7 @@ use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{EqualRow, Orders, Step};
 use prw_dev::session::chain::Chain;
+use prw_dev::session::cloudstart::{CloudStart, StartEnd};
 use prw_dev::session::masters::Masters;
 use prw_dev::session::{Settings, World};
 use prw_dev::ship::macwait::Hold;
@@ -91,6 +92,7 @@ pub struct Fake {
     pub item_parked: fn(&str, usize, usize) -> bool,
     pub company: bool,
     pub cloud_out: VecDeque<&'static str>,
+    pub cloud_timeout: Option<u64>,
     pub cloud_tips: VecDeque<Option<(&'static str, &'static str)>>,
     pub cloud_tasks: Vec<String>,
     pub cloud_blocks: Vec<String>,
@@ -144,6 +146,7 @@ pub fn world(runs: &[Run]) -> Fake {
         item_parked: |_, _, _| false,
         company: false,
         cloud_out: VecDeque::new(),
+        cloud_timeout: None,
         cloud_tips: VecDeque::new(),
         cloud_tasks: vec![],
         cloud_blocks: vec![],
@@ -353,9 +356,16 @@ impl World for Fake {
     fn company(&mut self, _: &str) -> bool {
         self.company
     }
-    fn cloud_start(&mut self, task: &str) -> String {
+    fn cloud_start(&mut self, task: &str) -> CloudStart {
         self.cloud_tasks.push(task.to_string());
-        self.cloud_out.pop_front().unwrap_or("").to_string()
+        let said = self.cloud_out.pop_front().unwrap_or("");
+        match self.cloud_timeout {
+            Some(secs) => CloudStart {
+                said: said.to_string(),
+                ended: StartEnd::TimedOut(secs),
+            },
+            None => CloudStart::said(said),
+        }
     }
     fn cloud_tip(&mut self, _: &str) -> Option<(String, String)> {
         self.cloud_tips

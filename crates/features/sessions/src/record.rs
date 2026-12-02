@@ -160,7 +160,7 @@ impl Record {
     ) -> Result<Vec<Record>, Error> {
         let mut query = conn.prepare(&format!(
             "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND {HOLDS}
-             AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat'))
+             AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat')) AND ((kind = 'local') = (?3 = 'local'))
              ORDER BY since, id"
         ))?;
         let rows = query.query_map(params![pr, key, kind], Self::read)?;

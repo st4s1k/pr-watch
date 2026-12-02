@@ -16,6 +16,7 @@ use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
+use crate::localwork::LocalWork;
 use crate::path::{self, Transitions};
 use crate::plan::Plan;
 use crate::points::{self, Story};
@@ -432,7 +433,9 @@ impl Round<'_> {
         }
         let story = self.story_of(key);
         let mut out = Vec::new();
-        if own || Plan::of(state_dir, key).hand.is_some() {
+        let local = LocalWork::of(state_dir, key);
+        let unfinished = Plan::of(state_dir, key).hand.is_some() && local.is_none();
+        if own || unfinished || local.and_then(|local| local.yours()).is_some() {
             out.push(owed(key, "hand", words("hand")));
         } else if story.is_some() {
             out.push(owed(key, "merge", words("merge")));

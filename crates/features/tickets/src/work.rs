@@ -268,6 +268,10 @@ impl Work {
         );
         let _ = writeln!(
             text,
+            "Append your record to a `## Local work {key} <date>` section of WORK.md in the ticket's folder, and post the same text with `prw jira comment {key} <file>`."
+        );
+        let _ = writeln!(
+            text,
             "Write `$WORK/local.json`, then run `prw step {key} worked`."
         );
         text

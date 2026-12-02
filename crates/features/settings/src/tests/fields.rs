@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use prw_settings::fields::FIELDS;
-use prw_settings::table::SETTINGS;
+use super::FIELDS;
+use crate::table::SETTINGS;
 
 const UNREAD: &[&str] = &[
     "auto_review.models.channel.model",
@@ -20,7 +20,7 @@ fn sources(dir: &Path, found: &mut Vec<String>) {
             if !skip.contains(&name.as_str()) {
                 sources(&path, found);
             }
-        } else if name.ends_with(".rs") {
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
             found.push(fs::read_to_string(&path).unwrap());
         }
     }

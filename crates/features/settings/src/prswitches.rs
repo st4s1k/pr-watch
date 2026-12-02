@@ -1,9 +1,8 @@
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, keep, settings, store};
+use prw_core::{clock, keep, settings, store, GithubError};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -14,22 +13,35 @@ use crate::Error;
 pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
+    reads: Result<&'a dyn PrReads, &'a GithubError>,
 }
 
 impl<'a> PrSwitches<'a> {
-    pub fn of(state_dir: &'a StateDir, pr: &'a PrKey) -> Self {
-        Self { state_dir, pr }
+    pub fn of(
+        state_dir: &'a StateDir,
+        pr: &'a PrKey,
+        reads: Result<&'a dyn PrReads, &'a GithubError>,
+    ) -> Self {
+        Self {
+            state_dir,
+            pr,
+            reads,
+        }
     }
 
     fn gate(key: &str, default: bool, settings: &Settings) -> bool {
         settings.setting(key)["on"].as_bool().unwrap_or(default)
     }
 
-    fn refusal(repo: &settings::Repo, pr: &PrKey) -> Option<String> {
-        let what = pr.shown();
-        let found =
-            Github::find().and_then(|github| github.view(repo, pr.number(), "state,author"));
-        let seen = match found {
+    fn refusal(&self, repo: &settings::Repo) -> Option<String> {
+        let what = self.pr.shown();
+        let seen = match self.reads {
+            Ok(reads) => reads
+                .view(repo, self.pr.number(), "state,author")
+                .map_err(|why| why.to_string()),
+            Err(missing) => Err(missing.to_string()),
+        };
+        let seen = match seen {
             Ok(seen) => seen,
             Err(why) => return Some(format!("{what} not read: {why}")),
         };
@@ -71,7 +83,7 @@ impl<'a> PrSwitches<'a> {
         let watched = settings
             .repo(repo)
             .ok_or_else(|| Error::UnknownRepo(repo.to_string()))?;
-        if let Some(why) = Self::refusal(&watched, pr) {
+        if let Some(why) = self.refusal(&watched) {
             return Err(Error::Refused(why));
         }
         let conn = store::open(&state_dir.db())?;
@@ -128,3 +140,7 @@ impl<'a> PrSwitches<'a> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/prswitches.rs"]
+mod tests;

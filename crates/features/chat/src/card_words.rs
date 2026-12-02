@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use prw_core::action::{CardTalk, TalkWord};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
+use prw_core::sessions::Sessions;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_sessions::history::History;
@@ -13,14 +13,14 @@ use crate::card::Card;
 use crate::members::{Member, Members};
 
 pub struct CardWords<'a> {
-    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
     me: &'a str,
     now: i64,
 }
 
 impl<'a> CardWords<'a> {
-    pub fn new(state_dir: &'a StateDir, me: &'a str, now: i64) -> Self {
-        Self { state_dir, me, now }
+    pub fn new(sessions: &'a dyn Sessions, me: &'a str, now: i64) -> Self {
+        Self { sessions, me, now }
     }
 
     pub fn run(
@@ -29,7 +29,7 @@ impl<'a> CardWords<'a> {
         CardTalk { chat: id, asks }: CardTalk,
         card: impl FnOnce(&Connection, &Chat) -> Card,
     ) -> Result<String, Failure> {
-        let (state_dir, me, now) = (self.state_dir, self.me, self.now);
+        let (me, now) = (self.me, self.now);
         let chat = Chat::get(conn, id)
             .filter(|chat| chat.state != ENDED)
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
@@ -69,10 +69,21 @@ impl<'a> CardWords<'a> {
                         member.record.id
                     )));
                 }
-                Ask::tell(state_dir, conn, &chat, &member.record, &text.join(" "), now)
-                    .map(|line| format!("{line}\n"))
-                    .map_err(usage)
+                Ask::tell(
+                    self.sessions,
+                    conn,
+                    &chat,
+                    &member.record,
+                    &text.join(" "),
+                    now,
+                )
+                .map(|line| format!("{line}\n"))
+                .map_err(usage)
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/card_words.rs"]
+mod tests;

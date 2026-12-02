@@ -17,3 +17,7 @@ jsonschema.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+mockall.workspace = true
+prw-core = { workspace = true, features = ["mocks"] }

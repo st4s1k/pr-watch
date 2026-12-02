@@ -5,6 +5,7 @@ use prw_core::clock;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{usage, Args, Reply};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
@@ -67,7 +68,7 @@ impl ChatWords<'_> {
 
     pub fn sessions(&self, said: CardTalk) -> Reply {
         let me = Self::session();
-        CardWords::new(self.app.state_dir(), &me, clock::now()).run(
+        CardWords::new(&SessionHost::new(self.app.state_dir()), &me, clock::now()).run(
             &mut self.app.open()?,
             said,
             prw_newticket::card::ChatCard::of,

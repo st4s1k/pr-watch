@@ -166,7 +166,7 @@ impl UsageWords {
         format!("Can't read your plan since {}: {why}", Self::at(since, now))
     }
 
-    pub fn waits_told(held: &crate::hold::Held, now: i64) -> String {
+    pub fn waits_told(held: &crate::held::Held, now: i64) -> String {
         format!(
             "PR Watch waits for its {} until about {}",
             held.limit,

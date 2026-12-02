@@ -156,3 +156,7 @@ impl<'a> ChatWord<'a> {
         Ok(format!("kept {} #{n}\n", kind.as_str()))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/words.rs"]
+mod tests;

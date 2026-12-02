@@ -1,11 +1,15 @@
 use num_traits::ToPrimitive;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::notifier::Notifier;
+use prw_core::notify::Notice;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_core::{clock, notify};
 use serde_json::json;
 
+use crate::held::{Held, WAITS, WEEK_HELD};
 use crate::limits::{self, Limits};
 use crate::reading::{Current, Reading};
 use crate::share::{self, KindRow, Pass, Passes, Span};
@@ -13,26 +17,15 @@ use crate::store::Note;
 use crate::words::UsageWords;
 
 const LAST_HOURS: i64 = 12 * 3600;
-const WAITS: &str = "usage-waits";
-const WEEK_HELD: Note = Note {
-    kind: "usage-held",
-    key: "week",
-};
 const TOLD_DAY: Note = Note {
     kind: "usage-told",
     key: "day",
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Held {
-    pub limit: &'static str,
-    pub until: i64,
-}
-
-impl Held {
-    pub fn refusal(&self, now: i64) -> String {
-        UsageWords::waits_told(self, now)
-    }
+pub struct Hold<'a> {
+    state_dir: &'a StateDir,
+    link: &'a dyn ClaudeLink,
+    notifier: &'a dyn Notifier,
 }
 
 struct Period {
@@ -89,15 +82,28 @@ fn last_hours(week: Option<&Period>, now: i64) -> bool {
         .is_some_and(|reset| reset - now <= LAST_HOURS)
 }
 
-impl Held {
+impl<'a> Hold<'a> {
+    pub fn new(
+        state_dir: &'a StateDir,
+        link: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
+    ) -> Self {
+        Self {
+            state_dir,
+            link,
+            notifier,
+        }
+    }
+
     fn periods(
+        &self,
         conn: &mut Connection,
-        state_dir: &StateDir,
         now: i64,
         kind: &str,
         passes: &Passes,
     ) -> Result<Option<[Option<Period>; 2]>, Failure> {
-        let Current::Read(found) = Current::now(conn, state_dir, now, passes)? else {
+        let Current::Read(found) = Current::now(conn, self.state_dir, self.link, now, passes)?
+        else {
             return Ok(None);
         };
         let rows = passes.by_kind(now - Span::Week.length());
@@ -162,17 +168,17 @@ impl Held {
     }
 
     fn decide(
+        &self,
         conn: &mut Connection,
-        state_dir: &StateDir,
         kind: &str,
         now: i64,
         passes: &Passes,
     ) -> Result<Option<Held>, Failure> {
-        if !Reading::on(state_dir) {
+        if !Reading::on(self.state_dir) {
             return Ok(None);
         }
-        let limits = Limits::of(&Settings::of(state_dir).setting("usage"));
-        let Some([week, window]) = Held::periods(conn, state_dir, now, kind, passes)? else {
+        let limits = Limits::of(&Settings::of(self.state_dir).setting("usage"));
+        let Some([week, window]) = self.periods(conn, now, kind, passes)? else {
             return Ok(None);
         };
         if let Some(held) = week
@@ -188,7 +194,7 @@ impl Held {
             return Ok(Some(held));
         }
         if let Some(week) = &week {
-            if let Some(held) = Held::budget_hold(conn, &limits, week, now)? {
+            if let Some(held) = Self::budget_hold(conn, &limits, week, now)? {
                 return Ok(Some(held));
             }
         }
@@ -205,8 +211,8 @@ impl Held {
     }
 
     pub fn check(
+        &self,
         conn: &mut Connection,
-        state_dir: &StateDir,
         kind: &str,
         now: i64,
         passes: &[Pass],
@@ -215,49 +221,38 @@ impl Held {
             kind: WAITS,
             key: kind,
         };
-        if !Reading::on(state_dir) {
+        if !Reading::on(self.state_dir) {
             waits.del(conn)?;
             return Ok(None);
         }
-        let answer = Held::decide(conn, state_dir, kind, now, &Passes::of(passes))?;
+        let answer = self.decide(conn, kind, now, &Passes::of(passes))?;
         match &answer {
             Some(held) => {
                 waits.put(conn, &json!({"limit": held.limit, "until": held.until}))?;
-                held.tell(conn, state_dir, now)?;
+                self.tell(conn, held, now)?;
             }
             None => waits.del(conn)?,
         }
         Ok(answer)
     }
 
-    fn tell(&self, conn: &mut Connection, state_dir: &StateDir, now: i64) -> Result<(), Failure> {
+    fn tell(&self, conn: &mut Connection, held: &Held, now: i64) -> Result<(), Failure> {
         let day = clock::day(now);
         if TOLD_DAY.get(conn)? == json!(day) {
             return Ok(());
         }
         TOLD_DAY.put(conn, &json!(day))?;
-        if Settings::of(state_dir).notifications_on() {
-            notify::send("PR Watch", &UsageWords::waits_told(self, now), "");
+        if Settings::of(self.state_dir).notifications_on() {
+            let notice = Notice {
+                message: UsageWords::waits_told(held, now),
+                ..Notice::default()
+            };
+            self.notifier.send("PR Watch", &notice);
         }
         Ok(())
     }
-
-    pub fn week(conn: &Connection) -> Result<bool, Failure> {
-        Ok(WEEK_HELD.get(conn)? == json!(true))
-    }
-
-    pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
-        let mut soonest: Option<(String, i64)> = None;
-        for (_, text) in prw_core::keep::Keep::on(conn).notes(WAITS)? {
-            let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
-                if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {
-                    soonest = Some((limit.to_string(), until));
-                }
-            }
-        }
-        Ok(soonest.map_or_else(String::new, |(limit, until)| {
-            UsageWords::waits(&limit, until, now)
-        }))
-    }
 }
+
+#[cfg(test)]
+#[path = "tests/hold.rs"]
+mod tests;

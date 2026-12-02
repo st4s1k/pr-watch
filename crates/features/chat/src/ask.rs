@@ -1,8 +1,7 @@
 use crate::Error;
 use prw_core::chat::Chat;
-use prw_core::session::client::Client;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
+use prw_core::sessions::Sessions;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
@@ -118,7 +117,7 @@ impl Ask {
 
     pub fn answer(
         &self,
-        state_dir: &StateDir,
+        sessions: &dyn Sessions,
         conn: &mut Connection,
         chat: &Chat,
         text: &str,
@@ -132,7 +131,7 @@ impl Ask {
             let _ = self.close(conn);
             return None;
         };
-        Some(Self::tell(state_dir, conn, chat, &record, text, now))
+        Some(Self::tell(sessions, conn, chat, &record, text, now))
     }
 
     fn answers(kind: Kind) -> bool {
@@ -162,7 +161,7 @@ impl Ask {
 
     fn deliver(
         &mut self,
-        state_dir: &StateDir,
+        sessions: &dyn Sessions,
         conn: &mut Connection,
         session: &Record,
         now: i64,
@@ -183,7 +182,7 @@ impl Ask {
         self.state = sent.into();
         self.at = now;
         self.put(conn)?;
-        if let Err(why) = Client::new(state_dir).send(&session.host, &self.mark(session.kind)) {
+        if let Err(why) = sessions.send(&session.host, &self.mark(session.kind)) {
             self.state = was;
             self.at = was_at;
             self.put(conn)?;
@@ -201,7 +200,7 @@ impl Ask {
     }
 
     pub fn tell(
-        state_dir: &StateDir,
+        sessions: &dyn Sessions,
         conn: &mut Connection,
         chat: &Chat,
         session: &Record,
@@ -236,7 +235,7 @@ impl Ask {
             }
         };
         ask.put(conn)?;
-        let line = match ask.deliver(state_dir, conn, session, now)? {
+        let line = match ask.deliver(sessions, conn, session, now)? {
             Delivery::Sent if !Self::answers(session.kind) => format!("Sent to {name}"),
             Delivery::Sent | Delivery::Queued => format!("Queued for {name}"),
             Delivery::Prompt => {
@@ -257,7 +256,7 @@ impl Ask {
         Ok(format!("{line}; it cannot answer here"))
     }
 
-    pub fn deliver_queued(state_dir: &StateDir, conn: &mut Connection, now: i64) {
+    pub fn deliver_queued(sessions: &dyn Sessions, conn: &mut Connection, now: i64) {
         for mut ask in Self::in_state(conn, "queued") {
             let Some(session) = Record::get(conn, &ask.session)
                 .ok()
@@ -267,7 +266,7 @@ impl Ask {
                 let _ = ask.close(conn);
                 continue;
             };
-            if let Err(why) = ask.deliver(state_dir, conn, &session, now) {
+            if let Err(why) = ask.deliver(sessions, conn, &session, now) {
                 prw_core::log::action(&format!(
                     "chat {}: {} was not told: {why}",
                     ask.chat, ask.session

@@ -6,6 +6,8 @@ use eframe::egui;
 use prw_chat::api::Api;
 use prw_chat::view::View;
 use prw_core::clock;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::start::use_program;
 use prw_core::statedir::StateDir;
 use prw_core::store;
@@ -102,7 +104,9 @@ fn post(state_dir: &StateDir, first: &str, path: &str, body: &Value, args: &Valu
         Ok(conn) => conn,
         Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
     };
-    let mut api = Api::new(state_dir, &mut conn, clock::now()).with_card(first);
+    let sessions = SessionHost::new(state_dir);
+    let mut api =
+        Api::new(state_dir, &sessions, &HostPrograms, &mut conn, clock::now()).with_card(first);
     match path {
         "/api/chat/open" => api.open(body, ""),
         "/api/chat/send" => api.send(body),

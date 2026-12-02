@@ -3,11 +3,11 @@ use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::{Place, Round};
 use prw_core::log;
-use prw_core::programs::HostPrograms;
-use prw_core::session::client::Client;
+use prw_core::programs::{HostPrograms, Programs};
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
@@ -29,14 +29,23 @@ const UNTOLD: &str = "untold";
 
 pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
     chat: &'a Chat,
     card: &'a str,
 }
 
 impl<'a> ChatSession<'a> {
-    pub fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        chat: &'a Chat,
+    ) -> Self {
         Self {
             state_dir,
+            sessions,
+            programs,
             chat,
             card: "",
         }
@@ -61,9 +70,7 @@ impl<'a> ChatSession<'a> {
     }
 
     fn deliver(&self, conn: &Connection, line: &str) -> Result<(), ClientError> {
-        Self::live(conn, self.chat).map_or(Ok(()), |record| {
-            Client::new(self.state_dir).send(&record.host, line)
-        })
+        Self::live(conn, self.chat).map_or(Ok(()), |record| self.sessions.send(&record.host, line))
     }
 
     pub fn hear(&self, conn: &mut Connection, key: &str, n: i64, line: &str, now: i64) {
@@ -104,10 +111,10 @@ impl<'a> ChatSession<'a> {
         let resumed = self
             .own_ended(conn)
             .map_or_else(String::new, |record| record.id);
-        match Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start_chat(
+        match Launcher::of(state_dir, self.sessions, self.programs).start_chat(
             &job,
             &resumed,
-            self.named(),
+            Self::named(chat),
         ) {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
@@ -139,15 +146,15 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn name(&self, conn: &Connection) -> String {
-        match self.named() {
-            "" => Self::job(&Origin::of(self.state_dir, conn, self.chat), "").name(),
+    pub fn name(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> String {
+        match Self::named(chat) {
+            "" => Self::job(&Origin::of(state_dir, conn, chat), "").name(),
             named => named.into(),
         }
     }
 
-    fn named(&self) -> &str {
-        self.chat.args["name"].as_str().unwrap_or("")
+    fn named(chat: &Chat) -> &str {
+        chat.args["name"].as_str().unwrap_or("")
     }
 
     fn own_ended(&self, conn: &Connection) -> Option<Record> {
@@ -159,10 +166,15 @@ impl<'a> ChatSession<'a> {
 
     pub fn unfinished(&self, conn: &Connection) -> Option<Record> {
         self.own_ended(conn)
-            .filter(|record| Client::new(self.state_dir).info(&record.host).is_ok())
+            .filter(|record| self.sessions.info(&record.host).is_ok())
     }
 
-    pub fn finish(state_dir: &StateDir, record: &Record) {
+    pub fn finish(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        record: &Record,
+    ) {
         let mut conn = match store::open(&state_dir.db()) {
             Ok(conn) => conn,
             Err(why) => {
@@ -170,12 +182,12 @@ impl<'a> ChatSession<'a> {
                 return;
             }
         };
-        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).finish(&mut conn, record);
+        End::of(state_dir, sessions, programs).finish(&mut conn, record);
         let still_ended = Record::get(&conn, &record.id)
             .ok()
             .flatten()
             .is_some_and(|now| now.state == "ended");
-        if still_ended && Client::new(state_dir).info(&record.host).is_ok() {
+        if still_ended && sessions.info(&record.host).is_ok() {
             log::action(&format!("{}: its host did not go", record.id));
         }
     }
@@ -213,7 +225,9 @@ impl<'a> ChatSession<'a> {
         }
         let told = Offered::told(text, &kept);
         let waiting = Ask::waiting(conn, &chat.id);
-        if let Some(sent) = waiting.and_then(|one| one.answer(state_dir, conn, chat, &told, now)) {
+        if let Some(sent) =
+            waiting.and_then(|one| one.answer(self.sessions, conn, chat, &told, now))
+        {
             sent?;
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
@@ -252,7 +266,7 @@ impl<'a> ChatSession<'a> {
         typed: &str,
         now: i64,
     ) -> Result<Vec<Value>, Error> {
-        let (state_dir, chat) = (self.state_dir, self.chat);
+        let chat = self.chat;
         let (record, in_prompt) = match self.ensure(conn, now) {
             Ok(found) => found,
             Err(why) => {
@@ -263,16 +277,14 @@ impl<'a> ChatSession<'a> {
         if in_prompt {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
-        Client::new(state_dir)
-            .send(&record.host, typed)
-            .inspect_err(|why| {
-                Chat::status(
-                    conn,
-                    &chat.id,
-                    &format!("Its session did not take your message: {why}"),
-                    now,
-                );
-            })?;
+        self.sessions.send(&record.host, typed).inspect_err(|why| {
+            Chat::status(
+                conn,
+                &chat.id,
+                &format!("Its session did not take your message: {why}"),
+                now,
+            );
+        })?;
         let change = Change {
             state: Some(Session::Working),
             event: "prompt",
@@ -327,34 +339,49 @@ impl<'a> ChatSession<'a> {
         );
         Ok(())
     }
+
+    pub fn sweep(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        conn: &mut Connection,
+        now: i64,
+    ) {
+        for chat in Chat::all(conn) {
+            if chat.state != "started" {
+                continue;
+            }
+            let session = ChatSession::of(state_dir, sessions, programs, &chat);
+            let outcome = if Self::live(conn, &chat).is_none() {
+                session.end(conn, "its window went", now)
+            } else if Self::idle_over(chat.last, now) {
+                session.end(conn, IDLE_WHY, now).map(|()| {
+                    if let Some(record) = session.unfinished(conn) {
+                        End::of(state_dir, sessions, programs).finish(conn, &record);
+                    }
+                })
+            } else {
+                session.hear_again(conn);
+                Ok(())
+            };
+            if let Err(why) = outcome {
+                log::action(&format!("chat {}: {why}", chat.id));
+            }
+        }
+        Ask::deliver_queued(sessions, conn, now);
+        Ask::late(conn, now);
+    }
 }
 
-pub(crate) fn sweep(round: &mut Round) {
-    let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
-    for chat in Chat::all(conn) {
-        if chat.state != "started" {
-            continue;
-        }
-        let session = ChatSession::of(state_dir, &chat);
-        let outcome = if ChatSession::live(conn, &chat).is_none() {
-            session.end(conn, "its window went", now)
-        } else if ChatSession::idle_over(chat.last, now) {
-            session.end(conn, IDLE_WHY, now).map(|()| {
-                if let Some(record) = session.unfinished(conn) {
-                    End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-                        .finish(conn, &record);
-                }
-            })
-        } else {
-            session.hear_again(conn);
-            Ok(())
-        };
-        if let Err(why) = outcome {
-            log::action(&format!("chat {}: {why}", chat.id));
-        }
-    }
-    Ask::deliver_queued(state_dir, conn, now);
-    Ask::late(conn, now);
+fn sweep(round: &mut Round) {
+    let state_dir = round.state_dir;
+    ChatSession::sweep(
+        state_dir,
+        &SessionHost::new(state_dir),
+        &HostPrograms,
+        round.conn,
+        round.now,
+    );
 }
 
 pub fn register(registry: &mut Registry) {

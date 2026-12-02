@@ -1,5 +1,7 @@
 use super::*;
 use prw_core::action::{ChatPost, ChatTool};
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::{MockSessions, Sessions};
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use std::path::PathBuf;
@@ -40,8 +42,6 @@ impl Room {
     }
 
     fn press_as(&mut self, n: i64, source: &str, key: &str) -> Result<Vec<Value>, Failure> {
-        let state_dir = StateDir::new(&self.dir);
-        let session = ChatSession::of(&state_dir, &self.chat);
         let press = Press {
             n,
             label: "Create it",
@@ -50,7 +50,26 @@ impl Room {
             key,
             context: json!({"key": "PRJ-1"}),
         };
+        self.act(&MockSessions::new(), press)
+    }
+
+    fn act(&mut self, sessions: &dyn Sessions, press: Press) -> Result<Vec<Value>, Failure> {
+        let state_dir = StateDir::new(&self.dir);
+        let programs = MockPrograms::new();
+        let session = ChatSession::of(&state_dir, sessions, &programs, &self.chat);
         Widget::new(&mut self.conn, &self.chat, 300).act(&session, press)
+    }
+
+    fn live(&mut self) {
+        self.conn
+            .execute(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
+                 VALUES ('chat-1', 'chat', '', '', 'chat', 'chat-1', '', 100, 'idle', '', 100, '')",
+                [],
+            )
+            .unwrap();
+        Chat::set(&mut self.conn, &self.chat.id, Some("chat-1"), "started", "").unwrap();
+        self.chat = Chat::get(&self.conn, &self.chat.id).unwrap();
     }
 }
 
@@ -278,4 +297,41 @@ fn a_press_key_of_another_component_is_refused() {
     assert_eq!(other.line, "title@/items/0 is no press of create.");
     assert_eq!(longer.line, "create_label is no press of create.");
     assert_eq!(room.thread()[0]["fields"]["acted"], Value::Null);
+}
+
+const ROWS: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"repos","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"List","children":{"componentId":"pick","path":"/items"}},{"id":"pick","component":"Button","child":"label","action":{"event":{"name":"pick","context":{"repo":{"@path":"name"}}}}},{"id":"label","component":"Text","text":{"@path":"name"}}],"dataModel":{"items":[{"name":"orders"},{"name":"billing"}]}}}"#;
+
+#[test]
+fn each_row_of_a_list_of_buttons_is_pressed_once_on_its_own() {
+    let mut room = Room::new("rows");
+    room.live();
+    room.keep(&[ROWS]).unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .withf(|id, line| id == "chat-1" && line.contains(r#""sourceComponentId":"pick""#))
+        .times(2)
+        .returning(|_, _| Ok(()));
+    let keys = ["pick@/items/0", "pick@/items/1"];
+    let press = |row: usize, repo: &'static str| Press {
+        n: 1,
+        label: repo,
+        name: "pick",
+        source: "pick",
+        key: keys[row],
+        context: json!({"repo": repo}),
+    };
+
+    for (row, repo) in [(0, "orders"), (1, "billing"), (0, "orders")] {
+        room.act(&sessions, press(row, repo)).unwrap();
+    }
+
+    let acts: Vec<Value> = room
+        .thread()
+        .into_iter()
+        .filter(|one| one["kind"] == "action")
+        .map(|one| one["text"].clone())
+        .collect();
+    assert_eq!(acts, [json!("orders"), json!("billing")]);
+    assert_eq!(room.thread()[0]["fields"]["acted"], json!(keys));
 }

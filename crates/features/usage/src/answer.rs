@@ -1,4 +1,5 @@
 use num_traits::ToPrimitive;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -8,7 +9,8 @@ use prw_core::wire::Failure;
 use serde_json::{json, Value};
 
 use crate::chart;
-use crate::hold::{self, Held};
+use crate::held::Held;
+use crate::hold;
 use crate::limits::{self, Limits};
 use crate::reading::{Current, Reading};
 use crate::series::Series;
@@ -30,6 +32,7 @@ fn set(value: Option<f64>) -> Value {
 pub struct Answer<'a> {
     conn: &'a mut Connection,
     state_dir: &'a StateDir,
+    link: &'a dyn ClaudeLink,
     now: i64,
     passes: Passes,
 }
@@ -38,12 +41,14 @@ impl<'a> Answer<'a> {
     pub fn new(
         conn: &'a mut Connection,
         state_dir: &'a StateDir,
+        link: &'a dyn ClaudeLink,
         now: i64,
         passes: &[Pass],
     ) -> Answer<'a> {
         Answer {
             conn,
             state_dir,
+            link,
             now,
             passes: Passes::of(passes),
         }
@@ -128,7 +133,7 @@ impl<'a> Answer<'a> {
         "limits": Self::view(&limits, None), "head": "", "waits": "", "chart": null});
         let week_rows = self.passes.by_kind(now - Span::Week.length());
         let rows: Vec<_> = week_rows.iter().map(|(_, row)| row.clone()).collect();
-        match Current::now(self.conn, state_dir, now, &self.passes)? {
+        match Current::now(self.conn, state_dir, self.link, now, &self.passes)? {
             Current::Off => {
                 base["read"] = json!(false);
                 base["lines"] = json!(UsageWords::off_lines(&rows));
@@ -174,3 +179,7 @@ impl<'a> Answer<'a> {
         Ok(base)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/answer.rs"]
+mod tests;

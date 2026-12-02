@@ -1,4 +1,5 @@
 use chrono::DateTime;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
 use prw_core::statedir::StateDir;
@@ -162,6 +163,7 @@ impl Current {
     pub fn now(
         conn: &mut Connection,
         state_dir: &StateDir,
+        link: &dyn ClaudeLink,
         now: i64,
         passes: &Passes,
     ) -> Result<Current, Failure> {
@@ -175,7 +177,8 @@ impl Current {
         if Current::holds(&failure, now) {
             return Current::unread(conn, now, last, &failure, passes);
         }
-        let read = plan::read()
+        let read = link
+            .plan()
             .and_then(|got| Reading::of_plan(&got, now).ok_or(PlanError::AnswerChanged));
         match read {
             Err(why) => {

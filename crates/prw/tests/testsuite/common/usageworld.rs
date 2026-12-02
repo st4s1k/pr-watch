@@ -75,7 +75,7 @@ pub fn usage_server(w: &World, now: &str, address: &str) -> Server {
     usage_server_of(w, now, address, None)
 }
 
-pub fn usage_server_of(w: &World, now: &str, address: &str, plan_type: Option<&str>) -> Server {
+fn usage_server_of(w: &World, now: &str, address: &str, plan_type: Option<&str>) -> Server {
     let notify = w.log("notified");
     let (args, log) = (w.log("yours-args"), w.log("yours"));
     let mut env = tag_env(&args, &log).to_vec();

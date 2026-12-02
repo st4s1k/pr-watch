@@ -4,6 +4,8 @@ use prw_core::clock::LOCK_STUCK;
 use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail};
 use prw_core::jirarest::JiraRest;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -205,7 +207,13 @@ impl<'a> Press<'a> {
         let Some(chat) = Chat::get(self.conn, self.chat) else {
             return;
         };
-        ChatSession::of(self.state_dir, &chat).hear(
+        ChatSession::of(
+            self.state_dir,
+            &SessionHost::new(self.state_dir),
+            &HostPrograms,
+            &chat,
+        )
+        .hear(
             self.conn,
             key,
             n,

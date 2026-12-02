@@ -12,6 +12,8 @@ use prw_core::chat::Chat;
 use prw_core::clock;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
 use prw_newticket::card::ChatCard;
@@ -84,7 +86,14 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let now = clock::now();
-                let opened = Api::new(&shared.state_dir, conn, now).open(&request, "");
+                let opened = Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    now,
+                )
+                .open(&request, "");
                 let chat = opened.1["chat"]["id"]
                     .as_str()
                     .and_then(|id| Chat::get(conn, id));
@@ -143,9 +152,15 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let now = clock::now();
-                Api::new(&shared.state_dir, conn, now)
-                    .with_card(&card)
-                    .send(&request)
+                Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    now,
+                )
+                .with_card(&card)
+                .send(&request)
             })
             .await
     }
@@ -154,9 +169,15 @@ impl ChatRoutes {
         let card = Self::card_of(&app, &request).await;
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now())
-                    .with_card(&card)
-                    .widget_action(&request)
+                Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .with_card(&card)
+                .widget_action(&request)
             })
             .await
     }
@@ -164,7 +185,14 @@ impl ChatRoutes {
     async fn widget_close(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).widget_close(&request)
+                Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .widget_close(&request)
             })
             .await
     }
@@ -173,17 +201,34 @@ impl ChatRoutes {
         let Some(chat) = request["id"].as_str().and_then(|id| Chat::get(conn, id)) else {
             return;
         };
-        let Some(record) = ChatSession::of(&shared.state_dir, &chat).unfinished(conn) else {
+        let sessions = SessionHost::new(&shared.state_dir);
+        let Some(record) =
+            ChatSession::of(&shared.state_dir, &sessions, &HostPrograms, &chat).unfinished(conn)
+        else {
             return;
         };
         let state_dir = shared.state_dir.clone();
-        tokio::task::spawn_blocking(move || ChatSession::finish(&state_dir, &record));
+        tokio::task::spawn_blocking(move || {
+            ChatSession::finish(
+                &state_dir,
+                &SessionHost::new(&state_dir),
+                &HostPrograms,
+                &record,
+            );
+        });
     }
 
     async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                let answer = Api::new(&shared.state_dir, conn, clock::now()).stop(&request);
+                let answer = Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .stop(&request);
                 Self::finish(shared, conn, &request);
                 answer
             })
@@ -193,7 +238,14 @@ impl ChatRoutes {
     async fn close(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                let answer = Api::new(&shared.state_dir, conn, clock::now()).close(&request);
+                let answer = Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .close(&request);
                 Self::finish(shared, conn, &request);
                 answer
             })
@@ -203,7 +255,14 @@ impl ChatRoutes {
     async fn clear(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                let answer = Api::new(&shared.state_dir, conn, clock::now()).clear(&request);
+                let answer = Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .clear(&request);
                 Self::finish(shared, conn, &request);
                 answer
             })
@@ -213,10 +272,16 @@ impl ChatRoutes {
     async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now())
-                    .undo(&request, |conn, chat, token| {
-                        ChatUndo::run(shared, conn, chat, token)
-                    })
+                Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .undo(&request, |conn, chat, token| {
+                    ChatUndo::run(shared, conn, chat, token)
+                })
             })
             .await
     }
@@ -224,7 +289,14 @@ impl ChatRoutes {
     async fn seen(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).seen(&request)
+                Api::new(
+                    &shared.state_dir,
+                    &SessionHost::new(&shared.state_dir),
+                    &HostPrograms,
+                    conn,
+                    clock::now(),
+                )
+                .seen(&request)
             })
             .await
     }

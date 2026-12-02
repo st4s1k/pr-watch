@@ -1,9 +1,12 @@
 use crate::Error;
 use prw_core::check::Round;
+use prw_core::claudecli::ClaudeCli;
+use prw_core::notify::HostNotifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
+use prw_usage::hold::Hold;
 use prw_usage::Pass;
 
 use crate::record::Record;
@@ -43,7 +46,12 @@ impl SessionUsage {
         now: i64,
     ) -> Result<Option<String>, Error> {
         let passes = Self::passes(conn)?;
-        let held = prw_usage::hold::Held::check(conn, state_dir, kind.word(), now, &passes)?;
+        let held = Hold::new(state_dir, &ClaudeCli, &HostNotifier).check(
+            conn,
+            kind.word(),
+            now,
+            &passes,
+        )?;
         Ok(held.map(|held| held.refusal(now)))
     }
 }

@@ -1,6 +1,7 @@
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
@@ -20,7 +21,7 @@ impl UsagePress {
             let mut conn = store::open(&dir.db()).map_err(|why| why.to_string())?;
             let passes =
                 prw_sessions::usage::SessionUsage::passes(&conn).map_err(|why| why.line)?;
-            prw_usage::answer::Answer::new(&mut conn, &dir, clock::now(), &passes)
+            prw_usage::answer::Answer::new(&mut conn, &dir, &ClaudeCli, clock::now(), &passes)
                 .json()
                 .map_err(|why| why.line)
         })

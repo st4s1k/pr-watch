@@ -188,3 +188,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | After /clear, check the queue and the tasks before starting an in-flight agent again | dev/memory/checks.md | Started a second item agent after /clear while the first still ran; both queued and collided |
 | In away mode an item that changes a settled rule waits for the maintainer as a topic | dev/memory/talking-to-the-maintainer.md | In away mode queued an item whose text changed a settled decision, then pulled it back to later |
 | Times come from date, run in a call of its own | dev/board-window/tests/notetime.rs | Wrote guessed clock times in the away notes and a topic file |
+| A topic put off for later leaves topics/ in the same reply as a later/ item. | dev/memory/settle-reminder.md | A topic the maintainer put off stayed waiting in topics/, and the next resume asked about it again. |

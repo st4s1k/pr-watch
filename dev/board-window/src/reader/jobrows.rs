@@ -130,9 +130,14 @@ pub fn defaults() -> Vec<Job> {
 }
 
 fn held_job(job: Job, at: &At) -> Job {
+    let lead = if job.running {
+        "Running · paused by you"
+    } else {
+        "Paused by you"
+    };
     let state = match at {
-        Ok(hm) => format!("Paused by you · {hm}"),
-        Err(_) => "Paused by you".into(),
+        Ok(hm) => format!("{lead} · {hm}"),
+        Err(_) => lead.into(),
     };
     Job {
         paused: true,

@@ -399,6 +399,24 @@ fn each_jobs_row_says_its_words() {
 }
 
 #[test]
+fn a_paused_job_with_a_session_still_running_says_so() {
+    let t = Tools::new("jobs-paused-runs");
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"groom": "2026-11-06T13:20:00"}}"#,
+    );
+    let panes = vec![(prw_dev::cmds::groomcheck::SWEEP.to_string(), String::new())];
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", panes);
+    let groom = row(&rows, "groom");
+    assert_eq!(
+        (groom.running, groom.paused, groom.state.as_str()),
+        (true, true, "Running · paused by you · 13:20")
+    );
+    let idle = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert_eq!(row(&idle, "groom").state, "Paused by you · 13:20");
+}
+
+#[test]
 fn a_paused_timer_and_the_tests_job_show_paused() {
     let t = Tools::new("jobs-timers-paused");
     t.file(

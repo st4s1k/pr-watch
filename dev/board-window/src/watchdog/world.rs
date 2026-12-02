@@ -10,6 +10,8 @@ use crate::control::holds::{Holds, Kind, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
 use crate::control::{RealTmux, Tmux, World};
 use crate::loops::cmd::LoopCmd;
+use crate::loops::digs::{self, DigWorld};
+use crate::loops::gate::GateAsk;
 use crate::loops::pass::Pass;
 use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
@@ -277,6 +279,18 @@ impl WatchWorld for Real {
     fn held(&mut self) -> bool {
         self.holds().paused.contains_key(ALL)
             || !healthcheck::look(&self.ship.q.tools, Some(90.0)).green
+    }
+
+    fn dig_queued(&mut self) -> bool {
+        digs::Real::at(&self.ship.q.tools)
+            .digs()
+            .iter()
+            .any(|d| d.state != digs::Dig::PARKED)
+    }
+
+    fn dig_room(&mut self) -> bool {
+        let tools = self.ship.q.tools.clone();
+        GateAsk::has_room_quiet_at(&tools, "dig", &mut |line| self.ship.say(line))
     }
 
     fn yields(&mut self) -> bool {

@@ -67,9 +67,10 @@ impl Jobs {
 
     fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
         match key {
-            "groom" | "docsweep" if running => Err(Tips::tip("Running", key)),
+            "groom" | "docsweep" | "dig" if running => Err(Tips::tip("Running", key)),
             "groom" => Ok(cmd(&["groom-check", "start"])),
             "docsweep" => Ok(cmd(&["docsweep", "start"])),
+            "dig" => Ok(cmd(&["dig", "start"])),
             "finder" => {
                 Err("The finder starts once a day when the Refactor lane holds under 3 items.")
             }

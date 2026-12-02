@@ -1,15 +1,19 @@
 use super::pass::Pass;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
+use crate::program::Program;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
-use crate::session::{End, Opts, Settings};
+use crate::session::flags::Flags;
+use crate::session::{End, Opts};
 use crate::topics::{self, state_word};
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub const DIG: &str = "pr-watch-dig";
 const MOST_TRIES: u32 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,15 +53,25 @@ pub trait DigWorld {
     fn say(&mut self, line: &str);
 }
 
+fn rank(d: &Dig, open: bool) -> (bool, String, String) {
+    (!open, d.queued.clone(), d.topic.clone())
+}
+
 pub fn pick(digs: &[Dig], states: &dyn Fn(&str) -> String) -> Option<usize> {
     digs.iter()
         .enumerate()
         .filter(|(_, d)| d.state != Dig::PARKED)
-        .min_by_key(|(_, d)| {
-            let open = state_word(&states(&d.topic)) == "open";
-            (!open, d.queued.clone(), d.topic.clone())
-        })
+        .min_by_key(|(_, d)| rank(d, state_word(&states(&d.topic)) == "open"))
         .map(|(at, _)| at)
+}
+
+pub fn in_order(digs: &[Dig], states: &dyn Fn(&str) -> String) -> Vec<Dig> {
+    let mut all = digs.to_vec();
+    all.sort_by_key(|d| {
+        let open = state_word(&states(&d.topic)) == "open";
+        (d.state == Dig::PARKED, rank(d, open))
+    });
+    all
 }
 
 fn end_dig(w: &mut dyn DigWorld, topic: &str, why: &str) {
@@ -138,6 +152,27 @@ impl Real {
         }
     }
 
+    pub fn in_order(&mut self) -> Vec<Dig> {
+        let digs = self.digs();
+        let states: Vec<(String, String)> = digs
+            .iter()
+            .map(|d| {
+                (
+                    d.topic.clone(),
+                    self.topic_state(&d.topic).unwrap_or_default(),
+                )
+            })
+            .collect();
+        let state_of = |topic: &str| {
+            states
+                .iter()
+                .find(|(t, _)| t == topic)
+                .map(|(_, s)| s.clone())
+                .unwrap_or_default()
+        };
+        in_order(&digs, &state_of)
+    }
+
     fn topic_file(&self, topic: &str) -> PathBuf {
         DevHome::of(&self.tools).join(format!("topics/{topic}.md"))
     }
@@ -183,20 +218,13 @@ impl DigWorld for Real {
     }
 
     fn run(&mut self, d: &Dig) -> End {
-        let settings = Settings {
-            model: "sonnet".into(),
-            effort: "high".into(),
-            flows: String::new(),
-        };
-        SessionCmd::start(
+        SessionCmd::start_as(
             &self.tools,
             &self.q.branch.repo,
             &self.prompt(d),
             "dig",
-            Opts {
-                settings: Some(settings),
-                ..Opts::default()
-            },
+            Opts::default(),
+            flags(),
         )
     }
 
@@ -218,5 +246,71 @@ impl DigWorld for Real {
 
     fn say(&mut self, line: &str) {
         Pass::at(&self.tools).say(line);
+    }
+}
+
+pub fn flags() -> Flags {
+    Flags {
+        pauses: Some(String::new()),
+        ..Flags::default()
+    }
+}
+
+pub fn start_with(
+    tools: &Path,
+    has: impl Fn(&str) -> bool,
+    queued: bool,
+    spawn: impl FnOnce(&str, &str) -> Result<(), Error>,
+) -> Result<String, Error> {
+    if has(DIG) {
+        return Ok("a dig already runs".into());
+    }
+    if !queued {
+        return Ok("no dig waits".into());
+    }
+    spawn(DIG, &format!("{} dig", Program::run_line(tools)))?;
+    Ok(format!("dig started: tmux attach -t {DIG}"))
+}
+
+fn start(tools: &Path) -> Result<String, Error> {
+    use crate::control::{RealTmux, Tmux};
+    let queued = Real::at(tools)
+        .digs()
+        .iter()
+        .any(|d| d.state != Dig::PARKED);
+    start_with(
+        tools,
+        |name| RealTmux.has(name),
+        queued,
+        |name, command| {
+            RealTmux.start(name, command);
+            RealTmux
+                .has(name)
+                .then_some(())
+                .ok_or_else(|| Error::Failed("tmux did not start the dig".to_string()))
+        },
+    )
+}
+
+pub fn main(tools: &Path, args: &[String]) -> i32 {
+    match args.first().map(String::as_str) {
+        None => {
+            step(&mut Real::at(tools));
+            0
+        }
+        Some("start") => match start(tools) {
+            Ok(said) => {
+                println!("{said}");
+                0
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        },
+        Some(other) => {
+            eprintln!("dig: unknown argument {other}");
+            2
+        }
     }
 }

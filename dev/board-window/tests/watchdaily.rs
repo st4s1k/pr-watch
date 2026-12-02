@@ -1,6 +1,7 @@
 use crate::shipkit;
 use crate::watchkit;
 use prw_dev::cmds::docsweep::sweep::DOCS_SWEEP;
+use prw_dev::loops::digs::DIG;
 use prw_dev::reader::jobclock;
 use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};
 use prw_dev::watchdog::trouble::CUT;
@@ -390,4 +391,56 @@ fn a_run_going_starts_no_second() {
     w.tmux.remove(SYSTEMS);
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
+}
+
+fn dig_world() -> Made {
+    Made {
+        dig_queued: true,
+        dig_room: true,
+        ..world()
+    }
+}
+
+#[test]
+fn a_queued_dig_starts_in_its_own_tmux_session() {
+    let mut w = dig_world();
+    Daily::dig_look(&mut w);
+    assert_eq!(
+        w.started,
+        [format!(
+            "{DIG} /t/board-window/target/release/prw-dev run dig"
+        )]
+    );
+    assert_eq!(w.said, ["watchdog: dig: a topic waits, started"]);
+}
+
+#[test]
+fn a_running_dig_starts_no_second() {
+    let mut w = dig_world();
+    w.tmux.insert(DIG.into());
+    Daily::dig_look(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+}
+
+#[test]
+fn a_paused_dig_job_starts_none() {
+    let mut w = paused("dig", dig_world());
+    Daily::dig_look(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+}
+
+#[test]
+fn a_shut_gate_or_no_dig_starts_none() {
+    let mut shut = Made {
+        dig_room: false,
+        ..dig_world()
+    };
+    Daily::dig_look(&mut shut);
+    let mut none = Made {
+        dig_queued: false,
+        ..dig_world()
+    };
+    Daily::dig_look(&mut none);
+    assert_eq!(shut.started, Vec::<String>::new());
+    assert_eq!(none.started, Vec::<String>::new());
 }

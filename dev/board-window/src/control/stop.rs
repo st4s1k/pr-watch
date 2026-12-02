@@ -10,6 +10,7 @@ use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 use crate::cmds::files;
 use crate::cmds::groomcheck::SWEEP;
 use crate::cmds::told::Told;
+use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::doctors::{LANES, RUNNERS};
 use crate::ship::lane::Lane;
@@ -266,7 +267,7 @@ impl StopAll<'_> {
         for (name, _) in self.more_builders() {
             w.tmux.kill(&name);
         }
-        for name in [SWEEP, DOCS_SWEEP] {
+        for name in [SWEEP, DOCS_SWEEP, DIG] {
             w.tmux.kill(name);
         }
         self.end_sessions();

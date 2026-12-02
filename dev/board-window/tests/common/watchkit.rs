@@ -121,6 +121,8 @@ pub struct Made {
     pub app: Result<Value, String>,
     pub tells: VecDeque<Option<String>>,
     pub groom: String,
+    pub dig_queued: bool,
+    pub dig_room: bool,
     pub start_fails: bool,
     pub tables_fail: bool,
     pub started: Vec<String>,
@@ -177,6 +179,8 @@ pub fn world() -> Made {
         app: Ok(json!({"version": 1, "green": true, "checks": []})),
         tells: VecDeque::new(),
         groom: String::new(),
+        dig_queued: false,
+        dig_room: false,
         start_fails: false,
         tables_fail: false,
         started: vec![],
@@ -341,6 +345,12 @@ impl WatchWorld for Made {
     }
     fn held(&mut self) -> bool {
         self.held
+    }
+    fn dig_queued(&mut self) -> bool {
+        self.dig_queued
+    }
+    fn dig_room(&mut self) -> bool {
+        self.dig_room
     }
     fn yields(&mut self) -> bool {
         self.yields

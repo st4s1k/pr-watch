@@ -1,8 +1,11 @@
 use crate::cards::{section, Head};
+use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
-use crate::loops::digs::{Dig, DigWorld, Real};
+use crate::loops::digs::{Dig, Real};
 use crate::parts::{fact, Fact};
-use crate::read::{gate_wait, lanes};
+use crate::read::{job_session, usage};
+use crate::reader::gateheld::GatePause;
+use crate::sessionview::Target;
 use crate::theme::{
     regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, NO_GAP, SMALL_GAP, TEXT, TEXT3,
 };
@@ -11,24 +14,83 @@ use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui
 
 pub struct DigsCard;
 
+pub const RUNNING: &str = "running";
+pub const GATED: &str = "waits for the gate";
+
 impl DigsCard {
     const KEY: &str = "DIGS";
 
-    fn tone(state: &str) -> Tone {
-        if state == Dig::PARKED {
-            Tone::Warn
-        } else {
-            Tone::Plain
+    pub fn words(
+        d: &Dig,
+        ahead: Option<&str>,
+        running: Option<u64>,
+        gate: Option<&GatePause>,
+    ) -> Vec<(String, Tone)> {
+        if d.state == Dig::PARKED {
+            return vec![("Parked".into(), Tone::Warn)];
+        }
+        if let Some(minutes) = running.filter(|_| d.state == Dig::RUNNING) {
+            return vec![(format!("Running · {minutes} min"), Tone::Good)];
+        }
+        match (ahead, gate) {
+            (None, Some(g)) => {
+                let back = if g.until.is_empty() {
+                    &g.next_look
+                } else {
+                    &g.until
+                };
+                vec![
+                    ("Waits for the usage gate".into(), Tone::Warn),
+                    (format!("back {back}"), Tone::Plain),
+                ]
+            }
+            (Some(topic), _) => vec![
+                ("Queued".into(), Tone::Plain),
+                (format!("next after {topic}"), Tone::Plain),
+            ],
+            (None, None) => vec![("Queued".into(), Tone::Plain)],
         }
     }
 
-    fn heading_facts(all: &[Dig]) -> Vec<Fact> {
-        [Dig::RUNNING, Dig::QUEUED, Dig::PARKED]
+    fn word_of(
+        all: &[Dig],
+        at: usize,
+        running: Option<u64>,
+        gate: Option<&GatePause>,
+    ) -> Vec<(String, Tone)> {
+        let ahead = all[..at]
+            .iter()
+            .rev()
+            .find(|d| d.state != Dig::PARKED)
+            .map(|d| d.topic.as_str());
+        Self::words(&all[at], ahead, running, gate)
+    }
+
+    fn heading_facts(all: &[Dig], running: Option<u64>, gate: Option<&GatePause>) -> Vec<Fact> {
+        let mut counts: Vec<(&str, usize, Tone)> = vec![
+            (RUNNING, 0, Tone::Plain),
+            (GATED, 0, Tone::Warn),
+            ("queued", 0, Tone::Plain),
+            ("parked", 0, Tone::Warn),
+        ];
+        for at in 0..all.len() {
+            let first = Self::word_of(all, at, running, gate)
+                .into_iter()
+                .next()
+                .map(|(word, _)| word)
+                .unwrap_or_default();
+            let slot = match first.as_str() {
+                "Parked" => 3,
+                "Queued" => 2,
+                "Waits for the usage gate" => 1,
+                _ => 0,
+            };
+            counts[slot].1 += 1;
+        }
+        counts
             .into_iter()
-            .filter_map(|state| {
-                let count = all.iter().filter(|d| d.state == state).count();
-                (count > 0).then(|| fact(count, state, Self::tone(state)))
-            })
+            .filter(|(_, count, _)| *count > 0)
+            .map(|(word, count, tone)| fact(count, word, tone))
             .collect()
     }
 
@@ -36,14 +98,13 @@ impl DigsCard {
         let Some(tools) = b.tools.clone() else { return };
         let all = b
             .digs
-            .get_or_insert_with(|| Real::at(&tools).digs())
+            .get_or_insert_with(|| Real::at(&tools).in_order())
             .clone();
-        let waits = lanes(&b.read)
-            .iter()
-            .find(|l| l.key == "tools")
-            .and_then(gate_wait);
+        let live = job_session(&b.read, "dig");
+        let minutes = live.as_ref().map(|s| s.minutes);
+        let gate = usage(&b.read).held;
         let head = Head::new(Self::KEY, "Digs")
-            .facts(Self::heading_facts(&all))
+            .facts(Self::heading_facts(&all, minutes, gate.as_ref()))
             .icon(Some(Icon::Log));
         section(
             ui,
@@ -51,7 +112,7 @@ impl DigsCard {
             false,
             head,
             |_, _| {},
-            |ui, _| {
+            |ui, b| {
                 ui.add_space(SMALL_GAP);
                 if all.is_empty() {
                     ui.add(Label::new(
@@ -60,14 +121,22 @@ impl DigsCard {
                             .color(TEXT3),
                     ));
                 }
-                for d in &all {
-                    Self::row(ui, d, waits.as_deref());
+                for at in 0..all.len() {
+                    let words = Self::word_of(&all, at, minutes, gate.as_ref());
+                    let shown = live.as_ref().filter(|_| all[at].state == Dig::RUNNING);
+                    Self::row(ui, b, &all[at], &words, shown);
                 }
             },
         );
     }
 
-    fn row(ui: &mut Ui, d: &Dig, waits: Option<&str>) {
+    fn row(
+        ui: &mut Ui,
+        b: &mut Board,
+        d: &Dig,
+        words: &[(String, Tone)],
+        live: Option<&crate::reader::sessions::RunnerSession>,
+    ) {
         let (rect, _) =
             ui.allocate_exact_size(vec2(ui.available_width(), CONTROL_HIGH), Sense::hover());
         let mut inner = ui.new_child(
@@ -80,15 +149,40 @@ impl DigsCard {
             Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(TEXT))
                 .wrap_mode(TextWrapMode::Extend),
         );
-        let word = waits.filter(|_| d.state == Dig::QUEUED).unwrap_or(&d.state);
-        let colour = if d.state == Dig::PARKED {
-            Tone::Warn.colour()
-        } else {
-            TEXT3
-        };
-        inner.add(
-            Label::new(RichText::new(word).font(regular(BODY)).color(colour))
-                .wrap_mode(TextWrapMode::Extend),
-        );
+        for (word, tone) in words {
+            let colour = if *tone == Tone::Plain {
+                TEXT3
+            } else {
+                tone.colour()
+            };
+            inner.add(
+                Label::new(RichText::new(word).font(regular(BODY)).color(colour))
+                    .wrap_mode(TextWrapMode::Extend),
+            );
+        }
+        if let Some(s) = live {
+            if Controls::action(
+                &mut inner,
+                b,
+                Icon::Session,
+                "Session",
+                &d.topic,
+                Kind::Plain,
+                vec![],
+            ) {
+                b.open_session("digs", Target::of_runner(s));
+            }
+            if Controls::action(
+                &mut inner,
+                b,
+                Icon::Log,
+                "Log",
+                &d.topic,
+                Kind::Plain,
+                vec![],
+            ) {
+                b.log = true;
+            }
+        }
     }
 }

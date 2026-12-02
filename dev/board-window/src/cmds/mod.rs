@@ -54,6 +54,7 @@ pub mod unpark;
 pub mod usage;
 
 use crate::control;
+use crate::loops::digs;
 use crate::queue::priority::{Priorities, Setter};
 use crate::queue::Queue;
 use crate::ship::lints::{self, Lints};
@@ -129,10 +130,10 @@ const HELP: &[(&str, &str, &str)] = &[
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
     ("target-sweep", "stamp <folder> | used <folder> | drop <folder> | drop --hook | net", "cargo's build files deleted once their use is over: stamp before a runner's build and used after it (cargo-sweep deletes what the build did not read, and the incremental files); drop: an ended worktree's target/ folders, unless in use (--hook: the SubagentStop hook's agent worktree); net: the watchdog's, at most hourly, a work folder's or agent worktree's target/ idle 24 h, or any not in use under 30 GB free. Each delete says its GB in queue.log; always exit 0 but a cargo-sweep error."),
     ("test-sweep", "<folder>", "what dead test processes left in the temp folder goes (prw-sandbox-<pid>-<n> and prw-alone-<pid> folders, and the session hosts they started): runs <folder>/target/debug/sweep-leftovers, the testkit's sweep, at the end of a session, a cargo check and a tests job run; says nothing when <folder> never built it."),
-    ("pause", "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", "the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.\nWith a job (groom, docsweep, doctor, errors): A job's next start waits, and a running session finishes."),
+    ("pause", "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|doctor|errors]", "the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.\nWith a job (groom, dig, docsweep, doctor, errors): A job's next start waits, and a running session finishes."),
     ("say", "<lane> [--by <name>] \"<line>\"", "writes a step line for a lane worked by hand to queue.log and live.log."),
     ("plan", "<id> <folder> [--wrong <why>]", "plans a queued item built by hand, on its lane's plan model and effort for its size, and holds it from the runners for 12 hours at most: READY <plan file>, its lane, then the part's plan. Exit 1: no plan."),
-    ("resume", "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
+    ("resume", "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|doctor|errors]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
     ("pause-at", "<queue|bugs|testfix|tools|refactor> [<title>]", "that runner pauses before the item <title>; no title takes the mark away (the board's ‖)."),
     ("status", "", "what runs, the tests job's state, who holds the lock on origin, and the log's last lines."),
     ("start-queue", "", "the feature runner alone runs (the board's Start on its row); the others stay as they are."),
@@ -159,7 +160,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
     ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
-    ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the tools runner runs it on Sonnet when the gate is open"),
+    ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the watchdog runs it as the Dig job"),
+    ("dig", "[start]", "one queued dig, open topics first, in its own session on the Dig job's model, effort and source: the watchdog's call in tmux pr-watch-dig; start: the devboard's Run now, at once, none while one runs"),
     ("queue-propose", queuepropose::ARGS, queuepropose::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("groom", groom::ARGS, groom::HELP),
@@ -326,6 +328,7 @@ pub fn main(args: &[String]) -> i32 {
         "queuedir" => return queuedir::main(&tools, &args[1..]),
         "queue-add" => return queueadd::main(&tools, &args[1..]),
         "dig-add" => return digadd::DigAdd::main(&tools, &args[1..]),
+        "dig" => return digs::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
         "priority" => {
             return Priorities::of(&Queue::at(&tools))

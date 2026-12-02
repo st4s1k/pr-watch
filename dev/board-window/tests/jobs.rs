@@ -38,6 +38,7 @@ fn there_is_a_row_for_each_job() {
         names,
         [
             ("groom", "Groom"),
+            ("dig", "Dig"),
             ("docsweep", "Docs sweep"),
             ("doctor", "Doctors"),
             ("triage", "Errors triage"),
@@ -51,6 +52,7 @@ fn there_is_a_row_for_each_job() {
     let jobs = card(&h, "JOBS").frame;
     for name in [
         "Groom",
+        "Dig",
         "Docs sweep",
         "Doctors",
         "Errors triage",
@@ -150,8 +152,8 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
         );
         assert_eq!(
             button.accesskit_node().is_disabled(),
-            !["groom", "docsweep"].contains(&job.key.as_str()),
-            "{}: Groom and Docs sweep start by hand, the others do not",
+            !["groom", "dig", "docsweep"].contains(&job.key.as_str()),
+            "{}: Groom, Dig and Docs sweep start by hand, the others do not",
             job.name
         );
     }

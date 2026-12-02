@@ -2,6 +2,7 @@ use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::groomcheck::SWEEP;
 use crate::devchat::NAME as DEV;
+use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::DAY;
@@ -141,6 +142,17 @@ impl Daily {
 
     pub(super) fn paused(w: &mut dyn WatchWorld, job_key: &str) -> bool {
         w.holds().paused.contains_key(pause_id(job_key))
+    }
+
+    pub fn dig_look(w: &mut dyn WatchWorld) {
+        if Daily::paused(w, "dig") || w.has(DIG) || w.held() || !w.dig_queued() || !w.dig_room() {
+            return;
+        }
+        w.start(
+            DIG,
+            &format!("{} dig", Program::run_line(Path::new(&w.tools()))),
+        );
+        w.say("watchdog: dig: a topic waits, started");
     }
 
     pub fn groom_look(w: &mut dyn WatchWorld) {

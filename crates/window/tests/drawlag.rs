@@ -72,3 +72,11 @@ fn a_slow_draw_on_a_watched_pane_is_still_a_lag() {
         vec![("api#1".into(), "ended".into(), 9)]
     );
 }
+
+#[test]
+fn a_change_seen_by_frames_too_far_apart_is_not_a_lag() {
+    let mut lag = DrawLag::new(1_000);
+    lags_of(&mut lag, "ending", 900, 1_001);
+    lags_of(&mut lag, "ending", 900, 1_019);
+    assert_eq!(lags_of(&mut lag, "ended", 1_020, 1_038), vec![]);
+}

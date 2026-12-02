@@ -1,7 +1,7 @@
 use crate::reviews::Reviews;
 use std::collections::HashMap;
 
-const AWAY_AFTER: i64 = 20;
+const AWAY_AFTER: i64 = 12;
 
 #[derive(Clone, Copy)]
 struct Watched {

@@ -4,6 +4,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::config::Settings;
+use prw_core::github::Github;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 use prw_merge::branch::Branch;
 use prw_merge::waits::Waits;
@@ -16,7 +18,9 @@ type Press = fn(&mut Ctx, &StateDir, &Value) -> (u16, Value);
 
 const PRESSES: [(&str, Press); 8] = [
     ("/api/approve", |ctx, dir, request| {
-        prw_reviews::Approve::press(ctx, dir, request)
+        let github = Github::find();
+        let writes = github.as_ref().map(|github| github as &dyn PrWrites);
+        prw_reviews::Approve::of(dir, writes).press(ctx, request)
     }),
     ("/api/waits/set", |ctx, _, request| {
         Waits::press_set(ctx, request)

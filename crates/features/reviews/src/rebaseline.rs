@@ -1,25 +1,30 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts;
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
-use prw_core::github::{Facts, Github};
+use prw_core::git::{said, Git};
+use prw_core::github::Facts;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_push::rangediff::{Compared, Span};
 use std::fmt::Write as _;
 
-pub(crate) struct RebaseLine;
+pub(crate) struct RebaseLine<'a> {
+    state_dir: &'a StateDir,
+    git: &'a dyn Git,
+    branches: &'a dyn Branches,
+}
 
-impl RebaseLine {
-    pub fn of(
-        state_dir: &StateDir,
-        repo: &Repo,
-        number: u64,
-        facts: &Facts,
-        old: &str,
-    ) -> Option<String> {
-        let git = GitCli::find().ok()?;
-        let github = Github::find().ok()?;
-        let checkouts = checkouts::Checkouts::new(state_dir, &git, &github);
+impl<'a> RebaseLine<'a> {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+        Self {
+            state_dir,
+            git,
+            branches,
+        }
+    }
+
+    pub fn line(&self, repo: &Repo, number: u64, facts: &Facts, old: &str) -> Option<String> {
+        let git = self.git;
+        let checkouts = checkouts::Checkouts::new(self.state_dir, git, self.branches);
         let clone = match checkouts
             .clone_fetch(repo, &[&facts.base])
             .and_then(|_| checkouts.clone_fetch_pr(repo, number))
@@ -29,17 +34,13 @@ impl RebaseLine {
         };
         let new = facts.head.as_str();
         for head in [old, new] {
-            let commit = format!("{head}^{{commit}}");
-            if git.run(&clone, &["cat-file", "-e", &commit]).is_err() {
-                let _ = git.run(&clone, &["fetch", "--quiet", "origin", head]);
+            if !git.has_commit(&clone, head) {
+                let _ = git.fetch(&clone, &[head.to_string()]);
             }
         }
-        let before = |one: &str, other: &str| {
-            git.run(&clone, &["merge-base", "--is-ancestor", one, other])
-                .is_ok()
-        };
+        let before = |one: &str, other: &str| git.is_ancestor(&clone, one, other);
         let pr_ref = format!("refs/remotes/pr/{number}");
-        if let Ok(now) = git.run(&clone, &["rev-parse", "--verify", &pr_ref]) {
+        if let Some(now) = git.resolve(&clone, &pr_ref) {
             if now != new && !before(&now, new) {
                 return Some(Self::moved(repo, number, new, &now));
             }
@@ -48,10 +49,10 @@ impl RebaseLine {
             return None;
         }
         let main = format!("refs/remotes/origin/{}", facts.base);
-        let bases = |head: &str| git.run(&clone, &["merge-base", head, &main]);
+        let bases = |head: &str| git.merge_base(&clone, head, &main);
         let pairs = match (bases(old), bases(new)) {
             (Ok(old_base), Ok(new_base)) => Compared::pairs(
-                &git,
+                git,
                 &clone,
                 Span {
                     base: &old_base,
@@ -96,3 +97,7 @@ impl RebaseLine {
         format!("after the rebase: not compared ({why})\n")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/rebaseline.rs"]
+mod tests;

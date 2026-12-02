@@ -93,7 +93,7 @@ impl<'a> View<'a> {
         };
         let doing = ChatSession::live(self.conn, &chat);
         let session = doing.as_ref().map_or_else(
-            || ChatSession::of(self.state_dir, &chat).name(self.conn),
+            || ChatSession::name(self.state_dir, self.conn, &chat),
             |record| record.id.clone(),
         );
         let public = Spec::public(&chat);

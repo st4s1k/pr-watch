@@ -1,3 +1,5 @@
+use prw_core::claudecli::ClaudeCli;
+use prw_core::notify::HostNotifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
@@ -137,8 +139,8 @@ impl Start {
             }
         }
         let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-        if let Some(held) =
-            prw_usage::hold::Held::check(ctx.conn, state_dir, "review", ctx.now, &passes)?
+        if let Some(held) = prw_usage::hold::Hold::new(state_dir, &ClaudeCli, &HostNotifier)
+            .check(ctx.conn, "review", ctx.now, &passes)?
         {
             holds.push(Hold {
                 limit: Some(held.limit.into()),

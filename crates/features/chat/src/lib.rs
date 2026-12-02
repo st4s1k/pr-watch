@@ -18,3 +18,7 @@ pub mod words;
 
 pub use error::Error;
 pub use session::register;
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod world;

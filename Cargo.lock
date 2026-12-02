@@ -4591,6 +4591,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "jsonschema",
+ "mockall",
  "prw-core",
  "prw-sessions",
  "rusqlite",
@@ -4956,6 +4957,7 @@ name = "prw-usage"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "mockall",
  "num-traits",
  "prw-core",
  "prw-errors",

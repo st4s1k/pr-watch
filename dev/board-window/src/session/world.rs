@@ -714,7 +714,7 @@ impl World for Real {
         let (parent, message) = tip.stdout.split_once('\0')?;
         let parent = parent.split_whitespace().next().unwrap_or("").to_string();
         if message.trim().ends_with("READY") && !parent.is_empty() {
-            git.run(&dir, &["checkout", "-B", branch, &parent], "");
+            git.run(&dir, &["branch", "-f", branch, &parent], "");
         }
         Some((parent, message.to_string()))
     }

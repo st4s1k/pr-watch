@@ -257,14 +257,12 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                     format!("the item's whole new text, build what the commit lacks:\n{text}");
                 handed(q, lane, &title, &whole)
             }),
-            &format!(
-                "part: {title}{}",
-                if more.is_empty() {
-                    String::new()
-                } else {
-                    format!(" ({more})")
-                }
-            ),
+            // A part names its commit; a rewrite by hand names none and is no part, so Done never reads it as one.
+            &if more.is_empty() {
+                format!("rewritten: {title}")
+            } else {
+                format!("part: {title} ({more})")
+            },
         ),
         "replace-part" => edited(
             q,

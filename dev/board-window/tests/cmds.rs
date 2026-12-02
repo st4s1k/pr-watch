@@ -669,6 +669,74 @@ fn overlap_names_the_queued_items_that_share_files() {
     assert_eq!(run(&["overlap"]).0, Some(2));
 }
 
+fn overlap_world(name: &str) -> (PathBuf, PathBuf) {
+    let repo = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("overlap-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&repo);
+    let t = repo.join("dev");
+    fs::create_dir_all(repo.join("bin")).unwrap();
+    fs::create_dir_all(t.join("queue/tools")).unwrap();
+    fs::create_dir_all(t.join("queue/items")).unwrap();
+    fs::write(repo.join("bin/a.rs"), "x").unwrap();
+    let ok = |a: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(a)
+            .status()
+            .unwrap()
+            .success()
+    };
+    assert!(ok(&["init", "-q"]));
+    assert!(ok(&["add", "-A"]));
+    for id in ["item-x1", "x2", "item-x2"] {
+        let json = json!({"id": id, "title": format!("T {id}"), "size": "S", "kind": "feature", "lane": "tools", "content": [format!("items/{id}.md")]});
+        fs::write(t.join(format!("queue/tools/{id}.json")), json.to_string()).unwrap();
+        fs::write(t.join(format!("queue/items/{id}.md")), "Edit bin/a.rs.").unwrap();
+    }
+    (repo, t)
+}
+
+fn overlap_run(repo: &Path, t: &Path, arg: &str) -> (Option<i32>, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "overlap", arg])
+        .env("PR_WATCH_TOOLS", t)
+        .env("PR_WATCH_REPO", repo)
+        .output()
+        .unwrap();
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).trim().to_string(),
+        String::from_utf8_lossy(&out.stderr).trim().to_string(),
+    )
+}
+
+#[test]
+fn overlap_finds_an_item_by_its_bare_id() {
+    let (repo, t) = overlap_world("bare");
+    let bare = overlap_run(&repo, &t, "x1");
+    assert_eq!(bare.0, Some(0));
+    assert_eq!(bare, overlap_run(&repo, &t, "item-x1"));
+}
+
+#[test]
+fn overlap_takes_the_id_as_given_before_the_prefixed_one() {
+    let (repo, t) = overlap_world("given");
+    let got = overlap_run(&repo, &t, "x2");
+    assert_eq!(got.0, Some(0));
+    assert!(got.1.contains("tools/item-x1"), "{got:?}");
+    assert!(got.1.contains("tools/item-x2"), "{got:?}");
+    assert!(!got.1.contains("tools/x2 "), "{got:?}");
+}
+
+#[test]
+fn overlap_says_no_item_named_when_none_matches() {
+    let (repo, t) = overlap_world("none");
+    let got = overlap_run(&repo, &t, "nope");
+    assert_eq!(got.0, Some(1));
+    assert!(got.2.contains("overlap: no item named nope"), "{got:?}");
+}
+
 #[test]
 fn gate_set_says_what_changed_and_who() {
     let t = tools("gate-says");

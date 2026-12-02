@@ -99,21 +99,22 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
             out
         })
     };
-    let named: Vec<&Queued> = match all
-        .iter()
-        .filter(|q| !q.later)
-        .find(|q| q.id == *arg || q.title == *arg)
+    let prefixed = format!("item-{arg}");
+    let open = || all.iter().filter(|q| !q.later);
+    let named: Vec<&Queued> = match open()
+        .find(|q| q.id == *arg)
+        .or_else(|| open().find(|q| q.id == prefixed))
+        .or_else(|| open().find(|q| q.title == *arg))
     {
         Some(q) => vec![q],
-        None => all
-            .iter()
-            .filter(|q| !q.later && q.title.starts_with(arg.as_str()))
+        None => open()
+            .filter(|q| q.title.starts_with(arg.as_str()))
             .collect(),
     };
     let me = match named.as_slice() {
         [] => {
             return Err(Error::Refused(format!(
-                "overlap: no queued item {arg}{}",
+                "overlap: no item named {arg}{}",
                 notread(&bad)
             )))
         }

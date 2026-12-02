@@ -69,13 +69,14 @@ impl FixWords<'_> {
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => {
                 let github = Github::find().map_err(|e| refused(e.to_string()))?;
-                SessionWords::new(state_dir, &github, &github, &HostPrograms)
+                SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
                     .threads(&self.app.watched(pr.repo())?, &pr)
             }
             Fix::Resolve { repo, thread } => {
                 let github = Github::find().map_err(|e| refused(e.to_string()))?;
-                let said = SessionWords::new(state_dir, &github, &github, &HostPrograms)
-                    .resolve(&self.app.watched(repo)?, thread)?;
+                let said =
+                    SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
+                        .resolve(&self.app.watched(repo)?, thread)?;
                 Picture::thread_resolved(&mut ctx, thread)?;
                 Ok(said)
             }

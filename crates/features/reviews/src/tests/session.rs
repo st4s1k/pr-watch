@@ -1,3 +1,4 @@
+use prw_core::branches::MockBranches;
 use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
@@ -20,6 +21,7 @@ struct World {
     reg: Registry,
     reads: MockPrReads,
     writes: MockPrWrites,
+    branches: MockBranches,
     programs: MockPrograms,
 }
 
@@ -41,6 +43,7 @@ impl World {
             reg,
             reads: MockPrReads::new(),
             writes: MockPrWrites::new(),
+            branches: MockBranches::new(),
             programs: MockPrograms::new(),
         }
     }
@@ -86,7 +89,14 @@ impl World {
 
     fn run<T>(&mut self, act: impl FnOnce(&SessionWords, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
-        let words = SessionWords::new(&state_dir, &self.reads, &self.writes, &self.programs);
+        let words = SessionWords::new(
+            &state_dir,
+            &self.reads,
+            &self.writes,
+            &self.branches,
+            None,
+            &self.programs,
+        );
         let mut ctx = Ctx {
             conn: &mut self.conn,
             state_dir: &state_dir,

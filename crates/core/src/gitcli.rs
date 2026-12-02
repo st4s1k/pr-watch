@@ -275,6 +275,36 @@ impl Git for GitCli {
         self.run(dir, &["diff", &format!("{old}..{new}")])
     }
 
+    fn path_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed> {
+        let range = format!("{old}..{new}");
+        let (_, out) = self.read(dir, &["diff", "--no-color", &range, "--", path], &[])?;
+        Ok(out)
+    }
+
+    fn merge_tree(
+        &self,
+        dir: &Path,
+        ours: &str,
+        theirs: &str,
+    ) -> Result<(String, Vec<String>), Failed> {
+        let args = [
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            ours,
+            theirs,
+        ];
+        let (_, out) = self.read(dir, &args, &[1])?;
+        let mut lines = out.lines();
+        let tree = lines.next().unwrap_or_default().to_string();
+        let files = lines
+            .take_while(|line| !line.is_empty())
+            .map(String::from)
+            .collect();
+        Ok((tree, files))
+    }
+
     fn show(&self, dir: &Path, rev: &str, path: &str) -> Result<String, Failed> {
         let (_, out) = self.read(dir, &["show", &format!("{rev}:{path}")], &[])?;
         Ok(out)

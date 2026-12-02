@@ -2,18 +2,24 @@ use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
-
-use prw_core::github::Github;
+use prw_core::GithubError;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
 use crate::claim::Claim;
 use crate::lock::Lock;
 
-pub struct Approve;
+pub struct Approve<'a> {
+    state_dir: &'a StateDir,
+    writes: Result<&'a dyn PrWrites, &'a GithubError>,
+}
 
-impl Approve {
-    pub fn press(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> (u16, Value) {
+impl<'a> Approve<'a> {
+    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn PrWrites, &'a GithubError>) -> Self {
+        Self { state_dir, writes }
+    }
+
+    pub fn press(&self, ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         let (name, head) = (
             request["repo"].as_str().unwrap_or_default(),
             request["head"].as_str().unwrap_or_default(),
@@ -21,7 +27,10 @@ impl Approve {
         let number = request["pr"].as_u64().unwrap_or(0);
         let said =
             |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
-        let Some(repo) = Settings::of(state_dir).repo(name).filter(|_| number > 0) else {
+        let Some(repo) = Settings::of(self.state_dir)
+            .repo(name)
+            .filter(|_| number > 0)
+        else {
             return said(
                 400,
                 false,
@@ -32,9 +41,15 @@ impl Approve {
         if let Some(refused) = Self::refusal(ctx, &key, head) {
             return said(409, false, refused);
         }
-        let approved =
-            Github::find().and_then(|github| github.approve(&repo, number, head).landed());
-        if let Err(line) = approved {
+        let refused = match self.writes {
+            Ok(writes) => writes
+                .approve(&repo, number, head)
+                .landed()
+                .err()
+                .map(|why| why.to_string()),
+            Err(missing) => Some(missing.to_string()),
+        };
+        if let Some(line) = refused {
             return said(
                 502,
                 false,
@@ -78,3 +93,7 @@ impl Approve {
             })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/approve.rs"]
+mod tests;

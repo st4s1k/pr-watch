@@ -1,7 +1,6 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts;
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::{said, Git};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -18,9 +17,21 @@ const CONTEXT: usize = 6;
 const MAX_PRINT: usize = 400;
 const MARKER: &str = "<!-- pr-watch:conflict-suggestions -->";
 
-pub struct ConflictPass;
+pub struct ConflictPass<'a> {
+    state_dir: &'a StateDir,
+    git: &'a dyn Git,
+    branches: &'a dyn Branches,
+}
 
-impl ConflictPass {
+impl<'a> ConflictPass<'a> {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+        Self {
+            state_dir,
+            git,
+            branches,
+        }
+    }
+
     fn kind() -> &'static Kind {
         Kind::find("conflict").expect("the conflict kind")
     }
@@ -69,8 +80,8 @@ impl ConflictPass {
     }
 
     pub fn start(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
@@ -86,42 +97,23 @@ impl ConflictPass {
         if !picture.conflicts {
             return Ok(stop);
         }
-        let git = GitCli::find().map_err(refused)?;
-        let github = Github::find().map_err(refused)?;
-        let clone = checkouts::Checkouts::new(state_dir, &git, &github)
+        let git = self.git;
+        let clone = checkouts::Checkouts::new(self.state_dir, git, self.branches)
             .clone_fetch(repo, &[&picture.base, &picture.branch])
             .map_err(refused)?;
         let main = format!("refs/remotes/origin/{}", picture.base);
         let head = picture.head.as_str();
-        let git_text = |args: &[&str]| git.read(&clone, args, &[]).map(|(_, out)| out);
         let base = git
-            .run(&clone, &["merge-base", &main, head])
+            .merge_base(&clone, &main, head)
             .map_err(|why| refused(said(why)))?;
-        let (_, merged) = git
-            .read(
-                &clone,
-                &[
-                    "merge-tree",
-                    "--write-tree",
-                    "--name-only",
-                    "--no-messages",
-                    &main,
-                    head,
-                ],
-                &[1],
-            )
+        let (tree, files) = git
+            .merge_tree(&clone, &main, head)
             .map_err(|why| refused(said(why)))?;
-        let mut parts = merged.lines();
-        let tree = parts.next().unwrap_or_default().to_string();
-        let files: Vec<String> = parts
-            .take_while(|line| !line.is_empty())
-            .map(String::from)
-            .collect();
         if files.is_empty() {
             return Ok(stop);
         }
         keep::Keep::on(ctx.conn).note_put(FILES, &key, &files.join("\n"))?;
-        let file = Kind::file_of(state_dir, session, FILE);
+        let file = Kind::file_of(self.state_dir, session, FILE);
         if let Some(folder) = file.parent() {
             let _ = std::fs::create_dir_all(folder);
         }
@@ -131,17 +123,19 @@ impl ConflictPass {
         "PR {number} of {}: head {}, main {}, the PR's base on main {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
         repo.repo,
         short_sha(head),
-        short_sha(&git.run(&clone, &["rev-parse", &main]).unwrap_or_default()),
+        short_sha(&git.resolve(&clone, &main).unwrap_or_default()),
         short_sha(&base),
         files.join(", "),
         file.display()
     );
         for name in &files {
-            let theirs = git_text(&["diff", "--no-color", &format!("{base}..{head}"), "--", name])
+            let theirs = git
+                .path_diff(&clone, &base, head, name)
                 .map_err(|why| refused(said(why)))?;
-            let ours = git_text(&["diff", "--no-color", &format!("{base}..{main}"), "--", name])
+            let ours = git
+                .path_diff(&clone, &base, &main, name)
                 .map_err(|why| refused(said(why)))?;
-            let merged = git_text(&["show", &format!("{tree}:{name}")]).unwrap_or_default();
+            let merged = git.show(&clone, &tree, name).unwrap_or_default();
             let hunk = Self::hunks(&merged);
             let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- main's change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
             &base[..base.len().min(7)],
@@ -218,3 +212,7 @@ impl ConflictPass {
         Ok(said)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/conflictpass.rs"]
+mod tests;

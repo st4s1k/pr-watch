@@ -18,3 +18,9 @@ Why: the dig on 2026-11-30 (`~/.pr-watch-dev/topics/usage-modes.md`) found nine 
 used only `calendar`, `share` and `whole`, and `share` was cut by hand from 20 to 8 as the week went on. The
 maintainer, 2026-11-28: "I think we have too many modes". The maintainer said "ok" on 2026-11-30 to
 [usage-modes-1], [usage-modes-2] and [usage-modes-3].
+
+Changed 2026-12-02: `workdays` keeps a measured reserve, not fixed day steps. The gate reads what PR Watch and the
+maintainer's own sessions (the dev chat too) used per day this week. It keeps that rate times the days left to the
+reset. Builds get the rest. Why: a fixed keep of 42 took each busy day of job work out of the tools lane's share.
+The maintainer, 2026-12-02: "adjust the limit for the PR Watch and My Sessions (like this one) usage dynamically",
+then "ok" to the measured reserve.

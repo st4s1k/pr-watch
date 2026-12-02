@@ -388,3 +388,55 @@ fn a_drag_pins_one_row_and_a_later_72_h_jump_still_moves_the_others() {
     queued(&w, "m2", json!({"queued": "2026-01-01 00:00"}));
     assert_eq!(order(&w), ["m3", "m2", "m1"]);
 }
+
+#[test]
+fn the_dev_chat_sets_urgent_and_the_file_says_so() {
+    let w = items("priority-dev-chat", "app");
+    let told = set(&w.q, &["queue", "first-item", "urgent"], &agent("dev-chat"));
+    assert_eq!(told.code, 0, "{told:?}");
+    let kept = read(&w, "app/first-item.json");
+    assert_eq!(
+        (kept.priority, kept.priority_by.as_deref()),
+        (Some(Priority::Urgent), Some("dev-chat"))
+    );
+    assert_eq!(said(&w.q), ["priority urgent: First item. (by dev-chat)"]);
+}
+
+#[test]
+fn the_dev_chat_raises_a_maintainers_priority_to_urgent_and_never_lowers_it() {
+    let w = items("priority-dev-chat-raise", "app");
+    assert_eq!(
+        set(&w.q, &["queue", "first-item", "low"], &Setter::Maintainer).code,
+        0
+    );
+    let lowered = set(&w.q, &["queue", "first-item", "high"], &agent("dev-chat"));
+    assert_eq!(
+        (lowered.code, lowered.out.as_str()),
+        (2, "\"First item.\" keeps the maintainer's priority\n")
+    );
+    let raised = set(&w.q, &["queue", "first-item", "urgent"], &agent("dev-chat"));
+    assert_eq!(raised.code, 0, "{raised:?}");
+    assert_eq!(
+        read(&w, "app/first-item.json").priority,
+        Some(Priority::Urgent)
+    );
+}
+
+#[test]
+fn the_groom_does_not_change_a_dev_chat_urgent() {
+    let w = items("priority-dev-chat-kept", "app");
+    assert_eq!(
+        set(&w.q, &["queue", "first-item", "urgent"], &agent("dev-chat")).code,
+        0
+    );
+    let refused = set(&w.q, &["queue", "first-item", "low"], &agent("groom"));
+    assert_eq!(
+        (refused.code, refused.out.as_str()),
+        (2, "\"First item.\" keeps the dev-chat's priority\n")
+    );
+    let kept = read(&w, "app/first-item.json");
+    assert_eq!(
+        (kept.priority, kept.priority_by.as_deref()),
+        (Some(Priority::Urgent), Some("dev-chat"))
+    );
+}

@@ -3,7 +3,7 @@ use super::world::{load, Entry, Place, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::say;
 use crate::program::Program;
-use crate::queue::priority::MAINTAINER;
+use crate::queue::priority::Setter;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
@@ -109,7 +109,7 @@ fn highs(w: &World, now: i64, lifted: &[String]) -> Vec<Move> {
         let Some((h, _)) = l.head.filter(|(h, _)| {
             h.place == Place::Queued
                 && !lifted.contains(&h.item.id)
-                && h.item.priority_by.as_deref() != Some(MAINTAINER)
+                && !Setter::holds(h.item.priority_by.as_deref())
         }) else {
             continue;
         };

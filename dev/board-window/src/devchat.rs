@@ -21,7 +21,15 @@ impl DevChat {
     }
 
     pub fn is(hook: &Value) -> bool {
-        Self::name(hook).as_deref() == Some(NAME)
+        Self::name(hook).is_some_and(|name| Self::is_name(&name))
+    }
+
+    pub fn is_name(name: &str) -> bool {
+        name == NAME
+            || name
+                .strip_prefix(NAME)
+                .and_then(|rest| rest.strip_prefix('-'))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
     }
 }
 

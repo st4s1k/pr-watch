@@ -40,19 +40,25 @@ impl<'a> Launcher<'a> {
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, prw_guard::spec(job.kind).resumes, None, "")
+        self.start_as(job, prw_guard::spec(job.kind).resumes, None, "", None)
     }
 
     pub fn start_resuming(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, true, None, "")
+        self.start_as(job, true, None, "", None)
     }
 
     pub fn start_from(&self, job: &Job, claude: &str) -> Result<Started, Error> {
-        self.start_as(job, false, Some(claude), "")
+        self.start_as(job, false, Some(claude), "", None)
     }
 
-    pub fn start_chat(&self, job: &Job, own: &str) -> Result<Started, Error> {
-        self.start_as(job, false, None, own)
+    pub fn start_chat(&self, job: &Job, own: &str, name: &str) -> Result<Started, Error> {
+        self.start_as(
+            job,
+            false,
+            None,
+            own,
+            Some(name).filter(|name| !name.is_empty()),
+        )
     }
 
     fn start_as(
@@ -61,6 +67,7 @@ impl<'a> Launcher<'a> {
         resumes: bool,
         from: Option<&str>,
         own: &str,
+        named: Option<&str>,
     ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
@@ -72,7 +79,7 @@ impl<'a> Launcher<'a> {
         }
         let claude = env::claude()?;
         let wanted = Record {
-            id: job.name(),
+            id: named.map_or_else(|| job.name(), str::to_string),
             kind: job.kind,
             key: job.ticket.into(),
             pr: job.pr_key(),
@@ -206,7 +213,7 @@ impl<'a> Launcher<'a> {
         let state_dir = self.state_dir;
         let (id, prw) = (
             &session.id,
-            std::env::current_exe().map_err(|why| Error::Io {
+            prw_core::session::start::program().map_err(|why| Error::Io {
                 step: "the prw program is not found",
                 why,
             })?,

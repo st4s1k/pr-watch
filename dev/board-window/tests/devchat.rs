@@ -171,3 +171,10 @@ fn any_tab_may_quiz_the_maintainer() {
     assert_eq!(quiz(json!({"session_title": "pr-watch-dev"})), None);
     assert_eq!(quiz(json!({})), None);
 }
+
+#[test]
+fn dev_chat_is_also_a_numbered_name() {
+    assert!(DevChat::is(&json!({"session_title": "pr-watch-dev-2"})));
+    assert!(!DevChat::is(&json!({"session_title": "pr-watch-dev-"})));
+    assert!(!DevChat::is(&json!({"session_title": "pr-watch-dev-x"})));
+}

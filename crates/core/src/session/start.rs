@@ -1,7 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 use crate::statedir::StateDir;
+use std::io;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use super::client::Client;
@@ -25,6 +27,19 @@ pub struct Setup {
 
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(60);
+
+static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn use_program(path: PathBuf) {
+    let _ = PROGRAM.set(path);
+}
+
+pub fn program() -> io::Result<PathBuf> {
+    match PROGRAM.get() {
+        Some(path) => Ok(path.clone()),
+        None => std::env::current_exe(),
+    }
+}
 
 pub struct Launch<'a> {
     state: &'a StateDir,
@@ -107,7 +122,7 @@ fn detach(command: &mut Command) {
 impl Launch<'_> {
     fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
-        let beside = std::env::current_exe()
+        let beside = program()
             .map_err(|why| StartError::Io {
                 step: "the host program is not found",
                 why,

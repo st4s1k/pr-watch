@@ -1,7 +1,8 @@
 # cargo-nextest's config for the devboard (the maintainer, 2026-11-05: "nextest everywhere"): run it with
 # `cargo nextest run` in dev/board-window/, plus `cargo test --doc` for doctests. Same limits as .config/nextest.toml,
-# no setup scripts: these tests start no fake programs.
+# no setup scripts: these tests start no fake programs. Four test threads, as in the other file.
 [profile.default]
 retries = 0
+test-threads = 4
 slow-timeout = { period = "60s", terminate-after = 3 }
 leak-timeout = "200ms"

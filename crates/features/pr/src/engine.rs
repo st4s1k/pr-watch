@@ -89,6 +89,7 @@ pub const REPLY_POSTED_AT: &str = "reply-posted-at";
 pub const REPLY_UNSURE: &str = "reply-unsure";
 pub const PUSH_NOTE: &str = "push_note";
 pub const PUSH_NOTE_DUE: &str = "push_note_due";
+pub const STAGED_MESSAGE: &str = "staged_message";
 pub const QUESTIONS: &str = "ticket-questions";
 pub const RERUN: &str = "rerun";
 pub const MAIN_RED: &str = "mainred";

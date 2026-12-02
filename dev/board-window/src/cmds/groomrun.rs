@@ -5,6 +5,7 @@ use crate::cmds::devhome::DevHome;
 use crate::devchat::NAME as DEV;
 use crate::program::PROGRAM;
 use crate::queue::Queue;
+use crate::reader::{holds, Kept};
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
@@ -26,6 +27,7 @@ pub trait GroomWorld {
     fn want(&mut self, lines: &[String]);
     fn wanted(&mut self) -> Vec<String>;
     fn take(&mut self) -> Vec<String>;
+    fn paused(&mut self) -> bool;
     fn lock(&mut self) -> bool;
     fn wait(&mut self);
     fn unlock(&mut self);
@@ -247,6 +249,13 @@ pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
                 .collect::<Vec<_>>(),
         );
     }
+    if w.paused() {
+        let waiting = w.wanted().len();
+        if waiting > 0 {
+            w.say(&format!("groom: paused by you, {waiting} wait for Resume"));
+        }
+        return 0;
+    }
     let mut ran = 0;
     while !w.wanted().is_empty() && w.lock() {
         let more = taken(w, &mut ran);
@@ -259,6 +268,9 @@ pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
 }
 
 pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
+    if w.paused() {
+        return false;
+    }
     if !w.lock() {
         w.say("groom: the sweep waits for the groom that runs");
         while !w.lock() {
@@ -287,6 +299,7 @@ pub fn sweep_then(w: &mut dyn GroomWorld, after: &mut [&mut dyn GroomWorld]) -> 
 pub struct Real {
     session: SessionWorld,
     scope: String,
+    state: PathBuf,
     wants: PathBuf,
     locks: Vec<PathBuf>,
 }
@@ -300,6 +313,7 @@ pub fn real(tools: &Path, scope: &str) -> Real {
     Real {
         session: SessionWorld::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
         scope: scope.to_string(),
+        state: state.clone(),
         wants: state.join(if scope == "tools" {
             ".groom-wanted-tools"
         } else {
@@ -429,6 +443,14 @@ impl GroomWorld for Real {
         let taken = lines_of(&mine);
         rid(&mine);
         taken
+    }
+
+    fn paused(&mut self) -> bool {
+        let now =
+            self.scope == "all" && std::env::var_os("PRW_GROOM_NOW").is_some_and(|v| v == "1");
+        !now && holds::read(&mut Kept::default(), &self.state)
+            .job_paused("groom")
+            .is_some()
     }
 
     fn lock(&mut self) -> bool {

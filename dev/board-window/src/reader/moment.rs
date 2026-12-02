@@ -1,9 +1,10 @@
+use super::itemcosts::Spent;
 use super::log::PastLog;
 use super::procs::{self, Proc};
 use super::ship::ShipTimes;
 use super::{
-    buildcosts, building, doctors, done, errors, flight, holds, items, jobrows, lanes, later,
-    originlock, parked, queue, releases, runner, sessions, settings, shares, stuck, systems,
+    buildcosts, building, doctors, done, errors, flight, holds, itemcosts, items, jobrows, lanes,
+    later, originlock, parked, queue, releases, runner, sessions, settings, shares, stuck, systems,
     testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
@@ -197,6 +198,7 @@ impl Moment {
         }
         let built = buildcosts::read_at(kept, tools, claude, now);
         let usual = ShipTimes::usual(&apart);
+        let spent = itemcosts::read(kept, tools);
         let still = table.as_ref().map_or(&[][..], Vec::as_slice);
         let test_dir = sessions::work_of(tools).join("test");
         let with = flight::Inputs {
@@ -210,6 +212,7 @@ impl Moment {
             sessions: &people,
             held: &held,
             built: &built,
+            items: &spent,
             usual: &usual,
             watchdog: &dog.running,
         };
@@ -221,7 +224,18 @@ impl Moment {
             .map_or(&[][..], |(_, l)| l.as_slice());
         flights.push((
             "tools",
-            tools::read(kept, tools, &record, &people, &built, own, now),
+            tools::read(
+                kept,
+                tools,
+                &record,
+                &people,
+                &Spent {
+                    built: &built,
+                    items: &spent,
+                },
+                own,
+                now,
+            ),
         ));
         let gone = doctors::Down {
             runners: &runners,
@@ -254,6 +268,7 @@ impl Moment {
         let found = errors::read(kept, tools, &log, at.log.is_file(), zoned);
         let released = releases::read(kept, tools, &log, zoned);
         let red = systems::read(&log, zoned);
+        read.insert("item_costs".into(), json!(itemcosts::table(&spent, now)));
         read.insert("holds".into(), json!(held));
         read.insert("settings".into(), json!(set));
         read.insert("watchdog".into(), json!(dog));
@@ -273,6 +288,7 @@ impl Moment {
         });
         let prices = queue::Prices {
             built: &built,
+            items: &spent,
             usual: &usual,
             unit,
             tools_ran: tools_build.map(|s| s.minutes),

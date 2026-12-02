@@ -1,6 +1,7 @@
 use crate::cards::{part, section, Column, Head};
 use crate::checklog::Open;
 use crate::controls::{Controls, Kind};
+use crate::costtable::CostTable;
 use crate::digscard::DigsCard;
 use crate::flight::FlightPart;
 use crate::icons::Icon;
@@ -9,7 +10,7 @@ use crate::lanehead::LaneHead;
 use crate::later::LaterPart;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
-use crate::read::{builders, lanes, usage, Lane};
+use crate::read::{builders, item_costs, lanes, usage, Lane};
 use crate::reader::flight::InFlight;
 use crate::run::Then;
 use crate::sessionview::View;
@@ -57,6 +58,8 @@ impl Lanes {
                 .column(Column::Half),
             |_, _| {},
             |ui, b| {
+                CostTable::show(ui, b, &item_costs(&r));
+                ui.add_space(LANE_GAP);
                 for (i, l) in lanes(&r).iter().enumerate() {
                     if i > 0 {
                         ui.add_space(LANE_GAP);

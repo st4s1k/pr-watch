@@ -4,6 +4,7 @@ use common::{
 };
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
+use prw_dev::reader::itemcosts::Costs;
 use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::parts::PartMark;
 use prw_dev::reader::procs::ps_lines;
@@ -533,6 +534,7 @@ fn a_state_the_window_has_no_word_for_is_red_and_counted() {
         sessions: &w.sessions,
         held: &w.held,
         built: &[],
+        items: &Costs::default(),
         usual: &[],
         watchdog: &w.watchdog,
     };
@@ -612,6 +614,7 @@ fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
         sessions: &w.sessions,
         held: &w.held,
         built: &[],
+        items: &Costs::default(),
         usual: &[],
         watchdog: &w.watchdog,
     };

@@ -5,6 +5,7 @@ use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::gateheld::GatePause;
 use crate::reader::holds::Holds;
+use crate::reader::itemcosts::SizeRow;
 use crate::reader::items::Listed;
 use crate::reader::jobrows::{self, Job};
 use crate::reader::later::LaterRow;
@@ -107,6 +108,10 @@ pub fn released(r: &Value) -> Released {
 
 pub fn systems(r: &Value) -> Vec<RedSystem> {
     typed(r, "systems")
+}
+
+pub fn item_costs(r: &Value) -> Vec<SizeRow> {
+    Vec::deserialize(&r["item_costs"]).unwrap_or_default()
 }
 
 pub fn usage(r: &Value) -> Usage {

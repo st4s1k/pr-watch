@@ -62,6 +62,9 @@ pub trait World {
         let _ = item;
         false
     }
+    fn item_session(&mut self, folder: &str, title: &str, answer: &str) {
+        let _ = (folder, title, answer);
+    }
     fn waiting(&mut self, why: &str);
     fn red(&mut self) -> Option<String>;
     fn login_read(&mut self) -> String;
@@ -397,6 +400,7 @@ impl Session {
                     &format!("{answer}.item"),
                     &format!("{folder}\n{}\n", opts.item),
                 );
+                w.item_session(folder, &opts.item, &answer);
             }
             in_cloud = if step == Step::Subscription && label == "build" {
                 match Self::in_the_cloud(w, &mut opts, &answer) {

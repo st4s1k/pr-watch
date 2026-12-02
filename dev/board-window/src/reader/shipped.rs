@@ -4,6 +4,7 @@ use super::donegit::{git, kept_git, shown_at, MAIN};
 use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
 use super::fold::Fold;
 use super::hang;
+use super::itemcosts;
 use super::items::same_title;
 use super::items::{dots_off, Kind, Size};
 use super::lanes::stamp_at;
@@ -343,7 +344,7 @@ pub(super) fn shipped(
         size,
         kind: kind.clone(),
         units: units(c, None, &commit, &item),
-        usual: buildcosts::expected(c.with.built, sized.0, sized.1, ("", "")),
+        usual: itemcosts::estimate(c.with.items, c.with.built, sized.0, sized.1, ("", "")),
         stages: all,
         since: String::new(),
         by: None,

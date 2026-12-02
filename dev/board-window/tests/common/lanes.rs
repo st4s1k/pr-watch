@@ -3,6 +3,7 @@ use jiff::Timestamp;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::holds::Holds;
+use prw_dev::reader::itemcosts::Costs;
 use prw_dev::reader::lanes;
 use prw_dev::reader::partsrow::PartsRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
@@ -137,6 +138,7 @@ impl Lanes {
             sessions: &self.sessions,
             held: &self.held,
             built: &self.built,
+            items: &Costs::default(),
             usual: &usual,
             watchdog: &self.watchdog,
         };

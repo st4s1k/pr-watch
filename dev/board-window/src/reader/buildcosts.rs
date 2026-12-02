@@ -1,5 +1,6 @@
 use super::building::Building;
-use super::items::{self, same_title, Kind, Size};
+use super::itemcosts::{self, Costs};
+use super::items::{self, same_title, Item, Kind, Size};
 use super::models;
 use super::planstep;
 use super::queue::QueueRow;
@@ -70,7 +71,7 @@ struct Entry {
     effort: String,
 }
 
-fn last_line(text: &str) -> String {
+pub(super) fn last_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
         .rfind(|l| !l.is_empty())
@@ -151,7 +152,7 @@ pub(super) fn plan_minutes(kept: &mut Kept, tools: &Path, size: &str) -> f64 {
     middle(took_each).map_or(PLAN_MINUTES, |m| round(m, 0))
 }
 
-fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
+pub(super) fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
     if sid.is_empty() {
         vec![]
     } else {
@@ -159,7 +160,7 @@ fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
     }
 }
 
-fn units_of(logs: &[PathBuf]) -> Option<f64> {
+pub(super) fn units_of(logs: &[PathBuf]) -> Option<f64> {
     let mut raw = 0.0;
     for log in logs {
         let mut place = Place::default();
@@ -193,7 +194,7 @@ fn named_cost(kept: &mut Kept, answers: &Path, claude: &Path, how: &[&str]) -> O
     Some(total)
 }
 
-fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, String) {
+pub(super) fn item_of(kept: &mut Kept, tools: &Path, lane: &str, title: &str) -> Option<Item> {
     let folder = match lane {
         "bugs" => "bugs",
         "testfix" => "tests",
@@ -201,17 +202,22 @@ fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, Str
         "refactor" => "refactor",
         _ => "app",
     };
-    for sub in [folder.to_string(), format!("done/{folder}")] {
-        let found = items::fields_in(kept, &DevHome::of(tools).join("queue"), &sub);
-        if let Some((i, _, _)) = found
-            .rows
-            .iter()
-            .find(|(i, _, _)| same_title(&i.title, item))
-        {
-            return (i.size.word().to_string(), i.kind.word().to_string());
-        }
-    }
-    (String::new(), String::new())
+    [folder.to_string(), format!("done/{folder}")]
+        .into_iter()
+        .find_map(|sub| {
+            let found = items::fields_in(kept, &DevHome::of(tools).join("queue"), &sub);
+            found
+                .rows
+                .into_iter()
+                .find(|(i, _, _)| same_title(&i.title, title))
+                .map(|(i, _, _)| i)
+        })
+}
+
+fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, String) {
+    item_of(kept, tools, lane, item).map_or_else(Default::default, |i| {
+        (i.size.word().to_string(), i.kind.word().to_string())
+    })
 }
 
 fn age(path: &Path, now: Timestamp) -> Option<i64> {
@@ -405,15 +411,15 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         .collect()
 }
 
-fn like(b: &Built, size: &str, kind: &str, level: usize) -> bool {
+pub(super) fn like(of: (&str, &str), size: &str, kind: &str, level: usize) -> bool {
     match level {
-        0 => !size.is_empty() && b.size == size && b.kind == kind,
-        1 => !size.is_empty() && b.size == size,
+        0 => !size.is_empty() && of.0 == size && of.1 == kind,
+        1 => !size.is_empty() && of.0 == size,
         _ => true,
     }
 }
 
-fn middle(xs: Vec<f64>) -> Option<f64> {
+pub(super) fn middle(xs: Vec<f64>) -> Option<f64> {
     let last = &xs[xs.len().saturating_sub(LAST)..];
     (!last.is_empty()).then(|| ShipTimes::median(last))
 }
@@ -438,7 +444,7 @@ pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> O
         middle(
             builds
                 .iter()
-                .filter(|b| like(b, size, kind, level) && of(b))
+                .filter(|b| like((&b.size, &b.kind), size, kind, level) && of(b))
                 .map(|b| b.units)
                 .collect(),
         )
@@ -447,7 +453,7 @@ pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> O
         middle(
             builds
                 .iter()
-                .filter(|b| like(b, size, kind, level) && !same(b))
+                .filter(|b| like((&b.size, &b.kind), size, kind, level) && !same(b))
                 .map(|b| b.units * ratio(model, &b.model))
                 .collect(),
         )
@@ -468,7 +474,7 @@ pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
         middle(
             builds
                 .iter()
-                .filter(|b| like(b, size, kind, level))
+                .filter(|b| like((&b.size, &b.kind), size, kind, level))
                 .filter_map(|b| b.minutes)
                 .collect(),
         )
@@ -479,6 +485,7 @@ pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
 pub fn price(
     rows: &mut [QueueRow],
     built: &[Built],
+    items: &Costs,
     usual: Option<f64>,
     unit: Option<f64>,
     building: Option<&Building>,
@@ -490,7 +497,7 @@ pub fn price(
             row.kind.as_ref().map_or("", Kind::word),
         );
         let by = set.0.resolved(set.1, "build", size);
-        row.cost = expected(built, size, kind, (&by.0, &by.1));
+        row.cost = itemcosts::estimate(items, built, size, kind, (&by.0, &by.1));
         row.window_pct = row
             .cost
             .zip(unit)

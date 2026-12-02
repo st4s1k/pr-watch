@@ -376,16 +376,15 @@ mod saved_lanes {
     }
 
     #[test]
-    fn a_split_item_being_built_counts_its_parts_after_the_running_one() {
-        assert_eq!(week_of(&parted(5.0, 5, 6, true)), "≈ 0.5\u{a0}%");
-        assert_eq!(week_of(&parted(5.0, 3, 27, true)), "≈ 12\u{a0}%");
-        assert_eq!(week_of(&parted(5.0, 6, 6, true)), "≈ 0\u{a0}%");
+    fn a_split_item_being_built_counts_nothing() {
+        assert_eq!(week_of(&parted(5.0, 5, 6, true)), "≈ 0\u{a0}%");
+        assert_eq!(week_of(&parted(5.0, 3, 27, true)), "≈ 0\u{a0}%");
     }
 
     #[test]
-    fn a_waiting_split_item_costs_one_build_per_part_left() {
-        assert_eq!(week_of(&parted(5.0, 3, 6, false)), "≈ 2\u{a0}%");
-        assert_eq!(week_of(&parted(5.0, 1, 6, false)), "≈ 3\u{a0}%");
+    fn a_waiting_split_item_counts_once_in_the_lane_sum() {
+        assert_eq!(week_of(&parted(5.0, 3, 6, false)), "≈ 0.5\u{a0}%");
+        assert_eq!(week_of(&parted(5.0, 1, 6, false)), "≈ 0.5\u{a0}%");
     }
 
     #[test]

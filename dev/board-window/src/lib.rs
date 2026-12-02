@@ -13,6 +13,7 @@ pub mod cmds;
 pub mod confirm;
 pub mod control;
 pub mod controls;
+mod costtable;
 pub mod curve;
 pub mod days;
 pub mod dayscale;

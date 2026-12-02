@@ -30,9 +30,12 @@ fn hours_ago(hours: i64) -> String {
         .to_string()
 }
 
+static NONE: prw_dev::reader::itemcosts::Costs = std::collections::BTreeMap::new();
+
 fn no_prices() -> Prices<'static> {
     Prices {
         built: &[],
+        items: &NONE,
         usual: &[],
         unit: None,
         tools_ran: None,
@@ -427,6 +430,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
     assert_eq!(rows.rows[0].takes(), "No build to go by yet.");
     let prices = Prices {
         built: &all,
+        items: &NONE,
         usual: &[("bugs", Some(9.0))],
         unit: Some(20.0),
         tools_ran: None,
@@ -477,6 +481,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         &[],
         &Prices {
             built: &untimed,
+            items: &NONE,
             usual: &[("bugs", Some(9.0))],
             unit: None,
             tools_ran: None,
@@ -503,6 +508,7 @@ fn the_building_item_has_spent_and_ran() {
         &runners,
         &Prices {
             built: &all,
+            items: &NONE,
             usual: &[],
             unit: Some(10.0),
             tools_ran: None,
@@ -581,6 +587,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
     let prices = Prices {
         built: &all,
+        items: &NONE,
         usual: &[],
         unit: Some(10.0),
         tools_ran: Some(7),
@@ -613,6 +620,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     assert_eq!((first.spent, priced.rows[1].spent), (Some(0.5), None));
     let checked = Prices {
         built: &all,
+        items: &NONE,
         usual: &[],
         unit: Some(10.0),
         tools_ran: None,
@@ -1148,7 +1156,7 @@ fn a_changed_lane_model_reprices_the_row() {
     }];
     for (model, cost) in [("sonnet", 2.0), ("opus", 4.0)] {
         set.build.model = Ok(model.into());
-        price(&mut rows, &all, None, None, None, (&set, &sizes));
+        price(&mut rows, &all, &NONE, None, None, None, (&set, &sizes));
         assert_eq!(rows[0].cost, Some(cost), "{model}");
     }
 }

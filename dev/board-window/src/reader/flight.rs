@@ -3,6 +3,7 @@ use super::building::{Building, Session};
 use super::fold::Fold;
 use super::hang::{self, Note, Step};
 use super::holds::Holds;
+use super::itemcosts::{self, Costs};
 use super::items::{self, dots_off, Kind, Priority, Size};
 use super::lanes::{stamp_at, start_item};
 use super::laststep::LastStep;
@@ -173,6 +174,7 @@ pub struct Inputs<'a> {
     pub sessions: &'a Sessions,
     pub held: &'a Holds,
     pub built: &'a [Built],
+    pub items: &'a Costs,
     pub usual: &'a [(&'static str, Option<f64>)],
     pub watchdog: &'a Result<bool, String>,
 }
@@ -608,7 +610,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         size,
         kind: kind.clone(),
         units: units(c, Some(b), "", &item),
-        usual: buildcosts::expected(c.with.built, sized.0, sized.1, ("", "")),
+        usual: itemcosts::estimate(c.with.items, c.with.built, sized.0, sized.1, ("", "")),
         stages: all,
         since: hm(began),
         by: None,

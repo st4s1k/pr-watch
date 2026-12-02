@@ -2165,7 +2165,7 @@ pub(crate) mod rebase_own_session {
     }
 }
 
-pub(crate) mod rebase_unsaved {
+mod rebase_unsaved {
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -2180,7 +2180,7 @@ pub(crate) mod rebase_unsaved {
     "auto_rebase": {"on": true}}"#;
     const WHY: &str = "Unsaved changes left from an earlier session";
 
-    pub fn dirty_and_behind() -> (Sandbox, PathBuf) {
+    fn dirty_and_behind() -> (Sandbox, PathBuf) {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let remote = remote(&s);

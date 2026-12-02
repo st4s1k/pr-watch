@@ -116,3 +116,7 @@ fn fix_json(item: &Value) -> Value {
     };
     json!({"line": line, "url": text(&item["link"]), "problem": text(&item["problem"])})
 }
+
+#[cfg(test)]
+#[path = "tests/minereview.rs"]
+mod tests;

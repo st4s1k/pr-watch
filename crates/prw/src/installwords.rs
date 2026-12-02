@@ -3,6 +3,7 @@ use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, Args, Reply};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
@@ -118,7 +119,7 @@ impl InstallWords<'_> {
         if !ask.dry {
             prw_serve::Serve::of(state_dir).quit()?;
         }
-        let done = Uninstall::new(state_dir, &ask)
+        let done = Uninstall::new(state_dir, &SessionHost::new(state_dir), &ask)
             .run()
             .map_err(|why| refused(why.to_string()))?;
         if args.json() {

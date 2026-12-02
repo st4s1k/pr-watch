@@ -15,6 +15,7 @@ const EXIT: &str = "prw-exit:";
 const TMUX_SERVER: &str = "pr-watch";
 const TMUX_LIMIT: Duration = Duration::from_secs(30);
 const LAUNCHCTL_LIMIT: Duration = Duration::from_secs(90);
+const DOCKER_LIMIT: Duration = Duration::from_secs(20);
 
 const PLACES: [&str; 6] = [
     "/opt/homebrew/bin",
@@ -136,6 +137,14 @@ impl Programs for HostPrograms {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+    }
+
+    fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed> {
+        let mut command = Command::new("docker");
+        command
+            .args(["image", "prune", "-f"])
+            .envs(env.iter().map(|(name, value)| (name, value)));
+        process::run(command, "docker", DOCKER_LIMIT).map(|reply| reply.out)
     }
 }
 

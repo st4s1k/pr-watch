@@ -1,5 +1,6 @@
 use prw_core::claudenet::{self, ClaudeNet};
 use prw_core::config::Settings;
+use prw_core::session::sessionhost::SessionHost;
 use std::fs;
 use std::path::Path;
 
@@ -127,7 +128,7 @@ impl Local<'_> {
         let Ok(conn) = store::open(&state_dir.db()) else {
             return Vec::new();
         };
-        prw_sessions::view::View::of(state_dir, &conn)
+        prw_sessions::view::View::of(&SessionHost::new(state_dir), &conn)
             .sheet()
             .unwrap_or_default()
             .iter()

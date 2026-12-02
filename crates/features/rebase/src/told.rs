@@ -1,3 +1,4 @@
+use prw_core::claudecli::ClaudeCli;
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
@@ -82,6 +83,7 @@ impl Told<'_> {
             key,
             ids: &ids,
             one,
+            link: &ClaudeCli,
         }
         .send(ctx, text);
         if sent {

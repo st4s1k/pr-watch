@@ -6,6 +6,10 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use mockall::predicate::eq;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
+
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 struct Dir(PathBuf);
@@ -19,7 +23,10 @@ impl Dir {
             name
         ));
         let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let yours = path.join("your-docker");
+        std::fs::create_dir_all(&yours).unwrap();
+        std::fs::write(yours.join("config.json"), "{}").unwrap();
+        std::env::set_var("DOCKER_CONFIG", &yours);
         Self(path)
     }
 }
@@ -150,7 +157,9 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     std::env::set_var("PRW_NOW", (began + 100).to_string());
 
     let host = FakeHost::new(&TRUST_SCREEN);
-    End::of(&state_dir).reap_with(&mut conn, &host).unwrap();
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
 
     assert_eq!(host.trusted.borrow().as_slice(), &[job_dir]);
     assert_eq!(host.pressed.borrow().as_slice(), &[b"\x1b[B\r".to_vec()]);
@@ -175,12 +184,16 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
 
     let host = FakeHost::new(&TRUST_SCREEN);
     std::env::set_var("PRW_NOW", (began + 60).to_string());
-    End::of(&state_dir).reap_with(&mut conn, &host).unwrap();
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 0);
 
     std::env::set_var("PRW_NOW", (began + 120).to_string());
-    End::of(&state_dir).reap_with(&mut conn, &host).unwrap();
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 1);
     assert_eq!(
@@ -192,7 +205,9 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     );
 
     std::env::set_var("PRW_NOW", (began + 601).to_string());
-    End::of(&state_dir).reap_with(&mut conn, &host).unwrap();
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
     assert_eq!(*host.restarted.borrow(), 1);
     assert_eq!(
         Record::get(&conn, "orders-167-review")
@@ -214,11 +229,93 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
 
     let host = FakeHost::new(&["Claude Code v1", "Loading..."]);
     std::env::set_var("PRW_NOW", (began + 601).to_string());
-    End::of(&state_dir).reap_with(&mut conn, &host).unwrap();
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
 
     assert!(host.trusted.borrow().is_empty());
     assert!(host.pressed.borrow().is_empty());
     assert_eq!(*host.ended.borrow(), 1);
+    assert_eq!(
+        Record::get(&conn, "orders-167-review")
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
+}
+
+fn quiet_docker() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
+    programs
+}
+
+#[test]
+fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
+    let dir = Dir::new("close");
+    let state_dir = StateDir::new(&dir.0);
+    let own = (
+        "DOCKER_CONFIG".to_string(),
+        state_dir.join("docker").display().to_string(),
+    );
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
+    let session = Record::get(&conn, "orders-167-review").unwrap().unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_end()
+        .with(eq("orders-167-review"))
+        .times(1)
+        .returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .withf(move |env| env.contains(&own))
+        .times(1)
+        .returning(|_| Ok("deleted: sha256:a\nTotal reclaimed space: 1.2GB\n".into()));
+
+    let ((), said) = prw_core::log::captured(|| {
+        End::of(&state_dir, &sessions, &programs)
+            .close(&mut conn, &session)
+            .unwrap();
+    });
+
+    assert_eq!(
+        Record::get(&conn, "orders-167-review")
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
+    assert_eq!(said, ["docker: removed 1 unnamed images, 1.2GB freed"]);
+}
+
+#[test]
+fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
+    let dir = Dir::new("noprune");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
+    let session = Record::get(&conn, "orders-167-review").unwrap().unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().times(1).returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+
+    let ((), said) = prw_core::log::captured(|| {
+        End::of(&state_dir, &sessions, &quiet_docker())
+            .close(&mut conn, &session)
+            .unwrap();
+    });
+
+    assert!(said.is_empty(), "{said:?}");
     assert_eq!(
         Record::get(&conn, "orders-167-review")
             .unwrap()

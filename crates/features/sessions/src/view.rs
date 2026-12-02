@@ -1,20 +1,19 @@
 use crate::Error;
 use prw_core::clock;
-use prw_core::session::client::Client;
-use prw_core::statedir::StateDir;
+use prw_core::sessions::Sessions;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::record::Record;
 
 pub struct View<'a> {
-    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
     conn: &'a Connection,
 }
 
 impl<'a> View<'a> {
-    pub fn of(state_dir: &'a StateDir, conn: &'a Connection) -> Self {
-        Self { state_dir, conn }
+    pub fn of(sessions: &'a dyn Sessions, conn: &'a Connection) -> Self {
+        Self { sessions, conn }
     }
 
     pub(crate) fn stamp(at: i64) -> Value {
@@ -50,7 +49,7 @@ impl<'a> View<'a> {
 
     pub fn live(&self) -> Result<Vec<Value>, Error> {
         let records = Record::live(self.conn)?;
-        let mut hosts = Client::new(self.state_dir).list();
+        let mut hosts = self.sessions.list();
         for host in &mut hosts {
             if let Some(record) = records.iter().find(|record| host["id"] == record.host) {
                 Self::merge(host, record);
@@ -70,7 +69,7 @@ impl<'a> View<'a> {
     }
 
     pub fn sheet(&self) -> Result<Vec<Value>, Error> {
-        let hosts = Client::new(self.state_dir).list();
+        let hosts = self.sessions.list();
         let records = Record::all(self.conn)?;
         let mut sheet: Vec<Value> = records
             .iter()
@@ -98,3 +97,7 @@ impl<'a> View<'a> {
         Ok(sheet)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/view.rs"]
+mod tests;

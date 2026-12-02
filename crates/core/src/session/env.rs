@@ -47,6 +47,12 @@ pub fn quiet(command: &mut Command) -> &mut Command {
     command.envs(QUIET)
 }
 
+pub fn claude_command() -> Result<Command, EnvError> {
+    let mut command = Command::new(claude()?);
+    quiet(&mut command);
+    Ok(command)
+}
+
 pub fn new_claude_id() -> Result<String, EnvError> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;

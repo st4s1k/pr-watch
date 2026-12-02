@@ -1,6 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
 use prw_core::log;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -100,6 +102,8 @@ impl Reread<'_> {
     ) -> (String, bool) {
         let started = Judge {
             state_dir,
+            sessions: &SessionHost::new(state_dir),
+            programs: &HostPrograms,
             conn: &mut *conn,
         }
         .wake_key(look, now);

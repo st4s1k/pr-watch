@@ -1,4 +1,8 @@
+use std::path::Path;
+
 use prw_core::claimed;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -39,13 +43,17 @@ impl<'a> Owner<'a> {
         if keys.iter().any(|key| Self::names(&one.name, key)) {
             return true;
         }
-        let Some(there) = Yours::of(state_dir).repo_of(&one.folder) else {
+        let Ok(git) = GitCli::find() else {
             return false;
         };
-        let at = Yours::git(&one.folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
-        !at.is_empty()
-            && ((there.name == repo && at == self.branch)
-                || keys.iter().any(|key| Self::names(&at, key)))
+        let Some(there) = Yours::of(state_dir, &git).repo_of(&one.folder) else {
+            return false;
+        };
+        git.current_branch(Path::new(&one.folder))
+            .is_some_and(|at| {
+                (there.name == repo && at == self.branch)
+                    || keys.iter().any(|key| Self::names(&at, key))
+            })
     }
 
     fn found(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {

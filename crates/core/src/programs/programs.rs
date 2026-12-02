@@ -24,4 +24,5 @@ pub trait Programs: Send + Sync {
     fn tmux(&self, args: &[String]) -> Result<String, Failed>;
     fn launchctl_bootout(&self, target: &str) -> Result<(), Failed>;
     fn gh_login(&self, host: &str) -> io::Result<Child>;
+    fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
 }

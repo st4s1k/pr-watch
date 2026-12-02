@@ -1,6 +1,8 @@
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -202,7 +204,10 @@ impl Work {
             short: false,
             pass: Pass::Full,
         };
-        Ok(started(Launcher::of(state_dir).start(&job)?, key))
+        Ok(started(
+            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?,
+            key,
+        ))
     }
 
     pub fn launch_local(
@@ -236,7 +241,10 @@ impl Work {
             short: false,
             pass: Pass::Full,
         };
-        Ok(started(Launcher::of(state_dir).start(&job)?, key))
+        Ok(started(
+            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?,
+            key,
+        ))
     }
 
     fn local_brief(

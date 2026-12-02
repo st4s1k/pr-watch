@@ -2,10 +2,12 @@ use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::log;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_sessions::sender::Sender;
 use prw_sessions::{record::Record, tell::Tell};
 use serde::{Deserialize, Serialize};
 
@@ -120,7 +122,8 @@ impl Last {
         {
             return;
         }
-        if let Err(why) = Tell::send(state_dir, &session, line) {
+        if let Err(why) = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, line)
+        {
             log::action(&format!(
                 "{key}: the session {} was not told of the rebase: {why}",
                 session.id

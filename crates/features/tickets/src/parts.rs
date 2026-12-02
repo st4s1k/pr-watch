@@ -1,4 +1,6 @@
 use prw_core::config::Settings;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use std::collections::BTreeSet;
 
 use prw_core::session::client::Client;
@@ -118,7 +120,10 @@ impl Parts {
             if why.is_empty() {
                 continue;
             }
-            if End::of(state_dir).close(conn, &session).is_ok() {
+            if End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                .close(conn, &session)
+                .is_ok()
+            {
                 let mut now = Self::kept(conn, &session.key).unwrap_or_default();
                 now.ended.clone_from(&why);
                 Self::keep_it(conn, &session.key, &now);
@@ -172,7 +177,7 @@ impl Parts {
             short: false,
             pass: Pass::Full,
         };
-        match Launcher::of(state_dir).start(&job) {
+        match Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job) {
             Ok(launch::Started::Started(id)) => {
                 Self::keep_it(
                     conn,

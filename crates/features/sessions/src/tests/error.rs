@@ -1,0 +1,73 @@
+use super::*;
+use crate::MessengerError;
+
+#[test]
+fn the_sessions_errors_keep_their_words() {
+    fn said(error: &dyn ToString) -> String {
+        error.to_string()
+    }
+    assert_eq!(
+        said(&Error::from(rusqlite::Error::InvalidQuery)),
+        format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+    );
+    assert_eq!(
+        said(&Error::Io {
+            step: "the prw program is not found",
+            why: std::io::Error::other("gone")
+        }),
+        "the prw program is not found: gone"
+    );
+    assert_eq!(
+        said(&Error::NotMade {
+            folder: "/some/folder".into(),
+            why: std::io::Error::other("no room"),
+        }),
+        "/some/folder cannot be made: no room"
+    );
+    assert_eq!(said(&Error::from(prw_core::wire::refused("kept"))), "kept");
+    assert_eq!(
+        said(&Error::Start(prw_core::session::StartError::Io {
+            step: "the host is not copied",
+            why: std::io::Error::other("it said")
+        })),
+        "the host is not copied: it said"
+    );
+    assert_eq!(
+        said(&Error::NotAnEvent("nap".into())),
+        "nap is not an event: stop, approval, idle, end, tool, status, prompt"
+    );
+    assert_eq!(said(&Error::SayFirst), crate::now::SAY);
+    assert_eq!(
+        said(&Error::NoSession("s1".into())),
+        "no session s1 is kept"
+    );
+    assert_eq!(said(&Error::NotKept("s1".into())), "s1 is not kept");
+    assert_eq!(
+        said(&Error::NotLive("s1".into())),
+        "s1 is not a live session"
+    );
+    assert_eq!(said(&Error::MineIsNoKind), "mine is no kind of session");
+    assert_eq!(
+        said(&Error::StillRunning("s1".into())),
+        "session s1 is still running"
+    );
+    assert_eq!(said(&Error::MineRuns), "your session on it runs already");
+    assert_eq!(said(&Error::Held("limit".into())), "limit");
+    assert_eq!(
+        said(&MessengerError::NoMessages("s1".into())),
+        "s1 takes no session messages"
+    );
+    assert_eq!(
+        said(&MessengerError::TimedOut(90)),
+        "the send took more than 90 s"
+    );
+    assert_eq!(said(&MessengerError::Said("it said".into())), "it said");
+    assert_eq!(
+        said(&MessengerError::NoVerdict),
+        "the messenger said neither SENT nor FAILED"
+    );
+    assert_eq!(
+        String::from(Error::MineRuns),
+        "your session on it runs already"
+    );
+}

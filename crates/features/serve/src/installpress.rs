@@ -1,3 +1,4 @@
+use prw_core::session::sessionhost::SessionHost;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,7 +18,10 @@ pub struct InstallPress;
 impl InstallPress {
     pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
         let dir = shared.state_dir.clone();
-        let done = tokio::task::spawn_blocking(move || Removal::new(&dir, &ask).run()).await??;
+        let done = tokio::task::spawn_blocking(move || {
+            Removal::new(&dir, &SessionHost::new(&dir), &ask).run()
+        })
+        .await??;
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
             let _ = shared.quit.send(true);

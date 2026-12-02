@@ -101,3 +101,36 @@ fn the_device_sign_in_is_gh_auth_login_for_its_host() {
         ["auth login --hostname git.x.com --web --git-protocol https --scopes repo,read:org"]
     );
 }
+
+#[test]
+fn a_prune_removes_the_unnamed_unused_images_with_the_env_it_is_given() {
+    let s = faked("fake-docker", "docker");
+    let images = s.root().join("images");
+    std::fs::write(
+        &images,
+        "a <none> free\nb orders:build free\nc <none> used\nd <none> free\n",
+    )
+    .expect("the images");
+    std::env::set_var("FAKE_DOCKER_IMAGES", &images);
+    std::env::set_var("FAKE_DOCKER_LOG", s.root().join("docker.log"));
+    let env = [("DOCKER_HOST".to_string(), "unix:///own.sock".to_string())];
+
+    let said = HostPrograms.docker_prune(&env).expect("pruned");
+
+    assert_eq!(
+        std::fs::read_to_string(&images).expect("the images"),
+        "b orders:build free\nc <none> used"
+    );
+    assert!(said.contains("Total reclaimed space:"), "{said}");
+    assert_eq!(
+        calls(&s, "docker.log"),
+        ["image prune -f host=unix:///own.sock"]
+    );
+}
+
+#[test]
+fn a_docker_that_fails_is_an_error() {
+    let _s = faked("fake-docker", "docker");
+    std::env::set_var("FAKE_DOCKER_FAIL", "1");
+    assert!(HostPrograms.docker_prune(&[]).is_err());
+}

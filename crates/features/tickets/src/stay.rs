@@ -1,5 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::end::End;
@@ -39,7 +41,9 @@ impl Stay<'_> {
                 continue;
             }
             for session in Ticket::of(conn, &key).sessions(conn) {
-                let line = match End::of(state_dir).close(conn, &session) {
+                let line = match End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                    .close(conn, &session)
+                {
                     Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
                     Err(why) => format!("{key}: session {} did not end: {why}", session.id),
                 };

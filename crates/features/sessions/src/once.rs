@@ -1,3 +1,4 @@
+use prw_core::claudelink::ClaudeLink;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
@@ -13,6 +14,7 @@ pub struct Once<'a> {
     pub key: &'a str,
     pub ids: &'a [String],
     pub one: &'a Listed,
+    pub link: &'a dyn ClaudeLink,
 }
 
 impl Once<'_> {
@@ -34,7 +36,7 @@ impl Once<'_> {
                 return false;
             }
         }
-        if let Err(why) = Messenger::of(self.state_dir).send(self.one, text) {
+        if let Err(why) = Messenger::of(self.state_dir, self.link).send(self.one, text) {
             log::action(&format!("{key}: {} was not told: {why}", self.one.name));
             for id in self.ids {
                 let _ = keep::Keep::on(ctx.conn).note_del(TOLD, &format!("{key}/{id}"));

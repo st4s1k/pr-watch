@@ -1,9 +1,5 @@
 use crate::record::Record;
-use crate::story::StoryLine;
-use crate::Error;
 use prw_core::keep;
-use prw_core::session::client::Client;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
@@ -56,43 +52,7 @@ impl<'a> Tell<'a> {
             .is_ok_and(|kept| kept.as_deref() == Some(self.session))
     }
 
-    fn note(&self) -> String {
+    pub(crate) fn note(&self) -> String {
         format!("{}/{}", self.session, self.key)
-    }
-
-    pub fn send(state_dir: &StateDir, session: &Record, text: &str) -> Result<(), Error> {
-        Client::new(state_dir).send(
-            &session.host,
-            &StoryLine::of(state_dir).added(session, text),
-        )?;
-        Ok(())
-    }
-
-    pub fn once(
-        conn: &mut Connection,
-        state_dir: &StateDir,
-        now: i64,
-        session: &Record,
-        key: &str,
-        heard: &str,
-        text: &str,
-    ) -> Result<bool, Error> {
-        let tell = Tell::of(&session.id, key);
-        if tell.stopped(conn) {
-            return Ok(false);
-        }
-        let note = tell.note();
-        let Some(before) = keep::Keep::on(conn).note_claim(TOLD, &note, heard)? else {
-            return Ok(false);
-        };
-        if let Err(why) = Self::send(state_dir, session, text) {
-            let undone = match before {
-                Some(ids) => keep::Keep::on(conn).note_put(TOLD, &note, &ids),
-                None => keep::Keep::on(conn).note_del(TOLD, &note),
-            };
-            return Err(undone.map_or_else(Error::from, |()| why));
-        }
-        tell.heard(conn, heard, now)?;
-        Ok(true)
     }
 }

@@ -1,5 +1,7 @@
 use prw_core::config::Settings;
+use prw_core::programs::HostPrograms;
 use prw_core::prreads::PrReads;
+use prw_core::session::sessionhost::SessionHost;
 use std::collections::HashMap;
 
 use prw_core::github::Github;
@@ -144,7 +146,12 @@ impl Pr {
         let _ = card.enter(ctx, PrState::YourCall, Who::App, why);
         for session in Record::live(ctx.conn).unwrap_or_default() {
             if session.pr == named && session.kind == Kind::Fix {
-                let _ = prw_sessions::end::End::of(ctx.state_dir).close(ctx.conn, &session);
+                let _ = prw_sessions::end::End::of(
+                    ctx.state_dir,
+                    &SessionHost::new(ctx.state_dir),
+                    &HostPrograms,
+                )
+                .close(ctx.conn, &session);
             }
         }
     }

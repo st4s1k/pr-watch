@@ -3,6 +3,16 @@ use std::io::Write;
 use std::process::{Command, ExitCode, Stdio};
 
 fn main() -> ExitCode {
+    if let Ok(log) = std::env::var("FAKE_CLAUDE_LOG") {
+        let folder = std::env::current_dir().unwrap_or_default();
+        let call: Vec<String> = std::iter::once(folder.display().to_string())
+            .chain(std::env::args().skip(1))
+            .collect();
+        if let Err(why) = testkit::LineLog::at(log).append(serde_json::json!(call)) {
+            eprintln!("fake claude: the call log is not written: {why}");
+            return ExitCode::from(2);
+        }
+    }
     let script = std::env::args()
         .nth(1)
         .and_then(|path| std::fs::read_to_string(path).ok())

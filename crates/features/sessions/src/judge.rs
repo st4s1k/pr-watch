@@ -1,5 +1,7 @@
 use crate::Error;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, door, keep, log};
@@ -7,13 +9,14 @@ use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
 use std::fmt::Write as _;
 
+use crate::end::End;
 use crate::launch::{Launcher, Started};
 use crate::options::{Job, Pass};
 use crate::record::{Change, Record};
+use crate::sender::Sender;
 use crate::signs::Sign;
 use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
-use crate::{end::End, tell::Tell};
 
 const LOOKS: &str = "watchlooks";
 const LIMIT: usize = 3;
@@ -80,6 +83,8 @@ pub enum Resumed {
 
 pub struct Judge<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub conn: &'a mut Connection,
 }
 
@@ -140,7 +145,9 @@ impl Judge<'_> {
             short: false,
             pass: Pass::Full,
         };
-        if let Started::Started(judge) = Launcher::of(self.state_dir).start(&job)? {
+        if let Started::Started(judge) =
+            Launcher::of(self.state_dir, self.sessions, self.programs).start(&job)?
+        {
             log::action(&format!("{id}: a look at it started ({judge}): {why}"));
             kept.push(now);
             let _ =
@@ -169,7 +176,7 @@ impl Judge<'_> {
 
     pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
-        Tell::send(self.state_dir, &session, text)?;
+        Sender::new(self.state_dir, self.sessions).send(&session, text)?;
         self.moved(&session, &format!("told: {text}"), now);
         Ok(())
     }
@@ -178,7 +185,7 @@ impl Judge<'_> {
         let session = self.live(id)?;
         if session.restarted {
             self.moved(&session, "stuck again after a restart: Your call", now);
-            End::of(self.state_dir).close(self.conn, &session)?;
+            End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
             return Ok(Resumed::YourCall);
         }
         let again = Change {
@@ -188,15 +195,16 @@ impl Judge<'_> {
         };
         Record::change(self.conn, id, &again, now)?;
         self.moved(&session, "closed and started again", now);
-        End::of(self.state_dir).close(self.conn, &session)?;
-        Launcher::of(self.state_dir).resume_with(id, session.go_on_words())?;
+        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
+        Launcher::of(self.state_dir, self.sessions, self.programs)
+            .resume_with(id, session.go_on_words())?;
         Ok(Resumed::Again)
     }
 
     pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("closed: {why}"), now);
-        End::of(self.state_dir).close(self.conn, &session)?;
+        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
         Ok(session)
     }
 

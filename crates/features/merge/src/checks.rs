@@ -3,8 +3,10 @@ use prw_core::config::Settings;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -232,7 +234,13 @@ impl<'a> Checks<'a> {
             short: false,
             pass: Pass::Full,
         };
-        match Launcher::of(ctx.state_dir).start(&job)? {
+        match Launcher::of(
+            ctx.state_dir,
+            &SessionHost::new(ctx.state_dir),
+            &HostPrograms,
+        )
+        .start(&job)?
+        {
             Started::Started(id) => Ok(format!("the check session {id} started")),
             Started::Has(id) => Ok(format!("{id} holds it already")),
         }

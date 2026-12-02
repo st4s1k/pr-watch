@@ -1,6 +1,5 @@
 use prw_core::log;
 use prw_core::pass::PassEvent;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -46,13 +45,13 @@ impl NetCut {
             .is_some_and(|line| !line.contains("retrying"))
     }
 
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub fn run(ctx: &mut Ctx, screen: &Screen) -> Result<(), Failure> {
         for key in ReviewPass::keys_in(ctx, "running")? {
             let pass = ReviewPass::of(&key);
             let Some(id) = pass.session(ctx)? else {
                 continue;
             };
-            if !Self::cut_off(&Screen::lines(state_dir, &id)) {
+            if !Self::cut_off(&screen.lines(&id)) {
                 continue;
             }
             pass.advance(ctx, PassEvent::Pause, Who::App)?;

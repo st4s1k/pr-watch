@@ -40,6 +40,9 @@ mod rules;
 mod runs;
 mod screen;
 mod session;
+#[cfg(test)]
+#[path = "tests/sessionworld.rs"]
+mod sessionworld;
 mod settle;
 mod short;
 mod shortclear;

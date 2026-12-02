@@ -1,11 +1,16 @@
-use prw_core::session::client::Client;
-use prw_core::statedir::StateDir;
+use prw_core::sessions::Sessions;
 
-pub(crate) struct Screen;
+pub(crate) struct Screen<'a> {
+    sessions: &'a dyn Sessions,
+}
 
-impl Screen {
-    pub(crate) fn lines(state_dir: &StateDir, id: &str) -> Vec<String> {
-        let screen = Client::new(state_dir).screen(id).unwrap_or_default();
+impl<'a> Screen<'a> {
+    pub(crate) fn of(sessions: &'a dyn Sessions) -> Self {
+        Self { sessions }
+    }
+
+    pub(crate) fn lines(&self, id: &str) -> Vec<String> {
+        let screen = self.sessions.screen(id).unwrap_or_default();
         screen["lines"]
             .as_array()
             .map(|lines| {
@@ -17,3 +22,7 @@ impl Screen {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/screen.rs"]
+mod tests;

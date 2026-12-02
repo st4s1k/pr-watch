@@ -1,7 +1,6 @@
-use prw_core::programs::HostPrograms;
-use prw_core::session::client::Client;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
@@ -14,7 +13,11 @@ use crate::pass::ReviewPass;
 
 const ENDED: &str = "private-ended";
 
-pub struct Close;
+pub struct Close<'a> {
+    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
+}
 
 pub struct Holder {
     pub id: String,
@@ -41,7 +44,19 @@ impl Holder {
     }
 }
 
-impl Close {
+impl<'a> Close<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+        }
+    }
+
     pub fn pass_ended(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_put(ENDED, key, &ctx.now.to_string())
     }
@@ -67,38 +82,33 @@ impl Close {
                 || (session.state == "working" && session.event_at == 0))
     }
 
-    fn attached(state_dir: &StateDir, session: &Record) -> bool {
-        Client::new(state_dir)
+    fn attached(&self, session: &Record) -> bool {
+        self.sessions
             .info(&session.host)
             .is_ok_and(|info| info["attached"] == true)
     }
 
-    fn held(state_dir: &StateDir, session: &Record, ended: i64) -> bool {
-        Self::busy(session, ended) || Self::attached(state_dir, session)
+    fn held(&self, session: &Record, ended: i64) -> bool {
+        Self::busy(session, ended) || self.attached(session)
     }
 
-    pub fn blocked(state_dir: &StateDir, session: &Record, ended: i64) -> Option<&'static str> {
+    pub fn blocked(&self, session: &Record, ended: i64) -> Option<&'static str> {
         if session.kind == Kind::Review {
             return if Self::busy(session, ended) || Self::fresh(session, ended) {
                 Some("working")
             } else {
-                Self::attached(state_dir, session).then_some("open_in_terminal")
+                self.attached(session).then_some("open_in_terminal")
             };
         }
         match session.state.as_str() {
             "idle" if !session.line.waits.is_empty() => Some("waits_for_answer"),
-            "idle" => Self::attached(state_dir, session).then_some("open_in_terminal"),
+            "idle" => self.attached(session).then_some("open_in_terminal"),
             "waits_for_approval" => Some("waits_for_approval"),
             _ => Some("working"),
         }
     }
 
-    pub fn replace(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        key: &str,
-        id: &str,
-    ) -> Result<bool, Failure> {
+    pub fn replace(&self, ctx: &mut Ctx, key: &str, id: &str) -> Result<bool, Failure> {
         let Some(session) = Record::get(ctx.conn, id)
             .map_err(refused)?
             .filter(|session| session.pr == key)
@@ -106,10 +116,10 @@ impl Close {
             return Ok(false);
         };
         let ended = Self::ended(ctx, key)?.unwrap_or_default();
-        if Self::blocked(state_dir, &session, ended).is_some() {
+        if self.blocked(&session, ended).is_some() {
             return Ok(false);
         }
-        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+        End::of(self.state_dir, self.sessions, self.programs)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
@@ -128,13 +138,13 @@ impl Close {
         }
     }
 
-    pub fn holders(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Vec<Holder>, Failure> {
+    pub fn holders(&self, ctx: &Ctx, key: &str) -> Result<Vec<Holder>, Failure> {
         let ended = Self::ended(ctx, key)?.unwrap_or_default();
         Ok(Record::holding(ctx.conn, key, "", Kind::Review)
             .map_err(refused)?
             .into_iter()
             .filter_map(|session| {
-                Self::blocked(state_dir, &session, ended).map(|state| Holder {
+                self.blocked(&session, ended).map(|state| Holder {
                     kind: session.kind,
                     state,
                     at: if session.event_at > 0 {
@@ -148,18 +158,19 @@ impl Close {
             .collect())
     }
 
-    pub fn at_work(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<bool, Failure> {
+    pub fn at_work(&self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
         let paused = ReviewPass::keys_in(ctx, "paused")?;
-        Ok(Self::holders(ctx, state_dir, key)?
+        Ok(self
+            .holders(ctx, key)?
             .iter()
             .any(|holder| holder.at_work() && holder.takes_worker(&paused, key)))
     }
 
-    pub fn holder(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Holder>, Failure> {
-        Ok(Self::holders(ctx, state_dir, key)?.into_iter().next())
+    pub fn holder(&self, ctx: &Ctx, key: &str) -> Result<Option<Holder>, Failure> {
+        Ok(self.holders(ctx, key)?.into_iter().next())
     }
 
-    pub fn check(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
+    pub fn check(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let Some(ended) = Self::ended(ctx, key)? else {
             return Ok(());
         };
@@ -172,24 +183,24 @@ impl Close {
         if ended < session.began {
             return Ok(());
         }
-        if Self::held(state_dir, &session, ended)
+        if self.held(&session, ended)
             || !ctx.picture(key)?.mine
             || !ItemRow::open_findings(ctx, key)?.is_empty()
             || !Debate::of(key).debating(ctx)?.is_empty()
         {
             return Ok(());
         }
-        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+        End::of(self.state_dir, self.sessions, self.programs)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));
         Ok(())
     }
 
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         for session in Record::live(ctx.conn).map_err(refused)? {
             if session.kind == Kind::Review && !session.pr.is_empty() {
-                Self::check(ctx, state_dir, &session.pr)?;
+                self.check(ctx, &session.pr)?;
             }
         }
         Ok(())

@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-pub(crate) const BUILD_LANES: [&str; 4] = ["app", "bugs", "tests", "refactor"];
+pub(crate) const BUILD_LANES: [&str; 5] = ["app", "bugs", "tests", "tools", "refactor"];
 
 pub(crate) type LaneRow = (
     &'static str,
@@ -14,6 +14,14 @@ pub(crate) type LaneRow = (
     &'static str,
     &'static str,
 );
+
+pub(crate) fn tools_flight(n: u32) -> String {
+    if n < 2 {
+        "tools-flight.json".to_string()
+    } else {
+        format!("tools-flight-{n}.json")
+    }
+}
 
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 

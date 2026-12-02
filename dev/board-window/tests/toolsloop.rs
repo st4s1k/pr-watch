@@ -10,6 +10,9 @@ use prw_dev::loops::plan::{Ask, PlanBuild};
 use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
 
 const T: &str = "/c/pr-watch/dev";
 const WT: &str = "/c/pr-watch-work/tools";
@@ -22,7 +25,8 @@ const TREE: Tree = Tree {
     branch: BRANCH,
     head: "wthead0000",
 };
-const STARTED: &str = "started: the queue folder, one item at a time";
+const STARTED: &str = "started: the queue folder";
+const SECOND: &str = "Second item.";
 const EMPTY: &str = "the tools' queue is empty: waiting for an item";
 
 #[derive(Default)]
@@ -59,7 +63,12 @@ struct Kit {
     on_ready: Option<fn(&mut Kit) -> bool>,
     pictures: Vec<bool>,
     pictured: Vec<String>,
+    shared: Option<(Claims, u32)>,
+    over: Option<u32>,
+    left: bool,
 }
+
+type Claims = Rc<RefCell<BTreeMap<u32, String>>>;
 
 fn kit() -> Kit {
     Kit {
@@ -147,6 +156,15 @@ impl Kit {
 
     fn says(&self, line: &str) -> bool {
         self.said.iter().any(|said| said == line)
+    }
+
+    fn taken(&self, title: &str) -> bool {
+        self.shared.as_ref().is_some_and(|(claims, me)| {
+            claims
+                .borrow()
+                .iter()
+                .any(|(who, held)| who != me && held == title)
+        })
     }
 }
 
@@ -295,11 +313,16 @@ impl ToolsWorld for Kit {
         self.turned.push(item.into());
     }
     fn first_item(&mut self) -> Option<Pick> {
-        if self.items.is_empty() {
+        let free = (0..self.items.len()).find(|at| {
+            !self.items[*at]
+                .as_ref()
+                .is_some_and(|pick| self.taken(&pick.title))
+        });
+        let Some(at) = free else {
             self.stopping = true;
             return None;
-        }
-        self.items.remove(0)
+        };
+        self.items.remove(at)
     }
     fn first_lifted(&mut self) -> Option<Pick> {
         self.req.clone()
@@ -342,6 +365,26 @@ impl ToolsWorld for Kit {
     }
     fn hold_while(&mut self) {
         self.step("hold while".into());
+    }
+    fn claim(&mut self, item: &str) -> bool {
+        let Some((claims, me)) = &self.shared else {
+            return true;
+        };
+        let taken = !item.is_empty()
+            && claims
+                .borrow()
+                .iter()
+                .any(|(who, held)| who != me && held == item);
+        if !taken {
+            claims.borrow_mut().insert(*me, item.to_string());
+        }
+        !taken
+    }
+    fn over(&mut self) -> Option<u32> {
+        self.over
+    }
+    fn leave(&mut self) {
+        self.left = true;
     }
 }
 
@@ -1082,4 +1125,33 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
         "{:?}",
         w.steps
     );
+}
+
+#[test]
+fn two_tools_workers_build_two_different_items() {
+    let claims = Claims::default();
+    let mut first = kit();
+    first.shared = Some((claims.clone(), 1));
+    assert!(ToolsWorld::claim(&mut first, ITEM));
+    let mut second = kit();
+    second.shared = Some((claims.clone(), 2));
+    second.items = vec![Some(small()), Some(sized(SECOND, "S"))];
+    second.sessions = vec![ended("READY abc Second item.", "opus")];
+    assert_eq!(ToolsLoop::run(&mut second), LoopEnd::Stopped);
+    assert_eq!(second.count("land Second item. tools/second-item"), 1);
+    assert_eq!(second.count(&format!("land {ITEM} {BRANCH}")), 0);
+    assert_eq!(second.turned, [SECOND]);
+    assert_eq!(claims.borrow().get(&1).map(String::as_str), Some(ITEM));
+    assert_eq!(claims.borrow().get(&2).map(String::as_str), Some(""));
+    assert!(!ToolsWorld::claim(&mut second, ITEM));
+}
+
+#[test]
+fn a_worker_over_the_count_leaves_and_ends() {
+    let mut w = kit();
+    w.over = Some(1);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert!(w.left);
+    assert!(w.says("stopped: the lane's workers went down to 1; this one ends"));
+    assert_eq!(w.tasks, Vec::<String>::new());
 }

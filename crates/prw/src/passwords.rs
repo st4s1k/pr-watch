@@ -1,4 +1,6 @@
 use prw_core::action::{Parsed, Pass, PassMove};
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
@@ -20,7 +22,19 @@ impl PassWords<'_> {
     }
 
     fn words<'g>(&'g self, github: &'g Github) -> SessionWords<'g> {
-        SessionWords::new(self.app.state_dir(), github, github, &HostPrograms)
+        self.reading(github, None)
+    }
+
+    fn reading<'g>(&'g self, github: &'g Github, git: Option<&'g GitCli>) -> SessionWords<'g> {
+        let git = git.map(|git| git as &dyn Git);
+        SessionWords::new(
+            self.app.state_dir(),
+            github,
+            github,
+            github,
+            git,
+            &HostPrograms,
+        )
     }
 
     fn end<'g>(&'g self, github: &'g Github) -> EndPass<'g> {
@@ -68,8 +82,14 @@ impl PassWords<'_> {
                 args.has("--full"),
             ),
             PassMove::StartPass => {
-                self.words(&Self::github()?)
-                    .start_pass(ctx, repo, pr, id, args.has("--full"))
+                let git = GitCli::find().ok();
+                self.reading(&Self::github()?, git.as_ref()).start_pass(
+                    ctx,
+                    repo,
+                    pr,
+                    id,
+                    args.has("--full"),
+                )
             }
             PassMove::Heartbeat => self.words(&Self::github()?).heartbeat(
                 ctx,
@@ -116,7 +136,11 @@ impl PassWords<'_> {
                     prw_tickets::ForReview { ticket }.ask_architect(conn, pr, verdicts, now)
                 },
             ),
-            PassMove::ConflictStart => ConflictPass::start(ctx, state_dir, repo, pr, id),
+            PassMove::ConflictStart => {
+                let git = GitCli::find().map_err(refused)?;
+                let github = Self::github()?;
+                ConflictPass::of(state_dir, &git, &github).start(ctx, repo, pr, id)
+            }
             PassMove::ConflictEnd => {
                 ConflictPass::end(ctx, state_dir, repo, pr, id, args.has("--none"))
             }

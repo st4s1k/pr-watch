@@ -1,5 +1,7 @@
+use prw_core::branches::Branches;
 use prw_core::claude;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::github::{Facts, Inline, Thread};
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -43,6 +45,8 @@ pub struct SessionWords<'a> {
     state_dir: &'a StateDir,
     reads: &'a dyn PrReads,
     writes: &'a dyn PrWrites,
+    branches: &'a dyn Branches,
+    git: Option<&'a dyn Git>,
     programs: &'a dyn Programs,
 }
 
@@ -51,12 +55,16 @@ impl<'a> SessionWords<'a> {
         state_dir: &'a StateDir,
         reads: &'a dyn PrReads,
         writes: &'a dyn PrWrites,
+        branches: &'a dyn Branches,
+        git: Option<&'a dyn Git>,
         programs: &'a dyn Programs,
     ) -> Self {
         Self {
             state_dir,
             reads,
             writes,
+            branches,
+            git,
             programs,
         }
     }
@@ -182,9 +190,17 @@ impl<'a> SessionWords<'a> {
             NewsLines(&picture.told_since(&picture.counted_from(since))).printed()
         });
         let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
-            Some(old) if !full && old != facts.head => {
-                RebaseLine::of(self.state_dir, repo, pr.number(), &facts, &old).unwrap_or_default()
-            }
+            Some(old) if !full && old != facts.head => self
+                .git
+                .and_then(|git| {
+                    RebaseLine::of(self.state_dir, git, self.branches).line(
+                        repo,
+                        pr.number(),
+                        &facts,
+                        &old,
+                    )
+                })
+                .unwrap_or_default(),
             _ => String::new(),
         };
         Ok(format!(

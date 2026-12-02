@@ -519,3 +519,37 @@ fn the_current_branch_is_named_and_a_detached_head_has_none() {
     repos.run(&work, &["checkout", "--quiet", "--detach"]);
     assert_eq!(repos.git.current_branch(&work), None);
 }
+
+#[test]
+fn a_trial_merge_names_its_tree_and_only_the_files_in_conflict() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    let main = repos.commit(&work, "a.txt", "main's line\n");
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", &base]);
+    repos.commit(&work, "b.txt", "two\n");
+    let head = repos.commit(&work, "a.txt", "the PR's line\n");
+    let (tree, files) = git.merge_tree(&work, &main, &head).expect("a merge");
+    assert_eq!(files, vec!["a.txt".to_string()]);
+    let merged = git.show(&work, &tree, "a.txt").expect("the merged file");
+    assert!(
+        merged.contains("<<<<<<<") && merged.contains(">>>>>>>"),
+        "{merged}"
+    );
+    let (_, none) = git.merge_tree(&work, &base, &main).expect("a clean merge");
+    assert!(none.is_empty(), "{none:?}");
+}
+
+#[test]
+fn the_diff_of_one_path_between_two_commits_holds_only_that_path() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("the head");
+    repos.commit(&work, "a.txt", "two\n");
+    let new = repos.commit(&work, "b.txt", "two\n");
+    let diff = git.path_diff(&work, &old, &new, "a.txt").expect("a diff");
+    assert!(diff.contains("+two") && diff.contains("a.txt"), "{diff}");
+    assert!(!diff.contains("b.txt"), "{diff}");
+    assert!(diff.ends_with('\n'), "{diff:?}");
+    assert!(git.path_diff(&work, &old, "nothing", "a.txt").is_err());
+}

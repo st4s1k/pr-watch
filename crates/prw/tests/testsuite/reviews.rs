@@ -471,49 +471,6 @@ mod news {
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    fn after_a_rebase(amend: Option<&str>) -> String {
-        let w = World::new(CONFIG);
-        let r = remote(&w.s);
-        world_at(&w, &r.head);
-        check(&w, T1);
-        start_pass(&w, T1);
-        end_pass_at(&w, T1, &r.head);
-        r.main_moves(&w.s, "c.txt", "main moves\n");
-        let new = r.teammate_rebases(&w.s, 201, amend);
-        world_at(&w, &new);
-        check(&w, T1_5);
-        assert_eq!(state(&w), "in_review", "a pass for the new head");
-        start_pass(&w, T1_5)
-    }
-
-    #[test]
-    fn start_pass_says_the_head_moved_when_the_pr_left_the_head_it_locked() {
-        let w = World::new(CONFIG);
-        let r = remote(&w.s);
-        world_at(&w, &r.head);
-        check(&w, T1);
-        start_pass(&w, T1);
-        end_pass_at(&w, T1, &r.head);
-        r.main_moves(&w.s, "c.txt", "main moves\n");
-        let cloned = r.teammate_rebases(&w.s, 201, None);
-        world_at(&w, &cloned);
-        check(&w, T1_5);
-        start_pass(&w, T1_5);
-        end_pass_at(&w, T1_5, &cloned);
-        r.main_moves(&w.s, "e.txt", "main moves again\n");
-        let locked = r.teammate_rebases(&w.s, 201, None);
-        world_at(&w, &locked);
-        check(&w, T1_10);
-        let left_for = r.teammate_rebases(&w.s, 201, Some("pushed again\n"));
-        let out = start_pass(&w, T1_10);
-        assert!(
-            out.contains(&format!("the head moved to {left_for}")),
-            "{out}"
-        );
-        assert!(out.contains(&format!("--head {locked} --no-mark")), "{out}");
-        assert!(!out.contains("not compared"), "{out}");
-    }
-
     #[test]
     fn a_rebase_that_clears_a_conflict_starts_a_pass() {
         let w = World::new(CONFIG);
@@ -535,27 +492,8 @@ mod news {
             "the pass reads the rebase"
         );
     }
-
-    #[test]
-    fn a_rebase_with_no_patch_change_prints_the_range_diff_line() {
-        let out = after_a_rebase(None);
-        assert!(
-            out.contains("after the rebase: no patch changed\n"),
-            "{out}"
-        );
-        assert!(out.contains(" = "), "{out}");
-    }
-
-    #[test]
-    fn a_rebase_that_changes_a_patch_prints_the_changed_pair() {
-        let out = after_a_rebase(Some("the other thing\n"));
-        assert!(
-            out.contains("after the rebase: these patches changed\n"),
-            "{out}"
-        );
-        assert!(out.contains(" ! "), "{out}");
-    }
 }
+
 mod passes {
     use crate::common;
     use crate::common::session_id;

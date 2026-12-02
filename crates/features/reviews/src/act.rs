@@ -53,7 +53,8 @@ impl Act {
         Self::lacking(state_dir);
         match Github::find() {
             Ok(github) => {
-                SessionWords::new(state_dir, &github, &github, &HostPrograms).sweep(ctx);
+                SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
+                    .sweep(ctx);
             }
             Err(why) => log::action(&format!("review: the locks are not swept: {why}")),
         }

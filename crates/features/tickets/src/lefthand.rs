@@ -17,6 +17,15 @@ pub(crate) struct LeftByHand<'a> {
 }
 
 impl LeftByHand<'_> {
+    pub(crate) fn task(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
+        if !matches!(step, Some("not_yours" | "moving_jira" | "done")) {
+            return None;
+        }
+        let said = keep::Keep::on(conn).note_get(KIND, key).ok().flatten()?;
+        let (_, what) = said.split_once(": ")?;
+        Some(format!("Yours: {what}. Then close {key} in Jira."))
+    }
+
     pub(crate) fn keep(
         &self,
         reg: &Registry,
@@ -47,3 +56,7 @@ impl LeftByHand<'_> {
         Some(line)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lefthand.rs"]
+mod tests;

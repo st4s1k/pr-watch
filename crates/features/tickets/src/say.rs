@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use crate::claims::Claims;
 use crate::dialog::Dialog;
 use crate::ended::Ended;
+use crate::lefthand::LeftByHand;
 use crate::moves::{lowered, Moves};
 use crate::plan::Plan;
 use crate::prs::Pr;
@@ -105,6 +106,8 @@ impl OwnerLine<'_> {
         let ended = Ended { state_dir };
         let (say, yours) = if let Some(why) = Self::own_task_of(conn, key, step) {
             (format!("your own task · {why}."), true)
+        } else if let Some(task) = LeftByHand::task(conn, key, step) {
+            (lowered(&task), true)
         } else if step == Some("done") {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {

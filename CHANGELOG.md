@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket left for your part by hand says what to do
+
+- **Fixed** A merged ticket with a part by hand now shows `Yours: <what>. Then close <key> in Jira.` on its card and row, not a bare Done.
+- **Fixed** This covers a story whose hand part PR Watch could not claim. It reads the note `left-by-hand`.
+
 ### Draw lag ignores a window whose frames come too far apart
 
 - **Changed** Fewer false draw lag warnings in the log. A window that draws less often than every 12 s, as a covered window does, no longer counts as watching.

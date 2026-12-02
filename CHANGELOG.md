@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Health says when the checks stopped
+
+- **Added** Health says when the checks stopped for over 30 minutes. It shows under "Last check". Manual checks never say it.
+
 ### A ticket left for your part by hand says what to do
 
 - **Fixed** A merged ticket with a part by hand now shows `Yours: <what>. Then close <key> in Jira.` on its card and row, not a bare Done.

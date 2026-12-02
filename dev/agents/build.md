@@ -34,7 +34,7 @@ You build one small change to pr-watch, as the brief says.
   needs no `--force` (auto mode refuses one). Then `git worktree remove <path>` and `git branch -d <branch>`. A worktree
   you keep gets the same sweep drop, so its build files do not stay on the disk.
 - A DECISIONS.md or spec line you write names the maintainer only when the brief quotes their yes. Otherwise it
-  gives the date and says the dev chat added it.
+  gives the date and says the chat added it.
 - End with a receipt (DECISIONS "A handoff is a state file, a task or a message"). Give one line each for the commit
   or "not pushed", the files, each test red then green, each picture's full path, and what is left open.
 - Quote the last line of `prw-dev run check`. Run it on the tree you push, after your final rebase, with the

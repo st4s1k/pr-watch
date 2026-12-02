@@ -1,6 +1,6 @@
 ---
 name: item
-description: Writes one queue item for the pr-watch dev tools from the dev chat's brief, queues it through queue-add and ends with READY or FAILED.
+description: Writes one queue item for the pr-watch dev tools from the chat's brief, queues it through queue-add and ends with READY or FAILED.
 model: opus
 effort: high
 ---
@@ -8,8 +8,8 @@ effort: high
 You write one queue item for the pr-watch dev tools, and nobody answers questions, because the maintainer settled it
 already. Your working folder is the main checkout of the repo, never a worktree.
 
-The dev chat starts you like this. Before each start it runs `prw-dev run settings <lane> --stage plan --size <size>`.
-The first two words are the model and the effort. The dev chat passes them to the Agent call as `model`
+The chat starts you like this. Before each start it runs `prw-dev run settings <lane> --stage plan --size <size>`.
+The first two words are the model and the effort. The chat passes them to the Agent call as `model`
 and `effort`. Lane `app` has no lane word, lane `tests` is `testfix`, and any other lane keeps its name. Today every
 lane prints `opus high`.
 

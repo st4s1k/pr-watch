@@ -1655,3 +1655,82 @@ fn start_says_a_move_that_failed_and_still_starts() {
     moved.run(&["start"]);
     assert!(moved.log().contains("moved dev/topics to /h/topics") && moved.tray_again.get());
 }
+
+fn look_at(lab: &Lab, minutes_before: i64) {
+    let when = std::time::SystemTime::from(
+        (at(18, 2) - jiff::SignedDuration::from_mins(minutes_before)).timestamp(),
+    );
+    let file = fs::File::create(lab.state(".watchdog-up")).unwrap();
+    file.set_modified(when).unwrap();
+}
+
+#[test]
+fn the_tray_starts_a_dead_watchdog_once() {
+    let lab = Lab::new("tray-dead", &[]);
+    let said = lab.run(&["revive-watchdog"]);
+    assert_eq!(said.code, 0);
+    let calls = lab.calls();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert!(
+        calls[0].starts_with("start pr-watch-watchdog "),
+        "{calls:?}"
+    );
+    let log = lab.log();
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 1, "{log}");
+    assert!(
+        lines[0].contains("tray: the watchdog was not running"),
+        "{log}"
+    );
+    look_at(&lab, 0);
+    lab.run(&["revive-watchdog"]);
+    assert_eq!(lab.calls().len(), 1);
+}
+
+#[test]
+fn the_tray_leaves_a_stopped_or_switched_off_watchdog() {
+    let lab = Lab::new("tray-held", &[]);
+    lab.put("STOPPED", "");
+    lab.run(&["revive-watchdog"]);
+    assert_eq!(lab.calls(), Vec::<String>::new());
+    lab.remove("state/STOPPED");
+    lab.run(&["unwatch"]);
+    lab.run(&["revive-watchdog"]);
+    assert!(lab.started().is_empty(), "{:?}", lab.calls());
+}
+
+#[test]
+fn the_tray_restarts_a_watchdog_with_no_look_in_10_min() {
+    let lab = Lab::new("tray-stale", &["pr-watch-watchdog"]);
+    look_at(&lab, 11);
+    lab.run(&["revive-watchdog"]);
+    let calls = lab.calls();
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert_eq!(calls[0], "kill pr-watch-watchdog");
+    assert!(
+        calls[1].starts_with("start pr-watch-watchdog "),
+        "{calls:?}"
+    );
+    assert!(
+        lab.log().contains("made no look in 10 min"),
+        "{}",
+        lab.log()
+    );
+}
+
+#[test]
+fn the_tray_leaves_a_watchdog_that_runs_a_doctor() {
+    let lab = Lab::new("tray-doctor", &["pr-watch-watchdog"]);
+    look_at(&lab, 11);
+    lab.running.set(true);
+    lab.run(&["revive-watchdog"]);
+    assert_eq!(lab.calls(), Vec::<String>::new());
+}
+
+#[test]
+fn the_tray_leaves_a_running_watchdog() {
+    let lab = Lab::new("tray-fine", &["pr-watch-watchdog"]);
+    look_at(&lab, 2);
+    lab.run(&["revive-watchdog"]);
+    assert_eq!(lab.calls(), Vec::<String>::new());
+}

@@ -85,6 +85,7 @@ impl SessionHooks {
         let root = settings.as_object_mut().expect("an object");
         let beside = format!("{tools}/board-window/target/release");
         let hooks = Self::object(root, "hooks");
+        Self::remove(hooks, "SessionStart", &["mode/watch-check.sh"]);
         Self::put(
             hooks,
             "PreToolUse",
@@ -100,7 +101,7 @@ impl SessionHooks {
         Self::put(
             hooks,
             "PreToolUse",
-            Some("Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage"),
+            Some("Bash|Glob|Edit|Write|Agent|SendMessage"),
             &["dev-guard"],
             &format!("{beside}/dev-guard"),
             10,
@@ -201,10 +202,29 @@ impl SessionHooks {
         }
     }
 
+    fn drop_watch(s: &mut Setup) {
+        let mode = s.repo.join(".claude/skills/mode");
+        let mut changed = false;
+        for script in ["watch.sh", "watch-check.sh"] {
+            changed |= fs::remove_file(mode.join(script)).is_ok();
+        }
+        let skill = mode.join("SKILL.md");
+        if let Ok(text) = fs::read_to_string(&skill) {
+            let plain = unwatched(&text);
+            if plain != text && fs::write(&skill, plain).is_ok() {
+                changed = true;
+            }
+        }
+        if changed {
+            s.say("removed: the dev watch");
+        }
+    }
+
     pub fn ensure(s: &mut Setup) {
         let file = s.repo.join(".claude/settings.local.json");
         println!("Hooks of the dev session, in {}", file.display());
         let _ = fs::create_dir_all(s.repo.join(".claude"));
+        Self::drop_watch(s);
         let mut settings: Value = fs::read_to_string(&file)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -226,4 +246,52 @@ impl SessionHooks {
         }
         s.say("written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
     }
+}
+
+fn numbered(line: &str) -> bool {
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    digits > 0 && line[digits..].starts_with(". ")
+}
+
+fn without_watch_items(text: &str) -> String {
+    let mut blocks: Vec<Vec<&str>> = vec![];
+    for line in text.lines() {
+        let goes_on = line.starts_with("   ") && blocks.last().is_some_and(|b| numbered(b[0]));
+        match blocks.last_mut() {
+            Some(last) if goes_on => last.push(line),
+            _ => blocks.push(vec![line]),
+        }
+    }
+    let mut next = 0;
+    let mut out: Vec<String> = vec![];
+    for block in blocks {
+        if numbered(block[0]) {
+            if block.iter().any(|l| l.contains("watch.sh")) {
+                continue;
+            }
+            next += 1;
+            let digits = block[0].chars().take_while(char::is_ascii_digit).count();
+            out.push(format!("{next}{}", &block[0][digits..]));
+            out.extend(block[1..].iter().map(ToString::to_string));
+        } else {
+            out.extend(block.iter().map(ToString::to_string));
+        }
+    }
+    out.join("\n") + "\n"
+}
+
+pub fn unwatched(text: &str) -> String {
+    let text = text
+        .replace("Prompt (on a watch.sh exit only)", "What the chat does")
+        .replace(" The watch below.", "")
+        .replace(" No cron for the watch.", "")
+        .replace("the mode and the task id", "the mode");
+    let text = without_watch_items(&text);
+    let kept: Vec<&str> = text
+        .split("\n\n")
+        .filter(|p| {
+            !(p.contains("watch.sh") || p.contains("watch-check.sh") || p.starts_with("The watch"))
+        })
+        .collect();
+    kept.join("\n\n")
 }

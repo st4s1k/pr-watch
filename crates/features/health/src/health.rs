@@ -172,6 +172,7 @@ impl Health {
             });
             let mut local: Vec<Problem> = here.folder().into_iter().collect();
             local.extend(here.last_check());
+            local.extend(here.checks_stopped());
             local.extend(here.sessions());
             local.extend(here.waits());
             local.extend(here.errors());

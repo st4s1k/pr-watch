@@ -81,7 +81,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     );
     assert_eq!(
         hook("PreToolUse", 1),
-        json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]})
+        json!({"matcher": "Bash|Glob|Edit|Write|Agent|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]})
     );
     let prompt: Vec<String> = settings["hooks"]["UserPromptSubmit"]
         .as_array()
@@ -371,4 +371,69 @@ fn state_excludes_the_unmoved_folders_until_they_move() {
         lines.iter().all(|l| count(&text, l) == 0) && count(&text, "/mine/") == 1,
         "{text}"
     );
+}
+
+#[test]
+fn hooks_drop_the_watch_check_and_keep_the_rest() {
+    let (top, repo) = clone("watch");
+    let file = repo.join(".claude/settings.local.json");
+    let mode = repo.join(".claude/skills/mode");
+    write(&mode.join("watch.sh"), "#!/bin/sh\n");
+    write(&mode.join("watch-check.sh"), "#!/bin/sh\n");
+    let before = json!({"hooks": {"SessionStart": [
+        {"hooks": [{"type": "command", "command": format!("{}/watch-check.sh", mode.display()), "timeout": 5}]},
+        {"hooks": [{"type": "command", "command": "/x/prw-dev topics start /x", "timeout": 10}]},
+    ]}});
+    write(&file, &serde_json::to_string_pretty(&before).unwrap());
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(ran.status.code(), Some(0), "{}", said(&ran));
+    let text = read(&file);
+    assert!(!text.contains("watch-check"), "{text}");
+    assert!(text.contains("topics start"), "{text}");
+    assert!(!mode.join("watch.sh").exists() && !mode.join("watch-check.sh").exists());
+    assert!(
+        said(&ran).contains("removed: the dev watch"),
+        "{}",
+        said(&ran)
+    );
+}
+
+#[test]
+fn the_mode_skill_loses_its_watch_lines() {
+    let text = r#"---
+name: mode
+description: 'Switch the dev chat between normal and away.'
+---
+
+The mode lives in `~/.pr-watch/dev-mode.json`, written by `prw-dev run mode`.
+
+1. Run `prw-dev run mode <mode>` (no argument: it prints the mode and stops).
+2. CronList, then CronDelete every earlier watch job; stop an earlier `watch.sh` (TaskStop). Start `watch.sh 600`
+   with Bash run_in_background, in both modes. It costs no usage while all is green.
+   When it exits, do the mode's prompt below, then start it again.
+3. Confirm in one line: the mode and the task id. No cron for the watch.
+
+The watch runs always, in both modes. Start it whenever it is not running (`watch-check.sh` says so).
+
+| Mode   | Prompt (on a watch.sh exit only) |
+|--------|--------|
+| away   | The watch below. Fix without asking. |
+| normal | Tell the maintainer in the terminal. |
+
+Back to normal from away, read the newest section back.
+
+The watch, in every prompt: "<Mode> watch. Check the devboard's Lanes."
+
+## Gotchas
+
+- Crons outlive /clear.
+"#;
+    let plain = prw_dev::cmds::devsetup::hooks::unwatched(text);
+    for gone in ["watch.sh", "watch-check", "The watch", "task id"] {
+        assert!(!plain.contains(gone), "{gone} stays:\n{plain}");
+    }
+    assert!(plain.contains("| away"), "{plain}");
+    assert!(plain.contains("## Gotchas"), "{plain}");
+    assert!(plain.contains("1. Run `prw-dev run mode"), "{plain}");
+    assert!(plain.contains("2. Confirm in one line"), "{plain}");
 }

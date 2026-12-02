@@ -15,6 +15,7 @@ const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
 const WAIT_MINUTES: i64 = 30;
 const ERROR_MINUTES: i64 = 60;
 const SEEN_MINUTES: i64 = 30;
+const STOPPED_MINUTES: i64 = 30;
 
 fn size(folder: &Path, skip: &[&str]) -> u64 {
     fs::read_dir(folder)
@@ -89,6 +90,35 @@ impl Local<'_> {
                 )
             })
             .collect()
+    }
+
+    pub(crate) fn checks_stopped(&self) -> Option<Problem> {
+        let state_dir = self.state_dir;
+        let round = prw_loop::Steps::new(state_dir).shown();
+        let end = round["endedAt"]
+            .as_str()
+            .or_else(|| round["last"]["endedAt"].as_str())
+            .and_then(clock::parse)?;
+        let now = clock::now();
+        let timing = prw_loop::Timing::read(state_dir);
+        let (then, here) = (
+            timing.secs(clock::local_minutes(end)),
+            timing.secs(clock::local_minutes(now)),
+        );
+        if then == 0 || here == 0 {
+            return None;
+        }
+        let allowed = (then.max(here) as i64 * 2).max(STOPPED_MINUTES * 60);
+        (now - end > allowed).then(|| {
+            Problem::new(
+                "check:stopped",
+                format!(
+                    "the checks stopped: the last one ended over {} min ago",
+                    allowed / 60
+                ),
+            )
+            .since(end, "")
+        })
     }
 
     pub(crate) fn sessions(&self) -> Vec<Problem> {

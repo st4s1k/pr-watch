@@ -25,7 +25,7 @@ use std::process::{Command, Stdio};
 pub use stopworld::Ends;
 pub use tmux::{RealTmux, Tmux};
 
-pub const NAMES: [&str; 25] = [
+pub const NAMES: [&str; 26] = [
     "pause",
     "resume",
     "pause-at",
@@ -51,6 +51,7 @@ pub const NAMES: [&str; 25] = [
     "stop-all",
     "stop-wait",
     "health",
+    "revive-watchdog",
 ];
 
 pub struct World<'a> {
@@ -157,6 +158,7 @@ impl World<'_> {
             "health" => health::Facts::told(self, first),
             "start-tests" => loops.start_tests(),
             "stop-tests" | "stop-errors" | "unwatch" => loops.turn_off(name),
+            "revive-watchdog" => loops.revive_watchdog(),
             n if n.starts_with("start-") => loops.start_one(n),
             n => loops.stop_after(n),
         }

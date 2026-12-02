@@ -149,6 +149,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_its_rules() {
         "quiz-png",
         "quiz-words",
         "relative-link",
+        "worker-quiz",
     ] {
         assert!(!printed.contains(gone), "{gone} is back");
     }

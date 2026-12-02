@@ -160,18 +160,14 @@ fn the_chat_room_speaks_only_in_the_dev_chat() {
 }
 
 #[test]
-fn a_tab_of_another_name_never_quizzes_the_maintainer() {
+fn any_tab_may_quiz_the_maintainer() {
     let quiz = |hook: Value| {
         let mut hook = hook;
         hook["tool_name"] = json!("AskUserQuestion");
         hook["tool_input"] = json!({"questions": []});
         prw_dev::guard::Guard::refusal(&hook)
     };
-    let said = quiz(json!({"session_title": "temp-worker-1"})).unwrap();
-    assert!(
-        said.starts_with("worker-quiz:") && said.contains("pr-watch-dev"),
-        "{said}"
-    );
+    assert_eq!(quiz(json!({"session_title": "temp-worker-1"})), None);
     assert_eq!(quiz(json!({"session_title": "pr-watch-dev"})), None);
     assert_eq!(quiz(json!({})), None);
 }

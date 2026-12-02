@@ -1,5 +1,7 @@
 use super::builder::{LaneBuilder, BUILD_LANES};
+use super::health::{watchdog_dead, watchdog_look_of};
 use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
+use super::start::STOPPED;
 use super::{lines, tag_of, World};
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
@@ -124,7 +126,36 @@ impl LoopSessions<'_> {
         );
     }
 
+    pub(crate) fn revive_watchdog(&self) -> Told {
+        let w = self.w;
+        let up = w.tmux.has(WATCHDOG);
+        let dead = watchdog_dead(
+            &w.now,
+            w.there(STOPPED),
+            &Holds::read(&w.dir()),
+            up,
+            watchdog_look_of(w),
+        );
+        let said = match dead {
+            None => return lines(&[]),
+            Some(_) if !up => "tray: the watchdog was not running, started it",
+            Some(_) if (w.running)(&super::restart::Restarts::doctor_pattern(w.tools)) => {
+                return lines(&[])
+            }
+            Some(_) => {
+                w.tmux.kill(WATCHDOG);
+                "tray: the watchdog made no look in 10 min, started it again"
+            }
+        };
+        self.start_watchdog();
+        w.say(said);
+        lines(&[said.to_string()])
+    }
+
     pub(crate) fn start_watchdog(&self) {
+        if !self.w.tmux.has(WATCHDOG) {
+            self.w.touch(".watchdog-up");
+        }
         self.start_loop(
             WATCHDOG,
             &Self::watchdog_command(&self.w.tools.display().to_string()),

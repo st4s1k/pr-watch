@@ -141,9 +141,39 @@ impl Shown {
 }
 
 static LEFT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$)")
-        .expect("a fixed pattern")
+    Regex::new(
+        r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$|the clone takes it later: (?:your edits|the clone has commits))",
+    )
+    .expect("a fixed pattern")
 });
+
+pub(crate) fn watchdog_dead(
+    now: &Zoned,
+    stopped: bool,
+    holds: &Holds,
+    up: bool,
+    look: Option<Timestamp>,
+) -> Option<&'static str> {
+    if stopped
+        || holds
+            .waiting
+            .get(WATCHDOG_KEY)
+            .is_some_and(|w| w == OFF_WHY)
+    {
+        return None;
+    }
+    if !up {
+        return Some("its tmux session is gone");
+    }
+    let fresh = look
+        .is_some_and(|at| (now.timestamp().as_millisecond() - at.as_millisecond()) <= 10 * 60000);
+    (!fresh).then_some("no look in 10 min")
+}
+
+pub(crate) fn watchdog_look_of(w: &World) -> Option<Timestamp> {
+    let modified = std::fs::metadata(w.state(".watchdog-up")).and_then(|m| m.modified());
+    modified.ok().and_then(|t| Timestamp::try_from(t).ok())
+}
 
 impl Facts {
     fn hm(&self, at: Timestamp) -> String {
@@ -210,35 +240,24 @@ impl Facts {
     }
 
     pub fn watchdog_looks(&self) -> Vec<Problem> {
-        if self.stopped
-            || self
-                .holds
-                .waiting
-                .get(WATCHDOG_KEY)
-                .is_some_and(|w| w == OFF_WHY)
-        {
-            return vec![];
-        }
-        if !self.up.contains(WATCHDOG) {
-            return vec![Problem::new(
+        let dead = watchdog_dead(
+            &self.now,
+            self.stopped,
+            &self.holds,
+            self.up.contains(WATCHDOG),
+            self.watchdog_look,
+        );
+        match dead {
+            None => vec![],
+            Some(what) => vec![Problem::new(
                 "watchdog",
-                "watchdog: its tmux session is gone".into(),
+                format!("watchdog: {what}"),
                 "dev session",
-                String::new(),
-            )];
+                self.watchdog_look
+                    .filter(|_| self.up.contains(WATCHDOG))
+                    .map_or(String::new(), |at| self.hm(at)),
+            )],
         }
-        if self
-            .watchdog_look
-            .is_some_and(|at| self.minutes_since(at) <= 10.0)
-        {
-            return vec![];
-        }
-        vec![Problem::new(
-            "watchdog",
-            "watchdog: no look in 10 min".into(),
-            "dev session",
-            self.watchdog_look.map_or(String::new(), |at| self.hm(at)),
-        )]
     }
 
     pub fn lanes_run(&self) -> Vec<Problem> {
@@ -500,11 +519,10 @@ impl Facts {
             .map(String::from)
             .collect();
         let today = w.now.strftime("%Y-%m-%d").to_string();
-        let modified = std::fs::metadata(w.state(".watchdog-up")).and_then(|m| m.modified());
         let builds = BuildsDisk::here();
         Facts {
             now: w.now.clone(),
-            watchdog_look: modified.ok().and_then(|t| Timestamp::try_from(t).ok()),
+            watchdog_look: watchdog_look_of(w),
             up,
             holds: Holds::read(&w.dir()),
             stopped: w.there("STOPPED"),

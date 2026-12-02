@@ -13,6 +13,7 @@ use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
 use winit::window::WindowId;
 
 const EVERY: Duration = Duration::from_secs(3);
+const LOOK: Duration = Duration::from_secs(60);
 
 pub fn run(tools: PathBuf) -> i32 {
     let built = EventLoop::<Press>::with_user_event()
@@ -34,6 +35,7 @@ pub fn run(tools: PathBuf) -> i32 {
         read: Value::Null,
         shown: None,
         tray: None,
+        looked: None,
         code: 0,
     };
     let _ = event_loop.run_app(&mut app);
@@ -46,11 +48,24 @@ struct App {
     read: Value,
     shown: Option<Shown>,
     tray: Option<TrayIcon>,
+    looked: Option<Instant>,
     code: i32,
 }
 
 impl App {
+    fn revive(&mut self) {
+        if self.looked.is_some_and(|at| at.elapsed() < LOOK) {
+            return;
+        }
+        self.looked = Some(Instant::now());
+        let tools = self.tools.clone();
+        std::thread::spawn(move || {
+            let _ = crate::control::World::press(&tools, &["revive-watchdog".into()], false);
+        });
+    }
+
     fn refresh(&mut self) {
+        self.revive();
         if let Ok(read) = crate::live::read(&self.tools, &mut self.kept) {
             self.read = read;
         }

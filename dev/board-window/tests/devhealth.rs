@@ -356,6 +356,19 @@ fn left_for_the_maintainer_after_the_last_look() {
 }
 
 #[test]
+fn the_clone_waiting_is_left_for_you() {
+    let found = Facts {
+        lines: vec![at(
+            5,
+            "  the clone takes it later: your edits to dev/x.rs in the clone",
+        )],
+        ..world()
+    }
+    .left_for_you();
+    assert_eq!(found.len(), 1);
+}
+
+#[test]
 fn a_refactor_park_that_waits_for_the_maintainer_is_left_for_you() {
     let parked = at(10, "queue folder: refactor: Errors: x: queued → parked (waits for the maintainer: a or b?) by the runner");
     let found = Facts {

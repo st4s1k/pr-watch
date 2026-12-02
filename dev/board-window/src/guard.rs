@@ -18,7 +18,6 @@ pub const RULES: &[(&str, &str)] = &[
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: run date in a call of its own (guard.rs)"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
-    ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 
 pub struct Guard;
@@ -42,9 +41,6 @@ impl Guard {
                 "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
             }),
             "Agent" => agent(input),
-            "AskUserQuestion" => crate::devchat::DevChat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {
-                format!("worker-quiz: this tab ({name}) never quizzes the maintainer. Report to pr-watch-dev with SendMessage and let it ask.")
-            }),
             _ => None,
         }
     }

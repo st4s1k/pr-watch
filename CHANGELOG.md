@@ -19,6 +19,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** A PR with more than one commit refuses a staged message and says to fold the commits into one first.
 - **Fixed** A fix session's reply can no longer promise later work. "Fixed in the next push" with nothing staged is
   refused, and so is `fixed` on a thread that asks for the commit message with no message staged.
+- **Fixed** A reviewer's ask for the commit message is no longer lost in a resolved thread. At each check PR Watch
+  hands the fix session a change when the head still has the old message. The change carries the reviewer's link and
+  the head's message, and PR Watch pushes the new message once the session stages it. It does this once per ask.
 
 ### A review session can view the image files a PR adds
 

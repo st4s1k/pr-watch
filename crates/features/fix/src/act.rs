@@ -30,6 +30,7 @@ use crate::claim::Claim;
 use crate::fixes::Fixes;
 use crate::holder::Held;
 use crate::message::Open;
+use crate::messageasks::MessageAsks;
 use crate::nudge::Nudge;
 use crate::stalled::Stalled;
 use crate::tell::Tell;
@@ -69,8 +70,14 @@ impl Act {
             git: fixes.git,
             branches: fixes.branches,
         };
+        let asks = MessageAsks {
+            state_dir: fixes.state_dir,
+            git: fixes.git,
+            branches: fixes.branches,
+        };
         blocked
             .send_on(ctx)
+            .and_then(|()| asks.run(ctx))
             .and_then(|()| Self::fixing(ctx, fixes))
             .and_then(|()| Self::merged(ctx, fixes.state_dir))
             .and_then(|()| Self::network(ctx, fixes.state_dir))

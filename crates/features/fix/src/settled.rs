@@ -21,6 +21,7 @@ use crate::comments::Comments;
 use crate::finding::Finding;
 use crate::hand::{Hand, RIDES};
 use crate::items::{Items, ANSWERABLE, SAID_AT};
+use crate::messageasks::ASK_SEEN;
 use crate::promise::Promise;
 
 const IN_HEAD: &str =
@@ -248,6 +249,20 @@ impl Of<'_, '_> {
         keep::Keep::on(ctx.conn).note_put(SAID, &format!("{}/{id}", self.key), text)
     }
 
+    fn message_moved(&self, ctx: &Ctx, thread: &prw_pr::picture::Thread) -> Result<bool, Failure> {
+        let Close { place, git, .. } = *self.close;
+        let seen =
+            keep::Keep::on(ctx.conn).note_get(ASK_SEEN, &format!("{}/{}", self.key, thread.id))?;
+        let Some(seen) = seen else {
+            return Ok(false);
+        };
+        let head = place
+            .there()
+            .ok()
+            .and_then(|folder| git.message(Path::new(&folder), "HEAD").ok());
+        Ok(head.is_some_and(|head| head != seen))
+    }
+
     fn on_thread(
         &self,
         ctx: &mut Ctx,
@@ -264,7 +279,7 @@ impl Of<'_, '_> {
         let word = match outcome {
             Outcome::Fixed => {
                 place.there()?;
-                if Ask::about_message(thread) && !reworded {
+                if Ask::about_message(thread) && !reworded && !self.message_moved(ctx, thread)? {
                     return Err(refused(format!(
                         "{} asks for the commit message: stage the new one with `--message-file <file>`, or say no-change with the why",
                         thread.id

@@ -24,6 +24,7 @@ impl WorkBar<'_> {
             Step::Test => Some(3),
             Step::Pr
             | Step::Finishing
+            | Step::Local
             | Step::MovingJira
             | Step::YourCall
             | Step::Done

@@ -76,6 +76,9 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
         ("step", "finishing") => {
             "Press Check now. The build session delivers the ticket, or the check ends it as Over."
         }
+        ("step", "local") => {
+            "Press Check now. The local work session does the part by hand, or the watch looks at it at its limit."
+        }
         ("step", "your_call") => {
             "It waits for your call. Open the ticket: Jira cannot make its move."
         }

@@ -7,7 +7,9 @@ use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::localwork::{LocalWork, Sessions};
 use crate::order::Needs;
+use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::read;
 use crate::reopen::Reopen;
@@ -27,6 +29,7 @@ pub struct Facts<'a> {
     pub reopened: Option<String>,
     pub fixing: bool,
     pub finishes: bool,
+    pub hand: bool,
 }
 
 impl Facts<'_> {
@@ -57,10 +60,14 @@ impl Facts<'_> {
             }
         }
         if step == Step::Finishing && !self.finishes {
-            return Some((
-                StepEvent::Delivered,
-                "Finish in Jira is off: nothing is owed",
-            ));
+            return Some(if self.hand {
+                (StepEvent::ByHand, "a part by hand is left")
+            } else {
+                (
+                    StepEvent::Delivered,
+                    "Finish in Jira is off: nothing is owed",
+                )
+            });
         }
         if !self.mine && Step::WORKING.contains(&step) {
             return Some((StepEvent::Reassigned, "it is not yours in Jira any more"));
@@ -121,6 +128,7 @@ impl Flow<'_> {
                 reopened: Self::reopened(row),
                 fixing: false,
                 finishes,
+                hand: Plan::of(state_dir, key).hand.is_some(),
             };
             let Some(step) = ticket.step() else {
                 continue;
@@ -189,6 +197,7 @@ impl Flow<'_> {
         .run(conn);
         lines.extend(self.pass(conn, &rows, false));
         lines.extend(self.pass(conn, &rows, true));
+        lines.extend(LocalWork::start_all(state_dir, conn, &rows, &Sessions));
         lines.extend(crate::stay::Stay { state_dir, now }.run(conn, &rows));
         lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
         lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));

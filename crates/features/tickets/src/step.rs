@@ -19,6 +19,7 @@ states!(Step {
     Test,
     Pr,
     Finishing,
+    Local,
     MovingJira,
     YourCall,
     Done,
@@ -77,6 +78,12 @@ fn def(state: Step) -> StateDef {
             Owner::Session(Kind::Build),
             Limit::send(120, "late"),
         ),
+        Step::Local => waits(
+            "local",
+            "Local work",
+            Owner::Session(Kind::Local),
+            Limit::reread(60, "late"),
+        ),
         Step::MovingJira => waits(
             "moving_jira",
             "Moving in Jira",
@@ -122,13 +129,16 @@ impl Step {
         Step::Pr,
     ];
 
-    pub const AFTER_PR: [Step; 5] = [
+    pub const AFTER_PR: [Step; 6] = [
         Step::Pr,
         Step::Finishing,
+        Step::Local,
         Step::MovingJira,
         Step::YourCall,
         Step::Over,
     ];
+
+    const CLOSING_DRAWN: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
 
     pub(crate) fn jira(self) -> Option<Column> {
         match self {
@@ -138,7 +148,8 @@ impl Step {
             | Step::Build
             | Step::Test
             | Step::Stopped
-            | Step::Finishing => Some(Column::Start),
+            | Step::Finishing
+            | Step::Local => Some(Column::Start),
             Step::Pr => Some(Column::PrOpened),
             Step::MovingJira | Step::YourCall | Step::Over => Some(Column::Merged),
             Step::Waits | Step::Done | Step::NotYours => None,
@@ -214,6 +225,15 @@ impl State for Step {
                 const {
                     &[
                         link(StepEvent::Delivered, Step::MovingJira, CHECK_OR_SESSION),
+                        link(StepEvent::ByHand, Step::Local, CHECK_OR_SESSION),
+                        link(StepEvent::Late, Step::Over, CHECK),
+                    ]
+                }
+            }
+            Step::Local => {
+                const {
+                    &[
+                        link(StepEvent::Worked, Step::MovingJira, SESSION),
                         link(StepEvent::Late, Step::Over, CHECK),
                     ]
                 }
@@ -269,7 +289,7 @@ impl State for Step {
                 let done = link(StepEvent::AllMerged, Step::Done, CHECK);
                 (
                     from,
-                    if Step::AFTER_PR.contains(&from) {
+                    if Step::CLOSING_DRAWN.contains(&from) {
                         done
                     } else {
                         done.quiet()
@@ -313,6 +333,7 @@ pub fn table() -> TableDef {
         .true_while(
             &[
                 def(Step::Finishing).id,
+                def(Step::Local).id,
                 def(Step::MovingJira).id,
                 def(Step::Done).id,
             ],

@@ -34,6 +34,7 @@ mod instructionserror;
 pub use instructionserror::InstructionsError;
 mod left;
 mod lefthand;
+mod localwork;
 mod mergedlines;
 mod mirror;
 mod moves;

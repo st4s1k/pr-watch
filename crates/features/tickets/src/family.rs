@@ -24,7 +24,10 @@ pub fn all(rows: &[&Value]) -> HashMap<String, Vec<String>> {
 }
 
 fn shows_prs(state: &str) -> bool {
-    matches!(state, "" | "pr" | "finishing" | "moving_jira" | "your_call")
+    matches!(
+        state,
+        "" | "pr" | "finishing" | "local" | "moving_jira" | "your_call"
+    )
 }
 
 impl<'a> Family<'a> {

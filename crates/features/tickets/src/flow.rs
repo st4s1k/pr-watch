@@ -162,7 +162,7 @@ impl Flow<'_> {
                         "finishing" => lines.extend(Ticket::tell_to_finish(conn, state_dir, key)),
                         "plan" if event == StepEvent::Reopened => lines.extend(
                             Reopen { state_dir, key }
-                                .keep_branch(conn)
+                                .restart(conn)
                                 .err()
                                 .map(|why| format!("{key}: its fix branch was not kept: {why}")),
                         ),

@@ -34,6 +34,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Testing | build session | 1 h |
 | Ticket's step | PR open | its PR's sessions | waits: its PRs decide |
 | Ticket's step | Finishing | build session · delivery | 2 h |
+| Ticket's step | Local work | local work session · a part by hand | 1 h |
 | Ticket's step | Moving in Jira | app | waits: a sibling, main's run or a failed call |
 | Ticket's step | Your call | you · reminds after 4 h | none |
 | Ticket's step | Done | session ends after 30 min | none |
@@ -73,6 +74,7 @@ This is the plan. Today a ticket's session is named `ABC-11-api-plan`, its build
 | 4 | fix | `ABC-11-api-201-fix` | Fixing | findings or a comment, with Auto-fix | the fixes are staged |
 | 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and git cannot replay it | solved and staged, or Your call |
 | 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after one rerun | the fix is staged, or you are told |
+| 7 | local | `ABC-11-api-local` | Local work | the ticket merged and its plan says `By hand:` | it wrote `local.json` and said `prw step <KEY> worked` |
 
 A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. The repo is there because PR numbers repeat across repos. With no PR yet, there is no PR part; with no ticket, no ticket part (`api-201-fix`). Old sessions keep their old names. A second session for the same job adds its round (`ABC-11-api-201-fix-2`). Ticket keys keep their case; the rest is lower case.
 

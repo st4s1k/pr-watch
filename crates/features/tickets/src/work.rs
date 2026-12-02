@@ -272,7 +272,7 @@ impl Work {
         );
         let _ = writeln!(
             text,
-            "Write `$WORK/local.json`, then run `prw step {key} worked`."
+            "Write `$WORK/local.json` as {{\"parts\": [{{\"part\": \"<what>\", \"result\": \"pass|fail|yours\", \"why\": \"<one line>\"}}]}}, then run `prw step {key} worked`."
         );
         text
     }

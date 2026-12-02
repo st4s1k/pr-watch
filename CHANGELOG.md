@@ -31,6 +31,17 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A review no longer fails on `curl` or `gh api --output` when it wants to compare a PR's pictures with the
   numbers in the PR.
 
+### A part by hand goes to Local work first
+
+- **Added** A merged ticket whose plan has a `By hand:` line now goes to a **Local work** step first. PR Watch starts a
+  session that does each part it can on this Mac, such as a `sbkctl` sign-in, an API call or a query. You get a task
+  only for a part it cannot do.
+- **Added** The session writes what it did and saw in a Jira comment and in a `## Local work <KEY> <date>` section of
+  the ticket folder's `WORK.md`. It marks each part `pass`, `fail` or `yours`.
+- **Changed** With every part passed, PR Watch closes the ticket by its `merge` or `story` row. A failed part stays at
+  Local work and shows on the card. Only a `yours` part shows as `Yours: <what>. Then close <KEY> in Jira.`
+- **Added** Settings has a **Local work on a ticket** row for this session's model and effort.
+
 ### Health says when the checks stopped
 
 - **Added** Health says when the checks stopped for over 30 minutes. It shows under "Last check". Manual checks never say it.

@@ -314,6 +314,24 @@ impl<'a> Keep<'a> {
             .map_err(broken)
     }
 
+    pub fn session_began(
+        &self,
+        kind: &str,
+        ticket: &str,
+        pr: &str,
+        since: i64,
+    ) -> Result<bool, Failure> {
+        self.conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = ?1
+                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END
+                 AND began >= ?4)",
+                params![kind, ticket, pr, since],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
     pub fn clear_staged(&self, key: &str) -> Result<(), Failure> {
         self.conn
             .execute("DELETE FROM staged WHERE key = ?1", [key])
@@ -448,3 +466,7 @@ impl<'a> Keep<'a> {
             .map_err(broken)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/keep.rs"]
+mod tests;

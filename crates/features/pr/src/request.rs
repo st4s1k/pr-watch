@@ -1,7 +1,7 @@
 use prw_core::checkouts;
 use prw_core::door::{self, Kept, Machine, Moved};
 use prw_core::keep::{self, Done};
-use prw_core::table::Who;
+use prw_core::table::{Owner, Who};
 use prw_core::wire::{refused, usage, Failure};
 
 use crate::engine::{Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE};
@@ -10,7 +10,7 @@ use crate::fact::Fact;
 use crate::items::ItemRow;
 use crate::jobs::Job;
 use crate::picture::Picture;
-use crate::pr::Pr;
+use crate::pr::{def, Pr};
 
 const HAS_A_ROW: &str = "a PullRequest is built from its row";
 
@@ -116,6 +116,16 @@ impl PullRequest {
 
     pub fn is_your_call(&self) -> bool {
         self.state == Pr::YourCall
+    }
+
+    pub fn owner_gone(&self, ctx: &Ctx, ticket: &str) -> Result<bool, Failure> {
+        let keep = keep::Keep::on(ctx.conn);
+        let key = self.key();
+        match def(self.state).owner {
+            Owner::Session(kind) => Ok(!keep.session_lives(kind.word(), ticket, key)?
+                && keep.session_began(kind.word(), ticket, key, self.kept().since)?),
+            Owner::App | Owner::You | Owner::Github | Owner::Itself | Owner::Nobody => Ok(false),
+        }
     }
 
     pub fn picture(&self, ctx: &Ctx) -> Result<Picture, Failure> {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card whose owner session is gone follows the picture after two checks
+- **Fixed** A card in Fixing, Check failing or Reworking whose session is gone now moves where GitHub says. It
+  moves at the second check, about 2 minutes, not after 55 to 70 minutes. A card whose session lives stays as before.
+
 ### A 502 from one repo skips that repo; the check reads the others
 
 - **Fixed** One repo answering HTTP 502 or no network no longer stops the check. It skips only that repo.

@@ -96,6 +96,7 @@ impl<'a> Pictures<'a> {
             derived.reviewed_now = Some(true);
         }
         derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
+        derived.owner_gone = state.ends_with_its_owner() && pr.owner_gone(ctx, &derived.ticket)?;
         let step = match CheckMove::of(&derived) {
             Some(end)
                 if !ctx

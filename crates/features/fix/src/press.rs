@@ -2,9 +2,11 @@ use prw_core::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_sessions::sender::Sender;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_core::gitcli::GitCli;
@@ -92,7 +94,7 @@ impl Press {
                 .map(String::as_str),
         );
         let ids = open.ids();
-        match tell::Tell::send(state_dir, &session, &text) {
+        match Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text) {
             Ok(()) => {
                 let _ = tell::Tell::of(&session.id, &key).heard(ctx.conn, &open.heard(), ctx.now);
                 (

@@ -5,8 +5,8 @@ use prw_core::action::ButtonWord;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
-use prw_core::session::client::Client;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -308,8 +308,13 @@ impl Page {
         rows.sort_by(|a, b| ended(a).cmp(&ended(b)).then_with(|| time(b).cmp(&time(a))));
     }
 
-    pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, Error> {
-        let hosts = Client::new(state_dir).list();
+    pub fn sheet(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        conn: &Connection,
+        page: usize,
+    ) -> Result<Value, Error> {
+        let hosts = sessions.list();
         let settings = Settings::of(state_dir);
         let records = Record::all(conn)?;
         let mut rows: Vec<Value> = records

@@ -1,6 +1,7 @@
 use prw_core::keep;
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -8,7 +9,7 @@ use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
-use prw_sessions::tell::Tell;
+use prw_sessions::sender::Sender;
 
 struct Reviewed {
     ticket: String,
@@ -65,7 +66,7 @@ impl Reported {
             review.number,
             text.trim()
         );
-        match Tell::send(state_dir, &session, &said) {
+        match Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &said) {
             Ok(()) => {
                 log::action(&format!(
                     "{}: review of #{} reported (record {id}): told {}",

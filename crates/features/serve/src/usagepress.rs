@@ -3,6 +3,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::{clock, store};
 use prw_sessions::mine::Mine;
 use serde_json::{json, Value};
@@ -55,7 +57,15 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
-        match Mine::of(&shared.state_dir, &folder, &prompt).open(&pr) {
+        match Mine::of(
+            &shared.state_dir,
+            &SessionHost::new(&shared.state_dir),
+            &HostPrograms,
+            &folder,
+            &prompt,
+        )
+        .open(&pr)
+        {
             Ok(_) => (
                 200,
                 json!({"ok": true, "message": format!("Your session on {} is open", pr.shown())}),

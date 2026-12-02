@@ -1,8 +1,8 @@
 use std::num::NonZeroU16;
 
 use prw_core::clock;
-use prw_core::session::client::Client;
 use prw_core::session::last::LastScreens;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -75,11 +75,16 @@ impl Watched {
                 .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
     }
 
-    pub fn read(state_dir: &StateDir, id: &str, since: &str) -> Option<Watched> {
+    pub fn read(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        id: &str,
+        since: &str,
+    ) -> Option<Watched> {
         if !Self::fits(id) {
             return None;
         }
-        match Client::new(state_dir).screen_with_history(id, since) {
+        match sessions.screen_since(id, since) {
             Ok(screen) => Some(Watched::from(&screen, true, 0)),
             Err(_) => {
                 let screen = LastScreens::new(state_dir).of(id)?;

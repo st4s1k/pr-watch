@@ -1,5 +1,7 @@
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::{door, keep};
 use prw_errors::Report;
@@ -263,9 +265,10 @@ impl Start {
         };
         let go = || {
             if picture.mine {
-                Launcher::of(state_dir).start_resuming(&job)
+                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                    .start_resuming(&job)
             } else {
-                Launcher::of(state_dir).start(&job)
+                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)
             }
         };
         let mut started = go()?;

@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
-use std::process::Command;
+use std::path::Path;
 
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::{keep, settings, store};
 use serde_json::Value;
@@ -22,11 +23,12 @@ pub struct OpenPr {
 
 pub struct Yours<'a> {
     state_dir: &'a StateDir,
+    git: &'a dyn Git,
 }
 
 impl<'a> Yours<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git) -> Self {
+        Self { state_dir, git }
     }
 
     fn address(url: &str) -> Option<(String, String)> {
@@ -49,18 +51,8 @@ impl<'a> Yours<'a> {
         ))
     }
 
-    #[allow(clippy::disallowed_methods)]
-    pub(crate) fn git(folder: &str, args: &[&str]) -> String {
-        Command::new("git")
-            .args(["-C", folder])
-            .args(args)
-            .output()
-            .map(|run| String::from_utf8_lossy(&run.stdout).trim().to_string())
-            .unwrap_or_default()
-    }
-
     pub(crate) fn repo_of(&self, folder: &str) -> Option<settings::Repo> {
-        let here = Self::address(&Self::git(folder, &["remote", "get-url", "origin"]))?;
+        let here = Self::address(&self.git.expanded_url(Path::new(folder))?)?;
         Settings::of(self.state_dir)
             .watched()
             .into_iter()
@@ -101,9 +93,9 @@ impl<'a> Yours<'a> {
         if Settings::of(self.state_dir).setting("auto_fix")["on"].as_bool() == Some(false) {
             return String::new();
         }
-        let branch = Self::git(folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
+        let branch = self.git.current_branch(Path::new(folder));
         let Some(pr) = prs.iter().find(|pr| {
-            pr.repo == repo.name && pr.mine && !branch.is_empty() && pr.branch == branch
+            pr.repo == repo.name && pr.mine && branch.as_deref() == Some(pr.branch.as_str())
         }) else {
             return String::new();
         };
@@ -164,6 +156,7 @@ impl<'a> Yours<'a> {
             + &Pulled {
                 folder: &folder,
                 session,
+                git: self.git,
             }
             .note(&mut conn, &prs)
     }

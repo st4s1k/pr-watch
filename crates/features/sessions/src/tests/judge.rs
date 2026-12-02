@@ -1,4 +1,6 @@
 use super::*;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::store;
 
 const NOW: i64 = 2_000_000;
@@ -28,6 +30,8 @@ fn a_fourth_look_in_12_hours_is_refused() {
     let (mut conn, dir) = world("four", &[NOW - 11 * hour, NOW - 5 * hour, NOW - hour]);
     let got = Judge {
         state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
         conn: &mut conn,
     }
     .wake(&session(), Sign::Silent, NOW);
@@ -42,6 +46,8 @@ fn looks_older_than_12_hours_do_not_count() {
     let (mut conn, dir) = world("old", &old);
     let judge = Judge {
         state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
         conn: &mut conn,
     };
     assert_eq!(judge.looks("fix-1", NOW), Vec::<i64>::new());
@@ -79,6 +85,8 @@ fn a_key_gets_its_own_3_looks_in_12_hours() {
         .unwrap();
     let mut judge = Judge {
         state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
         conn: &mut conn,
     };
     assert!(matches!(judge.wake_key(&look(PR, KEY), NOW), Ok(false)));
@@ -128,6 +136,8 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
     Reread::keep(&mut conn, PR, KEY, 1000, "no fix session lives").unwrap();
     let text = Judge {
         state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
         conn: &mut conn,
     }
     .log_text(KEY)
@@ -144,6 +154,8 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
     }
     assert!(Judge {
         state_dir: &dir,
+        sessions: &MockSessions::new(),
+        programs: &MockPrograms::new(),
         conn: &mut conn
     }
     .log_text("nobody#1")

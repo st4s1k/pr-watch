@@ -1,23 +1,20 @@
 use crate::MessengerError;
-use std::process::Command;
-use std::time::Duration;
 
-use prw_core::process::{self, Failed};
-use prw_core::session::env;
+use prw_core::claudecli::MESSAGE_LIMIT;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::process::Failed;
 use prw_core::statedir::StateDir;
 
 use crate::listed::Listed;
 
-const LIMIT: u64 = 120;
-const TOOLS: &str = "SendMessage,ToolSearch";
-
 pub struct Messenger<'a> {
     state_dir: &'a StateDir,
+    link: &'a dyn ClaudeLink,
 }
 
 impl<'a> Messenger<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(state_dir: &'a StateDir, link: &'a dyn ClaudeLink) -> Self {
+        Self { state_dir, link }
     }
 
     fn prompt(to: &Listed, text: &str) -> String {
@@ -52,34 +49,22 @@ impl<'a> Messenger<'a> {
         Err(MessengerError::NoVerdict)
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn send(&self, to: &Listed, text: &str) -> Result<(), MessengerError> {
         if to.socket.is_empty() {
             return Err(MessengerError::NoMessages(to.name.clone()));
         }
-        let mut run = Command::new(env::claude()?);
-        env::quiet(&mut run)
-            .current_dir(self.state_dir)
-            .args(["-p", &Self::prompt(to, text), "--name"])
-            .arg(format!("PR Watch · to {}", to.name))
-            .args([
-                "--tools",
-                TOOLS,
-                "--allowedTools",
-                "SendMessage",
-                "ToolSearch",
-            ])
-            .args([
-                "--permission-mode",
-                "dontAsk",
-                "--strict-mcp-config",
-                "--safe-mode",
-            ]);
-        let reply =
-            process::run(run, "claude", Duration::from_secs(LIMIT)).map_err(|why| match why {
-                Failed::TimedOut => MessengerError::TimedOut(LIMIT),
+        let name = format!("PR Watch · to {}", to.name);
+        let reply = self
+            .link
+            .message(self.state_dir, &Self::prompt(to, text), &name)
+            .map_err(|why| match why {
+                Failed::TimedOut => MessengerError::TimedOut(MESSAGE_LIMIT),
                 Failed::Said(said) => MessengerError::Said(said),
             })?;
-        Self::verdict(&reply.out)
+        Self::verdict(&reply)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/messenger.rs"]
+mod tests;

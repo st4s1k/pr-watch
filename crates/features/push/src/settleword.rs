@@ -1,3 +1,9 @@
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
+use prw_sessions::launch::Launcher;
+use prw_sessions::sender::Sender;
 use std::collections::BTreeMap;
 
 use prw_core::keep::{self, Standing};
@@ -33,11 +39,21 @@ impl<'a> SessionsHear<'a> {
 
 impl Hears for SessionsHear<'_> {
     fn tell(&self, session: &Record, text: &str) -> Result<(), Error> {
-        Tell::send(self.state_dir, session, text).map_err(Error::from)
+        Sender::new(self.state_dir, &SessionHost::new(self.state_dir))
+            .send(session, text)
+            .map_err(Error::from)
     }
 
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
-        Ok(session.go_on(self.state_dir, text)?)
+        Ok(session.go_on(
+            &Launcher::of(
+                self.state_dir,
+                &SessionHost::new(self.state_dir),
+                &HostPrograms,
+            ),
+            GitCli::find().as_ref().map(|git| git as &dyn Git),
+            text,
+        )?)
     }
 }
 

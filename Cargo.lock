@@ -4871,6 +4871,7 @@ dependencies = [
 name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "prw-errors",
  "prw-guard",

@@ -1,5 +1,7 @@
 use prw_core::log;
+use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::ClientError;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -45,10 +47,10 @@ impl SessionRoutes {
             .get("page")
             .and_then(|page| page.parse().ok())
             .unwrap_or(1);
-        let read = app
-            .shared
-            .reader()
-            .and_then(|conn| Page::sheet(&app.shared.state_dir, &conn, page).map_err(Read::from));
+        let read = app.shared.reader().and_then(|conn| {
+            let state_dir = &app.shared.state_dir;
+            Page::sheet(state_dir, &SessionHost::new(state_dir), &conn, page).map_err(Read::from)
+        });
         match read {
             Ok(sheet) => Json(sheet).into_response(),
             Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
@@ -62,10 +64,12 @@ impl SessionRoutes {
         let state_dir = app.shared.state_dir.clone();
         let id = ask.get("id").cloned().unwrap_or_default();
         let since = ask.get("since").cloned().unwrap_or_default();
-        let watched = tokio::task::spawn_blocking(move || Watched::read(&state_dir, &id, &since))
-            .await
-            .ok()
-            .flatten();
+        let watched = tokio::task::spawn_blocking(move || {
+            Watched::read(&state_dir, &SessionHost::new(&state_dir), &id, &since)
+        })
+        .await
+        .ok()
+        .flatten();
         match watched {
             Some(watched) => Json(watched.answer()).into_response(),
             None => Self::failed(StatusCode::NOT_FOUND, "No screen for this session."),
@@ -141,7 +145,7 @@ impl SessionRoutes {
 
     pub async fn end_rogue(app: &App, id: &str) -> Response {
         let sheet = app.shared.reader().and_then(|conn| {
-            View::of(&app.shared.state_dir, &conn)
+            View::of(&SessionHost::new(&app.shared.state_dir), &conn)
                 .sheet()
                 .map_err(Read::from)
         });
@@ -176,8 +180,10 @@ impl SessionRoutes {
             let looking = Arc::clone(&shared);
             let _ = tokio::task::spawn_blocking(move || {
                 looking.with_db(|db| {
-                    let reaped = End::of(&looking.state_dir).reap(db);
-                    Pulse::new(db, &looking.state_dir).run();
+                    let state_dir = &looking.state_dir;
+                    let sessions = SessionHost::new(state_dir);
+                    let reaped = End::of(state_dir, &sessions, &HostPrograms).reap(db);
+                    Pulse::new(db, state_dir, &sessions, &HostPrograms).run();
                     reaped
                 })
             })

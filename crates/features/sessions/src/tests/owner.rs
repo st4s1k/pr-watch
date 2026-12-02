@@ -7,6 +7,7 @@ fn world(name: &str) -> (Connection, StateDir) {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-owner-{}-{name}", std::process::id())),
     );
+    std::env::set_var("CLAUDE_CONFIG_DIR", &*dir);
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     (conn, dir)
 }

@@ -612,6 +612,12 @@ impl Git for GitCli {
             .map(PathBuf::from)
     }
 
+    fn current_branch(&self, dir: &Path) -> Option<String> {
+        self.run(dir, &["symbolic-ref", "--short", "-q", "HEAD"])
+            .ok()
+            .filter(|branch| !branch.is_empty())
+    }
+
     fn remote_url(&self, dir: &Path) -> Option<String> {
         self.run(dir, &["config", "remote.origin.url"]).ok()
     }

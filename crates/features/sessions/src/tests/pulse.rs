@@ -1,6 +1,8 @@
 use super::*;
 use crate::record::{Change, Line};
 use crate::Session;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::store;
 use prw_core::table::Who;
 use prw_pr::item::ItemEvent;
@@ -24,6 +26,10 @@ fn world(name: &str) -> World {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-pulse-{}-{name}", std::process::id())),
     );
+    let yours = dir.join("your-docker");
+    std::fs::create_dir_all(&yours).unwrap();
+    std::fs::write(yours.join("config.json"), "{}").unwrap();
+    std::env::set_var("DOCKER_CONFIG", &yours);
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     World { dir, conn }
 }
@@ -87,7 +93,13 @@ fn a_fix_session_hears_the_ids_it_owes_and_owes_nothing_when_none_is_left() {
 }
 
 fn look_at(w: &mut World, now: i64) -> Vec<Act> {
-    Pulse::new(&mut w.conn, &w.dir).look(now)
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .look(now)
 }
 
 fn nudges(acts: &[Act]) -> usize {
@@ -125,7 +137,13 @@ fn the_look_comes_only_10_minutes_after_the_message() {
         at: T0 + 16 * MINUTE,
         step: Step::Told,
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, told);
     let mut at = |minutes| look_at(&mut w, T0 + minutes * MINUTE);
     assert_eq!((nudges(&at(25)), looks(&at(25))), (0, 0), "9 minutes after");
     assert_eq!(
@@ -144,7 +162,13 @@ fn a_sign_that_went_is_forgotten_and_a_given_up_one_is_not_looked_at_again() {
         at: T0,
         step: Step::GivenUp,
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, told);
     let acts = look_at(&mut w, T0 + 40 * MINUTE);
     assert_eq!(looks(&acts), 0, "{acts:?}");
     let beating = look_at(&mut w, T0 + 2 * MINUTE);
@@ -268,7 +292,13 @@ fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
         at: T0,
         step: Step::Looked,
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, looked);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, looked);
     let acts = look_at(&mut w, T0 + 60 * MINUTE);
     assert_eq!(looks(&acts), 0, "{acts:?}");
 
@@ -300,7 +330,8 @@ fn a_session_you_stopped_telling_gets_no_message() {
 #[test]
 fn a_session_beat_is_kept_under_its_own_id() {
     let mut w = world("session-beat");
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
     pulse.do_act(Act::SessionBeat("fix-1".into(), 100), 0);
     let kept = keep::Keep::on(&w.conn)
         .note_get(SESSION_BEAT, "fix-1")
@@ -311,7 +342,8 @@ fn a_session_beat_is_kept_under_its_own_id() {
 #[test]
 fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     let mut w = world("beats");
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
     pulse.do_act(Act::Beat("acme-orders#171".into(), 100), 0);
     pulse.do_act(Act::Beat("acme-orders#171".into(), 50), 0);
     let kept = keep::Keep::on(&w.conn)
@@ -371,7 +403,13 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
         Pulse::holds(&w.conn, &session, T0 + MINUTE),
         "no message yet"
     );
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, told);
     assert!(
         Pulse::holds(&w.conn, &session, T0 + 29 * MINUTE),
         "29 minutes idle, not looked at"
@@ -383,7 +421,13 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
         step: Step::Looked,
         ..told
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, looked);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, looked);
     assert!(
         !Pulse::holds(&w.conn, &session, T0 + 13 * MINUTE),
         "the watch looked"
@@ -400,7 +444,13 @@ fn a_look_that_keeps_breaking_lets_the_idle_session_go_at_30_minutes() {
         at: T0 + 2 * MINUTE,
         step: Step::Told,
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, told);
     assert!(Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE - 1));
     assert!(
         !Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE),
@@ -536,7 +586,13 @@ fn an_idle_review_gets_one_message_however_many_checks_look() {
         at: now,
         step: Step::Told,
     };
-    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+    )
+    .put_told(&session, told);
     let after_check = look_at(&mut w, now + MINUTE);
     assert_eq!((nudges(&after_check), looks(&after_check)), (0, 0));
     let after_look = look_at(&mut w, now + 10 * MINUTE);
@@ -708,7 +764,8 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
     let mut w = world("unknown-skill");
     let session = working(&mut w, "fix-1", Kind::Fix);
     assert_eq!(Pulse::skill_tried(&w.conn, &session), None);
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    let (sessions, programs) = closing();
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
     pulse.do_act(Act::UnknownSkill(session.clone(), 1), T0);
     assert_eq!(
         Pulse::skill_tried(&w.conn, &session),
@@ -716,7 +773,8 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
         "started again once"
     );
     let state = |w: &World| Record::get(&w.conn, "fix-1").unwrap().unwrap().state;
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    let (sessions, programs) = closing();
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
     pulse.do_act(Act::UnknownSkill(session.clone(), 2), T0 + MINUTE);
     assert_eq!(state(&w), "ended", "the second answer ends it");
     assert_eq!(
@@ -748,4 +806,20 @@ fn a_conflict_or_check_session_owes_its_job_only_while_its_own_pass_runs() {
         let ended = look_at(&mut w, T0 + 9 * MINUTE);
         assert_eq!(nudges(&ended), 0, "{name} pass ended: {ended:?}");
     }
+}
+
+fn closing() -> (MockSessions, MockPrograms) {
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().times(1).returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::NoCommand));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
+    (sessions, programs)
 }

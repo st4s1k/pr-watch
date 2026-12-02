@@ -92,6 +92,7 @@ pub trait Git: Send + Sync {
     fn remove_untracked(&self, dir: &Path) -> Result<(), Failed>;
     fn add_all(&self, dir: &Path) -> Result<(), Failed>;
     fn top_level(&self, dir: &Path) -> Option<PathBuf>;
+    fn current_branch(&self, dir: &Path) -> Option<String>;
     fn remote_url(&self, dir: &Path) -> Option<String>;
     fn expanded_url(&self, dir: &Path) -> Option<String>;
     fn newest_tag(&self, dir: &Path) -> Option<String>;

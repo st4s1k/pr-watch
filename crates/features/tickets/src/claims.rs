@@ -3,6 +3,8 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::claim::{Claim, Holder};
 use prw_core::door::Moved;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -180,7 +182,12 @@ impl Claims {
                 ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    let _ = prw_sessions::end::End::of(state_dir).close(conn, &session);
+                    let _ = prw_sessions::end::End::of(
+                        state_dir,
+                        &SessionHost::new(state_dir),
+                        &HostPrograms,
+                    )
+                    .close(conn, &session);
                 }
             }
         }

@@ -1,5 +1,6 @@
 use prw_core::check::Round;
 use prw_core::claimed;
+use prw_core::claudecli::ClaudeCli;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -154,6 +155,7 @@ impl Held<'_> {
             key,
             ids: &new,
             one,
+            link: &ClaudeCli,
         }
         .send(ctx, &text);
     }
@@ -196,7 +198,9 @@ impl Held<'_> {
                 return;
             }
         }
-        if let Err(why) = Messenger::of(state_dir).send(one, &Nudge::words(&ids, earliest)) {
+        if let Err(why) =
+            Messenger::of(state_dir, &ClaudeCli).send(one, &Nudge::words(&ids, earliest))
+        {
             log::action(&format!("{key}: {} was not reminded: {why}", one.name));
             for (id, _) in due {
                 let _ = keep::Keep::on(ctx.conn).note_del(NUDGED, &format!("{key}/{id}"));

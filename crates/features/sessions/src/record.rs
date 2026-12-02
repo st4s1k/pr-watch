@@ -2,14 +2,13 @@ use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
+use prw_core::git::{said, Git};
 use prw_core::log;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::GitError;
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
@@ -90,11 +89,16 @@ impl Record {
         !self.claude.is_empty() && prw_usage::units::log_in_project(folder, &self.claude).is_some()
     }
 
-    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), Error> {
+    pub fn go_on(
+        &self,
+        launcher: &Launcher,
+        git: Result<&dyn Git, &GitError>,
+        text: &str,
+    ) -> Result<(), Error> {
         if !self.folder.is_empty() {
-            let fetched = GitCli::find().and_then(|git| {
-                git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
-                    .map_err(|failed| prw_core::GitError::Git(said(failed)))
+            let fetched = git.map_err(ToString::to_string).and_then(|git| {
+                git.fetch(Path::new(&self.folder), &[])
+                    .map_err(|failed| GitError::Git(said(failed)).to_string())
             });
             if let Err(why) = fetched {
                 log::action(&format!(
@@ -103,7 +107,7 @@ impl Record {
                 ));
             }
         }
-        Launcher::of(state_dir).resume_with(&self.id, text)
+        launcher.resume_with(&self.id, text)
     }
 
     fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {

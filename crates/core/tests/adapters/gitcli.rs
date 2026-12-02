@@ -505,3 +505,17 @@ fn the_top_of_a_checkout_is_named_from_a_folder_inside_it_and_none_outside() {
     assert_eq!(top.file_name(), work.file_name());
     assert_eq!(git.top_level(repos.s.root()), None);
 }
+
+#[test]
+fn the_current_branch_is_named_and_a_detached_head_has_none() {
+    let repos = Repos::new();
+    let work = repos.work();
+    repos.run(&work, &["checkout", "--quiet", "-b", "fix-total"]);
+    assert_eq!(
+        repos.git.current_branch(&work).as_deref(),
+        Some("fix-total")
+    );
+
+    repos.run(&work, &["checkout", "--quiet", "--detach"]);
+    assert_eq!(repos.git.current_branch(&work), None);
+}

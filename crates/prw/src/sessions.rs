@@ -3,8 +3,11 @@ use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
 use prw_cards::Card;
+use prw_core::gitcli::GitCli;
+use prw_core::programs::HostPrograms;
 use prw_core::session::attach::Attach;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::start;
 use prw_core::session::start::Launch;
 use prw_core::session::Kind;
@@ -71,10 +74,12 @@ impl SessionsWords<'_> {
 
     pub fn list(&self) -> Reply {
         let (state_dir, conn) = (self.app.state_dir(), self.app.open()?);
+        let hosts = SessionHost::new(state_dir);
+        let view = View::of(&hosts, &conn);
         let sessions = if self.args.has("--all") {
-            View::of(state_dir, &conn).sheet()
+            view.sheet()
         } else {
-            View::of(state_dir, &conn).live()
+            view.live()
         }
         .map_err(usage)?;
         if self.args.json() {
@@ -126,7 +131,8 @@ impl SessionsWords<'_> {
             short: false,
             pass: Pass::Full,
         };
-        let started = Launcher::of(self.app.state_dir())
+        let state_dir = self.app.state_dir();
+        let started = Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
             .start(&job)
             .map_err(usage)?;
         let (result, id, text) = match &started {
@@ -145,7 +151,9 @@ impl SessionsWords<'_> {
 
     pub fn tell(&self, pr: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
-        End::of(state_dir).reap(&mut conn).map_err(usage)?;
+        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+            .reap(&mut conn)
+            .map_err(usage)?;
         let session = Record::of_pr(&conn, pr)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session holds {pr}")))?;
@@ -160,12 +168,12 @@ impl SessionsWords<'_> {
         let session = Record::get(&conn, id)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session {id} is kept")))?;
-        let went = End::of(state_dir)
-            .close(&mut conn, &session)
-            .and_then(|()| {
-                End::of(state_dir).wait_gone(&session.host, std::time::Duration::from_secs(30));
-                Launcher::of(state_dir).resume_with(id, text)
-            });
+        let sessions = SessionHost::new(state_dir);
+        let end = End::of(state_dir, &sessions, &HostPrograms);
+        let went = end.close(&mut conn, &session).and_then(|()| {
+            end.wait_gone(&session.host, std::time::Duration::from_secs(30));
+            Launcher::of(state_dir, &sessions, &HostPrograms).resume_with(id, text)
+        });
         if let Err(why) = &went {
             let mut error = prw_errors::Report::new(
                 "tickets",
@@ -180,7 +188,8 @@ impl SessionsWords<'_> {
     }
 
     pub fn event(&self, id: &str, word: &str) -> Reply {
-        Event::of(self.app.state_dir(), id)
+        let state_dir = self.app.state_dir();
+        Event::of(state_dir, &SessionHost::new(state_dir), &HostPrograms, id)
             .apply(word, &Self::hook_input())
             .map_err(usage)
     }
@@ -197,16 +206,21 @@ impl SessionsWords<'_> {
                 done.path.display()
             ));
         }
-        Ok(Yours::of(state_dir).hook(&Self::hook_input(), |conn| {
-            let cards = Card::all(conn, self.app.registry()).ok()?;
-            Some(
-                cards
-                    .into_iter()
-                    .filter(Card::open)
-                    .map(Self::open_pr)
-                    .collect(),
-            )
-        }))
+        let Ok(git) = GitCli::find() else {
+            return Ok(String::new());
+        };
+        Ok(
+            Yours::of(state_dir, &git).hook(&Self::hook_input(), |conn| {
+                let cards = Card::all(conn, self.app.registry()).ok()?;
+                Some(
+                    cards
+                        .into_iter()
+                        .filter(Card::open)
+                        .map(Self::open_pr)
+                        .collect(),
+                )
+            }),
+        )
     }
 
     fn open_pr(card: Card) -> OpenPr {

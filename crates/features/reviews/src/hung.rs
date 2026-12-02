@@ -2,6 +2,8 @@ use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::{def as pass_def, Pass, PassEvent};
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{usage, Failure};
@@ -102,7 +104,7 @@ impl Hung {
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
             .filter(|session| session.state != "ended");
         if let Some(session) = session {
-            End::of(state_dir)
+            End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
                 .close(ctx.conn, &session)
                 .map_err(usage)?;
             for held in Claim::of_session(ctx.conn, &session.id)? {

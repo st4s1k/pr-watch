@@ -1,4 +1,6 @@
 use crate::Error;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::launch::Launcher;
@@ -25,8 +27,9 @@ impl Restart {
                 let mut conn = prw_core::store::open(&state_dir.db())?;
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-                End::of(state_dir).close(&mut conn, &session)?;
-                Launcher::of(state_dir)
+                End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                    .close(&mut conn, &session)?;
+                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
                     .resume_with(id, text)
                     .map_err(Error::from)
             }

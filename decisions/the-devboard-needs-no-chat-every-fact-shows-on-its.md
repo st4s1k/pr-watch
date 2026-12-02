@@ -23,3 +23,8 @@ Why: on 2026-12-01 eight sends were lost with no chat open, digs waited 38 min b
 watchdog had no one to start it again. The maintainer wants to talk to the devboard from the developer edition chat in
 the app later, so no one chat may be a part of it. The maintainer (18:14): "I wanna decouple this terminal from the
 devboard as much as possible". The yes to the four questions of topic devboard-alone came at about 19:10.
+
+Changed 2026-12-02: the devboard gets a side chat, closed by default, with one tab named pr-watch-dev. It reuses the
+app's chat code (`crates/features/chat`, the dock in `crates/window`). The board still works with the chat closed, and
+nothing is sent to it. Why: the maintainer, 2026-12-02: "can we move this chat as a side chat in devboard? named by
+default pr-watch-dev", then "before merging the two, I think it would cost less to add chat there".

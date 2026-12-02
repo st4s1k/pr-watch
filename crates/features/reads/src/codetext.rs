@@ -40,6 +40,18 @@ impl CodeText<'_> {
             .map_err(|why| usage(said(why)))
     }
 
+    pub(crate) fn save(&self, n: &str, path: &str, file: &str) -> Result<String, Failure> {
+        let (n, path) = (Arg(n).number()?, Arg(path).path()?);
+        let (clone, rev) = self.pr_rev(n, None)?;
+        self.git
+            .save(&clone, &rev, path, Path::new(file))
+            .map_err(|why| usage(said(why)))?;
+        Ok(format!(
+            "gh -R {}\n{file}: saved {path}\n",
+            self.repo.gh_arg()
+        ))
+    }
+
     pub(crate) fn log(&self, path: Option<&str>) -> Result<String, Failure> {
         let path = under(path)?;
         let clone = self.main_clone()?;

@@ -18,7 +18,7 @@ use crate::help::KIND_VAR;
 
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
-const READS: [(&str, &str); 12] = [
+const READS: [(&str, &str); 13] = [
     ("list", "list"),
     ("/api/", "<address>"),
     (
@@ -34,6 +34,7 @@ const READS: [(&str, &str); 12] = [
         "code <repo> <pattern> [<path>] | code <repo> show <path>",
     ),
     ("job", "job <repo> <job-id> <file>"),
+    ("save", "save <repo> <pr> <path> <file>"),
     ("session", "session <id> [--last <n>]"),
     ("card", "card <KEY|repo#n>"),
     ("refs", REFS_FORMS),
@@ -172,6 +173,16 @@ impl ChatWords<'_> {
                 name: repo,
             }
             .pr_file(n, path, self.pass_head(repo, n).as_deref()),
+            Read::PrSave {
+                repo,
+                n,
+                path,
+                file,
+            } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr_save(n, path, file),
             Read::PrGrep { repo, n, pattern } => GitHubRead {
                 state_dir,
                 name: repo,

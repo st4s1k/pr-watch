@@ -230,3 +230,21 @@ fn a_bad_path_pattern_or_commit_is_refused_before_any_fetch() {
         Err(2)
     );
 }
+
+#[test]
+fn a_prs_picture_is_saved_from_the_prs_head_into_the_named_file() {
+    let mut world = World::new("save").fetches_pr_head(190);
+    world
+        .git
+        .expect_save()
+        .withf(|_, rev, path, file| {
+            rev == "refs/remotes/pr/190" && path == "docs/a.png" && file.ends_with("a.png")
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+
+    assert_eq!(
+        world.read(|code| code.save("190", "docs/a.png", "/pad/a.png")),
+        Ok("gh -R acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
+    );
+}

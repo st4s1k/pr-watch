@@ -108,7 +108,8 @@ impl Local<'_> {
         if then == 0 || here == 0 {
             return None;
         }
-        let allowed = (then.max(here) as i64 * 2).max(STOPPED_MINUTES * 60);
+        let allowed =
+            (i64::try_from(then.max(here)).unwrap_or(i64::MAX / 2) * 2).max(STOPPED_MINUTES * 60);
         (now - end > allowed).then(|| {
             Problem::new(
                 "check:stopped",

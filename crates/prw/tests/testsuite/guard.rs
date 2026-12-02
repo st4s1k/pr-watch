@@ -773,6 +773,30 @@ fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
 }
 
 #[test]
+fn a_review_saves_a_pr_file_only_into_its_own_scratchpad() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/a.png");
+    let run = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
+            "cwd": folder, "session_id": "s1"});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &review],
+        )
+    };
+    let own = run(&format!("prw read save orders 7 docs/a.png {}", pad("s1")));
+    assert_eq!(own.code, 0, "{}", own.err);
+    assert!(refused(&run(&format!(
+        "prw read save orders 7 docs/a.png {}",
+        pad("s2")
+    ))));
+    assert!(refused(&run("prw read save orders 7 docs/a.png a.png")));
+    assert!(refused(&run("prw read save orders 7 docs/a.png")));
+}
+
+#[test]
 fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
     let (s, folder) = world();
     let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/fixture.sql");

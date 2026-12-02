@@ -198,8 +198,8 @@ const REVIEW: Spec = Spec {
         JIRA_READS,
         word(
             Word::Read,
-            &["refs", "code", "pr", "prs", "log", "job"],
-            "read the reference repos, the code, the PRs and their history, and save a CI job's log",
+            &["refs", "code", "pr", "prs", "log", "job", "save"],
+            "read the reference repos, the code, the PRs and their history, save a CI job's log and a PR's file",
         ),
         word(
             Word::Review,

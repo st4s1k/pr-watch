@@ -108,6 +108,10 @@ impl<'a> GitHubRead<'a> {
         self.source(|code| code.file(n, path, at))
     }
 
+    pub fn pr_save(&self, n: &str, path: &str, file: &str) -> Result<String, Failure> {
+        self.source(|code| code.save(n, path, file))
+    }
+
     pub fn pr_grep(&self, n: &str, pattern: &str, at: Option<&str>) -> Result<String, Failure> {
         self.source(|code| code.pr_grep(n, pattern, at))
     }

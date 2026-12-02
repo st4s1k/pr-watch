@@ -1,3 +1,4 @@
+use prw_core::session::sessionhost::SessionHost;
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
@@ -119,14 +120,16 @@ impl<'a> ConflictJob<'a> {
             pass: Pass::Full,
         };
         let tree = self.rebases.worktree(&pr);
-        let mut started = Launcher::of(state_dir).start(&job)?;
+        let mut started =
+            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?;
         let of_conflict = |ctx: &Ctx, id: &str| {
             let found = Record::get(ctx.conn, id).ok().flatten();
             found.is_some_and(|session| session.kind == Kind::Conflict)
         };
         if let Started::Has(holder) = &started {
             if !of_conflict(ctx, holder) && tree.made_way(ctx, holder)? {
-                started = Launcher::of(state_dir).start(&job)?;
+                started = Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                    .start(&job)?;
             }
         }
         match started {

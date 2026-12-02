@@ -2,6 +2,8 @@ use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -415,7 +417,9 @@ impl Press {
             .flatten()
             .filter(|session| session.kind == Kind::Review);
         match session {
-            Some(session) => match End::of(state_dir).close(ctx.conn, &session) {
+            Some(session) => match End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                .close(ctx.conn, &session)
+            {
                 Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
                 Err(why) => Self::failed(&toast, why),
             },

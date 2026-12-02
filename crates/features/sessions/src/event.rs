@@ -1,4 +1,6 @@
 use crate::Error;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, store};
 use serde_json::Value;
@@ -17,12 +19,24 @@ const LINE: usize = 160;
 
 pub struct Event<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
     id: &'a str,
 }
 
 impl<'a> Event<'a> {
-    pub fn of(state_dir: &'a StateDir, id: &'a str) -> Self {
-        Self { state_dir, id }
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        id: &'a str,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+            id,
+        }
     }
 
     pub fn cut(text: &str, limit: usize) -> String {
@@ -143,7 +157,7 @@ impl<'a> Event<'a> {
             Done::keep(&mut conn, id, session.kind, &hook, at)?;
         }
         if word == "stop" && session.done_since(&conn)? {
-            End::of(state_dir).close(&mut conn, &session)?;
+            End::of(state_dir, self.sessions, self.programs).close(&mut conn, &session)?;
         }
         Ok(format!("{id}: {word}\n"))
     }
@@ -155,7 +169,7 @@ impl<'a> Event<'a> {
         };
         if session.done_since(conn)? || session.restarted {
             Worked::of(self.state_dir).log(conn, session, None);
-            Images::of(self.state_dir).prune();
+            Images::of(self.state_dir, self.programs).prune();
             let over = Change {
                 state: Some(Session::Ended),
                 ..gone
@@ -167,7 +181,7 @@ impl<'a> Event<'a> {
             ..gone
         };
         Record::change(conn, &session.id, &again, at)?;
-        Launcher::of(self.state_dir)
+        Launcher::of(self.state_dir, self.sessions, self.programs)
             .resume(&session.id)
             .inspect_err(|_| drop(Record::set_state(conn, &session.id, Session::Ended)))
     }

@@ -1,3 +1,6 @@
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
+use prw_sessions::sender::Sender;
 use std::fmt::Display;
 
 use prw_core::prkey::PrKey;
@@ -97,7 +100,7 @@ impl Act {
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
-        let _ = End::of(state_dir).reap(ctx.conn);
+        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(ctx.conn);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
@@ -135,9 +138,8 @@ impl Act {
             if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
                 let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
                 let text = open.work(ctx, &key, &picture, folder);
-                let told = Tell::once(
+                let told = Sender::new(state_dir, &SessionHost::new(state_dir)).once(
                     ctx.conn,
-                    state_dir,
                     ctx.now,
                     &session,
                     &key,
@@ -331,7 +333,13 @@ impl Act {
             short: false,
             pass: Pass::Full,
         };
-        match Launcher::of(fixes.state_dir).start(&job)? {
+        match Launcher::of(
+            fixes.state_dir,
+            &SessionHost::new(fixes.state_dir),
+            &HostPrograms,
+        )
+        .start(&job)?
+        {
             Started::Started(id) => {
                 Tell::of(&id, key).heard(ctx.conn, &open.heard(), ctx.now)?;
                 Ok(format!("the fix session {id} started"))
@@ -355,16 +363,9 @@ impl Act {
                 continue;
             };
             let text = Open::merged(&kept.key, &picture);
-            Tell::once(
-                ctx.conn,
-                state_dir,
-                ctx.now,
-                &session,
-                &kept.key,
-                &open.heard(),
-                &text,
-            )
-            .map_err(usage)?;
+            Sender::new(state_dir, &SessionHost::new(state_dir))
+                .once(ctx.conn, ctx.now, &session, &kept.key, &open.heard(), &text)
+                .map_err(usage)?;
         }
         Ok(())
     }
@@ -378,7 +379,7 @@ impl Act {
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                let _ = Tell::send(state_dir, &session, &text);
+                let _ = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text);
             }
             keep::Keep::on(ctx.conn).note_del("net", &name)?;
         }

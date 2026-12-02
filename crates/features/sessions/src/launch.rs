@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use prw_core::fable::Fable;
 use prw_core::prkey::PrKey;
-use prw_core::session::client::Client;
+use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
-use prw_core::session::start::Launch;
 use prw_core::session::{env, start};
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, log, paths, store};
 use serde_json::{json, Value};
@@ -32,11 +32,25 @@ pub enum Started {
 
 pub struct Launcher<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
 }
 
 impl<'a> Launcher<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+        }
+    }
+
+    fn end(&self) -> End<'a> {
+        End::of(self.state_dir, self.sessions, self.programs)
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
@@ -71,7 +85,7 @@ impl<'a> Launcher<'a> {
     ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
-        End::of(state_dir).reap(&mut conn)?;
+        self.end().reap(&mut conn)?;
         if from.is_none() {
             if let Some(why) = SessionUsage::held(&mut conn, state_dir, job.kind, clock::now())? {
                 return Err(Error::Held(why));
@@ -180,8 +194,8 @@ impl<'a> Launcher<'a> {
             return Err(why);
         }
         if resume {
-            End::of(state_dir).wait_gone(&session.host, Duration::from_secs(5));
-            if Client::new(state_dir).info(&session.host).is_ok() {
+            self.end().wait_gone(&session.host, Duration::from_secs(5));
+            if self.sessions.info(&session.host).is_ok() {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 return Err(Error::StillRunning(session.id.clone()));
             }
@@ -283,7 +297,7 @@ impl<'a> Launcher<'a> {
             ticket: job.ticket,
             pr: &session.pr,
         };
-        Launch::new(state_dir).start(id, &label, &setup, &command)?;
+        self.sessions.start(id, &label, &setup, &command)?;
         Ok(())
     }
 

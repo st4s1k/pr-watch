@@ -1,6 +1,10 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::config::Settings;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -539,9 +543,17 @@ impl Ticket {
         if session.has_conversation(Path::new(&session.folder)) {
             if session.kind == Kind::Build && self.is_working() {
                 let text = Self::with_base_line(state_dir, conn, &session.key, text);
-                return Ok(session.go_on(state_dir, &text)?);
+                return Ok(session.go_on(
+                    &Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
+                    GitCli::find().as_ref().map(|git| git as &dyn Git),
+                    &text,
+                )?);
             }
-            Ok(session.go_on(state_dir, text)?)
+            Ok(session.go_on(
+                &Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
+                GitCli::find().as_ref().map(|git| git as &dyn Git),
+                text,
+            )?)
         } else {
             self.fresh_plan(state_dir, conn).map(drop)
         }
@@ -561,7 +573,7 @@ impl Ticket {
             .sessions(conn)
             .iter()
             .filter_map(|session| {
-                End::of(state_dir)
+                End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
                     .close(conn, session)
                     .ok()
                     .map(|()| session.id.clone())
@@ -654,10 +666,11 @@ impl Ticket {
         );
         let input = input.as_str();
         for live in self.sessions(conn) {
-            End::of(state_dir).close(conn, &live)?;
+            End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).close(conn, &live)?;
         }
         if session.kind == Kind::Build {
-            Launcher::of(state_dir).resume_with(&session.id, input)?;
+            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                .resume_with(&session.id, input)?;
             return Ok(format!("{key}: building, session {} goes on", session.id));
         }
         let id = Self::build_from(state_dir, &session, input)?;
@@ -693,7 +706,8 @@ impl Ticket {
             pass: Pass::Full,
         };
         let (Started::Started(id) | Started::Has(id)) =
-            Launcher::of(state_dir).start_from(&job, &plan.claude)?;
+            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                .start_from(&job, &plan.claude)?;
         Ok(id)
     }
 
@@ -762,7 +776,11 @@ impl Ticket {
         {
             Client::new(state_dir).send(&session.host, text)?;
         } else {
-            session.go_on(state_dir, text)?;
+            session.go_on(
+                &Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
+                GitCli::find().as_ref().map(|git| git as &dyn Git),
+                text,
+            )?;
         }
         Ok(session.id.clone())
     }
@@ -839,7 +857,9 @@ pub(crate) fn finish_late(
                 lines.push(ticket.report_late(state_dir, conn, since, limit));
             }
             for session in ticket.sessions(conn) {
-                if let Err(why) = End::of(state_dir).close(conn, &session) {
+                if let Err(why) = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                    .close(conn, &session)
+                {
                     lines.push(format!(
                         "{}: session {} did not end: {why}",
                         one.key, session.id

@@ -12,6 +12,7 @@ pub mod jobs;
 pub mod kind;
 pub mod last;
 pub mod relay;
+pub mod sessionhost;
 pub mod start;
 mod starterror;
 mod termscreen;

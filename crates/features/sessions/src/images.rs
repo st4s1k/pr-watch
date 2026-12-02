@@ -1,50 +1,29 @@
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
-
 use prw_core::log;
+use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
 use prw_core::statedir::StateDir;
 
-const WAIT: Duration = Duration::from_secs(20);
-
-pub struct Images<'a>(&'a StateDir);
+pub struct Images<'a> {
+    state_dir: &'a StateDir,
+    programs: &'a dyn Programs,
+}
 
 impl<'a> Images<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self(state_dir)
+    pub fn of(state_dir: &'a StateDir, programs: &'a dyn Programs) -> Self {
+        Self {
+            state_dir,
+            programs,
+        }
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn prune(&self) {
-        let Ok(mut child) = Command::new("docker")
-            .args(["image", "prune", "-f"])
-            .envs(DockerEnv::new(self.0).vars())
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
+        let Ok(answer) = self
+            .programs
+            .docker_prune(&DockerEnv::new(self.state_dir).vars())
         else {
             return;
         };
-        let ends = Instant::now() + WAIT;
-        let done = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status.success(),
-                Ok(None) if Instant::now() < ends => std::thread::sleep(Duration::from_millis(25)),
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return;
-                }
-            }
-        };
-        let Ok(out) = child.wait_with_output() else {
-            return;
-        };
-        if !done {
-            return;
-        }
-        if let Some((count, freed)) = Images::removed(&String::from_utf8_lossy(&out.stdout)) {
+        if let Some((count, freed)) = Images::removed(&answer) {
             log::action(&format!(
                 "docker: removed {count} unnamed images, {freed} freed"
             ));

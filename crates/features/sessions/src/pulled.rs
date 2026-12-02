@@ -1,40 +1,30 @@
-use std::process::Command;
+use std::path::Path;
 
+use prw_core::git::Git;
 use prw_core::{keep, store::Connection};
 use serde_json::Value;
 
 use crate::record::Record;
 use crate::tell::Tell;
-use crate::yours::{OpenPr, Yours};
+use crate::yours::OpenPr;
 
 pub struct Pulled<'a> {
     pub folder: &'a str,
     pub session: &'a str,
+    pub git: &'a dyn Git,
 }
 
 impl Pulled<'_> {
-    #[allow(clippy::disallowed_methods)]
     fn has(&self, sha: &str) -> bool {
-        Command::new("git")
-            .args([
-                "-C",
-                self.folder,
-                "merge-base",
-                "--is-ancestor",
-                sha,
-                "HEAD",
-            ])
-            .output()
-            .is_ok_and(|run| run.status.success())
+        self.git.is_ancestor(Path::new(self.folder), sha, "HEAD")
     }
 
     pub fn note(&self, conn: &mut Connection, prs: &[OpenPr]) -> String {
         let session = self.session;
-        let branch = Yours::git(self.folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
-        let Some(pr) = prs
-            .iter()
-            .find(|pr| pr.mine && !branch.is_empty() && pr.branch == branch)
-        else {
+        let Some(branch) = self.git.current_branch(Path::new(self.folder)) else {
+            return String::new();
+        };
+        let Some(pr) = prs.iter().find(|pr| pr.mine && pr.branch == branch) else {
             return String::new();
         };
         let pushed: Value = keep::Keep::on(conn)
@@ -74,3 +64,7 @@ impl Pulled<'_> {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "tests/pulled.rs"]
+mod tests;

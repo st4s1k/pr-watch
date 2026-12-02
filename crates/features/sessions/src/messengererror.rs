@@ -8,6 +8,4 @@ pub enum MessengerError {
     Said(String),
     #[error("the messenger said neither SENT nor FAILED")]
     NoVerdict,
-    #[error(transparent)]
-    Env(#[from] prw_core::session::EnvError),
 }

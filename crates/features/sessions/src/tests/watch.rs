@@ -1,5 +1,16 @@
 use super::*;
+use mockall::predicate::eq;
 use prw_core::session::last::LastScreens;
+use prw_core::session::ClientError;
+use prw_core::sessions::MockSessions;
+
+fn gone() -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_screen_since()
+        .returning(|id, _| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+}
 
 fn folder(name: &str) -> StateDir {
     let dir = StateDir::new(
@@ -39,7 +50,7 @@ fn an_ended_sessions_last_screen_says_when_it_ended_and_is_not_live() {
         "Success",
         1_000_000,
     );
-    let answer = Watched::read(&dir, "t1", "")
+    let answer = Watched::read(&dir, &gone(), "t1", "")
         .expect("a kept screen")
         .answer();
     assert_eq!(answer["live"], false, "{answer}");
@@ -56,10 +67,11 @@ fn an_unfit_id_has_no_screen() {
         json!({"cols": 10, "rows": 1, "ansi": "secret"}).to_string(),
     )
     .unwrap();
-    assert!(Watched::read(&dir, "../outside", "").is_none());
-    assert!(Watched::read(&dir, "a..b", "").is_none());
-    assert!(Watched::read(&dir, "", "").is_none());
-    assert!(Watched::read(&dir, &"a".repeat(121), "").is_none());
+    let sessions = MockSessions::new();
+    assert!(Watched::read(&dir, &sessions, "../outside", "").is_none());
+    assert!(Watched::read(&dir, &sessions, "a..b", "").is_none());
+    assert!(Watched::read(&dir, &sessions, "", "").is_none());
+    assert!(Watched::read(&dir, &sessions, &"a".repeat(121), "").is_none());
     let _ = std::fs::remove_dir_all(&*dir);
 }
 
@@ -86,4 +98,22 @@ fn history_rows_come_before_the_screen_in_order() {
     assert_eq!(answer["rows"].as_array().unwrap().len(), 10, "{answer}");
     assert_eq!(answer["rows"][0][0]["text"], "s0");
     assert_eq!(answer["history"], 0);
+}
+
+#[test]
+fn a_live_sessions_screen_is_read_from_its_host_since_the_line_asked() {
+    let dir = folder("live");
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_screen_since()
+        .with(eq("t1"), eq("40"))
+        .returning(|_, _| Ok(json!({"cols": 10, "rows": 1, "ansi": "working"})));
+
+    let answer = Watched::read(&dir, &sessions, "t1", "40")
+        .expect("a live screen")
+        .answer();
+
+    assert_eq!(answer["live"], true, "{answer}");
+    assert_eq!(answer["rows"][0][0]["text"], "working", "{answer}");
+    let _ = std::fs::remove_dir_all(&*dir);
 }

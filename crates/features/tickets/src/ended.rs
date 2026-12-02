@@ -1,6 +1,8 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::keep;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
@@ -73,7 +75,7 @@ impl Ended<'_> {
 
     pub fn follow(&self, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
         let state_dir = self.state_dir;
-        let _ = End::of(state_dir).reap(conn);
+        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(conn);
         let auto = Auto { state_dir };
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {

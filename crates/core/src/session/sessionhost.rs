@@ -1,0 +1,61 @@
+use serde_json::Value;
+
+use super::client::Client;
+use super::start::{Job, Launch, Setup};
+use super::{ClientError, StartError};
+use crate::sessions::Sessions;
+use crate::statedir::StateDir;
+
+pub struct SessionHost<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> SessionHost<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+}
+
+impl Sessions for SessionHost<'_> {
+    fn start<'a>(
+        &self,
+        id: &str,
+        job: &'a Job<'a>,
+        setup: &Setup,
+        command: &[String],
+    ) -> Result<(), StartError> {
+        Launch::new(self.state).start(id, job, setup, command)
+    }
+
+    fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
+        Client::new(self.state).send(id, text)
+    }
+
+    fn press(&self, id: &str, keys: &[u8]) -> Result<(), ClientError> {
+        Client::new(self.state).press(id, keys)
+    }
+
+    fn screen(&self, id: &str) -> Result<Value, ClientError> {
+        Client::new(self.state).screen(id)
+    }
+
+    fn screen_since(&self, id: &str, since: &str) -> Result<Value, ClientError> {
+        Client::new(self.state).screen_with_history(id, since)
+    }
+
+    fn info(&self, id: &str) -> Result<Value, ClientError> {
+        Client::new(self.state).info(id)
+    }
+
+    fn end(&self, id: &str) -> Result<(), ClientError> {
+        Client::new(self.state).end(id)
+    }
+
+    fn list(&self) -> Vec<Value> {
+        Client::new(self.state).list()
+    }
+}
+
+#[cfg(all(test, unix))]
+#[path = "tests/sessionhost.rs"]
+mod tests;

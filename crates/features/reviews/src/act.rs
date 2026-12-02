@@ -1,7 +1,9 @@
 use prw_core::check::Round;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::session::env;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -79,7 +81,7 @@ impl Act {
     }
 
     fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let _ = End::of(state_dir).reap(ctx.conn);
+        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(ctx.conn);
         PlanLimit::run(ctx, state_dir)?;
         Hung::run(ctx, state_dir)?;
         for state in ["running", "paused"] {

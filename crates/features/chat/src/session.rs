@@ -3,7 +3,9 @@ use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::{Place, Round};
 use prw_core::log;
+use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -102,7 +104,11 @@ impl<'a> ChatSession<'a> {
         let resumed = self
             .own_ended(conn)
             .map_or_else(String::new, |record| record.id);
-        match Launcher::of(state_dir).start_chat(&job, &resumed, self.named()) {
+        match Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start_chat(
+            &job,
+            &resumed,
+            self.named(),
+        ) {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
                 Chat::set(conn, &chat.id, Some(id), "started", "")?;
@@ -164,7 +170,7 @@ impl<'a> ChatSession<'a> {
                 return;
             }
         };
-        End::of(state_dir).finish(&mut conn, record);
+        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).finish(&mut conn, record);
         let still_ended = Record::get(&conn, &record.id)
             .ok()
             .flatten()
@@ -335,7 +341,8 @@ pub(crate) fn sweep(round: &mut Round) {
         } else if ChatSession::idle_over(chat.last, now) {
             session.end(conn, IDLE_WHY, now).map(|()| {
                 if let Some(record) = session.unfinished(conn) {
-                    End::of(state_dir).finish(conn, &record);
+                    End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                        .finish(conn, &record);
                 }
             })
         } else {

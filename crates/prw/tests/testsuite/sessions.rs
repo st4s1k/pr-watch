@@ -437,101 +437,7 @@ mod sessions_end_and_flow {
 }
 
 mod session_docker_images {
-    use crate::common;
-    use crate::common::session_id;
-    use prw_core::session::Kind;
-
-    use common::{wait, World, CONFIG, DOCKER};
-
-    fn the_id() -> &'static str {
-        session_id(Kind::Fix, "PRJ-1", "orders", "121")
-    }
-
-    fn session_ends(w: &World, env: &[(&str, &str)]) {
-        let folder = w.folder("orders-121");
-        let at = folder.to_str().unwrap();
-        let (args, log) = (w.log("prune-args"), w.log("prune"));
-        let mut all = common::tag_env(&args, &log).to_vec();
-        all.extend_from_slice(env);
-        let flags = [
-            "--repo", "orders", "--pr", "121", "--ticket", "PRJ-1", "--folder", at,
-        ];
-        let mut words = vec!["sessions", "start", "fix", "--json"];
-        words.extend_from_slice(&flags);
-        assert_eq!(w.run(&all, "", &words).code, 0);
-        w.run(&all, "", &["send", the_id(), "quit"]);
-        let gone = || {
-            let run = w.run(&all, "", &["sessions", "tell", "orders#121", "hi"]);
-            run.err.contains("no session holds")
-        };
-        assert!(wait(gone), "the session ended");
-    }
-
-    fn images(w: &World, lines: &str) -> std::path::PathBuf {
-        let file = w.log("images");
-        std::fs::write(&file, lines).unwrap();
-        file
-    }
-
-    fn actions(w: &World) -> String {
-        std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
-    }
-
-    #[test]
-    fn a_session_that_ends_has_its_unnamed_unused_images_removed_and_the_log_says_how_many() {
-        let w = World::new(CONFIG);
-        let list = images(
-            &w,
-            "a <none> free\nb orders:build free\nc <none> used\nd <none> free\n",
-        );
-        let calls = w.log("calls");
-        let env = [
-            ("FAKE_DOCKER_IMAGES", list.to_str().unwrap()),
-            ("FAKE_DOCKER_LOG", calls.to_str().unwrap()),
-            ("FAKE_DOCKER_HOST", DOCKER),
-        ];
-        session_ends(&w, &env);
-        assert_eq!(
-            std::fs::read_to_string(&list).unwrap(),
-            "b orders:build free\nc <none> used"
-        );
-        let made = std::fs::read_to_string(&calls).unwrap();
-        let prunes: Vec<&str> = made
-            .lines()
-            .filter(|line| line.starts_with("image prune -f"))
-            .collect();
-        assert_eq!(prunes.len(), 1, "{made}");
-        assert!(
-            prunes[0].ends_with(&format!("host={DOCKER}")),
-            "the session's Docker: {made}"
-        );
-        let log = actions(&w);
-        assert!(
-            log.contains("docker: removed 2 unnamed images, 3.0GB freed"),
-            "{log}"
-        );
-    }
-
-    #[test]
-    fn no_unnamed_image_to_remove_logs_nothing() {
-        let w = World::new(CONFIG);
-        let list = images(&w, "b orders:build free\nc <none> used");
-        session_ends(&w, &[("FAKE_DOCKER_IMAGES", list.to_str().unwrap())]);
-        assert!(!actions(&w).contains("docker:"), "{}", actions(&w));
-    }
-
-    #[test]
-    fn docker_that_fails_ends_the_session_with_no_error_and_no_line() {
-        let w = World::new(CONFIG);
-        let list = images(&w, "a <none> free");
-        let env = [
-            ("FAKE_DOCKER_IMAGES", list.to_str().unwrap()),
-            ("FAKE_DOCKER_FAIL", "1"),
-        ];
-        session_ends(&w, &env);
-        assert_eq!(std::fs::read_to_string(&list).unwrap(), "a <none> free");
-        assert!(!actions(&w).contains("docker:"), "{}", actions(&w));
-    }
+    use crate::common::{wait, World, CONFIG};
 
     #[test]
     fn a_held_prune_ends_when_the_hold_files_folder_is_gone() {
@@ -550,15 +456,6 @@ mod session_docker_images {
             ended,
             "the held prune still waits for a file that cannot come"
         );
-    }
-
-    #[test]
-    fn no_docker_on_the_path_ends_the_session_all_the_same() {
-        let w = World::new(CONFIG);
-        w.s.remove("docker");
-        let bin = w.s.bin();
-        session_ends(&w, &[("PATH", bin.to_str().unwrap())]);
-        assert!(!actions(&w).contains("docker:"), "{}", actions(&w));
     }
 }
 
@@ -3082,77 +2979,6 @@ mod word_checks_first {
             refused(session, words, line);
         }
         server.stop();
-    }
-}
-
-mod sessions_error_words {
-    #[test]
-    fn the_sessions_errors_keep_their_words() {
-        use prw_sessions::{Error, MessengerError};
-        fn said(error: impl ToString) -> String {
-            error.to_string()
-        }
-        assert_eq!(
-            said(Error::from(rusqlite::Error::InvalidQuery)),
-            format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
-        );
-        assert_eq!(
-            said(Error::Io {
-                step: "the prw program is not found",
-                why: std::io::Error::other("gone")
-            }),
-            "the prw program is not found: gone"
-        );
-        assert_eq!(
-            said(Error::NotMade {
-                folder: "/some/folder".into(),
-                why: std::io::Error::other("no room"),
-            }),
-            "/some/folder cannot be made: no room"
-        );
-        assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
-        assert_eq!(
-            said(Error::Start(prw_core::session::StartError::Io {
-                step: "the host is not copied",
-                why: std::io::Error::other("it said")
-            })),
-            "the host is not copied: it said"
-        );
-        assert_eq!(
-            said(Error::NotAnEvent("nap".into())),
-            "nap is not an event: stop, approval, idle, end, tool, status, prompt"
-        );
-        assert_eq!(said(Error::SayFirst), prw_sessions::now::SAY);
-        assert_eq!(said(Error::NoSession("s1".into())), "no session s1 is kept");
-        assert_eq!(said(Error::NotKept("s1".into())), "s1 is not kept");
-        assert_eq!(
-            said(Error::NotLive("s1".into())),
-            "s1 is not a live session"
-        );
-        assert_eq!(said(Error::MineIsNoKind), "mine is no kind of session");
-        assert_eq!(
-            said(Error::StillRunning("s1".into())),
-            "session s1 is still running"
-        );
-        assert_eq!(said(Error::MineRuns), "your session on it runs already");
-        assert_eq!(said(Error::Held("limit".into())), "limit");
-        assert_eq!(
-            said(MessengerError::NoMessages("s1".into())),
-            "s1 takes no session messages"
-        );
-        assert_eq!(
-            said(MessengerError::TimedOut(90)),
-            "the send took more than 90 s"
-        );
-        assert_eq!(said(MessengerError::Said("it said".into())), "it said");
-        assert_eq!(
-            said(MessengerError::NoVerdict),
-            "the messenger said neither SENT nor FAILED"
-        );
-        assert_eq!(
-            String::from(Error::MineRuns),
-            "your session on it runs already"
-        );
     }
 }
 

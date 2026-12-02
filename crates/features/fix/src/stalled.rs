@@ -1,6 +1,7 @@
 use prw_core::claudenet;
 use prw_core::keep::Keep;
 use prw_core::log;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{usage, Failure};
@@ -9,6 +10,7 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::netstop::NetStop;
 use prw_sessions::record::Record;
+use prw_sessions::sender::Sender;
 
 use crate::tell::Tell;
 
@@ -67,7 +69,8 @@ impl<'a> Stalled<'a> {
         if !*self.answers.get_or_insert_with(claudenet::servers_answer) {
             return Ok(());
         }
-        match Tell::send(self.state_dir, session, "go on") {
+        match Sender::new(self.state_dir, &SessionHost::new(self.state_dir)).send(session, "go on")
+        {
             Ok(()) => {
                 NetStop::of(ctx.conn, id).put(NetStop::TOLD)?;
                 log::action(&format!(

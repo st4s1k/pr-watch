@@ -1,4 +1,4 @@
-use prw_core::session::client::Client;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use std::fs;
 
@@ -20,16 +20,21 @@ pub struct Outcome {
 
 pub struct Uninstall<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
     pub ask: &'a Ask,
 }
 
 impl<'a> Uninstall<'a> {
-    pub fn new(state_dir: &'a StateDir, ask: &'a Ask) -> Uninstall<'a> {
-        Uninstall { state_dir, ask }
+    pub fn new(state_dir: &'a StateDir, sessions: &'a dyn Sessions, ask: &'a Ask) -> Uninstall<'a> {
+        Uninstall {
+            state_dir,
+            sessions,
+            ask,
+        }
     }
 
     fn live(&self) -> Vec<String> {
-        Client::new(self.state_dir)
+        self.sessions
             .list()
             .iter()
             .filter_map(|session| session["id"].as_str().map(String::from))
@@ -43,7 +48,7 @@ impl<'a> Uninstall<'a> {
         for id in &sessions {
             if ask.dry {
                 lines.push(format!("would end the session {id}"));
-            } else if let Err(why) = Client::new(state_dir).end(id) {
+            } else if let Err(why) = self.sessions.end(id) {
                 lines.push(format!("the session {id} did not end: {why}"));
             } else {
                 lines.push(format!("ended the session {id}"));
@@ -133,3 +138,7 @@ impl<'a> Uninstall<'a> {
         format!("Removed {what}.{app}")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/uninstall.rs"]
+mod tests;

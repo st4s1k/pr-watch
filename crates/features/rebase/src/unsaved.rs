@@ -1,5 +1,7 @@
 use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
@@ -55,7 +57,12 @@ impl Worktree<'_> {
         if !Stopped::at(&self.folder(), self.git).holds_no_work_of_its_own() {
             return Ok(false);
         }
-        prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &held)?;
+        prw_sessions::end::End::of(
+            self.state_dir,
+            &SessionHost::new(self.state_dir),
+            &HostPrograms,
+        )
+        .close(ctx.conn, &held)?;
         log::action(&format!(
             "{}: {holder} closed: the state's session takes the PR",
             self.pr

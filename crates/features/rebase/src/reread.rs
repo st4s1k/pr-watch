@@ -11,6 +11,8 @@ use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -134,6 +136,8 @@ impl Reread<'_> {
         };
         let started = Judge {
             state_dir: self.state_dir,
+            sessions: &SessionHost::new(self.state_dir),
+            programs: &HostPrograms,
             conn: &mut *ctx.conn,
         }
         .wake_key(&look, ctx.now);

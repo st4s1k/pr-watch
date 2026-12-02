@@ -2,6 +2,7 @@ use crate::Error;
 use serde_json::{json, Value};
 
 use prw_core::jira::{Fail, Jira, Worklog, Wrote};
+use prw_core::jirarest::JiraRest;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -108,7 +109,7 @@ impl<'a> Worked<'a> {
     }
 
     fn post(
-        jira: &Jira,
+        jira: &dyn JiraRest,
         session: &Record,
         key: &str,
         share: i64,
@@ -160,7 +161,7 @@ impl<'a> Worked<'a> {
     pub fn log_with(
         &self,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         session: &Record,
         only: Option<&str>,
     ) {
@@ -216,7 +217,7 @@ impl<'a> Worked<'a> {
         }
     }
 
-    pub fn log_live(&self, conn: &mut Connection, jira: &Jira, key: &str) {
+    pub fn log_live(&self, conn: &mut Connection, jira: &dyn JiraRest, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
             if Self::tickets_of(conn, &session)
                 .iter()

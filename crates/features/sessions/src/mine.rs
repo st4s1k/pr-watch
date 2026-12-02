@@ -2,8 +2,9 @@ use crate::Error;
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
-use prw_core::session::start::Launch;
+use prw_core::programs::Programs;
 use prw_core::session::{env, start, Kind};
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, store};
 
@@ -14,14 +15,24 @@ use crate::Session;
 
 pub struct Mine<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
     folder: &'a Path,
     prompt: &'a str,
 }
 
 impl<'a> Mine<'a> {
-    pub fn of(state_dir: &'a StateDir, folder: &'a Path, prompt: &'a str) -> Self {
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        folder: &'a Path,
+        prompt: &'a str,
+    ) -> Self {
         Self {
             state_dir,
+            sessions,
+            programs,
             folder,
             prompt,
         }
@@ -66,7 +77,7 @@ impl<'a> Mine<'a> {
     fn launch(&self, wanted: Record, ticket: &str) -> Result<String, Error> {
         let (state_dir, folder, prompt) = (self.state_dir, self.folder, self.prompt);
         let mut conn = store::open(&state_dir.db())?;
-        End::of(state_dir).reap(&mut conn)?;
+        End::of(state_dir, self.sessions, self.programs).reap(&mut conn)?;
         let claude = env::claude()?;
         let now = clock::now();
         let pr = wanted.pr.clone();
@@ -104,7 +115,7 @@ impl<'a> Mine<'a> {
             ticket,
             pr: &pr,
         };
-        match Launch::new(state_dir).start(&id, &label, &setup, &command) {
+        match self.sessions.start(&id, &label, &setup, &command) {
             Ok(()) => Record::set_state(&mut conn, &id, Session::Working)?,
             Err(why) => {
                 Record::set_state(&mut conn, &id, Session::Ended)?;

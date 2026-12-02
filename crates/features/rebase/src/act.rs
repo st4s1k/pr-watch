@@ -1,3 +1,4 @@
+use prw_core::session::sessionhost::SessionHost;
 use std::fmt::Display;
 
 use prw_core::check::{Place, Round};
@@ -34,7 +35,8 @@ impl Act {
     pub(crate) fn run(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        let _ = prw_sessions::end::End::of(state_dir).reap(ctx.conn);
+        let _ = prw_sessions::end::End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+            .reap(ctx.conn);
         let Some(git) = Self::found(GitCli::find()) else {
             return;
         };

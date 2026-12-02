@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::launch::Launcher;
@@ -58,12 +60,14 @@ impl<'a> Asked<'a> {
         if session.state != "ended" && Client::new(state_dir).info(&session.host).is_ok() {
             return Ok((session, false));
         }
-        Launcher::of(state_dir).resume(&session.id).map_err(|why| {
-            refuse(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("The session did not reopen: {why}"),
-            )
-        })?;
+        Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+            .resume(&session.id)
+            .map_err(|why| {
+                refuse(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("The session did not reopen: {why}"),
+                )
+            })?;
         Ok((session, true))
     }
 }

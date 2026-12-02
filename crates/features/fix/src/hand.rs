@@ -1,5 +1,7 @@
 use prw_core::prkey::PrKey;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
+use prw_sessions::sender::Sender;
 
 use prw_core::lent::{self, Lent};
 use prw_core::table::Who;
@@ -88,7 +90,7 @@ impl Hand {
             let why = why.as_deref().filter(|why| !why.is_empty());
             let why = why.map_or(String::new(), |why| format!(" ({why})"));
             let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `prw settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
-            let _ = Tell::send(state_dir, &session, &text);
+            let _ = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text);
         }
         let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
         Ok(format!("{key}: {id} handed to the fix session{with}\n"))

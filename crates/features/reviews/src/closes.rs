@@ -1,4 +1,6 @@
+use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
@@ -107,7 +109,7 @@ impl Close {
         if Self::blocked(state_dir, &session, ended).is_some() {
             return Ok(false);
         }
-        End::of(state_dir)
+        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
@@ -177,7 +179,7 @@ impl Close {
         {
             return Ok(());
         }
-        End::of(state_dir)
+        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
             .close(ctx.conn, &session)
             .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));

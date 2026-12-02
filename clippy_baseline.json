@@ -931,7 +931,7 @@
   },
   "crates/prw/tests/testsuite/sessions.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::needless_pass_by_value": 3
+    "clippy::needless_pass_by_value": 2
   },
   "crates/prw/tests/testsuite/settings.rs": {
     "clippy::needless_pass_by_value": 1,

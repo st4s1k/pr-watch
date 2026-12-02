@@ -3,6 +3,8 @@ use crate::Error;
 use prw_core::claim::Holder;
 use prw_core::config::Settings;
 use prw_core::log;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -100,7 +102,15 @@ impl MySession<'_> {
         let made = Claims::held(conn, key).is_none();
         Claims::claim(state_dir, reg, conn, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
-        match Mine::of(state_dir, &folder, &prompt).open_ticket(key, &named) {
+        match Mine::of(
+            state_dir,
+            &SessionHost::new(state_dir),
+            &HostPrograms,
+            &folder,
+            &prompt,
+        )
+        .open_ticket(key, &named)
+        {
             Ok(id) => {
                 log::action(&format!(
                     "tickets: {key}: Start in my session: your session {id} opened in {} with the {skill} skill",

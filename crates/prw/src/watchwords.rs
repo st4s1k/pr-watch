@@ -2,6 +2,8 @@ use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
@@ -25,6 +27,7 @@ const PR_WORDS: &str = "log, note, your-call, unblock, give-up-rebase and review
 pub struct WatchWords<'a> {
     app: &'a App,
     state_dir: &'a StateDir,
+    sessions: SessionHost<'a>,
     conn: store::Connection,
 }
 
@@ -33,6 +36,7 @@ impl WatchWords<'_> {
         Ok(WatchWords {
             app,
             state_dir: app.state_dir(),
+            sessions: SessionHost::new(app.state_dir()),
             conn: app.open()?,
         })
     }
@@ -91,6 +95,8 @@ impl WatchWords<'_> {
     fn judge(&mut self) -> Judge<'_> {
         Judge {
             state_dir: self.state_dir,
+            sessions: &self.sessions,
+            programs: &HostPrograms,
             conn: &mut self.conn,
         }
     }

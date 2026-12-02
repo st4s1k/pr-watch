@@ -1,3 +1,4 @@
+use prw_core::session::sessionhost::SessionHost;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -212,7 +213,8 @@ impl CardRoutes {
             answer["errors"] = errors["errors"].clone();
             answer["notices"] = errors["notices"].clone();
         }
-        if let Ok(badge) = prw_sessions::view::View::of(state_dir, conn).badge() {
+        if let Ok(badge) = prw_sessions::view::View::of(&SessionHost::new(state_dir), conn).badge()
+        {
             answer["sessions"] = badge;
         }
         let ui = Routes::look_on(conn);

@@ -1,23 +1,27 @@
 use prw_core::door;
 use prw_core::macwait::Macwait;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, macwait, uncounted};
 use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_usage::units;
 
+use crate::end::End;
 use crate::judge::Judge;
 use crate::keepgoing::Nudges;
 use crate::launch::Launcher;
 use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::record::Record;
+use crate::sender::Sender;
 use crate::signs::{self, Seen, Sign};
 use crate::skillcheck;
 use crate::tail::Call;
+use crate::tell::Tell;
 use crate::watchlog::{Entry, WatchLog};
-use crate::{end::End, tell::Tell};
 
 const EVERY: i64 = 60;
 const LOG_EVERY: i64 = 10 * 60;
@@ -75,11 +79,27 @@ pub enum Act {
 pub struct Pulse<'a> {
     conn: &'a mut Connection,
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
 }
 
 impl<'a> Pulse<'a> {
-    pub fn new(conn: &'a mut Connection, state_dir: &'a StateDir) -> Self {
-        Pulse { conn, state_dir }
+    pub fn new(
+        conn: &'a mut Connection,
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Pulse {
+            conn,
+            state_dir,
+            sessions,
+            programs,
+        }
+    }
+
+    fn end(&self) -> End<'a> {
+        End::of(self.state_dir, self.sessions, self.programs)
     }
 
     fn told(conn: &Connection, session: &Record) -> Option<Told> {
@@ -285,7 +305,9 @@ impl<'a> Pulse<'a> {
                 },
             ),
             Act::Nudge(session, sign, items) => {
-                match Tell::send(self.state_dir, &session, &Pulse::message(sign, &items)) {
+                match Sender::new(self.state_dir, self.sessions)
+                    .send(&session, &Pulse::message(sign, &items))
+                {
                     Ok(()) => {
                         let why = format!("told: {}", sign.says());
                         log::action(&format!("{}: {why}", session.id));
@@ -311,6 +333,8 @@ impl<'a> Pulse<'a> {
             Act::Look(session, sign) => {
                 let mut judge = Judge {
                     state_dir: self.state_dir,
+                    sessions: self.sessions,
+                    programs: self.programs,
                     conn: self.conn,
                 };
                 let step = match judge.wake(&session, sign, now) {
@@ -330,7 +354,7 @@ impl<'a> Pulse<'a> {
             }
             Act::UnknownSkill(session, refused) => self.unknown_skill(&session, refused),
             Act::CloseJudge(session) => {
-                let _ = End::of(self.state_dir).close(self.conn, &session);
+                let _ = self.end().close(self.conn, &session);
             }
         }
     }
@@ -350,7 +374,7 @@ impl<'a> Pulse<'a> {
         };
         let name = prw_guard::KindWords::skill_name(skill);
         let again = Pulse::skill_tried(self.conn, session).is_some();
-        let _ = End::of(self.state_dir).close(self.conn, session);
+        let _ = self.end().close(self.conn, session);
         if again {
             let line = format!("unknown skill {name}, started again and still unknown");
             log::action(&format!("{}: {line}", session.id));
@@ -379,7 +403,9 @@ impl<'a> Pulse<'a> {
             session.id
         ));
         let hear = format!("Use the {name} skill.");
-        if let Err(why) = Launcher::of(self.state_dir).resume_with(&session.id, &hear) {
+        if let Err(why) = Launcher::of(self.state_dir, self.sessions, self.programs)
+            .resume_with(&session.id, &hear)
+        {
             log::action(&format!("{}: starting again broke: {why}", session.id));
         }
     }

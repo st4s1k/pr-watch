@@ -1,7 +1,9 @@
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock::stamp, keep};
 use prw_sessions::record::Record;
+use prw_sessions::sender::Sender;
 
 use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;
@@ -70,7 +72,7 @@ impl Nudge {
             return Ok(());
         }
         let text = Self::words(&due, told) + " At 20 minutes the card turns red.";
-        Tell::send(state_dir, session, &text)?;
+        Sender::new(state_dir, &SessionHost::new(state_dir)).send(session, &text)?;
         for id in due {
             keep::Keep::on(conn).note_put(
                 NUDGED,

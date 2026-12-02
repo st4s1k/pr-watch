@@ -3,9 +3,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::config::Settings;
-use prw_core::session::client::Client;
+use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log};
@@ -37,19 +38,19 @@ struct RealHost<'a>(&'a End<'a>);
 
 impl Host for RealHost<'_> {
     fn info(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        Client::new(self.0.state_dir).info(host)
+        self.0.sessions.info(host)
     }
 
     fn screen(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        Client::new(self.0.state_dir).screen(host)
+        self.0.sessions.screen(host)
     }
 
     fn press(&self, host: &str, keys: &[u8]) -> Result<(), ClientError> {
-        Client::new(self.0.state_dir).press(host, keys)
+        self.0.sessions.press(host, keys)
     }
 
     fn end(&self, host: &str) {
-        let _ = Client::new(self.0.state_dir).end(host);
+        let _ = self.0.sessions.end(host);
     }
 
     fn wait_gone(&self, host: &str, limit: Duration) {
@@ -61,17 +62,27 @@ impl Host for RealHost<'_> {
     }
 
     fn restart(&self, id: &str) -> Result<(), Error> {
-        Launcher::of(self.0.state_dir).resume(id)
+        Launcher::of(self.0.state_dir, self.0.sessions, self.0.programs).resume(id)
     }
 }
 
 pub struct End<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
 }
 
 impl<'a> End<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+        }
     }
 
     pub fn close(&self, conn: &mut Connection, session: &Record) -> Result<(), Error> {
@@ -81,16 +92,16 @@ impl<'a> End<'a> {
     }
 
     pub fn finish(&self, conn: &mut Connection, session: &Record) {
-        let _ = Client::new(self.state_dir).end(&session.host);
+        let _ = self.sessions.end(&session.host);
         self.wait_gone(&session.host, CLOSING);
         Worked::of(self.state_dir).log(conn, session, None);
-        Images::of(self.state_dir).prune();
+        Images::of(self.state_dir, self.programs).prune();
     }
 
     #[allow(clippy::disallowed_methods)]
     pub fn wait_gone(&self, id: &str, limit: Duration) {
         let ends = std::time::Instant::now() + limit;
-        while Client::new(self.state_dir).info(id).is_ok() && std::time::Instant::now() < ends {
+        while self.sessions.info(id).is_ok() && std::time::Instant::now() < ends {
             std::thread::sleep(Duration::from_millis(25));
         }
     }
@@ -167,7 +178,7 @@ impl<'a> End<'a> {
                     ));
                 }
                 Worked::of(self.state_dir).log(conn, &session, None);
-                Images::of(self.state_dir).prune();
+                Images::of(self.state_dir, self.programs).prune();
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 continue;
             }
@@ -191,7 +202,7 @@ impl<'a> End<'a> {
                 host.end(&session.host);
                 host.wait_gone(&session.host, CLOSING);
                 Worked::of(self.state_dir).log(conn, &session, None);
-                Images::of(self.state_dir).prune();
+                Images::of(self.state_dir, self.programs).prune();
             }
         }
         Ok(())

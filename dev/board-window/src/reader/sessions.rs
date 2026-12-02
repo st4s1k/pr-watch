@@ -66,6 +66,8 @@ pub struct RunsOn {
     pub review: Option<(String, String)>,
     #[serde(default)]
     pub link: Option<String>,
+    #[serde(default)]
+    pub step: Option<String>,
 }
 
 impl RunsOn {
@@ -73,7 +75,11 @@ impl RunsOn {
         let source = match self.on {
             On::Antigravity => "Antigravity",
             On::Cloud => "Cloud",
-            On::Claude => "Claude",
+            On::Claude => match self.step.as_deref() {
+                Some("subscription") => "Subscription",
+                Some("api") => "API credit",
+                _ => "Claude",
+            },
         };
         let model = if self.model.is_empty() {
             "default model"
@@ -466,6 +472,10 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
         out_till: json["out_till"].as_i64().filter(|t| *t > 0),
         review,
         link: json["link"].as_str().map(String::from),
+        step: json["step"]
+            .as_str()
+            .filter(|s| matches!(*s, "subscription" | "api" | "antigravity"))
+            .map(String::from),
     })
 }
 

@@ -389,7 +389,7 @@ impl Session {
             w.write(
                 &format!("{answer}.source"),
                 &SourceFile::of(
-                    on_agy,
+                    &step,
                     &step_s,
                     &agy_model,
                     out_till,

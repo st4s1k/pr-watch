@@ -1,11 +1,14 @@
 use super::agy::Agy;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
+use crate::reader::sources::Step;
 use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct SourceFile<'a> {
     source: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    step: &'a str,
     model: &'a str,
     effort: &'a str,
     out_till: i64,
@@ -25,6 +28,7 @@ impl SourceFile<'_> {
     pub fn cloud(link: &str) -> String {
         let source = SourceFile {
             source: "cloud",
+            step: "",
             model: "",
             effort: "",
             out_till: 0,
@@ -35,7 +39,7 @@ impl SourceFile<'_> {
     }
 
     pub fn of(
-        on_agy: bool,
+        step: &Step,
         s: &Settings,
         agy_model: &str,
         out_till: i64,
@@ -46,9 +50,10 @@ impl SourceFile<'_> {
             model: &r.model,
             effort: &r.effort,
         });
-        let source = if on_agy {
+        let source = if let Step::Agy(_) = step {
             SourceFile {
                 source: "antigravity",
+                step: "antigravity",
                 model: agy_model,
                 effort: Agy::effort(agy_model, s, cat),
                 out_till: 0,
@@ -58,6 +63,11 @@ impl SourceFile<'_> {
         } else {
             SourceFile {
                 source: "claude",
+                step: if *step == Step::Api {
+                    "api"
+                } else {
+                    "subscription"
+                },
                 model: &s.model,
                 effort: &s.effort,
                 out_till,

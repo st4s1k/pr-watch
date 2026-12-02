@@ -23,3 +23,5 @@ before vip and ignores usage software limiters", and performance and efficiency 
 "cause it's about how good is the quality of development process".
 
 Then (2026-12-01, later). High no longer skips the usage gate, as VIP did. Only urgent passes it, so a lane full of high items still waits for the gate.
+
+Then (2026-12-02). The dev chat may set urgent, on the maintainer's word: "I allow you to make items urgent if needed". It calls the command with `QUEUE_BY=dev-chat`; the file says `priority_by: dev-chat`. The groom, queue-add, the watchdog and other agents still may not set urgent, and the groom never changes a dev chat urgent, as with the maintainer's priority. The dev chat may raise a maintainer's priority to urgent, never lower it.

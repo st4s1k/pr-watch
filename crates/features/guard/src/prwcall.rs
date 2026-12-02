@@ -100,6 +100,9 @@ impl PrwCall<'_> {
         if word.name == Word::Read && form == "job" {
             return self.job();
         }
+        if word.name == Word::Read && form == "save" {
+            return self.save();
+        }
         Ok(())
     }
 
@@ -150,6 +153,14 @@ impl PrwCall<'_> {
         match self.args.get(4) {
             Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
             _ => Err("prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> <scratchpad>/<job-id>.log".into()),
+        }
+    }
+
+    fn save(&self) -> Result<(), Error> {
+        let call = self.call;
+        match self.args.get(5) {
+            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            _ => Err("prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> <scratchpad>/<name>".into()),
         }
     }
 

@@ -40,6 +40,15 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
             path: "src/a.rs"
         })
     );
+    assert_eq!(
+        parse(&["save", "orders", "7", "a/b.png", "/pad/b.png"]),
+        Some(Read::PrSave {
+            repo: "orders",
+            n: "7",
+            path: "a/b.png",
+            file: "/pad/b.png"
+        })
+    );
     assert_eq!(parse(&["prs"]), Some(Read::Prs(None)));
     assert_eq!(parse(&["prs", "orders"]), Some(Read::Prs(Some("orders"))));
     assert_eq!(parse(&["ticket", "SHOP-12"]), Some(Read::Ticket("SHOP-12")));

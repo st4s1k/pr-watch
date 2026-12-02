@@ -46,6 +46,12 @@ pub enum Read<'a> {
         repo: &'a str,
         path: &'a str,
     },
+    PrSave {
+        repo: &'a str,
+        n: &'a str,
+        path: &'a str,
+        file: &'a str,
+    },
     Job {
         repo: &'a str,
         id: &'a str,
@@ -76,6 +82,12 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
         ["log", repo, path] => Read::Log {
             repo,
             path: Some(path),
+        },
+        ["save", repo, n, path, file] => Read::PrSave {
+            repo,
+            n,
+            path,
+            file,
         },
         ["job", repo, id, file] => Read::Job { repo, id, file },
         ["code", repo, "show", path] => Read::CodeShow { repo, path },

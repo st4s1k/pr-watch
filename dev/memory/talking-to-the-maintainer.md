@@ -99,3 +99,4 @@ Never label a line "Weaker:". Say "The downside of my pick is that" and then the
 Before I name another tool as an example of how a design works, I check how that tool really works. Before I offer a product or command name, I search the web for tools that already use it.
 
 **Why:** 2026-12-01, topic split-three-clis. I said Docker Desktop runs as one process with no server. It has a daemon, and its window and its CLI are both clients of it; I corrected this only when the maintainer asked. I offered Galley, Kiln, Loom, Mint and Ticket Flow with no search. The maintainer asked for a plagiarism check, and Galley and Gaffer were near copies of PR Watch.
+- Write every pick with its reason and its downside, even when the maintainer will not read it: writing it out is how I check my own reasoning (the maintainer, 2026-12-02, busy, took four picks unread).

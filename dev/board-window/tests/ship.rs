@@ -1020,8 +1020,10 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
+        "clippy -p prw-window --all-targets --features dev --message-format=json",
         "nextest run --no-fail-fast",
         &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"),
+        "nextest run --no-fail-fast -p prw-window --features dev",
         "test --doc",
     ];
     assert_eq!(
@@ -1044,7 +1046,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             .iter()
             .filter(|l| l.starts_with("took ") && l.ends_with('s'))
             .count(),
-        4,
+        6,
         "{said}"
     );
     assert!(
@@ -1114,8 +1116,10 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
+        "clippy -p prw-window --all-targets --features dev --message-format=json",
         "nextest run --no-fail-fast",
         "nextest run --no-fail-fast",
+        "nextest run --no-fail-fast -p prw-window --features dev",
         "test --doc",
     ];
     assert_eq!(

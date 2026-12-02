@@ -235,6 +235,8 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     let whole = [
         "cargo nextest run --no-fail-fast --test-threads 4 --workspace",
         &held,
+        "cargo nextest run --no-fail-fast --test-threads 4 -p prw-window --features dev",
+        &held,
         "cargo test --doc --workspace",
         &held,
     ]
@@ -254,7 +256,7 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         panic!("nobody waits")
     };
     let alone = (status, lines);
-    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()]));
+    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace --no-tests=pass -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string(), "cargo nextest run --no-fail-fast --test-threads 4 -p prw-window --features dev --no-tests=pass -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()]));
     assert!(
         !log(&w.q).contains("waits"),
         "nobody held the lock: no wait is said"

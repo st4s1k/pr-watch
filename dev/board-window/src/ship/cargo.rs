@@ -20,8 +20,32 @@ const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const JOBS: &str = "4";
 const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), (Lints::STEP, &Lints::ARGS)];
-const LOCKED: [(&str, &[&str]); 2] = [
+const DEV_FREE: (&str, &[&str]) = (
+    "dev clippy",
+    &[
+        "clippy",
+        "-p",
+        "prw-window",
+        "--all-targets",
+        "--features",
+        "dev",
+        "--message-format=json",
+    ],
+);
+const LOCKED: [(&str, &[&str]); 3] = [
     ("test", &["nextest", "run", "--no-fail-fast"]),
+    (
+        "dev test",
+        &[
+            "nextest",
+            "run",
+            "--no-fail-fast",
+            "-p",
+            "prw-window",
+            "--features",
+            "dev",
+        ],
+    ),
     ("doctest", &["test", "--doc"]),
 ];
 
@@ -104,10 +128,11 @@ impl Checks {
 }
 
 fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
-    let owned = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    let owned = |args: &[&str]| args.iter().map(ToString::to_string).collect::<Vec<_>>();
     let mut all = vec![];
     if checks.app {
         all.extend(FREE.map(|(name, args)| (name, owned(args))));
+        all.push((DEV_FREE.0, owned(DEV_FREE.1)));
     }
     for dir in &checks.crates {
         let manifest = format!("{dir}/Cargo.toml");
@@ -412,7 +437,7 @@ impl Cargo<'_> {
         (i32::from(!bad.is_empty()), why)
     }
 
-    fn rerun_alone(&self, tests: &[String]) -> Vec<String> {
+    fn rerun_alone(&self, tests: &[String], extra: &[&str]) -> Vec<String> {
         let filter: Vec<String> = tests
             .iter()
             .map(|t| Self::nextest_filter(&t.replacen(' ', "::", 1)))
@@ -426,23 +451,7 @@ impl Cargo<'_> {
                 again.display()
             ),
         );
-        if self
-            .spawn(
-                &[
-                    "nextest",
-                    "run",
-                    "--no-fail-fast",
-                    "--test-threads",
-                    JOBS,
-                    "-E",
-                    &filter.join(" | "),
-                ],
-                &again,
-                true,
-            )
-            .0
-            == 0
-        {
+        if self.spawn(&rerun_words(&filter, extra), &again, true).0 == 0 {
             return vec![];
         }
         let said = fs::read_to_string(&again).unwrap_or_default();
@@ -469,7 +478,7 @@ impl Cargo<'_> {
         let before =
             fs::metadata(self.log).map_or(0, |m| usize::try_from(m.len()).unwrap_or(usize::MAX));
         let began = Instant::now();
-        let (status, why) = if name == Lints::STEP {
+        let (status, why) = if args.first().is_some_and(|word| word == Lints::STEP) {
             self.gate(args)
         } else {
             self.spawn(args, self.log, false)
@@ -513,8 +522,13 @@ impl Cargo<'_> {
                     return vec![name.to_string()];
                 }
             }
-            if bad.len() > 1 && bad[0] == "test" {
-                let still = self.rerun_alone(&bad[1..]);
+            if bad.len() > 1 && (bad[0] == "test" || bad[0] == "dev test") {
+                let extra: &[&str] = if bad[0] == "dev test" {
+                    &["--features", "dev"]
+                } else {
+                    &[]
+                };
+                let still = self.rerun_alone(&bad[1..], extra);
                 if Self::no_room(&still) {
                     return still;
                 }
@@ -529,7 +543,7 @@ impl Cargo<'_> {
                 bad = if still.is_empty() {
                     vec![]
                 } else {
-                    std::iter::once("test".to_string()).chain(still).collect()
+                    std::iter::once(bad[0].clone()).chain(still).collect()
                 };
             }
             if !bad.is_empty() {
@@ -538,4 +552,13 @@ impl Cargo<'_> {
         }
         vec![]
     }
+}
+
+fn rerun_words<'a>(filter: &'a [String], extra: &[&'a str]) -> Vec<String> {
+    let mut words: Vec<String> = ["nextest", "run", "--no-fail-fast", "--test-threads", JOBS]
+        .map(String::from)
+        .to_vec();
+    words.extend(extra.iter().map(ToString::to_string));
+    words.extend(["-E".to_string(), filter.join(" | ")]);
+    words
 }

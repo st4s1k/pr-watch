@@ -8,6 +8,7 @@ use crate::auto::builds_by_itself;
 use crate::claimer::Claimer;
 use crate::claims::Claims;
 use crate::ended::Ended;
+use crate::lefthand::LeftByHand;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::remind::Remind;
@@ -56,6 +57,8 @@ impl Stage<'_> {
             .flatten();
         let text = if let Some(why) = own {
             format!("Your own task · {why}")
+        } else if let Some(task) = LeftByHand::task(conn, key, Some(&state)) {
+            task
         } else if let Some(row) = claimed {
             row
         } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {

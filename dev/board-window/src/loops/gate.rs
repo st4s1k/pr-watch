@@ -172,15 +172,33 @@ impl GateAsk {
         Self::ask(
             &DevHome::of(tools).join("state"),
             lane,
-            &mut Real { tools, lane, say },
+            &mut Real {
+                tools,
+                lane,
+                say,
+                log: true,
+            },
         )
     }
 
     pub fn has_room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
+        Self::room_at(tools, lane, say, true)
+    }
+
+    pub fn has_room_quiet_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
+        Self::room_at(tools, lane, say, false)
+    }
+
+    fn room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str), log: bool) -> bool {
         Self::has_room(
             &DevHome::of(tools).join("state"),
             lane,
-            &mut Real { tools, lane, say },
+            &mut Real {
+                tools,
+                lane,
+                say,
+                log,
+            },
         )
     }
 
@@ -203,6 +221,7 @@ struct Real<'a> {
     tools: &'a Path,
     lane: &'a str,
     say: &'a mut dyn FnMut(&str),
+    log: bool,
 }
 
 impl GateWorld for Real<'_> {
@@ -233,7 +252,9 @@ impl GateWorld for Real<'_> {
         })) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {
-                GateAsk::log_wait(self.tools, &why.to_string());
+                if self.log {
+                    GateAsk::log_wait(self.tools, &why.to_string());
+                }
                 false
             }
             Err(panic) => {

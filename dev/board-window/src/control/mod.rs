@@ -114,7 +114,7 @@ impl World<'_> {
     fn words_of(name: &str) -> (&'static str, usize, usize) {
         match name {
             "pause" | "resume" => (
-                "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]",
+                "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|doctor|errors]",
                 0,
                 1,
             ),

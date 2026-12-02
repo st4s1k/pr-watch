@@ -16,8 +16,9 @@ use std::path::Path;
 pub const DAY: i64 = 24 * 3600;
 pub const WEEK: i64 = 7 * DAY;
 
-pub const EVENT: [(&str, &str); 8] = [
+pub const EVENT: [(&str, &str); 9] = [
     ("groom", "after an add · DECISIONS news · weekly"),
+    ("dig", "when a topic waits"),
     ("docsweep", "in each release, before the tag"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),

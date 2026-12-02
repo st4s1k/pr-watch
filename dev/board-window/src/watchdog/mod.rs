@@ -53,6 +53,12 @@ pub trait WatchWorld {
     fn table(&mut self) -> Vec<Proc>;
     fn panes(&mut self) -> Vec<(String, String)>;
     fn held(&mut self) -> bool;
+    fn dig_queued(&mut self) -> bool {
+        false
+    }
+    fn dig_room(&mut self) -> bool {
+        false
+    }
     fn yields(&mut self) -> bool;
     fn cargo_lock(&mut self) -> Vec<String>;
     fn steps(&mut self, answer: &str) -> String;

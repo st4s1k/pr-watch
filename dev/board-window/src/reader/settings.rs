@@ -17,8 +17,9 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-pub const JOBS: [(&str, &str, &str); 5] = [
+pub const JOBS: [(&str, &str, &str); 6] = [
     ("groom", "Groom", "plan"),
+    ("dig", "Dig", "plan"),
     ("docsweep", "Docs sweep", "build"),
     ("doctor", "Doctors", "plan"),
     ("triage", "Errors triage", "plan"),
@@ -449,10 +450,10 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
         .find(|(k, ..)| *k == key)
         .map_or("plan", |(.., s)| *s);
     let (stage_model, stage_effort) = app.resolved(&by_size(all), stage_name, "M");
-    let (default_model, default_effort) = if matches!(key, "groom" | "finder") {
-        FABLE_HIGH
-    } else {
-        (stage_model.as_str(), stage_effort.as_str())
+    let (default_model, default_effort) = match key {
+        "groom" | "finder" => FABLE_HIGH,
+        "dig" => ("opus", "high"),
+        _ => (stage_model.as_str(), stage_effort.as_str()),
     };
     let got = record(all.get(key));
     let src = if field(&got, "source").is_some() {

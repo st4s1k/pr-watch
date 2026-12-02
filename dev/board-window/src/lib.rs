@@ -21,7 +21,7 @@ pub mod dayview;
 mod daywho;
 pub mod decisionswriting;
 pub mod devchat;
-mod digscard;
+pub mod digscard;
 pub mod diskfull;
 pub mod dockpath;
 pub mod donebutton;

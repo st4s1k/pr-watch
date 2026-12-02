@@ -16,3 +16,18 @@ fn a_waits_words_reach_queue_log_as_the_loop_reads_them() {
     assert_eq!(Pass::room_after(&log, before.len() as u64), "11:31");
     fs::remove_dir_all(&tools).unwrap();
 }
+
+#[test]
+fn two_quiet_looks_while_shut_write_no_wait_line() {
+    let tools = std::env::temp_dir().join(format!("prw-gate-quiet-{}", std::process::id()));
+    let state = DevHome::of(&tools).join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("gate.json"), r#"{"mode":"week"}"#).unwrap();
+    fs::write(state.join("gate-held.json"), r#"{"until":"4102444800"}"#).unwrap();
+    for _ in 0..2 {
+        GateAsk::has_room_quiet_at(&tools, "dig", &mut |_| {});
+    }
+    let log = fs::read_to_string(state.join("queue.log")).unwrap_or_default();
+    assert!(!log.contains("Build waits for room"), "{log}");
+    fs::remove_dir_all(&tools).unwrap();
+}

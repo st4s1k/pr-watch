@@ -286,6 +286,7 @@ fn runner_sessions(
         ("tools", "pr-watch-tools-runner"),
         ("refactor", "pr-watch-refactor"),
         (SWEEP_LANE, crate::cmds::groomcheck::SWEEP),
+        ("dig", crate::loops::digs::DIG),
     ];
     for (tmux, _) in panes {
         if let Some(b) = LaneBuilder::of_tmux(tmux).filter(|b| b.n >= 2) {

@@ -125,6 +125,7 @@ pub(crate) fn ran(text: &str) -> (String, String) {
             | "review"
             | "retry"
             | "groom"
+            | "dig"
             | "docsweep"
             | "doctor"
             | "triage"

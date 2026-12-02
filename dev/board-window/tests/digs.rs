@@ -1,8 +1,11 @@
 use crate::common::Tools;
 use crate::queueworld::{json_of, last, ready, World};
 use prw_dev::cmds::digadd::DigAdd;
-use prw_dev::loops::digs::{step, Dig, DigWorld, Real};
+use prw_dev::digscard::DigsCard;
+use prw_dev::loops::digs::{in_order, start_with, step, Dig, DigWorld, Real, DIG};
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::session::End;
+use prw_dev::theme::Tone;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -185,4 +188,105 @@ fn digs_read_by_the_board() {
         .map(|d| d.topic)
         .collect();
     assert_eq!(read, ["a", "b"]);
+}
+
+#[test]
+fn start_spawns_one_dig_session() {
+    let spawned = std::cell::RefCell::new(Vec::new());
+    let said = start_with(
+        &PathBuf::from("/t"),
+        |_| false,
+        true,
+        |name, command| {
+            spawned.borrow_mut().push(format!("{name} {command}"));
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(spawned.borrow().len(), 1);
+    assert!(spawned.borrow()[0].starts_with("pr-watch-dig "));
+    assert!(spawned.borrow()[0].ends_with(" run dig"));
+    assert!(said.starts_with("dig started"));
+}
+
+#[test]
+fn start_while_one_runs_spawns_none() {
+    let said = start_with(
+        &PathBuf::from("/t"),
+        |name| name == DIG,
+        true,
+        |_, _| panic!("a second dig"),
+    )
+    .unwrap();
+    assert_eq!(said, "a dig already runs");
+    let none = start_with(
+        &PathBuf::from("/t"),
+        |_| false,
+        false,
+        |_, _| panic!("no dig waits"),
+    )
+    .unwrap();
+    assert_eq!(none, "no dig waits");
+}
+
+#[test]
+fn in_order_puts_open_topics_first_and_parked_last() {
+    let mut parked = dig("p", "2026-11-01 09:00");
+    parked.state = Dig::PARKED.into();
+    let all = vec![
+        parked,
+        dig("a", "2026-11-02 10:00"),
+        dig("b", "2026-11-03 10:00"),
+    ];
+    let states = |topic: &str| if topic == "b" { "open" } else { "waiting" }.to_string();
+    let order: Vec<String> = in_order(&all, &states)
+        .into_iter()
+        .map(|d| d.topic)
+        .collect();
+    assert_eq!(order, ["b", "a", "p"]);
+}
+
+#[test]
+fn a_running_dig_says_running_and_its_minutes() {
+    let mut d = dig("a", "2026-11-01 10:00");
+    d.state = Dig::RUNNING.into();
+    assert_eq!(
+        DigsCard::words(&d, None, Some(13), None),
+        [("Running · 13 min".to_string(), Tone::Good)]
+    );
+    assert_eq!(
+        DigsCard::words(&d, None, None, None),
+        [("Queued".to_string(), Tone::Plain)]
+    );
+}
+
+#[test]
+fn a_gated_dig_says_the_usage_gate_and_when() {
+    let gate = GatePause {
+        until: "17:35".into(),
+        next_look: "18:00".into(),
+    };
+    assert_eq!(
+        DigsCard::words(&dig("a", "x"), None, None, Some(&gate)),
+        [
+            ("Waits for the usage gate".to_string(), Tone::Warn),
+            ("back 17:35".to_string(), Tone::Plain)
+        ]
+    );
+}
+
+#[test]
+fn a_queued_dig_names_the_one_ahead() {
+    assert_eq!(
+        DigsCard::words(&dig("b", "x"), Some("a"), None, None),
+        [
+            ("Queued".to_string(), Tone::Plain),
+            ("next after a".to_string(), Tone::Plain)
+        ]
+    );
+}
+
+#[test]
+fn a_dig_session_takes_no_runner_pause() {
+    assert_eq!(prw_dev::loops::digs::flags().pauses, Some(String::new()));
 }

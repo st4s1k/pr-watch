@@ -82,6 +82,9 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     "groom" => {
                                         drop(ui.label(RichText::new("on news").color(TEXT3)))
                                     }
+                                    "dig" => drop(
+                                        ui.label(RichText::new("on a waiting topic").color(TEXT3)),
+                                    ),
                                     "finder" => {
                                         drop(ui.label(RichText::new("once a day").color(TEXT3)))
                                     }

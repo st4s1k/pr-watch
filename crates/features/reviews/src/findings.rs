@@ -14,6 +14,8 @@ use std::fmt::Write as _;
 use crate::closes::Close;
 use crate::press::{Press, Said};
 use crate::textpass::TextPass;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_sessions::record::Record;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -292,7 +294,7 @@ impl Found {
         if let Err(why) = Self::leave_after_change(ctx, &key, id) {
             return Said::no(format!("{toast}: {id} marked, but {}", why.line));
         }
-        let _ = Close::check(ctx, state_dir, &key);
+        let _ = Close::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).check(ctx, &key);
         let word = if mark.is_empty() { "open again" } else { mark };
         Said::new(true, format!("{toast}: {id} marked {word}"))
     }

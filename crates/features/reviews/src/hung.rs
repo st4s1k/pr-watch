@@ -2,8 +2,8 @@ use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::{def as pass_def, Pass, PassEvent};
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{usage, Failure};
@@ -21,11 +21,27 @@ use crate::short::Kind;
 
 const LIMIT_STOP: &str = "pass-limit";
 
-pub struct Hung;
+pub struct Hung<'a> {
+    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
+}
 
-impl Hung {
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let (running, settings) = (pass_def(Pass::Running), Settings::of(state_dir));
+impl<'a> Hung<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+        }
+    }
+
+    pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let (running, settings) = (pass_def(Pass::Running), Settings::of(self.state_dir));
         for key in ReviewPass::keys_in(ctx, "running")? {
             let Some(kept) = door::Kept::read(ctx.conn, pass::PASS, &key)? else {
                 continue;
@@ -38,7 +54,7 @@ impl Hung {
                 });
             let late = running.overdue(kept.since, ctx.now, &settings);
             if idle || late {
-                Self::end_running(ctx, state_dir, &key, PassEvent::Hung, Who::App)?;
+                self.end_running(ctx, &key, PassEvent::Hung, Who::App)?;
                 let head = Self::ended_head(ctx, &key)?;
                 if late
                     && !idle
@@ -63,13 +79,13 @@ impl Hung {
     }
 
     pub fn end_running(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         key: &str,
         event: PassEvent,
         who: Who,
     ) -> Result<(), Failure> {
-        Self::end_session(ctx, state_dir, key)?;
+        self.end_session(ctx, key)?;
         ReviewPass::of(key).advance(ctx, event, who)?;
         let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
         Runs::stopped(ctx, key, mine);
@@ -98,13 +114,13 @@ impl Hung {
         Ok(true)
     }
 
-    fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
+    fn end_session(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let session = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
             .filter(|session| session.state != "ended");
         if let Some(session) = session {
-            End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+            End::of(self.state_dir, self.sessions, self.programs)
                 .close(ctx.conn, &session)
                 .map_err(usage)?;
             for held in Claim::of_session(ctx.conn, &session.id)? {
@@ -114,3 +130,7 @@ impl Hung {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/hung.rs"]
+mod tests;

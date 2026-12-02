@@ -200,7 +200,7 @@ impl PlanLimit {
 
     fn met(
         ctx: &Ctx,
-        state_dir: &StateDir,
+        screen: &Screen,
         key: &str,
     ) -> Result<Option<(String, Option<i64>)>, Failure> {
         let Some(session) = ReviewPass::of(key)
@@ -213,11 +213,16 @@ impl PlanLimit {
         if let Some(path) = units::log_of(&session.claude) {
             return Ok(Self::in_log(&path));
         }
-        let lines = Screen::lines(state_dir, &session.id);
+        let lines = screen.lines(&session.id);
         Ok(Self::on_screen(&lines).map(|said| (said, None)))
     }
 
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub fn run(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        screen: &Screen,
+        hung: &Hung,
+    ) -> Result<(), Failure> {
         if keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some()
             && Self::until(ctx.conn, ctx.now)?.is_none()
         {
@@ -225,7 +230,7 @@ impl PlanLimit {
             prw_errors::Record::recovered(state_dir, SOURCE);
         }
         for key in ReviewPass::keys_in(ctx, "running")? {
-            let Some((said, written)) = Self::met(ctx, state_dir, &key)? else {
+            let Some((said, written)) = Self::met(ctx, screen, &key)? else {
                 continue;
             };
             let reset = Self::reset_at(&said, written.unwrap_or(ctx.now));
@@ -234,7 +239,7 @@ impl PlanLimit {
             } else {
                 Self::hold(ctx, state_dir, &said, reset)?;
             }
-            Self::stop(ctx, state_dir, &key, reset)?;
+            Self::stop(ctx, hung, &key, reset)?;
         }
         Ok(())
     }
@@ -254,12 +259,12 @@ impl PlanLimit {
         Ok(())
     }
 
-    fn stop(ctx: &mut Ctx, state_dir: &StateDir, key: &str, reset: i64) -> Result<(), Failure> {
+    fn stop(ctx: &mut Ctx, hung: &Hung, key: &str, reset: i64) -> Result<(), Failure> {
         let began = door::Kept::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
         let review = ReviewPass::of(key);
         let by_hand = review.by_hand(ctx)?;
         let news = review.news(ctx)?;
-        Hung::end_running(ctx, state_dir, key, PassEvent::Hung, Who::App)?;
+        hung.end_running(ctx, key, PassEvent::Hung, Who::App)?;
         keep::Keep::on(ctx.conn).note_put(STOPPED, key, &reset.to_string())?;
         review.queue(ctx)?;
         if let Some(since) = &news {

@@ -19,3 +19,114 @@ fn a_closed_review_window_names_what_replaced_it() {
         "its job ended, the review starts"
     );
 }
+
+mod parts {
+    use super::*;
+    use crate::sessionworld::{World, KEY, NOW};
+    use prw_pr::picture::Picture;
+
+    const ID: &str = "orders-301-review";
+
+    fn attached(world: &mut World, attached: bool) {
+        world
+            .sessions
+            .expect_info()
+            .returning(move |_| Ok(serde_json::json!({ "attached": attached })));
+    }
+
+    #[test]
+    fn a_review_window_open_in_a_terminal_holds_its_pr_and_a_closed_one_does_not() {
+        for (open, held) in [(true, Some("open_in_terminal")), (false, None)] {
+            let mut w = World::new("terminal");
+            let session = w.live(ID, Kind::Review, "idle", NOW - 300);
+            attached(&mut w, open);
+            let state_dir = w.state_dir();
+            let close = Close::of(&state_dir, &w.sessions, &w.programs);
+            assert_eq!(close.blocked(&session, NOW - 60), held, "attached {open}");
+        }
+    }
+
+    #[test]
+    fn an_older_idle_review_is_closed_once_and_the_log_says_it_was_replaced() {
+        let mut w = World::new("replace");
+        w.live(ID, Kind::Review, "idle", NOW - 300);
+        w.gone_on_end();
+        w.ends(ID, 1);
+        let (closed, said) = prw_core::log::captured(|| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                Close::of(state_dir, sessions, programs)
+                    .replace(ctx, KEY, ID)
+                    .unwrap()
+            })
+        });
+        assert!(closed);
+        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+        assert!(
+            said.contains(&format!("{KEY}: {ID} closed: replaced by a newer review")),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_working_session_is_not_replaced() {
+        let mut w = World::new("working");
+        w.live(ID, Kind::Review, "working", NOW - 30);
+        w.ends(ID, 0);
+        let closed = w.ctx(|state_dir, sessions, programs, ctx| {
+            Close::of(state_dir, sessions, programs)
+                .replace(ctx, KEY, ID)
+                .unwrap()
+        });
+        assert!(!closed);
+        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "working");
+    }
+
+    #[test]
+    fn an_ended_pass_of_your_own_pr_with_nothing_to_answer_closes_its_window_once() {
+        let mut w = World::new("check");
+        w.live(ID, Kind::Review, "idle", NOW - 900);
+        w.picture(&Picture {
+            key: KEY.into(),
+            mine: true,
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| Close::pass_ended(ctx, KEY).unwrap());
+        w.detached_until_ended(ID);
+        let said = prw_core::log::captured(|| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                let close = Close::of(state_dir, sessions, programs);
+                close.check(ctx, KEY).unwrap();
+                close.check(ctx, KEY).unwrap();
+            });
+        })
+        .1;
+        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+        assert_eq!(
+            said.iter()
+                .filter(|line| line.contains("closed: nothing to answer"))
+                .count(),
+            1,
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_window_open_in_a_terminal_is_not_closed_when_its_pass_ends() {
+        let mut w = World::new("held");
+        w.live(ID, Kind::Review, "idle", NOW - 900);
+        w.picture(&Picture {
+            key: KEY.into(),
+            mine: true,
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| Close::pass_ended(ctx, KEY).unwrap());
+        attached(&mut w, true);
+        w.ends(ID, 0);
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            Close::of(state_dir, sessions, programs)
+                .check(ctx, KEY)
+                .unwrap();
+        });
+        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "idle");
+    }
+}

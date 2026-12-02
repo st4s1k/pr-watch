@@ -745,7 +745,6 @@ mod private {
 
     use common::gitworld::TITLE;
     use common::privateworld::*;
-    use common::wait;
     use serde_json::json;
 
     #[test]
@@ -861,43 +860,6 @@ mod private {
             start.contains(&remote.head[..7]),
             "a recheck is told the head it reads since ({}): {start}",
             &remote.head[..7]
-        );
-    }
-
-    #[test]
-    fn a_report_of_a_private_review_reaches_the_story_s_session() {
-        let (w, _) = world();
-        let (_, _) = begin(&w, T1);
-        let folder = w.folder("plan");
-        let plan = w.start(
-            "plan-b",
-            "plan",
-            &[
-                "--repo",
-                "orders",
-                "--ticket",
-                "ORD-5",
-                "--folder",
-                folder.to_str().unwrap(),
-            ],
-        );
-        let id = plan["id"].as_str().unwrap().to_string();
-        let run = session(
-            &w,
-            &[
-                "report",
-                "the refused command broke the review",
-                "--pr",
-                "orders",
-                "167",
-            ],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        let heard = || std::fs::read_to_string(w.log("plan-b")).unwrap_or_default();
-        assert!(
-            wait(|| heard().contains("reported")),
-            "{id} hears one line: ORD-5 review of #167 reported: ...; it heard {:?}",
-            heard()
         );
     }
 }

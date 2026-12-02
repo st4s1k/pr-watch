@@ -195,7 +195,8 @@ impl Press {
             done(ctx);
             return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));
         }
-        if let Ok(Some(session)) = Close::holder(ctx, state_dir, key) {
+        let host = SessionHost::new(state_dir);
+        if let Ok(Some(session)) = Close::of(state_dir, &host, &HostPrograms).holder(ctx, key) {
             done(ctx);
             return Said::new(
                 true,
@@ -319,7 +320,7 @@ impl Press {
                 limit: None,
             }],
         )?;
-        Start::tell(ctx, state_dir, key, "\u{1b}");
+        Start::tell(ctx, &SessionHost::new(state_dir), key, "\u{1b}");
         Ok(())
     }
 
@@ -352,7 +353,7 @@ impl Press {
         let queue = Start::queue_of(ctx, &on.key);
         let free = Start::free(ctx, state_dir, queue).unwrap_or(0) > 0;
         let done = if free {
-            Start::resume(ctx, state_dir, &on.key)
+            Start::resume(ctx, &SessionHost::new(state_dir), &on.key)
         } else {
             ReviewPass::of(&on.key).resume_next(ctx, Some(""))
         };
@@ -381,9 +382,12 @@ impl Press {
             "queued" => ReviewPass::of(&key)
                 .advance(ctx, PassEvent::Drop, Who::App)
                 .map(|_| ()),
-            "running" | "paused" | "ending" => {
-                Hung::end_running(ctx, state_dir, &key, PassEvent::Stop, Who::You)
-            }
+            "running" | "paused" | "ending" => Hung::of(
+                state_dir,
+                &SessionHost::new(state_dir),
+                &HostPrograms,
+            )
+            .end_running(ctx, &key, PassEvent::Stop, Who::You),
             _ => return Self::failed(&toast, "no review to stop"),
         };
         let head = ctx.picture(&key).map(|picture| picture.head).ok();

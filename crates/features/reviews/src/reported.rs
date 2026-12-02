@@ -1,8 +1,8 @@
 use prw_core::keep;
 use prw_core::log;
 use prw_core::prkey::PrKey;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -38,26 +38,30 @@ impl Reviewed {
     }
 }
 
-pub struct Reported;
+pub struct Reported<'a> {
+    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+}
 
-impl Reported {
-    fn failed(state_dir: &StateDir, id: &str, session: &str, why: &str) {
+impl<'a> Reported<'a> {
+    pub fn of(state_dir: &'a StateDir, sessions: &'a dyn Sessions) -> Self {
+        Self {
+            state_dir,
+            sessions,
+        }
+    }
+
+    fn failed(&self, id: &str, session: &str, why: &str) {
         let mut error = Report::new(
             "report",
             "warning",
             &format!("a review's report (record {id}) was not told to {session}: {why}"),
         );
         error.fix_hint = Some("The report stays in Errors; copy it to the session by hand.".into());
-        error.send(state_dir);
+        error.send(self.state_dir);
     }
 
-    pub fn told(
-        state_dir: &StateDir,
-        conn: &Connection,
-        reporter: &str,
-        id: &str,
-        text: &str,
-    ) -> Option<String> {
+    pub fn told(&self, conn: &Connection, reporter: &str, id: &str, text: &str) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
         let session = Record::story_of(conn, &review.ticket).ok()??;
         let said = format!(
@@ -66,7 +70,7 @@ impl Reported {
             review.number,
             text.trim()
         );
-        match Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &said) {
+        match Sender::new(self.state_dir, self.sessions).send(&session, &said) {
             Ok(()) => {
                 log::action(&format!(
                     "{}: review of #{} reported (record {id}): told {}",
@@ -75,9 +79,13 @@ impl Reported {
                 Some(session.id)
             }
             Err(why) => {
-                Self::failed(state_dir, id, &session.id, &why.to_string());
+                self.failed(id, &session.id, &why.to_string());
                 None
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reported.rs"]
+mod tests;

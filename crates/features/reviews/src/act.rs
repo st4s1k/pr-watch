@@ -5,6 +5,7 @@ use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::session::env;
 use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -27,6 +28,7 @@ use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
 use crate::rules::Rules;
+use crate::screen::Screen;
 use crate::session::SessionWords;
 use crate::short::Kind;
 use crate::shortclear::Clear;
@@ -46,6 +48,8 @@ impl Act {
     pub(crate) fn run(round: &mut Round) {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
+        let host = SessionHost::new(state_dir);
+        let close = Close::of(state_dir, &host, &HostPrograms);
         Self::lacking(state_dir);
         match Github::find() {
             Ok(github) => {
@@ -53,18 +57,19 @@ impl Act {
             }
             Err(why) => log::action(&format!("review: the locks are not swept: {why}")),
         }
-        let done = Close::run(ctx, state_dir)
-            .and_then(|()| Self::settle(ctx, state_dir))
+        let done = close
+            .run(ctx)
+            .and_then(|()| Self::settle(ctx, state_dir, &host))
             .and_then(|()| TicketPrint::watch(ctx, state_dir))
             .and_then(|()| RefsChange::watch(ctx, state_dir))
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
-            .and_then(|()| Self::discover(ctx, state_dir))
+            .and_then(|()| Self::discover(ctx, state_dir, &close))
             .and_then(|()| Start::next(ctx, state_dir))
             .and_then(|()| {
                 if offline {
-                    NetCut::run(ctx, state_dir)
+                    NetCut::run(ctx, &Screen::of(&host))
                 } else {
                     Ok(())
                 }
@@ -76,7 +81,8 @@ impl Act {
     }
 
     pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
-        let done = NetCut::run(ctx, state_dir).and_then(|()| View::write(ctx, state_dir));
+        let host = SessionHost::new(state_dir);
+        let done = NetCut::run(ctx, &Screen::of(&host)).and_then(|()| View::write(ctx, state_dir));
         if let Err(why) = done {
             log::action(&format!("review: {}", why.line));
         }
@@ -86,10 +92,11 @@ impl Act {
         ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
     }
 
-    fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(ctx.conn);
-        PlanLimit::run(ctx, state_dir)?;
-        Hung::run(ctx, state_dir)?;
+    fn settle(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {
+        let _ = End::of(state_dir, sessions, &HostPrograms).reap(ctx.conn);
+        let hung = Hung::of(state_dir, sessions, &HostPrograms);
+        PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung)?;
+        hung.run(ctx)?;
         for state in ["running", "paused"] {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
@@ -106,7 +113,7 @@ impl Act {
                         .as_ref()
                         .is_some_and(|session| session.event_at == 0);
                     if state == "running" && never_began {
-                        Hung::end_running(ctx, state_dir, &key, PassEvent::Hung, Who::App)?;
+                        hung.end_running(ctx, &key, PassEvent::Hung, Who::App)?;
                         Entry::del(ctx.conn, &key)?;
                     } else {
                         let (event, who) = if state == "running" {
@@ -154,7 +161,7 @@ impl Act {
             )
     }
 
-    fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn discover(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         let open = PullRequest::open_keys(ctx)?;
         for key in ReviewPass::keys_in(ctx, "queued")? {
@@ -188,7 +195,7 @@ impl Act {
             let pr = PullRequest::load(ctx, &key)?;
             let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
             let picture = ctx.picture(&key)?;
-            let free = picture.mine && !Close::at_work(ctx, state_dir, &key)?;
+            let free = picture.mine && !close.at_work(ctx, &key)?;
             let waiting = !picture.reviewed()
                 && if picture.mine {
                     free

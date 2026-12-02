@@ -1,5 +1,6 @@
 use prw_core::clock;
 use prw_core::prkey::PrKey;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_errors::{Record, Report};
 use serde_json::json;
@@ -40,7 +41,8 @@ impl ErrorWords<'_> {
             .send(state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
         if let (Some(session), Ok(conn)) = (prw_errors::Report::session(), self.app.open()) {
-            prw_reviews::Reported::told(state_dir, &conn, &session, &record.id, text);
+            prw_reviews::Reported::of(state_dir, &SessionHost::new(state_dir))
+                .told(&conn, &session, &record.id, text);
         }
         Ok(if args.json() {
             let mut one = record.json();

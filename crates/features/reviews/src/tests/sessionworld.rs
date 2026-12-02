@@ -1,0 +1,183 @@
+use prw_core::config::Settings;
+use prw_core::door::Call;
+use prw_core::keep;
+use prw_core::pass::PassEvent;
+use prw_core::programs::MockPrograms;
+use prw_core::session::ClientError;
+use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
+use prw_core::statedir::StateDir;
+use prw_core::store::{self, Connection};
+use prw_core::table::{Registry, Who};
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
+
+use crate::pass::ReviewPass;
+
+static RUN: AtomicU32 = AtomicU32::new(0);
+
+pub(crate) const KEY: &str = "orders#301";
+pub(crate) const NOW: i64 = 1_000_000;
+
+pub(crate) struct World {
+    pub(crate) dir: PathBuf,
+    pub(crate) conn: Connection,
+    pub(crate) reg: Registry,
+    pub(crate) sessions: MockSessions,
+    pub(crate) programs: MockPrograms,
+}
+
+impl World {
+    pub(crate) fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "prw-rv-sw-{}-{}-{name}",
+            std::process::id(),
+            RUN.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state_dir = StateDir::new(&dir);
+        let conn = store::open(&state_dir.db()).unwrap();
+        Settings::put(&state_dir, &["notifications"], serde_json::json!(false)).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        crate::register(&mut reg);
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        Self {
+            dir,
+            conn,
+            reg,
+            sessions: MockSessions::new(),
+            programs,
+        }
+    }
+
+    pub(crate) fn state_dir(&self) -> StateDir {
+        StateDir::new(&self.dir)
+    }
+
+    pub(crate) fn live(&mut self, id: &str, kind: Kind, state: &str, event_at: i64) -> Record {
+        let record = Record {
+            id: id.into(),
+            kind,
+            pr: KEY.into(),
+            host: id.into(),
+            since: NOW - 600,
+            began: NOW - 600,
+            state: "starting".into(),
+            ..Record::default()
+        };
+        Record::claim(&mut self.conn, &record, false).unwrap();
+        self.conn
+            .execute(
+                &format!(
+                    "UPDATE sessions SET state = '{state}', event_at = {event_at} WHERE id = '{id}'"
+                ),
+                [],
+            )
+            .unwrap();
+        Record::get(&self.conn, id).unwrap().unwrap()
+    }
+
+    pub(crate) fn picture(&self, picture: &Picture) {
+        keep::Keep::on(&self.conn)
+            .put_picture(
+                PR,
+                &picture.key,
+                NOW,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+    }
+
+    pub(crate) fn gone_on_end(&mut self) {
+        self.sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    }
+
+    pub(crate) fn detached_until_ended(&mut self, host: &str) {
+        let ended = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&ended);
+        self.sessions.expect_info().returning(move |id| {
+            if seen.load(Ordering::SeqCst) {
+                Err(ClientError::NotRunning(id.to_string()))
+            } else {
+                Ok(serde_json::json!({ "attached": false }))
+            }
+        });
+        let host = host.to_string();
+        self.sessions
+            .expect_end()
+            .withf(move |id| id == host)
+            .times(1)
+            .returning(move |_| {
+                ended.store(true, Ordering::SeqCst);
+                Ok(())
+            });
+    }
+
+    pub(crate) fn ends(&mut self, host: &str, times: usize) {
+        self.sessions
+            .expect_end()
+            .withf({
+                let host = host.to_string();
+                move |id| id == host
+            })
+            .times(times)
+            .returning(|_| Ok(()));
+    }
+
+    pub(crate) fn running(&mut self, id: &str) {
+        for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+            Call {
+                tbl: "pr",
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut self.conn, &self.reg, NOW)
+            .unwrap();
+        }
+        let id = id.to_string();
+        self.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, &id, false).unwrap();
+        });
+    }
+
+    pub(crate) fn ctx<T>(
+        &mut self,
+        act: impl FnOnce(&StateDir, &MockSessions, &MockPrograms, &mut Ctx) -> T,
+    ) -> T {
+        let state_dir = StateDir::new(&self.dir);
+        let mut ctx = Ctx {
+            conn: &mut self.conn,
+            state_dir: &state_dir,
+            reg: &self.reg,
+            now: NOW,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase: false,
+        };
+        act(&state_dir, &self.sessions, &self.programs, &mut ctx)
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}

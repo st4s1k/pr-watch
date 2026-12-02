@@ -66,3 +66,23 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
     assert!(!only("abc", true), "something else changed too");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_pass_tells_its_live_session_once_and_a_pass_with_no_session_tells_nothing() {
+    use crate::sessionworld::{World, KEY, NOW};
+    let mut w = World::new("tell");
+    w.running("orders-301-review");
+    w.live("orders-301-review", Kind::Review, "working", NOW - 60);
+    w.sessions
+        .expect_send()
+        .with(
+            mockall::predicate::eq("orders-301-review"),
+            mockall::predicate::eq("continue"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    w.ctx(|_, sessions, _, ctx| {
+        Start::tell(ctx, sessions, KEY, "continue");
+        Start::tell(ctx, sessions, "orders#999", "continue");
+    });
+}

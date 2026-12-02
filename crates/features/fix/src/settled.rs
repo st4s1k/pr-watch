@@ -13,6 +13,7 @@ use prw_pr::items::{ItemRow, PrItem, FIXED_AT, SAID};
 use prw_pr::request::PullRequest;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
+use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
 
 use crate::comments::Comments;
@@ -119,6 +120,7 @@ pub struct Close<'a> {
     pub outcome: Outcome,
     pub why: &'a str,
     pub reply: Option<&'a str>,
+    pub message: Option<&'a str>,
     pub place: Place<'a>,
     pub git: &'a dyn Git,
 }
@@ -178,6 +180,13 @@ impl Close<'_> {
             pr,
             close,
         };
+        if let Some(text) = close.message {
+            if close.outcome != Outcome::Fixed {
+                return Err(usage("--message-file goes with fixed"));
+            }
+            of.fix_job(ctx)?;
+            Reword(&key).keep(ctx, text)?;
+        }
         let mut lines = String::new();
         let mut edit_used = false;
         let mut riders: Vec<String> = Vec::new();
@@ -328,12 +337,18 @@ impl Of<'_, '_> {
         riders: &mut Vec<String>,
     ) -> Result<String, Failure> {
         let job = self.fix_job(ctx)?;
-        let Close { place, git, .. } = *self.close;
-        let at = if row.state == "agreed" && place.in_head(ctx, self.key, git)? {
-            place.there()?
-        } else {
-            place.at(git)?
-        };
+        let Close {
+            place,
+            git,
+            message,
+            ..
+        } = *self.close;
+        let at =
+            if message.is_some() || (row.state == "agreed" && place.in_head(ctx, self.key, git)?) {
+                place.there()?
+            } else {
+                place.at(git)?
+            };
         self.with_rider(
             ctx,
             row,

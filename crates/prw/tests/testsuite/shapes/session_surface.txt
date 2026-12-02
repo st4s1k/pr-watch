@@ -79,6 +79,7 @@ fix prw reply
 fix prw reply --drop
 fix prw report
 fix prw resolve
+fix prw settled --diff --folder --message-file --reply
 fix prw settled --diff --folder --reply
 fix prw step
 fix prw threads
@@ -277,6 +278,7 @@ prompts-and-skills prw sessions start --pr --repo --ticket
 prompts-and-skills prw settled
 prompts-and-skills prw settled --diff
 prompts-and-skills prw settled --folder
+prompts-and-skills prw settled --folder --message-file --reply
 prompts-and-skills prw settled --folder --reply
 prompts-and-skills prw state list
 prompts-and-skills prw state move --by

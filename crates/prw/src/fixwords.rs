@@ -15,6 +15,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::post::Post;
+use prw_push::reword::Reword;
 use prw_push::waiting::Tally;
 use prw_reviews::SessionWords;
 
@@ -95,11 +96,13 @@ impl FixWords<'_> {
             (folder, None) => Place::Folder(folder),
         };
         let outcome = Outcome::parse(outcome)?;
+        let message = args.flag("--message-file").map(Reword::read).transpose()?;
         let git = GitCli::find().map_err(usage)?;
         let close = Close {
             outcome,
             why,
             reply: args.flag("--reply"),
+            message: message.as_deref(),
             place,
             git: &git,
         };

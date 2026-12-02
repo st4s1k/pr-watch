@@ -20,6 +20,7 @@ use crate::nopush::NoPush;
 use crate::note::PushNote;
 use crate::push::{Push, REBASED_FROM};
 use crate::rangediff::{Compared, Span};
+use crate::reword::Reword;
 use crate::treeread::TreeRead;
 use prw_pr::items::ItemRow;
 
@@ -115,7 +116,7 @@ impl<'a> Stage<'a> {
         let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;
         let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
-        let staged = self.git.staged(&folder);
+        let staged = self.git.staged(&folder) || Reword(&key).kept(ctx)?.is_some();
         let origin = ctx.picture(&key)?;
         let moved = !origin.head.is_empty() && origin.head != local;
         let rebased = moved

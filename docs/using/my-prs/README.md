@@ -671,8 +671,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   every teammate's open comment (your session said it fixed, read by the review since, or not changed), and your
   session said its fixes are staged (`fixes-staged`) and the review read them, PR Watch pushes them: folded into the
   PR's one commit in its own clone and force-pushed with a lease on the head the review read, not added as a second
-  commit. It posts the session's push note and its replies to the comments fixed. No session is told to push, and none
-  commits or pushes. A push made meanwhile by someone else is never overwritten: the PR goes back to review. One job
+  commit. A message your session staged replaces the commit's message in that fold. It posts the session's push note
+  and its replies to the comments fixed. No session is told to push, and none commits or pushes. A push made meanwhile by someone else is never overwritten: the PR goes back to review. One job
   holds a PR's branch at a time (conflict, rebase, fixes, check, push, in that order); a push that waits says *"waits:
   the rebase job holds the branch"*. A session that sent its change under another PR's comment ids is not stopped:
   the card names the ids in one line and the change is read as it is. A push's change over the head reviewed that is the

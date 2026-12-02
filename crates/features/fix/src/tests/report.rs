@@ -23,6 +23,7 @@ fn not_changed(world: &mut World, mocks: &Mocks) -> String {
         outcome: Outcome::NoChange,
         why: "outside the ticket",
         reply: Some("Not in this PR."),
+        message: None,
         place: Place::Folder(None),
         git: &mocks.git,
     };

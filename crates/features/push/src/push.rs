@@ -8,6 +8,7 @@ use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
 use crate::post::Post;
+use crate::reword::Reword;
 use crate::settleword::{SessionsHear, SettleWord};
 use crate::treeread::TreeRead;
 use crate::yourcall::YourCall;
@@ -121,12 +122,15 @@ impl<'a> Push<'a> {
                 }
                 let git = self.git;
                 let ids = Self::staged_ids(ctx, key)?;
-                let outcome = self.fold_and_push(&staged, &branch).map_err(|why| {
-                    log::action(&format!("{key}: push failed: {why}"));
-                    usage(format!(
-                        "{key}: the push failed, the next check tries again: {why}"
-                    ))
-                })?;
+                let message = Reword(key).kept(ctx)?;
+                let outcome = self
+                    .fold_and_push(&staged, &branch, message)
+                    .map_err(|why| {
+                        log::action(&format!("{key}: push failed: {why}"));
+                        usage(format!(
+                            "{key}: the push failed, the next check tries again: {why}"
+                        ))
+                    })?;
                 let pushed = (outcome == Outcome::Pushed)
                     .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
@@ -208,11 +212,20 @@ impl<'a> Push<'a> {
         keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }
 
-    fn fold_and_push(&self, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
+    fn fold_and_push(
+        &self,
+        staged: &keep::Staged,
+        branch: &str,
+        message: Option<String>,
+    ) -> Result<Outcome, Error> {
         let folder = Path::new(&staged.folder);
         let broken = |why| Error::Git(said(why));
-        if self.git.staged(folder) {
-            self.git.amend(folder).map_err(broken)?;
+        let reworded = match &message {
+            Some(text) => self.git.message(folder, "HEAD").map_err(broken)? != *text,
+            None => false,
+        };
+        if self.git.staged(folder) || reworded {
+            self.git.amend(folder, message).map_err(broken)?;
         }
         Ok(match Sent::send(self.git, folder, branch, &staged.read)? {
             Sent::Pushed => Outcome::Pushed,
@@ -247,6 +260,7 @@ impl<'a> Push<'a> {
         keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
         match outcome {
             Outcome::Pushed => {
+                Reword(key).forget(ctx)?;
                 PushNote { post: self.post }.post_kept(ctx, repo, key);
                 keep::Replies::on(ctx.conn).all_due(key)?;
                 self.post.due(ctx, repo, key);

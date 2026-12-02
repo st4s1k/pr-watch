@@ -4,7 +4,9 @@ use prw_core::keep::{self, Done};
 use prw_core::table::{Owner, Who};
 use prw_core::wire::{refused, usage, Failure};
 
-use crate::engine::{Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE};
+use crate::engine::{
+    Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE,
+};
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::items::ItemRow;
@@ -369,18 +371,21 @@ impl PullRequest {
         keep::Keep::on(ctx.conn).clear_staged(key)?;
         keep::Keep::on(ctx.conn).note_del(PUSH_NOTE, key)?;
         keep::Keep::on(ctx.conn).note_del(PUSH_NOTE_DUE, key)?;
+        keep::Keep::on(ctx.conn).note_del(STAGED_MESSAGE, key)?;
         keep::Keep::on(ctx.conn).note_del_under(REPLY_UNSURE, &format!("{key}/"))
     }
 
     pub fn sweep_unsent(ctx: &mut Ctx) -> Result<(), Failure> {
         let table = ctx.reg.table(PR).ok_or_else(|| usage("no table pr"))?;
         let mut keys = keep::Keep::on(ctx.conn).keys_with_unsent()?;
-        keys.extend(
-            keep::Keep::on(ctx.conn)
-                .notes(PUSH_NOTE)?
-                .into_iter()
-                .map(|(key, _)| key),
-        );
+        for kind in [PUSH_NOTE, STAGED_MESSAGE] {
+            keys.extend(
+                keep::Keep::on(ctx.conn)
+                    .notes(kind)?
+                    .into_iter()
+                    .map(|(key, _)| key),
+            );
+        }
         keys.sort();
         keys.dedup();
         for key in keys {

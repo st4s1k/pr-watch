@@ -19,3 +19,9 @@ off, the PR waits in Staged. A failed push (the network) stays in Pushing and ru
 goes when its PR is merged or closed and no live session has its folder inside it.
 Why: the item "What prw does to a PR", part 1 (the maintainer, 2026-10-29, "yes to all five and the split"); on
 2026-10-27 "Yes, PR Watch pushes", and the job orders#167 lost was this one.
+Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away). The message is kept unless the
+session staged a new one with `prw settled <id> fixed --message-file <file>`. The fold then amends with `git commit
+--amend -m <text>`, not `-F`, because the push can wait for the review and the session's file can be gone by then.
+The lease and the one commit stay. A PR with more than one commit refuses the message: "fold the commits into one
+first". A staged message alone is staged work, so it is pushed, never taken for "no push". A lost lease keeps the message
+for the next push. Why: accounts#187's commit message said the opposite of the code, and no session could reword it.

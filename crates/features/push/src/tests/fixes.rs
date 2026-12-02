@@ -5,6 +5,7 @@ use prw_pr::pr::Pr;
 
 use crate::post::Post;
 use crate::pushworld::{picture, World, BRANCH, KEY, NOW};
+use crate::reword::Reword;
 
 use super::*;
 
@@ -101,4 +102,18 @@ fn a_staged_fix_on_a_branch_diverged_from_origin_pushes_nothing_and_keeps_the_re
     diverged(&mut world, "1:  aaaaaaa < -:  ------- one\n");
     assert_eq!(world.written(KEY).len(), 1);
     assert!(world.due(KEY).is_empty());
+}
+
+#[test]
+fn a_staged_message_with_nothing_else_staged_is_staged_not_no_push() {
+    let mut world = fixing("message-only");
+    Reword(KEY)
+        .keep(&mut world.ctx(NOW), "True subject")
+        .unwrap();
+    let mut git = MockGit::new();
+    git.expect_head().returning(|_| Ok("origin".into()));
+    git.expect_staged().returning(|_| false);
+    let staged = stage(&mut world, &git).unwrap();
+    assert_ne!(staged.outcome, "no_push");
+    assert!(world.staged_heads(KEY).is_some());
 }

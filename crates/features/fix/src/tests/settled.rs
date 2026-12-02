@@ -1,4 +1,6 @@
 use prw_core::log;
+use prw_pr::engine::STAGED_MESSAGE;
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 
 use crate::hand::Hand;
@@ -33,12 +35,24 @@ fn settled(
     reply: Option<&str>,
     place: Place,
 ) -> Result<String, Failure> {
+    settled_with(world, mocks, ids, (outcome, why), (reply, None), place)
+}
+
+fn settled_with(
+    world: &mut World,
+    mocks: &Mocks,
+    ids: &str,
+    (outcome, why): (Outcome, &str),
+    (reply, message): (Option<&str>, Option<&str>),
+    place: Place,
+) -> Result<String, Failure> {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
     let close = Close {
         outcome,
         why,
         reply,
+        message,
         place,
         git: &mocks.git,
     };
@@ -178,5 +192,62 @@ fn settled_reply_is_for_a_comment_only() {
         place
     )
     .is_err());
+    assert_eq!(world.item_state("f1"), "open");
+}
+
+const MESSAGE: &str = "Grants return a boolean";
+
+fn worktree(world: &World) -> String {
+    let folder = world.folder.join("fix");
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    folder.to_str().unwrap().to_string()
+}
+
+fn with_message(world: &mut World, ids: &str, outcome: Outcome) -> Result<String, Failure> {
+    let there = worktree(world);
+    let mocks = Mocks::default();
+    let place = Place::Folder(Some(&there));
+    let sent = (outcome, "reworded");
+    settled_with(world, &mocks, ids, sent, (None, Some(MESSAGE)), place)
+}
+
+#[test]
+fn fixed_with_a_message_keeps_it_and_needs_nothing_staged() {
+    let mut world = told("message");
+    hand(&mut world, "fix the commit message");
+    with_message(&mut world, "h1", Outcome::Fixed).unwrap();
+    assert_eq!(world.item_state("h1"), "fixed_locally");
+    assert_eq!(world.note(STAGED_MESSAGE, KEY).as_deref(), Some(MESSAGE));
+}
+
+#[test]
+fn a_message_on_a_pr_of_two_commits_is_refused() {
+    let picture = Picture {
+        commits: 2,
+        ..commented()
+    };
+    let mut world = World::holding("message-two", Pr::Fixing, picture);
+    world.found("f1");
+    hand(&mut world, "fix the commit message");
+    let refused = with_message(&mut world, "h1", Outcome::Fixed).unwrap_err();
+    assert!(
+        refused.line.contains("fold the commits into one first"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(world.note(STAGED_MESSAGE, KEY), None);
+    assert_eq!(world.item_state("h1"), "open");
+}
+
+#[test]
+fn a_message_with_no_change_is_refused() {
+    let mut world = told("message-no-change");
+    let refused = with_message(&mut world, "f1", Outcome::NoChange).unwrap_err();
+    assert!(
+        refused.line.contains("--message-file goes with fixed"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(world.note(STAGED_MESSAGE, KEY), None);
     assert_eq!(world.item_state("f1"), "open");
 }

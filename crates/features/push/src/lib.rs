@@ -17,6 +17,7 @@ mod pushworld;
 pub mod rangediff;
 pub mod reply;
 mod reread;
+pub mod reword;
 mod settleword;
 pub mod stopped;
 pub mod treeread;

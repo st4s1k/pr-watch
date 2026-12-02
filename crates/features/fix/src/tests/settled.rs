@@ -1,10 +1,10 @@
 use prw_core::log;
 use prw_pr::engine::STAGED_MESSAGE;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 
 use crate::hand::Hand;
-use crate::world::{commented, Mocks, World, KEY, NOW};
+use crate::world::{commented, picture, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -250,4 +250,82 @@ fn a_message_with_no_change_is_refused() {
     );
     assert_eq!(world.note(STAGED_MESSAGE, KEY), None);
     assert_eq!(world.item_state("f1"), "open");
+}
+
+const PROMISE: &str = "Fixed in the next push. The commit message gets reworded before merge";
+
+fn asking_for_the_commit_message(name: &str) -> World {
+    let ask = Thread {
+        id: "t-1".into(),
+        by: "ann".into(),
+        body: "Please fix the commit message".into(),
+        ..Thread::default()
+    };
+    let picture = Picture {
+        threads: vec![ask],
+        ..picture()
+    };
+    World::holding(name, Pr::Fixing, picture)
+}
+
+fn fixed_in(world: &mut World, staged: bool, reply: &str) -> Result<String, Failure> {
+    let there = worktree(world);
+    let mut mocks = Mocks::default();
+    mocks.git.expect_staged().returning(move |_| staged);
+    let place = Place::Folder(Some(&there));
+    let sent = (Outcome::Fixed, "done");
+    settled_with(world, &mocks, "t-1", sent, (Some(reply), None), place)
+}
+
+fn drafted(world: &World) -> bool {
+    keep::Replies::on(&world.conn)
+        .draft(KEY, "t-1")
+        .unwrap()
+        .is_some()
+}
+
+#[test]
+fn a_reply_that_promises_the_reword_with_nothing_staged_is_refused() {
+    let mut world = World::holding("promise", Pr::Fixing, commented());
+    let refused = fixed_in(&mut world, false, PROMISE).unwrap_err();
+    assert!(refused.line.contains("--message-file"), "{}", refused.line);
+    assert!(!drafted(&world));
+    assert_eq!(world.said("t-1"), None);
+}
+
+#[test]
+fn the_same_reply_with_the_message_staged_is_kept() {
+    let mut world = asking_for_the_commit_message("promise-staged");
+    let there = worktree(&world);
+    let mocks = Mocks::default();
+    let place = Place::Folder(Some(&there));
+    let sent = (Outcome::Fixed, "reworded");
+    let message = Some(MESSAGE);
+    settled_with(
+        &mut world,
+        &mocks,
+        "t-1",
+        sent,
+        (Some(PROMISE), message),
+        place,
+    )
+    .unwrap();
+    assert!(drafted(&world));
+}
+
+#[test]
+fn a_reply_that_says_what_is_done_is_kept() {
+    let mut world = World::holding("done-reply", Pr::Fixing, commented());
+    fixed_in(&mut world, true, "Moved the enum to its own file.").unwrap();
+    assert!(drafted(&world));
+}
+
+#[test]
+fn fixed_on_a_thread_asking_for_the_commit_message_with_no_message_is_refused() {
+    let mut world = asking_for_the_commit_message("ask-unmet");
+    let refused = fixed_in(&mut world, true, "Moved the enum.").unwrap_err();
+    assert!(refused.line.contains("--message-file"), "{}", refused.line);
+    assert!(refused.line.contains("t-1"), "{}", refused.line);
+    assert!(!drafted(&world));
+    assert_eq!(world.said("t-1"), None);
 }

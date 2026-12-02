@@ -250,6 +250,7 @@ Nothing else is written anywhere.
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
   Read, Grep or cat.
+- **A reply says what is done, never what you will do.** "Fixed in the next push" and "gets reworded before merge" are refused when nothing is staged, because nobody owns the later work. Say what you did, or stage the change first. For a reviewer's ask about the commit message, stage the true message with `--message-file <file>` in the same word. *Why:* on 2026-12-02 an accounts reply promised a reword, closed the thread, and nobody did it.
 - **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another
   way; never retry it in another spelling.
 - **The review reads only the fix your reply names.** A reply that says fixed, or a comment's word fixed, run outside

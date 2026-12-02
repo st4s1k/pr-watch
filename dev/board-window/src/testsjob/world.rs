@@ -109,32 +109,54 @@ impl Real {
 
     fn steps(&mut self, cargo: &str, names: &[String], jobs: u32, log: &Path) -> Ran {
         let root = Cargo::rust_root(&self.test());
-        let mut nextest: Vec<String> = [
-            cargo,
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "--test-threads",
-            &jobs.to_string(),
-            "--workspace",
-        ]
-        .map(String::from)
-        .to_vec();
-        if !names.is_empty() {
-            nextest.extend([
-                "-E".to_string(),
-                names
-                    .iter()
-                    .map(|name| Cargo::nextest_filter(name))
-                    .collect::<Vec<_>>()
-                    .join(" | "),
-            ]);
+        let nextest = |extra: &[&str]| -> Vec<String> {
+            let mut words: Vec<String> = [
+                cargo,
+                "nextest",
+                "run",
+                "--no-fail-fast",
+                "--test-threads",
+                &jobs.to_string(),
+            ]
+            .map(String::from)
+            .to_vec();
+            words.extend(extra.iter().map(ToString::to_string));
+            if !names.is_empty() {
+                words.extend([
+                    "--no-tests=pass".to_string(),
+                    "-E".to_string(),
+                    names
+                        .iter()
+                        .map(|name| Cargo::nextest_filter(name))
+                        .collect::<Vec<_>>()
+                        .join(" | "),
+                ]);
+            }
+            words
+        };
+        let plain = self.yielding(log, &root, &nextest(&["--workspace"]), false);
+        let Ran::Done { status: first, .. } = plain else {
+            return plain;
+        };
+        if first == 127 {
+            return plain;
         }
-        let ran = self.yielding(log, &root, &nextest, false);
+        let ran = match self.yielding(
+            log,
+            &root,
+            &nextest(&["-p", "prw-window", "--features", "dev"]),
+            true,
+        ) {
+            Ran::Done { status, lines } => Ran::Done {
+                status: if first == 0 { status } else { first },
+                lines,
+            },
+            yielded @ Ran::Yielded(_) => return yielded,
+        };
         let Ran::Done { status, .. } = ran else {
             return ran;
         };
-        if !names.is_empty() || status == 127 {
+        if !names.is_empty() {
             return ran;
         }
         let doctests: Vec<String> = [cargo, "test", "--doc", "--workspace"]
@@ -145,7 +167,7 @@ impl Real {
                 status: if status == 0 { doc } else { status },
                 lines,
             },
-            yielded => yielded,
+            yielded @ Ran::Yielded(_) => yielded,
         }
     }
 }

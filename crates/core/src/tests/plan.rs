@@ -69,3 +69,51 @@ fn the_plan_type_is_the_logins_subscription_type() {
     assert_eq!(tiered("default_claude_max").as_deref(), Some("max"));
     assert_eq!(tiered("").as_deref(), Some("max"));
 }
+
+fn answering(status: &'static str, headers: &'static str) -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let _request = stream.read(&mut [0; 2048]);
+            let answer = format!(
+                "HTTP/1.1 {status}\r\n{headers}Content-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(answer.as_bytes()).ok();
+        }
+    });
+    address
+}
+
+#[test]
+fn a_retry_after_in_seconds_or_as_a_date_is_the_time_to_wait_until() {
+    assert_eq!(retry_after("120", 1_000), Some(1_120));
+    assert_eq!(
+        retry_after("Wed, 21 Oct 2015 07:28:00 GMT", 1_000),
+        Some(1_445_412_480)
+    );
+    assert_eq!(retry_after("soon", 1_000), None);
+}
+
+#[test]
+fn a_429_keeps_its_wait_between_five_minutes_and_two_hours() {
+    std::env::set_var("PRW_NOW", "2026-12-02T10:00:00Z");
+    let now = clock::now();
+    let until = |headers| {
+        std::env::set_var(
+            "PRW_PLAN_ADDRESS",
+            answering("429 Too Many Requests", headers),
+        );
+        match read() {
+            Err(PlanError::Limited { until }) => until,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(until("Retry-After: 1200\r\n"), Some(now + 1200));
+    assert_eq!(until("Retry-After: 100000\r\n"), Some(now + LONGEST_WAIT));
+    assert_eq!(until("Retry-After: 1\r\n"), Some(now + SHORTEST_WAIT));
+    assert_eq!(until(""), None);
+    assert_eq!(PlanError::Limited { until: None }.to_string(), "HTTP 429");
+}

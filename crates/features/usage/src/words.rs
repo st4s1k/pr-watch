@@ -2,7 +2,7 @@ use num_traits::ToPrimitive;
 use prw_core::clock;
 use prw_core::whole::Whole;
 
-use crate::reading::Reading;
+use crate::reading::{Reading, Wait};
 use crate::share::KindRow;
 
 pub const TURN_ON: &str = "Turn on the read to see your plan and this in %.";
@@ -71,6 +71,27 @@ impl UsageWords {
         } else {
             format!("{} {time}", Self::weekday(here.div_euclid(clock::DAY)))
         }
+    }
+
+    pub fn waiting(wait: Wait, reading: &Reading, now: i64) -> String {
+        let told = if wait.asked {
+            format!(
+                "Anthropic asked to wait until {}.",
+                Self::at(wait.until, now)
+            )
+        } else {
+            format!(
+                "The next try comes at {}, 5 minutes after the last.",
+                Self::at(wait.until, now)
+            )
+        };
+        let old = (now - reading.at).max(0) / 60;
+        let age = if old < 60 {
+            format!("{old} min")
+        } else {
+            format!("{} h {} min", old / 60, old % 60)
+        };
+        format!("Waiting for the usage read. {told} Estimated from the last reading, {age} old.")
     }
 
     pub fn head(reading: &Reading, now: i64) -> String {

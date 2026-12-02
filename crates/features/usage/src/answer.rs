@@ -153,6 +153,9 @@ impl<'a> Answer<'a> {
                 let lines = [
                     UsageWords::share_line(shares[0], shares[1]),
                     Some(UsageWords::head(&found, now)),
+                    found
+                        .waiting
+                        .map(|wait| UsageWords::waiting(wait, &found, now)),
                 ];
                 base["lines"] = json!(lines.into_iter().flatten().collect::<Vec<_>>());
                 let rows: Vec<_> = self

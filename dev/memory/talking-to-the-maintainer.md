@@ -100,3 +100,4 @@ Before I name another tool as an example of how a design works, I check how that
 
 **Why:** 2026-12-01, topic split-three-clis. I said Docker Desktop runs as one process with no server. It has a daemon, and its window and its CLI are both clients of it; I corrected this only when the maintainer asked. I offered Galley, Kiln, Loom, Mint and Ticket Flow with no search. The maintainer asked for a plagiarism check, and Galley and Gaffer were near copies of PR Watch.
 - Write every pick with its reason and its downside, even when the maintainer will not read it: writing it out is how I check my own reasoning (the maintainer, 2026-12-02, busy, took four picks unread).
+- In away mode, read the DECISIONS entry an item touches before it is queued. An item that changes a settled rule waits for the maintainer as a topic (2026-12-02: the 429 item was queued, then moved to later).

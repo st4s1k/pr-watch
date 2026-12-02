@@ -17,6 +17,8 @@ no line, or a file whose first heading differs from its line.
   message with `prw settled ... fixed --message-file <file>`. PR Watch amends the PR's one commit with it and pushes
   with the lease, as for any fix. A squash merge uses the title and description, so the session fixes those too.
 - **Changed** A PR with more than one commit refuses a staged message and says to fold the commits into one first.
+- **Fixed** A fix session's reply can no longer promise later work. "Fixed in the next push" with nothing staged is
+  refused, and so is `fixed` on a thread that asks for the commit message with no message staged.
 
 ### A review session can view the image files a PR adds
 

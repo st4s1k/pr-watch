@@ -9,9 +9,11 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
+use prw_push::reword::Reword;
 
 use crate::finding::Finding;
 use crate::message::Open;
+use crate::promise::Promise;
 
 pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
 pub(crate) const SAID_AT: &str = "saidat";
@@ -145,6 +147,8 @@ impl Items {
         if Self::item(ctx, &pr.to_string(), id)?.is_some() {
             return Err(refused(GONE));
         }
+        let reworded = Reword(&pr.to_string()).kept(ctx)?.is_some();
+        Promise::kept_to(Some(text), || Ok(reworded))?;
         prw_push::reply::ReplyDraft::write(ctx, pr, id, text)
     }
 }

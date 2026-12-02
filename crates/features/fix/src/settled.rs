@@ -16,10 +16,12 @@ use prw_push::predit::Edited;
 use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
 
+use crate::ask::Ask;
 use crate::comments::Comments;
 use crate::finding::Finding;
 use crate::hand::{Hand, RIDES};
 use crate::items::{Items, ANSWERABLE, SAID_AT};
+use crate::promise::Promise;
 
 const IN_HEAD: &str =
     "its fix already in the pushed head: `prw settled <id> fixed` with nothing staged";
@@ -104,6 +106,15 @@ impl Place<'_> {
                 PushedHead { key, git }.holds(ctx, Path::new(&there))
             }
             Place::Diff(_) => Ok(false),
+        }
+    }
+
+    fn holds_work(self, git: &dyn Git) -> bool {
+        match self {
+            Place::Folder(_) => self
+                .there()
+                .is_ok_and(|folder| git.staged(Path::new(&folder))),
+            Place::Diff(_) => self.there().is_ok(),
         }
     }
 
@@ -249,9 +260,16 @@ impl Of<'_, '_> {
             place,
             ..
         } = *self.close;
+        let reworded = Reword(self.key).kept(ctx)?.is_some();
         let word = match outcome {
             Outcome::Fixed => {
                 place.there()?;
+                if Ask::about_message(thread) && !reworded {
+                    return Err(refused(format!(
+                        "{} asks for the commit message: stage the new one with `--message-file <file>`, or say no-change with the why",
+                        thread.id
+                    )));
+                }
                 "fixed"
             }
             Outcome::NoChange => "not changed",
@@ -266,6 +284,7 @@ impl Of<'_, '_> {
                 )))
             }
         };
+        Promise::kept_to(reply, || Ok(reworded || place.holds_work(self.close.git)))?;
         let posted = Comments::say(ctx, self.state_dir, self.key, thread, word, why, reply)?;
         prw_core::log::action(&format!(
             "{}: {} settled {} by session:{} ({})",

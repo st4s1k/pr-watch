@@ -35,3 +35,8 @@ posts replies and owns all of Jira. Why: two rebase races on api #197 (2026-10-1
 stranded when the session pushed without PR Watch's word (an open "your call" holds that word for the whole PR). The
 maintainer: "you have the authority over ticket-workflow, pr-watch-dev has the authority over the app, find a way to
 play along nicely".
+Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away).
+A reply says what is done or names the staged change, never a later action. A reply with "next push", "will be", "will reword",
+"before merge", "later", "I'll" or "gets reworded" and nothing staged is refused with one line that names `--message-file`.
+`fixed` on a thread that asks for the commit message needs a staged message. Why: accounts#187's reply said "Fixed in the next push"
+and resolved the thread, and nobody reworded the commit.

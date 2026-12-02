@@ -34,7 +34,7 @@ pushes only one wins (`board-window/src/control/originlock.rs`, which writes `st
 SonarQube, once per Mac (`prw-dev run setup sonar` does the link and prints what is left by hand; it runs no sudo and no
 login):
 - The server: SonarQube Community in Docker, http://localhost:9000, project `pr-watch` (`sonar-project.properties`):
-  `docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community`.
+  `docker run -d --name sonarqube -p 9000:9000 sonarqube:community`.
 - The sonar CLI: `~/.local/share/sonarqube-cli/bin/sonar`, linked as `~/.local/bin/sonar`. Claude Code reads no
   .zshrc, so without the link the MCP server and the secrets hooks find no sonar (2026-10-24).
 - Its login is under http://host.docker.internal:9000, never localhost: the MCP server runs in Docker, where localhost
@@ -43,6 +43,7 @@ login):
 - `prw-dev run sonar-up` runs first in every scan and starts a stopped container; `prw-dev run sonar-rescan` scans
   origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
+- The watchdog stops the container when prw-dev has not used it for 60 min, no scan runs, and every lane waits or has no work (`watchdog/sonarnet.rs`). `sonar-up` starts it again. The stamp is `state/sonar-used.at`.
 - The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
   build runs `prw-dev run sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
   (`board-window/src/testsjob/sonarlook.rs`), and the maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);

@@ -147,6 +147,11 @@ second run on the same sha asks and queues nothing. A look that throws is one li
 Each look runs `target-sweep net` (README.md, "Build files"), at most hourly. It deletes a work folder's or agent
 worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in use. Each delete says the GB in queue.log.
 
+## The Sonar net
+
+Each look stops the SonarQube container (`docker stop -t 60 sonarqube`) when prw-dev has not used it for 60 min, no scan runs, the tests job is not running, and every lane waits or has no work.
+It says `sonar: stopped idle` in queue.log; `sonar-up` starts it again.
+
 ## Live at once
 
 The watchdog has no item to finish. Its code is the program's own file: at a new build of `prw-dev` it says so and

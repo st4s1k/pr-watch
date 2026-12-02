@@ -1,5 +1,6 @@
 use super::daily::Daily;
 use super::dark::Dark;
+use super::sonarnet::{RealSonar, SonarNet};
 use super::WatchWorld;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
@@ -407,5 +408,9 @@ impl WatchWorld for Real {
         if !line.is_empty() {
             self.say(&line);
         }
+    }
+
+    fn sonar_net(&mut self) {
+        SonarNet::run(&mut RealSonar::at(&self.ship.q.tools));
     }
 }

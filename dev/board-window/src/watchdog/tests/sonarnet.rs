@@ -1,0 +1,176 @@
+use super::*;
+
+struct Idle {
+    since: Option<i64>,
+    used: Option<i64>,
+    scan: bool,
+    tests: bool,
+    holds: Holds,
+    stopped: bool,
+    marks: Vec<String>,
+    fails: bool,
+    stops: u32,
+    cards: Vec<String>,
+    said: Vec<String>,
+}
+
+fn all_wait() -> Holds {
+    let mut holds = Holds::default();
+    for l in LANES.iter().take(5) {
+        holds.waiting.insert(l.0.to_string(), "x".into());
+    }
+    holds
+}
+
+fn idle() -> Idle {
+    Idle {
+        since: Some(0),
+        used: Some(7200 - 61 * 60),
+        scan: false,
+        tests: false,
+        holds: all_wait(),
+        stopped: false,
+        marks: vec![],
+        fails: false,
+        stops: 0,
+        cards: vec![],
+        said: vec![],
+    }
+}
+
+impl SonarIdle for Idle {
+    fn now(&mut self) -> i64 {
+        7200
+    }
+    fn since(&mut self) -> Option<i64> {
+        self.since
+    }
+    fn used_at(&mut self) -> Option<i64> {
+        self.used
+    }
+    fn scanning(&mut self) -> bool {
+        self.scan
+    }
+    fn holds(&mut self) -> Holds {
+        self.holds.clone()
+    }
+    fn stopped(&mut self) -> bool {
+        self.stopped
+    }
+    fn idle(&mut self, mark: &str) -> bool {
+        self.marks.iter().any(|m| m == mark)
+    }
+    fn tests_running(&mut self) -> bool {
+        self.tests
+    }
+    fn stop(&mut self) -> Result<(), Error> {
+        self.stops += 1;
+        if self.fails {
+            Err(Error::Failed("no word".into()))
+        } else {
+            Ok(())
+        }
+    }
+    fn card(&mut self, text: &str) {
+        self.cards.push(text.into());
+    }
+    fn clock(&mut self) -> String {
+        "19:13".into()
+    }
+    fn say(&mut self, line: &str) {
+        self.said.push(line.into());
+    }
+}
+
+#[test]
+fn a_stale_stamp_with_every_lane_waiting_or_idle_stops_it() {
+    let mut w = idle();
+    for (i, l) in LANES.iter().take(5).enumerate() {
+        if i % 2 == 0 {
+            w.holds.waiting.remove(l.0);
+            w.marks.push(l.1.to_string());
+        }
+    }
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 1);
+    assert_eq!(w.cards, ["stopped idle at 19:13"]);
+    assert_eq!(w.said, ["sonar: stopped idle"]);
+}
+
+#[test]
+fn a_fresh_stamp_stops_nothing() {
+    let mut w = Idle {
+        used: Some(7200 - 59 * 60),
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
+}
+
+#[test]
+fn a_running_scan_stops_nothing() {
+    let mut w = Idle {
+        scan: true,
+        used: Some(0),
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
+}
+
+#[test]
+fn a_building_lane_or_a_running_tests_job_stops_nothing() {
+    let mut w = idle();
+    w.holds.waiting.remove(LANES[0].0);
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
+    let mut w = Idle {
+        tests: true,
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
+}
+
+#[test]
+fn no_stamp_counts_from_the_start_and_docker_down_does_nothing() {
+    let mut w = Idle {
+        used: None,
+        since: Some(7200 - 61 * 60),
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 1);
+    let mut w = Idle {
+        since: None,
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
+    assert!(w.said.is_empty());
+}
+
+#[test]
+fn a_failed_stop_says_why_and_sets_no_card() {
+    let mut w = Idle {
+        fails: true,
+        ..idle()
+    };
+    SonarNet::run(&mut w);
+    assert_eq!(w.said, ["sonar: the idle stop failed: no word"]);
+    assert!(w.cards.is_empty());
+}
+
+#[test]
+fn a_global_pause_or_the_stopped_file_holds_every_lane() {
+    let mut w = idle();
+    w.holds = Holds::default();
+    w.holds.paused.insert("all".into(), "x".into());
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 1);
+    let mut w = idle();
+    w.holds = Holds::default();
+    w.stopped = true;
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 1);
+}

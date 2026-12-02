@@ -10,6 +10,7 @@ pub mod moves;
 pub mod seen;
 pub mod signal;
 pub mod sleep;
+pub mod sonarnet;
 pub mod stuck;
 pub mod table;
 pub mod trouble;
@@ -77,4 +78,5 @@ pub trait WatchWorld {
     fn groom_tick(&mut self) -> String;
     fn target_net(&mut self);
     fn orphan_net(&mut self);
+    fn sonar_net(&mut self);
 }

@@ -1,3 +1,4 @@
+mod ask;
 mod behind;
 mod faillog;
 mod node;
@@ -16,10 +17,11 @@ use crate::picture::Picture;
 use crate::request::PullRequest;
 use crate::Error;
 use prw_core::check::Place;
-use prw_core::github::Github;
 use prw_core::notify::Notice;
 use prw_core::prkey::PrKey;
 use prw_core::process;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::reach::{reach, Reach};
 use prw_core::settings;
 use prw_core::statedir::StateDir;
@@ -49,12 +51,12 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
 }
 
 fn read_all(
-    github: Option<&Github>,
+    github: Option<(&dyn PrReads, &dyn PrWrites)>,
     repos: &[settings::Repo],
     known: &[Vec<u64>],
     again: &[String],
 ) -> Vec<(Timed, Result<Got, Error>)> {
-    let Some(github) = github else {
+    let Some((reads, writes)) = github else {
         return Vec::new();
     };
     let limit = limit();
@@ -64,7 +66,7 @@ fn read_all(
             .zip(known)
             .map(|(repo, known)| {
                 let wanted = [known.clone(), numbers_of(again, repo)].concat();
-                scope.spawn(move || Repo::new(github, repo, limit).read(&wanted))
+                scope.spawn(move || Repo::new(reads, writes, repo, limit).read(&wanted))
             })
             .collect();
         tasks
@@ -90,7 +92,6 @@ pub struct Repos {
     pub names: Vec<(String, String)>,
     unread: Vec<(String, u64, String)>,
     main: Vec<Notice>,
-    github: Option<Github>,
 }
 
 impl Repos {
@@ -98,23 +99,16 @@ impl Repos {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repos: &[settings::Repo],
+        github: Option<(&dyn PrReads, &dyn PrWrites)>,
     ) -> Result<Repos, Failure> {
-        let github = if repos.is_empty() {
-            None
-        } else {
-            Some(Github::find().map_err(|e| usage(e.to_string()))?)
-        };
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
-        let reads = read_all(github.as_ref(), repos, &known, &again);
+        let reads = read_all(github, repos, &known, &again);
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
-        let mut read = Repos {
-            github,
-            ..Repos::default()
-        };
+        let mut read = Repos::default();
         for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
             if !known.is_empty() {
                 read.seen.insert(repo.name.clone());
@@ -188,7 +182,7 @@ impl Repos {
         }
     }
 
-    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo]) {
+    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo], reads: Option<&dyn PrReads>) {
         self.before = self
             .found
             .iter()
@@ -204,10 +198,8 @@ impl Repos {
             .for_each(|picture| picture.settle_closed(ctx.conn));
         ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Read);
-        self.main = self
-            .github
-            .as_ref()
-            .map(|github| crate::mainred::check(github, ctx.conn, repos, ctx.now))
+        self.main = reads
+            .map(|reads| crate::mainred::check(reads, ctx.conn, repos, ctx.now))
             .unwrap_or_default();
         ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Base);

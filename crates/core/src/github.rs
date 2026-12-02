@@ -48,6 +48,7 @@ const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestRevi
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
+const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
 const FAILED: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
@@ -76,18 +77,17 @@ impl Github {
         self.run(host, args, "").map_err(Error::from_gh)
     }
 
-    pub fn read_within(
-        &self,
-        host: &str,
-        args: &[String],
-        limit: Duration,
-    ) -> Result<String, Failed> {
+    fn read_within(&self, host: &str, args: &[String], limit: Duration) -> Result<String, Failed> {
         self.gh.call(host, args, limit).map(|reply| reply.out)
     }
 
     fn look(&self, host: &str, args: &[&str]) -> Result<String, Failed> {
+        self.within(host, args, LOOK)
+    }
+
+    fn within(&self, host: &str, args: &[&str], limit: Duration) -> Result<String, Failed> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        self.read_within(host, &args, LOOK)
+        self.read_within(host, &args, limit)
     }
 
     fn run(&self, host: &str, args: &[&str], input: &str) -> Result<String, Failed> {
@@ -472,6 +472,54 @@ impl PrReads for Github {
         );
         let out = self.read(repo, &["api", &path, "--jq", FAILED])?;
         Ok(out.trim().parse().unwrap_or(0))
+    }
+
+    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, Error> {
+        let path = format!(
+            "repos/{}/commits/{commit}/check-runs?per_page=100",
+            repo.repo
+        );
+        self.read(repo, &["api", &path, "--jq", RUNS])
+    }
+
+    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<String, Failed> {
+        let path = format!("repos/{}/pulls?state=open&per_page=100", repo.repo);
+        let args = ["api", &path, "--paginate", "--jq", ".[].number"];
+        self.within(&repo.host, &args, limit)
+    }
+
+    fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed> {
+        let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
+        let (query, owner, name) = (
+            format!("query={query}"),
+            format!("owner={owner}"),
+            format!("name={name}"),
+        );
+        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
+        self.within(&repo.host, &args, limit)
+    }
+
+    fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed> {
+        let path = format!("repos/{}/branches/{branch}", repo.repo);
+        let args = ["api", &path, "--jq", "{sha: .commit.sha}"];
+        self.within(&repo.host, &args, limit)
+    }
+
+    fn compare_heads(
+        &self,
+        repo: &Repo,
+        tip: &str,
+        head: &str,
+        limit: Duration,
+    ) -> Result<String, Failed> {
+        let path = format!("repos/{}/compare/{tip}...{head}?per_page=1", repo.repo);
+        let args = [
+            "api",
+            &path,
+            "--jq",
+            "{behind: .behind_by, base: .merge_base_commit.sha}",
+        ];
+        self.within(&repo.host, &args, limit)
     }
 }
 

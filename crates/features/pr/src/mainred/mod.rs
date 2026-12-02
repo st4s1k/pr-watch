@@ -4,10 +4,10 @@ mod turn;
 use std::thread;
 
 use prw_core::clock;
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::notify::Notice;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use serde_json::Value;
@@ -66,11 +66,11 @@ impl<'a> Main<'a> {
     }
 }
 
-pub fn run_of(github: &Github, repo: &Repo, sha: &str, at: &str) -> Value {
-    Ci::at(None, at).read(github, repo, sha)
+pub fn run_of(reads: &dyn PrReads, repo: &Repo, sha: &str, at: &str) -> Value {
+    Ci::at(None, at).read(reads, repo, sha)
 }
 
-pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
+pub fn check(reads: &dyn PrReads, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos
@@ -82,7 +82,7 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             .iter()
             .zip(&before)
             .map(|(repo, before)| {
-                scope.spawn(move || Ci::at(before.as_ref(), at).read(github, repo, BRANCH))
+                scope.spawn(move || Ci::at(before.as_ref(), at).read(reads, repo, BRANCH))
             })
             .collect();
         tasks

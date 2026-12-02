@@ -122,6 +122,7 @@ fn watcher(dir: &Path, checker: Arc<dyn Check>, clock: Arc<dyn Clock>) -> Arc<Wa
         checker,
         clock,
         Arc::new(MockNotifier::new()),
+        None,
     )
 }
 

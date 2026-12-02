@@ -2,11 +2,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use prw_core::account::Account;
 use prw_core::action::LoopButton;
 use prw_core::clock::SystemClock;
 use prw_core::clocks::Clock;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
+use prw_core::github::Github;
 use prw_core::notifier::Notifier;
 use prw_core::notify::HostNotifier;
 use prw_core::power::Power;
@@ -47,6 +49,7 @@ pub struct Watcher {
     checker: Arc<dyn Check>,
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
+    account: Option<Arc<dyn Account>>,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -75,7 +78,10 @@ impl Watcher {
         checker: Arc<dyn Check>,
     ) -> Arc<Watcher> {
         let (clock, notifier) = (Arc::new(SystemClock), Arc::new(HostNotifier));
-        Self::with_parts(state_dir, registry, checker, clock, notifier)
+        let account = Github::find()
+            .ok()
+            .map(|github| Arc::new(github) as Arc<dyn Account>);
+        Self::with_parts(state_dir, registry, checker, clock, notifier, account)
     }
 
     fn with_parts(
@@ -84,6 +90,7 @@ impl Watcher {
         checker: Arc<dyn Check>,
         clock: Arc<dyn Clock>,
         notifier: Arc<dyn Notifier>,
+        account: Option<Arc<dyn Account>>,
     ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),
@@ -92,6 +99,7 @@ impl Watcher {
             checker,
             clock,
             notifier,
+            account,
             asked: AtomicBool::new(false),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -178,8 +186,15 @@ impl Watcher {
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
+        let account = self.account.clone();
         let mut work = tokio::task::spawn_blocking(move || {
-            Outcome::run(&state_dir, &*checker, &*clock, &*notifier)
+            Outcome::run(
+                &state_dir,
+                &*checker,
+                &*clock,
+                &*notifier,
+                account.as_deref(),
+            )
         });
         let outcome = match tokio::time::timeout(limit(), &mut work).await {
             Ok(Ok(outcome)) => outcome,

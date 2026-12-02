@@ -7,8 +7,11 @@ use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::git::Git;
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
@@ -274,10 +277,16 @@ impl App {
         })
     }
 
-    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
+    fn read(
+        &self,
+        ctx: &mut Ctx,
+        repos: &[Repo],
+        github: Option<&Github>,
+    ) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
         Ticket::unpark_claimed(ctx.conn)?;
-        Repos::read(ctx, &self.state_dir, repos)
+        let parts = github.map(|github| (github as &dyn PrReads, github as &dyn PrWrites));
+        Repos::read(ctx, &self.state_dir, repos, parts)
     }
 
     fn cards(
@@ -285,8 +294,9 @@ impl App {
         ctx: &mut Ctx,
         repos: &[Repo],
         read: &mut Repos,
+        github: Option<&Github>,
     ) -> Result<(usize, Vec<Answer>), Failure> {
-        read.finish(ctx, repos);
+        read.finish(ctx, repos, github.map(|github| github as &dyn PrReads));
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
         let unread = read.unread_repos();
@@ -334,9 +344,13 @@ impl Check for App {
         let settings = Settings::of(&self.state_dir);
         let repos = settings.watched();
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
-        let mut read = self.read(&mut ctx, &repos)?;
+        let github = (!repos.is_empty())
+            .then(Github::find)
+            .transpose()
+            .map_err(|e| usage(e.to_string()))?;
+        let mut read = self.read(&mut ctx, &repos, github.as_ref())?;
         progress(Progress::Read { repos: &read.timed });
-        let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;
+        let (names, answers) = self.cards(&mut ctx, &repos, &mut read, github.as_ref())?;
         progress(Progress::Cards {
             cards: read.found.len(),
         });

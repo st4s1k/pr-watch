@@ -31,3 +31,59 @@ fn ci_of_keeps_going_jobs_earliest_first() {
     );
     assert_eq!(Ci::at(None, AT).failed("HTTP 502")["going"], json!([]));
 }
+
+mod read {
+    use prw_core::prreads::MockPrReads;
+    use prw_core::GithubError;
+    use serde_json::json;
+
+    use super::super::Ci;
+    use super::AT;
+    use prw_core::settings::Repo;
+
+    fn orders() -> Repo {
+        Repo {
+            repo: "acme/orders".into(),
+            name: "orders".into(),
+            host: String::new(),
+            me: String::new(),
+            folder: String::new(),
+        }
+    }
+
+    fn answering(answer: impl Fn() -> Result<String, GithubError> + Send + 'static) -> MockPrReads {
+        let mut reads = MockPrReads::new();
+        reads
+            .expect_check_runs()
+            .withf(|repo, commit| repo.repo == "acme/orders" && commit == "main")
+            .returning(move |_, _| answer());
+        reads
+    }
+
+    #[test]
+    fn the_runs_github_gives_are_read_into_their_state() {
+        let runs = json!([{"name": "build", "status": "completed", "conclusion": "failure",
+            "url": "https://ci.test/run/1", "sha": "abc1234def", "started": AT, "completed": AT}]);
+        let reads = answering(move || Ok(runs.to_string()));
+        let out = Ci::at(None, AT).read(&reads, &orders(), "main");
+        assert_eq!(out["state"], "red");
+        assert_eq!(out["sha"], "abc1234");
+        assert!(out["error"].is_null(), "{out}");
+    }
+
+    #[test]
+    fn a_read_github_refuses_keeps_its_words_as_the_error() {
+        let reads = answering(|| Err(GithubError::Gh("HTTP 502\n  bad   gateway".into())));
+        let out = Ci::at(None, AT).read(&reads, &orders(), "main");
+        assert_eq!(out["state"], "unknown");
+        assert_eq!(out["error"], "HTTP 502 bad gateway");
+        assert_eq!(out["failedAt"], AT);
+    }
+
+    #[test]
+    fn an_answer_that_is_no_list_says_so() {
+        let reads = answering(|| Ok("{}".into()));
+        let out = Ci::at(None, AT).read(&reads, &orders(), "main");
+        assert_eq!(out["error"], "GitHub's answer was no list of checks");
+    }
+}

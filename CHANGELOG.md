@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Draw lag ignores a window whose frames come too far apart
+
+- **Changed** Fewer false draw lag warnings in the log. A window that draws less often than every 12 s, as a covered window does, no longer counts as watching.
+- **Fixed** A covered window drew every 15 to 20 s. Draw lag took that for a watching window and logged `auth#318 ended 30 s`. `AWAY_AFTER` is now 12 s, not 20 s.
+
 ### A card whose owner session is gone follows the picture after two checks
 - **Fixed** A card in Fixing, Check failing or Reworking whose session is gone now moves where GitHub says. It
   moves at the second check, about 2 minutes, not after 55 to 70 minutes. A card whose session lives stays as before.

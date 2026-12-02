@@ -63,7 +63,8 @@ flags it in plan.md and the PR and goes on, as ticket-workflow says ("PR Watch's
 answers").
 Then (2026-12-02) composition, not inheritance. Settings › Claude Code lists the flow's steps in plain words. They are plan and build, private
 review, fix, review of others' PRs, conflict and check. Each shows PR Watch's own default, clearly marked.
-Per step you keep the default, append your own (a skill, a file or a text) or replace it with yours. The prw- skills
+Per step one main piece, PR Watch's default or one of yours that replaces it.
+Under it any number of your own appends, each a skill, a file or a text. The prw- skills
 are the app's inner work. No screen names them and no skill of yours has to load one. PR Watch puts its own and
 yours together at each start. Push, PR, merge and Jira stay the guard's, with no append or replace. Each row says
 when its pieces load and whether they were found. The maintainer's reason, 2026-12-02, "those skills are internal app

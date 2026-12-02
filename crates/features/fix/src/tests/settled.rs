@@ -4,6 +4,7 @@ use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 
 use crate::hand::Hand;
+use crate::messageasks::ASK_SEEN;
 use crate::world::{commented, picture, Mocks, World, KEY, NOW};
 
 use super::*;
@@ -23,7 +24,16 @@ fn with_f2(name: &str) -> World {
 fn hand(world: &mut World, what: &str) {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
-    Hand::change(&mut world.ctx(NOW), &state_dir, &pr, what, None, None).unwrap();
+    Hand::change(
+        &mut world.ctx(NOW),
+        &state_dir,
+        &pr,
+        what,
+        None,
+        None,
+        "a terminal",
+    )
+    .unwrap();
 }
 
 fn settled(
@@ -328,4 +338,26 @@ fn fixed_on_a_thread_asking_for_the_commit_message_with_no_message_is_refused() 
     assert!(refused.line.contains("t-1"), "{}", refused.line);
     assert!(!drafted(&world));
     assert_eq!(world.said("t-1"), None);
+}
+
+#[test]
+fn fixed_on_a_message_ask_is_taken_when_the_head_message_moved() {
+    let mut world = asking_for_the_commit_message("message-moved");
+    keep::Keep::on(&world.conn)
+        .note_put(ASK_SEEN, &format!("{KEY}/t-1"), "Old subject")
+        .unwrap();
+    let there = worktree(&world);
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_message()
+        .withf(|_, rev| rev == "HEAD")
+        .returning(|_, _| Ok("New subject".into()));
+    let place = Place::Folder(Some(&there));
+    let sent = (Outcome::Fixed, "reworded in the head");
+    settled_with(&mut world, &mocks, "t-1", sent, (None, None), place).unwrap();
+    assert_eq!(
+        world.said("t-1").as_deref(),
+        Some("fixed: reworded in the head")
+    );
 }

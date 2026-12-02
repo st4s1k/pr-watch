@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review ask to fix a commit message is answered
+
+- **Fixed** A fix session now answers a reviewer's ask to fix a commit message. It cannot reword a commit.
+  So it puts the true text in the PR's title and description, which a squash merge uses.
+  When that cannot carry it, it hands the ask to you with the reason.
+
 ### A review session can view the image files a PR adds
 
 - **Added** A review session can now open a screenshot a PR adds. `prw read save <repo> <pr> <path> <file>` saves

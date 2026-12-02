@@ -519,14 +519,14 @@ mod drawn_tag {
     }
 }
 
-fn builders_board(
+fn workers_board(
     lane: &str,
     n: u32,
     on: bool,
     rec: &Recorder,
 ) -> egui_kittest::Harness<'static, prw_dev::Board> {
     let mut r = saved();
-    r["settings"]["lanes"][lane]["builders"] = n.into();
+    r["settings"]["lanes"][lane]["workers"] = n.into();
     r["runners"][lane]["Ok"]["running"] = on.into();
     let mut h = running(r, rec, WIDE);
     settle(&mut h);
@@ -537,28 +537,28 @@ fn builders_board(
 fn add_a_worker_writes_the_count_and_starts_it() {
     for (lane, at) in [("bugs", 1), ("tools", 3)] {
         let rec = Recorder::new();
-        let mut h = builders_board(lane, 2, true, &rec);
+        let mut h = workers_board(lane, 2, true, &rec);
         click(&mut h, "Add a worker", at);
         wait_for(&mut h, &rec, 2);
         assert_eq!(
             rec.calls(),
             [
-                format!("set-setting {lane} builders 3"),
+                format!("set-setting {lane} workers 3"),
                 format!("start-{lane}")
             ]
         );
         let rec = Recorder::new();
-        let mut h = builders_board(lane, 2, true, &rec);
+        let mut h = workers_board(lane, 2, true, &rec);
         click(&mut h, "Remove a worker", at);
         wait_for(&mut h, &rec, 1);
-        assert_eq!(rec.calls(), [format!("set-setting {lane} builders 1")]);
+        assert_eq!(rec.calls(), [format!("set-setting {lane} workers 1")]);
     }
 }
 
 #[test]
 fn one_worker_greys_remove_and_every_lane_draws_the_same_stepper() {
     use egui_kittest::kittest::{NodeT, Queryable};
-    let h = builders_board("bugs", 1, false, &Recorder::new());
+    let h = workers_board("bugs", 1, false, &Recorder::new());
     let each = |label: &str| h.query_all_by_label(label).count();
     assert!(
         h.query_all_by_label("Remove a worker")

@@ -128,7 +128,7 @@ impl Watch {
     fn watched(w: &mut dyn WatchWorld, panes: &[(String, String)]) -> Vec<Lane> {
         let mut all = Lane::all();
         let sessions = w.read("sessions.json");
-        all.extend(Lane::builders(&sessions, panes));
+        all.extend(Lane::workers(&sessions, panes));
         all
     }
 

@@ -230,22 +230,22 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
 }
 
 #[test]
-fn a_third_builders_failed_release_is_cut_again_as_builder_3() {
+fn a_third_workers_failed_release_is_cut_again_as_worker_3() {
     let mut w = Made {
         results: [doc("READY - doctor · ok")].into(),
         log: vec![ago(1, "[bugs 3]   release v1.80.1 failed (see x)")],
         ..world()
     };
-    w.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
+    w.set("sessions.json", r#"{"bugs":{"workers":3}}"#);
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-bugs-3"]);
     Watch::look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE=bugs BUILDER=3 /t/board-window/target/release/prw-dev run release again"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE=bugs WORKER=3 /t/board-window/target/release/prw-dev run release again"]);
 }
 
 #[test]
-fn a_builder_over_the_count_is_watched_while_it_runs() {
+fn a_worker_over_the_count_is_watched_while_it_runs() {
     let mut w = world();
-    w.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
+    w.set("sessions.json", r#"{"bugs":{"workers":2}}"#);
     w.alive(&["pr-watch-tests", "pr-watch-bugs-3"]);
     w.pane("pr-watch-bugs-3", "100");
     Watch::look_once(&mut w);
@@ -1296,33 +1296,33 @@ fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
 }
 
 #[test]
-fn the_watchdog_starts_builders_up_to_the_count_and_leaves_the_rest() {
+fn the_watchdog_starts_workers_up_to_the_count_and_leaves_the_rest() {
     let mut three = world();
-    three.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
+    three.set("sessions.json", r#"{"bugs":{"workers":3}}"#);
     three.set(".watchdog-up", "pr-watch-bugs-3\n");
     Watch::look_once(&mut three);
     assert_eq!(
         names(&three.started),
         ["pr-watch-bugs-3"],
-        "a gone third builder starts again"
+        "a gone third worker starts again"
     );
     let mut two = world();
-    two.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
+    two.set("sessions.json", r#"{"bugs":{"workers":2}}"#);
     two.set(".watchdog-up", "pr-watch-bugs-3\n");
     Watch::look_once(&mut two);
     assert!(two.started.is_empty(), "over the count: not watched");
     let mut two = world();
-    two.set("sessions.json", r#"{"refactor":{"builders":2}}"#);
+    two.set("sessions.json", r#"{"refactor":{"workers":2}}"#);
     two.set(".watchdog-up", "pr-watch-refactor-2\n");
     Watch::look_once(&mut two);
     assert_eq!(
         names(&two.started),
         ["pr-watch-refactor-2"],
-        "two builders: a gone one starts again"
+        "two workers: a gone one starts again"
     );
     let mut one = world();
     one.set(".watchdog-up", "pr-watch-refactor-2\n");
-    one.set("sessions.json", r#"{"refactor":{"builders":1}}"#);
+    one.set("sessions.json", r#"{"refactor":{"workers":1}}"#);
     Watch::look_once(&mut one);
     assert!(one.started.is_empty() && one.tasks.is_empty() && one.said.is_empty());
 }

@@ -139,22 +139,22 @@ fn an_item_built_in_parts_is_told_to_write_all_parts_then_check_once() {
 }
 
 #[test]
-fn a_builder_from_two_up_is_told_its_own_folders() {
+fn a_worker_from_two_up_is_told_its_own_folders() {
     let first = built("/w/pr-watch-work/refactor", "refactor", "");
     assert!(
         first.contains("build folder is ../pr-watch-work/refactor wherever")
-            && !first.contains("You are builder")
+            && !first.contains("You are worker")
     );
     let second = built("/w/pr-watch-work/refactor-2", "refactor", "");
     assert!(
-        second.contains("You are builder 2 of this lane")
+        second.contains("You are worker 2 of this lane")
             && second.contains(
                 "use ../pr-watch-work/refactor-2 and ../pr-watch-work/refactor-2-fix; never touch"
             )
     );
     let bugs = built("/w/pr-watch-work/bugs-3", "bugs", "");
     assert!(
-        bugs.contains("You are builder 3 of this lane")
+        bugs.contains("You are worker 3 of this lane")
             && bugs.contains("../pr-watch-work/bugs-3-fix")
     );
     let plan = On {
@@ -163,7 +163,7 @@ fn a_builder_from_two_up_is_told_its_own_folders() {
         lane: "",
     }
     .plan_prompt("PLAN\n", "/f", "", "X.");
-    assert!(plan.contains("You are builder 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other builders work there. Read WORK.md"), "{plan}");
+    assert!(plan.contains("You are worker 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other workers work there. Read WORK.md"), "{plan}");
 }
 
 #[test]

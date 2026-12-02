@@ -124,7 +124,7 @@ pub struct LaneSet {
     #[serde(default = "mac")]
     pub runs_on: Placed,
     #[serde(default = "one")]
-    pub builders: u32,
+    pub workers: u32,
 }
 
 fn one() -> u32 {
@@ -388,7 +388,7 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
         workflows,
         source: source(got, id).map_err(|why| why.to_string()),
         runs_on: runs_on(got, id).map_err(|why| why.to_string()),
-        builders: crate::control::builder::LaneBuilder::count(Some(&Value::Object(got.clone()))),
+        workers: crate::control::worker::LaneWorker::count(Some(&Value::Object(got.clone()))),
     }
 }
 
@@ -497,7 +497,7 @@ fn sessions_json(
             workflows: false,
             source: Err(why.clone()),
             runs_on: Err(why.clone()),
-            builders: 1,
+            workers: 1,
         };
         let lanes = LANES
             .iter()

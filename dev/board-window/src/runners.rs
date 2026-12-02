@@ -46,7 +46,7 @@ pub fn session_name(lane: &str, label: &str) -> String {
             name.to_string()
         };
     }
-    let lane = crate::control::builder::LaneBuilder::of_key(lane).map_or(lane, |b| {
+    let lane = crate::control::worker::LaneWorker::of_key(lane).map_or(lane, |b| {
         if b.row.1 == "queue" {
             ""
         } else {

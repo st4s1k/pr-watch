@@ -1,9 +1,11 @@
 use crate::queueworld;
+use prw_dev::cmds::devhome::DevHome;
 use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::loops::lanequeue::LaneQueue;
 use prw_dev::loops::pass::Pass;
 use prw_dev::loops::pick::Pick;
-use prw_dev::loops::tools::Tree;
+use prw_dev::loops::tools::{ToolsWorld, Tree};
+use prw_dev::loops::toolsworld::Real as ToolsReal;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::toolsland::world::Real;
@@ -444,4 +446,46 @@ fn pause_here_on_a_held_item_stops_the_items_under_it() {
     )
     .unwrap();
     assert_eq!(LaneQueue(ship).first_item().unwrap().name, "held-pic.json");
+}
+
+#[test]
+fn a_tools_worker_two_claims_as_two_and_builds_in_its_own_folder() {
+    let w = ready("tools-worker-two");
+    std::env::set_var("LANE", "tools");
+    std::env::set_var("WORKER", "2");
+    std::env::set_var("PR_WATCH_WORK", w.tmp.join("work"));
+    let mut real = ToolsReal::at(&w.q.tools);
+    std::env::remove_var("LANE");
+    std::env::remove_var("WORKER");
+    std::env::remove_var("PR_WATCH_WORK");
+    let state = DevHome::of(&w.q.tools).join("state");
+
+    assert!(ToolsWorld::claim(&mut real, "First item."));
+    let claims: Value =
+        serde_json::from_str(&fs::read_to_string(state.join("workers-tools.json")).unwrap())
+            .unwrap();
+    assert_eq!(claims, json!({"2": ["First item."]}));
+
+    ToolsWorld::flight(&mut real, &["build", "--item", "First item."]);
+    assert!(state.join("tools-flight-2.json").exists());
+    assert!(!state.join("tools-flight.json").exists());
+
+    assert!(ToolsWorld::fresh_tree(&mut real, BRANCH));
+    assert!(w.tmp.join("work/tools-2/.git").exists());
+    assert!(!w.tmp.join("work/tools").exists());
+    assert!(!w.tmp.join("work/dev-2").exists());
+}
+
+#[test]
+fn a_tools_lane_worker_two_gets_its_own_tools_folders() {
+    let lane = Lane::of("tools", "2", "", "");
+    assert_eq!(
+        (lane.worker, lane.dev.as_str(), lane.fix.as_str()),
+        (2, "tools-2", "tools-2-fix")
+    );
+    let first = Lane::of("tools", "1", "", "");
+    assert_eq!(
+        (first.worker, first.dev.as_str(), first.fix.as_str()),
+        (1, "dev", "fix")
+    );
 }

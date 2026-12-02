@@ -1,4 +1,4 @@
-use crate::control::builder::LaneBuilder;
+use crate::control::worker::LaneWorker;
 use crate::reader::doctors::{LANES, RUNNERS};
 
 #[derive(Clone)]
@@ -10,17 +10,13 @@ pub struct Lane {
     pub folder: String,
     pub dev: String,
     pub fix: String,
-    pub builder: u32,
+    pub worker: u32,
 }
 
 impl Lane {
-    pub fn of(lane: &str, builder: &str, who: &str, folder: &str) -> Lane {
+    pub fn of(lane: &str, worker: &str, who: &str, folder: &str) -> Lane {
         let state = Self::state_of(lane);
-        let n = if state == "tools" {
-            1
-        } else {
-            builder.parse::<u32>().unwrap_or(1).max(1)
-        };
+        let n = worker.parse::<u32>().unwrap_or(1).max(1);
         let own = match state {
             "queue" | "tools" => "",
             own => own,
@@ -32,22 +28,22 @@ impl Lane {
             _ => ("refactor", "refactor-fix"),
         };
         let (dev, fix) = if n >= 2 {
-            LaneBuilder::folders(dev, n)
+            LaneWorker::folders(if state == "tools" { state } else { dev }, n)
         } else {
             (dev.to_string(), fix.to_string())
         };
         Lane {
             dev,
             fix,
-            builder: n,
+            worker: n,
             env: lane.to_string(),
             who: if who.is_empty() {
                 Self::runner(state).to_string()
             } else {
                 who.to_string()
             },
-            tag: LaneBuilder::tag(state, n),
-            marks: LaneBuilder::marks(own, state, n),
+            tag: LaneWorker::tag(state, n),
+            marks: LaneWorker::marks(own, state, n),
             folder: if folder.is_empty() {
                 crate::read::folder(state).to_string()
             } else {

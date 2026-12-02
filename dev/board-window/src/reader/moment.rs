@@ -8,7 +8,7 @@ use super::{
     testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::{tools_flight, LaneBuilder};
+use crate::control::worker::{tools_flight, LaneWorker};
 use crate::error::IoAt;
 use crate::sources::Sources;
 use crate::Error;
@@ -181,7 +181,7 @@ impl Moment {
         if held.stop.is_some() {
             runner::quiet(&mut runners);
         }
-        let builders = people
+        let building_sessions = people
             .runner
             .iter()
             .filter(|s| matches!(s.label.as_str(), "build" | "plan"))
@@ -189,7 +189,7 @@ impl Moment {
         for (_, r) in runners.iter_mut() {
             if let Some(b) = r.as_mut().ok().and_then(|r| r.building.as_mut()) {
                 b.note = transcripts::note_of(claude, &b.pid).unwrap_or_else(|| {
-                    if builders == 1 {
+                    if building_sessions == 1 {
                         building::live_note(&state)
                     } else {
                         String::new()
@@ -239,7 +239,7 @@ impl Moment {
             ),
         ));
         let sessions_text = kept.read(&state.join("sessions.json")).unwrap_or_default();
-        for worker in LaneBuilder::present(&sessions_text, panes)
+        for worker in LaneWorker::present(&sessions_text, panes)
             .into_iter()
             .filter(|w| w.row.0 == "tools")
         {

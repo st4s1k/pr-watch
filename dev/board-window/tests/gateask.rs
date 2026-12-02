@@ -312,7 +312,7 @@ fn asks(tools: &Path, lane: &str) -> Option<i32> {
     run.args(["run", "gate-ask"])
         .env("PR_WATCH_TOOLS", tools)
         .env("LANE", lane)
-        .env_remove("BUILDER");
+        .env_remove("WORKER");
     run.status().unwrap().code()
 }
 

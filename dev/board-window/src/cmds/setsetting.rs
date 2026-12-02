@@ -17,14 +17,14 @@ const PARTS: [&str; 8] = [
     "workflows",
     "source",
     "runs_on",
-    "builders",
+    "workers",
 ];
 pub const SOURCES: [&str; 4] = ["subscription", "api", "antigravity", "order"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
-<runner|bugs|testfix|tools|refactor> builders <1 or more> | \
+<runner|bugs|testfix|tools|refactor> workers <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
@@ -77,9 +77,9 @@ impl SetSetting {
                 let now = value.map_or(lane["workflows"] != true, |v| v == "true");
                 lane["workflows"] = json!(now);
             }
-            "builders" => {
+            "workers" => {
                 if let Some(n) = value.and_then(|v| v.parse::<u32>().ok()) {
-                    lane["builders"] = json!(n);
+                    lane["workers"] = json!(n);
                 }
             }
             "runs_on" => match value {
@@ -111,7 +111,7 @@ impl SetSetting {
             Some(Value::Bool(b)) => (if *b { "on" } else { "off" }).into(),
             Some(Value::String(s)) => s.clone(),
             Some(other) => other.to_string(),
-            None if part == "builders" => "1".into(),
+            None if part == "workers" => "1".into(),
             None if part == "source" => "order".into(),
             None if part == "runs_on" => "mac".into(),
             None => "undefined".into(),
@@ -239,7 +239,7 @@ impl SetSetting {
             return Err(Self::wrong());
         }
         let (key, id) = LANES[at.unwrap_or_default()];
-        if part == "builders" {
+        if part == "workers" {
             value
                 .and_then(|v| v.parse::<u32>().ok())
                 .filter(|n| *n >= 1)

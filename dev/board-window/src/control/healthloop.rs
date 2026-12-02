@@ -1,7 +1,7 @@
-use super::builder::LaneBuilder;
 use super::logs::LogDay;
 use super::originlock::Origin;
 use super::runners::HEALTH;
+use super::worker::LaneWorker;
 use super::{RealTmux, Tmux, World};
 use crate::cmds::files;
 use crate::loops::pass::Pass;
@@ -38,7 +38,7 @@ impl HealthLoop<'_> {
             RealTmux
                 .list()
                 .iter()
-                .any(|name| LaneBuilder::of_tmux(name).is_some()),
+                .any(|name| LaneWorker::of_tmux(name).is_some()),
         );
         if let Err(why) = (LogDay {
             tools: self.tools,

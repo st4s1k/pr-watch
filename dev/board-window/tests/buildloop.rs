@@ -625,7 +625,7 @@ fn the_next_item_builds_on_the_one_being_shipped() {
 }
 
 #[test]
-fn a_builder_skips_the_item_the_other_one_builds() {
+fn a_worker_skips_the_item_the_other_one_builds() {
     let mut w = kit(
         "",
         &["First.", "Second.", ""],
@@ -638,7 +638,7 @@ fn a_builder_skips_the_item_the_other_one_builds() {
 }
 
 #[test]
-fn a_builder_over_the_count_ends_after_its_item() {
+fn a_worker_over_the_count_ends_after_its_item() {
     let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
     w.on_session = Some(|k| k.over = Some(1));
     assert_eq!(run(&mut w), LoopEnd::Stopped);
@@ -649,7 +649,7 @@ fn a_builder_over_the_count_ends_after_its_item() {
     );
     assert_eq!(
         w.said.last().unwrap(),
-        "stopped: the lane's builders went down to 1; this one ends"
+        "stopped: the lane's workers went down to 1; this one ends"
     );
     assert!(!w.says("start: Second."));
 }
@@ -1820,7 +1820,7 @@ fn an_item_with_no_parts_left_lets_the_next_item_start_during_its_check() {
 }
 
 #[test]
-fn a_high_item_with_parts_left_keeps_its_builder() {
+fn a_high_item_with_parts_left_keeps_its_worker() {
     let mut w = kit(
         "",
         &[],

@@ -2,6 +2,7 @@ use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::fmt::Write as _;
+use std::path::Path;
 
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
@@ -10,6 +11,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
+use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
 use serde_json::{json, Value};
@@ -201,6 +203,74 @@ impl Work {
             pass: Pass::Full,
         };
         Ok(started(Launcher::of(state_dir).start(&job)?, key))
+    }
+
+    pub fn launch_local(
+        &self,
+        state_dir: &StateDir,
+        row: &Value,
+        hand: &str,
+        merged: &[String],
+    ) -> Result<String, WorkError> {
+        let key = row["key"].as_str().unwrap_or("");
+        let work = state_dir.ticket_work(key);
+        std::fs::create_dir_all(&work).map_err(|why| WorkError::NotMade {
+            folder: work.clone(),
+            why,
+        })?;
+        let root = Some(parent_key(row))
+            .filter(|one| !one.is_empty())
+            .unwrap_or(key);
+        let folder = Filing::of(state_dir)
+            .ok()
+            .and_then(|filing| filing.existing(root))
+            .unwrap_or_else(|| work.clone());
+        let input = Self::local_brief(row, hand, merged, &folder, &work);
+        let job = Job {
+            kind: Kind::Local,
+            repo: &self.repo,
+            pr: "",
+            ticket: key,
+            folder: Some(folder),
+            input: &input,
+            short: false,
+            pass: Pass::Full,
+        };
+        Ok(started(Launcher::of(state_dir).start(&job)?, key))
+    }
+
+    fn local_brief(
+        row: &Value,
+        hand: &str,
+        merged: &[String],
+        folder: &Path,
+        work: &Path,
+    ) -> String {
+        let (key, title) = (
+            row["key"].as_str().unwrap_or(""),
+            row["title"].as_str().unwrap_or(""),
+        );
+        let mut text = format!(
+            "Ticket {key}: {title}\n{}\n",
+            row["url"].as_str().unwrap_or("")
+        );
+        let _ = writeln!(text, "Merged PRs: {}", merged.join(", "));
+        let _ = writeln!(text, "By hand: {hand}");
+        let _ = writeln!(
+            text,
+            "The ticket's folder (its WORK.md): {}",
+            folder.display()
+        );
+        let _ = writeln!(text, "Your notes folder ($WORK): {}", work.display());
+        let _ = writeln!(
+            text,
+            "Do each part you can on this Mac, as the prw-local-work skill says."
+        );
+        let _ = writeln!(
+            text,
+            "Write `$WORK/local.json`, then run `prw step {key} worked`."
+        );
+        text
     }
 }
 

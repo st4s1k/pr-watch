@@ -275,6 +275,7 @@ pub static SETTINGS: &[Setting] = &[
     model_row!("channel", "Answering your session"),
     model_row!("planning", "Planning a ticket"),
     model_row!("building", "Building a ticket"),
+    model_row!("local", "Local work on a ticket"),
     switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else. Turning it on with no limit set picks Week 20 % and both stops at 90 %."),
     Setting {
         name: "Your plan's usage",

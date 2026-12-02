@@ -38,7 +38,7 @@ impl<'a> Owed<'a> {
         }
         match session.kind {
             Kind::Review => self.by_review(conn),
-            Kind::Plan | Kind::Build => self.by_ticket(conn),
+            Kind::Plan | Kind::Build | Kind::Local => self.by_ticket(conn),
             Kind::Fix => self.by_fix(conn),
             Kind::Conflict | Kind::Check => self.by_job(conn),
             Kind::Chat | Kind::Watch | Kind::Mine => None,

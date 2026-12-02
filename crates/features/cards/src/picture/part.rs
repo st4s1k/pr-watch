@@ -589,7 +589,8 @@ static STEP: Layout = Layout {
         place("pr", 1070.0, 78.0, 108.0, 56.0),
         place("not_yours", 40.0, 220.0, 170.0, 56.0),
         place("waits", 240.0, 330.0, 210.0, 56.0),
-        place("finishing", 900.0, 220.0, 150.0, 56.0),
+        place("finishing", 900.0, 200.0, 150.0, 56.0),
+        place("local", 700.0, 200.0, 150.0, 56.0),
         place("moving_jira", 780.0, 330.0, 150.0, 56.0),
         place("your_call", 780.0, 540.0, 150.0, 56.0),
         place("over", 560.0, 330.0, 150.0, 56.0),
@@ -682,28 +683,37 @@ static STEP: Layout = Layout {
         Route {
             from: "test",
             to: "stopped",
-            points: &[(760.0, 134.0), (760.0, 253.0), (650.0, 253.0)],
+            points: &[
+                (745.0, 134.0),
+                (745.0, 190.0),
+                (620.0, 190.0),
+                (620.0, 225.0),
+            ],
         },
         Route {
             from: "pr",
             to: "finishing",
             points: &[
                 (1090.0, 134.0),
-                (1090.0, 180.0),
-                (975.0, 180.0),
-                (975.0, 220.0),
+                (1090.0, 160.0),
+                (975.0, 160.0),
+                (975.0, 200.0),
             ],
         },
         Route {
             from: "finishing",
             to: "over",
             points: &[
-                (900.0, 248.0),
-                (860.0, 248.0),
-                (860.0, 300.0),
-                (700.0, 300.0),
-                (700.0, 330.0),
+                (1000.0, 256.0),
+                (1000.0, 280.0),
+                (705.0, 280.0),
+                (705.0, 330.0),
             ],
+        },
+        Route {
+            from: "local",
+            to: "over",
+            points: &[(700.0, 228.0), (685.0, 228.0), (685.0, 330.0)],
         },
         Route {
             from: "over",
@@ -764,6 +774,11 @@ static STEP: Layout = Layout {
             to: "stopped",
             sign: 1,
         },
+        Side {
+            from: "local",
+            to: "over",
+            sign: -1,
+        },
     ],
     lands: &[],
     says: &[
@@ -771,6 +786,21 @@ static STEP: Layout = Layout {
             from: "finishing",
             to: "moving_jira",
             words: "delivered",
+        },
+        Say {
+            from: "finishing",
+            to: "local",
+            words: "by hand",
+        },
+        Say {
+            from: "local",
+            to: "moving_jira",
+            words: "worked",
+        },
+        Say {
+            from: "local",
+            to: "over",
+            words: "late",
         },
         Say {
             from: "over",

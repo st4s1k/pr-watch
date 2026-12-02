@@ -44,12 +44,16 @@ impl Member {
             Kind::Fix => format!("fix#{}", Self::number_of(record)),
             Kind::Review => format!("review#{}", Self::number_of(record)),
             Kind::Mine => "yours".to_string(),
-            Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Watch => {
-                match record.repo() {
-                    repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
-                    _ => "story".to_string(),
-                }
-            }
+            Kind::Plan
+            | Kind::Build
+            | Kind::Local
+            | Kind::Conflict
+            | Kind::Check
+            | Kind::Chat
+            | Kind::Watch => match record.repo() {
+                repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
+                _ => "story".to_string(),
+            },
         }
     }
 

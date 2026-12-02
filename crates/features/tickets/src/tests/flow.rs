@@ -20,6 +20,7 @@ fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
         reopened: None,
         fixing: false,
         finishes: true,
+        hand: false,
     }
 }
 
@@ -130,5 +131,27 @@ fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
     assert_eq!(
         facts(&[], false).event(Step::NotYours).unwrap().0,
         StepEvent::BackOnIt
+    );
+}
+
+#[test]
+fn finishing_with_finish_in_jira_off_goes_to_local_work_when_a_part_is_by_hand() {
+    let merged = [pr(true, true)];
+    let mut off = facts(&merged, false);
+    off.finishes = false;
+    off.hand = true;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::ByHand)
+    );
+    off.hand = false;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::Delivered)
+    );
+    assert_eq!(
+        off.event(Step::Local),
+        None,
+        "it waits there for its session"
     );
 }

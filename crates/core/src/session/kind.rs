@@ -9,19 +9,21 @@ pub enum Kind {
     Check,
     Plan,
     Build,
+    Local,
     Chat,
     Watch,
     Mine,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 9] = [
+    pub const ALL: [Kind; 10] = [
         Kind::Review,
         Kind::Fix,
         Kind::Conflict,
         Kind::Check,
         Kind::Plan,
         Kind::Build,
+        Kind::Local,
         Kind::Chat,
         Kind::Watch,
         Kind::Mine,
@@ -35,6 +37,7 @@ impl Kind {
             Kind::Check => "check",
             Kind::Plan => "plan",
             Kind::Build => "build",
+            Kind::Local => "local",
             Kind::Chat => "chat",
             Kind::Watch => "watch",
             Kind::Mine => "mine",
@@ -46,7 +49,7 @@ impl Kind {
     }
 
     pub fn on_ticket(self) -> bool {
-        matches!(self, Kind::Plan | Kind::Build)
+        matches!(self, Kind::Plan | Kind::Build | Kind::Local)
     }
 }
 

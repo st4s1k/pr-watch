@@ -40,6 +40,7 @@ impl Page {
             Kind::Check => ("check session", "Fixing the check"),
             Kind::Plan => ("plan session", "Planning"),
             Kind::Build => ("build session", "Implementing"),
+            Kind::Local => ("local work session", "Local work"),
             Kind::Chat => ("chat", "Chat"),
             Kind::Watch => ("watch session", "Looking at"),
             Kind::Mine => ("your session", "Yours"),

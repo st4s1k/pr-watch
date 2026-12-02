@@ -8,7 +8,6 @@ use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
-use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::mirror::Mirror;
@@ -18,7 +17,7 @@ use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-const STEPS: [(&str, StepEvent, &str); 7] = [
+const STEPS: [(&str, StepEvent, &str); 8] = [
     ("read", StepEvent::Read, "read"),
     ("plan", StepEvent::Plan, "plan"),
     ("planned", StepEvent::Written, "plan_ready"),
@@ -26,6 +25,7 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
     ("test", StepEvent::Test, "test"),
     ("pr", StepEvent::PrOpened, "pr"),
     ("done", StepEvent::Delivered, "moving_jira"),
+    ("local", StepEvent::ByHand, "local"),
 ];
 const LONGEST_REPLY: usize = 2000;
 
@@ -53,7 +53,7 @@ impl Words<'_> {
         word: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let Self { session, key } = *self;
+        let key = self.key;
         if word == "pr" && Ticket::of(conn, key).kept_state() != Some("pr") {
             let repo = Work::of(conn, key)
                 .map(|here| here.repo)
@@ -64,17 +64,16 @@ impl Words<'_> {
                 )));
             }
         }
-        let line = self.reached(reg, conn, word, now)?;
-        let hand = (word == "done")
-            .then(|| Plan::of(state_dir, key).hand)
-            .flatten();
-        let Some(what) = hand else {
-            return Ok(line);
-        };
-        let by = if session.is_empty() { "cli" } else { session };
-        let own = Claims::own(state_dir, reg, conn, key, by, &what, now)
-            .unwrap_or_else(|refused| refused.to_string());
-        Ok(format!("{line}\n{own}"))
+        let by_hand = word == "done"
+            && Ticket::of(conn, key).kept_state() == Some("finishing")
+            && Plan::of(state_dir, key).hand.is_some();
+        if !by_hand {
+            return self.reached(reg, conn, word, now);
+        }
+        self.reached(reg, conn, "local", now)?;
+        Ok(format!(
+            "{key}: step done; a part by hand is left, so a Local work session does it next"
+        ))
     }
 
     pub(crate) fn reached(

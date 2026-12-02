@@ -56,7 +56,7 @@ impl Wait {
             merged.iter().any(|one| &one.ticket == *ticket)
                 && matches!(
                     Ticket::of(conn, ticket).step(),
-                    Some(Step::Pr | Step::Finishing)
+                    Some(Step::Pr | Step::Finishing | Step::Local)
                 )
         }) {
             return Some(Wait::Finishing(open.clone()));

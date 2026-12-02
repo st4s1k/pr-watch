@@ -38,6 +38,7 @@ fn the_jira_column_and_moving_in_jira() {
         (Step::Build, Some(Column::Start)),
         (Step::Stopped, Some(Column::Start)),
         (Step::Finishing, Some(Column::Start)),
+        (Step::Local, Some(Column::Start)),
         (Step::Pr, Some(Column::PrOpened)),
         (Step::MovingJira, Some(Column::Merged)),
         (Step::Over, Some(Column::Merged)),
@@ -46,5 +47,22 @@ fn the_jira_column_and_moving_in_jira() {
         (Step::NotYours, None),
     ] {
         assert_eq!(step.jira(), column, "{step:?}");
+    }
+}
+
+#[test]
+fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
+    let table = table();
+    let leads = |from: &str, event: &str| {
+        table
+            .next_from(from)
+            .find(|row| row.event == event)
+            .map(|row| row.to)
+    };
+    assert_eq!(leads("finishing", "by_hand"), Some("local"));
+    assert_eq!(leads("local", "worked"), Some("moving_jira"));
+    assert_eq!(leads("local", "late"), Some("over"));
+    for from in ["pr", "build", "moving_jira", "over"] {
+        assert_eq!(leads(from, "by_hand"), None, "{from}");
     }
 }

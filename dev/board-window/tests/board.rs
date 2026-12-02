@@ -17,7 +17,7 @@ use common::{next, saved};
 use prw_dev::Recorder;
 use std::time::Duration;
 
-const CARDS: [&str; 38] = [
+const CARDS: [&str; 39] = [
     "USAGE",
     "WEEK CHART",
     "RUNNERS",
@@ -30,6 +30,7 @@ const CARDS: [&str; 38] = [
     "SESSIONS",
     "RELEASED",
     "QUEUES",
+    "ESTIMATES",
     "FEATURES",
     "FEATURES IN FLIGHT",
     "FEATURES DONE",
@@ -423,8 +424,7 @@ fn a_queue_sorts_by_a_column() {
     assert!(h.query_by_label_contains(&start(comes_up)).is_none());
     h.state_mut().selected = Some("FEATURES QUEUE".into());
     for _ in 0..2 {
-        h.get_all_by_label("Size").nth(2).unwrap().click();
-        settle(&mut h);
+        click_in(&mut h, "FEATURES QUEUE", "Size");
     }
     assert_eq!(
         h.state().sorts.get("FEATURES QUEUE"),
@@ -443,23 +443,15 @@ fn a_queue_sorts_by_a_column() {
 fn a_queue_goes_back_to_queue_order() {
     let mut h = board(WIDE);
     h.state_mut().selected = Some("FEATURES QUEUE".into());
-    let click = |h: &mut _, label: &str| {
-        let h: &mut egui_kittest::Harness<'_, Board> = h;
-        h.get_all_by_label(label)
-            .nth(if label == "Size" { 2 } else { 0 })
-            .unwrap()
-            .click();
-        settle(h);
-    };
-    click(&mut h, "Size");
+    click_in(&mut h, "FEATURES QUEUE", "Size");
     assert!(h.state().sorts.contains_key("FEATURES QUEUE"));
-    click(&mut h, "#");
+    click_in(&mut h, "FEATURES QUEUE", "#");
     assert!(
         h.state().sorts.is_empty(),
         "a click on # does not give queue order"
     );
     for _ in 0..3 {
-        click(&mut h, "Size");
+        click_in(&mut h, "FEATURES QUEUE", "Size");
     }
     assert!(
         h.state().sorts.is_empty(),

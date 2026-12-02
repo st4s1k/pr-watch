@@ -79,7 +79,9 @@ impl<'a> Widths<'a> {
             .enumerate()
             .map(|(i, c)| match c.cell {
                 Cell::Title => 0.0,
-                Cell::Number => NUMBER.max(self.widest(i, regular(BODY), SIDES)),
+                Cell::Number => NUMBER
+                    .max(self.widest(i, regular(BODY), SIDES))
+                    .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
                 Cell::Name | Cell::Quiet => self.fit(c, i).min(CAP),
                 _ => self.fit(c, i),
             })

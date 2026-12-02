@@ -477,6 +477,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The devboard's Settings card as drawn (2026-10-31).](decisions/the-devboards-settings-card-as-drawn.md)** — 2026-10-31
 - **[A devboard table fills its width: Title takes the rest, Name is at most 200 px (2026-11-13).](decisions/a-devboard-table-fills-its-width-title-takes-the.md)** — 2026-11-13
 - **[By size has a Plan row and a Build row (2026-11-01).](decisions/by-size-has-a-plan-row-and-a-build-row.md)** — 2026-11-01
+- **[An item's cost estimate comes from what whole items of its size cost (2026-12-01).](decisions/an-item-s-cost-estimate-comes-from-what-whole-items-of.md)** — 2026-12-01
 - **[Chats settle by topic, not by size (2026-11-01).](decisions/chats-settle-by-topic-not-by-size.md)** — 2026-11-01
 - **[The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-06).](decisions/the-devboard-is-an-app-a-developer-installs-by.md)** — 2026-11-01
 - **[The developer edition: the app built with a `dev` feature docks the devboard's cards as panes, and runs from the last good release (2026-11-21).](decisions/the-developer-edition-the-app-built-with-a-dev.md)** — 2026-11-21

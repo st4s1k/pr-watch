@@ -38,6 +38,7 @@ use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{Queue, BRANCH};
 use crate::reader::holds::pause_id;
+use crate::reader::itemcosts;
 use crate::reader::items::{self, same_title, Priority};
 use crate::reader::order::Order;
 use crate::reader::parts::{self, Parts};
@@ -307,11 +308,18 @@ impl Real {
             self.q.branch.repo.clone(),
             self.clash_flags(held),
         );
+        let folder = self.lane.folder.clone();
+        let title = Flight::record_of(self, &folder, sha)
+            .and_then(|record| record.titles.into_iter().next())
+            .unwrap_or_default();
         let mut waits = false;
         let mut session = |task: &str, label: &str| {
             let end = QueueBy::as_no_runner(|| {
                 SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), flags.clone())
             });
+            if !title.is_empty() {
+                itemcosts::rebased_now(&tools, &folder, &title, &end.answer);
+            }
             waits |= end.waits();
             end
         };

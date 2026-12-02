@@ -2,6 +2,7 @@ use crate::common;
 use common::{ago, at, commit_at, commit_files, git, plan_ended, session, Tools};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{By, Flight, InFlight};
+use prw_dev::reader::itemcosts::{Costs, Spent};
 use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::laststep::LastStep;
 use prw_dev::reader::queue::{self, Prices};
@@ -46,7 +47,10 @@ fn flight_with(
         t.path(),
         &record,
         sessions,
-        built,
+        &Spent {
+            built,
+            items: &Costs::default(),
+        },
         &lines,
         at("2026-10-30 10:30"),
     )
@@ -81,6 +85,7 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
     let prices = Prices {
         built: &[],
+        items: &Costs::default(),
         usual: &[],
         unit: None,
         tools_ran: None,

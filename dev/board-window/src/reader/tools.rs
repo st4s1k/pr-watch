@@ -2,6 +2,7 @@ use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
 use super::holds::{iso, tools_paused_at};
+use super::itemcosts::Spent;
 use super::items::{self, dots_off, same_title, Kind, Priority, Size};
 use super::laststep::LastStep;
 use super::partsrow;
@@ -358,7 +359,7 @@ pub fn read(
     tools: &Path,
     record: &Result<Option<Record>, Error>,
     sessions: &Sessions,
-    built: &[Built],
+    spent: &Spent,
     lines: &[String],
     now: Timestamp,
 ) -> Result<InFlight, Error> {
@@ -367,7 +368,7 @@ pub fn read(
     };
     let paused = tools_paused_at(kept, &DevHome::of(tools).join("state"));
     let mut all = timed_stages(r, paused, now);
-    all[0].session = build_session(r, built).into();
+    all[0].session = build_session(r, spent.built).into();
     let stop = paused.unwrap_or(now);
     if let (StageName::Check, Some(f)) = (r.stage, &r.failed) {
         let what = if f.what.is_empty() {
@@ -424,8 +425,10 @@ pub fn read(
         pushed: None,
         size: r.size,
         kind: r.kind.clone(),
-        units: units(r, sessions, built),
-        usual: buildcosts::expected(built, size, kind, ("", "")).filter(|_| r.by == By::Runner),
+        units: units(r, sessions, spent.built),
+        usual: spent
+            .estimate(size, kind, ("", ""))
+            .filter(|_| r.by == By::Runner),
         stages: all,
         since: began,
         by: Some(r.by),

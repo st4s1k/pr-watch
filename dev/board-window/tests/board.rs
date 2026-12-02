@@ -423,7 +423,7 @@ fn a_queue_sorts_by_a_column() {
     assert!(h.query_by_label_contains(&start(comes_up)).is_none());
     h.state_mut().selected = Some("FEATURES QUEUE".into());
     for _ in 0..2 {
-        h.get_all_by_label("Size").nth(1).unwrap().click();
+        h.get_all_by_label("Size").nth(2).unwrap().click();
         settle(&mut h);
     }
     assert_eq!(
@@ -446,7 +446,7 @@ fn a_queue_goes_back_to_queue_order() {
     let click = |h: &mut _, label: &str| {
         let h: &mut egui_kittest::Harness<'_, Board> = h;
         h.get_all_by_label(label)
-            .nth(usize::from(label == "Size"))
+            .nth(if label == "Size" { 2 } else { 0 })
             .unwrap()
             .click();
         settle(h);

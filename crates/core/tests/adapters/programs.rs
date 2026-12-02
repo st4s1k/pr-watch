@@ -134,3 +134,18 @@ fn a_docker_that_fails_is_an_error() {
     std::env::set_var("FAKE_DOCKER_FAIL", "1");
     assert!(HostPrograms.docker_prune(&[]).is_err());
 }
+
+#[test]
+fn prw_runs_this_program_again_with_the_words_it_is_given() {
+    let words = |args: &[&str]| {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        HostPrograms
+            .prw(&args)
+            .expect("started")
+            .wait()
+            .expect("ended")
+            .success()
+    };
+    assert!(words(&["--list"]));
+    assert!(!words(&["--no-such-word"]));
+}

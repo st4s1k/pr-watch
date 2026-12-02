@@ -241,3 +241,7 @@ pub fn page() -> Value {
     }
     Value::Object(all)
 }
+
+#[cfg(test)]
+#[path = "tests/fields.rs"]
+mod tests;

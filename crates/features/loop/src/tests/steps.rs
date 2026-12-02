@@ -32,3 +32,21 @@ fn the_seconds_of_steps_that_follow_each_other_add_up_to_no_more_than_the_whole(
     assert!(parts <= took(stops[0], stops[4]) + 1e-9, "{parts}");
     assert_eq!(took(0, 3_290), 3.2);
 }
+
+#[test]
+fn a_skipped_repo_does_not_fail_the_read_step() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-skip-{}", std::process::id())));
+    Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
+    let read = prw_pr::check::RepoRead {
+        name: "web".into(),
+        start: 0,
+        end: 0,
+        error: None,
+        skipped: Some("gh: HTTP 502".into()),
+        prs: 0,
+        calls: Vec::new(),
+    };
+    Steps::new(&dir).progressed(Progress::Read { repos: &[read] });
+    assert_eq!(Steps::new(&dir).shown()["steps"][0]["state"], "done");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -89,6 +89,8 @@ impl Check for TwoChecks {
             unread: Vec::new(),
             seen: HashSet::new(),
             failed: Vec::new(),
+            stuck: Vec::new(),
+            worked: Vec::new(),
             prs: Vec::new(),
             found: Vec::new(),
             before: Default::default(),

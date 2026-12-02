@@ -289,7 +289,8 @@ impl App {
         read.finish(ctx, repos);
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
-        let read_well = |repo: &Repo| !read.failed.iter().any(|(name, _)| *name == repo.name);
+        let unread = read.unread_repos();
+        let read_well = |repo: &Repo| !unread.iter().any(|(name, _)| *name == repo.name);
         let looked: Vec<(String, bool)> = repos
             .iter()
             .map(|repo| (repo.name.clone(), read_well(repo)))
@@ -339,7 +340,8 @@ impl Check for App {
         progress(Progress::Cards {
             cards: read.found.len(),
         });
-        let mut round = ctx.round(&repos, &read.failed, &mut read.found);
+        let unread = read.unread_repos();
+        let mut round = ctx.round(&repos, &unread, &mut read.found);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
         let jira = prw_tickets::Check {

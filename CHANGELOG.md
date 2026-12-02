@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A 502 from one repo skips that repo; the check reads the others
+
+- **Fixed** One repo answering HTTP 502 or no network no longer stops the check. It skips only that repo.
+  Every other repo is read and its cards update as usual.
+- **Changed** The Read GitHub step shows the skipped repo in amber with its reason, not as a failed step. Its
+  cards keep their last facts and are marked unread.
+- **Changed** Errors gets one record for a skipped repo only after it has failed for 30 minutes. A read that
+  works closes that repo's own record, not the records of other repos.
+
 ### A 429 on your plan's usage is a wait, not an error
 
 - **Fixed** Settings › Usage no longer reports "HTTP 429" to Errors after an hour. It shows the estimate and

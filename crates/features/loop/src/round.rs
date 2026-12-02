@@ -67,9 +67,13 @@ impl Outcome {
                 for (repo, why) in &report.failed {
                     Self::reported(state_dir, Some(repo), why);
                 }
-                if report.failed.is_empty() {
-                    prw_errors::Record::recovered(state_dir, "watcher");
+                for (repo, line) in &report.stuck {
+                    Self::reported(state_dir, Some(repo), line);
                 }
+                for repo in &report.worked {
+                    prw_errors::Record::recovered_repo(state_dir, "watcher", repo);
+                }
+                prw_errors::Record::recovered_unnamed(state_dir, "watcher");
                 prw_errors::Record::announce_recovered(state_dir);
                 let found = events::of(&report);
                 let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);

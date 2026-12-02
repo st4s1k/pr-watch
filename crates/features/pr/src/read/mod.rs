@@ -20,6 +20,7 @@ use prw_core::github::Github;
 use prw_core::notify::Notice;
 use prw_core::prkey::PrKey;
 use prw_core::process;
+use prw_core::reach::{reach, Reach};
 use prw_core::settings;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
@@ -35,6 +36,10 @@ fn limit() -> Duration {
         .ok()
         .and_then(|secs| secs.parse().ok());
     Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
+}
+
+fn waits(why: &str) -> bool {
+    matches!(reach(why), Reach::Turned | Reach::Offline)
 }
 
 fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
@@ -78,6 +83,9 @@ pub struct Repos {
     before: HashMap<String, Picture>,
     pub timed: Vec<RepoRead>,
     pub failed: Vec<(String, String)>,
+    pub skipped: Vec<(String, String)>,
+    stuck: Vec<(String, String)>,
+    worked: Vec<String>,
     pub seen: HashSet<String>,
     pub names: Vec<(String, String)>,
     unread: Vec<(String, u64, String)>,
@@ -129,6 +137,7 @@ impl Repos {
             start: took.start,
             end: took.end,
             error: None,
+            skipped: None,
             prs: 0,
             calls: took.calls,
         };
@@ -138,20 +147,31 @@ impl Repos {
                 self.take(&repo.name, got);
                 if let Some(line) = Faillog::of(&repo.name).worked(ctx.conn) {
                     log::action(&line);
+                    self.worked.push(repo.name.clone());
                 }
             }
             Err(why) => {
                 let why = why.to_string();
-                if let Some(line) = Faillog::of(&repo.name).failed(ctx.conn, &why, ctx.now) {
+                let waits = waits(&why);
+                if let Some((line, still)) = Faillog::of(&repo.name).failed(ctx.conn, &why, ctx.now)
+                {
                     log::action(&line);
+                    if waits && still {
+                        self.stuck.push((repo.name.clone(), line));
+                    }
                 }
                 self.unread.extend(
                     known
                         .iter()
                         .map(|number| (repo.name.clone(), *number, why.clone())),
                 );
-                one.error = Some(why.clone());
-                self.failed.push((repo.name.clone(), why));
+                if waits {
+                    self.skipped.push((repo.name.clone(), why.clone()));
+                    one.skipped = Some(why);
+                } else {
+                    one.error = Some(why.clone());
+                    self.failed.push((repo.name.clone(), why));
+                }
             }
         }
         self.timed.push(one);
@@ -182,15 +202,19 @@ impl Repos {
         self.found
             .iter_mut()
             .for_each(|picture| picture.settle_closed(ctx.conn));
-        ctx.round(repos, &self.failed, &mut self.found)
+        ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Read);
         self.main = self
             .github
             .as_ref()
             .map(|github| crate::mainred::check(github, ctx.conn, repos, ctx.now))
             .unwrap_or_default();
-        ctx.round(repos, &self.failed, &mut self.found)
+        ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Base);
+    }
+
+    pub fn unread_repos(&self) -> Vec<(String, String)> {
+        self.failed.iter().chain(&self.skipped).cloned().collect()
     }
 
     fn keep_conflicts(&mut self) {
@@ -234,6 +258,8 @@ impl Repos {
             unread: self.unread,
             seen: self.seen,
             failed: self.failed,
+            stuck: self.stuck,
+            worked: self.worked,
             found: self.found,
             before: self.before,
             jira,

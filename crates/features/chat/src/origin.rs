@@ -43,7 +43,11 @@ impl Origin {
         }
         if key.is_empty() {
             let repo = chat.args["repo"].as_str().unwrap_or("");
-            let folder = Self::your_folder(state_dir, repo).unwrap_or(own);
+            let folder = chat.args["folder"]
+                .as_str()
+                .map(PathBuf::from)
+                .or_else(|| Self::your_folder(state_dir, repo))
+                .unwrap_or(own);
             return Origin {
                 ticket: chat.id.clone(),
                 repo: repo.into(),

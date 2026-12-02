@@ -715,3 +715,12 @@ fn a_point_in_a_local_folder_is_found_in_the_dev_home() {
         1
     );
 }
+
+#[test]
+fn a_flag_owned_by_the_dock_is_left_to_the_dock() {
+    let repo = Repo::new("dockflag");
+    fs::write(repo.flag(), "pr-watch-dev-2").unwrap();
+    let out = repo.run("stop", "");
+    assert_eq!(out.stdout.as_slice(), &b""[..]);
+    assert!(repo.flag().exists());
+}

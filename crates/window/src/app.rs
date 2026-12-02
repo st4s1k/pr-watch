@@ -933,28 +933,11 @@ impl App {
             Some(ChatGo::Draft(go)) => return self.draft_go(go),
             _ => {}
         }
-        let desk = &*self.desk;
         let Some(chat) = tabs.current_mut() else {
             return;
         };
-        match go {
-            Some(ChatGo::Clear) => chat.clear(prw),
-            Some(ChatGo::Send) => chat.send(prw),
-            Some(ChatGo::Say(text)) => chat.say(prw, &text),
-            Some(ChatGo::Again) => chat.start_again(prw),
-            Some(ChatGo::Stop) => chat.act(prw, "/api/chat/stop", serde_json::json!({})),
-            Some(ChatGo::End) => chat.act(prw, "/api/chat/close", serde_json::json!({})),
-            Some(ChatGo::Undo(n)) => chat.undo(prw, n),
-            Some(ChatGo::Card(n, label)) => chat.card(prw, n, &label),
-            Some(ChatGo::Widget(n, id)) => {
-                if let Some(url) = chat.widget(prw, n, &id) {
-                    ctx.open_url(egui::OpenUrl::new_tab(url));
-                }
-            }
-            Some(ChatGo::WidgetWrite(n, id, held)) => chat.write_widget(n, &id, held),
-            Some(ChatGo::CloseWidget(n)) => chat.close_widget(prw, n),
-            Some(ChatGo::Files) => chat.pick(desk.pick_files()),
-            _ => {}
+        if let Some(url) = chat.go(prw, &*self.desk, go) {
+            ctx.open_url(egui::OpenUrl::new_tab(url));
         }
     }
 

@@ -46,6 +46,7 @@ pub struct Board {
     pub topics: Option<Vec<topics::Topic>>,
     pub digs: Option<Vec<crate::loops::digs::Dig>>,
     pub tools: Option<PathBuf>,
+    pub dock: crate::chatdock::ChatDock,
     pub web: String,
     pub suite: Option<Result<SuiteLog, Error>>,
     pub check: Option<checklog::Open>,
@@ -137,6 +138,7 @@ impl Board {
             topics: None,
             digs: None,
             tools: None,
+            dock: crate::chatdock::ChatDock::default(),
             web: String::new(),
             suite: None,
             check: None,
@@ -303,6 +305,9 @@ impl Board {
                     .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
             )
             .show(ui, |ui| header::Header::show(ui, self));
+        if let Some(tools) = self.tools.clone() {
+            self.dock.show(ui, &tools);
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::SURFACE))
             .show(ui, |ui| {

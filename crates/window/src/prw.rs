@@ -300,11 +300,17 @@ pub enum ToldError {
     },
 }
 pub trait Prw {
-    fn check_now(&self) -> Receiver<String>;
+    fn check_now(&self) -> Receiver<String> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn my_prs(&self) -> Receiver<Result<MyPrs, String>>;
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn reviews(&self) -> Receiver<Result<Reviews, String>>;
+    fn reviews(&self) -> Receiver<Result<Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         std::sync::mpsc::channel().1
@@ -324,17 +330,25 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;
+    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn review_now(&self, _repo: String, _number: u32) -> Receiver<Result<Pressed, String>> {
         std::sync::mpsc::channel().1
     }
 
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>>;
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn add_repo(&self, repo: String) -> Receiver<Result<String, String>>;
+    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn accounts(&self) -> Receiver<Result<Accounts, String>>;
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn fields(&self) -> Receiver<Result<Fields, String>> {
         std::sync::mpsc::channel().1
@@ -344,24 +358,38 @@ pub trait Prw {
         self.fields()
     }
 
-    fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>>;
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>>;
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn check_access(&self) -> Receiver<Result<Access, String>>;
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn test_jira(
         &self,
-        site: String,
-        email: String,
-        token: String,
-    ) -> Receiver<Result<String, String>>;
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>>;
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>>;
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>>;
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn look(&self) -> Receiver<Result<Appearance, String>> {
         std::sync::mpsc::channel().1
@@ -371,23 +399,41 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn welcome(&self) -> Receiver<Result<Welcome, String>>;
+    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>>;
+    fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>>;
+    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn acknowledge_errors(&self, which: Acknowledge) -> Receiver<Result<String, String>>;
+    fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn health(&self, fresh: bool) -> Receiver<Result<Health, String>>;
+    fn health(&self, _fresh: bool) -> Receiver<Result<Health, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn activity(&self, ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>>;
+    fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>>;
+    fn logs(&self, _ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>>;
+    fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
 
-    fn session_screen(&self, id: String, since: String) -> Receiver<Result<Screen, String>>;
+    fn session_screen(&self, _id: String, _since: String) -> Receiver<Result<Screen, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn session_size(
         &self,
@@ -446,7 +492,9 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>>;
+    fn reveal(&self, _reveal: Reveal) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     fn tool_read(&self, _path: String) -> Receiver<Told> {
         std::sync::mpsc::channel().1

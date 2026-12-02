@@ -30,3 +30,32 @@ fn chat_keeps_pasted_tokens_as_typed() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_chat_with_a_name_arg_names_its_session_so() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-name-{}", std::process::id()));
+    let state_dir = StateDir::new(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    let mut chat = Chat {
+        id: "0a1b2c3d".into(),
+        spec: "Chat".into(),
+        args: json!({"name": "pr-watch-dev"}),
+        session: String::new(),
+        state: "stopped".into(),
+        hold: String::new(),
+        at: 0,
+        last: 0,
+        seen: 0,
+    };
+    assert_eq!(
+        ChatSession::of(&state_dir, &chat).name(&conn),
+        "pr-watch-dev"
+    );
+    chat.args = json!({});
+    assert_eq!(
+        ChatSession::of(&state_dir, &chat).name(&conn),
+        "0a1b2c3d-chat"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

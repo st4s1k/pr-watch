@@ -1,7 +1,9 @@
 use crate::chat::{ChatRecord, Thread};
 use crate::chatinput::ChatInput;
 use crate::chatlook::ChatLook;
+use crate::chatpane::ChatGo;
 use crate::chatsurface::{ChatSurface, Pressed};
+use crate::desk::Desk;
 use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
 use crate::prw::{Prw, Told};
@@ -289,6 +291,25 @@ impl ChatState {
         }
         let answer = prw.tool_post(path.into(), body);
         self.pressing.push(Pressing { doing, answer });
+    }
+
+    pub fn go(&mut self, prw: &dyn Prw, desk: &dyn Desk, go: Option<ChatGo>) -> Option<String> {
+        match go {
+            Some(ChatGo::Clear) => self.clear(prw),
+            Some(ChatGo::Send) => self.send(prw),
+            Some(ChatGo::Say(text)) => self.say(prw, &text),
+            Some(ChatGo::Again) => self.start_again(prw),
+            Some(ChatGo::Stop) => self.act(prw, "/api/chat/stop", serde_json::json!({})),
+            Some(ChatGo::End) => self.act(prw, "/api/chat/close", serde_json::json!({})),
+            Some(ChatGo::Undo(n)) => self.undo(prw, n),
+            Some(ChatGo::Card(n, label)) => self.card(prw, n, &label),
+            Some(ChatGo::Widget(n, id)) => return self.widget(prw, n, &id),
+            Some(ChatGo::WidgetWrite(n, id, held)) => self.write_widget(n, &id, held),
+            Some(ChatGo::CloseWidget(n)) => self.close_widget(prw, n),
+            Some(ChatGo::Files) => self.pick(desk.pick_files()),
+            _ => {}
+        }
+        None
     }
 
     pub fn send(&mut self, prw: &dyn Prw) {

@@ -45,9 +45,9 @@ pub enum Fix {
     Memory,
 }
 
-const FLAG: &str = "state/.settle-clear";
+pub(crate) const FLAG: &str = "state/.settle-clear";
 const ASKED: &str = "state/.settle-asked";
-const STALE_SECS: u64 = 300;
+pub(crate) const STALE_SECS: u64 = 300;
 const GRANTS: &str = "state/.settle-grant";
 const LOG: &str = "state/settle-resume.log";
 const GRANT_WAIT_MS: u64 = 2000;
@@ -237,7 +237,11 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::create_dir_all(&done)?;
         fs::rename(&topic, done.join(format!("{}.md", s.topic)))?;
     }
-    write(&DevHome::of(tools).join(FLAG), "")
+    write(&DevHome::of(tools).join(FLAG), &flag_owner())
+}
+
+fn flag_owner() -> String {
+    std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
 }
 
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
@@ -246,7 +250,11 @@ fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.elapsed().ok());
-    if fs::remove_file(&flag).is_ok() && age.is_some_and(|a| a.as_secs() <= STALE_SECS) {
+    let dock_owned = fs::read_to_string(&flag).is_ok_and(|owner| DevChat::is_name(owner.trim()));
+    if !dock_owned
+        && fs::remove_file(&flag).is_ok()
+        && age.is_some_and(|a| a.as_secs() <= STALE_SECS)
+    {
         return Some("clear");
     }
     ask(tools, hook)

@@ -11,6 +11,20 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session can view the image files a PR adds
+
+- **Added** A review session can now open a screenshot a PR adds. `prw read save <repo> <pr> <path> <file>` saves
+  the file at the PR's head into the session's scratchpad, and the Read tool opens it.
+- **Fixed** A review no longer fails on `curl` or `gh api --output` when it wants to compare a PR's pictures with the
+  numbers in the PR.
+
+### A review session can view the image files a PR adds
+
+- **Added** A review session can now open a screenshot a PR adds. `prw read save <repo> <pr> <path> <file>` saves
+  the file at the PR's head into the session's scratchpad, and the Read tool opens it.
+- **Fixed** A review no longer fails on `curl` or `gh api --output` when it wants to compare a PR's pictures with the
+  numbers in the PR.
+
 ### Health says when the checks stopped
 
 - **Added** Health says when the checks stopped for over 30 minutes. It shows under "Last check". Manual checks never say it.

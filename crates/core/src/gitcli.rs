@@ -280,6 +280,27 @@ impl Git for GitCli {
         Ok(out)
     }
 
+    fn save(&self, dir: &Path, rev: &str, path: &str, file: &Path) -> Result<(), Failed> {
+        let out = Command::new(&self.program)
+            .args(["show", &format!("{rev}:{path}")])
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(Failed::Said(
+                err.lines()
+                    .last()
+                    .unwrap_or("git failed")
+                    .trim()
+                    .to_string(),
+            ));
+        }
+        std::fs::write(file, &out.stdout)
+            .map_err(|why| Failed::Said(format!("{} was not written ({why})", file.display())))
+    }
+
     fn log(
         &self,
         dir: &Path,

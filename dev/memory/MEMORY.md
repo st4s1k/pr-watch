@@ -28,3 +28,4 @@
 - [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into its owner item, or remove
 - [Source order](source-order.md) — Antigravity > subscription > API credit last (monthly gift); pools to 0 %; back to Antigravity on reset; gate share
 - [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains
+- [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep things moving, build blockers here with an agent

@@ -2,8 +2,8 @@ use prw_core::claudecli::ClaudeCli;
 use prw_core::notify::HostNotifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
-use prw_core::session::client::Client;
 use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::{door, keep};
 use prw_errors::Report;
@@ -164,11 +164,14 @@ impl Start {
     pub fn workers(ctx: &Ctx, state_dir: &StateDir) -> Result<Vec<String>, Failure> {
         let mut prs = Self::running(ctx)?;
         let paused = ReviewPass::keys_in(ctx, "paused")?;
+        let host = SessionHost::new(state_dir);
+        let close = Close::of(state_dir, &host, &HostPrograms);
         for session in Record::live(ctx.conn).map_err(wire::refused)? {
             let pr = session.pr;
             if !pr.is_empty()
                 && !prs.contains(&pr)
-                && Close::holders(ctx, state_dir, &pr)?
+                && close
+                    .holders(ctx, &pr)?
                     .iter()
                     .any(|holder| holder.takes_worker(&paused, &pr))
             {
@@ -265,17 +268,17 @@ impl Start {
             short: short.is_some(),
             pass,
         };
+        let host = SessionHost::new(state_dir);
         let go = || {
             if picture.mine {
-                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-                    .start_resuming(&job)
+                Launcher::of(state_dir, &host, &HostPrograms).start_resuming(&job)
             } else {
-                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)
+                Launcher::of(state_dir, &host, &HostPrograms).start(&job)
             }
         };
         let mut started = go()?;
         if let Started::Has(older) = &started {
-            if Close::replace(ctx, state_dir, key, older)? {
+            if Close::of(state_dir, &host, &HostPrograms).replace(ctx, key, older)? {
                 started = go()?;
             }
         }
@@ -311,23 +314,23 @@ impl Start {
         }
     }
 
-    pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
+    pub fn resume(ctx: &mut Ctx, sessions: &dyn Sessions, key: &str) -> Result<(), Failure> {
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Resume, Who::App)?;
         Hold::clear(ctx.conn, key)?;
         pass.resume_next(ctx, None)?;
-        Self::tell(ctx, state_dir, key, "continue");
+        Self::tell(ctx, sessions, key, "continue");
         Ok(())
     }
 
-    pub fn tell(ctx: &Ctx, state_dir: &StateDir, key: &str, text: &str) {
+    pub fn tell(ctx: &Ctx, sessions: &dyn Sessions, key: &str, text: &str) {
         let session = ReviewPass::of(key)
             .session(ctx)
             .ok()
             .flatten()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten());
         if let Some(session) = session {
-            let _ = Client::new(state_dir).send(&session.host, text);
+            let _ = sessions.send(&session.host, text);
         }
     }
 
@@ -338,10 +341,11 @@ impl Start {
         for queue in [PRS, MINE] {
             free.insert(queue, Self::free(ctx, state_dir, queue)?);
         }
+        let host = SessionHost::new(state_dir);
         for key in ReviewPass::keys_in(ctx, "paused")? {
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
-                Self::resume(ctx, state_dir, &key)?;
+                Self::resume(ctx, &host, &key)?;
                 *free.entry(Self::queue_of(ctx, &key)).or_default() -= 1;
             }
         }

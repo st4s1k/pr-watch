@@ -4821,6 +4821,7 @@ dependencies = [
 name = "prw-reviews"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "prw-errors",
  "prw-jira",

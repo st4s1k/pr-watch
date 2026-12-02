@@ -122,7 +122,12 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         auto_merge: false,
         auto_rebase: false,
     };
-    Act::settle(&mut ctx, &state_dir).unwrap();
+    Act::settle(
+        &mut ctx,
+        &state_dir,
+        &prw_core::sessions::MockSessions::new(),
+    )
+    .unwrap();
 
     assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Ended));
     assert_eq!(w.last_pass_move(), ("hung".to_string(), "app".to_string()));
@@ -147,7 +152,12 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         auto_merge: false,
         auto_rebase: false,
     };
-    Act::settle(&mut ctx, &state_dir).unwrap();
+    Act::settle(
+        &mut ctx,
+        &state_dir,
+        &prw_core::sessions::MockSessions::new(),
+    )
+    .unwrap();
 
     assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Ended));
     assert_eq!(

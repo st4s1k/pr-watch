@@ -18,6 +18,8 @@ use crate::rules::{self, QUEUES};
 use crate::short::Kind;
 use crate::start::Start;
 use crate::start::MINE;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 
 pub const CARD: &str = "reviewcard";
 const RUNNING: &str = "reviewrunning";
@@ -131,6 +133,8 @@ impl View {
         let order = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
         let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
         let working = Start::workers(ctx, state_dir)?;
+        let host = SessionHost::new(state_dir);
+        let close = Close::of(state_dir, &host, &HostPrograms);
         let mut places = std::collections::HashMap::<&str, usize>::new();
         let mut cards: Vec<(String, Value)> = Vec::new();
         for (index, key) in order.iter().enumerate() {
@@ -151,7 +155,7 @@ impl View {
                 *count
             });
             let blocker = if held.is_empty() && !waits {
-                Close::holder(ctx, state_dir, key)?.map(|holder| holder.card())
+                close.holder(ctx, key)?.map(|holder| holder.card())
             } else {
                 None
             };

@@ -1,6 +1,146 @@
+use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
+use prw_core::programs::MockPrograms;
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
 use prw_core::store;
+use prw_core::table::Registry;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
+
+static RUN: AtomicU32 = AtomicU32::new(0);
+
+const KEY: &str = "orders#301";
+const NOW: i64 = 1_000_000;
+
+struct World {
+    dir: PathBuf,
+    conn: Connection,
+    reg: Registry,
+    reads: MockPrReads,
+    writes: MockPrWrites,
+    programs: MockPrograms,
+}
+
+impl World {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "prw-rv-session-{}-{}",
+            std::process::id(),
+            RUN.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let conn = store::open(&StateDir::new(&dir).db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        crate::register(&mut reg);
+        Self {
+            dir,
+            conn,
+            reg,
+            reads: MockPrReads::new(),
+            writes: MockPrWrites::new(),
+            programs: MockPrograms::new(),
+        }
+    }
+
+    fn claimed(mut self) -> Self {
+        Claim::take(
+            &mut self.conn,
+            KEY,
+            Claim::new("s1", "h301", "ann", NOW),
+            false,
+        )
+        .unwrap();
+        self
+    }
+
+    fn locked(mut self, id: &str) -> Self {
+        Lock {
+            id: id.into(),
+            session: "s1".into(),
+            head: "h301".into(),
+            step: 2,
+            began: NOW - 60,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(&mut self.conn, KEY)
+        .unwrap();
+        self
+    }
+
+    fn facts(&mut self, author: &str) {
+        let author = author.to_string();
+        self.reads.expect_facts().returning(move |_, _| {
+            Ok(Facts {
+                open: true,
+                head: "h301".into(),
+                author: author.clone(),
+                base: "main".into(),
+                default_branch: "main".into(),
+            })
+        });
+    }
+
+    fn run<T>(&mut self, act: impl FnOnce(&SessionWords, &mut Ctx) -> T) -> T {
+        let state_dir = StateDir::new(&self.dir);
+        let words = SessionWords::new(&state_dir, &self.reads, &self.writes, &self.programs);
+        let mut ctx = Ctx {
+            conn: &mut self.conn,
+            state_dir: &state_dir,
+            reg: &self.reg,
+            now: NOW,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase: false,
+        };
+        act(&words, &mut ctx)
+    }
+
+    fn file(&self, name: &str, text: &str) -> String {
+        std::fs::create_dir_all(&self.dir).unwrap();
+        let file = self.dir.join(name);
+        std::fs::write(&file, text).unwrap();
+        file.to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn repo() -> Repo {
+    Repo {
+        repo: "acme/orders".into(),
+        name: "orders".into(),
+        host: "github.com".into(),
+        me: "me".into(),
+        folder: String::new(),
+    }
+}
+
+fn pr() -> PrKey {
+    KEY.parse().unwrap()
+}
+
+fn thread(id: &str, comments: &[(&str, &str)]) -> Thread {
+    Thread {
+        id: id.into(),
+        resolved_by: None,
+        outdated: false,
+        place: "src/a.rs:4".into(),
+        link: String::new(),
+        comments: comments
+            .iter()
+            .map(|(who, said)| (who.to_string(), said.to_string()))
+            .collect(),
+    }
+}
 
 #[test]
 fn pass_head_is_the_claims_head_only_for_its_own_session() {
@@ -15,4 +155,225 @@ fn pass_head_is_the_claims_head_only_for_its_own_session() {
     assert_eq!(head("s2"), None);
     assert_eq!(head(""), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn threads_print_each_reply_under_its_thread() {
+    let mut w = World::new();
+    w.reads.expect_threads().returning(|_, _| {
+        Ok(vec![thread(
+            "t-1",
+            &[
+                ("me", "Rename it."),
+                ("vic", "Done."),
+                ("roman", "Not yet."),
+            ],
+        )])
+    });
+    let said = w.run(|words, _| words.threads(&repo(), &pr())).unwrap();
+    assert_eq!(
+        said,
+        "t-1 open src/a.rs:4 me: Rename it.\n  vic: Done.\n  roman: Not yet.\n"
+    );
+}
+
+#[test]
+fn resolve_refuses_a_thread_another_reviewer_began() {
+    let mut w = World::new();
+    w.reads
+        .expect_thread_starter()
+        .returning(|_, _| Ok(Some("vic".into())));
+    let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
+    assert!(said.unwrap_err().line.contains("begun by vic"));
+}
+
+#[test]
+fn resolve_closes_a_thread_you_began_once() {
+    let mut w = World::new();
+    w.reads
+        .expect_thread_starter()
+        .returning(|_, _| Ok(Some("me".into())));
+    w.writes
+        .expect_resolve()
+        .withf(|_, thread| thread == "t-3")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
+    assert_eq!(said.unwrap(), "t-3: resolved\n");
+}
+
+#[test]
+fn hide_folds_the_review_away_once() {
+    let mut w = World::new();
+    w.writes
+        .expect_hide_review()
+        .withf(|_, number, id| *number == 301 && id == "77")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let said = w.run(|words, _| words.hide(&repo(), &pr(), "77"));
+    assert_eq!(said.unwrap(), "review 77: folded away\n");
+}
+
+#[test]
+fn edit_changes_the_sessions_own_inline_comment_once_with_its_text() {
+    let mut w = World::new().claimed();
+    let file = w.file("note.md", "Rename this, and its test.");
+    w.reads
+        .expect_comment_author()
+        .returning(|_, _| Ok(Some("me".into())));
+    w.writes
+        .expect_edit_inline()
+        .withf(|_, id, body| id == "17375" && body == "Rename this, and its test.")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17375", &file));
+    assert_eq!(said.unwrap(), "comment 17375: edited\n");
+}
+
+#[test]
+fn edit_refuses_a_comment_another_account_wrote() {
+    let mut w = World::new().claimed();
+    let file = w.file("note.md", "Rename this.");
+    w.reads
+        .expect_comment_author()
+        .returning(|_, _| Ok(Some("vic".into())));
+    let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17376", &file));
+    assert!(said.unwrap_err().line.contains("written by vic"));
+}
+
+#[test]
+fn a_claim_on_your_own_pr_is_refused_as_private() {
+    let mut w = World::new();
+    w.facts("me");
+    let said = w.run(|words, ctx| words.claim_pr(ctx, &repo(), &pr(), "s1", None, true));
+    assert!(said.unwrap_err().line.contains("your own PR"));
+    assert!(Claim::held(&w.conn, KEY, NOW).unwrap().is_none());
+}
+
+#[test]
+fn a_claim_on_a_teammates_pr_is_kept_at_the_head_github_names() {
+    let mut w = World::new();
+    w.facts("ann");
+    let said = w.run(|words, ctx| words.claim_pr(ctx, &repo(), &pr(), "s1", None, true));
+    assert_eq!(said.unwrap(), "orders#301: claimed at h301\n");
+    let claim = Claim::held(&w.conn, KEY, NOW).unwrap().unwrap();
+    assert_eq!(
+        (claim.session.as_str(), claim.head.as_str()),
+        ("s1", "h301")
+    );
+}
+
+#[test]
+fn a_post_sends_one_comment_review_with_each_finding_at_the_claims_head() {
+    let mut w = World::new().claimed();
+    let file = w.file(
+        "findings.json",
+        r#"{"body": "", "comments": [
+            {"path": "src/a.rs", "line": 4, "body": "Rename this."},
+            {"path": "src/b.rs", "line": 9, "body": "Drop this.", "existing": true}]}"#,
+    );
+    w.writes
+        .expect_review()
+        .withf(|_, number, event, head, body, inline| {
+            let said: Vec<(&str, u64, &str)> = inline
+                .iter()
+                .map(|one| (one.path.as_str(), one.line, one.body.as_str()))
+                .collect();
+            *number == 301
+                && *event == ReviewEvent::Comment
+                && head == "h301"
+                && body.is_empty()
+                && said
+                    == [
+                        ("src/a.rs", 4, "Rename this."),
+                        ("src/b.rs", 9, "Already there: Drop this."),
+                    ]
+        })
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5501".into()));
+    let said = w.run(|words, ctx| words.post(ctx, &repo(), &pr(), "s1", &file));
+    assert_eq!(
+        said.unwrap(),
+        "orders#301: 2 comments posted in review 5501\n"
+    );
+}
+
+#[test]
+fn a_heartbeat_moves_the_lock_to_its_step_and_edits_it_once() {
+    let mut w = World::new().claimed().locked("9001");
+    w.reads
+        .expect_standing()
+        .returning(|_, _, _| Ok(Standing::Active));
+    w.writes
+        .expect_edit_review()
+        .withf(|_, _, id, body| id == "9001" && body.contains("step 4 of 6"))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    let beat = Beat {
+        session: "s1",
+        step: Some("4"),
+        detail: None,
+        waiting: None,
+        skips: vec![],
+    };
+    let said = w.run(|words, ctx| words.heartbeat(ctx, &repo(), &pr(), &beat));
+    assert_eq!(said.unwrap(), "orders#301: lock at step 4 of 6\n");
+    assert_eq!(
+        Lock::get(&w.conn, KEY).unwrap().map(|lock| lock.step),
+        Some(4)
+    );
+}
+
+#[test]
+fn a_release_takes_the_lock_off_once_and_frees_the_claim() {
+    let mut w = World::new().claimed().locked("9001");
+    w.reads.expect_review_off().returning(|_, _, _| false);
+    w.writes
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.writes
+        .expect_dismiss()
+        .withf(|_, _, id, _| id == "9001")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let said = w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"));
+    assert_eq!(said.unwrap(), "orders#301: released\n");
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    assert!(Claim::held(&w.conn, KEY, NOW).unwrap().is_none());
+}
+
+#[test]
+fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
+    let mut w = World::new().claimed().locked("9001");
+    w.reads.expect_review_off().returning(|_, _, _| false);
+    w.writes
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Refused(Why("HTTP 422".into())));
+    let said = w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"));
+    assert!(said.unwrap_err().line.contains("HTTP 422"));
+    assert!(Claim::held(&w.conn, KEY, NOW).unwrap().is_none());
+}
+
+#[test]
+fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
+    let mut w = World::new().locked("9001");
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+    w.reads.expect_review_off().returning(|_, _, _| false);
+    w.writes
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.writes
+        .expect_dismiss()
+        .withf(|_, _, id, _| id == "9001")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    assert!(w.run(|words, ctx| words.sweep(ctx) == 1));
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
 }

@@ -1,5 +1,16 @@
-use super::EndPass;
-use prw_core::github::Thread;
+use super::*;
+use crate::claim::Triage;
+use prw_core::door::Call;
+use prw_core::github::{Facts, Why};
+use prw_core::programs::MockPrograms;
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
+use prw_core::store;
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 fn thread(link: &str, resolved: bool) -> Thread {
     Thread {
@@ -131,4 +142,366 @@ fn a_first_line_that_only_starts_with_head_stays() {
         EndPass::framed("abc1234def", true, "Headers are wrong."),
         "**Triage: head `abc1234`.**\n\nHeaders are wrong."
     );
+}
+
+static RUN: AtomicU32 = AtomicU32::new(0);
+
+const KEY: &str = "orders#301";
+const NOW: i64 = 1_000_000;
+
+struct World {
+    dir: PathBuf,
+    conn: Connection,
+    reg: Registry,
+    reads: MockPrReads,
+    writes: MockPrWrites,
+    programs: MockPrograms,
+}
+
+impl World {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "prw-rv-endpass-{}-{}",
+            std::process::id(),
+            RUN.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let conn = store::open(&StateDir::new(&dir).db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        crate::register(&mut reg);
+        let mut w = Self {
+            dir,
+            conn,
+            reg,
+            reads: MockPrReads::new(),
+            writes: MockPrWrites::new(),
+            programs: MockPrograms::new(),
+        };
+        w.running();
+        w
+    }
+
+    fn running(&mut self) {
+        for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+            Call {
+                tbl: "pr",
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut self.conn, &self.reg, NOW)
+            .unwrap();
+        }
+        self.run(|_, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, "s1", false).unwrap();
+        });
+        Claim::take(
+            &mut self.conn,
+            KEY,
+            Claim::new("s1", "h301", "ann", NOW),
+            false,
+        )
+        .unwrap();
+        Plan {
+            limits: vec!["checked nothing more".into()],
+            ..Plan::default()
+        }
+        .save(&mut self.conn, KEY)
+        .unwrap();
+        Lock {
+            id: "9001".into(),
+            session: "s1".into(),
+            head: "h301".into(),
+            step: 6,
+            began: NOW - 600,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(&mut self.conn, KEY)
+        .unwrap();
+    }
+
+    fn facts(&mut self, head: &str, base: &str) {
+        let (head, base) = (head.to_string(), base.to_string());
+        self.reads.expect_facts().returning(move |_, _| {
+            Ok(Facts {
+                open: true,
+                head: head.clone(),
+                author: "ann".into(),
+                base: base.clone(),
+                default_branch: "main".into(),
+            })
+        });
+    }
+
+    fn full(&self) {
+        std::fs::write(
+            StateDir::new(&self.dir).config(),
+            r#"{"me": "me", "review_level": "full", "auto_approve": true,
+                "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        )
+        .unwrap();
+    }
+
+    fn no_threads(&mut self) {
+        self.reads.expect_threads().returning(|_, _| Ok(vec![]));
+    }
+
+    fn lock_comes_off(&mut self) {
+        self.reads.expect_review_off().returning(|_, _, _| false);
+        self.writes
+            .expect_edit_review()
+            .withf(|_, _, id, _| id == "9001")
+            .times(1)
+            .returning(|_, _, _, _| Wrote::Done("9001".into()));
+        self.writes
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .times(1)
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+    }
+
+    fn run<T>(&mut self, act: impl FnOnce(&EndPass, &mut Ctx) -> T) -> T {
+        let state_dir = StateDir::new(&self.dir);
+        let end = EndPass::new(&state_dir, &self.reads, &self.writes, &self.programs);
+        let mut ctx = Ctx {
+            conn: &mut self.conn,
+            state_dir: &state_dir,
+            reg: &self.reg,
+            now: NOW,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase: false,
+        };
+        act(&end, &mut ctx)
+    }
+
+    fn end(&mut self, verdict: &str) -> Result<String, Failure> {
+        self.run(|end, ctx| {
+            end.run(
+                ctx,
+                &repo(),
+                &pr(),
+                &Ask {
+                    session: "s1",
+                    head: "h301",
+                    verdict,
+                    note: None,
+                    no_mark: false,
+                },
+            )
+        })
+    }
+
+    fn asked(&mut self) {
+        self.programs
+            .expect_prw()
+            .returning(|_| Err(std::io::Error::other("not here")));
+        let _ = self.end("comment");
+    }
+
+    fn finish(&mut self) {
+        self.run(|end, ctx| end.finish(ctx, &repo(), &pr()))
+            .unwrap();
+    }
+
+    fn reviewed(&self) -> Option<String> {
+        Claim::reviewed(&self.conn, KEY).unwrap()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn repo() -> Repo {
+    Repo {
+        repo: "acme/orders".into(),
+        name: "orders".into(),
+        host: "github.com".into(),
+        me: "me".into(),
+        folder: String::new(),
+    }
+}
+
+fn pr() -> PrKey {
+    KEY.parse().unwrap()
+}
+
+const NOTHING_OUT: &str = "**Triage: head `h301`.** Nothing outstanding.";
+
+#[test]
+fn an_approval_off_the_default_branch_is_refused_and_nothing_starts() {
+    let mut w = World::new();
+    w.full();
+    w.facts("h301", "release");
+    w.no_threads();
+    let said = w.end("approve");
+    assert!(said
+        .unwrap_err()
+        .line
+        .contains("Base is not the default branch"));
+}
+
+#[test]
+fn a_request_when_every_open_finding_is_already_there_is_refused() {
+    let mut w = World::new();
+    w.full();
+    w.reads.expect_threads().returning(|_, _| {
+        Ok(vec![Thread {
+            comments: vec![("me".into(), format!("{}Drop this.", Thread::EXISTING))],
+            ..thread("a", false)
+        }])
+    });
+    let said = w.end("request");
+    assert!(said.unwrap_err().line.contains("Already there"));
+}
+
+#[test]
+fn an_end_starts_the_posting_once_with_its_pr_and_state_folder() {
+    let mut w = World::new();
+    let folder = w.dir.to_string_lossy().into_owned();
+    w.programs
+        .expect_prw()
+        .withf(move |args| {
+            args == [
+                "review",
+                "finish",
+                "orders",
+                "301",
+                "--state-dir",
+                folder.as_str(),
+            ]
+        })
+        .times(1)
+        .returning(|_| Err(std::io::Error::other("not here")));
+    let said = w.end("comment");
+    assert_eq!(said.unwrap_err().line, "the posting cannot start: not here");
+}
+
+#[test]
+fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
+    let mut w = World::new();
+    w.asked();
+    w.facts("h301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .withf(|_, number, event, head, body, inline| {
+            *number == 301
+                && *event == ReviewEvent::Comment
+                && head == "h301"
+                && body == NOTHING_OUT
+                && inline.is_empty()
+        })
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.finish();
+    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(
+        Triage::get(&w.conn, KEY).unwrap(),
+        Some(Triage {
+            id: "5502".into(),
+            review: true
+        })
+    );
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+}
+
+#[test]
+fn a_head_that_moved_gets_no_verdict_and_the_read_head_is_marked() {
+    let mut w = World::new();
+    w.asked();
+    w.facts("h302", "main");
+    w.lock_comes_off();
+    w.finish();
+    assert_eq!(w.reviewed(), Some("h301".into()));
+}
+
+#[test]
+fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
+    let mut w = World::new();
+    w.asked();
+    w.facts("h301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
+    w.reads.expect_reviews().returning(|_, _| {
+        Ok(vec![
+            json!({"id": 5503, "user": {"login": "me"}, "state": "COMMENTED",
+                   "commit_id": "h301", "body": NOTHING_OUT}),
+        ])
+    });
+    w.finish();
+    assert_eq!(
+        Triage::get(&w.conn, KEY).unwrap().map(|triage| triage.id),
+        Some("5503".into())
+    );
+    assert_eq!(w.reviewed(), Some("h301".into()));
+}
+
+#[test]
+fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
+    let mut w = World::new();
+    Triage {
+        id: "4400".into(),
+        review: true,
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+    w.asked();
+    w.facts("h301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.writes
+        .expect_hide_review()
+        .withf(|_, number, id| *number == 301 && id == "4400")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    w.finish();
+    assert_eq!(w.reviewed(), Some("h301".into()));
+}
+
+#[test]
+fn a_deleted_old_triage_note_does_not_fail_the_end() {
+    let mut w = World::new();
+    Triage {
+        id: "7001".into(),
+        review: false,
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+    w.asked();
+    w.facts("h301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.writes
+        .expect_delete_comment()
+        .withf(|_, id| id == "7001")
+        .times(1)
+        .returning(|_, _| Wrote::Refused(Why("HTTP 404".into())));
+    w.finish();
+    assert_eq!(w.reviewed(), Some("h301".into()));
 }

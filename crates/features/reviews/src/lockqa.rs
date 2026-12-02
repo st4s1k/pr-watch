@@ -95,7 +95,7 @@ impl Plan {
             .unwrap_or_default())
     }
 
-    fn save(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub(crate) fn save(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(format!("{PLAN}: {why}")))?;
         keep::Keep::on(conn).note_put(PLAN, key, &text)
     }

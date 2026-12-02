@@ -17,7 +17,8 @@ pub struct CloudTask {
 pub enum CloudEnd {
     Built(String),
     Failed(String),
-    Blocked,
+    NeedsApp,
+    Blocked(String),
     Silent,
     Stopped,
 }
@@ -30,9 +31,13 @@ impl Cloud {
         t: &CloudTask,
         (answer, ends, item): (&str, &str, &str),
     ) -> CloudEnd {
-        let out = w.cloud_start(&t.task);
-        let Some(link) = Self::link_of(&out) else {
-            return CloudEnd::Blocked;
+        let start = w.cloud_start(&t.task);
+        let Some(link) = Self::link_of(&start.said) else {
+            return if start.names_app() {
+                CloudEnd::NeedsApp
+            } else {
+                CloudEnd::Blocked(start.words())
+            };
         };
         w.write(&format!("{answer}.source"), &SourceFile::cloud(&link));
         let started = format!("{}\n", w.seconds());

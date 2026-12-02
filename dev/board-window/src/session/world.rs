@@ -1,6 +1,7 @@
 use super::agy::Agy;
 use super::agylog::AgyLog;
 use super::chain::Chain;
+use super::cloudstart::CloudStart;
 use super::company::Company;
 use super::ends::Ends;
 use super::flags::Flags;
@@ -683,7 +684,7 @@ impl World for Real {
         self.commit_in(&dirs, sha)
     }
 
-    fn cloud_start(&mut self, task: &str) -> String {
+    fn cloud_start(&mut self, task: &str) -> CloudStart {
         let main = self.tools().parent().unwrap_or(self.tools()).to_path_buf();
         let on = self
             .ship
@@ -691,18 +692,9 @@ impl World for Real {
             .branch
             .run(&main, &["branch", "--show-current"], "");
         if on.stdout.trim() != "main" {
-            return "Not uploading: the main checkout is not on main".to_string();
+            return CloudStart::said("Not uploading: the main checkout is not on main");
         }
-        let mut claude = Command::new(Self::bin("claude"));
-        claude.args(["--cloud", task]).current_dir(&main);
-        match Process::output_within(&mut claude, CLOUD_START_LIMIT) {
-            Ok(Some(ran)) => format!(
-                "{}{}",
-                String::from_utf8_lossy(&ran.stdout),
-                String::from_utf8_lossy(&ran.stderr)
-            ),
-            _ => String::new(),
-        }
+        CloudStart::run(&Self::bin("claude"), task, &main, CLOUD_START_LIMIT)
     }
 
     fn cloud_tip(&mut self, branch: &str) -> Option<(String, String)> {

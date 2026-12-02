@@ -90,3 +90,27 @@ fn json_carries_the_times_line_as_of_now() {
     let said = record().json()["times"].as_str().map(str::to_string);
     assert_eq!(said, Some(record().times(clock::now())));
 }
+
+#[test]
+fn a_repo_that_works_again_closes_only_its_own_record() {
+    let dir =
+        StateDir::new(std::env::temp_dir().join(format!("prw-recover-{}", std::process::id())));
+    for repo in ["docs", "web"] {
+        let mut report = crate::Report::new("watcher", "error", &format!("{repo} failing"));
+        report.repo = Some(repo.into());
+        report.quiet = true;
+        report.send(&dir);
+    }
+    Record::recovered_repo(&dir, "watcher", "docs");
+    let all = Record::list_in(&store::open(&dir.db()).unwrap(), true).unwrap();
+    let open = |repo: &str| {
+        all.iter()
+            .find(|record| record.repo.as_deref() == Some(repo))
+            .unwrap()
+            .recovered_at
+            .is_none()
+    };
+    assert!(!open("docs"));
+    assert!(open("web"));
+    let _ = std::fs::remove_dir_all(dir.db().parent().unwrap());
+}

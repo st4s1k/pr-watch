@@ -1261,15 +1261,9 @@ mod pr_state {
         let broken = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(broken.code, 0, "{}", broken.err);
         let broken = broken.json();
-        let failed = broken["failed"].as_array().unwrap();
-        assert_eq!(failed.len(), 1);
-        assert_eq!(failed[0]["repo"], "auth");
         assert!(
-            failed[0]["why"]
-                .as_str()
-                .unwrap()
-                .contains("reading auth failed"),
-            "{broken}"
+            broken["failed"].as_array().unwrap().is_empty(),
+            "a 502 is a wait: the repo is skipped, not failed: {broken}"
         );
         assert!(broken["prs"]
             .as_array()

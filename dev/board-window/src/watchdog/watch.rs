@@ -59,6 +59,7 @@ impl Watch {
                 Daily::finder_due(w);
             });
             Watch::guarded(w, "groom look", Daily::groom_look);
+            Watch::guarded(w, "dig look", Daily::dig_look);
             Watch::guarded(w, "orphan net", |w| w.orphan_net());
             Watch::guarded(w, "target net", |w| w.target_net());
         }

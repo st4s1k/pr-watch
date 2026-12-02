@@ -136,7 +136,13 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
         json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}),
     );
     let s = read_in(&t);
-    assert_eq!(s.jobs.len(), 5);
+    assert_eq!(s.jobs.len(), 6);
+    let dig = &s.jobs["dig"];
+    assert_eq!(
+        (dig.model.as_deref(), dig.effort.as_deref()),
+        (Ok("opus"), Ok("high")),
+        "the dig defaults to Opus at high, never Fable"
+    );
     let finder = &s.jobs["finder"];
     assert_eq!(
         (finder.model.as_deref(), finder.effort.as_deref()),
@@ -192,7 +198,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let rec = prw_dev::Recorder::new();
     let mut h = common::running(saved(), &rec, WIDE);
     fold(&mut h, "Jobs settings");
-    for job in ["groom", "docsweep", "doctor", "triage", "finder"] {
+    for job in ["groom", "dig", "docsweep", "doctor", "triage", "finder"] {
         h.get_by_label(&format!("{job} model"));
         h.get_by_label(&format!("{job} effort"));
         h.get_by_label(&format!("source {job}"));

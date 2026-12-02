@@ -138,11 +138,11 @@ impl Press {
                     }
                 });
             }
-            "groom-check" | "docsweep" if word(1) == "start" => {
-                let key = if word(0) == "groom-check" {
-                    "groom"
-                } else {
-                    "docsweep"
+            "groom-check" | "docsweep" | "dig" if word(1) == "start" => {
+                let key = match word(0) {
+                    "groom-check" => "groom",
+                    "dig" => "dig",
+                    _ => "docsweep",
                 };
                 let mut jobs = crate::read::jobs(read);
                 if let Some(j) = jobs.iter_mut().find(|j| j.key == key) {

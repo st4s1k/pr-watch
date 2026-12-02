@@ -24,6 +24,8 @@ impl Tips {
         ("Run now", "groom", "Starts the model sweep of the queues now, in its own tmux session: the due one, else a weekly one over every live item. It uses Claude."),
         ("Running", "groom", "A sweep runs now (tmux pr-watch-groom-sweep). Another cannot start until it ends."),
         ("Run now", "docsweep", "Starts the docs sweep now, in its own tmux session. It uses Claude."),
+        ("Run now", "dig", "Starts the next queued dig now, in its own tmux session. It uses Claude."),
+        ("Running", "dig", "A dig runs now (tmux pr-watch-dig). The next starts when it ends."),
         ("Running", "docsweep", "A docs sweep runs now (tmux pr-watch-docs-sweep). Another cannot start until it ends."),
         ("Pause", "", ""),
         ("Resume", "", ""),

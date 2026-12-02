@@ -82,6 +82,7 @@ pub(crate) fn sonar_text(
     path: &str,
     data: Option<&str>,
 ) -> Result<String, Error> {
+    super::sonar::used_now();
     let mut cmd = Command::new(sonar);
     cmd.args(["api", verb, path]);
     if let Some(data) = data {

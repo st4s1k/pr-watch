@@ -16,8 +16,8 @@ mod your_call_rebase {
     use prw_core::table::Registry;
     use serde_json::json;
 
-    const KEY: &str = "acme-orders#1";
-    const NOW: i64 = 1_000_000;
+    pub(super) const KEY: &str = "acme-orders#1";
+    pub(super) const NOW: i64 = 1_000_000;
 
     fn hours(inside: bool) -> serde_json::Value {
         let mins = clock::local_minutes(NOW);
@@ -32,7 +32,7 @@ mod your_call_rebase {
         }
     }
 
-    fn setup(
+    pub(super) fn setup(
         name: &str,
         auto_rebase: bool,
         inside_hours: bool,
@@ -79,6 +79,7 @@ mod your_call_rebase {
     fn pic(behind_main: bool) -> Picture {
         Picture {
             key: KEY.into(),
+            ticket: "ORD-5".into(),
             mine: true,
             head: "h1".into(),
             behind_main,
@@ -96,7 +97,7 @@ mod your_call_rebase {
         }
     }
 
-    fn check(
+    pub(super) fn check(
         conn: &mut prw_core::store::Connection,
         state_dir: &prw_core::statedir::StateDir,
         reg: &Registry,
@@ -249,5 +250,62 @@ mod your_call_rebase {
             drop(conn);
             let _ = std::fs::remove_dir_all(path);
         }
+    }
+}
+
+mod gone_owner {
+    use super::your_call_rebase::{check, setup, KEY, NOW};
+
+    fn run(name: &str, entering: &str, session: Option<(&str, &str, i64)>) -> [String; 2] {
+        let (path, mut conn, reg, state_dir) = setup(
+            name,
+            false,
+            true,
+            &[("seen_reviewed", "check", "seen"), (entering, "app", "x")],
+        );
+        if let Some((kind, state, began)) = session {
+            conn.execute(
+                &format!(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+                     VALUES ('ORD-5-{kind}', '{kind}', 'ORD-5', '{KEY}', 'j-1', 'h', '', {NOW}, '{state}', {began})"
+                ),
+                [],
+            )
+            .unwrap();
+        }
+        let first = check(&mut conn, &state_dir, &reg, NOW + 30, false);
+        let second = check(&mut conn, &state_dir, &reg, NOW + 60, false);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        [first, second]
+    }
+
+    #[test]
+    fn fixing_with_an_ended_fix_session_moves_to_waits_for_github_at_the_second_check() {
+        let ended = Some(("fix", "ended", NOW));
+        assert_eq!(
+            run("gone-ended", "findings", ended),
+            ["fixing", "waits_for_github"]
+        );
+    }
+
+    #[test]
+    fn fixing_with_a_live_fix_session_stays() {
+        let live = Some(("fix", "working", NOW));
+        assert_eq!(run("gone-live", "findings", live), ["fixing", "fixing"]);
+    }
+
+    #[test]
+    fn fixing_whose_session_never_started_stays() {
+        assert_eq!(run("gone-never", "findings", None), ["fixing", "fixing"]);
+    }
+
+    #[test]
+    fn reworking_with_only_an_old_ended_build_stays() {
+        let old = Some(("build", "ended", NOW - 500));
+        assert_eq!(
+            run("gone-old-build", "change_asked", old),
+            ["reworking", "reworking"]
+        );
     }
 }

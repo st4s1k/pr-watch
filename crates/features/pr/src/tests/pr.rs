@@ -766,3 +766,74 @@ fn your_call_with_a_merge_refused_at_its_head_stays() {
     };
     assert_eq!(left_after_two_checks(refused), None);
 }
+
+const OWNED: [Pr; 3] = [Pr::Fixing, Pr::CheckFailing, Pr::Reworking];
+
+fn gone(owner_gone: bool, picture: Picture) -> Picture {
+    Picture {
+        owner_gone,
+        ..picture
+    }
+}
+
+#[test]
+fn a_gone_owner_follows_the_picture_at_the_second_check() {
+    let answered = Picture {
+        debate_unread: true,
+        ..mine()
+    };
+    assert_eq!(Fact::first(&mine()), Fact::Level);
+    assert_eq!(Fact::first(&answered), Fact::Answered);
+    for state in OWNED {
+        assert_eq!(state.moved_by(&gone(true, mine())), None, "{state:?}");
+        let twice = gone(true, checked_twice(Fact::Level, mine()));
+        assert_eq!(
+            state.moved_by(&twice),
+            Some(Pr::WaitsForGitHub),
+            "{state:?}"
+        );
+        let twice = gone(true, checked_twice(Fact::Answered, answered.clone()));
+        assert_eq!(state.moved_by(&twice), Some(Pr::InReview), "{state:?}");
+    }
+}
+
+#[test]
+fn a_live_owner_keeps_its_state_at_every_fact() {
+    for state in OWNED {
+        for picture in pictures() {
+            let fact = Fact::first(&picture);
+            let twice = gone(false, checked_twice(fact, picture.clone()));
+            assert_eq!(state.moved_by(&gone(false, picture)), None, "{state:?}");
+            assert_eq!(state.moved_by(&twice), None, "{state:?} {fact:?}");
+        }
+    }
+}
+
+#[test]
+fn a_fact_that_does_not_hold_moves_nothing() {
+    let gone_once = gone(true, checked_twice(Fact::Behind, mine()));
+    let two_facts = gone(true, checked_twice(Fact::Level, mine()));
+    assert_eq!(Fact::first(&gone_once), Fact::Level);
+    for state in OWNED {
+        assert_eq!(state.moved_by(&gone_once), None, "{state:?}");
+        assert_eq!(
+            state.moved_by(&Picture {
+                last_fact: Some(Fact::Behind),
+                ..two_facts.clone()
+            }),
+            None,
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn a_gone_owner_whose_picture_says_its_own_state_stays() {
+    let findings = Picture {
+        findings: 1,
+        ..mine()
+    };
+    assert_eq!(Fact::first(&findings), Fact::Findings);
+    let twice = gone(true, checked_twice(Fact::Findings, findings));
+    assert_eq!(Pr::Fixing.moved_by(&twice), None);
+}

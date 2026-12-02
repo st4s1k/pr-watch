@@ -567,9 +567,26 @@ impl Pr {
         }
     }
 
+    pub fn ends_with_its_owner(self) -> bool {
+        matches!(self, Pr::Fixing | Pr::CheckFailing | Pr::Reworking)
+    }
+
+    fn answer_to(self, picture: &Picture, fact: Fact) -> Answer {
+        let answer = self.answer(fact);
+        if answer == Answer::Owner
+            && picture.owner_gone
+            && self.ends_with_its_owner()
+            && fact.state() != self
+        {
+            Answer::Twice
+        } else {
+            answer
+        }
+    }
+
     pub fn moved_by(self, picture: &Picture) -> Option<Pr> {
         let fact = Fact::first(picture);
-        let moves = match self.answer(fact) {
+        let moves = match self.answer_to(picture, fact) {
             Answer::Take => true,
             Answer::Twice => picture.last_fact == Some(fact),
             Answer::Owner | Answer::Yours | Answer::Wait => false,

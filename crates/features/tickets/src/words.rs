@@ -93,7 +93,7 @@ impl Words<'_> {
         let local = LocalWork::read(state_dir, key)
             .map_err(|why| Error::Refused(format!("{key}: write $WORK/local.json first: {why}")))?;
         if let Some(part) = local.failed() {
-            return Ok(format!("{key}: stays at Local work: {} failed", part.part));
+            return Ok(format!("{key}: stays at Local work: {} failed", part.what));
         }
         let line = self.reached(reg, conn, "worked", now)?;
         let Some(yours) = local.yours() else {

@@ -79,6 +79,15 @@ Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`
 ticket is at that status, `actions.log` says `<KEY>: left in Pending, a part by hand is left: <what>`. A session that
 hands a ticket with no code back with `prw yield` makes the same move.
 
+A ticket whose plan says `By hand:` first goes to **Local work**, after Finishing. PR Watch starts a Local work session
+in the ticket's folder. It does each part a session can do on this Mac. It writes what it did and saw in a Jira
+comment and in a `## Local work <KEY> <date>` section of the ticket folder's `WORK.md`. It marks each part `pass`,
+`fail` or `yours` in `local.json`, and PR Watch reads only that file. With every part passed, the ticket moves on by
+its `merge` or `story` row, and you get no task. A failed part stays at Local work and shows on the card. A part
+marked `yours` takes the `hand` row and shows as your own task. That is another person's step, a sign-in the session
+lacks, a deploy, or a call the guard refuses. The model and effort of this session are the **Local work on a
+ticket** row in Settings.
+
 ### Open groups up to
 
 `tickets.open_up_to`, default `"Pending"`. In each active sprint on My tickets, the tickets sit in a fold per Jira

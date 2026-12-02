@@ -147,7 +147,7 @@ script here (or a pr-watch command, when it runs inside a review pass).
 
 The dev side is Rust (DECISIONS "Rust for everything but UI"). A pure function decides given a world, and the
 world beside it reads and writes for real. Every command is `prw-dev run <name>` (`board-window/src/cmds/`).
-The runner starts no node. The only Python left is `specs/ts-kept.txt`.
+The runner starts no node. `specs/ts-kept.txt` is a list; the one file it names is `dev/skills/ux-check/scripts/measure.py`.
 
 ## Usage
 
@@ -243,10 +243,8 @@ parks and the queue goes on. A release waits for the full suite.
   `board-window/src/control/holds.rs`; `held` in the same file answers "held, by whom, why" for the runners, the watchdog and the board;
   `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
-  line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
-  into holds.json at the next `start`.
-  Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`,
-  `docsweep`, `doctor` and `errors` (the errors triage). A job's Pause ends no session. Its next start waits, and a
+  line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are still read; `start` moves nothing. An old file goes when that hold is next set or cleared.
+  Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`, `docsweep`, `doctor`, `errors` (the errors triage), `finder`, `release` and `systems`. A job's Pause ends no session. Its next start waits, and a
   running session finishes. The top Pause holds every job. Under the top Pause, a Resume of one runner or job ends
   the top Pause. Every other runner and job is then paused on its own. The tests job (`suite`) keeps its one Pause and stays out of that rule.
 - Login failed (2026-10-22, the maintainer: "yes"; the account lost Claude Code access for 26 min, the health check
@@ -526,8 +524,7 @@ again from scratch. Kept: the queues, the logs, the branches. Never touched: you
 
 The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queue to Improvements how we planned" (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). The fifth runner (tmux `pr-watch-refactor`) is the bug runner's loop on
 `~/.pr-watch-dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
-`crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
-on main's head, never before a ship (above). A commit that changes a Rust or Cargo file of `dev/board-window/` or `dev/ticketboard/crates/ticketboard/` also checks that crate. It runs `cargo fmt --check` and clippy, by `--manifest-path`, before the tests. The replay check runs them too. Clippy runs through the lint gate (`prw-dev run lints <folder>`, `board-window/src/ship/lints.rs`): it fails on a warning that the folder's `clippy_baseline.json` does not count, on a count above today's, and on a count above `origin/main`'s. With no file, every warning fails. It never counts `unwrap_used` and `expect_used` in a file under a `tests/` folder. The strict lints are the tables in the root `Cargo.toml`, `dev/board-window/Cargo.toml` and `dev/ticketboard/crates/ticketboard/Cargo.toml`. `prw-dev run check` runs the gate for a changed devboard or ticket board. A commit that changes any `.rs` file under `dev/` also runs the baseline and UI rule tests in `ship`. Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take a cargo slot on this Mac (`~/.cargo/prw-test.lock` or `.2`, DECISIONS "At most two cargo builds at once on this Mac"): two cargo builds at a time; a wait is said in queue.log and the check's log with who holds it and since when.
+`crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run after each release, when `crates/` changed, never before a ship (above). A commit that changes a Rust or Cargo file of `dev/board-window/` or `dev/ticketboard/crates/ticketboard/` also checks that crate. It runs `cargo fmt --check` and clippy, by `--manifest-path`, before the tests. The replay check runs them too. Clippy runs through the lint gate (`prw-dev run lints <folder>`, `board-window/src/ship/lints.rs`): it fails on a warning that the folder's `clippy_baseline.json` does not count, on a count above today's, and on a count above `origin/main`'s. With no file, every warning fails. It never counts `unwrap_used` and `expect_used` in a file under a `tests/` folder. The strict lints are the tables in the root `Cargo.toml`, `dev/board-window/Cargo.toml` and `dev/ticketboard/crates/ticketboard/Cargo.toml`. `prw-dev run check` runs the gate for a changed devboard or ticket board. A commit that changes any `.rs` file under `dev/` also runs the baseline and UI rule tests in `ship`. Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take a cargo slot on this Mac (`~/.cargo/prw-test.lock` or `.2`, DECISIONS "At most two cargo builds at once on this Mac"): two cargo builds at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
 Builders (2026-11-04; the maintainer, 2026-11-03: "go with A"; 2026-11-08: "any lane, any count"): every build lane (App features, App bugs, Tests,
 Refactor) runs `<lane>.builders` builders, 1 when `state/sessions.json` says nothing (`"bugs": {"builders": 3}`). Builder 1 keeps the
@@ -619,7 +616,7 @@ On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between che
 ## Health, the dev board and the session
 
 - `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
-  I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
+  I healthy?" itself, eight rules (the sixth: log cleanup ran today or yesterday; the seventh and eighth: room on the builds disk and on the main disk), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
 - `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, BUILDING.md keeps

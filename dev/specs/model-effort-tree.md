@@ -88,7 +88,7 @@ count text alike; Haiku 5.5 counts about 30 % more than Haiku 4.5 did.
   step but does not take it, an offer to go on, a list of decisions that block nothing. With nobody there, the work
   stops. Anthropic's fix has two parts: a standing paragraph in the prompt from its first message, and the harness
   naming the still-open items and saying go on, at most two or three times. It concerns every Opus session that runs
-  alone: PR Watch's reviews, implementing a ticket, and the runners' plans once the split ships.
+  alone: PR Watch's reviews, implementing a ticket, and the runners' plans (the plan/build split has shipped, since v1.174.2).
 - **Changing the effort partway** through a session throws away the prompt cache for that turn. So does changing
   the model, as PR Watch's restart at Build it does: the first Sonnet reply reads the whole conversation at full
   price once.
@@ -119,7 +119,9 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Answering your session | Sonnet, medium | as the tree, since 2026-10-15 |
 | Planning a ticket | Opus, high | Settings Model per kind, since v1.174.0 (no Haiku search: dropped 2026-10-24, too small a saving) |
 | Building a ticket | Sonnet, high | Settings Model per kind, since v1.174.0 |
-| Dev chat's agents: queue edits, items, checks, mockups | Sonnet, high (small edits medium) | as the tree, since 2026-10-24 |
+| Dev chat's agents: queue edits, checks | Sonnet, high (small edits medium) | as the tree, since 2026-10-24 |
+| Dev chat's item agent | Opus, high; it starts on the lane's Plan setting | since v1.382.1 |
+| Dev chat's build, dig and mockup agents | Sonnet, high | since v1.382.1 |
 | Dev chat's agents: design debates, hard bugs | Opus, high | as the tree, since 2026-10-24 |
 | Dev chat's agents: work that would run at max | a plan or a decision on Fable at high, research on Opus at xhigh, and Opus at xhigh on Fable's limit | guard agent-max, since 2026-11-10 and 2026-11-16 |
 

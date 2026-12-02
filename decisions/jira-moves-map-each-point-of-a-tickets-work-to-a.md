@@ -85,8 +85,10 @@ to hardcode each possible case or there is a way to have a simple and robust alg
 
 Then (2026-12-02): a part by hand goes to a Local work step first. A session in the ticket's folder does each
 `By hand:` part it can do on this Mac, with no PR. Examples are a check, a sign-in, a SQL query, an API call, a data
-fix, a config change or a run of a tool. It writes what it did and what it saw in one Jira comment and in
-`LOCAL-<KEY>.md` in the ticket folder, then closes the subtask. Only a part it cannot do becomes your task. That is
+fix, a config change or a run of a tool. It writes what it did and what it saw in one Jira comment and in a
+`## Local work <KEY> <date>` section of the ticket folder's WORK.md, then closes the subtask. That section is never
+rewritten later. Only a part it cannot do becomes your task. That is
 another person's step, a sign-in it lacks, or a deploy. Why: the maintainer, 2026-12-02: "can't a session do it? still
 work doable locally, no?", then "results written in jira and a markdown locally, so that everything is documented",
-then "let's be less specific than check, otherwise we're limiting ourselves to check type work".
+then "let's be less specific than check, otherwise we're limiting ourselves to check type work", then "don't we
+already have WORK.md for similar stuff?".

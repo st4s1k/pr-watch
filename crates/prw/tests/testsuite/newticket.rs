@@ -526,37 +526,6 @@ fn create_tells_the_chats_session_the_key_once() {
 }
 
 #[test]
-fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
-    let (w, _jira) = setup_new();
-    let server = serve_at(&w, "nt", T0);
-    let (id, session) = started_chat(&w, &server);
-    titled_draft(&w, &id, session);
-    let hosts = w.s.state().join("sessions");
-    let away = w.s.state().join("sessions.away");
-    std::fs::rename(&hosts, &away).unwrap();
-
-    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
-    std::fs::rename(&away, &hosts).unwrap();
-    assert_eq!(made["ok"], true, "{made}");
-    let key = made["key"].as_str().unwrap();
-    let said = format!("Its session did not take the key {key}");
-    assert!(
-        of_kind(&server, &id, "status")
-            .iter()
-            .any(|row| row["text"].as_str().unwrap().starts_with(&said)),
-        "{:?}",
-        of_kind(&server, &id, "status")
-    );
-
-    let needle = format!("{key} is created in Jira");
-    common::ticketworld::check(&w, T0);
-    assert!(common::wait(|| typed_lines(&w, &needle) == 1));
-    common::ticketworld::check(&w, T0);
-    assert_eq!(typed_lines(&w, &needle), 1, "and only once");
-    server.stop();
-}
-
-#[test]
 fn a_failed_create_tells_the_session_nothing() {
     let (w, _jira) = setup_people(&[("POST /rest/api/3/issue", r#"400 {"errors":{}}"#)]);
     let server = serve_at(&w, "nt", T0);

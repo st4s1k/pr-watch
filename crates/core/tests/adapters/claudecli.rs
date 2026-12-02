@@ -42,3 +42,74 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
         ]
     );
 }
+
+mod plan {
+    use prw_core::claudecli::ClaudeCli;
+    use prw_core::claudelink::ClaudeLink;
+    use prw_core::clock::SystemClock;
+    use prw_core::clocks::Clock;
+    use prw_core::plan::Plan;
+    use prw_core::PlanError;
+    use testkit::FakeJira;
+
+    const PATH: &str = "/api/oauth/usage";
+
+    fn at(address: &str) {
+        std::env::set_var("PRW_PLAN_ADDRESS", address);
+        std::env::set_var("PRW_PLAN_TOKEN", "the-token");
+        std::env::set_var("PRW_PLAN_TYPE", "max");
+    }
+
+    #[test]
+    fn a_plan_read_sends_its_token_and_names_itself_like_claude_code() {
+        let answer = r#"{"seven_day": {"utilization": 37, "resets_at": "2026-11-08T00:00:00+00:00"},
+            "five_hour": {"utilization": 52, "resets_at": "2026-11-04T14:00:00+00:00"}}"#;
+        let fake = FakeJira::start(&[(&format!("GET {PATH}"), answer)]);
+        at(&format!("{}{PATH}", fake.url));
+
+        let read = ClaudeCli.plan();
+
+        assert_eq!(
+            read.expect("a plan"),
+            Plan {
+                week: 37.0,
+                week_reset: "2026-11-08T00:00:00+00:00".into(),
+                window: Some(52.0),
+                window_reset: Some("2026-11-04T14:00:00+00:00".into()),
+                kind: Some("max".into()),
+            }
+        );
+        let seen = fake.seen();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].header("authorization"), Some("Bearer the-token"));
+        assert!(
+            seen[0]
+                .header("user-agent")
+                .is_some_and(|agent| agent.starts_with("claude-code/")),
+            "{seen:?}"
+        );
+    }
+
+    #[test]
+    fn a_plan_read_that_never_answers_ends_at_its_limit() {
+        let hang = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        at(&format!("http://{}{PATH}", hang.local_addr().unwrap()));
+        std::env::set_var("PRW_PLAN_LIMIT_MS", "700");
+        let started = SystemClock.begin();
+
+        let read = ClaudeCli.plan();
+
+        assert!(matches!(read, Err(PlanError::NoNetwork)), "{read:?}");
+        assert!(SystemClock.elapsed(started) < 5.0);
+    }
+
+    #[test]
+    fn a_plan_answer_that_is_no_json_is_a_changed_answer() {
+        let fake = FakeJira::start(&[(&format!("GET {PATH}"), "<html>moved</html>")]);
+        at(&format!("{}{PATH}", fake.url));
+
+        let read = ClaudeCli.plan();
+
+        assert!(matches!(read, Err(PlanError::AnswerChanged)), "{read:?}");
+    }
+}

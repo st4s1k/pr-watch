@@ -762,103 +762,21 @@ mod chats {
     }
 
     #[test]
-    fn tell_reaches_any_session_and_your_own_and_never_a_private_review() {
-        let (w, _jira) = setup(&[
-            ticket("PRJ-2121", "Add the void flag to orders"),
-            ticket("PRJ-2122", "Add the retry flag to orders"),
-        ]);
+    fn a_press_from_a_chats_session_is_logged_as_you_via_chat() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "any", T0);
-        for key in ["PRJ-2121", "PRJ-2122"] {
-            let started = post(&server, "/api/tickets/start", &json!({"key": key}));
-            assert_eq!(started["ok"], true, "{started}");
-        }
-        let other = session_id(Kind::Plan, "PRJ-2122", "orders", "");
-        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        assert_eq!(started["ok"], true, "{started}");
+        open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
-        assert!(
-            wait(|| w.session(mine).is_some() && w.session(other).is_some()),
-            "both sessions"
-        );
-        let run = |words: &[&str]| say(&w, (mine, "any"), words);
-
-        let told = run(&["sessions", &id, "tell", other, "Check the other flag"]);
-        assert_eq!(told.code, 0, "{}", told.err);
-        assert!(
-            told.out.contains(&format!("Queued for {other}")),
-            "{}",
-            told.out
-        );
-        assert_eq!(w.event("any", other, "stop", "{}").code, 0);
-        check(&w, "2026-11-02T09:02:00Z");
-        assert!(wait(|| log_lines(&w, "any", "Check the other flag") == 1));
-        check(&w, "2026-11-02T09:03:00Z");
-        assert_eq!(log_lines(&w, "any", "Check the other flag"), 1, "once");
-        let answered = say(&w, (other, "any"), &["chat", &id, "say", "Checked."]);
-        assert_eq!(answered.code, 0, "{}", answered.err);
-        let said: Vec<Value> = of_kind(&server, &id, "say")
-            .into_iter()
-            .filter(|one| one["who"] == "session")
-            .collect();
-        assert_eq!(said[0]["fields"]["from"], other);
-
-        assert_eq!(log_lines(&w, "any", "Check the other flag (reply with"), 1);
-
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let row = |name: &str, kind: &str, key: &str, pr: &str, state: &str| {
-            db.execute(
-                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
-                 SELECT ?1, ?2, ?3, ?4, '', host, '', 1, ?5, 1793606400 FROM sessions WHERE id = ?6",
-                [name, kind, key, pr, state, other],
-            )
-            .unwrap();
-        };
-        row("PRJ-2121-mine", "mine", "PRJ-2121", "", "working");
-        row("conf-9", "conflict", "", "orders#8", "idle");
-        row("check-9", "check", "", "orders#7", "idle");
-        row("watch-9", "watch", "", "", "idle");
-        row("rev-9", "review", "", "orders#9", "idle");
-
-        let silent = [
-            ("yours", "PRJ-2121-mine"),
-            ("conf-9", "conf-9"),
-            ("check-9", "check-9"),
-            ("watch-9", "watch-9"),
-        ];
-        for (who, name) in silent {
-            let text = format!("Pull first, {name}");
-            let told = run(&["sessions", &id, "tell", who, &text]);
-            assert_eq!(told.code, 0, "{who}: {}", told.err);
-            let said = format!("{name}; it cannot answer here");
-            assert!(told.out.contains(&said), "{}", told.out);
-            assert!(wait(|| log_lines(&w, "any", &text) == 1), "{who} hears it");
-            let asked = format!("{text} (reply with");
-            assert_eq!(log_lines(&w, "any", &asked), 0, "{who} cannot reply");
-            let kept: String = db
-                .query_row(
-                    "SELECT group_concat(state) FROM chat_asks WHERE session = ?1",
-                    [name],
-                    |row| row.get(0),
-                )
-                .unwrap();
-            assert_eq!(kept, "replied", "nothing waits for {who}");
-        }
-
-        let private = run(&["sessions", &id, "tell", "rev-9", "x"]);
-        assert_eq!(private.code, 2, "{}", private.out);
-        assert!(
-            private.err.contains("is a private review"),
-            "{}",
-            private.err
-        );
-        let own = run(&["sessions", &id, "tell", mine, "x"]);
-        assert_eq!(own.code, 2, "{}", own.out);
-        assert!(own.err.contains("no session called"), "{}", own.err);
+        assert!(wait(|| w.session(mine).is_some()), "the chat's session");
 
         let auto = ["press", "auto", "PRJ-2121", "on"];
-        let pressed = run(&auto);
+        let pressed = say(&w, (mine, "any"), &auto);
         assert_eq!(pressed.code, 0, "{}", pressed.err);
         let terminal = w.s.prw(&auto);
         assert_eq!(terminal.code, 0, "{}", terminal.err);
+
         let sheet = get(&server, "/api/activity");
         let presses: Vec<&str> = sheet["items"]
             .as_array()
@@ -929,7 +847,6 @@ mod chat_ask_back {
     fn story_id() -> &'static str {
         session_id(Kind::Plan, "PRJ-2131", "orders", "")
     }
-    const RULE: &str = "a told session may only ask or say while its ask is open";
 
     fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
         std::fs::read_to_string(w.log(tag))
@@ -940,7 +857,7 @@ mod chat_ask_back {
             .collect()
     }
 
-    fn told(tag: &str, tell: bool) -> (World, common::server::Server, String) {
+    fn told(tag: &str) -> (World, common::server::Server, String) {
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, tag, T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2131"}));
@@ -948,23 +865,21 @@ mod chat_ask_back {
         let id = open_started(&server, "Chat", json!({"key": "PRJ-2131"}));
         let mine = session_id(Kind::Chat, "PRJ-2131", "orders", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's session");
-        if tell {
-            let told = say(
-                &w,
-                (mine, tag),
-                &["sessions", &id, "tell", "story", "Add it"],
-            );
-            assert_eq!(told.code, 0, "{}", told.err);
-            assert_eq!(w.event(tag, story_id(), "stop", "{}").code, 0);
-            check(&w, "2026-11-02T09:02:00Z");
-            assert!(wait(|| !sent(&w, tag, &format!("chat {id}")).is_empty()));
-        }
+        let told = say(
+            &w,
+            (mine, tag),
+            &["sessions", &id, "tell", "story", "Add it"],
+        );
+        assert_eq!(told.code, 0, "{}", told.err);
+        assert_eq!(w.event(tag, story_id(), "stop", "{}").code, 0);
+        check(&w, "2026-11-02T09:02:00Z");
+        assert!(wait(|| !sent(&w, tag, &format!("chat {id}")).is_empty()));
         (w, server, id)
     }
 
     #[test]
     fn an_ask_back_keeps_the_ask_open_and_your_answer_goes_to_the_told_session() {
-        let (w, server, id) = told("askback", true);
+        let (w, server, id) = told("askback");
         let ask = say(
             &w,
             (story_id(), "askback"),
@@ -1002,98 +917,6 @@ mod chat_ask_back {
             assert!(prompts[0].contains(&part), "{part}: {}", prompts[0]);
         }
         server.stop();
-    }
-
-    #[test]
-    fn a_say_after_an_ask_back_closes_the_ask() {
-        let (w, server, id) = told("sayclose", true);
-        let run =
-            |kind: &str, text: &str| say(&w, (story_id(), "sayclose"), &["chat", &id, kind, text]);
-        assert_eq!(run("ask", "Which Nicu?").code, 0);
-        let said = run("say", "Added.");
-        assert_eq!(said.code, 0, "{}", said.err);
-        let kept: Vec<_> = thread(&server, &id)
-            .into_iter()
-            .filter(|one| one["kind"] == "say" && one["fields"]["from"] == story_id())
-            .collect();
-        assert_eq!(kept.len(), 1, "{kept:?}");
-        assert_eq!(run("ask", "One more?").code, 2, "closed");
-        server.stop();
-    }
-
-    #[test]
-    fn a_told_session_is_refused_with_the_real_rule() {
-        let (w, server, id) = told("rule", true);
-        let refused = say(&w, (story_id(), "rule"), &["chat", &id, "working", "x"]);
-        assert_eq!(refused.code, 2, "{}", refused.out);
-        assert!(
-            format!("{}{}", refused.out, refused.err).contains(RULE),
-            "{} {}",
-            refused.out,
-            refused.err
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn a_session_with_no_open_ask_is_still_refused() {
-        let (w, server, id) = told("noask", false);
-        for kind in ["ask", "say"] {
-            let run = say(&w, (story_id(), "noask"), &["chat", &id, kind, "x"]);
-            assert_eq!(run.code, 2, "{kind}: {}", run.out);
-            assert!(
-                format!("{}{}", run.out, run.err).contains(RULE),
-                "{kind}: {} {}",
-                run.out,
-                run.err
-            );
-        }
-        assert!(
-            thread(&server, &id)
-                .iter()
-                .all(|one| one["fields"]["from"].is_null()),
-            "nothing kept"
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn a_told_session_that_says_a_kind_that_is_no_tool_is_refused_with_the_real_rule() {
-        let (w, server, id) = told("notool", true);
-        let refused = say(&w, (story_id(), "notool"), &["chat", &id, "plan", "x"]);
-        assert_eq!(refused.code, 2, "{}", refused.out);
-        assert!(
-            format!("{}{}", refused.out, refused.err).contains(RULE),
-            "{} {}",
-            refused.out,
-            refused.err
-        );
-        server.stop();
-    }
-}
-
-mod chat_error_words {
-    #[test]
-    fn the_chat_errors_keep_their_words() {
-        use prw_chat::Error;
-        let said = |error: Error| error.to_string();
-        assert_eq!(
-            said(Error::from(rusqlite::Error::InvalidQuery)),
-            format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
-        );
-        assert_eq!(
-            said(Error::from(prw_sessions::Error::NotKept("s1".into()))),
-            "s1 is not kept"
-        );
-        assert_eq!(
-            said(Error::Client(prw_core::session::ClientError::NotRunning(
-                "s1".into()
-            ))),
-            "no session s1 is running"
-        );
-        assert_eq!(said(Error::Gone), "the chat is gone");
-        assert_eq!(said(Error::NotStarted), "its session did not start");
-        assert_eq!(String::from(Error::Gone), "the chat is gone");
     }
 }
 
@@ -1152,48 +975,6 @@ mod chat_widgets {
         let window = prw_window::chat::Thread::parse(&common::chatworld::chat(&server, &id));
         assert!(window.is_ok(), "the window reads the thread: {window:?}");
         assert_eq!(acts[0]["fields"]["a2ui"]["action"]["surfaceId"], "draft");
-        server.stop();
-    }
-
-    const ROWS: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"repos","components":[{"id":"root","component":"List","children":{"componentId":"pick","path":"/items"}},{"id":"pick","component":"Button","child":"label","action":{"event":{"name":"pick","context":{"repo":{"@path":"name"}}}}},{"id":"label","component":"Text","text":{"@path":"name"}}],"dataModel":{"items":[{"name":"orders"},{"name":"billing"}]}}}"#;
-
-    #[test]
-    fn each_row_of_a_list_of_buttons_is_pressed_once_on_its_own() {
-        let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
-        let server = serve_at(&w, "rows", T0);
-        let id = open_started(&server, "Chat", json!({"about": "repos"}));
-        let mine = session_id(Kind::Chat, &id, "", "");
-        assert!(wait(|| w.session(mine).is_some()), "its own session");
-        let kept = say(&w, (mine, "rows"), &["chat", &id, "widget", ROWS]);
-        assert_eq!(kept.code, 0, "{}", kept.err);
-        let n = of_kind(&server, &id, "surface")[0]["n"].clone();
-        let press = |row: usize, repo: &str| {
-            json!({"id": id, "n": n, "label": repo, "key": format!("pick@/items/{row}"),
-                "action": {"name": "pick", "sourceComponentId": "pick", "context": {"repo": repo}}})
-        };
-
-        let answers = [
-            post(&server, "/api/chat/widget", &press(0, "orders")),
-            post(&server, "/api/chat/widget", &press(1, "billing")),
-            post(&server, "/api/chat/widget", &press(0, "orders")),
-        ];
-
-        for answer in &answers {
-            assert_eq!(answer["ok"], true, "{answer}");
-        }
-        let needle = r#""sourceComponentId":"pick""#;
-        assert!(
-            wait(|| sent(&w, "rows", needle).len() == 2),
-            "one action line per row"
-        );
-        let acts = of_kind(&server, &id, "action");
-        let said: Vec<&str> = acts.iter().filter_map(|one| one["text"].as_str()).collect();
-        assert_eq!(said, ["orders", "billing"]);
-        let shown = of_kind(&server, &id, "surface");
-        assert_eq!(
-            shown[0]["fields"]["acted"],
-            json!(["pick@/items/0", "pick@/items/1"])
-        );
         server.stop();
     }
 

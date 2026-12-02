@@ -26,7 +26,7 @@ pub struct Plan {
     pub kind: Option<String>,
 }
 
-pub fn read() -> Result<Plan, PlanError> {
+pub(crate) fn read() -> Result<Plan, PlanError> {
     let started = Instant::now();
     let limit = limit();
     let (address, token, kind) = match std::env::var("PRW_PLAN_ADDRESS") {

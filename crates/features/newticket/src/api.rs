@@ -1,6 +1,8 @@
 use prw_chat::api::Api;
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -329,7 +331,14 @@ impl<'a> NewTicketApi<'a> {
             one["chat"] = json!(record.id);
             one["how"] = json!(how);
         });
-        let opened = Api::new(state_dir, conn, now).open(&json!({"args": args}), &extra);
+        let opened = Api::new(
+            state_dir,
+            &SessionHost::new(state_dir),
+            &HostPrograms,
+            conn,
+            now,
+        )
+        .open(&json!({"args": args}), &extra);
         (
             opened.0,
             json!({"ok": opened.0 == 200, "chat": {"id": record.id}}),

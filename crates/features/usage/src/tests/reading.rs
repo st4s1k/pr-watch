@@ -60,42 +60,24 @@ fn a_plan_with_no_window_grows_only_its_week() {
 }
 
 mod waiting {
-    use std::io::{Read, Write};
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Arc;
-
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::store;
 
     use super::*;
 
     const START: i64 = 1_796_205_600;
 
-    struct Fake {
-        calls: Arc<AtomicUsize>,
+    fn link(times: usize, answer: fn() -> PlanError) -> MockClaudeLink {
+        let mut link = MockClaudeLink::new();
+        link.expect_plan()
+            .times(times)
+            .returning(move || Err(answer()));
+        link
     }
 
-    impl Fake {
-        fn answering(status: &'static str, headers: &'static str) -> Fake {
-            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let calls = Arc::new(AtomicUsize::new(0));
-            let counted = Arc::clone(&calls);
-            std::env::set_var(
-                "PRW_PLAN_ADDRESS",
-                format!("http://{}", listener.local_addr().unwrap()),
-            );
-            std::thread::spawn(move || {
-                for mut stream in listener.incoming().flatten() {
-                    counted.fetch_add(1, Ordering::SeqCst);
-                    let _request = stream.read(&mut [0; 2048]);
-                    let answer = format!("HTTP/1.1 {status}\r\n{headers}Content-Length: 0\r\nConnection: close\r\n\r\n");
-                    stream.write_all(answer.as_bytes()).ok();
-                }
-            });
-            Fake { calls }
-        }
-
-        fn calls(&self) -> usize {
-            self.calls.load(Ordering::SeqCst)
+    fn asked_to_wait() -> PlanError {
+        PlanError::Limited {
+            until: Some(START + 1200),
         }
     }
 
@@ -125,31 +107,27 @@ mod waiting {
             .collect()
     }
 
-    fn at(conn: &mut Connection, state_dir: &StateDir, now: i64) -> Current {
-        std::env::set_var("PRW_NOW", prw_core::clock::stamp(now));
-        Current::now(conn, state_dir, now, &Passes::of(&[])).unwrap()
+    fn at(conn: &mut Connection, state_dir: &StateDir, link: &MockClaudeLink, now: i64) -> Current {
+        Current::now(conn, state_dir, link, now, &Passes::of(&[])).unwrap()
     }
 
     #[test]
     fn no_call_is_made_before_the_time_the_server_asked_for() {
-        let fake = Fake::answering("429 Too Many Requests", "Retry-After: 1200\r\n");
+        let link = link(2, asked_to_wait);
         let (mut conn, state_dir) = world("before", Some(14 * 60));
-        at(&mut conn, &state_dir, START);
-        assert_eq!(fake.calls(), 1);
-        at(&mut conn, &state_dir, START + 301);
-        assert_eq!(fake.calls(), 1);
-        let Current::Read(found) = at(&mut conn, &state_dir, START + 1201) else {
+        at(&mut conn, &state_dir, &link, START);
+        at(&mut conn, &state_dir, &link, START + 301);
+        let Current::Read(found) = at(&mut conn, &state_dir, &link, START + 1201) else {
             panic!("an estimate shows while waiting");
         };
-        assert_eq!(fake.calls(), 2);
         assert!(found.estimated && found.waiting.is_some());
     }
 
     #[test]
     fn a_429_with_a_reading_is_a_wait_and_sends_no_report() {
-        Fake::answering("429 Too Many Requests", "Retry-After: 1200\r\n");
+        let link = link(1, asked_to_wait);
         let (mut conn, state_dir) = world("quiet", Some(90 * 60));
-        let Current::Read(found) = at(&mut conn, &state_dir, START) else {
+        let Current::Read(found) = at(&mut conn, &state_dir, &link, START) else {
             panic!("an estimate shows while waiting");
         };
         assert_eq!(
@@ -164,12 +142,12 @@ mod waiting {
 
     #[test]
     fn a_429_older_than_two_hours_with_no_reading_sends_one_report_and_fails() {
-        Fake::answering("429 Too Many Requests", "");
+        let link = link(1, || PlanError::Limited { until: None });
         let (mut conn, state_dir) = world("loud", None);
         FAILED
             .put(&mut conn, &json!({"since": START - 7300, "at": START - 600, "why": "HTTP 429", "until": START - 300}))
             .unwrap();
-        let found = at(&mut conn, &state_dir, START);
+        let found = at(&mut conn, &state_dir, &link, START);
         assert!(matches!(found, Current::Failed { .. }), "{found:?}");
         assert_eq!(reports(&conn).len(), 1);
         assert!(reports(&conn)[0].contains("HTTP 429, waiting since"));
@@ -177,11 +155,40 @@ mod waiting {
 
     #[test]
     fn a_different_failure_keeps_its_hour() {
-        Fake::answering("401 Unauthorized", "");
+        let link = link(1, || PlanError::Http(401));
         let (mut conn, state_dir) = world("other", Some(ESTIMATED_FOR + 60));
-        let found = at(&mut conn, &state_dir, START);
+        let found = at(&mut conn, &state_dir, &link, START);
         assert!(matches!(found, Current::Failed { .. }), "{found:?}");
         assert_eq!(reports(&conn).len(), 1);
+    }
+
+    #[test]
+    fn a_reset_date_that_is_no_date_is_a_changed_answer_in_errors() {
+        let mut link = MockClaudeLink::new();
+        link.expect_plan().returning(|| {
+            Ok(Plan {
+                week: 37.0,
+                week_reset: "soon".into(),
+                window: None,
+                window_reset: None,
+                kind: None,
+            })
+        });
+        let (mut conn, state_dir) = world("changed", None);
+
+        let found = at(&mut conn, &state_dir, &link, START);
+
+        assert_eq!(
+            found,
+            Current::Failed {
+                since: START,
+                why: "the answer changed".into()
+            }
+        );
+        assert_eq!(
+            reports(&conn),
+            ["Can't read your Claude plan's usage: the answer changed"]
+        );
     }
 }
 

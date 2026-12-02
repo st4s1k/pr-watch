@@ -309,6 +309,8 @@ pub struct Picture {
     #[serde(skip)]
     pub last_fact: Option<Fact>,
     #[serde(skip)]
+    pub owner_gone: bool,
+    #[serde(skip)]
     pub called_for: Option<Fact>,
     #[serde(skip)]
     pub retry_merge: bool,

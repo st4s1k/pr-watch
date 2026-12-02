@@ -7,6 +7,9 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::{Post, Sent, TAKEN};
+use prw_push::reword::Reword;
+
+use crate::promise::Promise;
 
 const MARK: usize = 40;
 
@@ -76,6 +79,8 @@ impl Comments {
         PullRequest::load(ctx, &key)?;
         let open = Self::named_thread(ctx, &key, id)?
             .ok_or_else(|| refused(format!("{key} has no open comment {id}")))?;
+        let reworded = Reword(&key).kept(ctx)?.is_some();
+        Promise::kept_to(reply, || Ok(reworded))?;
         let posted = Self::say(ctx, state_dir, &key, &open, "your call", why, reply)?;
         Ok(format!("{key}: {id} your call, {posted}\n"))
     }

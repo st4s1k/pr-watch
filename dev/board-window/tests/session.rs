@@ -108,7 +108,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     );
     assert_eq!(
         file(&w, &format!("{ANSWER}.source")),
-        r#"{"source":"claude","model":"opus","effort":"max","out_till":0}"#
+        r#"{"source":"claude","step":"subscription","model":"opus","effort":"max","out_till":0}"#
     );
     assert_eq!(w.begun, [ANSWER]);
     assert_eq!(
@@ -172,7 +172,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     );
     assert_eq!(
         file(&plain, &format!("{fix}.source")),
-        r#"{"source":"claude","model":"","effort":"","out_till":0}"#
+        r#"{"source":"claude","step":"subscription","model":"","effort":"","out_till":0}"#
     );
     assert_eq!(Settings::of(""), Settings::default());
     let low = Settings {
@@ -841,7 +841,9 @@ fn a_build_goes_neon_then_claude_code() {
         assert_eq!(end.result, "READY x");
         assert_eq!(
             file(&w, &format!("{}.source", ANSWER.replace("build", label))),
-            format!(r#"{{"source":"claude","model":"opus","effort":"medium","out_till":{until}}}"#)
+            format!(
+                r#"{{"source":"claude","step":"subscription","model":"opus","effort":"medium","out_till":{until}}}"#
+            )
         );
     }
 
@@ -858,7 +860,7 @@ fn a_build_goes_neon_then_claude_code() {
     assert_eq!(neon_answers.said.last().unwrap(), "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high · workflows off");
     assert_eq!(
         file(&neon_answers, &format!("{ANSWER}.source")),
-        r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
+        r#"{"source":"antigravity","step":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
     );
 
     let mut agy = Fake {
@@ -949,7 +951,7 @@ fn a_build_goes_neon_then_claude_code() {
         assert_eq!(
             file(&w, &format!("{}.source", ANSWER.replace("build", label))),
             format!(
-                r#"{{"source":"antigravity","model":"gemini-3.8-flash","effort":"{id}","out_till":0}}"#
+                r#"{{"source":"antigravity","step":"antigravity","model":"gemini-3.8-flash","effort":"{id}","out_till":0}}"#
             )
         );
     }
@@ -1567,7 +1569,7 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
     );
     assert_eq!(
         file(&l, &format!("{ANSWER}.source")),
-        r#"{"source":"claude","model":"fable","effort":"high","out_till":0,"review":{"model":"fable","effort":"high"}}"#
+        r#"{"source":"claude","step":"subscription","model":"fable","effort":"high","out_till":0,"review":{"model":"fable","effort":"high"}}"#
     );
     assert!(l.asked.contains(&("review".to_string(), "L".to_string())));
     let mut s = Fake {
@@ -1585,7 +1587,7 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
     );
     assert_eq!(
         file(&s, &format!("{ANSWER}.source")),
-        r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#
+        r#"{"source":"claude","step":"subscription","model":"fable","effort":"high","out_till":0}"#
     );
     assert!(s.asked.iter().all(|(stage, _)| stage != "review"));
 }
@@ -2035,7 +2037,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     assert_eq!(agy_ran(&sonnet.calls[0]), "gemini-4-neon low");
     assert_eq!(
         file(&sonnet, &format!("{ANSWER}.source")),
-        r#"{"source":"antigravity","model":"gemini-4-neon","effort":"low","out_till":0}"#
+        r#"{"source":"antigravity","step":"antigravity","model":"gemini-4-neon","effort":"low","out_till":0}"#
     );
     assert!(
         sonnet
@@ -2106,7 +2108,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     assert_eq!(agy_ran(&listed.calls[0]), "gemini-4-neon xhigh");
     assert_eq!(
         file(&listed, &format!("{ANSWER}.source")),
-        r#"{"source":"antigravity","model":"gemini-4-neon","effort":"xhigh","out_till":0}"#
+        r#"{"source":"antigravity","step":"antigravity","model":"gemini-4-neon","effort":"xhigh","out_till":0}"#
     );
     assert!(
         listed
@@ -2135,7 +2137,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     assert_eq!(agy_ran(&capped.calls[0]), "gemini-4-neon high");
     assert_eq!(
         file(&capped, &format!("{ANSWER}.source")),
-        r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
+        r#"{"source":"antigravity","step":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
     );
 }
 

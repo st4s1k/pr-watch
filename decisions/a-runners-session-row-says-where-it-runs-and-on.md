@@ -14,3 +14,7 @@ Antigravity one adds "(Antigravity out till HH:MM)". The pid moves into the row'
 model the read cannot tell shows "source unknown" in red. It builds on the Rust read of the sessions (part 4 of the
 devboard's read in Rust). Why: the maintainer, "also would be nice to know what model antigravity is using", quiz "On
 each session's row" (tools item session-row-source-model).
+
+The first word names the source: Subscription, API credit or Antigravity, from the step the runner wrote in the
+session's `.source` file. Claude stays only for a session with no step written. Why: the maintainer, 2026-11-23, yes
+to the fix (a session on the API credit costs money and the card hid it).

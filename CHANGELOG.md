@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A 429 on your plan's usage is a wait, not an error
+
+- **Fixed** Settings › Usage no longer reports "HTTP 429" to Errors after an hour. It shows the estimate and
+  "Waiting for the usage read. Anthropic asked to wait until 07:14." and makes no call until that time.
+- **Changed** The wait is the server's `Retry-After`, from 5 minutes to 2 hours. Errors gets one record only after
+  2 hours with no reading.
+
 ### Release notes show formatted, and one cause shows once
 
 - **Fixed** Release notes in "What's new" and "Update available" show bullets, bold words and code, with no stars, dashes or backticks.

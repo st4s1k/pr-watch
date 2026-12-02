@@ -8,6 +8,7 @@ use super::{
     testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
+use crate::control::builder::{tools_flight, LaneBuilder};
 use crate::error::IoAt;
 use crate::sources::Sources;
 use crate::Error;
@@ -216,7 +217,7 @@ impl Moment {
             usual: &usual,
             watchdog: &dog.running,
         };
-        let record = tools::record(kept, &state);
+        let record = tools::record(kept, &state, &tools_flight(1));
         let mut flights = flight::read(kept, &with, now);
         let own = apart
             .iter()
@@ -237,6 +238,32 @@ impl Moment {
                 now,
             ),
         ));
+        let sessions_text = kept.read(&state.join("sessions.json")).unwrap_or_default();
+        for worker in LaneBuilder::present(&sessions_text, panes)
+            .into_iter()
+            .filter(|w| w.row.0 == "tools")
+        {
+            let record = tools::record(kept, &state, &tools_flight(worker.n));
+            let own = apart
+                .iter()
+                .find(|(key, _)| *key == worker.key())
+                .map_or(&[][..], |(_, l)| l.as_slice());
+            flights.push((
+                worker.key(),
+                tools::read(
+                    kept,
+                    tools,
+                    &record,
+                    &people,
+                    &Spent {
+                        built: &built,
+                        items: &spent,
+                    },
+                    own,
+                    now,
+                ),
+            ));
+        }
         let gone = doctors::Down {
             runners: &runners,
             flights: &flights,

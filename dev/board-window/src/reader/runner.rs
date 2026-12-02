@@ -11,7 +11,7 @@ use super::stages::StageName;
 use super::tools;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
+use crate::control::builder::{tools_flight, LaneBuilder};
 use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
@@ -155,7 +155,7 @@ fn alive(w: &World, i: usize) -> bool {
 }
 
 fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
-    let Ok(Some(r)) = tools::record(kept, state) else {
+    let Ok(Some(r)) = tools::record(kept, state, &tools_flight(1)) else {
         return false;
     };
     r.by == By::Runner

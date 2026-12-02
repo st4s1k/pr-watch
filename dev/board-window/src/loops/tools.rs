@@ -54,6 +54,9 @@ pub trait ToolsWorld: PassWorld {
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
     fn ready(&mut self) -> bool;
     fn hold_while(&mut self);
+    fn claim(&mut self, item: &str) -> bool;
+    fn over(&mut self) -> Option<u32>;
+    fn leave(&mut self);
 }
 
 pub struct Tree<'a> {
@@ -249,11 +252,18 @@ impl ToolsLoop {
         let mut lock = LockGate::default();
         let mut heard = String::new();
         let code = w.code();
-        w.say("started: the queue folder, one item at a time");
+        w.say("started: the queue folder");
         loop {
             w.settle_live();
             if w.came() {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
+            }
+            if let Some(count) = w.over() {
+                w.leave();
+                w.say(&format!(
+                    "stopped: the lane's workers went down to {count}; this one ends"
+                ));
+                return LoopEnd::Stopped;
             }
             let lifted = w.first_lifted();
             if !w.off_subscription() && GateWait::shut(w, lifted.as_ref()) {
@@ -305,7 +315,11 @@ impl ToolsLoop {
                 built.again();
                 continue;
             }
+            if !w.claim(&pick.title) {
+                continue;
+            }
             let done = Self::build_item(w, &pick);
+            w.claim("");
             if done == Built::Stopping {
                 return LoopEnd::Stopping;
             }

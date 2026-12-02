@@ -24,7 +24,7 @@ const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
-<runner|bugs|testfix|refactor> builders <1 or more> | \
+<runner|bugs|testfix|tools|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
@@ -240,11 +240,6 @@ impl SetSetting {
         }
         let (key, id) = LANES[at.unwrap_or_default()];
         if part == "builders" {
-            if runner == "tools" {
-                return Err(Error::Refused(
-                    "tools builders: the tools runner has one builder".into(),
-                ));
-            }
             value
                 .and_then(|v| v.parse::<u32>().ok())
                 .filter(|n| *n >= 1)

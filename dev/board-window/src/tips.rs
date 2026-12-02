@@ -35,7 +35,7 @@ impl Tips {
         ("Pause job", "", ""),
         ("Resume job", "", ""),
         ("Start job", "", ""),
-        ("Add builder", "", "Writes one more builder for this lane. It starts when the lane runs, then builds the next free item."),
+        ("Add a worker", "", "Writes one more worker for this lane and starts it when the lane runs. It builds the next free item."),
         ("Add level", "", "Adds one equal-levels row to the Sources table."),
         ("Park", "", ""),
         ("Unpark", "", ""),

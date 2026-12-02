@@ -3,7 +3,7 @@ use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::items::Priority;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
+use crate::control::builder::{tools_flight, LaneBuilder};
 use crate::room::plain;
 use crate::runners::{APP_BUGS, APP_FEATURES};
 use crate::Error;
@@ -138,7 +138,7 @@ fn priority_of(json: &Value) -> Priority {
 }
 
 fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
-    let r = super::tools::record(kept, state).ok()??;
+    let r = super::tools::record(kept, state, &tools_flight(1)).ok()??;
     (r.stage == super::stages::StageName::Live).then(|| plain(&r.item))
 }
 

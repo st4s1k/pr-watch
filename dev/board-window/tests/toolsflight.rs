@@ -40,7 +40,11 @@ fn flight_with(
     built: &[Built],
     log: &[&str],
 ) -> Result<InFlight, String> {
-    let record = tools::record(&mut Kept::default(), &t.path().join("state"));
+    let record = tools::record(
+        &mut Kept::default(),
+        &t.path().join("state"),
+        "tools-flight.json",
+    );
     let lines: Vec<String> = log.iter().map(|l| l.to_string()).collect();
     tools::read(
         &mut Kept::default(),
@@ -82,7 +86,11 @@ fn words(s: &Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str)
 
 fn queue_of(t: &Tools) -> Vec<(String, bool)> {
     let runners: Vec<(&'static str, Result<Runner, Error>)> = vec![];
-    let record = tools::record(&mut Kept::default(), &t.path().join("state"));
+    let record = tools::record(
+        &mut Kept::default(),
+        &t.path().join("state"),
+        "tools-flight.json",
+    );
     let prices = Prices {
         built: &[],
         items: &Costs::default(),

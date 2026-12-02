@@ -1,3 +1,4 @@
+use super::builder::{tools_flight, LaneBuilder};
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
@@ -150,9 +151,15 @@ impl Pauses<'_> {
         else {
             return;
         };
-        let path = w.state("tools-flight.json");
-        let Ok(Value::Object(mut record)) = serde_json::from_str(&w.read("tools-flight.json"))
-        else {
+        for n in 1..=LaneBuilder::builders_of(&w.read("sessions.json"), "tools") {
+            self.add_held_to(start, &tools_flight(n));
+        }
+    }
+
+    fn add_held_to(&self, start: jiff::Timestamp, file: &str) {
+        let w = self.w;
+        let path = w.state(file);
+        let Ok(Value::Object(mut record)) = serde_json::from_str(&w.read(file)) else {
             return;
         };
         let Some(stage) = record

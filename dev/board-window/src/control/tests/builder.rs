@@ -38,11 +38,12 @@ fn of_key_reads_a_builders_key() {
         ("refactor2", "refactor", 2),
         ("queue3", "app", 3),
         ("testfix2", "tests", 2),
+        ("tools2", "tools", 2),
     ] {
         let b = LaneBuilder::of_key(key).unwrap();
         assert_eq!((b.row.0, b.n), (lane, n), "{key}");
     }
-    for none in ["tools2", "bugs1", "bugs"] {
+    for none in ["bugs1", "bugs"] {
         assert!(LaneBuilder::of_key(none).is_none(), "{none}");
     }
 }
@@ -78,6 +79,7 @@ fn one_rule_names_builder_n() {
         LaneBuilder::of_tmux("pr-watch-testfix").is_some_and(|b| b.row.0 == "tests" && b.n == 1)
     );
     assert!(LaneBuilder::of_tmux("pr-watch-tests-2").is_none());
-    assert!(LaneBuilder::of_tmux("pr-watch-tools-runner-2").is_none());
+    assert!(LaneBuilder::of_tmux("pr-watch-tools-runner-2")
+        .is_some_and(|b| b.row.0 == "tools" && b.n == 2));
     assert!(LaneBuilder::of_tmux("pr-watch-bugs-1").is_none());
 }

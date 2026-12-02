@@ -5,6 +5,7 @@ use super::taken::Taken;
 use super::LandWorld;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
+use crate::control::builder::tools_flight;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
@@ -59,8 +60,16 @@ impl Real {
         }
     }
 
+    fn tree_name(&self) -> String {
+        if self.ship.lane.builder >= 2 {
+            self.ship.lane.dev.clone()
+        } else {
+            TREE.to_string()
+        }
+    }
+
     pub(crate) fn tree(&self) -> PathBuf {
-        self.ship.work.join(TREE)
+        self.ship.work.join(self.tree_name())
     }
 
     fn own(&self) -> String {
@@ -219,10 +228,14 @@ impl LandWorld for Real {
     }
 
     fn flight(&mut self, args: &[&str]) {
-        toolsflight::main(
-            &self.ship.q.tools,
-            &args.iter().map(|word| word.to_string()).collect::<Vec<_>>(),
-        );
+        let file = self
+            .ship
+            .state(&tools_flight(self.ship.lane.builder))
+            .display()
+            .to_string();
+        let mut all: Vec<String> = args.iter().map(|word| word.to_string()).collect();
+        all.extend(["--to".to_string(), file]);
+        toolsflight::main(&self.ship.q.tools, &all);
     }
 
     fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
@@ -685,7 +698,8 @@ impl LandWorld for Real {
         );
         let sha = self.head(&tree.display().to_string());
         let fork = self.out(&tree, &["merge-base", MAIN, "HEAD"]);
-        let own = std::mem::replace(&mut self.ship.lane.fix, TREE.to_string());
+        let name = self.tree_name();
+        let own = std::mem::replace(&mut self.ship.lane.fix, name);
         let mut last = End::default();
         let mut session = |task: &str, label: &str| {
             last = start(

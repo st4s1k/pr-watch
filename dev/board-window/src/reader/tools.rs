@@ -173,8 +173,8 @@ fn parse(said: &str) -> Result<Option<Record>, Error> {
     }))
 }
 
-pub fn record(kept: &mut Kept, state: &Path) -> Result<Option<Record>, Error> {
-    kept.read(&state.join("tools-flight.json"))
+pub fn record(kept: &mut Kept, state: &Path, file: &str) -> Result<Option<Record>, Error> {
+    kept.read(&state.join(file))
         .map_or(Ok(None), |said| parse(&said))
 }
 

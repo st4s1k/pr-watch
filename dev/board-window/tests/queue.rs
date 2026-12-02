@@ -583,7 +583,11 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         "state/tools-flight.json",
         r#"{"item": "In flight.", "stage": "check", "since": "2026-10-30T11:50:00"}"#,
     );
-    let record = tools::record(&mut Kept::default(), &t.path().join("state"));
+    let record = tools::record(
+        &mut Kept::default(),
+        &t.path().join("state"),
+        "tools-flight.json",
+    );
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
     let prices = Prices {
         built: &all,
@@ -652,7 +656,8 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     assert_eq!(
         read(&tools::record(
             &mut Kept::default(),
-            &t.path().join("state")
+            &t.path().join("state"),
+            "tools-flight.json"
         ))
         .rows
         .len(),
@@ -662,6 +667,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     let rows = read(&tools::record(
         &mut Kept::default(),
         &t.path().join("state"),
+        "tools-flight.json",
     ));
     assert_eq!(
         (rows.rows.len(), rows.rows.iter().any(|r| r.building)),

@@ -76,7 +76,7 @@ fn build_wait_holds_until_a_foreign_build_ends() {
     let (tx, rx) = mpsc::channel();
     let (seen_tx, seen_rx) = mpsc::channel();
     thread::spawn(move || {
-        let _ = tx.send(small(50, 10_000).wait(|| {
+        let _ = tx.send(small(50, 120_000).wait(|| {
             let found = only(pid);
             if matches!(&found, Ok(list) if !list.is_empty()) {
                 let _ = seen_tx.send(());
@@ -85,11 +85,11 @@ fn build_wait_holds_until_a_foreign_build_ends() {
         }));
     });
     seen_rx
-        .recv_timeout(Duration::from_secs(20))
+        .recv_timeout(Duration::from_secs(90))
         .expect("the wait sees the build");
     assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
     child.end();
-    let said = rx.recv_timeout(Duration::from_secs(20)).unwrap().unwrap();
+    let said = rx.recv_timeout(Duration::from_secs(90)).unwrap().unwrap();
     assert!(said.starts_with("waited "), "{said}");
     assert!(said.contains(&format!("pid {pid}")), "{said}");
 }

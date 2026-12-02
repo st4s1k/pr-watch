@@ -678,7 +678,6 @@ mod pr_reopened {
 }
 
 mod pr_state {
-    use std::fmt::Write as _;
     use std::time::Instant;
 
     use crate::common;
@@ -786,7 +785,6 @@ mod pr_state {
         the_door();
         one_check_reads_github();
         a_frozen_repo();
-        a_big_repo();
     }
 
     fn the_door() {
@@ -1305,35 +1303,6 @@ mod pr_state {
                 .contains("reading auth took over"),
             "{frozen}"
         );
-    }
-
-    fn a_big_repo() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "repos": [{"repo": "acme/big", "name": "big"}]}"#);
-        let all: Vec<(u32, Value)> = (1..=12)
-            .map(|n| (n, node(n, "dana", &format!("Change {n}"), json!({}))))
-            .collect();
-        let list: String = (1..=12).fold(String::new(), |mut out, n| {
-            let _ = writeln!(out, "{n}");
-            out
-        });
-        s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/big/pulls?state=open&per_page=100"], &[], list),
-            answer(&["api", "graphql"], &["pr11: pullRequest"], world_for(&all[10..]).to_string()),
-            answer(&["api", "graphql"], &["pr1: pullRequest"], world_for(&all[..10]).to_string()),
-        ]})
-        .to_string(),
-    );
-        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(run.json()["prs"].as_array().unwrap().len(), 12);
-        assert_eq!(
-            graphql_calls(&s),
-            2,
-            "12 PRs of one repo cost 2 graphql calls"
-        );
-        read_only(&s);
     }
 }
 

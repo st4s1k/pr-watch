@@ -1,0 +1,49 @@
+use mockall::predicate::eq;
+use prw_core::account::MockAccount;
+use prw_core::statedir::StateDir;
+
+use super::Place;
+
+fn watching(name: &str) -> StateDir {
+    let dir = std::env::temp_dir().join(format!("prw-net-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}, {"repo": "acme/billing"},
+            {"repo": "corp/tools", "host": "git.corp.test"}]}"#,
+    )
+    .unwrap();
+    StateDir::new(dir)
+}
+
+#[test]
+fn an_unreachable_github_host_pauses_the_check_for_github() {
+    let mut account = MockAccount::new();
+    account
+        .expect_unreachable()
+        .returning(|host| host == "git.corp.test");
+    let state = watching("gone");
+    assert_eq!(
+        Place::waiting_for(&state, Some(&account)),
+        Some(Place::GitHub)
+    );
+    assert_eq!(Place::GitHub.text(), "paused: can't reach GitHub");
+}
+
+#[test]
+fn each_watched_host_is_asked_once_and_reachable_ones_pause_nothing() {
+    let mut account = MockAccount::new();
+    for host in ["github.com", "git.corp.test"] {
+        account
+            .expect_unreachable()
+            .with(eq(host))
+            .times(1)
+            .returning(|_| false);
+    }
+    assert!(!Place::github_gone(&watching("here"), Some(&account)));
+}
+
+#[test]
+fn with_no_gh_github_is_never_called_gone() {
+    assert!(!Place::github_gone(&watching("nogh"), None));
+}

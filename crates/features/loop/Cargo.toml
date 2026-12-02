@@ -18,5 +18,6 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+mockall.workspace = true
 prw-tickets.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }

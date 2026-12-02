@@ -1,9 +1,7 @@
 use prw_core::clock;
-use prw_core::github::Github;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use serde_json::{json, Value};
-
-pub const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
 
 const NOT_MAINS: [&str; 2] = ["stale main", "dependabot"];
 
@@ -116,13 +114,9 @@ impl<'a> Ci<'a> {
         kept
     }
 
-    pub fn read(&self, github: &Github, repo: &Repo, commit: &str) -> Value {
-        let path = format!(
-            "repos/{}/commits/{commit}/check-runs?per_page=100",
-            repo.repo
-        );
-        let runs = github
-            .read(repo, &["api", &path, "--jq", RUNS])
+    pub fn read(&self, reads: &dyn PrReads, repo: &Repo, commit: &str) -> Value {
+        let runs = reads
+            .check_runs(repo, commit)
             .map_err(|why| said(&why.to_string()))
             .and_then(|out| {
                 serde_json::from_str::<Vec<Value>>(&out)

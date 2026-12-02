@@ -1,4 +1,4 @@
-use super::batch;
+use super::Query;
 
 fn depths(query: &str) -> Vec<i32> {
     query
@@ -18,7 +18,7 @@ fn depths(query: &str) -> Vec<i32> {
 #[test]
 fn a_batch_closes_exactly_what_it_opens() {
     for numbers in [&[1][..], &[1, 2, 3][..]] {
-        let query = batch(numbers);
+        let query = Query::of(numbers).text();
         let depths = depths(&query);
         assert_eq!(depths.last(), Some(&0), "unbalanced: {query}");
         assert!(depths.iter().all(|d| *d >= 0), "closed too early: {query}");
@@ -27,7 +27,7 @@ fn a_batch_closes_exactly_what_it_opens() {
 
 #[test]
 fn each_alias_sits_inside_the_repository_braces() {
-    let query = batch(&[1, 2, 3]);
+    let query = Query::of(&[1, 2, 3]).text();
     for number in [1, 2, 3] {
         let at = query.find(&format!("pr{number}:")).unwrap();
         assert_eq!(depths(&query[..at]).last(), Some(&2), "pr{number} depth");

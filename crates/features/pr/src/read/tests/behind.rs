@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use serde_json::json;
 use testkit::Whole;
 
-use super::{compared, tip_of, Behind};
+use super::{compared, tip_of, Ask, Behind};
 use crate::picture::Picture;
 use crate::Error;
 
@@ -29,7 +29,7 @@ proptest! {
     }
 }
 
-fn base_facts(mut ask: impl FnMut(String, Vec<String>) -> Result<String, Error>) -> Picture {
+fn base_facts(mut ask: impl FnMut(String, Ask) -> Result<String, Error>) -> Picture {
     let picture = Picture {
         key: "orders#7".into(),
         mine: true,
@@ -37,7 +37,7 @@ fn base_facts(mut ask: impl FnMut(String, Vec<String>) -> Result<String, Error>)
         head: "h7".into(),
         ..Picture::default()
     };
-    let mut behind = Behind::of("acme/orders", vec![picture]);
+    let mut behind = Behind::of(vec![picture]);
     behind.fill_tips(&mut ask);
     behind.into_pictures().remove(0)
 }

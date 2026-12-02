@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use serde_json::Value;
 
+use crate::gh::Failed;
 use crate::github::{Facts, MergedReview, PrState, Standing, Thread};
 use crate::settings::Repo;
 use crate::GithubError;
@@ -34,4 +37,15 @@ pub trait PrReads: Send + Sync {
     fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, GithubError>;
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, GithubError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, GithubError>;
+    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, GithubError>;
+    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<String, Failed>;
+    fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed>;
+    fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed>;
+    fn compare_heads(
+        &self,
+        repo: &Repo,
+        tip: &str,
+        head: &str,
+        limit: Duration,
+    ) -> Result<String, Failed>;
 }

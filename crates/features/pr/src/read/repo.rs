@@ -4,16 +4,18 @@ use crate::answer::{Batch, Pull};
 use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::gh::Failed;
-use prw_core::github::{self, Github};
+use prw_core::github;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::settings;
 use prw_core::{clock, log};
 use serde_json::Value;
 
+use super::ask::Ask;
 use super::behind::Behind;
 use super::node::Node;
-use super::query::{Query, BATCH};
+use super::query::BATCH;
 use crate::Error;
 
 #[derive(Default)]
@@ -56,7 +58,7 @@ fn limit_text(limit: Duration) -> String {
 }
 
 fn hide_old_notes(
-    github: &Github,
+    writes: &dyn PrWrites,
     repo: &settings::Repo,
     node: &Value,
     merged: bool,
@@ -67,7 +69,7 @@ fn hide_old_notes(
     let key = PrKey::new(&repo.name, node["number"].as_u64().unwrap_or(0));
     let mut refused = Vec::new();
     for id in github::outdated(comments, &repo.me, merged) {
-        if let Err(why) = github.minimize(repo, &id).landed() {
+        if let Err(why) = writes.minimize(repo, &id).landed() {
             log::action(&format!("{key}: an old note was not hidden: {why}"));
             refused.push(why.to_string());
         }
@@ -76,15 +78,22 @@ fn hide_old_notes(
 }
 
 pub struct Repo<'a> {
-    github: &'a Github,
+    reads: &'a dyn PrReads,
+    writes: &'a dyn PrWrites,
     repo: &'a settings::Repo,
     limit: Duration,
 }
 
 impl<'a> Repo<'a> {
-    pub fn new(github: &'a Github, repo: &'a settings::Repo, limit: Duration) -> Repo<'a> {
+    pub fn new(
+        reads: &'a dyn PrReads,
+        writes: &'a dyn PrWrites,
+        repo: &'a settings::Repo,
+        limit: Duration,
+    ) -> Repo<'a> {
         Repo {
-            github,
+            reads,
+            writes,
             repo,
             limit,
         }
@@ -108,11 +117,11 @@ impl<'a> Repo<'a> {
         began: Instant,
         calls: &mut Vec<Call>,
     ) -> Result<Got, Error> {
-        let (github, repo, limit) = (self.github, self.repo, self.limit);
-        let mut ask = |name: String, args: Vec<String>| -> Result<String, Error> {
+        let (reads, repo, limit) = (self.reads, self.repo, self.limit);
+        let mut ask = |name: String, asked: Ask| -> Result<String, Error> {
             let left = limit.saturating_sub(began.elapsed());
             let start = clock::wall_ms();
-            let answer = github.read_within(&repo.host, &args, left);
+            let answer = asked.of(reads, repo, left);
             calls.push(Call {
                 name,
                 start,
@@ -131,7 +140,7 @@ impl<'a> Repo<'a> {
                 }),
             }
         };
-        let listed = ask("open PRs".into(), Query::of(&repo.repo).open_numbers())?;
+        let listed = ask("open PRs".into(), Ask::Open)?;
         let mut numbers: Vec<u64> = listed
             .lines()
             .filter_map(|line| line.trim().parse().ok())
@@ -145,7 +154,7 @@ impl<'a> Repo<'a> {
         for (at, batch) in numbers.chunks(BATCH).enumerate() {
             let first = at * BATCH + 1;
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
-            let answer = ask(name, Query::of(&repo.repo).graphql(batch))?;
+            let answer = ask(name, Ask::Batch(batch.to_vec()))?;
             let batched = Batch::read(&answer).map_err(|why| Error::NoJson {
                 repo: repo.name.clone(),
                 why,
@@ -158,14 +167,14 @@ impl<'a> Repo<'a> {
                 let (mut picture, who) = Node::of(&repo.name, &repo.me, &pull).picture();
                 picture.main = batched.main().into();
                 if let Some(node) = node.filter(|_| picture.mine) {
-                    picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);
+                    picture.hide_refused = hide_old_notes(self.writes, repo, node, picture.merged);
                 }
                 got.pictures.push(picture);
                 ran.push(Behind::ran(&pull));
                 got.names.extend(who);
             }
         }
-        let mut behind = Behind::of(&repo.repo, std::mem::take(&mut got.pictures));
+        let mut behind = Behind::of(std::mem::take(&mut got.pictures));
         behind.fill_missing(&ran);
         behind.fill_tips(&mut ask);
         got.pictures = behind.into_pictures();

@@ -90,3 +90,33 @@ fn main_going_red_and_green_again_is_told_once_each() {
         }
     }
 }
+
+fn runs_of(runs: Vec<Value>) -> prw_core::prreads::MockPrReads {
+    let text = Value::Array(runs).to_string();
+    let mut reads = prw_core::prreads::MockPrReads::new();
+    reads
+        .expect_check_runs()
+        .withf(|repo, commit| repo.repo == "acme/orders" && commit == BRANCH)
+        .returning(move |_, _| Ok(text.clone()));
+    reads
+}
+
+#[test]
+fn a_check_reads_each_main_and_tells_it_going_red_once() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let now = clock::parse(AT).unwrap();
+    let green = runs_of(vec![run("build (ubuntu-latest)", "success", RED_AT)]);
+    let red = runs_of(vec![run("build (ubuntu-latest)", "failure", RED_AT)]);
+    assert_eq!(check(&green, &mut conn, &[repo()], now), []);
+    assert_eq!(
+        check(&red, &mut conn, &[repo()], now),
+        [told(
+            "orders: main went red",
+            "build (ubuntu-latest) failed on main at 09:22",
+            DETAILS,
+        )]
+    );
+    assert_eq!(check(&red, &mut conn, &[repo()], now), []);
+    assert_eq!(Main::of("orders").red(&conn), Some(true));
+}

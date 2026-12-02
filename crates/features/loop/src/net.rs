@@ -1,7 +1,6 @@
 use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -22,8 +21,8 @@ impl Place {
         format!("paused: can't reach {}", self.name())
     }
 
-    pub fn waiting_for(state_dir: &StateDir) -> Option<Self> {
-        if Self::github_gone(state_dir) {
+    pub fn waiting_for(state_dir: &StateDir, account: Option<&dyn Account>) -> Option<Self> {
+        if Self::github_gone(state_dir, account) {
             Some(Self::GitHub)
         } else if ClaudeNet::new(state_dir).gone() {
             Some(Self::Claude)
@@ -32,14 +31,18 @@ impl Place {
         }
     }
 
-    fn github_gone(state_dir: &StateDir) -> bool {
-        let repos = Settings::of(state_dir).watched();
-        let Ok(github) = Github::find() else {
+    fn github_gone(state_dir: &StateDir, account: Option<&dyn Account>) -> bool {
+        let Some(account) = account else {
             return false;
         };
+        let repos = Settings::of(state_dir).watched();
         let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host.as_str()).collect();
         hosts.sort_unstable();
         hosts.dedup();
-        hosts.into_iter().any(|host| github.unreachable(host))
+        hosts.into_iter().any(|host| account.unreachable(host))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/net.rs"]
+mod tests;

@@ -1034,6 +1034,48 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn the_open_prs_a_batch_a_base_tip_and_a_compare_are_one_read_each() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "7\n"}]));
+        let github = Github::find().expect("the fake gh");
+        let left = std::time::Duration::from_secs(30);
+        assert_eq!(
+            github.open_numbers(&repo(), left).expect("the numbers"),
+            "7\n"
+        );
+        github
+            .pr_batch(&repo(), "query { x }", left)
+            .expect("the batch");
+        github.branch_tip(&repo(), "main", left).expect("the tip");
+        github
+            .compare_heads(&repo(), "t1", "h1", left)
+            .expect("the compare");
+        assert_eq!(
+            seen(&s),
+            [
+                "api repos/acme/orders/pulls?state=open&per_page=100 --paginate --jq .[].number",
+                "api graphql -f query=query { x } -f owner=acme -f name=orders",
+                "api repos/acme/orders/branches/main --jq {sha: .commit.sha}",
+                "api repos/acme/orders/compare/t1...h1?per_page=1 --jq {behind: .behind_by, base: .merge_base_commit.sha}",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_check_runs_of_a_commit_are_one_read_of_its_runs() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "[]"}]));
+        let github = Github::find().expect("the fake gh");
+        assert_eq!(github.check_runs(&repo(), "main").expect("the runs"), "[]");
+        let calls = seen(&s);
+        assert_eq!(calls.len(), 1);
+        assert!(
+            calls[0].starts_with(
+                "api repos/acme/orders/commits/main/check-runs?per_page=100 --jq [.check_runs[] | {name: .name"
+            ),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
     fn the_quick_login_and_repo_reads_ask_the_user_and_the_repo() {
         let s = sandbox(json!([{"args": ["api"], "stdout": "me\n"}]));
         let github = Github::find().expect("the fake gh");

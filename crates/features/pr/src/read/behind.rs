@@ -6,16 +6,17 @@ use prw_core::prkey::PrKey;
 use serde::de::Error as _;
 use serde::Deserialize;
 
+use super::ask::Ask;
+
 const NOT_CI: &str = "stale main";
 
-pub(super) struct Behind<'a> {
-    repo: &'a str,
+pub(super) struct Behind {
     pictures: Vec<Picture>,
 }
 
-impl<'a> Behind<'a> {
-    pub fn of(repo: &'a str, pictures: Vec<Picture>) -> Behind<'a> {
-        Behind { repo, pictures }
+impl Behind {
+    pub fn of(pictures: Vec<Picture>) -> Behind {
+        Behind { pictures }
     }
 
     pub fn ran(pull: &Pull) -> Vec<String> {
@@ -65,32 +66,7 @@ impl<'a> Behind<'a> {
             .map(|pic| (pic.head.clone(), number_of(&pic.key)))
     }
 
-    fn tip_args(&self, base: &str) -> Vec<String> {
-        [
-            "api",
-            &format!("repos/{}/branches/{base}", self.repo),
-            "--jq",
-            "{sha: .commit.sha}",
-        ]
-        .map(String::from)
-        .to_vec()
-    }
-
-    fn compare_args(&self, tip: &str, head: &str) -> Vec<String> {
-        [
-            "api",
-            &format!("repos/{}/compare/{tip}...{head}?per_page=1", self.repo),
-            "--jq",
-            "{behind: .behind_by, base: .merge_base_commit.sha}",
-        ]
-        .map(String::from)
-        .to_vec()
-    }
-
-    pub fn fill_tips(
-        &mut self,
-        ask: &mut impl FnMut(String, Vec<String>) -> Result<String, Error>,
-    ) {
+    pub fn fill_tips(&mut self, ask: &mut impl FnMut(String, Ask) -> Result<String, Error>) {
         for at in 0..self.pictures.len() {
             let sibling = self.sibling_tip(&self.pictures[at].base);
             self.pictures[at].base_pr = sibling.as_ref().map_or(0, |(_, number)| *number);
@@ -98,10 +74,10 @@ impl<'a> Behind<'a> {
                 continue;
             }
             let theirs = sibling.map(|(sha, _)| sha);
-            let Some(tip) = self.base_tip(&self.pictures[at], theirs, ask) else {
+            let Some(tip) = Self::base_tip(&self.pictures[at], theirs, ask) else {
                 continue;
             };
-            let compared = self.compare(&self.pictures[at], &tip, ask);
+            let compared = Self::compare(&self.pictures[at], &tip, ask);
             let pic = &mut self.pictures[at];
             pic.tip = short(&tip);
             if let Some(counts) = compared {
@@ -111,25 +87,26 @@ impl<'a> Behind<'a> {
     }
 
     fn base_tip(
-        &self,
         pic: &Picture,
         sibling: Option<String>,
-        ask: &mut impl FnMut(String, Vec<String>) -> Result<String, Error>,
+        ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
     ) -> Option<String> {
         if sibling.is_some() {
             return sibling;
         }
-        let out = ask(format!("{} base", pic.base), self.tip_args(&pic.base)).ok()?;
+        let out = ask(format!("{} base", pic.base), Ask::Tip(pic.base.clone())).ok()?;
         whole(&pic.key, "tip", tip_of(&out))
     }
 
     fn compare(
-        &self,
         pic: &Picture,
         tip: &str,
-        ask: &mut impl FnMut(String, Vec<String>) -> Result<String, Error>,
+        ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
     ) -> Option<(u32, String)> {
-        let args = self.compare_args(tip, &pic.head);
+        let args = Ask::Compare {
+            tip: tip.to_string(),
+            head: pic.head.clone(),
+        };
         let out = ask(format!("{} compare", pic.key), args).ok()?;
         whole(&pic.key, "compare", compared(&out))
     }

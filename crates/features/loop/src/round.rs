@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::clocks::Clock;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
@@ -38,8 +39,9 @@ impl Outcome {
         checker: &dyn Check,
         clock: &dyn Clock,
         notifier: &dyn Notifier,
+        account: Option<&dyn Account>,
     ) -> Self {
-        if let Some(place) = Place::waiting_for(state_dir) {
+        if let Some(place) = Place::waiting_for(state_dir, account) {
             checker.offline();
             return Self {
                 said: place.text(),

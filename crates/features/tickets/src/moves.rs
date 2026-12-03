@@ -457,6 +457,7 @@ struct Due<'a> {
     step: Option<Step>,
     column: Column,
     owes: bool,
+    last: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -545,7 +546,7 @@ impl Moves<'_> {
         }
     }
 
-    fn due<'r>(conn: &Connection, round: &'r Round) -> Vec<Due<'r>> {
+    fn due<'r>(&self, conn: &Connection, round: &'r Round) -> Vec<Due<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
         let finished = |key: &str| round.prs.get(key).is_some_and(|prs| points::finished(prs));
@@ -559,28 +560,36 @@ impl Moves<'_> {
                     && !theirs.contains(key)
                     && !story_in(row).is_some_and(|story| theirs.contains(story));
                 match step {
-                    Some(Step::Done) => (owes
-                        && finished(key)
-                        && round.story_of(key).is_some_and(|story| {
-                            Self::last_of(round, &steps, key, story, &finished)
-                        }))
-                    .then_some(Due {
-                        key,
-                        step,
-                        column: Column::Merged,
-                        owes,
-                    }),
+                    Some(Step::Done) => {
+                        let last = owes
+                            && finished(key)
+                            && round.story_of(key).is_some_and(|story| {
+                                Self::last_of(round, &steps, key, story, &finished)
+                            });
+                        let by_hand = owes
+                            && finished(key)
+                            && LeftByHand::left(self.state_dir, key).is_some();
+                        (last || by_hand).then_some(Due {
+                            key,
+                            step,
+                            column: Column::Merged,
+                            owes,
+                            last,
+                        })
+                    }
                     Some(step) if owes => Some(Due {
                         key,
                         step: Some(step),
                         column: column_of(step)?,
                         owes,
+                        last: false,
                     }),
                     Some(Step::MovingJira | Step::YourCall) => Some(Due {
                         key,
                         step,
                         column: Column::Merged,
                         owes,
+                        last: false,
                     }),
                     Some(_) => None,
                     None => (owes && finished(key)).then_some(Due {
@@ -588,6 +597,7 @@ impl Moves<'_> {
                         step,
                         column: Column::Merged,
                         owes,
+                        last: false,
                     }),
                 }
             })
@@ -638,7 +648,7 @@ impl Moves<'_> {
             .top(),
             now,
         };
-        let due = Self::due(conn, &round);
+        let due = self.due(conn, &round);
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if !due.iter().any(|one| one.key == name) {
                 self.clear(conn, &name);
@@ -663,6 +673,7 @@ impl Moves<'_> {
             step,
             column,
             owes,
+            last,
         } = *due;
         let step_id = step.map_or("", |step| step.def().id);
         let kept = Self::flag(conn, key);
@@ -673,25 +684,22 @@ impl Moves<'_> {
             Vec::new()
         };
         if step == Some(Step::Done) {
-            owed.retain(|one| one.point == "story" && one.issue != key);
+            owed.retain(|one| last && one.point == "story" && one.issue != key);
         }
         let mut lines = Vec::new();
         let (mut holds, mut blocked, mut keeps, mut way) = (None, false, None, false);
+        let mut hand_at: Option<String> = None;
         let again = step == Some(Step::YourCall);
         for one in &owed {
             let (turn, said) = self.turn(conn, check, one, before.as_ref(), again);
             lines.extend(said);
             match turn {
                 Turn::Passed => {}
-                Turn::At(status) if one.point == "hand" => {
-                    let left = LeftByHand {
-                        state_dir: self.state_dir,
-                        key: &one.issue,
-                        prs: check.round.prs.get(&one.issue).map_or(&[], Vec::as_slice),
-                    };
-                    lines.extend(left.keep(reg, conn, &status, check.now));
+                Turn::At(status) => {
+                    if one.point == "hand" {
+                        hand_at = Some(status);
+                    }
                 }
-                Turn::At(_) => {}
                 Turn::Holds(flag) => {
                     holds = Some(flag);
                     break;
@@ -736,22 +744,48 @@ impl Moves<'_> {
         let stuck = Self::flag(conn, key).filter(|flag| flag["state"] == "stuck");
         let settled =
             !blocked && Self::flag(conn, key).is_none_or(|flag| flag["state"] == "declined");
-        let (event, why) = match (step, stuck) {
+        let next = match (step, stuck) {
             (Some(Step::MovingJira), Some(flag)) => {
                 let said = flag["said"].as_str().unwrap_or("");
                 let why = said.lines().next().unwrap_or("").to_string();
-                (StepEvent::NoWay, why)
+                Some((StepEvent::NoWay, why))
             }
             (Some(Step::YourCall), _) if way => {
-                (StepEvent::Way, "Jira offers a way again".to_string())
+                Some((StepEvent::Way, "Jira offers a way again".to_string()))
             }
             (Some(Step::MovingJira | Step::YourCall), _) if settled => {
-                (StepEvent::InJira, "Jira is at its status".to_string())
+                Some((StepEvent::InJira, "Jira is at its status".to_string()))
             }
-            _ => return lines,
+            _ => None,
         };
-        lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
+        if step == Some(Step::Done) || matches!(next, Some((StepEvent::InJira, _))) {
+            lines.extend(self.left(reg, conn, check, key, hand_at));
+        }
+        if let Some((event, why)) = next {
+            lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
+        }
         lines
+    }
+
+    fn left(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        check: &Check,
+        key: &str,
+        hand_at: Option<String>,
+    ) -> Option<String> {
+        let at = Standing::of(check.round.read, key);
+        if at.category == read::DONE {
+            LeftByHand::clear(self.state_dir, reg, conn, key, check.now);
+            return None;
+        }
+        let left = LeftByHand {
+            state_dir: self.state_dir,
+            key,
+            prs: check.round.prs.get(key).map_or(&[], Vec::as_slice),
+        };
+        left.keep(reg, conn, &hand_at.unwrap_or(at.status), check.now)
     }
 
     fn step_on(

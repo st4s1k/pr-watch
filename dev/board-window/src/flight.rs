@@ -141,7 +141,7 @@ impl FlightPart {
                         });
                         if let Some(x) = FlightFacts::queue_row(l, item).filter(|_| left) {
                             grid(ui, &format!("{} last shipped facts", l.key), 2, |ui| {
-                                Self::facts_row(ui, FlightFacts::of(x))
+                                Self::facts_row(ui, FlightFacts::of(x));
                             });
                             FlightFacts::takes(ui, x);
                             FlightFacts::text(ui, b, l.title, x);
@@ -314,10 +314,10 @@ impl FlightPart {
         let web = b.web.clone();
         let web = web.as_str();
         let steps = session.is_some();
-        let x = FlightFacts::queue_row(l, &f.item);
+        let shipped = FlightFacts::queue_row(l, &f.item);
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
-            if priority.goes_first() && x.is_none() {
+            if priority.goes_first() && shipped.is_none() {
                 PriorityPill(priority).show(ui);
             }
         });
@@ -325,20 +325,20 @@ impl FlightPart {
         let id = format!("{key} item facts");
         match &f.parts {
             None => grid_least(ui, &id, 2, labels, |ui| {
-                Self::size_row(ui, f, x);
+                Self::size_row(ui, f, shipped);
                 Self::rest_rows(ui, f, unit, web, session);
             }),
             Some(p) => {
-                grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f, x));
+                grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f, shipped));
                 Self::parts_list(ui, b, p, web, labels);
                 grid_least(ui, &format!("{id} more"), 2, labels, |ui| {
-                    Self::rest_rows(ui, f, unit, web, session)
+                    Self::rest_rows(ui, f, unit, web, session);
                 });
             }
         }
-        if let Some(x) = x {
-            FlightFacts::takes(ui, x);
-            FlightFacts::text(ui, b, l.title, x);
+        if let Some(shipped) = shipped {
+            FlightFacts::takes(ui, shipped);
+            FlightFacts::text(ui, b, l.title, shipped);
         }
         ui.add(
             egui::ProgressBar::new(Self::progress(&stages))

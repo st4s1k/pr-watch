@@ -332,8 +332,7 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "src/flight.rs": {
-    "clippy::if_not_else": 1,
-    "clippy::semicolon_if_nothing_returned": 1
+    "clippy::if_not_else": 1
   },
   "src/fonts.rs": {
     "clippy::cloned_instead_of_copied": 1

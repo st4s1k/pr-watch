@@ -37,3 +37,28 @@ fn a_build_session_removes_its_own_target_output_and_nothing_else() {
         "rm -rf target/surefire-reports"
     )));
 }
+
+#[test]
+fn a_plan_session_runs_the_team_skills_cloudbeaver_query_and_nothing_else_of_python() {
+    let (s, folder) = world();
+    let script = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash(&s, &plan, &folder, command);
+    for command in [
+        format!("python3 -I {script} postgres-jdbc-x \"select 1\""),
+        format!("python3 -I {script} postgres-jdbc-x \"select 1\" \"select 2\""),
+    ] {
+        let said = run(&command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        format!("python3 {script} postgres-jdbc-x \"select 1\""),
+        "python3 -I ~/.claude/skills/other/cloudbeaver-query.py c \"select 1\"".to_string(),
+        format!("python3 -I {script} c"),
+        format!("python3 -I {script} -x c \"select 1\""),
+        "python3 -c \"print(1)\"".to_string(),
+        "python3 -m pytest".to_string(),
+    ] {
+        assert!(refused(&run(&command)), "{command}");
+    }
+}

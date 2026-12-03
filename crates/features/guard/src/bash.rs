@@ -9,6 +9,7 @@ use crate::scripts::Scripts;
 use crate::shell::Words;
 use crate::tools::ToolCall;
 use crate::Error;
+use prw_core::session::Kind;
 
 pub(crate) struct BashCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
@@ -102,7 +103,10 @@ impl BashCall<'_> {
                 reading("sed", files).check().map(|()| Pass::Plain)
             }
             "docker" if limits.spec.builds => build.docker().map(|()| Pass::Plain),
-            "python3" if limits.spec.builds && !builds::starts_build(name, args) => {
+            "python3"
+                if (limits.spec.builds || limits.kind == Kind::Plan)
+                    && !builds::starts_build(name, args) =>
+            {
                 build.cloudbeaver().map(|()| Pass::Plain)
             }
             "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),

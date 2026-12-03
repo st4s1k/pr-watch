@@ -98,13 +98,19 @@ impl BuildCall<'_> {
                 Ok(())
             }
             _ => {
-                let tracked = if self.call.limits.spec.scripts {
+                let spec = self.call.limits.spec;
+                let tracked = if spec.scripts {
                     ", python3 -I <script git tracks in your folder>"
                 } else {
                     ""
                 };
+                let pytest = if spec.builds {
+                    ", or python3 -m pytest"
+                } else {
+                    ""
+                };
                 Err(Error::Refused(format!(
-                    "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\"{tracked}, or python3 -m pytest"
+                    "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\"{tracked}{pytest}"
                 )))
             }
         }

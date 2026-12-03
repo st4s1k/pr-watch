@@ -820,9 +820,6 @@
   "src/tray/mod.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "src/watchdog/daily.rs": {
-    "clippy::expect_used": 1
-  },
   "src/watchdog/healthlook.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -1107,9 +1104,6 @@
   "tests/targetsweep.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "tests/tell.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "tests/testsjob.rs": {
     "clippy::needless_pass_by_value": 1,

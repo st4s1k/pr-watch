@@ -76,7 +76,7 @@ fn the_ticks_moves_and_starts_send_nothing_and_are_not_said() {
     let mut w = groom(&MOVES.join("\n"));
     Daily::groom_look(&mut w);
     assert_eq!(w.said, Vec::<String>::new());
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
 }
 
 fn paused(id: &str, w: Made) -> Made {

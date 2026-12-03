@@ -2,7 +2,8 @@ mod common;
 
 use common::scrolled_click;
 use common::watching::{
-    ended_screen_world, fix_clock, screen_world, sessions_world, window, Seen, Watching,
+    ended_screen_world, fix_clock, screen_world, sessions_world, window, window_sized, Seen,
+    Watching,
 };
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -90,9 +91,10 @@ fn every_row_draws_its_name_facts_and_what_it_does() {
         harness.query_by_label("1 rogue").is_some(),
         "the rogue count has its own words"
     );
-    assert!(harness
-        .query_by_label_contains("/home/user/.pr-watch/pr-watch.db")
-        .is_some());
+    assert!(
+        harness.query_by_label_contains("pr-watch.db").is_none(),
+        "the pane does not say where it reads from"
+    );
 }
 
 #[test]
@@ -238,9 +240,11 @@ fn a_row_click_opens_its_screen_and_reads_it() {
     );
     assert!(harness.query_by_label("View only · live").is_some());
     assert!(harness.query_by_label_contains("running tests").is_some());
-    assert!(harness
-        .query_by_label_contains("Keys are not sent. Every 2 s while open.")
-        .is_some());
+    assert!(harness.query_by_label("Every 2 s while open.").is_some());
+    assert!(
+        harness.query_by_label_contains("Keys are").is_none(),
+        "the head already says View only"
+    );
 }
 
 #[test]
@@ -368,7 +372,7 @@ fn a_session_with_no_screen_says_so() {
     assert!(harness.query_by_label("View only").is_some());
     assert!(
         harness
-            .query_by_label_contains("Keys are not sent")
+            .query_by_label_contains("Every 2 s while open")
             .is_none(),
         "no foot for a screen that is not there"
     );
@@ -577,9 +581,7 @@ const WHY: &str = "A key can approve a tool, answer a question or stop the revie
 fn allow_input_is_off_when_the_dialog_opens_and_sends_no_key() {
     let (mut harness, seen) = open_screen("sessions-input-off.json");
     assert!(!input_on(&harness));
-    assert!(harness
-        .query_by_label("Keys are not sent. Every 2 s while open.")
-        .is_some());
+    assert!(harness.query_by_label("Every 2 s while open.").is_some());
     harness.event(eframe::egui::Event::Text("ls".into()));
     harness.key_press(eframe::egui::Key::Enter);
     harness.run_steps(4);
@@ -1229,4 +1231,25 @@ fn a_read_asks_only_for_the_lines_after_the_ones_it_has() {
     assert_eq!(sinces[0], "");
     assert!(sinces.contains(&"0.100".to_string()), "{sinces:?}");
     assert_eq!(sinces.last().unwrap(), "0.102");
+}
+
+#[test]
+fn a_cut_session_line_shows_in_full_on_hover() {
+    let (prw, _) = Watching::new();
+    let mut harness = window_sized("sessions-cut.json", prw, eframe::egui::vec2(420.0, 600.0));
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Sessions);
+    harness.run_steps(6);
+    let line = "Reading the diff · Bash · Find: 4 of 6 files read";
+    assert!(
+        harness.query_by_label(line).is_none(),
+        "line 2 is cut and not shown whole"
+    );
+    harness.get_by_label_contains("api #212 · review").hover();
+    harness.run_steps(8);
+    assert!(
+        harness.query_by_label(line).is_some(),
+        "the hover shows the cut line whole"
+    );
 }

@@ -216,8 +216,8 @@ impl<'a> Panel<'a> {
     fn tile(id: &str, name: &str, caption: &str, rows: Vec<Value>) -> Value {
         let count = rows.len();
         let caption = match id {
-            "mine" => format!("{caption} · {count} · private reviews"),
-            _ => format!("{caption} · {count}"),
+            "mine" => format!("{caption} · private reviews"),
+            _ => caption.to_string(),
         };
         json!({
             "id": id, "name": name, "count": count, "caption": caption,

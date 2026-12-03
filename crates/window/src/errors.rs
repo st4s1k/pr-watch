@@ -69,7 +69,6 @@ impl Severity {
 pub struct ErrorsAnswer {
     pub summary: Summary,
     pub errors: Vec<ErrorRow>,
-    pub path: String,
 }
 
 impl ErrorsAnswer {

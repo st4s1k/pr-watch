@@ -10,7 +10,8 @@ Open it with ⚙, or the link `#settings/usage`.
 
 The tab opens with the box **Read my plan's usage**, and the numbers sit under it.
 
-With the read on, the tab shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". Under it
+With the read on, the tab shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". A span
+with a limit set leaves its share out there, since the limits' line says it. Under it
 come your plan's numbers as `/usage` shows them, led by the plan's name (read from Claude Code's login): the week's %,
 when it resets, the 5-hour window's % and when they were read. A plan with no 5-hour limit, such as Ultra, has no window
 in its answer: the tab shows no window, and no 5-hour limit holds anything. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never

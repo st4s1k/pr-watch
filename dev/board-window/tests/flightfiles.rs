@@ -3,7 +3,7 @@ use common::{at, commit_files, item_of, tag_head, Lanes, Suite, LOOPS};
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::sessions::{self, Dirs};
-use prw_dev::reader::shipping::StageState::{Held, Running};
+use prw_dev::reader::shipping::StageState::{Held, Running, Waits};
 use prw_dev::reader::stages::StageName;
 use prw_dev::reader::Kept;
 use prw_dev::ship::macwait::MacWait;
@@ -425,4 +425,70 @@ fn held_words_name_who_uses_the_mac() {
         MacWait::held_words(&two),
         "a-1, b-2 use the Mac since 14:02"
     );
+}
+
+fn rebased(name: &str, lines: &[&str]) -> (Lanes, String, String, Vec<String>) {
+    let mut w = Lanes::new(name, LOOPS);
+    w.now = at("2026-10-30 16:30");
+    let old = commit_files(&w.t, "The item. More words", &[("a.txt", "1")]);
+    let new = commit_files(&w.t, "The item. More words", &[("a.txt", "2")]);
+    let (old, new) = (old[..7].to_string(), new[..7].to_string());
+    let said: Vec<String> = lines
+        .iter()
+        .map(|l| l.replace("{old}", &old).replace("{new}", &new))
+        .collect();
+    (w, old, new, said)
+}
+
+const REBASED: [&str; 5] = [
+    "14:20 start: The item.",
+    "14:54   {old} parses",
+    "15:32   {old} clashes with main",
+    "15:38   {old} replayed over main: {new}",
+    "15:49   {new} runs cargo (fmt, clippy)",
+];
+
+fn flights_of(w: &Lanes, said: &[String]) -> common::Flights {
+    w.flights(&said.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+#[test]
+fn a_rebase_moves_the_check() {
+    let (w, old, new, said) = rebased("rebase-moves", &REBASED);
+    let f = item_of(&flights_of(&w, &said), "queue");
+    assert_eq!(f.commit, new);
+    assert!(f
+        .check_logs
+        .iter()
+        .any(|(_, file)| file == &format!("sessions/cargo-{new}.log")));
+    assert!(f.check_logs.iter().all(|(_, file)| !file.contains(&old)));
+    let log = w.log(&said.iter().map(String::as_str).collect::<Vec<_>>());
+    let ship = prw_dev::reader::shipping::read(
+        &mut Kept::default(),
+        w.t.path().parent().unwrap(),
+        &log,
+        None,
+        None,
+        true,
+        w.now,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(ship.commit, new);
+    assert!(ship.checked.contains(&format!("{new} runs cargo")));
+    assert!(ship.checked.contains("15:49"));
+}
+
+#[test]
+fn a_rebase_with_no_check_yet_waits() {
+    let (w, old, new, said) = rebased("rebase-waits", &REBASED[..4]);
+    let f = item_of(&flights_of(&w, &said), "queue");
+    assert_eq!(f.commit, new);
+    assert_ne!(f.commit, old);
+    let check = f
+        .stages
+        .iter()
+        .find(|s| s.name == StageName::Check)
+        .unwrap();
+    assert_eq!(check.state, Waits);
 }

@@ -502,7 +502,7 @@ pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
         let found = items::fields_in(kept, &queue, &sub)
             .rows
             .into_iter()
-            .find(|(i, _, _)| items::same_title(&i.title, title));
+            .find(|(i, _, _)| parts::same_item(title, &i.title));
         if let Some((i, _, _)) = found {
             let md = i
                 .content

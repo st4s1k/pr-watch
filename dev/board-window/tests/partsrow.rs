@@ -2,8 +2,11 @@ use crate::common;
 use common::*;
 
 use egui_kittest::kittest::Queryable;
+use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::laststep::LastStep;
-use prw_dev::reader::partsrow::PartsRow;
+use prw_dev::reader::parts::{PartLine, PartMark};
+use prw_dev::reader::partsrow::{self, PartsRow};
+use prw_dev::reader::queue::QueueRow;
 use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
@@ -19,7 +22,7 @@ fn parts() -> PartsRow {
     }
 }
 
-fn building(age: u64, parts: Option<PartsRow>) -> H {
+fn read_of(age: u64, parts: Option<PartsRow>) -> serde_json::Value {
     let mut r = saved();
     common::item(&mut r, "tools", |f| {
         f.item = "The oak table is sanded before the elm chairs".into();
@@ -49,10 +52,18 @@ fn building(age: u64, parts: Option<PartsRow>) -> H {
         x.state = State::Building;
         x.paused = None;
     });
+    r
+}
+
+fn shown(r: serde_json::Value) -> H {
     let mut h = running(r, &Recorder::new(), WIDE);
     h.state_mut().web = "https://example.test/oak".into();
     fold(&mut h, "Tools");
     h
+}
+
+fn building(age: u64, parts: Option<PartsRow>) -> H {
+    shown(read_of(age, parts))
 }
 
 fn says(h: &H, words: &str) -> bool {
@@ -88,4 +99,152 @@ fn a_build_with_no_step_for_five_minutes_counts_the_quiet() {
 fn an_item_with_no_parts_has_no_parts_row() {
     let h = building(20, None);
     assert!(!says(&h, "Parts") && says(&h, "read items.rs · 20 s ago"));
+}
+
+fn built_at(stamp: &str) -> i64 {
+    at(stamp).as_second()
+}
+
+fn sixteen(done: u32) -> PartsRow {
+    let list = (1..=16)
+        .map(|n| PartLine {
+            n,
+            mark: if n <= done {
+                PartMark::Done
+            } else {
+                PartMark::Hand
+            },
+            when: String::new(),
+            commit: String::new(),
+            words: format!("part {n}"),
+            size: String::new(),
+            at: match n {
+                1..=5 => built_at("2026-12-01 09:00"),
+                6..=9 => built_at("2026-12-01 13:00"),
+                _ => 0,
+            },
+        })
+        .collect();
+    PartsRow {
+        part: done + 1,
+        total: Some(16),
+        list,
+        ..PartsRow::default()
+    }
+}
+
+#[test]
+fn an_early_end_says_so() {
+    let mut row = sixteen(9);
+    let lines = ["2026-12-01 12:00 start: The sweep.".to_string()];
+    partsrow::ended(&mut row, &lines);
+    assert_eq!(
+        row.ended,
+        [
+            "Build ended after part 9",
+            "Built parts 6 to 9, 4 of 16",
+            "Next build starts at part 10"
+        ]
+    );
+    let mut row = sixteen(9);
+    let lines = [
+        "2026-12-01 12:00 start: The sweep.".to_string(),
+        "2026-12-01 15:00   parked \"The sweep\": the part list changed".to_string(),
+    ];
+    partsrow::ended(&mut row, &lines);
+    assert_eq!(
+        row.ended[0],
+        "Build ended after part 9: parked \"The sweep\": the part list changed"
+    );
+    let mut row = sixteen(9);
+    let lines = [
+        "2026-12-01 12:00 start: The sweep.".to_string(),
+        "2026-12-01 14:40   part 10 plans again: the plan names files the last part moved"
+            .to_string(),
+        "2026-12-01 14:41   plan session: READY".to_string(),
+    ];
+    partsrow::ended(&mut row, &lines);
+    assert_eq!(
+        row.ended[0],
+        "Build ended after part 9: part 10 plans again: the plan names files the last part moved"
+    );
+}
+
+#[test]
+fn a_whole_item_says_no_early_end() {
+    let mut row = sixteen(16);
+    let lines = ["2026-12-01 12:00 start: The sweep.".to_string()];
+    partsrow::ended(&mut row, &lines);
+    assert_eq!(row.ended, Vec::<String>::new());
+    let mut none = sixteen(0);
+    partsrow::ended(&mut none, &lines);
+    assert_eq!(none.ended, Vec::<String>::new());
+}
+
+#[test]
+fn a_stuck_stage_draws_amber_with_its_reason() {
+    let mut r = read_of(20, Some(parts()));
+    r["stuck"] = serde_json::json!([{
+        "key": "doctors:tools:14:44",
+        "tone": "warning",
+        "what": "Tools: 3 of 3 doctors used, next free at 14:44",
+        "since": "",
+        "lane": "tools",
+    }]);
+    let mut h = shown(r);
+    assert!(says(
+        &h,
+        "3 of 3 doctors used, next free at 14:44 · left for you"
+    ));
+    let frame = card(&h, "TOOLS IN FLIGHT").frame;
+    picture(&mut h, "in-flight-stuck-stage", Some(frame));
+}
+
+#[test]
+fn the_card_draws_the_queue_row_facts_and_the_ended_lines() {
+    let mut p = parts();
+    p.list = (1..=8)
+        .map(|n| PartLine {
+            n,
+            mark: if n < 5 {
+                PartMark::Done
+            } else {
+                PartMark::Hand
+            },
+            when: String::new(),
+            commit: String::new(),
+            words: format!("part {n}"),
+            size: String::new(),
+            at: 0,
+        })
+        .collect();
+    p.ended = vec![
+        "Build ended after part 4: part 5 plans again: the plan names files part 4 moved".into(),
+        "Built parts 3 to 4, 2 of 8".into(),
+        "Next build starts at part 5".into(),
+    ];
+    let mut r = read_of(20, Some(p));
+    common::queue(&mut r, "tools", |q| {
+        q.rows = vec![QueueRow {
+            id: "oak".into(),
+            title: "The oak table is sanded before the elm chairs".into(),
+            size: Some(Size::XL),
+            kind: Some(Kind::Feature),
+            priority: Priority::Urgent,
+            minutes: Some(67.0),
+            md: "Sand the oak table before the elm chairs.".into(),
+            ..QueueRow::default()
+        }];
+    });
+    let mut h = shown(r);
+    fold(&mut h, "Part 4 of 8");
+    for words in [
+        "Its build takes about 67\u{a0}min.",
+        "Next build starts at part 5",
+        "Built parts 3 to 4, 2 of 8",
+    ] {
+        assert!(says(&h, words), "the card does not say \"{words}\"");
+    }
+    let frame = card(&h, "TOOLS IN FLIGHT").frame;
+    picture(&mut h, "in-flight-queue-facts", Some(frame));
 }

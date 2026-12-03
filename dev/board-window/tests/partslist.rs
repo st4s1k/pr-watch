@@ -47,6 +47,7 @@ fn parts(total: u32) -> PartsRow {
         unread: None,
         queued: false,
         last: 0,
+        ended: vec![],
     }
 }
 

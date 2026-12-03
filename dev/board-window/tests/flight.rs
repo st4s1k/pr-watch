@@ -2,12 +2,14 @@ use crate::common;
 use common::{
     at, commit_files, item_of, parts_of, plan_ended, session, tag_head, Lanes, Suite, LOOPS,
 };
+use prw_dev::flightfacts::{Facts, FlightFacts};
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::itemcosts::Costs;
 use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::parts::PartMark;
 use prw_dev::reader::procs::ps_lines;
+use prw_dev::reader::queue::QueueRow;
 use prw_dev::reader::shipping::StageState::{self, Done, Failed, Running, Waits};
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::Error;
@@ -1049,5 +1051,60 @@ fn a_shipped_card_keeps_plan_done_after_its_lane_went_on() {
         (plan.state, plan.session.as_str()),
         (Done, "sid-plan"),
         "{plan:?}"
+    );
+}
+
+fn lane_with_queue_row(item: &str) -> prw_dev::read::Lane {
+    let mut l = prw_dev::read::lanes(&common::saved())
+        .into_iter()
+        .find(|l| l.key == "queue")
+        .unwrap();
+    l.queue.rows = vec![QueueRow {
+        id: "sweep".into(),
+        title: item.into(),
+        size: Some(Size::XL),
+        kind: Some(Kind::Feature),
+        priority: Priority::Urgent,
+        minutes: Some(67.0),
+        md: "The sweep text.".into(),
+        ..QueueRow::default()
+    }];
+    l
+}
+
+#[test]
+fn the_card_shows_the_queue_row_facts() {
+    let l = lane_with_queue_row("UX sweep of every egui screen, part by part: each screen");
+    for item in [
+        "UX sweep of every egui screen, part by part: each screen",
+        "UX sweep of every egui screen, part by part, part 4 of 5: My PRs",
+    ] {
+        let x = FlightFacts::queue_row(&l, item).expect(item);
+        assert_eq!(
+            FlightFacts::of(x),
+            Facts {
+                priority: Priority::Urgent,
+                size: "XL".into(),
+                kind: "feature".into(),
+                takes: "Its build takes about 67\u{a0}min.".into(),
+            },
+            "{item}"
+        );
+    }
+    assert!(FlightFacts::queue_row(&l, "Another item").is_none());
+}
+
+#[test]
+fn the_card_text_starts_folded() {
+    let mut b = prw_dev::Board::new(common::saved());
+    let key = FlightFacts::text_key("FEATURES", "sweep");
+    assert_eq!(key, "FEATURES IN FLIGHT TEXT sweep");
+    FlightFacts::shut_at_first_sight(&mut b, &key);
+    assert!(b.folded.contains(&key));
+    b.fold(&key);
+    FlightFacts::shut_at_first_sight(&mut b, &key);
+    assert!(
+        !b.folded.contains(&key),
+        "a fold the user opened stays open"
     );
 }

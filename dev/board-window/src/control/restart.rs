@@ -143,6 +143,15 @@ impl Restarts<'_> {
         }
     }
 
+    fn clear_restart_holds(&self) {
+        let w = self.w;
+        for (key, stop) in Holds::read(&w.dir()).stopped {
+            if stop.why == RESTART_WHY {
+                Holds::set_text(&w.dir(), Kind::Stopped, &key, "");
+            }
+        }
+    }
+
     pub(crate) fn restart_wait(&self) -> Told {
         let w = self.w;
         loop {
@@ -164,6 +173,7 @@ impl Restarts<'_> {
             }
             (w.sleep)(LOOK);
         }
+        self.clear_restart_holds();
         self.watchdog_again();
         self.tests_again();
         w.remove(".restarting");

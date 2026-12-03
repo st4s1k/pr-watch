@@ -1,6 +1,7 @@
 use super::passworld::{PassWorld, IDLE_WAIT, NEW_CODE, STOP_WAIT};
 use super::pick::Pick;
 use crate::control::pause::REACHED;
+use crate::control::restart::RESTART_WHY;
 use crate::session::waits::LOOK;
 
 pub struct Nap;
@@ -36,6 +37,17 @@ impl Nap {
         w.set_idle(true);
         Self::stop(w, IDLE_WAIT, &mut |_| false);
         Self::new_code(w, code)
+    }
+
+    pub fn start_wait(w: &mut dyn PassWorld) {
+        let mut said = false;
+        while w.restart_held() {
+            if !said {
+                w.say(&format!("waits: {RESTART_WHY}"));
+                said = true;
+            }
+            w.sleep(LOOK);
+        }
     }
 
     pub fn new_code(w: &mut dyn PassWorld, code: &str) -> bool {

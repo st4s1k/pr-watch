@@ -97,6 +97,7 @@ impl BuildLoop {
     pub fn run(w: &mut dyn BuildWorld, first: &str) -> LoopEnd {
         let code = w.code();
         let (mut lock, mut bugs) = (LockGate::default(), BugsLook::default());
+        Nap::start_wait(w);
         let mut run = Run::new(w, first);
         run.w.dev_tree();
         if !first.is_empty() {

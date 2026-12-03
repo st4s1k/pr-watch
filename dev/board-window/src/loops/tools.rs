@@ -253,6 +253,7 @@ impl ToolsLoop {
         let mut heard = String::new();
         let code = w.code();
         w.say("started: the queue folder");
+        Nap::start_wait(w);
         loop {
             w.settle_live();
             if w.came() {

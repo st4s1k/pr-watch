@@ -2324,7 +2324,7 @@ mod tickets_finish {
         assert!(row["button"].is_null(), "{row}");
         assert_eq!(
             row["stage"]["text"],
-            "Your own task · walk the void flow in staging"
+            "Yours: walk the void flow in staging. Then close PRJ-2 in Jira."
         );
         assert_eq!(
             heard_local(&w),
@@ -6106,7 +6106,14 @@ mod tickets_jira {
             "PRJ-2",
             "Add the thing",
             if subtask { "Sub-task" } else { "Task" },
-            (at, "indeterminate"),
+            (
+                at,
+                if at == "Closed" {
+                    "done"
+                } else {
+                    "indeterminate"
+                },
+            ),
             Some("active"),
         )];
         let comments = if subtask {
@@ -6208,10 +6215,10 @@ mod tickets_jira {
         assert_eq!(sent_to(&jira), ["51"]);
         let tab = tab(&s).to_string();
         assert!(
-            tab.contains("Your own task · walk the staging flow"),
+            tab.contains("Yours: walk the staging flow. Then close PRJ-2 in Jira."),
             "{tab}"
         );
-        assert!(!tab.contains("Your own task · sign in"), "{tab}");
+        assert!(!tab.contains("sign in"), "{tab}");
     }
 
     #[test]
@@ -6256,9 +6263,94 @@ mod tickets_jira {
         let log = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
         assert!(log.contains(LEFT), "{log}");
         let tab = tab(&s).to_string();
-        assert!(tab.contains("Your own task · walk the flow"), "{tab}");
+        assert!(
+            tab.contains("Yours: walk the flow. Then close PRJ-2 in Jira."),
+            "{tab}"
+        );
         check(&s);
         assert_eq!(left_lines(&s), 1);
+    }
+
+    fn plan_hand(s: &Sandbox) {
+        let work = s.state().join("tickets").join("PRJ-2");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(
+            work.join("plan.md"),
+            "Repo: orders\nBy hand: walk the flow\n",
+        )
+        .unwrap();
+    }
+
+    fn at_done(at: &str) -> (FakeJira, Sandbox) {
+        let (jira, s) = hand_world_at(at, true, None, None, "Yes");
+        for _ in 0..3 {
+            if step_of(&s) == "done" {
+                break;
+            }
+            check(&s);
+        }
+        assert_eq!(step_of(&s), "done");
+        (jira, s)
+    }
+
+    #[test]
+    fn a_hand_part_is_noted_when_the_hand_row_moves_nothing() {
+        let line = Some("By hand: walk the flow");
+        let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
+        check(&s);
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        assert_eq!(step_of(&s), "done");
+        let log = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
+        assert!(
+            log.contains("PRJ-2: left in In Progress, a part by hand is left: walk the flow"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_done_ticket_with_a_hand_part_gets_its_note_at_the_next_check() {
+        let (jira, s) = at_done("Pending");
+        let writes = jira.writes().len();
+        plan_hand(&s);
+        check(&s);
+        assert_eq!(jira.writes().len(), writes);
+        assert_eq!(left_lines(&s), 1);
+        let tab = tab(&s).to_string();
+        assert!(
+            tab.contains("Yours: walk the flow. Then close PRJ-2 in Jira."),
+            "{tab}"
+        );
+        assert!(!tab.contains("Done · nobody"), "{tab}");
+        let list = s.prw(&["state", "list", "step"]).out;
+        assert!(list.contains("Done"), "{list}");
+        assert!(!list.contains("· nobody"), "{list}");
+        assert!(list.contains("· you"), "{list}");
+        check(&s);
+        assert_eq!(left_lines(&s), 1);
+    }
+
+    #[test]
+    fn a_done_ticket_in_jira_done_gets_no_note() {
+        let (_jira, s) = at_done("Closed");
+        plan_hand(&s);
+        check(&s);
+        assert_eq!(left_lines(&s), 0);
+        assert!(!tab(&s).to_string().contains("Yours:"));
+    }
+
+    #[test]
+    fn a_done_ticket_reads_as_today_with_no_hand_line_or_a_passed_local_work() {
+        let (_jira, s) = at_done("Pending");
+        check(&s);
+        assert_eq!(left_lines(&s), 0);
+        plan_hand(&s);
+        local_result(
+            &s,
+            &json!([{"part": "sign in", "result": "pass", "why": "ok"}]),
+        );
+        check(&s);
+        assert_eq!(left_lines(&s), 0);
+        assert!(!tab(&s).to_string().contains("Yours:"));
     }
 
     #[test]

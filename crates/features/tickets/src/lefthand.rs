@@ -8,7 +8,7 @@ use crate::localwork::LocalWork;
 use crate::plan::Plan;
 use crate::prs::Pr;
 
-const KIND: &str = "left-by-hand";
+const KIND: &str = prw_core::door::LEFT_BY_HAND;
 const BY: &str = "PR Watch";
 
 pub(crate) struct LeftByHand<'a> {
@@ -27,6 +27,27 @@ impl LeftByHand<'_> {
         Some(format!("Yours: {what}. Then close {key} in Jira."))
     }
 
+    pub(crate) fn left(state_dir: &StateDir, key: &str) -> Option<String> {
+        match LocalWork::of(state_dir, key) {
+            Some(local) => local.yours(),
+            None => Plan::of(state_dir, key).hand,
+        }
+    }
+
+    pub(crate) fn clear(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+    ) {
+        let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
+        if kept.is_some() {
+            let _ = keep::Keep::on(conn).note_del(KIND, key);
+            let _ = Claims::unclaim(state_dir, reg, conn, key, now);
+        }
+    }
+
     pub(crate) fn keep(
         &self,
         reg: &Registry,
@@ -39,10 +60,7 @@ impl LeftByHand<'_> {
             key,
             prs,
         } = *self;
-        let what = match LocalWork::of(state_dir, key) {
-            Some(local) => local.yours()?,
-            None => Plan::of(state_dir, key).hand?,
-        };
+        let what = Self::left(state_dir, key)?;
         let merged: Vec<&str> = prs
             .iter()
             .filter(|pr| pr.merged)

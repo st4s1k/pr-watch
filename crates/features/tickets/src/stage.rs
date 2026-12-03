@@ -57,10 +57,10 @@ impl Stage<'_> {
         let own = matches!(state.as_str(), "not_yours" | "moving_jira" | "done")
             .then(|| Claims::own_task(conn, key))
             .flatten();
-        let text = if let Some(why) = own {
-            format!("Your own task · {why}")
-        } else if let Some(task) = LeftByHand::task(conn, key, Some(&state)) {
+        let text = if let Some(task) = LeftByHand::task(conn, key, Some(&state)) {
             task
+        } else if let Some(why) = own {
+            format!("Your own task · {why}")
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, Some(&state)) {
             format!("Local work · failed: {part}")
         } else if let Some(row) = claimed {

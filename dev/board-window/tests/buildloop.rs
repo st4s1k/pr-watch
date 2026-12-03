@@ -1058,6 +1058,14 @@ fn a_refactor_build_that_ends_on_a_crate_cycle_parks_with_no_second_session() {
 }
 
 #[test]
+fn a_build_that_ends_on_plan_wrong_parks_with_its_reason() {
+    let end = "FAILED Draw it. · plan wrong: the moves are not planar";
+    let mut w = kit("refactor", &["Draw it.", ""], vec![ended(end, "sonnet")]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.has("park -: plan wrong: the moves are not planar"));
+}
+
+#[test]
 fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
     let flaky = |title: &str, run: &str| {
         pick(

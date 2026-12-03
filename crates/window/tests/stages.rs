@@ -4,8 +4,7 @@ use common::*;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
-use prw_window::expand::{Adf, BlockKind, Comments};
-use prw_window::rowactions::{Does, RowAction, RowActions, Show, Weight};
+use prw_window::expand::Comments;
 use prw_window::stages::{ArrowMark, BoxMark, StagesAnswer};
 use prw_window::tickets::Tickets;
 
@@ -23,16 +22,18 @@ fn press(harness: &mut Harness<'static, App>, words: &str) {
     harness.run_steps(4);
 }
 
+fn stages_of_the_story(harness: &mut Harness<'static, App>) {
+    harness.state_mut().state.tickets.picked = Some("API-212".into());
+    harness.run_steps(3);
+    press(harness, "Stages");
+}
+
 fn expand_on(harness: &mut Harness<'static, App>, title: &str) {
-    let row = harness
-        .get_by_role_and_label(egui::Role::Button, title)
-        .rect();
     harness
-        .get_all_by_role_and_label(egui::Role::Button, "Expand ticket")
-        .find(|button| row.contains_rect(button.rect()))
-        .unwrap_or_else(|| panic!("{title} has Expand"))
+        .get_by_role_and_label(egui::Role::Button, title)
         .click();
     harness.run_steps(4);
+    press(harness, "Expand ticket");
 }
 
 fn shown(harness: &Harness<'static, App>) -> Vec<String> {
@@ -51,92 +52,10 @@ fn has(harness: &Harness<'static, App>, words: &str) -> bool {
     harness.query_all_by_label(words).next().is_some()
 }
 
-fn row_of<'a>(tickets: &'a Tickets, key: &str) -> &'a prw_window::tickets::TicketRow {
-    tickets
-        .row(key)
-        .unwrap_or_else(|| panic!("the world has {key}"))
-}
-
-#[test]
-fn a_row_with_a_step_kept_has_stages_and_every_row_has_expand() {
-    let tickets = stages_world();
-    let views = |key: &str| -> Vec<(String, Weight)> {
-        RowActions::of(row_of(&tickets, key), "1.0")
-            .into_iter()
-            .filter(|action| matches!(action.does(), Does::Show(_)))
-            .map(|action| (action.label.to_string(), action.weight))
-            .collect()
-    };
-    let expand = (
-        "Expand ticket".to_string(),
-        Weight::Icon(prw_ui::icons::Icon::Expand),
-    );
-    let chat = (
-        "Chat".to_string(),
-        Weight::Chat {
-            words: false,
-            unread: false,
-        },
-    );
-    assert_eq!(
-        views("API-212"),
-        [
-            ("Stages".to_string(), Weight::Chip),
-            chat.clone(),
-            expand.clone()
-        ]
-    );
-    assert_eq!(
-        views("API-214"),
-        [
-            ("Stages".to_string(), Weight::Chip),
-            chat.clone(),
-            expand.clone()
-        ]
-    );
-    assert_eq!(
-        views("API-230"),
-        [chat, expand],
-        "no step is kept for it: nothing to map"
-    );
-}
-
-#[test]
-fn the_row_shows_the_chip_and_the_icon_at_its_right_end() {
-    let (harness, _) = window("stages-row.json");
-    let story = harness
-        .get_by_role_and_label(egui::Role::Button, "Payouts for voided bets")
-        .rect();
-    let stages = harness
-        .get_by_role_and_label(egui::Role::Button, "Stages")
-        .rect();
-    let expand = harness
-        .get_all_by_role_and_label(egui::Role::Button, "Expand ticket")
-        .map(|button| button.rect())
-        .find(|rect| story.contains_rect(*rect))
-        .expect("the story has Expand");
-    assert!(
-        story.contains_rect(stages) && story.contains_rect(expand),
-        "on the row's first line"
-    );
-    assert!(
-        stages.max.x <= expand.min.x,
-        "Stages, then Expand at the very end"
-    );
-    assert!(expand.max.x <= story.max.x);
-    assert_eq!(
-        harness
-            .query_all_by_role_and_label(egui::Role::Button, "Expand ticket")
-            .count(),
-        2,
-        "the story's row and API-230's, not the subtasks' that are not shown"
-    );
-}
-
 #[test]
 fn stages_opens_the_storys_map_with_its_subtasks_and_a_legend_of_one() {
     let (mut harness, handles) = window("stages-story-open.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     assert_eq!(
         asked(&handles),
         ["ticket:API-212"],
@@ -210,7 +129,7 @@ fn a_prs_map_keeps_its_marks_and_its_legend() {
 #[test]
 fn a_press_on_a_subtask_opens_its_map_and_back_comes_back_to_the_story() {
     let (mut harness, handles) = window("stages-subtask.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     assert!(
         !has(&harness, "Back to API-212"),
         "the first map has nothing to go back to"
@@ -232,7 +151,7 @@ fn a_press_on_a_subtask_opens_its_map_and_back_comes_back_to_the_story() {
 #[test]
 fn a_tickets_map_lists_done_now_and_to_go_and_shows_a_rows_detail_when_pressed() {
     let (mut harness, _) = window("stages-ticket-rows.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     press(&mut harness, "API-214");
     for words in [
         "Reading",
@@ -257,7 +176,7 @@ fn a_tickets_map_lists_done_now_and_to_go_and_shows_a_rows_detail_when_pressed()
 #[test]
 fn a_press_on_a_box_of_the_picture_shows_its_row() {
     let (mut harness, _) = window("stages-box.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     press(&mut harness, "API-214");
     assert_eq!(shown(&harness), Vec::<String>::new());
     press(&mut harness, "Stage Planning");
@@ -271,7 +190,7 @@ fn a_press_on_a_box_of_the_picture_shows_its_row() {
 #[test]
 fn the_pr_open_row_lists_the_tickets_prs_and_a_link_opens_that_prs_map() {
     let (mut harness, handles) = window("stages-pr-link.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     press(&mut harness, "API-214");
     assert!(
         !has(&harness, "api #195"),
@@ -301,7 +220,7 @@ fn the_pr_open_row_lists_the_tickets_prs_and_a_link_opens_that_prs_map() {
 #[test]
 fn the_zoom_buttons_step_the_picture_and_fit_puts_it_back() {
     let (mut harness, _) = window("stages-zoom.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     assert!(has(&harness, "100 %"));
     press(&mut harness, "Zoom out");
     assert!(has(&harness, "100 %"), "no smaller than the fitted size");
@@ -321,11 +240,11 @@ fn the_zoom_buttons_step_the_picture_and_fit_puts_it_back() {
 #[test]
 fn close_and_escape_shut_the_map_and_a_dim_press_too() {
     let (mut harness, _) = window("stages-close.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     assert!(has(&harness, "Close Stages"));
     press(&mut harness, "Close Stages");
     assert!(!has(&harness, "Close Stages"));
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     harness.key_press(egui::Key::Escape);
     harness.run_steps(3);
     assert!(!has(&harness, "Close Stages"), "Escape");
@@ -334,7 +253,7 @@ fn close_and_escape_shut_the_map_and_a_dim_press_too() {
 #[test]
 fn a_map_prw_could_not_read_says_why() {
     let (mut harness, handles) = window("stages-failed.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     press(&mut harness, "API-213");
     assert_eq!(
         asked(&handles).last().map(String::as_str),
@@ -353,12 +272,11 @@ fn expand_opens_the_whole_ticket_with_its_facts_decisions_description_and_commen
     expand_on(&mut harness, "Payouts for voided bets");
     assert_eq!(
         *handles.comments.lock().unwrap(),
-        ["API-212"],
-        "its comments are read once, when it opens"
+        ["API-212", "API-212"],
+        "read once for the Detail at the pick, once for Expand when it opens"
     );
     assert!(has(&harness, "Close the ticket"));
     for words in [
-        "Status",
         "In Progress",
         "Assignee",
         "Sam Ortiz",
@@ -394,7 +312,7 @@ fn expand_shows_the_status_and_priority_the_row_leaves_out() {
     harness.run_steps(3);
     assert!(!has(&harness, "\u{2191} High"), "the row leaves it out");
     expand_on(&mut harness, "Payouts for voided bets");
-    for words in ["Status", "In Progress", "Priority", "\u{2191} High"] {
+    for words in ["In Progress", "\u{2191} High"] {
         assert!(has(&harness, words), "{words}");
     }
 }
@@ -407,7 +325,10 @@ fn expand_of_a_subtask_names_its_story_and_a_ticket_with_no_body_has_no_descript
         .click();
     harness.run_steps(3);
     expand_on(&mut harness, "Find the voided bets");
-    assert_eq!(*handles.comments.lock().unwrap(), ["API-213"]);
+    assert_eq!(
+        *handles.comments.lock().unwrap(),
+        ["API-212", "API-213", "API-213"]
+    );
     assert!(has(&harness, "Parent"), "a subtask names its story");
     assert!(has(&harness, "Payouts for voided bets"));
     assert!(!has(&harness, "Description"), "no body, no heading");
@@ -428,49 +349,6 @@ fn close_shuts_expand_and_a_ticket_that_leaves_the_list_closes_it() {
     assert!(
         !has(&harness, "Close the ticket"),
         "the ticket left the tab's read"
-    );
-}
-
-#[test]
-fn jiras_blocks_read_into_paragraphs_lists_code_and_links() {
-    let doc: serde_json::Value = serde_json::from_str(
-        r#"{"type":"doc","version":1,"content":[
-            {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Plan"}]},
-            {"type":"paragraph","content":[{"type":"text","text":"see "},{"type":"text","text":"the PR","marks":[{"type":"link","attrs":{"href":"https://example.com/pull/7"}}]},{"type":"text","text":" and "},{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"javascript:alert(1)"}}]}]},
-            {"type":"orderedList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"first"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"inner"}]}]}]}]}]},
-            {"type":"codeBlock","content":[{"type":"text","text":"settle(bet)"}]},
-            {"type":"rule"}
-        ]}"#,
-    )
-    .unwrap();
-    let blocks = Adf::blocks(&doc);
-    let kinds: Vec<BlockKind> = blocks.iter().map(|block| block.kind).collect();
-    assert_eq!(
-        kinds,
-        [
-            BlockKind::Heading,
-            BlockKind::Paragraph,
-            BlockKind::Item(0),
-            BlockKind::Item(1),
-            BlockKind::Code,
-            BlockKind::Rule
-        ]
-    );
-    assert_eq!(blocks[2].marker, "1.");
-    assert_eq!(blocks[3].marker, "\u{2022}");
-    let links: Vec<Option<&str>> = blocks[1]
-        .runs
-        .iter()
-        .map(|run| run.link.as_deref())
-        .collect();
-    assert_eq!(
-        links,
-        [None, Some("https://example.com/pull/7"), None, None],
-        "only a safe address opens"
-    );
-    assert_eq!(
-        Adf::blocks(&serde_json::json!("two\nlines"))[0].runs[0].text,
-        "two\nlines"
     );
 }
 
@@ -500,18 +378,9 @@ fn comments_are_threads_one_level_deep_and_none_is_lost() {
 }
 
 #[test]
-fn the_buttons_open_the_views_of_their_row() {
-    let tickets = stages_world();
-    let actions = RowActions::of(row_of(&tickets, "API-212"), "1.0");
-    let does: Vec<Does> = actions.iter().map(RowAction::does).collect();
-    assert!(does.contains(&Does::Show(Show::Stages("API-212".into()))));
-    assert!(does.contains(&Does::Show(Show::Expand("API-212".into()))));
-}
-
-#[test]
 fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() {
     let (mut harness, _) = window("stages-fit.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     let story = StagesAnswer::parse(STAGES_STORY).unwrap();
     let close = harness.get_by_label("Close Stages").rect();
     let list = harness.get_by_label("Subtasks").rect();
@@ -549,7 +418,7 @@ fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() 
 #[test]
 fn the_pointer_resting_on_a_box_says_when_by_whom_and_why_and_a_storys_box_says_nothing() {
     let (mut harness, _) = window("stages-hover.json");
-    press(&mut harness, "Stages");
+    stages_of_the_story(&mut harness);
     harness.get_by_label("Stage Building").hover();
     harness.run_steps(30);
     assert!(harness

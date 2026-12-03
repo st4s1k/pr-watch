@@ -56,26 +56,25 @@ opens the ticket in Jira. The card of a To Do ticket in a future sprint starts w
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.
 ![A story's card on My tickets: its subtasks, one picked](my-tickets.png)
-The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
-type, sprint, points, parent, description, then its comments, newest last. Clicking a row or a subtask shows it, and its row turns light blue (a row that is open keeps its look).
-Closing a row leaves the column as it is. Until you open one, it says *"Choose a ticket to see it here."*
-**Expand**, in the column's head (and in the row's ⋯ menu, for a window too narrow for the column), opens the whole ticket in a
-big dialog, as a session's screen does: the column and the chat stay behind it, and the **×**, Esc or a press on the dim area close it.
+Clicking a row or a subtask shows its ticket in the **Detail** pane, and its row turns light blue (a row that is open keeps its look).
+Detail shows the key, title, status and priority, then **Stages** (when a step is kept) and **Chat**.
+**Expand** sits in its top-right corner. Under them come the assignee, type, sprint, points, parent, decisions, description and comments, newest last.
+Headings, lists and tables in the description and comments draw as headings, lists and tables.
+Until you click a ticket, Detail says *"Pick a ticket in My tickets"*. On My tickets it never shows a PR.
+**Expand** opens the whole ticket in a big dialog, so a wide table has room. The **×**, Esc or a press on the dim area close it.
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
-A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and the side column
-has it beside the key, for a subtask too (`#my-tickets/<KEY>/map` opens it). It opens **Stages** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
+**Stages**, in the Detail of a ticket that has a step kept, opens **Stages** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and the picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
 ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Stages** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
 ![A ticket's Stages, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
 The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a box per
-subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click picks it
-for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon (on every ticket and subtask row, at rest; it opens the ticket's chat, and your message starts its session; a blue dot on it says the chat wrote since you last opened the row), **My PRs** (when it
-has a PR or its session runs) and **Stages** (when it has a step kept) sit at the top of the side column. A ticket with
+subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click shows it
+in Detail. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon is on every ticket and subtask row, at rest. It opens the ticket's chat, and your message starts its session. A blue dot on it says the chat wrote since you last opened the row. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
-the side column. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
+Detail. The card of a ticket shows its session's question with **Chat**, which opens the ticket's chat: you
 answer there, in words. A round of questions shows each one with its recommended answer; you answer the round in
 its session. A question that names a draft, such as a `jira-comment-*.md` in the ticket's folder, names it by its file
 name and shows it in a fold under it, *"Draft · <name>"*: open, its text and **Copy**. A story's session that works its subtasks asks under each subtask's key: the
@@ -83,8 +82,8 @@ card shows each question under its key with its own **Chat**, and the row says *
 the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
-The side column ends with **Comments · N**, open: everyone's comments on the ticket you opened (a subtask's when you
-pick a subtask) as a thread, newest last, scrolling with the column: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
+Detail ends with **Comments · N**, open: everyone's comments on the ticket you picked (a subtask's when you
+pick a subtask) as a thread, newest last, scrolling with the pane: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
 edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
 A reply sits under its thread's first comment, indented with a thin line at the left, oldest reply first; a reply whose first
 comment was deleted shows as a comment of its own. Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
@@ -144,7 +143,7 @@ row says *"Waits for a decision · the architect"*, and the PR's Ready line coun
 session made because the code already does what the ticket asks. It blocks nothing, and the ticket never waits for it.
 A tab opened by a question is amber while the question is open.
 
-Each answer is kept as a **decision** of the story, with its link when it has one. The side column lists them under
+Each answer is kept as a **decision** of the story, with its link when it has one. The ticket's Detail lists them under
 **Decisions**, newest first, each with its date and link. The private review of each PR of the story reads every
 decision as it reads the ticket, and a new one starts a recheck. When the ticket, the architecture and a decision
 disagree, the newest wins. A decision newer than the architecture keeps the PR ready, with a heads-up on its Ready

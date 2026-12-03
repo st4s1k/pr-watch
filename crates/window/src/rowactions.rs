@@ -6,7 +6,6 @@ use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
 use eframe::egui::{self, Response, Sense, Ui};
 use prw_ui::chatbutton::ChatButton;
-use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -14,8 +13,6 @@ use prw_ui::widgets;
 pub enum Weight {
     Main,
     Word,
-    Chip,
-    Icon(Icon),
     Chat { words: bool, unread: bool },
 }
 
@@ -39,18 +36,11 @@ pub enum Does {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Act<'a> {
-    View(View),
+    Chat,
     Send(TicketPress),
     AskStart,
     Open(&'a str),
     Watch(&'a Watch),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum View {
-    Stages,
-    Chat,
-    Expand,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,8 +62,6 @@ impl RowAction<'_> {
         let response = match self.weight {
             Weight::Main => widgets::main_button(ui, self.label),
             Weight::Word => widgets::link(ui, self.label, false),
-            Weight::Chip => Self::chip(ui, self.label),
-            Weight::Icon(icon) => widgets::icon_button(ui, icon, self.label, false),
             Weight::Chat { words, unread } => ChatButton {
                 about: self.key,
                 words,
@@ -96,17 +84,14 @@ impl RowAction<'_> {
         let press = match &self.act {
             Act::Send(press) => press.clone(),
             Act::AskStart => TicketPress::Start { full: None },
-            Act::View(_) | Act::Open(_) | Act::Watch(_) => return None,
+            Act::Chat | Act::Open(_) | Act::Watch(_) => return None,
         };
         Some(InPlace::at(pending, press.control(), self.key.to_string()))
     }
 
     pub fn does(&self) -> Does {
-        let key = || self.key.to_string();
         match &self.act {
-            Act::View(View::Stages) => Does::Show(Show::Stages(key())),
-            Act::View(View::Chat) => Does::Show(Show::Chat(ChatUse::ticket(self.key))),
-            Act::View(View::Expand) => Does::Show(Show::Expand(key())),
+            Act::Chat => Does::Show(Show::Chat(ChatUse::ticket(self.key))),
             Act::Send(press) => self.sent(press.clone()),
             Act::AskStart => Does::AskStart,
             Act::Open(url) => Does::Open(url.to_string()),
@@ -206,34 +191,12 @@ impl<'a> Of<'a> {
         }
     }
 
-    fn views(&self, mapped: bool) -> Vec<RowAction<'a>> {
-        let show =
-            |label, hover, weight, view| self.hovering(label, hover, weight, Act::View(view));
-        let mut views = Vec::new();
-        if mapped {
-            views.push(show(
-                "Stages",
-                "Where this ticket is: its steps, Reading to Done",
-                Weight::Chip,
-                View::Stages,
-            ));
-        }
-        views.push(show(
-            "Chat",
-            "",
-            Weight::Chat {
-                words: false,
-                unread: false,
-            },
-            View::Chat,
-        ));
-        views.push(show(
-            "Expand ticket",
-            "",
-            Weight::Icon(Icon::Expand),
-            View::Expand,
-        ));
-        views
+    fn chat(&self) -> RowAction<'a> {
+        let weight = Weight::Chat {
+            words: false,
+            unread: false,
+        };
+        self.action("Chat", weight, Act::Chat)
     }
 
     fn act(&self, button: &'a RowButton) -> Option<RowAction<'a>> {
@@ -279,7 +242,7 @@ impl RowActions {
             }
         }
         actions.extend(row.button.iter().chain(&row.menu).filter_map(|b| of.act(b)));
-        actions.extend(of.views(row.map));
+        actions.push(of.chat());
         let mut boxed = false;
         for action in &mut actions {
             if action.weight == Weight::Main {

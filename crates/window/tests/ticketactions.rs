@@ -213,7 +213,9 @@ fn what_a_move_waits_for_links_to_its_page() {
 #[test]
 fn an_opened_row_shows_its_buttons_at_its_foot_only() {
     let (mut harness, _, _) = window_on("action-foot.json", only(&["API-202"]));
-    let row = harness.get_by_label("Void the market state").rect();
+    let row = harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .rect();
     let closed = harness.query_all_by_label("Resume").count();
     assert_eq!(closed, 1, "closed: on the row");
     assert!(
@@ -221,9 +223,13 @@ fn an_opened_row_shows_its_buttons_at_its_foot_only() {
         "on the row's first line"
     );
 
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
-    let row = harness.get_by_label("Void the market state").rect();
+    let row = harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .rect();
     assert_eq!(
         harness.query_all_by_label("Resume").count(),
         1,
@@ -234,7 +240,9 @@ fn an_opened_row_shows_its_buttons_at_its_foot_only() {
         "under the plan, at the card's foot"
     );
 
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert_eq!(
         harness.query_all_by_label("Resume").count(),
@@ -480,7 +488,9 @@ fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
     let answers = vec![Ok(world_after_auto(false))];
     let (mut harness, _, handles) = window_answering("action-auto.json", answers);
     *handles.answer.lock().unwrap() = None;
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert!(!full_of(&harness));
     harness.get_by_label("Fully automatic").click();
@@ -510,7 +520,9 @@ fn the_fully_automatic_switch_keeps_what_prw_kept() {
         Ok(world_after_auto(true)),
     ];
     let (mut harness, _, handles) = window_answering("action-auto-kept.json", answers);
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness.get_by_label("Fully automatic").click();
     harness.run_steps(6);
@@ -526,7 +538,9 @@ fn the_fully_automatic_switch_keeps_its_new_state_when_follow_up_read_fails() {
         Err("offline".into()),
     ];
     let (mut harness, _, _) = window_answering("action-auto-read-fail.json", answers);
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert!(!full_of(&harness));
     harness.get_by_label("Fully automatic").click();
@@ -546,7 +560,9 @@ fn screens(handles: &Handles) -> Vec<String> {
 fn open_terminal_shows_its_session_once() {
     let (mut harness, _, handles) =
         window_answering("open-terminal.json", vec![Ok(started_world())]);
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert!(
         screens(&handles).is_empty(),
@@ -583,7 +599,9 @@ fn a_ticket_with_no_session_has_no_open_terminal_on_its_card() {
     let mut tickets = started_world();
     tickets.groups[0].rows[0].card.as_mut().unwrap().term = None;
     let (mut harness, _, _) = window_on("open-terminal-none.json", tickets);
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness.get_by_role_and_label(egui::Role::Link, "Stop");
     assert!(harness

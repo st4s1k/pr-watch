@@ -15,17 +15,36 @@ const SOURCE: &str = "state folder";
 const EVERY: i64 = 15 * 60;
 const LOOK: Duration = Duration::from_secs(20);
 const DOCKER: &str = "Docker Desktop";
-const LISTERS: [&str; 2] = ["lsof", "ps"];
+const LISTER: &str = "ps";
+
+trait Lister {
+    fn ask(&self, program: &str, args: &[&str]) -> String;
+}
+
+struct Listers;
+
+impl Lister for Listers {
+    #[allow(clippy::disallowed_methods)]
+    fn ask(&self, program: &str, args: &[&str]) -> String {
+        let mut command = Command::new(program);
+        command.args(args);
+        process::run(command, program, LOOK)
+            .map(|reply| reply.out)
+            .unwrap_or_default()
+    }
+}
 
 struct OldState<'a> {
     state_dir: &'a StateDir,
+    home: Option<PathBuf>,
+    lister: &'a dyn Lister,
 }
 
 impl OldState<'_> {
     fn old_folders(&self) -> Vec<PathBuf> {
         let state_dir = self.state_dir;
         let mut named: Vec<PathBuf> = Vec::new();
-        if let Some(user) = std::env::var_os("HOME").map(PathBuf::from) {
+        if let Some(user) = &self.home {
             named.push(user.join("Library/Application Support/PR Watch/state"));
         }
         let settings = Settings::of(state_dir);
@@ -55,28 +74,14 @@ impl OldState<'_> {
         }
     }
 
-    #[allow(clippy::disallowed_methods)]
-    fn ask(program: &str, args: &[&str]) -> String {
-        let mut command = Command::new(program);
-        command.args(args);
-        process::run(command, program, LOOK)
-            .map(|reply| reply.out)
-            .unwrap_or_default()
-    }
-
-    fn users(folder: &str) -> Vec<(u32, String)> {
+    fn users(&self, folder: &str) -> Vec<(u32, String)> {
         let mut found = Vec::new();
-        let mut pid = 0;
-        for line in Self::ask("lsof", &["-Fpc", "+D", folder]).lines() {
-            if let Some(number) = line.strip_prefix('p').and_then(|n| n.parse().ok()) {
-                pid = number;
-            } else if let Some(command) = line.strip_prefix('c').filter(|_| pid != 0) {
-                found.push((pid, Self::name_of(command)));
-                pid = 0;
-            }
-        }
         let held = format!("={folder}");
-        for line in Self::ask("ps", &["-Ewwx", "-o", "pid=,command="]).lines() {
+        for line in self
+            .lister
+            .ask(LISTER, &["-Ewwx", "-o", "pid=,command="])
+            .lines()
+        {
             let mut words = line.split_whitespace();
             let (Some(number), Some(command)) = (words.next(), words.next()) else {
                 continue;
@@ -89,7 +94,7 @@ impl OldState<'_> {
                     .is_none_or(|next| next == '/' || next.is_whitespace())
             });
             if let (Ok(pid), true) = (number.parse(), uses) {
-                if !LISTERS.contains(&name.as_str()) {
+                if name != LISTER {
                     found.push((pid, name));
                 }
             }
@@ -113,7 +118,7 @@ impl OldState<'_> {
 
     fn name(&self, folder: &Path) {
         let shown = folder.display();
-        let found = Self::users(&shown.to_string());
+        let found = self.users(&shown.to_string());
         let line = if found.is_empty() {
             let mut line = Report::new(
                 SOURCE,
@@ -146,7 +151,11 @@ pub(crate) fn look(round: &mut Round) {
     if last.is_some_and(|at| (0..EVERY).contains(&(now - at))) {
         return;
     }
-    let old = OldState { state_dir };
+    let old = OldState {
+        state_dir,
+        home: std::env::var_os("HOME").map(PathBuf::from),
+        lister: &Listers,
+    };
     let folders = old.old_folders();
     for folder in &folders {
         old.name(folder);
@@ -160,3 +169,7 @@ pub(crate) fn look(round: &mut Round) {
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::After, look);
 }
+
+#[cfg(test)]
+#[path = "tests/oldstate.rs"]
+mod tests;

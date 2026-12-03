@@ -8,7 +8,7 @@ struct Idle {
     holds: Holds,
     stopped: bool,
     marks: Vec<String>,
-    fails: bool,
+    stop_error: Option<&'static str>,
     stops: u32,
     cards: Vec<String>,
     said: Vec<String>,
@@ -31,7 +31,7 @@ fn idle() -> Idle {
         holds: all_wait(),
         stopped: false,
         marks: vec![],
-        fails: false,
+        stop_error: None,
         stops: 0,
         cards: vec![],
         said: vec![],
@@ -65,11 +65,8 @@ impl SonarIdle for Idle {
     }
     fn stop(&mut self) -> Result<(), Error> {
         self.stops += 1;
-        if self.fails {
-            Err(Error::Failed("no word".into()))
-        } else {
-            Ok(())
-        }
+        self.stop_error
+            .map_or(Ok(()), |why| Err(Error::Failed(why.into())))
     }
     fn card(&mut self, text: &str) {
         self.cards.push(text.into());
@@ -147,18 +144,18 @@ fn no_stamp_counts_from_the_start_and_docker_down_does_nothing() {
     };
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 0);
-    assert!(w.said.is_empty());
+    assert_eq!(w.said, Vec::<String>::new());
 }
 
 #[test]
 fn a_failed_stop_says_why_and_sets_no_card() {
     let mut w = Idle {
-        fails: true,
+        stop_error: Some("no word"),
         ..idle()
     };
     SonarNet::run(&mut w);
     assert_eq!(w.said, ["sonar: the idle stop failed: no word"]);
-    assert!(w.cards.is_empty());
+    assert_eq!(w.cards, Vec::<String>::new());
 }
 
 #[test]

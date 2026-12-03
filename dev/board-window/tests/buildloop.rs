@@ -2924,3 +2924,38 @@ fn a_shipped_item_says_the_cloud_comparison_when_the_world_has_one() {
     run(&mut quiet);
     assert!(quiet.said.iter().all(|l| !l.contains("cloud vs Mac")));
 }
+
+#[test]
+fn a_plan_cut_by_a_refused_connection_is_planned_again_not_skipped() {
+    let mut plan = ended("", "opus");
+    plan.offline = true;
+    let mut w = kit("", &[], vec![plan]);
+    w.raw_work = Some(vec![Pick {
+        size: "M".into(),
+        ..pick("A.", "x")
+    }]);
+    w.stop_after = 1;
+    run(&mut w);
+    assert!(
+        !w.says("  no plan came: the build goes on without one"),
+        "{:?}",
+        w.steps
+    );
+}
+
+#[test]
+fn a_plan_that_ends_with_no_plan_and_no_cut_goes_on_without_one() {
+    let plan = ended("done, no plan", "opus");
+    let mut w = kit("", &[], vec![plan]);
+    w.raw_work = Some(vec![Pick {
+        size: "M".into(),
+        ..pick("A.", "x")
+    }]);
+    w.stop_after = 1;
+    run(&mut w);
+    assert!(
+        w.says("  no plan came: the build goes on without one"),
+        "{:?}",
+        w.steps
+    );
+}

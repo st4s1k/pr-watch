@@ -7,7 +7,9 @@ static LIMITED: LazyLock<Regex> = LazyLock::new(|| {
 static FABLE_LIMIT: LazyLock<Regex> =
     LazyLock::new(|| Ends::pattern(r"(?i)reached your fable limit"));
 static OFFLINE: LazyLock<Regex> = LazyLock::new(|| {
-    Ends::pattern(r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network")
+    Ends::pattern(
+        r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|connection refused|API Error: 5[0-9][0-9]|overloaded|network",
+    )
 });
 static LOGIN: LazyLock<Regex> = LazyLock::new(|| {
     Ends::pattern(

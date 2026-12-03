@@ -1166,6 +1166,15 @@ fn the_ends_words_are_read() {
             [true, false, false, false, true],
         ),
     ];
+    for said in [
+        "API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)",
+        "ECONNREFUSED",
+        "API Error: 503",
+        "API Error: 529",
+    ] {
+        assert!(Ends::offline(said, ""), "{said}");
+    }
+    assert!(!Ends::offline("connection refused\n1\n2\n3\n", ""));
     for (answer, err, expected) in table {
         assert_eq!(
             [

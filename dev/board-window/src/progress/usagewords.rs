@@ -18,7 +18,7 @@ impl UsageWords<'_> {
                 "builds stop at {} %",
                 crate::gate::keep_line(self.u).map_or("unknown".to_string(), |k| k.to_string())
             )),
-            _ => None,
+            Mode::Calendar => None,
         }
     }
 

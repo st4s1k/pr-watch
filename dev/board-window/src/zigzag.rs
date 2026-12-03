@@ -9,12 +9,12 @@ const IN_USE: f64 = 0.05;
 
 fn median(ns: &[f64]) -> Option<f64> {
     let mut sorted = ns.to_vec();
-    sorted.sort_by(|a, b| a.total_cmp(b));
+    sorted.sort_by(f64::total_cmp);
     let mid = sorted.len() / 2;
     match sorted.len() {
         0 => None,
         n if n % 2 == 1 => Some(sorted[mid]),
-        _ => Some((sorted[mid - 1] + sorted[mid]) / 2.0),
+        _ => Some(f64::midpoint(sorted[mid - 1], sorted[mid])),
     }
 }
 

@@ -1,8 +1,10 @@
 use crate::clock::Clock;
+use crate::cmds::usage::chatroom::ChatRoom;
 use crate::cmds::usage::lines::Line;
 use crate::curve::WEEK_MS;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use num_traits::ToPrimitive;
 
 pub const FREE_MS: f64 = 12.0 * 3600.0 * 1000.0;
@@ -38,18 +40,30 @@ pub fn used_of(u: &Usage) -> Option<f64> {
     u.used()
 }
 
-fn week_line(u: &Usage, tz: &TimeZone) -> Option<Line> {
+fn week_room_of(u: &Usage, tz: &TimeZone) -> Option<(Pace, Line, i64, f64)> {
     let pace = pace_ms(u, tz)?;
-    Some(Line::week(used_of(u)?, pace.now, pace.to))
+    let (line, until, room) = ChatRoom::room(used_of(u)?, pace.now, pace.to, tz);
+    Some((pace, line, until, room))
 }
 
 pub fn week_line_path(u: &Usage, tz: &TimeZone) -> Option<Vec<At>> {
-    let (pace, l) = (pace_ms(u, tz)?, week_line(u, tz)?);
+    let (pace, l, until, _) = week_room_of(u, tz)?;
     let end = l.end?;
-    Some(vec![
-        [pace.x(l.at0.to_f64()?), l.y0],
-        [pace.x(end.to_f64()?), l.at(end)],
-    ])
+    [l.at0, until, end]
+        .iter()
+        .map(|at| Some([pace.x(at.to_f64()?), l.at(*at)]))
+        .collect()
+}
+
+pub fn week_room(u: &Usage, tz: &TimeZone) -> Option<(f64, String)> {
+    let (_, l, until, room) = week_room_of(u, tz)?;
+    let at = Timestamp::from_millisecond(until)
+        .ok()?
+        .to_zoned(tz.clone());
+    Some((
+        l.at(until),
+        format!("{room:.1} % until {}", at.strftime("%H:%M")),
+    ))
 }
 
 pub fn points_of(u: &Usage) -> f64 {

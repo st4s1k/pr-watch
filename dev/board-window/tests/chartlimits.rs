@@ -1,5 +1,6 @@
 use jiff::tz::TimeZone;
 use prw_dev::chart::Chart;
+use prw_dev::cmds::usage::chatroom::ChatRoom;
 use prw_dev::curve::{pause_y, shape_of};
 use prw_dev::limits::Limits;
 use prw_dev::read::{list, point, points};
@@ -50,13 +51,39 @@ fn the_weeks_line_runs_from_the_week_used_to_100_at_the_reset() {
     let (read, u) = read(Mode::Calendar);
     let line = points(&read["usage"]["chart"]["week_line"]);
     let used = u.used().expect("a week read");
-    assert_eq!(line.len(), 2);
+    assert_eq!(line.len(), 3, "now, the next day start, the reset");
     assert!(
         line[0][0] > 0.0 && line[0][0] < 100.0 && (line[0][1] - used).abs() < 1e-9,
         "it starts at the week used now: {:?}",
         line[0]
     );
-    assert_eq!(line[1], [100.0, 100.0], "it ends at 100 % at the reset");
+    assert_eq!(line[2], [100.0, 100.0], "it ends at 100 % at the reset");
+}
+
+#[test]
+fn the_week_line_shows_in_calendar_and_workdays() {
+    let ms = |text: &str| {
+        let day: jiff::civil::DateTime = text.parse().unwrap();
+        day.to_zoned(tz()).unwrap().timestamp().as_millisecond()
+    };
+    for mode in [Mode::Calendar, Mode::Workdays] {
+        let (read, u) = read(mode);
+        let chart = &read["usage"]["chart"];
+        let line = points(&chart["week_line"]);
+        assert_eq!(line.len(), 3, "{mode:?}: the week's line");
+        let pace = u.pace_line.as_ref().expect("a pace line");
+        let (_, _, room) = ChatRoom::room(u.used().unwrap(), ms(&pace.now), ms(&pace.to), &tz());
+        assert!(
+            (line[1][1] - line[0][1] - room).abs() < 1e-9,
+            "{mode:?}: the room at the tick: {} against {room}",
+            line[1][1] - line[0][1]
+        );
+        let words = chart["week_room"]["words"].as_str().unwrap_or_default();
+        assert!(
+            words.starts_with(&format!("{room:.1} % until ")),
+            "{mode:?}: {words}"
+        );
+    }
 }
 
 #[test]

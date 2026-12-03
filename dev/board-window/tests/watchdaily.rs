@@ -5,7 +5,6 @@ use prw_dev::loops::digs::DIG;
 use prw_dev::reader::jobclock;
 use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};
 use prw_dev::watchdog::trouble::CUT;
-use prw_dev::watchdog::watch::Watch;
 use shipkit::kit;
 use watchkit::*;
 
@@ -167,22 +166,6 @@ fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_u
     assert!(!Daily::app_unreleased(&mut w, "main0"), "no section");
     w.changelog = unreleased.into();
     assert!(Daily::app_unreleased(&mut w, "main0"));
-}
-
-#[test]
-fn no_look_starts_the_docs_sweep_at_13_30() {
-    let mut w = Made {
-        tag_at: NOW - 7200,
-        unreleased: true,
-        stop_at: 2,
-        ..world()
-    };
-    Watch::run(&mut w);
-    assert!(
-        w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)),
-        "{:?}",
-        w.started
-    );
 }
 
 fn to_cut() -> Made {
@@ -417,4 +400,66 @@ fn a_shut_gate_or_no_dig_starts_none() {
     Daily::dig_look(&mut none);
     assert_eq!(shut.started, Vec::<String>::new());
     assert_eq!(none.started, Vec::<String>::new());
+}
+
+const RELEASE_SWEEP: &str =
+    "pr-watch-docs-sweep /t/board-window/target/release/prw-dev run docsweep run";
+const FULL_SWEEP: &str =
+    "pr-watch-docs-sweep /t/board-window/target/release/prw-dev run docsweep run --full";
+
+fn docs_world(tag_at: i64, release_mark: Option<i64>, full_mark: Option<i64>) -> Made {
+    let mut w = Made { tag_at, ..world() };
+    for (name, at) in [
+        ("/t/state/.docswept", release_mark),
+        ("/t/state/.docswept-all", full_mark),
+    ] {
+        match at {
+            Some(at) => w.mtimes.insert(name.into(), at * 1000),
+            None => w.mtimes.remove(name),
+        };
+    }
+    w
+}
+
+#[test]
+fn a_new_tag_starts_the_release_docs_sweep() {
+    let mut w = docs_world(NOW - 100, Some(NOW - 5000), Some(NOW - 60));
+    Daily::docs_due(&mut w);
+    assert_eq!(w.started, [RELEASE_SWEEP]);
+    assert_eq!(w.said, ["watchdog: docs sweep: release started"]);
+}
+
+#[test]
+fn a_day_old_full_sweep_starts_the_full_one() {
+    let day = DAY.cast_signed();
+    let mut w = docs_world(NOW - 5000, Some(NOW - 100), Some(NOW - day));
+    Daily::docs_due(&mut w);
+    assert_eq!(w.started, [FULL_SWEEP]);
+    assert_eq!(w.said, ["watchdog: docs sweep: full started"]);
+
+    let mut young = docs_world(NOW - 5000, Some(NOW - 100), Some(NOW - day + 60));
+    Daily::docs_due(&mut young);
+    assert_eq!(young.started, Vec::<String>::new());
+}
+
+#[test]
+fn a_running_docs_sweep_starts_no_second() {
+    let mut w = docs_world(NOW - 100, None, None);
+    w.tmux.insert(DOCS_SWEEP.into());
+    Daily::docs_due(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+}
+
+#[test]
+fn a_paused_release_sweep_lets_the_full_one_start() {
+    let mut w = paused("docsweep", docs_world(NOW - 100, Some(NOW - 5000), None));
+    Daily::docs_due(&mut w);
+    assert_eq!(w.started, [FULL_SWEEP]);
+
+    let mut both = paused(
+        "docsfull",
+        paused("docsweep", docs_world(NOW - 100, None, None)),
+    );
+    Daily::docs_due(&mut both);
+    assert_eq!(both.started, Vec::<String>::new());
 }

@@ -23,8 +23,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const ARGS: &str = "begin [<upto>] | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [<upto>] | start | stopped <why>";
-pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto> (a release runs the sweep itself). drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
+pub const ARGS: &str = "begin [--full | <upto>] | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [--full] | start [--full] | stopped <why>";
+pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto>; --full marks the daily read of every page. The release sweep runs after each tag and the full sweep once a day, each in the one session. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs; --full for the full sweep.";
 
 fn record_of(q: &Queue) -> PathBuf {
     DevHome::of(&q.tools).join("state/docsweep.json")
@@ -344,7 +344,7 @@ fn queue(q: &Queue, finished: bool) -> Told {
     }
 }
 
-fn begin(q: &Queue, upto: &str) -> Told {
+fn begin(q: &Queue, upto: &str, full: bool) -> Told {
     let release = upto.is_empty();
     let upto = if release {
         newest_release(q)
@@ -363,7 +363,7 @@ fn begin(q: &Queue, upto: &str) -> Told {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
-        let fresh = json!({"at": Queue::iso_now(), "from": from, "upto": upto, "finished": false, "drifts": [], "pictures": [], "queued": [], "waiting": [], "failed": []});
+        let fresh = json!({"at": Queue::iso_now(), "from": from, "upto": upto, "finished": false, "full": full, "drifts": [], "pictures": [], "queued": [], "waiting": [], "failed": []});
         *r = fresh.as_object().cloned().unwrap_or_default();
     });
     match wrote {
@@ -409,16 +409,17 @@ pub fn stopped(q: &Queue, why: &str) -> Told {
     )
 }
 
-fn ran(q: &Queue, upto: &str) -> Told {
-    sweep::run(q, upto);
+fn ran(q: &Queue, full: bool) -> Told {
+    sweep::run(q, full);
     Told::said(String::new())
 }
 
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     match (word(0), args.len()) {
-        ("begin", 1) => begin(q, ""),
-        ("begin", 2) => begin(q, word(1)),
+        ("begin", 1) => begin(q, "", false),
+        ("begin", 2) if word(1) == "--full" => begin(q, "", true),
+        ("begin", 2) => begin(q, word(1), false),
         ("drift", 5) => {
             let page = tidy(q, word(1));
             noted(
@@ -439,14 +440,15 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         }
         ("queue", 1) => queue(q, true),
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
-        ("run", 1) => ran(q, ""),
-        ("run", 2) => ran(q, word(1)),
+        ("run", 1) => ran(q, false),
+        ("run", 2) if word(1) == "--full" => ran(q, true),
         ("stopped", 2) => stopped(q, word(1)),
-        ("start", 1) => {
+        ("start", 1 | 2) => {
+            let full = word(1) == "--full";
             let mut world = Ship::at(&q.tools, "");
             Told::said(format!(
                 "{}\n",
-                sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))
+                sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line), full)
             ))
         }
         _ => Told::failed(1, format!("usage: prw-dev run docsweep {ARGS}")),

@@ -262,7 +262,8 @@ fn a_runner_session_is_named_by_its_lane_or_job() {
     assert_eq!(session_name("refactor2", "fix"), "Refactor fix");
     assert_eq!(session_name("tools", "plan"), "Tools plan");
     assert_eq!(session_name("errors", "triage"), "Errors triage");
-    assert_eq!(session_name("", "docsweep"), "Docs sweep");
+    assert_eq!(session_name("", "docsweep"), "Docs sweep, release");
+    assert_eq!(session_name("", "docsfull"), "Docs sweep, full");
     assert_eq!(session_name("sweep", "groom"), "Groom sweep");
     assert_eq!(session_name("", "groom"), "Groom");
 }

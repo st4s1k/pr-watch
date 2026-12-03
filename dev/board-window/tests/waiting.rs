@@ -26,7 +26,7 @@ fn no_docs_sweep_says_not_yet() {
     let job = docs_job(&t);
     assert_eq!(
         (job.last.as_str(), job.next.as_str(), job.why),
-        ("not yet", "in each release, before the tag", None)
+        ("not yet", "after each release · blocks nothing", None)
     );
 }
 

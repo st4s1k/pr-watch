@@ -251,15 +251,15 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
 - The Runners title counts its rows (`RowState::counts`): "N working" always, green above 0, then "N paused" and "N not running" in amber, each only above 0. The Jobs title (`Jobs::counts`) reads "N running" and "N paused" the same way (the maintainer, 2026-11-14). A job clock it cannot read counts in Status's Read row.
 - The Digs card heading counts "running", "waits for the gate", "queued" and "parked", each only above 0. A dig row says what it waits for: "Running · N min" in green with Session and Log buttons, "Waits for the usage gate" with "back <time>" in amber, "Queued" with "next after <topic>", or "Parked" in amber (`digscard.rs`).
-- The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has nine rows. They are Groom, Dig, Docs sweep, Doctors,
-  Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|dig|docsweep|doctor|errors|finder|release|systems|tests`).
+- The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has ten rows. They are Groom, Dig, Docs sweep, release, Docs sweep, full, Doctors,
+  Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|dig|docsweep|docsfull|doctor|errors|finder|release|systems|tests`).
   Then it has Session, State, Last run, Next run, Run now and Share of use as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.
   Next run is each job's rule alone, in words, with no clock time. Groom reads "after an add · DECISIONS news · weekly", Dig "when a topic waits" and Release cut "on a feature, or a fix 24 h old". The Windows and Linux check reads "after each release that changed crates/ · blocks nothing". The Refactor finder's Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
-  The Docs sweep reads "in each release, before the tag". No When column carries a cron line, and there is no Timer table. The Settings part has a When label for each Claude job. Groom reads "on news", the Dig "on a waiting topic" and the Docs sweep "in each release".
+  The release Docs sweep reads "after each release · blocks nothing" and the full one "once a day". No When column carries a cron line, and there is no Timer table. The Settings part has a When label for each Claude job. Groom reads "on news", the Dig "on a waiting topic" and the release Docs sweep "after each release" and the full one "once a day".
   Run now is the flat Restart icon on
-  every row (`groom-check start`, `dig start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why. A
+  every row (`groom-check start`, `dig start`, `docsweep start` and `docsweep start --full`). Where it cannot act it is greyed. Its hover says why. A
   session runs, or the job starts on its own cause. The doctors, the triage and the finder do (the finder once a day, when the Refactor lane holds under 3 items). Under the table is the card's own
   Settings part (`jobset.rs`, key `JOBSET`, folded at first). It has Job, Model, Effort and Source, one line a job.
   With Source on Antigravity, Model lists the models agy offers by agy's names, and a pick stores agy's value whole.

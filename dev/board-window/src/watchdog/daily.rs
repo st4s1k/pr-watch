@@ -1,5 +1,7 @@
 use super::trouble::CUT;
 use super::WatchWorld;
+use crate::cmds::devhome::DevHome;
+use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
 use crate::loops::digs::DIG;
 use crate::program::Program;
@@ -136,6 +138,34 @@ impl Daily {
             return;
         }
         Daily::start_refactor(w, FINDER, FINDER_TRIED, "refactor-find");
+    }
+
+    pub fn docs_due(w: &mut dyn WatchWorld) {
+        if w.has(DOCS_SWEEP) || w.held() {
+            return;
+        }
+        let state = DevHome::of(Path::new(&w.tools())).join("state");
+        let mark = |name: &str| state.join(name).display().to_string();
+        let (tag, now) = (w.tag_at(), w.seconds());
+        let seconds_of = |ms: i64| ms / 1000;
+        let release = w
+            .mtime(&mark(".docswept"))
+            .map_or(tag > 0, |at| tag > seconds_of(at));
+        let (kind, command) = if release && !Daily::paused(w, "docsweep") {
+            ("release", "docsweep run")
+        } else if !Daily::paused(w, "docsfull")
+            && w.mtime(&mark(".docswept-all"))
+                .is_none_or(|at| seconds_of(at) + DAY <= now)
+        {
+            ("full", "docsweep run --full")
+        } else {
+            return;
+        };
+        w.start(
+            DOCS_SWEEP,
+            &format!("{} {command}", Program::run_line(Path::new(&w.tools()))),
+        );
+        w.say(&format!("watchdog: docs sweep: {kind} started"));
     }
 
     pub(super) fn paused(w: &mut dyn WatchWorld, job_key: &str) -> bool {

@@ -768,7 +768,7 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
         .map(|n| n.rect())
         .find(|r| runners.contains(r.center()))
         .unwrap();
-    let jobs_top = ["Groom", "Docs sweep", "Doctors", "Errors triage"]
+    let jobs_top = ["Groom", "Docs sweep, release", "Doctors", "Errors triage"]
         .iter()
         .flat_map(|n| {
             h.query_all(By::new().label(n).role(Role::Label))

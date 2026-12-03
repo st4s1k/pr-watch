@@ -349,7 +349,7 @@ pub fn first_start(state: &Path) {
     {
         let mut changed = false;
         for (key, one) in all.iter_mut() {
-            let keeps = matches!(key.as_str(), "docsweep" | "triage");
+            let keeps = matches!(key.as_str(), "docsweep" | "docsfull" | "triage");
             if let Some(one) = one.as_object_mut().filter(|o| {
                 !keeps && o.get("source").and_then(Value::as_str) == Some("antigravity")
             }) {

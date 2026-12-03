@@ -1,6 +1,5 @@
 use super::cargo::{Cargo, Checks, Run};
 use super::clash::Clash;
-use super::docs::Docs;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::hold::{LockWorld, Slot, Step};
@@ -18,15 +17,14 @@ use super::suite::Suite;
 use super::{short, Commit, Replayed, ShipWorld, World, MAIN};
 use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::docsweep::sweep;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
 use crate::control::holds::{Holds, ALL};
+use crate::control::id_of;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
-use crate::control::{id_of, RealTmux, Tmux};
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::queue::joined::Joined;
@@ -36,7 +34,6 @@ use crate::queue::priority::Priorities;
 use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{Queue, BRANCH};
-use crate::reader::holds::pause_id;
 use crate::reader::itemcosts;
 use crate::reader::items::{self, same_title, Priority};
 use crate::reader::order::Order;
@@ -65,8 +62,6 @@ pub(crate) const KIND: &str = ".release-kind";
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
 const ROOM_LOOK: u64 = 60;
-const DOCS_POLL_SECONDS: u64 = 30;
-const DOCS_POLLS: u32 = 240;
 
 pub struct Real {
     pub q: Queue,
@@ -869,66 +864,6 @@ impl World for Real {
 
     fn seconds(&mut self) -> i64 {
         Timestamp::now().as_second()
-    }
-
-    fn docs_swept_at(&mut self) -> Option<i64> {
-        let ago = files::age_of(&self.state(".docswept"))?;
-        Some(self.seconds() - ago.cast_signed())
-    }
-
-    fn docs_wait_began(&mut self) -> Option<i64> {
-        let ago = files::age_of(&self.state(".docswait"))?;
-        Some(self.seconds() - ago.cast_signed())
-    }
-
-    fn docs_stopped(&mut self) -> Option<String> {
-        let paused = Holds::read(&DevHome::of(&self.q.tools).join("state")).paused;
-        if paused.contains_key(ALL) {
-            return Some("the sessions are held".into());
-        }
-        paused
-            .contains_key(pause_id("docsweep"))
-            .then(|| "its Pause is on".into())
-    }
-
-    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error> {
-        let tmux = RealTmux;
-        let began = self.seconds();
-        let joined = tmux.has(sweep::DOCS_SWEEP);
-        if !joined {
-            tmux.start(
-                sweep::DOCS_SWEEP,
-                &format!("{} docsweep run {head}", Program::run_line(&self.q.tools)),
-            );
-        }
-        for _ in 0..DOCS_POLLS {
-            if !tmux.has(sweep::DOCS_SWEEP) {
-                break;
-            }
-            self.sleep(DOCS_POLL_SECONDS);
-        }
-        if tmux.has(sweep::DOCS_SWEEP) {
-            return Err(Error::Failed("it still runs after 2 hours".into()));
-        }
-        if !joined && self.docs_swept_at().is_none_or(|at| at < began) {
-            return Err(Error::Failed("the session did not start".into()));
-        }
-        let record = files::object(&self.state("docsweep.json"));
-        if let Some(why) = record
-            .get("stopped")
-            .and_then(Value::as_str)
-            .filter(|why| !why.is_empty())
-        {
-            return Err(Error::Waits(why.into()));
-        }
-        if record.get("finished") != Some(&Value::Bool(true)) {
-            return Err(Error::Failed("the session did not end READY".into()));
-        }
-        let ids = Docs::app_ids(&record, self.queued_now("app").unwrap_or_default())?;
-        if !ids.is_empty() {
-            let _ = fs::write(self.state(".docswait"), "");
-        }
-        Ok(ids)
     }
 
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {

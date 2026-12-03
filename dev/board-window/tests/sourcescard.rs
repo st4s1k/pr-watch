@@ -251,7 +251,7 @@ fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
     assert!(
         in_card
             .iter()
-            .any(|w| w.starts_with("Docs sweep: API credit ")
+            .any(|w| w.starts_with("Docs sweep, release: API credit ")
                 && !w.contains("claude-sonnet-5-5")
                 && w.ends_with(" is skipped, it is excluded")),
         "missing API skip line for job with full Claude id: {in_card:?}"
@@ -281,11 +281,11 @@ fn skip_lines_use_equal_mapped_claude_model_for_non_claude_rows() {
         .map(|x| x.words.as_str())
         .collect();
     assert!(
-        in_card.iter().any(|w| w.starts_with("Docs sweep: API credit Sonnet") && w.ends_with(" is skipped, it is excluded")),
+        in_card.iter().any(|w| w.starts_with("Docs sweep, release: API credit Sonnet") && w.ends_with(" is skipped, it is excluded")),
         "missing API credit Sonnet skip line for Neon high docsweep (a build falls to its own Sonnet): {in_card:?}"
     );
     assert!(
-        in_card.iter().all(|w| !w.starts_with("Docs sweep: Subscription ")),
+        in_card.iter().all(|w| !w.starts_with("Docs sweep, release: Subscription ")),
         "opus Subscription exclusion must not flag Neon high docsweep (it falls to Sonnet): {in_card:?}"
     );
 }

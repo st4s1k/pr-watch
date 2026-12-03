@@ -136,7 +136,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
         json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}),
     );
     let s = read_in(&t);
-    assert_eq!(s.jobs.len(), 6);
+    assert_eq!(s.jobs.len(), 7);
     let dig = &s.jobs["dig"];
     assert_eq!(
         (dig.model.as_deref(), dig.effort.as_deref()),

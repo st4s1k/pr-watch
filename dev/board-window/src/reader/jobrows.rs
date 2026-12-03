@@ -256,7 +256,13 @@ pub fn read(
             "docsweep" => from_clock(
                 key,
                 name,
-                JobClock::docs_sweep(kept, tools, now, panes),
+                JobClock::docs_sweep(kept, tools, now, panes, false),
+                session_runs,
+            ),
+            "docsfull" => from_clock(
+                key,
+                name,
+                JobClock::docs_sweep(kept, tools, now, panes, true),
                 session_runs,
             ),
             "finder" => finder(kept, tools, now, panes, session_runs),

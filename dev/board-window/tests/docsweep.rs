@@ -6,7 +6,6 @@ use prw_dev::cmds::told::Told;
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
 use prw_dev::control::Tmux;
 use prw_dev::queue::text::text_of;
-use prw_dev::reader::jobclock;
 use prw_dev::session::End;
 use queueworld::*;
 use serde_json::{json, Value};
@@ -14,8 +13,6 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 
-const DAY: u64 = jobclock::DAY as u64;
-const WEEK: u64 = jobclock::WEEK as u64;
 const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n\n<img src=\"cards-open.png\" width=\"400\">\n\n![Gone](gone.png) and `![a ticket's file](attachment/content/123)`\n";
 const CARDS_PAGE: &str = "docs/using/cards/README.md";
 const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
@@ -408,7 +405,8 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     let Told { code, err, .. } =
         docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
     assert!(
-        code == 1 && err.starts_with("usage: prw-dev run docsweep begin [<upto>] | drift "),
+        code == 1
+            && err.starts_with("usage: prw-dev run docsweep begin [--full | <upto>] | drift "),
         "{code} {err}"
     );
 }
@@ -468,7 +466,6 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
 }
 
 struct Day {
-    all_ago: Option<u64>,
     from: &'static str,
     result: &'static str,
     steps: Vec<String>,
@@ -477,7 +474,6 @@ struct Day {
 
 fn day() -> Day {
     Day {
-        all_ago: Some(2 * DAY),
         from: "v1.2.0",
         result: "READY docs",
         steps: vec![],
@@ -492,22 +488,15 @@ impl SweepWorld for Day {
     fn repo(&self) -> String {
         "/r".into()
     }
-    fn all_ago(&mut self) -> Option<u64> {
-        self.all_ago
-    }
     fn swept(&mut self, all: bool) {
         self.steps
             .push(if all { "swept all" } else { "swept" }.into());
     }
-    fn begin(&mut self, upto: &str) -> Releases {
-        self.steps.push(if upto.is_empty() {
-            "begin".to_string()
-        } else {
-            format!("begin {upto}")
-        });
+    fn begin(&mut self, _full: bool) -> Releases {
+        self.steps.push("begin".into());
         Releases {
             from: self.from.into(),
-            upto: if upto.is_empty() { "v1.3.1" } else { upto }.into(),
+            upto: "v1.3.1".into(),
         }
     }
     fn queue(&mut self, finished: bool) -> String {
@@ -537,7 +526,7 @@ impl SweepWorld for Day {
 #[test]
 fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     let mut w = day();
-    assert!(docs_day(&mut w, ""));
+    assert!(docs_day(&mut w, false));
     assert_eq!(
         w.steps,
         [
@@ -584,7 +573,7 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     for result in ["FAILED docs · no network", ""] {
         let mut cut = day();
         cut.result = result;
-        docs_day(&mut cut, "");
+        docs_day(&mut cut, false);
         assert_eq!(
             cut.steps[cut.steps.len() - 2..],
             ["queue unfinished", "say docs sweep: 1 queued: README.md"],
@@ -598,21 +587,21 @@ fn a_session_not_ready_is_not_finished() {
     for result in ["FAILED docs · no network", ""] {
         let mut w = day();
         w.result = result;
-        assert!(!docs_day(&mut w, ""), "{result}");
+        assert!(!docs_day(&mut w, false), "{result}");
     }
-    assert!(docs_day(&mut day(), ""));
+    assert!(docs_day(&mut day(), false));
 }
 
 #[test]
 fn a_session_that_waits_for_a_source_marks_the_record_and_queues_nothing() {
     let mut w = day();
     w.result = End::WAITS;
-    assert!(!docs_day(&mut w, "abc123"));
+    assert!(!docs_day(&mut w, false));
     assert_eq!(
         w.steps,
         [
             "swept",
-            "begin abc123",
+            "begin",
             "say docs sweep: the pages the releases after v1.2.0 touched",
             "session docsweep",
             "stopped no source has room",
@@ -647,14 +636,6 @@ fn a_stopped_sweep_keeps_its_from_and_begin_clears_the_mark() {
 }
 
 #[test]
-fn an_upto_given_is_the_one_begin_gets() {
-    let mut w = day();
-    assert!(docs_day(&mut w, "abc123"));
-    assert_eq!(w.steps[..2], ["swept", "begin abc123"]);
-    assert!(w.task.contains("the changes after v1.2.0 up to abc123"));
-}
-
-#[test]
 fn begin_with_an_upto_keeps_it() {
     let w = sweeping("begin-upto");
     assert_eq!(
@@ -672,7 +653,7 @@ fn begin_with_an_upto_keeps_it() {
 fn nothing_released_runs_no_session() {
     let mut w = day();
     w.from = "v1.3.1";
-    assert!(docs_day(&mut w, ""));
+    assert!(docs_day(&mut w, false));
     assert_eq!(
         w.steps,
         [
@@ -685,35 +666,38 @@ fn nothing_released_runs_no_session() {
 }
 
 #[test]
-fn every_page_once_a_week_or_with_no_last_sweep() {
-    for all_ago in [None, Some(WEEK), Some(WEEK + 60)] {
-        let mut w = day();
-        w.all_ago = all_ago;
-        docs_day(&mut w, "");
-        assert_eq!(
-            w.steps[..3],
-            [
-                "swept all",
-                "begin",
-                "say docs sweep: the weekly read of every page"
-            ],
-            "{all_ago:?}"
-        );
-        assert!(w
-            .task
-            .contains("This is the weekly sweep: read every page below, whatever shipped."));
-    }
-    let mut daily = day();
-    daily.all_ago = Some(WEEK - 60);
-    docs_day(&mut daily, "");
-    assert_eq!(daily.steps[0], "swept");
-    assert!(!daily.task.contains("weekly"));
+fn a_full_sweep_reads_every_page_under_its_own_label() {
+    let mut w = day();
+    assert!(docs_day(&mut w, true));
+    assert_eq!(
+        w.steps,
+        [
+            "swept all",
+            "begin",
+            "say docs sweep: the daily read of every page",
+            "session docsfull",
+            "queue",
+            "say docs sweep: 1 queued: README.md"
+        ]
+    );
+    assert!(w
+        .task
+        .contains("This is the daily sweep: read every page below, whatever shipped."));
 
     let mut first = day();
     first.from = "";
-    docs_day(&mut first, "");
+    docs_day(&mut first, false);
     assert_eq!(first.steps[0], "swept");
-    assert!(first.task.contains("This is the weekly sweep"));
+    assert_eq!(first.steps[3], "session docsfull");
+}
+
+#[test]
+fn begin_full_marks_the_record() {
+    let w = sweeping("begin-full");
+    sweep(&w, &["begin", "--full"]);
+    assert_eq!(record(&w)["full"], true);
+    sweep(&w, &["begin"]);
+    assert_eq!(record(&w)["full"], false);
 }
 
 struct Panes {
@@ -748,7 +732,12 @@ fn start_runs_one_tmux_session_and_none_beside_it() {
         started: RefCell::new(vec![]),
     };
     assert_eq!(
-        start(Path::new("/t"), &idle, &mut |line| said.push(line.into())),
+        start(
+            Path::new("/t"),
+            &idle,
+            &mut |line| said.push(line.into()),
+            false
+        ),
         "started pr-watch-docs-sweep"
     );
     assert_eq!(
@@ -765,7 +754,12 @@ fn start_runs_one_tmux_session_and_none_beside_it() {
         started: RefCell::new(vec![]),
     };
     assert_eq!(
-        start(Path::new("/t"), &busy, &mut |line| said.push(line.into())),
+        start(
+            Path::new("/t"),
+            &busy,
+            &mut |line| said.push(line.into()),
+            false
+        ),
         "pr-watch-docs-sweep is already running"
     );
     assert!(busy.started.borrow().is_empty());

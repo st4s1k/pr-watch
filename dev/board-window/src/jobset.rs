@@ -77,7 +77,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                 });
                                 row.col(|ui| match key {
                                     "docsweep" => drop(
-                                        ui.label(RichText::new("in each release").color(TEXT3)),
+                                        ui.label(RichText::new("after each release").color(TEXT3)),
                                     ),
                                     "groom" => {
                                         drop(ui.label(RichText::new("on news").color(TEXT3)))
@@ -85,7 +85,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     "dig" => drop(
                                         ui.label(RichText::new("on a waiting topic").color(TEXT3)),
                                     ),
-                                    "finder" => {
+                                    "docsfull" | "finder" => {
                                         drop(ui.label(RichText::new("once a day").color(TEXT3)))
                                     }
                                     _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))),

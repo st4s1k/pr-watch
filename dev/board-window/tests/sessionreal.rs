@@ -592,21 +592,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
         !h.out.join("agy-usage").exists(),
         "nothing reads the plan's quota"
     );
-    let told = h.out("tell");
-    let sent: Vec<&str> = told
-        .lines()
-        .filter(|line| line.contains(" refused: back to it "))
-        .collect();
-    assert!(
-        sent.len() == 1 && sent[0].starts_with("Antigravity refused: back to it "),
-        "{told}"
-    );
-    assert_eq!(
-        told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)")
-            .count(),
-        1,
-        "{told}"
-    );
+    assert_eq!(h.out("tell"), "", "nothing is sent to a chat");
     let source = fs::read_dir(h.tools.join("sessions"))
         .unwrap()
         .flatten()
@@ -761,7 +747,11 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
         h.log()
     );
     assert!(h.log().contains(said), "{}", h.log());
-    assert!(h.out("tell").contains(said), "{}", h.out("tell"));
+    assert!(
+        h.tools.join("state/antigravity-off.json").exists(),
+        "the reason is saved for the Sources card"
+    );
+    assert_eq!(h.out("tell"), "", "nothing is sent to a chat");
     assert!(!h.tools.join("state/antigravity-key-until").exists());
     assert!(!h.out("args").is_empty(), "Claude Code took the task");
 }

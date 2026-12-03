@@ -6,6 +6,7 @@ use crate::read::{
     job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job,
 };
 use crate::reader::holds::pause_id;
+use crate::reader::jobclock::LastTone;
 use crate::reader::jobrows::Job;
 use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
@@ -234,9 +235,13 @@ impl Jobs {
                                         }
                                         None => {
                                             let res = ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(&j.last).color(TEXT2),
-                                                )
+                                                egui::Label::new(RichText::new(&j.last).color(
+                                                    match j.last_tone {
+                                                        LastTone::Plain => TEXT2,
+                                                        LastTone::Good => Tone::Good.colour(),
+                                                        LastTone::Bad => Tone::Bad.colour(),
+                                                    },
+                                                ))
                                                 .truncate()
                                                 .show_tooltip_when_elided(false),
                                             );

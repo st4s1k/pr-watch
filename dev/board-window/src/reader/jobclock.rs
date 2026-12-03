@@ -34,9 +34,19 @@ pub const EVENT: [(&str, &str); 9] = [
     ),
 ];
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LastTone {
+    #[default]
+    Plain,
+    Good,
+    Bad,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct JobClock {
     pub last: String,
+    #[serde(default)]
+    pub last_tone: LastTone,
     pub next: String,
     pub tip: String,
     pub running: bool,
@@ -91,7 +101,7 @@ impl JobClock {
             .unwrap_or(0)
     }
 
-    pub fn last_sweep(log: &str, now: &Zoned) -> Option<String> {
+    pub fn last_sweep(log: &str, now: &Zoned) -> Option<(i64, String)> {
         let lines: Vec<&str> = log.lines().collect();
         let at = lines
             .iter()
@@ -114,12 +124,39 @@ impl JobClock {
             .and_then(|l| l.split(" M units").next()?.rsplit(' ').next())
             .map(|u| format!(" · {u} M units"))
             .unwrap_or_default();
-        let when = line.get(..16).and_then(local).map_or(String::new(), |t| {
-            Self::seen(t.timestamp().as_second(), now)
-        });
-        Some(format!(
-            "{when} sweep · moved {moved} · folded {folded}{units}"
+        let at = line
+            .get(..16)
+            .and_then(local)
+            .map_or(0, |t| t.timestamp().as_second());
+        let when = if at > 0 {
+            Self::seen(at, now)
+        } else {
+            String::new()
+        };
+        Some((
+            at,
+            format!("{when} sweep · moved {moved} · folded {folded}{units}"),
         ))
+    }
+
+    fn last_move(state: &Value, now: &Zoned, running: bool) -> Option<(i64, String, LastTone)> {
+        let at = state["last"]["at"].as_i64().filter(|at| *at > 0)?;
+        let line = state["last"]["line"].as_str()?;
+        let seen = Self::seen(at, now);
+        let (words, tone) = if let Some(rest) = line.strip_prefix("groom moved: ") {
+            (format!("Moved {rest} · {seen}"), LastTone::Plain)
+        } else if let Some(rest) = line.strip_prefix("groom started: ") {
+            let tone = if running {
+                LastTone::Good
+            } else {
+                LastTone::Plain
+            };
+            (format!("Started {rest} · {seen}"), tone)
+        } else {
+            let rest = line.strip_prefix("groom could not: ")?;
+            (format!("Could not: {rest} · {seen}"), LastTone::Bad)
+        };
+        Some((at, words, tone))
     }
 
     pub fn groom(
@@ -136,6 +173,7 @@ impl JobClock {
             Some(Err(e)) => {
                 return JobClock {
                     last: String::new(),
+                    last_tone: LastTone::Plain,
                     next: String::new(),
                     tip: String::new(),
                     running,
@@ -143,13 +181,28 @@ impl JobClock {
                 };
             }
         };
-        let (mut last, next, tip) = Self::groom_words(&state, now);
+        let (mut last, mut next, tip) = Self::groom_words(&state, now);
         let log = kept
             .read(&DevHome::of(tools).join("state/queue.log"))
             .unwrap_or_default();
-        last = Self::last_sweep(&log, now).unwrap_or(last);
+        let sweep = Self::last_sweep(&log, now);
+        let mut last_tone = LastTone::Plain;
+        let moved = Self::last_move(&state, now, running);
+        match (sweep, moved) {
+            (Some((swept, words)), Some((at, _, _))) if swept > at => last = words,
+            (Some((_, words)), None) => last = words,
+            (_, Some((_, words, tone))) => {
+                last = words;
+                last_tone = tone;
+            }
+            (None, None) => {}
+        }
+        if last_tone == LastTone::Bad {
+            next = "at the next look".to_string();
+        }
         JobClock {
             last,
+            last_tone,
             next,
             tip,
             running,
@@ -214,6 +267,7 @@ impl JobClock {
         let running = panes.iter().any(|(session, _)| session == DOCS_SWEEP);
         let fail = |why: String| JobClock {
             last: String::new(),
+            last_tone: LastTone::Plain,
             next: String::new(),
             tip: String::new(),
             running,
@@ -253,6 +307,7 @@ impl JobClock {
         }
         JobClock {
             last,
+            last_tone: LastTone::Plain,
             next: Self::event("docsweep").to_string(),
             tip: tip.join("\n"),
             running,

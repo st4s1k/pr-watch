@@ -74,7 +74,6 @@ pub trait WatchWorld {
     fn moves(&mut self, since: &str) -> Result<Value, Error>;
     fn dev_problems(&mut self) -> Vec<crate::control::health::Problem>;
     fn app_health(&mut self) -> Result<Value, Error>;
-    fn tell(&mut self, text: &str) -> Option<String>;
     fn groom_tick(&mut self) -> String;
     fn target_net(&mut self);
     fn orphan_net(&mut self);

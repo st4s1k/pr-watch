@@ -1,6 +1,6 @@
 use prw_dev::cmds::groom;
 use prw_dev::cmds::groomrun::{
-    acted, groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld,
+    groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld,
 };
 use prw_dev::reader::procs::run_of;
 use prw_dev::session::limitwait::LimitWait;
@@ -18,7 +18,6 @@ struct Fake {
     wants: Vec<String>,
     locked: bool,
     tasks: Vec<String>,
-    told: Vec<String>,
     asked: Vec<String>,
     during: Vec<String>,
     limited: bool,
@@ -26,7 +25,6 @@ struct Fake {
     clean: bool,
     sweep: Option<String>,
     summary: &'static str,
-    unreached: Option<&'static str>,
     waits: usize,
     paused: bool,
 }
@@ -38,7 +36,6 @@ fn world(scope: &'static str) -> Fake {
         wants: vec![],
         locked: false,
         tasks: vec![],
-        told: vec![],
         asked: vec![],
         during: vec![],
         limited: false,
@@ -46,7 +43,6 @@ fn world(scope: &'static str) -> Fake {
         clean: false,
         sweep: None,
         summary: DID,
-        unreached: None,
         waits: 0,
         paused: false,
     }
@@ -96,10 +92,6 @@ impl GroomWorld for Fake {
     }
     fn summary(&mut self) -> String {
         self.summary.into()
-    }
-    fn tell(&mut self, line: &str) -> Option<String> {
-        self.told.push(line.into());
-        self.unreached.map(String::from)
     }
     fn clean(&mut self, titles: &[String]) -> bool {
         self.asked = titles.to_vec();
@@ -315,53 +307,13 @@ fn wants_added_during_a_sweep_run_after_it() {
 }
 
 #[test]
-fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
+fn a_summary_is_only_said() {
     let mut w = world("queues");
-    w.summary = "1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted";
+    w.summary = "1 to later: A (tools: x) · 0 deleted";
     groom_on(&mut w, "Bugs", &titles(&["A bug."]));
-    assert_eq!(
-        w.told,
-        ["groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted"]
-    );
-
-    let mut folded = world("all");
-    (folded.sweep, folded.summary) = (
-        Some("Refill.".into()),
-        "0 to later · 0 deleted · 1 folded: C (refactor: z)",
-    );
-    sweep_on(&mut folded);
-    assert_eq!(
-        folded.told.len(),
-        1,
-        "a sweep that folded did something too"
-    );
-
-    let mut idle = world("queues");
-    idle.summary = "0 to later · 0 deleted";
-    groom_on(&mut idle, "Bugs", &titles(&["A bug."]));
-    assert_eq!(idle.told, Vec::<String>::new());
-    assert!(idle
+    assert!(w
         .steps
-        .contains(&"say groom: 0 to later · 0 deleted".to_string()));
-
-    let mut far = world("queues");
-    far.unreached = Some("no live session named pr-watch-dev");
-    groom_on(&mut far, "Bugs", &titles(&["A bug."]));
-    let lines: Vec<&String> = far
-        .steps
-        .iter()
-        .filter(|s| s.starts_with("say groom: pr-watch-dev not reached"))
-        .collect();
-    assert_eq!(
-        lines,
-        ["say groom: pr-watch-dev not reached (no live session named pr-watch-dev)"]
-    );
-
-    assert!(
-        acted("0 to later · 12 deleted")
-            && !acted("0 to later · 0 deleted")
-            && !acted("01 deleted")
-    );
+        .contains(&"say groom: 1 to later: A (tools: x) · 0 deleted".to_string()));
 }
 
 #[test]

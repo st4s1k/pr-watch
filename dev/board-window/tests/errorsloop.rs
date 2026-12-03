@@ -29,7 +29,6 @@ struct Made {
     red: Option<String>,
     stopped: bool,
     stop_after: usize,
-    told: Vec<String>,
     said: Vec<String>,
     calls: Vec<String>,
     sessions: Vec<(String, String)>,
@@ -46,7 +45,6 @@ fn world() -> Made {
         red: None,
         stopped: false,
         stop_after: 1,
-        told: vec![],
         said: vec![],
         calls: vec![],
         sessions: vec![],
@@ -94,13 +92,6 @@ impl ErrorsWorld for Made {
         self.calls.push(format!("settle {}", ids.join(" ")));
         "1 bug queued, 1 network".into()
     }
-    fn lines(&mut self, ids: &[String]) -> Vec<String> {
-        self.calls.push(format!("lines {}", ids.join(" ")));
-        self.told.clone()
-    }
-    fn tell(&mut self, line: &str) {
-        self.calls.push(format!("tell {line}"));
-    }
     fn session(&mut self, task: &str, label: &str) -> String {
         self.sessions.push((task.into(), label.into()));
         self.result.clone()
@@ -128,7 +119,7 @@ fn a_batch_is_said_triaged_by_one_session_with_the_records_under_its_task_and_se
             "1 bug queued, 1 network".to_string()
         ]
     );
-    assert_eq!(w.calls, ["take", "settle e1 e2", "lines e1 e2"]);
+    assert_eq!(w.calls, ["take", "settle e1 e2"]);
     assert_eq!(w.sessions.len(), 1);
     assert_eq!(w.sessions[0].1, "triage");
     assert_eq!(
@@ -284,10 +275,7 @@ fn the_loop_naps_2_min_between_looks_until_stop() {
     ErrorsLoop::run(&mut w, "built");
     assert_eq!(w.naps, [NAP, NAP]);
     assert_eq!(NAP, 120);
-    assert_eq!(
-        w.calls,
-        ["untake", "take", "settle e1 e2", "lines e1 e2", "take"]
-    );
+    assert_eq!(w.calls, ["untake", "take", "settle e1 e2", "take"]);
     assert_eq!(w.said.last().unwrap(), "stopped by you");
 }
 
@@ -301,10 +289,7 @@ fn new_code_between_two_looks_asks_for_the_restart_once_after_the_triage_and_end
     ErrorsLoop::run(&mut w, "built");
     assert_eq!(w.restarts, 1);
     assert_eq!(w.naps, [NAP, NAP]);
-    assert_eq!(
-        w.calls,
-        ["untake", "take", "settle e1 e2", "lines e1 e2", "take"]
-    );
+    assert_eq!(w.calls, ["untake", "take", "settle e1 e2", "take"]);
     assert_eq!(w.said.last().unwrap(), NEW_CODE);
 
     let mut same = Made {
@@ -317,26 +302,12 @@ fn new_code_between_two_looks_asks_for_the_restart_once_after_the_triage_and_end
 }
 
 #[test]
-fn after_ready_each_line_of_lines_is_told_once_after_failed_none() {
-    let mut w = Made {
-        told: vec![
-            "Error: A: x. Queued: tools bug \"T\".".into(),
-            "Error: B: y. Network drop, nothing queued.".into(),
-        ],
-        ..world()
-    };
+fn after_ready_the_batch_is_settled_and_nothing_is_told() {
+    let mut w = world();
     ErrorsLoop::look(&mut w);
-    assert_eq!(
-        w.calls[2..],
-        [
-            "lines e1 e2",
-            "tell Error: A: x. Queued: tools bug \"T\".",
-            "tell Error: B: y. Network drop, nothing queued."
-        ]
-    );
+    assert_eq!(w.calls, ["take", "settle e1 e2"]);
     let mut failed = Made {
         result: "FAILED triage · x".into(),
-        told: vec!["never".into()],
         ..world()
     };
     ErrorsLoop::look(&mut failed);

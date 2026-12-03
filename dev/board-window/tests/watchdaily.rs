@@ -72,37 +72,11 @@ const MOVES: [&str; 3] = [
 ];
 
 #[test]
-fn the_ticks_moves_and_starts_are_told_to_the_dev_chat_in_one_message() {
-    let mut w = groom(
-        &[
-            &MOVES[..],
-            &[
-                "rust · Other item: needs x: no such item",
-                "1 flagged, 0 other notes",
-            ],
-        ]
-        .concat()
-        .join("\n"),
-    );
+fn the_ticks_moves_and_starts_send_nothing_and_are_not_said() {
+    let mut w = groom(&MOVES.join("\n"));
     Daily::groom_look(&mut w);
-    assert_eq!(w.told, [MOVES.join("\n")]);
     assert_eq!(w.said, Vec::<String>::new());
-    let mut none = groom("rust · Other item: needs x: no such item\n1 flagged, 0 other notes");
-    Daily::groom_look(&mut none);
-    assert_eq!(none.told, Vec::<String>::new());
-}
-
-#[test]
-fn an_unreached_dev_chat_is_said_in_queue_log() {
-    let mut w = Made {
-        tells: [Some("no tmux session".to_string())].into(),
-        ..groom(MOVES[0])
-    };
-    Daily::groom_look(&mut w);
-    assert_eq!(
-        w.said,
-        ["watchdog: groom: pr-watch-dev not reached (no tmux session)"]
-    );
+    assert!(w.started.is_empty());
 }
 
 fn paused(id: &str, w: Made) -> Made {
@@ -121,7 +95,7 @@ fn a_paused_groom_runs_no_check_and_no_sweep() {
     );
     Daily::groom_look(&mut w);
     assert_eq!(w.ticks, 0, "the code check does not run");
-    assert!(w.started.is_empty() && w.told.is_empty() && w.said.is_empty());
+    assert!(w.started.is_empty() && w.said.is_empty());
     w.holds.paused.clear();
     Daily::groom_look(&mut w);
     assert_eq!(

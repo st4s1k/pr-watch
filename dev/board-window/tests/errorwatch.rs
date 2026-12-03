@@ -274,8 +274,7 @@ fn each_record_taken_is_kept_as_taken_with_no_outcome_yet() {
                 e["failingSince"],
                 e["taken"],
                 e["outcome"],
-                e["untaken"],
-                e["toldDev"]
+                e["untaken"]
             ])
         })
         .collect();
@@ -288,7 +287,6 @@ fn each_record_taken_is_kept_as_taken_with_no_outcome_yet() {
                 "2026-10-06T17:00:00Z",
                 "2026-10-06T21:00:00",
                 null,
-                null,
                 null
             ]),
             json!([
@@ -296,7 +294,6 @@ fn each_record_taken_is_kept_as_taken_with_no_outcome_yet() {
                 "record b",
                 "2026-10-06T17:00:00Z",
                 "2026-10-06T21:00:00",
-                null,
                 null,
                 null
             ])
@@ -581,49 +578,6 @@ fn settle_acknowledges_no_runner_id_in_pr_watch() {
 }
 
 #[test]
-fn lines_prints_a_records_dev_line_once() {
-    let mut k = Made::new();
-    k.take(-30);
-    k.runner = Some(vec![runner(json!({}))]);
-    k.take(0);
-    assert_eq!(k.cli(&["--lines", RUNNER]), "");
-    k.cli(&["--outcome", RUNNER, "bug", "The queue takes a tree."]);
-    assert_eq!(
-        k.cli(&["--lines", RUNNER]),
-        "Error: Tests runner: not queued: x. Queued: tools bug \"The queue takes a tree.\"."
-    );
-    assert_eq!(k.cli(&["--lines", RUNNER]), "");
-    assert_eq!(k.store[0]["toldDev"], "2026-10-06T21:00:00");
-}
-
-#[test]
-fn network_drops_come_as_one_message_and_a_later_drop_as_another() {
-    let mut k = Made::new();
-    k.taken(&["a", "b", "c"]);
-    for (i, src) in [("a", "arch"), ("b", "orders"), ("c", "arch")] {
-        k.store.iter_mut().find(|e| e["id"] == i).unwrap()["source"] = json!(src);
-        k.cli(&["--outcome", i, "network", "x"]);
-    }
-    assert_eq!(
-        k.cli(&["--lines", "a", "b", "c"]),
-        "Network drop: 2 reads failed (arch, orders), nothing queued."
-    );
-    k.records = vec![record("d", json!({}))];
-    k.take(3);
-    k.minutes = 3;
-    k.cli(&["--outcome", "d", "network", "x"]);
-    assert_eq!(k.cli(&["--lines", "d"]), "");
-    k.records = vec![record("e", json!({}))];
-    k.take(30);
-    k.minutes = 30;
-    k.cli(&["--outcome", "e", "network", "x"]);
-    assert_eq!(
-        k.cli(&["--lines", "e"]),
-        "Network drop: 1 read failed (background reviews), nothing queued."
-    );
-}
-
-#[test]
 fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_not_taken_again() {
     let mut k = Made::new();
     k.take(-30);
@@ -783,46 +737,4 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
         (&json!("back"), &json!(AGAIN), &json!("v1.156.0"))
     );
     assert!(!made.q.tools.join("state/.errors-told.json.lock.d").exists());
-}
-
-#[test]
-fn lines_fold_records_of_one_queued_item_into_one_message() {
-    let mut k = Made::new();
-    k.taken(&["a", "b", "c", "d"]);
-    for i in ["a", "b", "c", "d"] {
-        k.cli(&["--outcome", i, "already", "Item one."]);
-    }
-    assert_eq!(
-        k.cli(&["--lines", "a", "b", "c", "d"]),
-        "4 records fold into the queued item \"Item one.\"."
-    );
-}
-
-#[test]
-fn lines_give_each_queued_item_its_own_count_and_a_record_with_no_item_its_own_line() {
-    let mut k = Made::new();
-    k.taken(&["a", "b", "c", "d", "e"]);
-    for (i, kind, text) in [
-        ("a", "already", "One."),
-        ("b", "already", "Two."),
-        ("c", "already", "One."),
-        ("d", "already", "Two."),
-        ("e", "network", "drop"),
-    ] {
-        k.cli(&["--outcome", i, kind, text]);
-    }
-    let out = k.cli(&["--lines", "a", "b", "c", "d", "e"]);
-    let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(
-        lines[..2],
-        [
-            "2 records fold into the queued item \"One.\".",
-            "2 records fold into the queued item \"Two.\"."
-        ]
-    );
-    assert_eq!(lines.len(), 3);
-    assert_eq!(
-        lines[2],
-        "Network drop: 1 read failed (background reviews), nothing queued."
-    );
 }

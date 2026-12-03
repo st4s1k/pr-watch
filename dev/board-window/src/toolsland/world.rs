@@ -1,5 +1,4 @@
 use super::checkparts::CheckParts;
-use super::livewait::LiveWait;
 use super::notes::Notes;
 use super::taken::Taken;
 use super::LandWorld;
@@ -618,22 +617,6 @@ impl LandWorld for Real {
             ),
             behind: 0,
         }
-    }
-
-    fn clone_waits(&mut self, why: &str, behind: u64) -> (String, bool) {
-        LiveWait::waits(&self.ship.state(LiveWait::FILE), why, behind)
-    }
-
-    fn clone_told(&mut self) {
-        LiveWait::told(&self.ship.state(LiveWait::FILE));
-    }
-
-    fn clone_free(&mut self) {
-        LiveWait::free(&self.ship.state(LiveWait::FILE));
-    }
-
-    fn tell_dev(&mut self, line: &str) -> bool {
-        self.ship.tell_dev(line).is_none()
     }
 
     fn rebase_on_main(&mut self) -> Option<Vec<String>> {

@@ -579,3 +579,41 @@ fn a_read_with_unchanged_main_spawns_no_git() {
         "still no git on the reader after a ref move"
     );
 }
+
+#[test]
+fn an_open_flow_signal_is_a_watching_flow_row_with_no_clear() {
+    let t = Tools::new("flow-row");
+    t.file(
+        "state/flow.json",
+        &json!({"at": 1, "failed": "", "signals": [{"id": "late pr shop#1 waits x", "kind": "late", "key": "shop#1", "table": "pr",
+            "state": "waits", "since": "x", "line": "Flow: shop#1 Waits 30 min (limit 5), owner app", "first": "2026-10-31T09:00:00.000Z"}]})
+        .to_string(),
+    );
+    let got = read(&t, &[record(ID, "network", "x", TAKEN)], &[]).unwrap();
+    let flow = &got.rows[0];
+    assert_eq!(
+        (
+            flow.severity.as_str(),
+            flow.source.as_str(),
+            flow.message.as_str()
+        ),
+        (
+            "flow",
+            "flow look",
+            "shop#1 Waits 30 min (limit 5), owner app"
+        )
+    );
+    assert_eq!(flow.id, "flow:late pr shop#1 waits x");
+    assert_eq!(flow.status, Status::Watching);
+    assert_eq!(flow.status.words(), "watching");
+    assert!(!got.finished().contains(&flow.id));
+    assert_eq!((got.counts.flow, got.counts.in_progress), (1, 0));
+    assert!(!got.none_yet);
+
+    t.file(
+        "state/flow.json",
+        &json!({"at": 2, "signals": []}).to_string(),
+    );
+    let none = read(&t, &[], &[]).unwrap();
+    assert!(none.rows.is_empty() && none.counts.flow == 0);
+}

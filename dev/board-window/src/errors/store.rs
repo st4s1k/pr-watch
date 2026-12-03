@@ -1,5 +1,4 @@
-use crate::cmds::livestream::{truthy, words};
-use crate::queue::checks::Checks;
+use crate::cmds::livestream::truthy;
 use jiff::Zoned;
 use serde_json::{json, Map, Value};
 use std::ops::Deref;
@@ -70,44 +69,6 @@ impl Store {
         })
     }
 
-    pub fn dev_line(e: &Entry) -> String {
-        let none = Map::new();
-        let o = e.get("outcome").and_then(Value::as_object).unwrap_or(&none);
-        let first = |keys: [&str; 2]| {
-            keys.iter()
-                .filter_map(|k| o.get(*k))
-                .find(|v| !v.is_null())
-                .map_or(String::new(), |v| Self::said(Some(v)))
-        };
-        let title = Checks::cut(&words(&first(["title", "text"])), 60);
-        let done = match o.get("kind").and_then(Value::as_str) {
-            Some("bug") => format!(
-                "Queued: {} \"{title}\".",
-                if e.get("lane").and_then(Value::as_str) == Some("tools") {
-                    "tools bug"
-                } else {
-                    "bug"
-                }
-            ),
-            Some("already") => format!("Already queued: \"{title}\"."),
-            Some("back") => format!("Came back: \"{title}\"."),
-            Some("network") => "Network drop, nothing queued.".to_string(),
-            _ => format!(
-                "Not queued: {}.",
-                Checks::cut(&words(&first(["text", "kind"])), 100)
-            ),
-        };
-        let message = e
-            .get("message")
-            .filter(|m| !m.is_null())
-            .map_or(String::new(), |m| Self::said(Some(m)));
-        format!(
-            "Error: {}: {}. {done}",
-            Self::said(e.get("source")),
-            Checks::cut(&words(&message), 100)
-        )
-    }
-
     pub fn remember(&mut self, records: &[Value], now: &Zoned) {
         for r in records.iter().filter_map(Value::as_object) {
             let id = Self::or_null(r.get("id"));
@@ -128,7 +89,7 @@ impl Store {
             }
             e.insert("failingSince".into(), Self::since(r));
             e.insert("taken".into(), json!(Self::at(now)));
-            for k in ["untaken", "outcome", "toldDev"] {
+            for k in ["untaken", "outcome"] {
                 e.insert(k.into(), Value::Null);
             }
         }

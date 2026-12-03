@@ -9,7 +9,7 @@ use crate::run::{cmd, Cmd};
 use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::Masters;
 use crate::settings::{owner, red_pick};
-use crate::theme::{RED, TEXT2, TEXT3};
+use crate::theme::{Tone, RED, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
@@ -242,9 +242,19 @@ impl Sources {
         let (now, zone) = (Timestamp::now(), TimeZone::system());
         let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
         match When::back(at + 3600, now, &zone, "at ") {
-            Some(again) => format!("Used up {said}, tries again {again}"),
+            Some(again) => format!(
+                "Used up {said}, tries again {again}\nSessions run on the subscription meanwhile."
+            ),
             None => format!("Used up {said}"),
         }
+    }
+
+    fn off_note(at: i64) -> String {
+        let (now, zone) = (Timestamp::now(), TimeZone::system());
+        let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
+        format!(
+            "Switched off {said}\nA session ran on the Google sign-in. Turn it on only with an API key."
+        )
     }
 
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
@@ -280,6 +290,10 @@ impl Sources {
                     Ok(_) => {
                         if let Some(note) = Self::key_note(s) {
                             ui.label(RichText::new(note).color(TEXT3));
+                        } else if let (false, Ok(Some(at))) =
+                            (s.antigravity_on, &s.antigravity_off_at)
+                        {
+                            ui.label(RichText::new(Self::off_note(*at)).color(Tone::Warn.colour()));
                         }
                     }
                 }

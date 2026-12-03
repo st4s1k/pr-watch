@@ -34,6 +34,19 @@ impl RunnerErrors {
                 Self::since(&time, now),
             ));
         }
+        if let Some(n) = data["cloud_blocked"]
+            .as_array()
+            .and_then(|list| list.last())
+        {
+            let (time, words) = (text(n, "time"), text(n, "text"));
+            out.push(Self::record(
+                &format!("cloud-blocked:{words}"),
+                "error",
+                Self::source_of(&text(n, "lane")),
+                &format!("Cloud build blocked: {words}"),
+                Self::since(&time, now),
+            ));
+        }
         for x in data["stuck"].as_array().into_iter().flatten() {
             let (key, down) = (text(x, "key"), x["tone"] == "error");
             if OWN.is_match(&key) || (key.starts_with("doctors:") && !down) {

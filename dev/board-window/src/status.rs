@@ -1,6 +1,6 @@
 use crate::clock::Clock;
 use crate::icons::Icon;
-use crate::read::{build_lock, holds, runner as runner_of, stuck, watchdog as watchdog_of};
+use crate::read::{build_lock, health, holds, runner as runner_of, stuck, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
 use crate::reader::originlock::BuildLock;
 use crate::reader::stuck::Tone as Weight;
@@ -22,6 +22,8 @@ const ICON: f32 = 16.0;
 const WATCHDOG: &str = "The watchdog starts a doctor, a Claude session that fixes things, when a lane stops on its own, a release fails or something is stuck: at most 3 per lane in 12 h.";
 
 const BUILDS: &str = "One Mac builds at a time, the one that holds the build lock on origin. While another Mac holds it, no build starts here.";
+
+const HEALTH: &str = "Problems the watchdog's health look found in the dev tools and in PR Watch. A row goes when its problem clears.";
 
 pub struct Check {
     pub name: &'static str,
@@ -46,6 +48,7 @@ pub fn checks(b: &Board) -> Vec<Check> {
         stuck_check(r),
         watchdog_check(r),
         builds(&build_lock(r), &Zoned::now()),
+        health_check(r, &Zoned::now()),
         read_check(b),
     ]
 }
@@ -64,6 +67,7 @@ fn reading() -> Vec<Check> {
         plain("Stuck", ""),
         plain("Watchdog", WATCHDOG),
         plain("Builds", BUILDS),
+        plain("Health", HEALTH),
         plain("Read", ""),
     ]
 }
@@ -163,6 +167,45 @@ fn read_check(b: &Board) -> Check {
 fn since(iso: &str, now: &Zoned) -> Option<String> {
     let at = Timestamp::from_millisecond(Clock::iso(iso, now.time_zone())?).ok()?;
     Some(When::said(at, now))
+}
+
+pub fn health_check(r: &Value, now: &Zoned) -> Check {
+    let mut check = Check {
+        name: "Health",
+        tone: Tone::Plain,
+        state: String::new(),
+        more: String::new(),
+        lines: vec![],
+        things: 0,
+        help: HEALTH,
+    };
+    match health(r) {
+        Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()),
+        Ok(None) => check.state = "Not looked yet".into(),
+        Ok(Some(found)) if found.is_empty() => {
+            (check.tone, check.state) = (Tone::Good, "No problems".into());
+        }
+        Ok(Some(found)) => {
+            let faults = found.iter().filter(|f| f.fault).count();
+            check.tone = if faults > 0 { Tone::Bad } else { Tone::Warn };
+            check.state = plural(found.len(), "problem", "problems");
+            check.more = match (faults, found.len()) {
+                (0, 1) => " \u{b7} clears by itself".to_string(),
+                (0, _) => " \u{b7} clear by themselves".to_string(),
+                (1, _) => " \u{b7} 1 is a fault".to_string(),
+                (k, _) => format!(" \u{b7} {k} are faults"),
+            };
+            check.things = found.len();
+            check.lines = found
+                .iter()
+                .map(|f| match since(&f.since, now) {
+                    Some(t) => format!("{} {} \u{b7} since {t}", f.source, f.what),
+                    None => format!("{} {}", f.source, f.what),
+                })
+                .collect();
+        }
+    }
+    check
 }
 
 fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
@@ -292,7 +335,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
         });
 }
 
-const NAMES: [&str; 4] = ["Stuck", "Watchdog", "Builds", "Read"];
+const NAMES: [&str; 5] = ["Stuck", "Watchdog", "Builds", "Health", "Read"];
 
 fn row(ui: &mut Ui, c: &Check, name_w: f32) {
     let row = ui.horizontal_top(|ui| {

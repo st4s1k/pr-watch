@@ -819,9 +819,7 @@ fn a_wrong_errorwatch_call_exits_1_and_says_its_usage() {
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(
             said.starts_with("errorwatch: the installed PR Watch's new error records")
-                && said.contains(
-                    "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown"
-                ),
+                && said.contains("--take|--outcome|--back|--settle|--ack|--untake|--clear-shown"),
             "{said}"
         );
         assert_eq!(out.stdout, Vec::<u8>::new());

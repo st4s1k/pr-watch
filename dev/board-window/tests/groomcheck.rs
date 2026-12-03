@@ -837,6 +837,24 @@ fn the_tick_starts_a_runner_that_went_down_within_the_hour_and_tells_it() {
 }
 
 #[test]
+fn a_tick_that_moves_an_item_saves_its_last_move() {
+    let t = Tools::new("gc-tick-last");
+    fake_queue(&t);
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
+    tick_at(t.path(), &all_up(), T0).unwrap();
+    let saved = |t: &Tools| -> Value {
+        serde_json::from_str(&fs::read_to_string(t.path().join("state/groom-check.json")).unwrap())
+            .unwrap()
+    };
+    assert_eq!(saved(&t)["last"], Value::Null);
+    tick_at(t.path(), &HashSet::new(), T0 + 120).unwrap();
+    assert_eq!(
+        saved(&t)["last"],
+        json!({"at": T0 + 120, "line": "groom started: pr-watch-refactor: its lane holds 1 items"})
+    );
+}
+
+#[test]
 fn the_tick_brings_back_a_freed_item_at_once_and_looks_again_after_it() {
     let t = Tools::new("gc-tick-back");
     fake_queue(&t);

@@ -5,6 +5,7 @@ use super::lanes::{stamp_at, text as after_stamp};
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::watchdog::flowlook::{FlowLook, FILE as FLOW_FILE};
 use crate::Error;
 use jiff::Zoned;
 use regex::Regex;
@@ -69,6 +70,7 @@ pub enum Status {
     Unreleased,
     Parked,
     Dropped,
+    Watching,
     Unknown,
 }
 
@@ -86,6 +88,7 @@ impl Status {
             Status::Unreleased => "fixed, not released yet".into(),
             Status::Parked => "parked".into(),
             Status::Dropped => "dropped".into(),
+            Status::Watching => "watching".into(),
             Status::Unknown => "unknown".into(),
         }
     }
@@ -117,6 +120,8 @@ pub struct Counts {
     pub in_progress: usize,
     pub done: usize,
     pub came_back: usize,
+    #[serde(default)]
+    pub flow: usize,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -333,6 +338,27 @@ fn local(at: &str, now: &Zoned) -> String {
     iso(&at.replace('Z', "+00:00")).map_or(String::new(), |t| When::said(t, now))
 }
 
+fn flow_rows(kept: &mut Kept, tools: &Path, now: &Zoned) -> Vec<ErrorRow> {
+    let text = kept
+        .read(&DevHome::of(tools).join("state").join(FLOW_FILE))
+        .unwrap_or_default();
+    FlowLook::of(&text)
+        .signals
+        .into_iter()
+        .map(|s| ErrorRow {
+            id: format!("flow:{}", s.id),
+            when: local(&s.first, now),
+            severity: "flow".into(),
+            source: "flow look".into(),
+            message: s.line.strip_prefix("Flow: ").unwrap_or(&s.line).to_string(),
+            link: String::new(),
+            lane: String::new(),
+            outcome: None,
+            status: Status::Watching,
+        })
+        .collect()
+}
+
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -341,12 +367,15 @@ pub fn read(
     now: &Zoned,
 ) -> Result<Errors, Error> {
     let path = DevHome::of(tools).join("state/errors.json");
+    let flow = flow_rows(kept, tools, now);
     let Some(file) = kept.read(&path) else {
         return if path.exists() {
             Err(Error::Unread("state/errors.json cannot be read".into()))
         } else {
             Ok(Errors {
-                none_yet: true,
+                none_yet: flow.is_empty(),
+                counts: counts_of(&flow, now),
+                rows: flow,
                 ..Errors::default()
             })
         };
@@ -405,9 +434,9 @@ pub fn read(
         .map(|(i, e)| (text_of(e, "taken"), text_of(e, "failingSince"), i))
         .collect();
     order.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
-    let rows: Vec<ErrorRow> = order
-        .iter()
-        .map(|(_, _, i)| {
+    let rows: Vec<ErrorRow> = flow
+        .into_iter()
+        .chain(order.iter().map(|(_, _, i)| {
             let e = &entries[*i];
             let outcome = outcome_of(e).map(outcome_row);
             let id = text_of(e, "id");
@@ -429,7 +458,7 @@ pub fn read(
                 outcome,
                 id,
             }
-        })
+        }))
         .collect();
     Ok(Errors {
         none_yet: rows.is_empty(),
@@ -447,7 +476,11 @@ fn counts_of(rows: &[ErrorRow], now: &Zoned) -> Counts {
     };
     Counts {
         handled_today: rows.iter().filter(|r| at_of(r).starts_with(&today)).count(),
-        in_progress: rows.iter().filter(|r| !r.status.finished()).count(),
+        in_progress: rows
+            .iter()
+            .filter(|r| !r.status.finished() && r.status != Status::Watching)
+            .count(),
+        flow: rows.iter().filter(|r| r.status == Status::Watching).count(),
         done: rows.iter().filter(|r| r.status.finished()).count(),
         came_back: rows
             .iter()

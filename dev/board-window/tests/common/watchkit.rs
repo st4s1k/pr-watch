@@ -119,7 +119,6 @@ pub struct Made {
     pub moves: Result<Value, String>,
     pub dev: Vec<Problem>,
     pub app: Result<Value, String>,
-    pub tells: VecDeque<Option<String>>,
     pub groom: String,
     pub dig_queued: bool,
     pub dig_room: bool,
@@ -129,7 +128,6 @@ pub struct Made {
     pub killed: Vec<String>,
     pub ended: Vec<String>,
     pub said: Vec<String>,
-    pub told: Vec<String>,
     pub tasks: Vec<String>,
     pub prompts: Vec<String>,
     pub napped: Vec<u64>,
@@ -177,7 +175,6 @@ pub fn world() -> Made {
         moves: Ok(json!({"version": 1, "moves": []})),
         dev: vec![],
         app: Ok(json!({"version": 1, "green": true, "checks": []})),
-        tells: VecDeque::new(),
         groom: String::new(),
         dig_queued: false,
         dig_room: false,
@@ -187,7 +184,6 @@ pub fn world() -> Made {
         killed: vec![],
         ended: vec![],
         said: vec![],
-        told: vec![],
         tasks: vec![],
         prompts: vec![],
         napped: vec![],
@@ -395,10 +391,6 @@ impl WatchWorld for Made {
     }
     fn app_health(&mut self) -> Result<Value, Error> {
         self.app.clone().map_err(Error::Failed)
-    }
-    fn tell(&mut self, text: &str) -> Option<String> {
-        self.told.push(text.into());
-        self.tells.pop_front().flatten()
     }
     fn groom_tick(&mut self) -> String {
         self.ticks += 1;

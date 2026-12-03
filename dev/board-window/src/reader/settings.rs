@@ -239,6 +239,7 @@ pub struct Settings {
     #[serde(default)]
     pub antigravity_no_key: bool,
     pub used_up: Result<Option<i64>, String>,
+    pub antigravity_off_at: Result<Option<i64>, String>,
     pub models: Vec<ModelRow>,
     #[serde(default)]
     pub agy: AgyCatalog,
@@ -268,6 +269,7 @@ impl Default for Settings {
             antigravity_why: String::new(),
             antigravity_no_key: false,
             used_up: Ok(None),
+            antigravity_off_at: Ok(None),
             models: vec![],
             agy: AgyCatalog::default(),
             orders: Orders::defaults(),
@@ -569,6 +571,22 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
+fn off_at(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
+    let Some(json) = kept.json(&state.join("antigravity-off.json")) else {
+        return Ok(None);
+    };
+    let Some(at) = json.get("at").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    match at.as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()) {
+        Some(t) => Ok(Some(t.as_second())),
+        None => Err(Error::Unread(format!(
+            "state/antigravity-off.json: at \"{}\" is not a time",
+            shown(at)
+        ))),
+    }
+}
+
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
     let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) =
@@ -591,6 +609,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
             .map_or_else(String::new, |text| text.trim().to_string()),
         antigravity_no_key: antigravity_on && agy::no_key(models_read.as_deref()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
+        antigravity_off_at: off_at(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(models_read.as_deref()),
         orders,
@@ -634,6 +653,7 @@ impl Settings {
         }
         bad.extend(self.antigravity_until.as_ref().err());
         bad.extend(self.used_up.as_ref().err());
+        bad.extend(self.antigravity_off_at.as_ref().err());
         bad.extend(self.orders_unread.as_ref());
         let mut lines: Vec<String> = vec![];
         for why in bad {

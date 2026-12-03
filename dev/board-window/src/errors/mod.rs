@@ -27,8 +27,6 @@ pub trait ErrorsWorld {
     fn take(&mut self) -> Vec<Value>;
     fn untake(&mut self, ids: &[String]);
     fn settle(&mut self, ids: &[String]) -> String;
-    fn lines(&mut self, ids: &[String]) -> Vec<String>;
-    fn tell(&mut self, line: &str);
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
     fn code(&mut self) -> String;
@@ -119,9 +117,6 @@ impl ErrorsLoop {
         if result.starts_with("READY") {
             let settled = w.settle(&ids);
             w.say(&settled);
-            for line in w.lines(&ids) {
-                w.tell(&line);
-            }
         } else {
             w.untake(&ids);
             w.say(&format!(

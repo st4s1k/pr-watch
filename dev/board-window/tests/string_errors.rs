@@ -164,3 +164,13 @@ fn each_part_holds_its_baseline() {
         serde_json::to_string_pretty(&now).unwrap()
     );
 }
+
+#[test]
+fn no_code_sends_to_a_chat() {
+    for file in sources(Path::new("src")) {
+        let text = std::fs::read_to_string(&file).expect("a source is readable");
+        for word in ["tell_dev", "session::tell"] {
+            assert!(!text.contains(word), "{} names {word}", file.display());
+        }
+    }
+}

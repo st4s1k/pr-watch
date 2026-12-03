@@ -612,56 +612,8 @@ fn the_command_settles_and_refuses_a_wrong_call() {
         Some(0),
         "a clone that has main: nothing to take"
     );
-    assert!(!m.state("live-wait.json").exists());
     let (code, said) = run(&["land", ITEM]);
     assert_eq!((code, said.trim()), (Some(2), "usage: prw-dev run tools-land land <item> <branch> | park <item> <branch> <why> | settle"));
-}
-
-#[test]
-fn clone_wait_file_for_real() {
-    let mut m = made("waitfile", &[]);
-    let row = |m: &Made| -> Value {
-        serde_json::from_str(&fs::read_to_string(m.state("live-wait.json")).unwrap()).unwrap()
-    };
-    let (since, told) = m.real.clone_waits("the clone is not on main", 3);
-    assert!(
-        !told && since.len() == 5 && since.as_bytes()[2] == b':',
-        "{since}"
-    );
-    let first = row(&m);
-    assert_eq!(
-        (
-            first["why"].as_str(),
-            first["behind"].as_u64(),
-            first["told"].as_str()
-        ),
-        (Some("the clone is not on main"), Some(3), Some(""))
-    );
-    assert!(
-        first["since"].as_str().unwrap().ends_with('Z'),
-        "a time as node wrote it: {first}"
-    );
-    m.real.clone_told();
-    assert_eq!(row(&m)["told"], "the clone is not on main");
-    assert_eq!(
-        m.real.clone_waits("the clone is not on main", 4),
-        (since.clone(), true),
-        "the same why: heard already, its since kept"
-    );
-    assert_eq!(
-        (row(&m)["behind"].as_u64(), &row(&m)["since"]),
-        (Some(4), &first["since"])
-    );
-    assert_eq!(
-        m.real.clone_waits("your edits to dev/x.md in the clone", 4),
-        (since, false),
-        "a new why is told again"
-    );
-    assert_eq!(row(&m)["told"], "");
-    m.real.clone_free();
-    assert!(!m.state("live-wait.json").exists());
-    m.real.clone_told();
-    assert!(!m.state("live-wait.json").exists());
 }
 
 #[test]

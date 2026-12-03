@@ -1,6 +1,5 @@
 pub mod checkfailed;
 pub mod checkparts;
-pub mod livewait;
 pub mod noteedit;
 pub mod notes;
 pub mod partsubject;
@@ -83,10 +82,6 @@ pub trait LandWorld {
     fn keep_left(&mut self);
     fn delete_branch(&mut self, branch: &str);
     fn take_main(&mut self) -> Taken;
-    fn clone_waits(&mut self, why: &str, behind: u64) -> (String, bool);
-    fn clone_told(&mut self);
-    fn clone_free(&mut self);
-    fn tell_dev(&mut self, line: &str) -> bool;
     fn rebase_on_main(&mut self) -> Option<Vec<String>>;
     fn stages(&mut self, path: &str) -> [String; 3];
     fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String>;
@@ -383,26 +378,8 @@ impl ToolsLand {
         w.flight(&[flight, &["--note", note]].concat());
     }
 
-    fn take_now(w: &mut dyn LandWorld) -> Taken {
-        let live = w.take_main();
-        if live.waits.is_empty() {
-            w.clone_free();
-            return live;
-        }
-        let (since, told) = w.clone_waits(&live.waits, live.behind);
-        if !told
-            && w.tell_dev(&format!(
-                "Clone waits: {} · {} behind · since {since}",
-                live.waits, live.behind
-            ))
-        {
-            w.clone_told();
-        }
-        live
-    }
-
     pub fn goes_live(w: &mut dyn LandWorld) {
-        let live = Self::take_now(w);
+        let live = w.take_main();
         if live.waits.is_empty() {
             return Self::after_live(w, &live.moved, &["done"]);
         }
@@ -411,7 +388,7 @@ impl ToolsLand {
     }
 
     pub fn settle_live(w: &mut dyn LandWorld) {
-        let live = Self::take_now(w);
+        let live = w.take_main();
         if !live.waits.is_empty() {
             return;
         }

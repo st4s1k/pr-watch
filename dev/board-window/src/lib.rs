@@ -111,7 +111,7 @@ pub use prw_ui::spin;
 mod rowmenu;
 pub mod slow;
 pub mod stamp;
-mod status;
+pub mod status;
 mod steps;
 mod tables;
 mod tablesort;

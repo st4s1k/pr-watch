@@ -2,32 +2,46 @@ use super::flowlook::EVERY;
 use super::WatchWorld;
 use crate::cmds::files::pretty;
 use crate::control::health::Problem;
-use crate::devchat::NAME as DEV;
 use crate::Error;
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub const FILE: &str = "healthlook.json";
 const CUT: usize = 160;
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Found {
+    pub key: String,
+    pub source: String,
+    pub what: String,
+    pub since: String,
+    pub fault: bool,
+}
+
 pub struct HealthLook {
     pub at: i64,
     pub failed: String,
-    pub told: Vec<String>,
+    pub problems: Vec<Found>,
 }
 
 impl HealthLook {
+    pub fn problems_of(text: &str) -> Result<Vec<Found>, Error> {
+        let got: Value = serde_json::from_str(text)?;
+        got["problems"]
+            .as_array()
+            .ok_or_else(|| Error::Unread(format!("{FILE} has no problems list")))?
+            .iter()
+            .map(|p| Ok(serde_json::from_value(p.clone())?))
+            .collect()
+    }
+
     fn of(text: &str) -> HealthLook {
         let got: Value = serde_json::from_str(text).unwrap_or(Value::Null);
-        let told = got["told"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|k| k.as_str().map(String::from))
-            .collect();
         HealthLook {
             at: got["at"].as_i64().unwrap_or(0),
             failed: got["failed"].as_str().unwrap_or("").to_string(),
-            told,
+            problems: HealthLook::problems_of(text).unwrap_or_default(),
         }
     }
 
@@ -36,7 +50,7 @@ impl HealthLook {
             FILE,
             &format!(
                 "{}\n",
-                pretty(&json!({"at": self.at, "failed": self.failed, "told": self.told}))
+                pretty(&json!({"at": self.at, "failed": self.failed, "problems": self.problems}))
             ),
         );
     }
@@ -45,24 +59,32 @@ impl HealthLook {
         line.chars().take(CUT).collect()
     }
 
-    fn dev_lines(problems: &[Problem]) -> Vec<(String, String)> {
+    fn found(key: String, source: &str, what: String, fault: bool) -> Found {
+        Found {
+            key,
+            source: source.to_string(),
+            what: HealthLook::cut(what),
+            since: String::new(),
+            fault,
+        }
+    }
+
+    fn dev_lines(problems: &[Problem]) -> Vec<Found> {
         let waits = |p: &&Problem| p.owner == "maintainer" || p.owner == "dev session";
         problems
             .iter()
             .filter(waits)
             .map(|p| {
-                (
-                    match p.rule.as_str() {
-                        "disk" => "dev: disk".to_string(),
-                        rule => format!("dev: {rule}: {}", p.what),
-                    },
-                    HealthLook::cut(format!("Health: {}", p.line)),
-                )
+                let key = match p.rule.as_str() {
+                    "disk" => "dev: disk".to_string(),
+                    rule => format!("dev: {rule}: {}", p.what),
+                };
+                HealthLook::found(key, "Dev", p.what.clone(), true)
             })
             .collect()
     }
 
-    fn app_lines(json: &Value) -> Result<Vec<(String, String)>, Error> {
+    fn app_lines(json: &Value) -> Result<Vec<Found>, Error> {
         let checks = json["checks"]
             .as_array()
             .ok_or_else(|| Error::Unread("prw health gave no checks list".to_string()))?;
@@ -72,13 +94,11 @@ impl HealthLook {
             .filter(|c| c["level"].as_str() != Some("green"));
         Ok(open
             .map(|c| {
-                (
+                HealthLook::found(
                     format!("app: {}: {}", text(c, "id"), text(c, "level")),
-                    HealthLook::cut(format!(
-                        "Health: app: {}: {}",
-                        text(c, "name"),
-                        text(c, "text")
-                    )),
+                    "App",
+                    format!("{}: {}", text(c, "name"), text(c, "text")),
+                    c["level"].as_str() == Some("red"),
                 )
             })
             .collect())
@@ -90,40 +110,34 @@ impl HealthLook {
         if at - saved.at < EVERY {
             return;
         }
-        let mut now = HealthLook::dev_lines(&w.dev_problems());
+        let stamp = Timestamp::from_second(at)
+            .unwrap_or_default()
+            .strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            .to_string();
+        let mut problems = HealthLook::dev_lines(&w.dev_problems());
         let mut failed = String::new();
         match w.app_health().and_then(|json| HealthLook::app_lines(&json)) {
-            Ok(lines) => now.extend(lines),
+            Ok(lines) => problems.extend(lines),
             Err(why) => {
                 failed = why.to_string();
                 if failed != saved.failed {
                     w.say(&format!("watchdog: health: {failed}"));
                 }
-                now.extend(
-                    saved
-                        .told
-                        .iter()
-                        .filter(|k| k.starts_with("app: "))
-                        .map(|k| (k.clone(), String::new())),
-                );
+                problems.extend(saved.problems.iter().filter(|p| p.source == "App").cloned());
             }
         }
-        let unsaid: Vec<&str> = now
-            .iter()
-            .filter(|(key, line)| !line.is_empty() && !saved.told.contains(key))
-            .map(|(_, line)| line.as_str())
-            .collect();
-        let mut told: Vec<String> = now
-            .iter()
-            .map(|(key, _)| key.clone())
-            .filter(|key| saved.told.contains(key))
-            .collect();
-        if !unsaid.is_empty() {
-            match w.tell(&unsaid.join("\n")) {
-                None => told = now.iter().map(|(key, _)| key.clone()).collect(),
-                Some(why) => w.say(&format!("watchdog: health: {DEV} not reached ({why})")),
-            }
+        for p in problems.iter_mut().filter(|p| p.since.is_empty()) {
+            p.since = saved
+                .problems
+                .iter()
+                .find(|old| old.key == p.key)
+                .map_or(stamp.clone(), |old| old.since.clone());
         }
-        HealthLook { at, failed, told }.save(w);
+        HealthLook {
+            at,
+            failed,
+            problems,
+        }
+        .save(w);
     }
 }

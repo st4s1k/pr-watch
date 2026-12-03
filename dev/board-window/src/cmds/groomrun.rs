@@ -2,7 +2,6 @@ use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
 use crate::cmds::devhome::DevHome;
-use crate::devchat::NAME as DEV;
 use crate::program::PROGRAM;
 use crate::queue::Queue;
 use crate::reader::{holds, Kept};
@@ -34,7 +33,6 @@ pub trait GroomWorld {
     fn groomed(&mut self);
     fn begin(&mut self);
     fn summary(&mut self) -> String;
-    fn tell(&mut self, line: &str) -> Option<String>;
     fn clean(&mut self, titles: &[String]) -> bool;
     fn sweep_task(&mut self) -> Option<String>;
     fn session(&mut self, task: &str, label: &str) -> End;
@@ -192,22 +190,9 @@ and proven: {t}/{PROGRAM} run groom move <queue|bugs|refactor> \"<title start>\"
     )
 }
 
-pub fn acted(line: &str) -> bool {
-    line.split(" · ").any(|part| {
-        let digits = part.bytes().take_while(u8::is_ascii_digit).count();
-        digits > 0 && !part.starts_with('0') && part[digits..].starts_with(' ')
-    })
-}
-
 pub fn report(w: &mut dyn GroomWorld) {
     let done = w.summary();
     w.say(&format!("groom: {done}"));
-    if !acted(&done) {
-        return;
-    }
-    if let Some(why) = w.tell(&format!("groom: {done}")) {
-        w.say(&format!("groom: {DEV} not reached ({why})"));
-    }
 }
 
 fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
@@ -481,10 +466,6 @@ impl GroomWorld for Real {
 
     fn summary(&mut self) -> String {
         self.record("summary")
-    }
-
-    fn tell(&mut self, line: &str) -> Option<String> {
-        self.session.ship.tell_dev(line)
     }
 
     fn clean(&mut self, titles: &[String]) -> bool {

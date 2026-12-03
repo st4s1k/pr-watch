@@ -113,7 +113,16 @@ impl Switches {
             let _ = fs::remove_file(state.join("antigravity.on"));
             return Ok(String::new());
         }
+        let _ = fs::remove_file(state.join("antigravity-off.json"));
         fs::write(state.join("antigravity.on"), "x")?;
         Ok(String::new())
+    }
+
+    pub fn off_for_sign_in(state: &Path, now: jiff::Timestamp) {
+        let _ = fs::remove_file(state.join("antigravity.on"));
+        let _ = put_beside(
+            &state.join("antigravity-off.json"),
+            &(pretty(&json!({"at": Self::stamp(now)})) + "\n"),
+        );
     }
 }

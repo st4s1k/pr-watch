@@ -145,6 +145,21 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
 }
 
 pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
+    let said = tick_body(tools, up, now)?;
+    let moved = said.lines().rev().find(|line| {
+        ["groom moved: ", "groom started: ", "groom could not: "]
+            .iter()
+            .any(|prefix| line.starts_with(prefix))
+    });
+    if let Some(line) = moved {
+        update_record(&state_file(tools), |s| {
+            s.insert("last".into(), json!({"at": now, "line": line}));
+        })?;
+    }
+    Ok(said)
+}
+
+fn tick_body(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
     let state = object(&state_file(tools));
     let failed = state
         .get("tend_failed")

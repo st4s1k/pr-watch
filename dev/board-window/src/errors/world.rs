@@ -235,18 +235,6 @@ impl ErrorsWorld for Real {
         told
     }
 
-    fn lines(&mut self, ids: &[String]) -> Vec<String> {
-        let lines = self.locked(|w| ErrorWatch::lines(w, ids));
-        self.said_failed();
-        lines
-    }
-
-    fn tell(&mut self, line: &str) {
-        if let Some(why) = self.ship.tell_dev(line) {
-            self.log(&format!("dev chat not told: {why}"));
-        }
-    }
-
     fn session(&mut self, task: &str, label: &str) -> String {
         let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
         SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), Self::flags()).result

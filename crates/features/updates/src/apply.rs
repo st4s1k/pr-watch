@@ -174,14 +174,6 @@ impl Apply<'_> {
             Ok(old) => old,
             Err(refusal) => return refused(refusal),
         };
-        let inside = here
-            .dir
-            .strip_prefix(here.app.as_deref().unwrap_or(&here.dir))
-            .unwrap_or(&here.dir);
-        let new_dir = here
-            .app
-            .as_deref()
-            .map_or(here.dir.clone(), |app| app.join(inside));
         let mut steps = vec![
             "downloaded, SHA-256 and signature checked".to_string(),
             format!(
@@ -193,7 +185,7 @@ impl Apply<'_> {
                     .unwrap_or_default()
             ),
         ];
-        steps.push(Self::merge_skills(state_dir, self.git, &new_dir, release));
+        steps.push(self.skills_by_new_app(release));
         let _ = std::fs::remove_dir_all(old);
         self.finished("app", from, release, steps)
     }
@@ -238,6 +230,20 @@ impl Apply<'_> {
         steps.push(format!("fast-forwarded to {release}"));
         steps.push(Self::merge_skills(state_dir, self.git, &here.dir, release));
         self.finished("checkout", from, release, steps)
+    }
+
+    fn skills_by_new_app(&self, release: &str) -> String {
+        let args = [
+            "update".to_string(),
+            "skills".to_string(),
+            "--state-dir".to_string(),
+            self.state_dir.to_string_lossy().into_owned(),
+        ];
+        match self.programs.prw(&args).and_then(|mut child| child.wait()) {
+            Ok(done) if done.success() => format!("skills: merged by {release}"),
+            Ok(done) => format!("skills: not merged by {release} ({done})"),
+            Err(why) => format!("skills: not merged by {release} ({why})"),
+        }
     }
 
     pub fn merge_installed(state_dir: &StateDir, git: Option<&dyn Git>) -> Value {

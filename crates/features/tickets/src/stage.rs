@@ -74,11 +74,14 @@ impl Stage<'_> {
         } else {
             format!("{} · {whose}", known.word)
         };
-        Some(
-            json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
-            "reminded": Remind::said(conn, "step", key, since), "asks": Question::asked(conn, key),
-            "needed": Asks::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)}),
-        )
+        let yours = text == format!("{} · {}", known.word, Self::owner_word(Owner::You));
+        let mut line = json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
+        "reminded": Remind::said(conn, "step", key, since), "asks": Question::asked(conn, key),
+        "needed": Asks::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)});
+        if yours {
+            line["yours"] = json!(true);
+        }
+        Some(line)
     }
 
     pub fn pr_line(conn: &Connection, prs: &[Pr], step: Option<&str>) -> Option<Value> {

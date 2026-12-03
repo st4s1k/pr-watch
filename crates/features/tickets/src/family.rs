@@ -84,6 +84,7 @@ impl<'a> Family<'a> {
         }
         if let Some(text) = stand {
             line["text"] = json!(text);
+            line["yours"] = json!(false);
         }
         Some(line)
     }

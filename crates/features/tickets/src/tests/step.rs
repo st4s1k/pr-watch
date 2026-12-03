@@ -99,3 +99,51 @@ fn a_waiting_subtask_names_its_sibling_once() {
     drop(conn);
     drop(std::fs::remove_dir_all(path));
 }
+
+#[test]
+fn only_a_plain_yours_stage_says_yours() {
+    use prw_core::door::Call;
+    use prw_core::statedir::StateDir;
+
+    let path = std::env::temp_dir().join(format!("prw-step-yours-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(&path);
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for (at, event) in [(1_000_000, "plan"), (1_000_060, "written")] {
+        Call {
+            tbl: TABLE,
+            key: "S-3",
+            event,
+            by: "session:S-3-plan",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, at)
+        .unwrap();
+    }
+    let stage = |by_itself: bool| {
+        crate::stage::Stage {
+            conn: &conn,
+            key: "S-3",
+        }
+        .of(&dir, None, by_itself)
+        .unwrap()
+    };
+    let plain = stage(false);
+    assert_eq!(plain["text"], "Plan ready · yours");
+    assert_eq!(plain["yours"], true);
+    let other = stage(true);
+    assert!(other["text"]
+        .as_str()
+        .unwrap()
+        .starts_with("Builds by itself"));
+    assert!(
+        other["yours"].is_null(),
+        "a line that says more is not plain"
+    );
+    drop(conn);
+    drop(std::fs::remove_dir_all(path));
+}

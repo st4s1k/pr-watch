@@ -1,12 +1,13 @@
 use crate::pending::Pending;
 use crate::rowactions::RowAction;
+use crate::ticketcolumns::Columns;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
     self, text::LayoutJob, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role,
     Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use num_traits::ToPrimitive;
-use prw_ui::theme::{self, Palette};
+use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
 
@@ -25,11 +26,10 @@ const PRIORITY: [(&str, Ink); 3] = [
     ("medium", |t| t.text),
 ];
 
-const OWNER: [(&str, Ink); 3] = [
-    ("you", |t| t.amber),
-    ("run", |t| t.blue),
-    ("fix", |t| t.red),
-];
+const YOU: &str = "you";
+const PR_LINE: &str = "pr";
+
+const OWNER: [(&str, Ink); 3] = [(YOU, |t| t.amber), ("run", |t| t.blue), ("fix", |t| t.red)];
 
 fn ink(table: &[(&str, Ink)], kind: &str, t: &Palette) -> Option<Color32> {
     table
@@ -44,6 +44,7 @@ pub fn status_ink(kind: &str, t: &Palette) -> Color32 {
 
 #[derive(Clone, Copy, Default)]
 pub struct RowLook {
+    pub columns: Columns,
     pub indent: bool,
     pub open: bool,
     pub picked: bool,
@@ -84,7 +85,11 @@ impl RowView<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let indent = if self.look.indent { theme::CARET } else { 0.0 };
+        let indent = if self.look.indent {
+            theme::TREE_STEP
+        } else {
+            0.0
+        };
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
         let first = rect.top() + theme::ROW / 2.0;
@@ -113,25 +118,37 @@ impl RowView<'_> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
+        let columns = self.look.columns;
         let mut right = rect.right() - theme::PAD;
-        let status = ink(&STATUS, &row.tone, t).unwrap_or(t.muted);
-        let priority = ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted);
-        for (words, colour, quiet) in [
-            (&row.priority, priority, row.quiet.priority),
-            (&row.points, t.muted, false),
-            (&row.status, status, row.quiet.status),
-        ] {
-            if quiet || words.is_empty() {
-                continue;
+        let mut column = |wide: f32| {
+            if wide <= 0.0 {
+                return None;
             }
-            let colour = if calm { t.muted } else { colour };
-            let galley =
-                ui.painter()
-                    .layout_no_wrap(words.clone(), theme::regular(theme::BODY), colour);
-            right -= galley.size().x;
-            ui.painter()
-                .galley(Pos2::new(right, cy - galley.size().y / 2.0), galley, colour);
+            right -= wide;
+            let spot = Rect::from_min_size(
+                Pos2::new(right, cy - theme::ROW / 2.0),
+                egui::vec2(wide, theme::ROW),
+            );
             right -= theme::WIDE_GAP;
+            Some(spot)
+        };
+        let priority = column(columns.priority);
+        let points = column(columns.points);
+        let status = column(columns.status);
+        let tint = |colour: Color32| if calm { t.muted } else { colour };
+        if let Some(spot) = priority.filter(|_| !row.quiet.priority && !row.priority.is_empty()) {
+            let colour = tint(ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted));
+            Self::word(ui, spot, row.priority_mark(), colour);
+            self.tip(ui, spot, "priority", &row.priority);
+        }
+        if let Some(spot) = points.filter(|_| !row.points.is_empty()) {
+            let badge = Rect::from_center_size(spot.center(), theme::KIT_BADGE_SIZE);
+            widgets::badge(ui, badge, row.points_number(), Tone::Muted);
+            self.tip(ui, spot, "points", &row.points_tip());
+        }
+        if let Some(spot) = status.filter(|_| !row.quiet.status && !row.status.is_empty()) {
+            let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
+            Self::word(ui, spot, &row.status, colour);
         }
         let (pressed, right) = self.buttons(ui, left, right, cy);
         let key = format!("{} ↗", row.key);
@@ -164,6 +181,23 @@ impl RowView<'_> {
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, colour);
         (pressed, cut)
+    }
+
+    fn word(ui: &Ui, spot: Rect, words: &str, colour: Color32) {
+        let galley =
+            ui.painter()
+                .layout_no_wrap(words.to_owned(), theme::regular(theme::BODY), colour);
+        let at = Pos2::new(spot.left(), spot.center().y - galley.size().y / 2.0);
+        ui.painter().galley(at, galley, colour);
+    }
+
+    fn tip(&self, ui: &Ui, spot: Rect, what: &str, words: &str) {
+        ui.interact(
+            spot,
+            ui.make_persistent_id(("ticket-tip", &self.row.key, what)),
+            Sense::hover(),
+        )
+        .on_hover_text(words);
     }
 
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {
@@ -202,15 +236,22 @@ impl RowView<'_> {
     fn under(&self, t: &Palette) -> Vec<Under<'_>> {
         let row = self.row;
         let mut lines = Vec::new();
-        if let Some(now) = row.owner().filter(|now| !now.text.is_empty()) {
-            lines.push(Under::owner(&now, t));
+        let listed = self.look.open && !row.prs.is_empty();
+        let owner = row
+            .owner()
+            .filter(|now| !now.text.is_empty() && (!listed || now.kind != PR_LINE));
+        let stage = row.stage.as_ref().filter(|stage| !stage.text.is_empty());
+        let asks_you = owner.as_ref().is_some_and(|now| now.tone == YOU);
+        let joined = stage.filter(|stage| stage.yours && asks_you);
+        if let Some(now) = owner {
+            let mut under = Under::owner(&now, t);
+            if let Some(stage) = joined {
+                remind(&mut under.words, &stage.reminded, t);
+            }
+            lines.push(under);
         }
         let barred = self.look.open && row.work.is_some();
-        if let Some(stage) = row
-            .stage
-            .as_ref()
-            .filter(|stage| !stage.text.is_empty() && !barred)
-        {
+        if let Some(stage) = stage.filter(|_| !barred && joined.is_none()) {
             lines.push(Under::step(stage, t));
         }
         if let Some(note) = row.comment.as_ref().filter(|note| !note.text.is_empty()) {
@@ -224,6 +265,15 @@ impl RowView<'_> {
         }
         lines
     }
+}
+
+fn remind(words: &mut LayoutJob, reminded: &str, t: &Palette) {
+    if reminded.is_empty() {
+        return;
+    }
+    let plain = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
+    words.append(" · ", 0.0, plain(t.faint));
+    words.append(reminded, 0.0, plain(t.amber));
 }
 
 struct Under<'a> {
@@ -255,12 +305,12 @@ impl<'a> Under<'a> {
 
     fn step(stage: &Note, t: &Palette) -> Under<'a> {
         let mut words = LayoutJob::default();
-        let plain = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
-        words.append(&stage.text, 0.0, plain(t.muted));
-        if !stage.reminded.is_empty() {
-            words.append(" · ", 0.0, plain(t.faint));
-            words.append(&stage.reminded, 0.0, plain(t.amber));
-        }
+        words.append(
+            &stage.text,
+            0.0,
+            TextFormat::simple(theme::regular(theme::BODY), t.muted),
+        );
+        remind(&mut words, &stage.reminded, t);
         Under {
             dot: None,
             words,
@@ -331,5 +381,30 @@ impl<'a> Under<'a> {
         words.wrap.max_rows = 1;
         words.wrap.break_anywhere = true;
         ui.painter().layout_job(words)
+    }
+}
+
+pub struct PrRow<'a> {
+    pub line: &'a OwnerLine,
+    pub indent: bool,
+    pub key: &'a str,
+}
+
+impl PrRow<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Rect {
+        let t = theme::tokens(ui.ctx());
+        let (rect, response) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        let depth = if self.indent { 2.0 } else { 1.0 };
+        let left =
+            rect.left() + theme::PAD + depth * theme::TREE_STEP + theme::CARET + theme::TIGHT_GAP;
+        Under::owner(self.line, t).paint(ui, rect, left, rect.center().y, self.key);
+        rect
     }
 }

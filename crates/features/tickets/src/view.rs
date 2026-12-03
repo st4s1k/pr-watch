@@ -105,12 +105,44 @@ struct Kept<'a> {
     stand: Option<String>,
 }
 
+pub(crate) struct PrRows<'a> {
+    pub conn: &'a Connection,
+    pub prs: &'a [Pr],
+}
+
+impl PrRows<'_> {
+    pub(crate) fn of(&self, row: &Value) -> Vec<Value> {
+        if row["mine"] != true || read::done(row) {
+            return Vec::new();
+        }
+        let (open, shut): (Vec<&Pr>, Vec<&Pr>) = self.prs.iter().partition(|pr| pr.open());
+        open.into_iter()
+            .chain(shut)
+            .map(|pr| self.one(pr))
+            .collect()
+    }
+
+    fn one(&self, pr: &Pr) -> Value {
+        let (tone, word) = if pr.merged {
+            ("", "merged".to_string())
+        } else if pr.closed {
+            ("", "closed".to_string())
+        } else {
+            ("run", pr.word(self.conn))
+        };
+        let text = if word.is_empty() {
+            format!("PR #{}", pr.number)
+        } else {
+            format!("PR #{} · {word}", pr.number)
+        };
+        json!({"tone": tone, "text": text})
+    }
+}
+
 fn on_my_prs(prs: &[Pr]) -> Option<Value> {
     let open = prs::open(prs)?;
-    Some(
-        json!({"kind": "pr", "text": format!("PR #{} · on My PRs", open.number),
-        "href": format!("#my-prs/{}/{}", open.repo, open.number)}),
-    )
+    Some(json!({"kind": "pr", "text": format!("PR #{}", open.number),
+        "href": format!("#my-prs/{}/{}", open.repo, open.number)}))
 }
 
 fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
@@ -197,6 +229,14 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         read::done(row),
         kept.family.subtasks().is_empty(),
     );
+    let prs = PrRows {
+        conn: kept.conn,
+        prs: kept.prs,
+    }
+    .of(row);
+    if !prs.is_empty() {
+        drawn["prs"] = json!(prs);
+    }
     if theirs {
         drawn["theirs"] = json!(true);
     }
@@ -448,6 +488,12 @@ fn active_groups(
         let mut rows = drawn_all(&same, lines);
         for row in &mut rows {
             row["quiet"]["status"] = json!(true);
+            for subtask in row["subtasks"].as_array_mut().into_iter().flatten() {
+                let status = subtask["status"].as_str().unwrap_or("");
+                if path::plain(status) == path::plain(&name) {
+                    subtask["quiet"]["status"] = json!(true);
+                }
+            }
         }
         let mut fold = group(
             &format!("status:{id}:{}", path::plain(&name)),

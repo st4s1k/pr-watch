@@ -87,6 +87,10 @@ Their source is "The app's look has one page of rules".
   A refused press shows its words in red with a ×. They stay until the × or until the same press works. A press
   that still runs shows its marker at its own control, and "Checking…" at the left until the check answers (DECISIONS "The window never waits"). The UX sweep, part 4,
   2026-12-03.
+- **Right-hand facts stand in columns.** A list's facts at the right, such as status, points and priority, stand
+  in columns as wide as their widest shown word, so they line up on every row. The UX sweep, part 6, 2026-12-03.
+- **A tree draws faint lines.** A tree's levels are joined by 1 px lines in the faint colour, with a 5 px round
+  corner at the last child. The UX sweep, part 6, 2026-12-03.
 
 ## The devboard
 

@@ -38,7 +38,10 @@ outside this sprint"*: the tickets outside an active sprint whose work began. Th
 sprints, soonest first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A
 ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click anywhere
 else on a row, Enter or Space too, opens its one **card** under it; a second click folds it. The row is the top of the
-card, one rounded surface. A story's subtasks are in its card, never under its row. A line PR Watch's session holds
+card, one rounded surface. A story opens to its subtasks under it, joined by faint tree lines. A subtask with PRs
+opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · merged"*. Status, points and priority stand
+in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
+when it differs from its fold. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
 (*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While PR Watch's session on a ticket runs, its row has
 **My PRs** in the place of **Start**, open or closed. While its session asks you, the row says *"You: answer its question …"*; **My PRs** opens the card with the box. It opens the ticket's card on My PRs and lights it: the question,

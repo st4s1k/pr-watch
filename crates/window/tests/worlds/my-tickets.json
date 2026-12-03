@@ -25,6 +25,7 @@
       "rows": [
         {
           "key": "API-31",
+          "quiet": {"status": true},
           "title": "Rotate the keys of the upload client",
           "url": "https://jira.example/browse/API-31",
           "status": "In Progress",
@@ -33,7 +34,7 @@
           "priority": "↑ High",
           "ptone": "high",
           "now": {"kind": "sub", "tone": "you", "label": "You:", "text": "API-32: answer the plan's question"},
-          "stage": {"state": "plan", "word": "Plan", "text": "Plan · yours", "reminded": "reminded 17:05"},
+          "stage": {"state": "plan", "word": "Plan", "text": "Plan · yours", "reminded": "reminded 17:05", "yours": true},
           "subtasks": [
             {
               "key": "API-32",
@@ -44,7 +45,12 @@
               "points": "3 pts",
               "priority": "= Medium",
               "ptone": "medium",
-              "now": {"kind": "pr", "tone": "run", "label": "", "text": "PR #194 · on My PRs"}
+              "quiet": {"status": true},
+              "now": {"kind": "pr", "tone": "run", "label": "", "text": "PR #194"},
+              "prs": [
+                {"tone": "run", "text": "PR #194"},
+                {"tone": "", "text": "PR #197 · merged"}
+              ]
             },
             {
               "key": "API-33",
@@ -56,11 +62,24 @@
               "priority": "↓ Low",
               "ptone": "",
               "now": null
+            },
+            {
+              "key": "API-34",
+              "title": "Write the rollback note",
+              "url": "https://jira.example/browse/API-34",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "2 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "quiet": {"status": true},
+              "prs": [{"tone": "run", "text": "PR #198"}]
             }
           ]
         },
         {
           "key": "API-40",
+          "quiet": {"status": true},
           "title": "Cache the price list",
           "url": "https://jira.example/browse/API-40",
           "status": "In Progress",
@@ -73,6 +92,7 @@
         },
         {
           "key": "WEB-9",
+          "quiet": {"status": true},
           "title": "Fix the header on small screens",
           "url": "https://jira.example/browse/WEB-9",
           "status": "In Progress",
@@ -94,6 +114,7 @@
       "rows": [
         {
           "key": "API-44",
+          "quiet": {"status": true},
           "title": "Bump the date library",
           "url": "https://jira.example/browse/API-44",
           "status": "To Do",
@@ -105,6 +126,7 @@
         },
         {
           "key": "API-45",
+          "quiet": {"status": true},
           "title": "Paging for the order list",
           "url": "https://jira.example/browse/API-45",
           "status": "To Do",

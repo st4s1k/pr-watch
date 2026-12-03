@@ -70,6 +70,89 @@ fn said(arrow: &Arrow) -> String {
         .unwrap_or_default()
 }
 
+fn is_horizontal(a: Pt, b: Pt) -> bool {
+    (a.1 - b.1).abs() <= 0.5
+}
+
+fn is_vertical(a: Pt, b: Pt) -> bool {
+    (a.0 - b.0).abs() <= 0.5
+}
+
+fn outer_end(arrow: &Arrow, point: Pt) -> bool {
+    let near = |end: Pt| (end.0 - point.0).abs() <= 1.0 && (end.1 - point.1).abs() <= 1.0;
+    arrow.points.first().is_some_and(|&p| near(p)) || arrow.points.last().is_some_and(|&p| near(p))
+}
+
+fn point_near_rect(point: Pt, rect: Rect, pad: f64) -> bool {
+    point.0 >= rect.0 - pad
+        && point.0 <= rect.2 + pad
+        && point.1 >= rect.1 - pad
+        && point.1 <= rect.3 + pad
+}
+
+fn seg_cross(a: &Arrow, b: &Arrow) -> Vec<(Pt, bool)> {
+    let mut found = Vec::new();
+    for s1 in a.points.windows(2) {
+        let (p0, p1) = (s1[0], s1[1]);
+        for s2 in b.points.windows(2) {
+            let (q0, q1) = (s2[0], s2[1]);
+            if let Some((at, square)) = pair_cross(p0, p1, q0, q1) {
+                if outer_end(a, at) && outer_end(b, at) {
+                    continue;
+                }
+                found.push((at, square));
+            }
+        }
+    }
+    found
+}
+
+fn pair_cross(p0: Pt, p1: Pt, q0: Pt, q1: Pt) -> Option<(Pt, bool)> {
+    if is_horizontal(p0, p1) && is_vertical(q0, q1) {
+        return hv_cross(p0, p1, q0, q1);
+    }
+    if is_vertical(p0, p1) && is_horizontal(q0, q1) {
+        return hv_cross(q0, q1, p0, p1);
+    }
+    if is_horizontal(p0, p1) && is_horizontal(q0, q1) && (p0.1 - q0.1).abs() <= 1.5 {
+        let lo = p0.0.min(p1.0).max(q0.0.min(q1.0));
+        let hi = p0.0.max(p1.0).min(q0.0.max(q1.0));
+        return (hi - lo > 1.0).then_some(((lo.midpoint(hi), p0.1.midpoint(q0.1)), false));
+    }
+    if is_vertical(p0, p1) && is_vertical(q0, q1) && (p0.0 - q0.0).abs() <= 1.5 {
+        let lo = p0.1.min(p1.1).max(q0.1.min(q1.1));
+        let hi = p0.1.max(p1.1).min(q0.1.max(q1.1));
+        return (hi - lo > 1.0).then_some(((p0.0.midpoint(q0.0), lo.midpoint(hi)), false));
+    }
+    let (dx1, dy1) = (p1.0 - p0.0, p1.1 - p0.1);
+    let (dx2, dy2) = (q1.0 - q0.0, q1.1 - q0.1);
+    let denom = dx1 * dy2 - dy1 * dx2;
+    if denom.abs() < 1e-6 {
+        return None;
+    }
+    let (rx, ry) = (q0.0 - p0.0, q0.1 - p0.1);
+    let t = (rx * dy2 - ry * dx2) / denom;
+    let u = (rx * dy1 - ry * dx1) / denom;
+    ((-0.01..=1.01).contains(&t) && (-0.01..=1.01).contains(&u))
+        .then_some(((p0.0 + t * dx1, p0.1 + t * dy1), false))
+}
+
+fn hv_cross(h0: Pt, h1: Pt, v0: Pt, v1: Pt) -> Option<(Pt, bool)> {
+    let (hx_lo, hx_hi) = (h0.0.min(h1.0), h0.0.max(h1.0));
+    let (vy_lo, vy_hi) = (v0.1.min(v1.1), v0.1.max(v1.1));
+    let (vx, hy) = (v0.0, h0.1);
+    (hx_lo - 0.5 <= vx && vx <= hx_hi + 0.5 && vy_lo - 0.5 <= hy && hy <= vy_hi + 0.5)
+        .then_some(((vx, hy), true))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crossing {
+    pub a: Move,
+    pub b: Move,
+    pub at: Pt,
+    pub square: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fault {
     NoPlace(String),
@@ -118,6 +201,15 @@ pub enum Fault {
         b: Move,
     },
     Slant(Move),
+    SkewCrossing {
+        a: Move,
+        b: Move,
+    },
+    CrossingUnderWords {
+        a: Move,
+        b: Move,
+        words: String,
+    },
     DifferentWords(Move),
     NoArrow(Move),
 }
@@ -175,6 +267,12 @@ impl std::fmt::Display for Fault {
             }
             Fault::WordsOverWords { a, b } => write!(f, "the words of {a} run over those of {b}"),
             Fault::Slant(arrow) => write!(f, "the arrow {arrow} runs on a slant"),
+            Fault::SkewCrossing { a, b } => {
+                write!(f, "the crossing of {a} and {b} is not square")
+            }
+            Fault::CrossingUnderWords { a, b, words } => {
+                write!(f, "the crossing of {a} and {b} sits under '{words}'")
+            }
             Fault::DifferentWords(arrow) => {
                 write!(f, "the moves of the arrow {arrow} have different words")
             }
@@ -190,6 +288,24 @@ fn name(end: Option<&str>) -> &str {
 pub struct Check<'m, 'a>(pub &'m Map<'a>);
 
 impl Check<'_, '_> {
+    pub fn crossings(&self) -> Vec<Crossing> {
+        let drawn = &self.0.arrows;
+        let mut found = Vec::new();
+        for (number, arrow) in drawn.iter().enumerate() {
+            for other in &drawn[number + 1..] {
+                for (at, square) in seg_cross(arrow, other) {
+                    found.push(Crossing {
+                        a: Move::of(arrow),
+                        b: Move::of(other),
+                        at,
+                        square,
+                    });
+                }
+            }
+        }
+        found
+    }
+
     pub fn faults(&self) -> Vec<Fault> {
         [
             self.boxes(),
@@ -366,6 +482,23 @@ impl Check<'_, '_> {
                     faults.push(Fault::WordsOverWords {
                         a: Move::of(arrow),
                         b: Move::of(other),
+                    });
+                }
+            }
+        }
+        for crossing in self.crossings() {
+            if !crossing.square {
+                faults.push(Fault::SkewCrossing {
+                    a: crossing.a.clone(),
+                    b: crossing.b.clone(),
+                });
+            }
+            for (arrow, rect) in &labels {
+                if point_near_rect(crossing.at, *rect, 6.0) {
+                    faults.push(Fault::CrossingUnderWords {
+                        a: crossing.a.clone(),
+                        b: crossing.b.clone(),
+                        words: said(arrow),
                     });
                 }
             }

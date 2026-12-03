@@ -84,6 +84,16 @@ impl Diagram<'_> {
                 picked = Some(one.id.clone());
             }
         }
+        for arrow in &picture.arrows {
+            if let Some(label) = &arrow.label {
+                let ink = if arrow.mark == ArrowMark::Off {
+                    t.text.gamma_multiply(theme::MAP_LABEL_OFF)
+                } else {
+                    t.text
+                };
+                Self::words(&painter, &place, label, ink);
+            }
+        }
         picked
     }
 
@@ -214,14 +224,6 @@ impl Diagram<'_> {
         }
         if let Some((before, last)) = tip {
             Self::head(painter, place, before, last, colour);
-        }
-        if let Some(label) = &arrow.label {
-            let ink = if arrow.mark == ArrowMark::Off {
-                t.text.gamma_multiply(theme::MAP_LABEL_OFF)
-            } else {
-                t.text
-            };
-            Self::words(painter, place, label, ink);
         }
     }
 

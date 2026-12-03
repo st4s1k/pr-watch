@@ -231,14 +231,25 @@ pub struct NotApplied {
 static NOT_APPLIED: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$"));
 
+static CLOUD_BLOCKED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^(\[[a-z]+(?: \d+)?\] )?  cloud blocked: (.+)$"));
+
 pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
+    matching(log, now, &NOT_APPLIED)
+}
+
+pub fn cloud_blocked(log: &[String], now: Timestamp) -> Vec<NotApplied> {
+    matching(log, now, &CLOUD_BLOCKED)
+}
+
+fn matching(log: &[String], now: Timestamp, pattern: &Regex) -> Vec<NotApplied> {
     let since = now.as_second() - 24 * 3600;
     let mut out: Vec<NotApplied> = vec![];
     for l in log {
         if !stamp_at(l).is_some_and(|at| at.as_second() > since) {
             continue;
         }
-        let Some(c) = NOT_APPLIED.captures(text(l)) else {
+        let Some(c) = pattern.captures(text(l)) else {
             continue;
         };
         let lane = c.get(1).map_or("", |m| {

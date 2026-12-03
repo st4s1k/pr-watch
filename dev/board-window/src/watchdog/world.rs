@@ -388,10 +388,6 @@ impl WatchWorld for Real {
         )
     }
 
-    fn tell(&mut self, text: &str) -> Option<String> {
-        self.ship.tell_dev(text)
-    }
-
     fn groom_tick(&mut self) -> String {
         Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()]))
             .and_then(Result::ok)

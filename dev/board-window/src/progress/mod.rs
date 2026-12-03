@@ -155,6 +155,7 @@ impl Progress {
             "refactor": self.block("refactor"),
             "tools": self.tools(),
             "not_applied": self.more.not_applied,
+            "cloud_blocked": self.more.cloud_blocked,
             "stuck": self.stuck(),
         })
     }

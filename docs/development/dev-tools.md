@@ -261,7 +261,7 @@ parks and the queue goes on. A release waits for the full suite.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of
   trouble, at most 3 in 12 h a lane. The flow watch (2026-10-21, the maintainer: "a monitoring of some sort, to catch
-  bugs in flow in time") reads PR Watch's moves and tables through prw and tells the dev session one line per new signal. The health look tells it each new problem of `prw-dev run health` and `prw health` that waits for the maintainer or the dev session, once.
+  bugs in flow in time") reads PR Watch's moves and tables through prw and saves each open signal in `state/flow.json`. The Errors card shows each as a Flow row with State "Watching", and the row goes when the move looks right again. The health look saves each problem of `prw-dev run health` and `prw health` that waits for the maintainer or the dev session in `state/healthlook.json`. The Status popup shows them in its Health row, and a row goes when its problem clears. Nothing is sent to a chat.
   The watchdog runs in Rust, as `prw-dev run watch` in `board-window/src/watchdog/` (tmux `pr-watch-watchdog` runs
   that program itself). It starts again by itself on a new build of `prw-dev`. When it is not running, or made no look in 10 min, the tray (`prw-dev tray`) starts it again within a minute (`prw-dev run revive-watchdog`), never while Stop holds it or it is switched off.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
@@ -324,8 +324,7 @@ parked reason that names a done item, a named file git shows deleted, a `DECISIO
 twin by title or files, a later item with no Valuable line, a lane whose queued items all wait on needs (it names the head of their chain), and a lane that finished nothing for 3 h while ready items wait and no hold, no gate pause and no build says why. The report adds one line, "idle: app 6 h 10 min, bugs 5 min ..." ("unknown" with no done line in `queue.log`). It drops nothing. The watchdog runs `groom-check tick` at
 each look (the checks at most hourly and when the queue changed, `Daily::groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
-down runner whose lane holds an item unless you stopped, paused or switched it off. It also sets the head of a stuck lane's chain high in its own lane (`priority`, as `watchdog`, once: not when it is already high or urgent, alone in its lane or building, and never one whose priority the maintainer set), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
-`pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
+down runner whose lane holds an item unless you stopped, paused or switched it off. It also sets the head of a stuck lane's chain high in its own lane (`priority`, as `watchdog`, once: not when it is already high or urgent, alone in its lane or building, and never one whose priority the maintainer set), with one `queue.log` line. The tick saves its last move in `state/groom-check.json` (`last`), and the Groom row's Last run shows it. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. One groom runs at a time. A due sweep waits for a new-items groom to end. An add made during a sweep waits in the wants file, and the sweep's process grooms it when the sweep ends. A lock holds while its process runs and began before the lock was written. Runners names the sweep's row "Groom sweep". The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
 and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. Pause on the Groom row stops the code check, the tend and the sweeps; the Run now press still runs one. One session on the Groom row's model (Fable at high till set) reads the list the Rust command built. On Fable's limit it stops and waits for the reset. A short one runs on news, once in 24 h
 (DECISIONS gained a title or a flag is new) and every live item once a week, at any hour.
@@ -335,7 +334,7 @@ each need and whether it is done, and why the item waits. The session moves item
 `words <list> "<title start>" <file>` rewrites an item's text. `drop` takes only replaced or shipped items; a real cut runs `cut <list> "<title start>" <file>`, which parks the item and opens `topics/delete-<id>.md`, and `settle <id> delete|keep|later ["<why>"]` carries out your pick.
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
-It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
+It runs at most 2 a day. A session's summary goes to `queue.log`, and the Groom row's Last run shows it. Nothing is sent to a chat.
 The Jobs card, under Runners, has eight rows: Groom, Docs sweep, Doctors, Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
 "Paused by you · <time>" in amber and its Next run reads "on Resume". A paused job whose session still runs reads "Running · paused by you · <time>". A paused Groom starts no session, an add-time groom too: the add waits in the wants file and one groom runs for all of them after Resume. Run now still starts a paused Groom or Docs sweep by hand. Next run is the job's own rule in words (`reader/jobclock.rs`), no clock time; the Refactor finder shows a day after its last start, then its rule. Share of use is a percent.
@@ -391,11 +390,11 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 - A run on the Google sign-in turns Antigravity off. After each `agy` run the session reads agy's logs in
   `~/.gemini/antigravity-cli/log` (`session/agylog.rs`). It looks for a log that sent a message to its conversation
   (`Print mode: conversation=<id>`) and says `authMethod=consumer`. A log that only mentions the id does not count.
-  When it finds one, the switch goes off and the key does not rest. queue.log and the dev chat get "Antigravity ran on the
-  Google sign-in, so it is off now" with the log's name. The session goes on as after any stop partway.
+  When it finds one, the switch goes off and the key does not rest. queue.log gets "Antigravity ran on the
+  Google sign-in, so it is off now" with the log's name, and `state/antigravity-off.json` keeps the time. The Sources card shows the reason under Antigravity until the switch goes on. The session goes on as after any stop partway.
 - A refusal is an `AGY_ERROR:` line in stderr, or a sign-in line. It rests the key for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else an hour. queue.log says "Antigravity
-  refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once on the next step of its chain that can run
+  refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day). The same task goes on at once on the next step of its chain that can run
   ("A first session stopped partway: look at the folder's state, then go on."): no cut counted. The subscription runs only
   while the Claude week has room. With no room and no other step, the session waits and looks again each minute. A session that
   ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
@@ -499,7 +498,6 @@ The shipping is in `board-window/src/ship/`: the ship of a built commit with its
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
-A word to the dev chat goes through `board-window/src/session/tell.rs`.
 
 ## The tests runner (2026-10-22)
 

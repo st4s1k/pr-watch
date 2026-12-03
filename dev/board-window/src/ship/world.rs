@@ -27,7 +27,6 @@ use crate::control::holds::{Holds, ALL};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::control::{id_of, RealTmux, Tmux};
-use crate::devchat::NAME as DEV_CHAT;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::queue::joined::Joined;
@@ -47,7 +46,6 @@ use crate::reader::testsjob::newest_release;
 use crate::reader::Kept;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
-use crate::session::tell::Tell;
 use crate::session::world::Real as SessionWorld;
 use crate::session::{End, Opts, Texts};
 use crate::testsjob;
@@ -152,16 +150,6 @@ impl Real {
             &self.q.tools,
             &SessionWorld::app_state_dir(&home),
             &self.work,
-            &self.q.branch.repo,
-        )
-    }
-
-    pub fn tell_dev(&self, text: &str) -> Option<String> {
-        Tell::send(
-            DEV_CHAT,
-            text,
-            &DevHome::of(&self.q.tools).join("state"),
-            &files::claude_dir().join("sessions"),
             &self.q.branch.repo,
         )
     }

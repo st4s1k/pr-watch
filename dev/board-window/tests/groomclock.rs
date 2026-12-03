@@ -168,15 +168,18 @@ fn the_last_run_is_the_last_sweep() {
         log_with("2026-11-08 12:32 [tools] groom: 0 to later · 0 deleted · 2 folded: a (x); b (y)");
     let got = JobClock::last_sweep(&log, &local("2026-11-08T13:00:00").unwrap());
     assert_eq!(
-        got.as_deref(),
-        Some("12:32 sweep · moved 0 · folded 2 · 2.42 M units")
+        got,
+        Some((
+            secs("2026-11-08T12:32:00"),
+            "12:32 sweep · moved 0 · folded 2 · 2.42 M units".to_string()
+        ))
     );
 }
 
 #[test]
 fn moved_adds_later_queued_deleted_cut() {
     let log = log_with("2026-11-08 12:32 [tools] groom: 2 to later · 1 to queued: t (r · 3 deleted) · 4 deleted · 5 cut · 1 folded: a");
-    let got = JobClock::last_sweep(&log, &local("2026-11-08T13:00:00").unwrap()).unwrap();
+    let (_, got) = JobClock::last_sweep(&log, &local("2026-11-08T13:00:00").unwrap()).unwrap();
     assert!(got.starts_with("12:32 sweep · moved 12 · "), "{got}");
 }
 
@@ -206,4 +209,72 @@ fn no_sweep_line_keeps_the_last_sweep_time() {
         &[],
     );
     assert_eq!(clock.last, "02:32");
+}
+
+fn clock_with_last(last: Value, sweep: &str, name: &str) -> JobClock {
+    let t = Tools::new(name);
+    let mut record = state(
+        "2026-11-08T12:00:00",
+        "2026-11-08T12:00:00",
+        "2026-11-02T08:00:00",
+    );
+    record["last"] = last;
+    t.file("state/groom-check.json", &record.to_string());
+    t.file("state/queue.log", &format!("{sweep}\n"));
+    JobClock::groom(
+        &mut Kept::default(),
+        t.path(),
+        &local("2026-11-08T19:00:00").unwrap(),
+        &[],
+    )
+}
+
+fn last_at(at: &str, line: &str) -> Value {
+    json!({"at": secs(at), "line": line})
+}
+
+#[test]
+fn the_groom_row_shows_its_last_move() {
+    use prw_dev::reader::jobclock::LastTone;
+    let moved = clock_with_last(
+        last_at("2026-11-08T18:40:00", "groom moved: A: later → queued"),
+        "",
+        "clock-last-moved",
+    );
+    assert_eq!(moved.last, "Moved A: later → queued · 18:40");
+    assert_eq!(moved.last_tone, LastTone::Plain);
+    let started = clock_with_last(
+        last_at(
+            "2026-11-08T18:52:00",
+            "groom started: tmux-x: its lane holds 5 items",
+        ),
+        "",
+        "clock-last-started",
+    );
+    assert_eq!(
+        started.last,
+        "Started tmux-x: its lane holds 5 items · 18:52"
+    );
+    let failed = clock_with_last(
+        last_at(
+            "2026-11-08T18:52:00",
+            "groom could not: start-tools: stopped",
+        ),
+        "",
+        "clock-last-failed",
+    );
+    assert_eq!(failed.last, "Could not: start-tools: stopped · 18:52");
+    assert_eq!(failed.last_tone, LastTone::Bad);
+    assert_eq!(failed.next, "at the next look");
+}
+
+#[test]
+fn a_newer_sweep_wins_over_an_older_last_move() {
+    let log = "2026-11-08 18:50 [tools] groom: 2 to later · 0 deleted";
+    let clock = clock_with_last(
+        last_at("2026-11-08T18:40:00", "groom moved: A: later → queued"),
+        log,
+        "clock-last-newer",
+    );
+    assert!(clock.last.starts_with("18:50 sweep"), "{}", clock.last);
 }

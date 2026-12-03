@@ -168,3 +168,35 @@ fn amber_doctors_and_stuck_stop_or_failed_rows_give_none() {
         .collect();
     assert_eq!(rows, [json!(["Stuck", "doctors down", "error"])]);
 }
+
+#[test]
+fn a_cloud_build_blocked_line_gives_one_record_the_newest() {
+    use prw_dev::reader::lanes::cloud_blocked;
+    let log: Vec<String> = [
+        "2026-10-26 10:00 [bugs]   cloud blocked: first",
+        "2026-10-26 11:20 [refactor 2]   cloud blocked: second worker",
+        "2026-10-26 11:30 [tools]   cloud blocked: the main checkout is not on main",
+        "2026-10-26 11:31 [tools] other",
+    ]
+    .iter()
+    .map(|l| l.to_string())
+    .collect();
+    let blocked = cloud_blocked(&log, now().timestamp());
+    assert_eq!(blocked.len(), 3);
+    assert_eq!(blocked[1].lane, "refactor 2");
+    let d = json!({"cloud_blocked": blocked});
+    let found = RunnerErrors::of(&d, &now());
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        (
+            &found[0]["firstSeen"],
+            &found[0]["severity"],
+            &found[0]["source"]
+        ),
+        (
+            &json!("cloud-blocked:the main checkout is not on main"),
+            &json!("error"),
+            &json!("Runner")
+        )
+    );
+}

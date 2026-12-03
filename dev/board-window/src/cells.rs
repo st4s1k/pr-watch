@@ -33,6 +33,7 @@ impl<'a> Cells<'a> {
         match words {
             "L" | "XL" | "warning" | "parked" => Tone::Warn,
             "error" | "critical" | "came back" => Tone::Bad,
+            "flow" | "watching" => Tone::Accent,
             "clean" => Tone::Good,
             w if w.starts_with("fixed") => Tone::Good,
             _ => Tone::Plain,

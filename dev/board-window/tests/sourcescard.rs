@@ -467,3 +467,55 @@ fn the_antigravity_row_says_no_key_in_the_keychain() {
     picture(&mut h, "sources-antigravity-no-key", Some(frame));
     h.get_by_label("No key in the keychain");
 }
+
+#[test]
+fn antigravity_off_json_reads_as_the_time_it_was_switched_off() {
+    use prw_dev::reader::settings;
+    use prw_dev::reader::Kept;
+    let t = common::Tools::new("sources-off-reads");
+    let read = |t: &common::Tools| {
+        settings::read(
+            &mut Kept::default(),
+            &t.path().join("state"),
+            &t.path().join("sessions"),
+            &t.path().join("home"),
+        )
+    };
+    assert_eq!(read(&t).antigravity_off_at, Ok(None));
+    t.file(
+        "state/antigravity-off.json",
+        r#"{"at": "2026-12-03T14:25:00.000Z"}"#,
+    );
+    assert_eq!(read(&t).antigravity_off_at, Ok(Some(1_796_307_900)));
+    t.file("state/antigravity-off.json", r#"{"at": "soon"}"#);
+    assert!(read(&t).antigravity_off_at.is_err());
+    assert!(read(&t)
+        .unread()
+        .iter()
+        .any(|line| line.contains("antigravity-off.json")));
+}
+
+#[test]
+fn a_switch_off_for_the_sign_in_shows_its_reason_in_amber() {
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.antigravity_on = false;
+        s.antigravity_off_at = Ok(Some(jiff::Timestamp::now().as_second()));
+    });
+    let h = open(r, &Recorder::new());
+    h.get_by_label_contains(
+        "A session ran on the Google sign-in. Turn it on only with an API key.",
+    );
+}
+
+#[test]
+fn a_used_up_credit_says_the_subscription_runs_meanwhile() {
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.api_credit = true;
+        s.used_up = Ok(Some(jiff::Timestamp::now().as_second()));
+    });
+    let h = open(r, &Recorder::new());
+    h.get_by_label_contains("Sessions run on the subscription meanwhile.");
+    h.get_by_label_contains("tries again");
+}

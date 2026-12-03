@@ -14,6 +14,7 @@ pub struct Extra {
     pub settled: Vec<String>,
     pub failing: Vec<(String, String)>,
     pub not_applied: Vec<NotApplied>,
+    pub cloud_blocked: Vec<NotApplied>,
     pub last: String,
     waiting: Vec<(&'static str, Option<String>)>,
     pub watchdog_since: Vec<String>,
@@ -75,6 +76,7 @@ impl Extra {
             settled,
             failing: stuck::failing(own),
             not_applied: lanes::not_applied(log, at.zoned.timestamp()),
+            cloud_blocked: lanes::cloud_blocked(log, at.zoned.timestamp()),
             last: own
                 .last()
                 .map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),

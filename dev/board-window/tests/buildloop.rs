@@ -57,6 +57,7 @@ struct Kit {
     commit_subjects: Vec<String>,
     refused: String,
     stopping: bool,
+    restart_looks: u32,
     new_code: bool,
     over: Option<u32>,
     idling: bool,
@@ -207,6 +208,11 @@ impl PassWorld for Kit {
     }
     fn came(&mut self) -> bool {
         self.stopping
+    }
+    fn restart_held(&mut self) -> bool {
+        let held = self.restart_looks > 0;
+        self.restart_looks = self.restart_looks.saturating_sub(1);
+        held
     }
     fn unstop(&mut self) {
         self.step("unstop".into());
@@ -2984,4 +2990,21 @@ fn a_cut_plan_session_gives_the_old_plan_file_back() {
         "{:?}",
         w.writes
     );
+}
+
+#[test]
+fn a_build_loop_started_on_the_restart_hold_waits_once_then_goes_on() {
+    let mut w = kit("", &["A.", ""], vec![ready("a", "A.")]);
+    w.restart_looks = 2;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.said[0], "waits: a restart on new code");
+    assert_eq!(
+        w.said
+            .iter()
+            .filter(|line| *line == "waits: a restart on new code")
+            .count(),
+        1
+    );
+    assert!(w.slept >= 60);
+    assert_ne!(w.tasks.len(), 0);
 }

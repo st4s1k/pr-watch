@@ -53,6 +53,7 @@ struct Kit {
     no_tree: bool,
     branches: Vec<String>,
     stopping: bool,
+    restart_looks: u32,
     idling: bool,
     agy: bool,
     codes: Vec<String>,
@@ -180,6 +181,11 @@ impl PassWorld for Kit {
     }
     fn came(&mut self) -> bool {
         self.stopping
+    }
+    fn restart_held(&mut self) -> bool {
+        let held = self.restart_looks > 0;
+        self.restart_looks = self.restart_looks.saturating_sub(1);
+        held
     }
     fn unstop(&mut self) {
         self.step("unstop".into());
@@ -1154,4 +1160,39 @@ fn a_worker_over_the_count_leaves_and_ends() {
     assert!(w.left);
     assert!(w.says("stopped: the lane's workers went down to 1; this one ends"));
     assert_eq!(w.tasks, Vec::<String>::new());
+}
+
+#[test]
+fn a_worker_started_on_the_restart_hold_waits_once_then_builds() {
+    let mut w = kit();
+    w.restart_looks = 2;
+    w.items = vec![Some(small())];
+    w.sessions = vec![ready_end()];
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.said[..2], [STARTED, "waits: a restart on new code"]);
+    assert_eq!(
+        w.said
+            .iter()
+            .filter(|l| *l == "waits: a restart on new code")
+            .count(),
+        1
+    );
+    assert!(w.slept >= 60);
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+}
+
+#[test]
+fn a_restart_hold_turned_into_a_hand_stop_ends_the_waiting_worker() {
+    let mut w = kit();
+    w.restart_looks = 1;
+    w.stopping = true;
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(
+        w.said,
+        [
+            STARTED,
+            "waits: a restart on new code",
+            "stopped (STOP-tools file)"
+        ]
+    );
 }

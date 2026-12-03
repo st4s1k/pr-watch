@@ -21,6 +21,7 @@ use crate::cmds::{files, healthcheck, usage};
 use crate::control::{
     holds::{Holds, ALL},
     id_of,
+    restart::RESTART_WHY,
     start::STOPPED,
     worker::LaneWorker,
 };
@@ -65,6 +66,17 @@ pub struct Real {
 }
 
 impl Real {
+    pub fn restart_held(&mut self, lane: &str) -> bool {
+        let state = self.state();
+        if !self.tmux.is_empty() {
+            let _ = std::fs::remove_file(state.join(format!(".restart-{}", self.tmux)));
+        }
+        Holds::read(&state)
+            .stopped
+            .get(lane)
+            .is_some_and(|stop| stop.why == RESTART_WHY)
+    }
+
     fn home() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
     }

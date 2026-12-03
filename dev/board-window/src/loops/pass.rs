@@ -88,6 +88,11 @@ impl Pass {
         self.waits.came(&id)
     }
 
+    pub fn restart_held(&mut self) -> bool {
+        let id = self.id();
+        self.waits.restart_held(&id)
+    }
+
     pub fn unstop(&mut self) {
         Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
     }
@@ -183,6 +188,9 @@ impl<T: HasPass> PassWorld for T {
     }
     fn came(&mut self) -> bool {
         self.pass().came()
+    }
+    fn restart_held(&mut self) -> bool {
+        self.pass().restart_held()
     }
     fn unstop(&mut self) {
         self.pass().unstop();

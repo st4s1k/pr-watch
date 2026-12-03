@@ -28,6 +28,7 @@ pub trait PassWorld {
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
     fn came(&mut self) -> bool;
+    fn restart_held(&mut self) -> bool;
     fn unstop(&mut self);
     fn gate(&mut self) -> bool;
     fn week_full(&mut self) -> bool;

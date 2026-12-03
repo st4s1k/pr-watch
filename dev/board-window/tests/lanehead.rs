@@ -704,3 +704,54 @@ mod grooming {
         }
     }
 }
+
+mod short_workers {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn read(running: [bool; 3], hand_stop: bool) -> (Value, prw_dev::read::Lane) {
+        let mut r = common::saved();
+        r["settings"]["lanes"]["tools"]["workers"] = json!(3);
+        let base = r["runners"]["tools"].clone();
+        for (n, up) in running.iter().enumerate() {
+            let key = if n == 0 {
+                "tools".to_string()
+            } else {
+                format!("tools{}", n + 1)
+            };
+            let mut row = base.clone();
+            row["Ok"]["running"] = json!(up);
+            r["runners"][key] = row;
+        }
+        if hand_stop {
+            r["runners"]["tools"]["Ok"]["stopped"] =
+                json!({"item": "", "why": "", "said": "", "time": ""});
+        }
+        let lane = prw_dev::read::lanes(&r)
+            .into_iter()
+            .find(|l| l.key == "tools")
+            .unwrap();
+        (r, lane)
+    }
+
+    #[test]
+    fn one_of_three_running_is_said() {
+        let (r, l) = read([true, false, false], false);
+        assert_eq!(
+            LaneHead::short_workers(&r, &l).as_deref(),
+            Some("1 of 3 workers running")
+        );
+    }
+
+    #[test]
+    fn all_running_says_nothing() {
+        let (r, l) = read([true, true, true], false);
+        assert_eq!(LaneHead::short_workers(&r, &l), None);
+    }
+
+    #[test]
+    fn a_lane_stopped_by_hand_says_nothing() {
+        let (r, l) = read([true, false, false], true);
+        assert_eq!(LaneHead::short_workers(&r, &l), None);
+    }
+}

@@ -1,6 +1,7 @@
 use crate::cards::{part, Head};
 use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
+use crate::lanehead::LaneHead;
 use crate::parts::{cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::items::Priority;
@@ -8,7 +9,7 @@ use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
 use crate::tables::{PauseMark, Row};
-use crate::theme::{regular, semibold, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use serde_json::Value;
@@ -180,5 +181,8 @@ impl LaneCmd {
             set(n.saturating_sub(1).max(1)),
         );
         ui.label(RichText::new("Workers").color(TEXT2));
+        if let Some(words) = LaneHead::short_workers(&b.read, l) {
+            ui.label(RichText::new(words).color(Tone::Warn.colour()));
+        }
     }
 }

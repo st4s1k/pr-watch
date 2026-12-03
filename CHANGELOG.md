@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket with a part by hand left says what is yours, also once it is Done
+
+- **Fixed** A merged ticket with a `By hand:` part left no longer reads "Done · nobody". Its card
+  and row read "Yours: <what>. Then close <KEY> in Jira." Old tickets at Done read so after the
+  next check. PR Watch names the part, leaves it to you, and starts no Local work session for them.
+
 ### A review pass stays on the head it reviews
 
 - **Fixed** In a pass, `prw read pr <repo> <n> file` and `grep` read the head the pass locked, even

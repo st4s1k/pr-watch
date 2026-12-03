@@ -105,10 +105,10 @@ impl OwnerLine<'_> {
         let step = Ticket::of(conn, key).step_word();
         let step = step.as_deref();
         let ended = Ended { state_dir };
-        let (say, yours) = if let Some(why) = Self::own_task_of(conn, key, step) {
-            (format!("your own task · {why}."), true)
-        } else if let Some(task) = LeftByHand::task(conn, key, step) {
+        let (say, yours) = if let Some(task) = LeftByHand::task(conn, key, step) {
             (lowered(&task), true)
+        } else if let Some(why) = Self::own_task_of(conn, key, step) {
+            (format!("your own task · {why}."), true)
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, step) {
             (
                 format!("local work failed: {part}. Fix it, then close {key} in Jira."),

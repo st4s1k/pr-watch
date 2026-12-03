@@ -4,7 +4,7 @@ use serde::Serialize;
 use crate::store::{broken, Store};
 use crate::table::{Registry, TableDef, Who};
 use crate::wire::{refused, usage, Failure};
-use crate::{clock, log};
+use crate::{clock, keep, log};
 
 pub use crate::doormachine::{Advance, Machine};
 
@@ -31,6 +31,8 @@ pub enum Moved {
         version: i64,
     },
 }
+
+pub const LEFT_BY_HAND: &str = "left-by-hand";
 
 #[derive(Serialize)]
 pub struct KeyState {
@@ -261,6 +263,16 @@ impl KeyState {
         let mut states: Vec<KeyState> = rows.collect::<Result<_, _>>().map_err(broken)?;
         for state in &mut states {
             state.waiting = Self::waiting_of(conn, &state.key).map_err(broken)?;
+            let by_hand = state.tbl == "step"
+                && state.state == "done"
+                && keep::Keep::on(conn)
+                    .note_get(LEFT_BY_HAND, &state.key)
+                    .ok()
+                    .flatten()
+                    .is_some();
+            if by_hand {
+                state.owner = "you".into();
+            }
         }
         Ok(states)
     }

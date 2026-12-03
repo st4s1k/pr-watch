@@ -250,12 +250,12 @@ fn budget_mode_from_mode_and_from_an_old_budget_40() {
     );
     gate(
         &t,
-        r#"{"mode": "auto", "corner": 4, "free_day": 9, "free_hour": 30, "start": 250}"#,
+        r#"{"mode": "auto", "corner": 40, "free_day": 9, "free_hour": 30, "start": 250}"#,
     );
     let g = read(&t).gate;
     assert_eq!(
         (g.corner, g.free_day, g.free_hour, g.start),
-        (1.0, 7.0, 23.0, 100.0)
+        (10.0, 7.0, 23.0, 100.0)
     );
 }
 

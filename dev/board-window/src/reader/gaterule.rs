@@ -130,7 +130,7 @@ const NUMBERS: [(&str, f64, f64); 14] = [
     ("start", 0.0, 100.0),
     ("under", 0.0, 100.0),
     ("pause_start", 0.0, 100.0),
-    ("corner", 0.0, 1.0),
+    ("corner", 0.0, 10.0),
     ("free_day", 1.0, 7.0),
     ("free_hour", 0.0, 23.0),
     ("points", f64::NEG_INFINITY, f64::INFINITY),

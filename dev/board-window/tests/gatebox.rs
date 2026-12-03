@@ -87,7 +87,7 @@ fn each_row_has_its_hover_text() {
             &[
                 ("At first, a day", "How much of the week the builds may use each day at first, before the calendar sets the pace."),
                 ("Under the calendar", "How far under the calendar's line the builds are kept."),
-                ("Corner", "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft."),
+                ("Corner", "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest."),
                 ("Free from", "Builds are free from this day of the week on."),
                 ("No limit at", "From this hour on that day the builds have no limit."),
             ],

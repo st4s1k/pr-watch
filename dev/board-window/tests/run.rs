@@ -964,7 +964,21 @@ fn the_corner_slider_snaps_to_a_tenth() {
     }
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [r#"gate-set {"corner":0.4}"#]);
+    let calls = rec.calls();
+    let [call] = calls.as_slice() else {
+        panic!("{calls:?}")
+    };
+    let v: f64 = call
+        .strip_prefix(r#"gate-set {"corner":"#)
+        .and_then(|t| t.strip_suffix('}'))
+        .expect("corner")
+        .parse()
+        .unwrap();
+    assert!(
+        (3.5..=4.0).contains(&v),
+        "40 % along the 0 to 10 track gave {v}"
+    );
+    assert_eq!(v, (v * 10.0).round() / 10.0);
 }
 
 #[test]

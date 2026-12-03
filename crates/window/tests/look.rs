@@ -16,6 +16,7 @@ use prw_window::folds::Folds;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
+use prw_window::panelsizes::PanelSizes;
 
 use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
@@ -32,15 +33,20 @@ fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
 }
 
+fn served(prs: MyPrs, tickets: &'static str, reviews: &'static str) -> Fixed {
+    let mut feed = Fixed::new(prs, tickets, reviews);
+    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json"));
+    feed.panel = Some(panel.expect("valid panel world fixture"));
+    feed
+}
+
 fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, file: &str) {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
     let first = select_first
         .then(|| data.band.cards.first().map(|c| c.key.clone()))
         .flatten();
-    let mut feed = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD);
-    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json"));
-    feed.panel = Some(panel.expect("valid panel world fixture"));
+    let feed = served(data, TICKETS_WORLD, REVIEWS_WORLD);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
         .with_context_setup(Window::setup)
@@ -151,7 +157,7 @@ fn add_repo_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             let mut dialog = AddRepo::new();
             dialog.filter = "api".into();
@@ -178,7 +184,7 @@ fn settings_github_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.access = Some(Access {
@@ -212,7 +218,7 @@ fn settings_jira_signed_out_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Jira;
@@ -247,7 +253,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed::new(data, tickets, REVIEWS_WORLD)));
+            let mut app = App::new(layout, Box::new(served(data, tickets, REVIEWS_WORLD)));
             app.focus_pane(Pane::Tickets);
             set_up(&mut app);
             app
@@ -328,6 +334,19 @@ fn reviews_shot(
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
+    let mut harness = pane_window(picture, pane, size, reviews, set_up);
+    press(&mut harness);
+    harness.run_steps(6);
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+fn pane_window(
+    picture: &str,
+    pane: Pane,
+    size: eframe::egui::Vec2,
+    reviews: &'static str,
+    set_up: impl FnOnce(&mut App) + 'static,
+) -> Harness<'static, App> {
     std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
@@ -337,18 +356,47 @@ fn reviews_shot(
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, reviews)),
-            );
+            let mut app = App::new(layout, Box::new(served(world(), TICKETS_WORLD, reviews)));
             app.focus_pane(pane);
             set_up(&mut app);
             app
         });
     harness.run_steps(8);
-    press(&mut harness);
-    harness.run_steps(6);
-    save_picture(&mut harness, Path::new(&folder), picture);
+    harness
+}
+
+const ERRORS_SIZE: eframe::egui::Vec2 = eframe::egui::vec2(1600.0, 1200.0);
+
+fn errors_alone(set_up: impl FnOnce(&mut App) + 'static) -> impl FnOnce(&mut App) + 'static {
+    move |app| {
+        app.frame.sizes.bottom = PanelSizes::bottom_limit(ERRORS_SIZE.y);
+        set_up(app);
+    }
+}
+
+fn errors_set_up(app: &mut App) {
+    app.state.errors.resolved_open = true;
+    app.state.errors.details.insert("e1".into());
+}
+
+#[test]
+fn errors_window_reads_the_panel_and_holds_each_open_error() {
+    let set_up = errors_alone(errors_set_up);
+    let harness = pane_window(
+        "errors-rows.png",
+        Pane::Errors,
+        ERRORS_SIZE,
+        REVIEWS_WORLD,
+        set_up,
+    );
+    assert!(harness
+        .query_by_label_contains("ended without an answer")
+        .is_none());
+    let window = harness.ctx.content_rect();
+    for message in ["GitHub rejected the token", "A review could not start"] {
+        let row = harness.get_by_label(message).rect();
+        assert!(window.contains_rect(row), "{message} at {row:?}");
+    }
 }
 
 fn errors_shot(
@@ -356,19 +404,18 @@ fn errors_shot(
     set_up: impl FnOnce(&mut App) + 'static,
     press: impl FnOnce(&mut Harness<'static, App>),
 ) {
-    pane_shot(picture, Pane::Errors, set_up, press);
+    sized_shot(
+        picture,
+        Pane::Errors,
+        ERRORS_SIZE,
+        errors_alone(set_up),
+        press,
+    );
 }
 
 #[test]
 fn errors_picture() {
-    errors_shot(
-        "errors.png",
-        |app| {
-            app.state.errors.resolved_open = true;
-            app.state.errors.details.insert("e1".into());
-        },
-        |_| {},
-    );
+    errors_shot("errors.png", errors_set_up, |_| {});
 }
 
 #[test]
@@ -585,7 +632,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Keys;
@@ -638,7 +685,7 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.state.welcome.answer = Some(rows);
             app.focus_pane(Pane::Welcome);
@@ -681,10 +728,7 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
-            );
+            let mut app = App::new(layout, Box::new(served(data, TICKETS_WORLD, REVIEWS_WORLD)));
             let mut search = Search::new(Scope::All);
             search.query = query;
             app.state.search = Some(search);
@@ -812,7 +856,7 @@ fn stages_picture(
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Tickets);
             app.state.folds.keep(&Folds::ticket("API-212"), true);
@@ -880,7 +924,7 @@ fn pane_shot_over(
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             set_up(&mut app);
             app
@@ -1182,7 +1226,7 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut prw = Fixed::new(data, ASKS_WORLD, REVIEWS_WORLD);
+            let mut prw = served(data, ASKS_WORLD, REVIEWS_WORLD);
             prw.needed = Some(NEEDED_WORLD);
             let mut app = App::new(layout, Box::new(prw));
             app.focus_pane(Pane::Tickets);

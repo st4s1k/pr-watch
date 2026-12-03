@@ -87,10 +87,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
 
     let tab = api(&server, "/api/usage");
     assert_eq!(tab["read"], true);
-    assert_eq!(
-        tab["lines"][0],
-        "PR Watch: about 12 % of your week on this Mac, 17 % of the window"
-    );
+    assert_eq!(tab["lines"][0], "PR Watch: 17 % of the window");
     assert_eq!(
         tab["lines"][1],
         "Your whole week: 37 % used · resets Sun 00:00 · 5 h window 52 % · read 12:00"

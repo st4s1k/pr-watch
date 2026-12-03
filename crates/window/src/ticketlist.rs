@@ -9,13 +9,15 @@ use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketasks::{NeededAsk, TicketAsks};
+use crate::ticketbranch::{Branch, Kid};
 use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketchats::TicketChats;
-use crate::ticketrow::{RowLook, RowView};
+use crate::ticketcolumns::Columns;
+use crate::ticketrow::{PrRow, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, RichText, Role, ScrollArea,
-    Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -245,6 +247,7 @@ impl MyTickets<'_> {
                     show,
                     start_full: answer.start_full,
                     stale: answer.stale,
+                    columns: Columns::of(ui, &answer.groups),
                     scroll,
                     chats,
                     pending,
@@ -363,6 +366,7 @@ struct Opening<'a> {
     show: &'a mut Option<Show>,
     start_full: bool,
     stale: bool,
+    columns: Columns,
     scroll: bool,
     chats: &'a mut TicketChats,
     pending: &'a Pending,
@@ -389,15 +393,18 @@ impl Opening<'_> {
         }
     }
 
-    fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) {
+    fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) -> Rect {
+        if !indent {
+            ui.add_space(theme::TREE_STORY_GAP);
+        }
         let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
         let mut actions = RowActions::of(row, version);
         self.chats.mark(&mut actions, &row.key);
-        self.row(ui, row, indent, &actions, &key);
+        let head = self.row(ui, row, indent, &actions, &key);
         if !(row.opens() && self.folds.open(&key, false)) {
             self.needed(ui, &row.key);
-            return;
+            return head;
         }
         if row.has_card() {
             let card = TicketCardView {
@@ -423,9 +430,32 @@ impl Opening<'_> {
             }
         }
         self.needed(ui, &row.key);
+        let mut kids: Vec<Kid> = row
+            .prs
+            .iter()
+            .map(|line| Kid {
+                rect: PrRow {
+                    line,
+                    indent,
+                    key: &row.key,
+                }
+                .show(ui),
+                opens: false,
+            })
+            .collect();
         for subtask in &row.subtasks {
-            self.tree(ui, subtask, true);
+            kids.push(Kid {
+                rect: self.tree(ui, subtask, true),
+                opens: subtask.opens(),
+            });
         }
+        Branch {
+            head,
+            indent,
+            kids: &kids,
+        }
+        .paint(ui);
+        head
     }
 
     fn needed(&mut self, ui: &mut Ui, key: &str) {
@@ -495,10 +525,11 @@ impl Opening<'_> {
         indent: bool,
         actions: &[RowAction],
         fold: &Fold<'_>,
-    ) {
+    ) -> Rect {
         crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let look = RowLook {
+            columns: self.columns,
             indent,
             open: row.opens() && self.folds.open(fold, false),
             picked,
@@ -527,5 +558,6 @@ impl Opening<'_> {
                 }
             }
         }
+        painted.response.rect
     }
 }

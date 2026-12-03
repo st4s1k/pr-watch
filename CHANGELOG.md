@@ -11,6 +11,22 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sessions in two lines, My tickets as a tree
+- **Changed** My tickets opens a story to its subtasks, joined by faint tree lines. A subtask with PRs opens to a row
+  per PR, open ones first, such as "PR #194" and "PR #197 · merged".
+- **Changed** On My tickets, status, points and priority stand in columns, so they line up on every row. The priority
+  shows its mark, with its word on hover. The points show as a number in a small tag.
+- **Changed** On My tickets, a subtask leaves out its status when it matches its fold. A "You:" line carries the step's
+  reminder, so "Plan · yours" no longer shows under it. The PR line says "PR #194", not "PR #194 · on My PRs".
+- **Changed** A Sessions row takes two lines. The first holds its name, state and time with Stop and Export. The
+  second says what it does, in grey.
+  A cut name or line shows whole on hover.
+- **Changed** Sessions, Activity and Errors no longer name the file they read from.
+- **Changed** The menu-bar panel's heading under the tiles drops its count, which the tile already shows.
+- **Changed** The session screen's foot leaves out "Keys are not sent." while input is off. Its head already says "View only".
+- **Changed** A Review queue row keeps its presses on its first line, and its other lines wrap clear of them.
+- **Changed** Usage leaves out PR Watch's share of a span that has a limit, since the limits' line says it.
+
 ### A ticket with a part by hand left says what is yours, also once it is Done
 
 - **Fixed** A merged ticket with a `By hand:` part left no longer reads "Done · nobody". Its card

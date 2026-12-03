@@ -187,8 +187,58 @@ fn a_merged_pr_has_no_on_my_prs_line() {
 #[test]
 fn an_open_pr_has_an_on_my_prs_line() {
     let line = on_my_prs(&[pr("299", true), pr("300", false)]).unwrap();
-    assert_eq!(line["text"], "PR #300 · on My PRs");
+    assert_eq!(line["text"], "PR #300");
     assert_eq!(line["href"], "#my-prs/trading/300");
+}
+
+fn memory() -> Connection {
+    prw_core::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
+}
+
+fn closed(number: &str) -> Pr {
+    Pr {
+        closed: true,
+        ..pr(number, false)
+    }
+}
+
+#[test]
+fn a_ticket_lists_each_pr_open_first() {
+    let row = json!({"key": "API-1", "mine": true, "category": "indeterminate"});
+    let prs = [pr("197", true), closed("198"), pr("194", false)];
+    let rows = PrRows {
+        conn: &memory(),
+        prs: &prs,
+    }
+    .of(&row);
+    let texts: Vec<&str> = rows.iter().filter_map(|one| one["text"].as_str()).collect();
+    assert_eq!(texts, ["PR #194", "PR #197 · merged", "PR #198 · closed"]);
+    assert_eq!(rows[0]["tone"], "run");
+    assert_eq!(rows[1]["tone"], "");
+}
+
+#[test]
+fn a_done_ticket_lists_no_pr() {
+    let prs = [pr("194", false)];
+    let done = json!({"key": "API-1", "mine": true, "category": "done"});
+    assert_eq!(
+        PrRows {
+            conn: &memory(),
+            prs: &prs
+        }
+        .of(&done),
+        Vec::<Value>::new()
+    );
+    let theirs = json!({"key": "API-1", "mine": false, "category": "indeterminate"});
+    assert_eq!(
+        PrRows {
+            conn: &memory(),
+            prs: &prs
+        }
+        .of(&theirs),
+        Vec::<Value>::new(),
+        "nor one not yours"
+    );
 }
 
 fn pr_row(state: &str) -> Value {
@@ -267,31 +317,49 @@ fn a_row_in_a_status_fold_does_not_repeat_the_status() {
     let sprint = json!({"id": 42, "name": "Sprint 42", "state": "active"});
     let story = json!({"key": "API-1", "status": "Pending", "category": "indeterminate", "mine": true,
         "sprint": sprint});
-    let sub = json!({"key": "API-2", "status": "Pending", "category": "indeterminate", "mine": true,
-        "sprint": sprint, "parent": {"key": "API-1"}});
-    let units = [Unit {
-        head: &story,
-        subtasks: vec![&sub],
-    }];
-    let lines: HashMap<String, Value> = [&story, &sub]
-        .iter()
-        .map(|row| {
-            let key = row["key"].as_str().unwrap().to_string();
-            (key.clone(), json!({"key": key, "status": "Pending"}))
-        })
-        .collect();
-    let read = json!({"sprints": true, "rows": [story]});
-    let shown = groups(&units, &lines, &read, &Folds::none());
-    let fold = shown
-        .iter()
-        .find(|group| group["id"] == "status:42:pending")
-        .unwrap();
+    let fold = pending_fold(&story, "In Review");
     assert_eq!(fold["rows"][0]["quiet"]["status"], true);
     assert_eq!(
         fold["rows"][0]["status"], "Pending",
         "the words stay for Expand"
     );
-    assert!(fold["rows"][0]["subtasks"][0]["quiet"].is_null());
+    assert!(
+        fold["rows"][0]["subtasks"][0]["quiet"].is_null(),
+        "a subtask with another status keeps it"
+    );
+}
+
+fn pending_fold(story: &Value, sub_status: &str) -> Value {
+    let sub = json!({"key": "API-2", "status": sub_status, "category": "indeterminate", "mine": true,
+        "sprint": story["sprint"], "parent": {"key": "API-1"}});
+    let units = [Unit {
+        head: story,
+        subtasks: vec![&sub],
+    }];
+    let lines: HashMap<String, Value> = [story, &sub]
+        .iter()
+        .map(|row| {
+            let key = row["key"].as_str().unwrap().to_string();
+            (key.clone(), json!({"key": key, "status": row["status"]}))
+        })
+        .collect();
+    let read = json!({"sprints": true, "rows": [story]});
+    let shown = groups(&units, &lines, &read, &Folds::none());
+    shown
+        .into_iter()
+        .find(|group| group["id"] == "status:42:pending")
+        .unwrap()
+}
+
+#[test]
+fn a_subtask_in_its_status_fold_leaves_the_status_out() {
+    let sprint = json!({"id": 42, "name": "Sprint 42", "state": "active"});
+    let story = json!({"key": "API-1", "status": "Pending", "category": "indeterminate", "mine": true,
+        "sprint": sprint});
+    let fold = pending_fold(&story, "Pending");
+    let subtask = &fold["rows"][0]["subtasks"][0];
+    assert_eq!(subtask["quiet"]["status"], true);
+    assert_eq!(subtask["status"], "Pending", "the words stay for Expand");
 }
 
 #[test]

@@ -263,7 +263,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
 }
 #[test]
 fn my_tickets_picture() {
-    tickets_picture(TICKETS_WORLD, "my-tickets.png", &["API-31"]);
+    tickets_picture(TICKETS_WORLD, "my-tickets.png", &["API-31", "API-32"]);
 }
 
 #[test]

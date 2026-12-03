@@ -2,7 +2,7 @@ use egui::{vec2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
 use num_traits::ToPrimitive;
 use std::time::Duration;
 
-const EVERY: Duration = Duration::from_millis(33);
+const EVERY: Duration = Duration::from_millis(100);
 
 pub struct Spin;
 

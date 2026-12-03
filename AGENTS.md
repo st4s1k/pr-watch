@@ -42,8 +42,10 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
   - At each step, run `./dev/board-window/target/release/prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).
   - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
     JSON, oldest first. The item's text is its `content` field.
-  - Per item: plan, build with tests first, review your own diff, check, push. You may start your own sessions for
-    the build and the review (`agy -p`, one at a time), and they follow "A session a runner started" above.
+  - Per item: plan, build with tests first, review your own diff, check, push. Do all of it in this session. Start no
+    `agy -p` session of your own. Google's terms bar a script or agent that drives `agy` on the maintainer's sign-in.
+    So only the maintainer starts `agy`, by hand (2026-12-04).
+  - Company data never goes to you. Skip an item that names a company ticket, repo, org or host, and say so.
   - The plan is `prw-dev run plan <id> <your folder>`, never your own. Wait for it, then build from what it prints
     (an S item has no plan). If a plan step cannot work, run it once more with `--wrong "<why>"`.
     The plan holds the item for your folder, so no runner builds it. `done`, `park`, a failed plan or a removed folder

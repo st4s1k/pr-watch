@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings writes back a repo's old Auto review and undoes the switch in Repos
+
+- **Fixed** A repo's Auto review now reads the same in the sidebar and in Settings › Repos & rules after a press on
+  either side. The pane no longer writes its old "on" back over the sidebar's "off".
+- **Fixed** A press in Repos changes only the field you touched. It no longer fills in a `name` for repos that had none.
+
 ### A card's chat no longer lists its sessions
 
 - **Changed** A card's chat no longer shows a head of sessions above its entries. The entries start under the title,

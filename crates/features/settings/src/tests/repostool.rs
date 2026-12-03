@@ -354,3 +354,52 @@ fn a_rule_not_kept_yet_has_its_levels_and_switches_on_default() {
         json!({"v": "on", "l": "auto", "on": false})
     );
 }
+
+fn bare() -> Value {
+    json!({"me": "me", "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]})
+}
+
+#[test]
+fn a_detail_press_writes_only_that_key_of_that_repo() {
+    let state_dir = world("detail", &bare());
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "repo.set", "repo": "acme/web", "key": "rebase_check", "value": "make test"}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let repos = saved(&state_dir)["repos"].clone();
+    assert_eq!(repos[0], json!({"repo": "acme/api"}));
+    assert_eq!(
+        repos[1],
+        json!({"repo": "acme/web", "auto_rebase": {"check": "make test"}})
+    );
+}
+
+#[test]
+fn a_press_after_the_sidebar_keeps_its_switch_and_writes_no_name() {
+    let state_dir = world("sidebar", &bare());
+    let sidebar = crate::actions::Press {
+        state_dir: &state_dir,
+        by: "test: sidebar".into(),
+    };
+    assert!(sidebar.switch("repo-auto-review-off", "acme/api").is_some());
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "repo.set", "repo": "acme/api", "key": "rebase_check", "value": "make"}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let entry = saved(&state_dir)["repos"][0].clone();
+    assert_eq!(entry["auto_review"], json!(false));
+    assert!(entry.get("name").is_none(), "{entry}");
+}
+
+#[test]
+fn stop_watching_leaves_the_other_entries_as_they_were() {
+    let first = json!({"repo": "acme/api", "name": "api"});
+    let last = json!({"repo": "acme/ops", "auto_rebase": {"check": "make"}});
+    let config = json!({"me": "me", "repos": [first, {"repo": "acme/web"}, last]});
+    let state_dir = world("stop-others", &config);
+    let (code, answer) = press(&state_dir, json!({"do": "repo.stop", "repo": "acme/web"}));
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(saved(&state_dir)["repos"], json!([first, last]));
+}

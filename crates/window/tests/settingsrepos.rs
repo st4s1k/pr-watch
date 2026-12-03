@@ -8,6 +8,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::prw::CardAction;
 use prw_window::prw::Told;
 use prw_window::repostool::ReposAnswer;
 use prw_window::settings::Section;
@@ -537,4 +538,84 @@ fn a_repo_row_is_read_with_its_key_and_the_name_of_its_switch() {
     let names = &answer.repos[0].names;
     assert_eq!(names.key, "repo acme/api");
     assert_eq!(names.switch, "Auto review acme/api");
+}
+
+fn api_off() -> Told {
+    let mut body = world();
+    body["repos"][0]["on"] = json!(false);
+    Told { ok: true, body }
+}
+
+fn watching_with_sidebar_off() -> (Watching, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![Watching::tool_world(ADDRESS), api_off()]);
+    (prw, seen)
+}
+
+fn sidebar_sets_api_off(harness: &mut Harness<'static, App>) {
+    harness
+        .state_mut()
+        .send_card_action(CardAction::RepoAutoReview {
+            repo: "acme/api".into(),
+            on: false,
+        });
+    harness.run_steps(6);
+}
+
+fn api_switch(harness: &Harness<'static, App>) -> Option<eframe::egui::accesskit::Toggled> {
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Auto review acme/api")
+        .accesskit_node()
+        .toggled()
+}
+
+#[test]
+fn the_sidebar_switch_shows_in_the_repos_pane_and_a_field_sends_only_itself() {
+    let (prw, seen) = watching_with_sidebar_off();
+    let mut harness = repos_window("repos-sidebar.json", prw);
+    assert_eq!(
+        api_switch(&harness),
+        Some(eframe::egui::accesskit::Toggled::True)
+    );
+    sidebar_sets_api_off(&mut harness);
+    assert_eq!(
+        api_switch(&harness),
+        Some(eframe::egui::accesskit::Toggled::False)
+    );
+    press(&mut harness, "Details");
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Local folder of acme/api",
+        "x",
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "repo.set", "repo": "acme/api", "key": "folder", "value": "~/work/apix"})]
+    );
+}
+
+#[test]
+fn a_half_typed_detail_stays_when_the_sidebar_changes_the_repo() {
+    let (prw, _) = watching_with_sidebar_off();
+    let mut harness = repos_window("repos-half.json", prw);
+    press(&mut harness, "Details");
+    type_in(&mut harness, Role::TextInput, "Host of acme/api", "ghe");
+    sidebar_sets_api_off(&mut harness);
+    let field = harness.get_by_role_and_label(Role::TextInput, "Host of acme/api");
+    assert_eq!(field.accesskit_node().value().as_deref(), Some("ghe"));
+}
+
+#[test]
+fn a_repos_press_reads_my_prs_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-reads-prs.json", prw);
+    let before = seen.lock().unwrap().my_prs_reads;
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Auto review acme/web")
+        .click();
+    harness.run_steps(6);
+    assert_eq!(seen.lock().unwrap().my_prs_reads, before + 1);
 }

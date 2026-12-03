@@ -187,7 +187,8 @@ impl Form {
         for (index, entry) in entries.iter().enumerate() {
             let text = |key: &str| entry[key].as_str().unwrap_or("").trim().to_string();
             let repo = text("repo");
-            let name = Some(text("name"))
+            let typed = text("name");
+            let name = Some(typed.clone())
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| repo.rsplit('/').next().unwrap_or("").to_string());
             let host = text("host");
@@ -198,7 +199,9 @@ impl Form {
             names.push(name.clone());
             let mut cleaned = Map::new();
             cleaned.insert("repo".into(), json!(repo));
-            cleaned.insert("name".into(), json!(name));
+            if !typed.is_empty() {
+                cleaned.insert("name".into(), json!(typed));
+            }
             if entry["auto_review"] == json!(false) {
                 cleaned.insert("auto_review".into(), json!(false));
             }

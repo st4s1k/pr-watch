@@ -251,6 +251,9 @@ impl App {
                 }
             }
         }
+        if std::mem::take(&mut self.state.settings.repos_changed) {
+            self.read_my_prs_fresh();
+        }
         self.take_back_focus(ui.ctx());
         let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
         if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
@@ -1080,7 +1083,7 @@ impl App {
         }
     }
 
-    fn send_card_action(&mut self, action: CardAction) {
+    pub fn send_card_action(&mut self, action: CardAction) {
         let prw = &*self.prw;
         self.state.pending.press(action, |action| action.send(prw));
     }
@@ -1092,6 +1095,7 @@ impl App {
         let mut queue_pressed = false;
         let mut sessions_pressed = false;
         let mut review_now_pressed = false;
+        let mut repo_switched = false;
         for Ended { action, result } in self.state.pending.poll() {
             refresh = true;
             ticket_pressed |= matches!(action, CardAction::Ticket { .. });
@@ -1110,6 +1114,7 @@ impl App {
                     | CardAction::Queue { .. }
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
+            repo_switched |= matches!(action, CardAction::RepoAutoReview { .. }) && result.is_ok();
             review_now_pressed |= matches!(action, CardAction::ReviewNow { .. });
             if result.is_ok() {
                 self.said.worked(&Press::Card(action.keys()));
@@ -1148,6 +1153,9 @@ impl App {
                     }
                 },
             }
+        }
+        if repo_switched {
+            self.state.settings.tools.repos.refresh(&*self.prw);
         }
         if sessions_pressed {
             self.state.sessions.refresh(&*self.prw);
@@ -1467,7 +1475,7 @@ impl App {
             }
         });
         if added.is_some() {
-            self.state.settings.tools.repos.reread(&*self.prw);
+            self.state.settings.tools.repos.refresh(&*self.prw);
             self.read_my_prs_fresh();
         }
     }

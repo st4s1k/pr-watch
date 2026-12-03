@@ -134,6 +134,36 @@ fn is_rule(line: &str) -> bool {
             .all(|c| c.is_whitespace() || ":|-".contains(c))
 }
 
+fn table_of(lines: &[&str]) -> Value {
+    let rows: Vec<Value> = lines
+        .iter()
+        .filter(|line| !is_rule(line))
+        .enumerate()
+        .map(|(number, line)| {
+            let kind = if number == 0 {
+                "tableHeader"
+            } else {
+                "tableCell"
+            };
+            let cells: Vec<Value> = cells(line)
+                .iter()
+                .map(|cell| {
+                    json!({"type": kind, "content": [{"type": "paragraph", "content": inline(cell, &[])}]})
+                })
+                .collect();
+            json!({"type": "tableRow", "content": cells})
+        })
+        .collect();
+    json!({"type": "table", "attrs": {"layout": "default"}, "content": rows})
+}
+
+fn trimmed(parts: &mut Vec<String>) -> Vec<String> {
+    std::mem::take(parts)
+        .iter()
+        .map(|part| part.trim_end().to_string())
+        .collect()
+}
+
 struct Markdown<'a> {
     lines: Vec<&'a str>,
     at: usize,
@@ -141,32 +171,11 @@ struct Markdown<'a> {
 
 impl Markdown<'_> {
     fn table(&mut self) -> Value {
-        let mut rows = Vec::new();
+        let from = self.at;
         while self.at < self.lines.len() && self.lines[self.at].starts_with('|') {
-            if !is_rule(self.lines[self.at]) {
-                rows.push(cells(self.lines[self.at]));
-            }
             self.at += 1;
         }
-        let rows: Vec<Value> = rows
-            .iter()
-            .enumerate()
-            .map(|(number, row)| {
-                let kind = if number == 0 {
-                    "tableHeader"
-                } else {
-                    "tableCell"
-                };
-                let cells: Vec<Value> = row
-                    .iter()
-                    .map(|cell| {
-                        json!({"type": kind, "content": [{"type": "paragraph", "content": inline(cell, &[])}]})
-                    })
-                    .collect();
-                json!({"type": "tableRow", "content": cells})
-            })
-            .collect();
-        json!({"type": "table", "attrs": {"layout": "default"}, "content": rows})
+        table_of(&self.lines[from..self.at])
     }
 
     fn list(&mut self) -> Value {
@@ -182,12 +191,31 @@ impl Markdown<'_> {
         {
             let (_, size) = marker(self.lines[self.at]).unwrap_or((ordered, 2));
             let mut parts = vec![self.lines[self.at][size..].to_string()];
+            let mut content = Vec::new();
             self.at += 1;
             while self.at < self.lines.len()
                 && self.lines[self.at].starts_with("   ")
                 && !self.lines[self.at].trim().is_empty()
             {
                 let more = self.lines[self.at].trim_start();
+                if more.starts_with('|') {
+                    if !parts.is_empty() {
+                        content.push(paragraph(&trimmed(&mut parts)));
+                    }
+                    let from = self.at;
+                    while self.at < self.lines.len()
+                        && self.lines[self.at].starts_with("   ")
+                        && self.lines[self.at].trim_start().starts_with('|')
+                    {
+                        self.at += 1;
+                    }
+                    let rows: Vec<&str> = self.lines[from..self.at]
+                        .iter()
+                        .map(|line| line.trim_start())
+                        .collect();
+                    content.push(table_of(&rows));
+                    continue;
+                }
                 match parts.last_mut() {
                     Some(last) if !last.ends_with("  ") => {
                         *last = format!("{} {more}", last.trim_end())
@@ -196,11 +224,10 @@ impl Markdown<'_> {
                 }
                 self.at += 1;
             }
-            let parts: Vec<String> = parts
-                .iter()
-                .map(|part| part.trim_end().to_string())
-                .collect();
-            items.push(json!({"type": "listItem", "content": [paragraph(&parts)]}));
+            if !parts.is_empty() {
+                content.push(paragraph(&trimmed(&mut parts)));
+            }
+            items.push(json!({"type": "listItem", "content": content}));
         }
         if ordered {
             json!({"type": "orderedList", "attrs": {"order": start}, "content": items})

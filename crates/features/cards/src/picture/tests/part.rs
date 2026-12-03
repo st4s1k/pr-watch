@@ -67,6 +67,35 @@ fn the_tickets_layout_gets_nothing_wrong() {
     assert_eq!(faults("step", Part::Step.layout()), Vec::<String>::new());
 }
 
+#[test]
+fn the_tickets_and_reviewed_layouts_have_no_crossing_arrows() {
+    let reg = registry();
+    let step = kept("step");
+    let step_map = Map::from_config("step", "step", &step, Part::Step.layout());
+    assert_eq!(Check(&step_map).crossings(), Vec::new());
+
+    let review = Reviewed::table();
+    let review_map = Map::from_config("review", "review", &review, Part::Review.layout());
+    assert_eq!(Check(&review_map).crossings(), Vec::new());
+    drop(reg);
+}
+
+#[test]
+fn the_prs_layout_keeps_at_most_five_square_crossings_away_from_labels() {
+    let pr = kept("pr");
+    let map = Map::from_config("pr", "pr", &pr, Part::Pr.layout());
+    let crossings = Check(&map).crossings();
+    assert!(
+        crossings.len() <= 5,
+        "PR layout has {} crossings: {crossings:?}",
+        crossings.len()
+    );
+    assert!(
+        crossings.iter().all(|c| c.square),
+        "non-square crossing in PR: {crossings:?}"
+    );
+}
+
 const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 16] = [
     ("in_review", 260.0, 698.0, 180.0, 56.0),
     ("fixing", 520.0, 691.0, 180.0, 70.0),

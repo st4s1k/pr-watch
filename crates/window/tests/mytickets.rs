@@ -525,11 +525,9 @@ fn a_started_ticket_parses_its_work_card_and_stop() {
     assert_eq!(ticket.version_in(&tickets.versions), "1.4");
 
     let story = &rows[1];
-    assert_eq!(
-        story.work.as_ref().map(|work| work.key.as_str()),
-        Some("API-182")
-    );
+    assert!(story.work.is_none(), "its worked subtask has the bar");
     assert!(story.stop && story.card.is_none());
+    assert!(story.has_card(), "its card holds Stop");
     assert_eq!(
         story.version_in(&tickets.versions),
         "0.0",
@@ -703,24 +701,62 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
 }
 
 #[test]
-fn a_started_story_shows_the_bar_of_its_worked_subtask_above_its_subtasks() {
+fn a_started_story_shows_no_bar_and_its_worked_subtask_shows_its_own() {
     let (mut harness, _, _) = started_window("started-story.json");
-    assert!(harness
-        .query_by_label("Show the void flag on the page")
-        .is_none());
     harness.get_by_label("Void the market").click();
     harness.run_steps(3);
+    harness.get_by_label("Keep the void flag in the order");
+    assert!(
+        harness.query_by_label(BUILD_STEPS).is_none(),
+        "the story's card carries no bar of its subtask"
+    );
+    harness
+        .get_by_label("Show the void flag on the page")
+        .click();
+    harness.run_steps(3);
     let bar = harness.get_by_label(BUILD_STEPS).rect();
-    harness.get_by_label("API-182");
-    let first = harness
-        .get_by_label("Keep the void flag in the order")
-        .rect();
-    let second = harness
+    let row = harness
         .get_by_label("Show the void flag on the page")
         .rect();
+    assert!(bar.min.y >= row.max.y, "the bar stands under its own row");
+}
+
+#[test]
+fn a_story_with_a_worked_subtask_keeps_stop_in_its_card() {
+    let (mut harness, _, actions) = started_window("started-story-stop.json");
+    harness.get_by_label("Void the market").click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Stop the work on API-180?");
     assert!(
-        bar.max.y <= first.min.y && bar.max.y <= second.min.y,
-        "the bar stands above the subtasks"
+        actions.lock().unwrap().is_empty(),
+        "nothing is sent before the answer"
+    );
+}
+
+#[test]
+fn a_ticket_row_shows_its_title_on_hover_only_when_cut() {
+    let mut tickets = started_world();
+    let long = "Void the market state and keep it voided ".repeat(8);
+    let long = long.trim_end().to_string();
+    tickets.groups[0].rows[0].title.clone_from(&long);
+    let (mut harness, _, _) = window_with("ticket-title-cut.json", vec![Ok(tickets)]);
+    harness.get_by_label(&long).hover();
+    harness.run_steps(8);
+    assert_eq!(
+        harness.query_all_by_label(&long).count(),
+        2,
+        "the row, and a tooltip of exactly the title"
+    );
+    harness.get_by_label("Void the market").hover();
+    harness.run_steps(8);
+    assert_eq!(
+        harness.query_all_by_label("Void the market").count(),
+        1,
+        "a title that fits has no tooltip"
     );
 }
 

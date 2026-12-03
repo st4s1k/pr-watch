@@ -190,3 +190,125 @@ fn an_open_pr_has_an_on_my_prs_line() {
     assert_eq!(line["text"], "PR #300 · on My PRs");
     assert_eq!(line["href"], "#my-prs/trading/300");
 }
+
+fn pr_row(state: &str) -> Value {
+    json!({"now": {"kind": "pr", "text": "#184 open · your call"},
+        "stage": {"state": state, "word": "PR open", "text": "PR open · PR Watch"}})
+}
+
+#[test]
+fn a_ticket_with_an_open_pr_says_it_once() {
+    let mut drawn = pr_row("pr");
+    said_once(&mut drawn, false, true);
+    assert_eq!(drawn["now"]["text"], "#184 open · your call");
+    assert_eq!(drawn["stage"]["text"], "");
+
+    let mut story = pr_row("pr");
+    said_once(&mut story, false, false);
+    assert_eq!(
+        story["stage"]["text"], "PR open · PR Watch",
+        "a story's stage line counts its subtasks' PRs"
+    );
+}
+
+#[test]
+fn a_done_ticket_does_not_say_done_twice() {
+    let stage = json!({"state": "done", "word": "Done", "text": "Done"});
+    let mut drawn = json!({"status": "Closed", "stage": stage});
+    said_once(&mut drawn, true, true);
+    assert_eq!(drawn["stage"]["text"], "");
+
+    let own = json!({"state": "done", "word": "Done", "text": "Your own task · merged by hand"});
+    let mut kept = json!({"stage": own});
+    said_once(&mut kept, true, true);
+    assert_eq!(
+        kept["stage"]["text"], "Your own task · merged by hand",
+        "a line that says more stays"
+    );
+}
+
+#[test]
+fn the_priority_most_rows_share_is_not_shown() {
+    let mut lines: HashMap<String, Value> = (1..=5)
+        .map(|n| (format!("API-{n}"), json!({"priority": "= Medium"})))
+        .collect();
+    lines.insert("API-6".into(), json!({"priority": "⇈ Highest"}));
+    quiet_priority(&mut lines);
+    let mut shown: Vec<&str> = lines
+        .values()
+        .filter(|line| line["quiet"]["priority"] != true)
+        .filter_map(|line| line["priority"].as_str())
+        .collect();
+    shown.sort_unstable();
+    assert_eq!(shown, ["⇈ Highest"]);
+    assert!(
+        lines.values().all(|line| line["priority"] != ""),
+        "the words stay for Expand"
+    );
+}
+
+#[test]
+fn a_priority_no_majority_shares_stays_on_every_row() {
+    let mut lines: HashMap<String, Value> = [
+        ("API-1", "= Medium"),
+        ("API-2", "↑ High"),
+        ("API-3", "↓ Low"),
+    ]
+    .iter()
+    .map(|(key, word)| (key.to_string(), json!({"priority": word})))
+    .collect();
+    let before = lines.clone();
+    quiet_priority(&mut lines);
+    assert_eq!(lines, before);
+}
+
+#[test]
+fn a_row_in_a_status_fold_does_not_repeat_the_status() {
+    let sprint = json!({"id": 42, "name": "Sprint 42", "state": "active"});
+    let story = json!({"key": "API-1", "status": "Pending", "category": "indeterminate", "mine": true,
+        "sprint": sprint});
+    let sub = json!({"key": "API-2", "status": "Pending", "category": "indeterminate", "mine": true,
+        "sprint": sprint, "parent": {"key": "API-1"}});
+    let units = [Unit {
+        head: &story,
+        subtasks: vec![&sub],
+    }];
+    let lines: HashMap<String, Value> = [&story, &sub]
+        .iter()
+        .map(|row| {
+            let key = row["key"].as_str().unwrap().to_string();
+            (key.clone(), json!({"key": key, "status": "Pending"}))
+        })
+        .collect();
+    let read = json!({"sprints": true, "rows": [story]});
+    let shown = groups(&units, &lines, &read, &Folds::none());
+    let fold = shown
+        .iter()
+        .find(|group| group["id"] == "status:42:pending")
+        .unwrap();
+    assert_eq!(fold["rows"][0]["quiet"]["status"], true);
+    assert_eq!(
+        fold["rows"][0]["status"], "Pending",
+        "the words stay for Expand"
+    );
+    assert!(fold["rows"][0]["subtasks"][0]["quiet"].is_null());
+}
+
+#[test]
+fn a_story_carries_no_bar_and_keeps_its_stop_ask() {
+    let work = json!({"key": "API-2", "parts": []});
+    let subtasks = ["API-2".to_string()];
+    let mut story = json!({});
+    bar_of(
+        &mut story,
+        &Family::new("API-1", &subtasks),
+        Some(work.clone()),
+    );
+    assert_eq!(story["stopAsk"]["title"], "Stop the work on API-1?");
+    assert!(story["work"].is_null(), "the subtask's own row has the bar");
+
+    let mut subtask = json!({});
+    bar_of(&mut subtask, &Family::new("API-2", &[]), Some(work.clone()));
+    assert_eq!(subtask["work"], work);
+    assert_eq!(subtask["stopAsk"]["title"], "Stop the session on API-2?");
+}

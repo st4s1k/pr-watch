@@ -385,6 +385,21 @@ fn expand_opens_the_whole_ticket_with_its_facts_decisions_description_and_commen
 }
 
 #[test]
+fn expand_shows_the_status_and_priority_the_row_leaves_out() {
+    let mut world = stages_world();
+    let story = world.row_mut("API-212").expect("the world has API-212");
+    story.quiet.status = true;
+    story.quiet.priority = true;
+    let (mut harness, _, _) = window_answering("expand-quiet.json", vec![Ok(world)]);
+    harness.run_steps(3);
+    assert!(!has(&harness, "\u{2191} High"), "the row leaves it out");
+    expand_on(&mut harness, "Payouts for voided bets");
+    for words in ["Status", "In Progress", "Priority", "\u{2191} High"] {
+        assert!(has(&harness, words), "{words}");
+    }
+}
+
+#[test]
 fn expand_of_a_subtask_names_its_story_and_a_ticket_with_no_body_has_no_description() {
     let (mut harness, handles) = window("expand-sub.json");
     harness

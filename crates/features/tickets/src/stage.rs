@@ -47,11 +47,12 @@ impl Stage<'_> {
         let claimed = (state == "not_yours")
             .then(|| Claimer::row_of(conn, key))
             .flatten();
-        let whose = match (state.as_str(), blocker) {
-            ("waits", Some(sibling)) => format!("waits for {sibling}"),
-            _ if Ended { state_dir }.of(conn, key).is_some() => "yours".to_string(),
-            _ if ticket.starting(conn).is_some() => "session Starting".to_string(),
-            _ => Self::owner_word(known.owner).to_string(),
+        let whose = if (Ended { state_dir }).of(conn, key).is_some() {
+            "yours"
+        } else if ticket.starting(conn).is_some() {
+            "session Starting"
+        } else {
+            Self::owner_word(known.owner)
         };
         let own = matches!(state.as_str(), "not_yours" | "moving_jira" | "done")
             .then(|| Claims::own_task(conn, key))
@@ -66,6 +67,8 @@ impl Stage<'_> {
             row
         } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {
             builds_by_itself(since)
+        } else if let Some(sibling) = blocker.filter(|_| state == "waits") {
+            format!("Waits for {sibling}")
         } else if whose.is_empty() {
             known.word.to_string()
         } else {

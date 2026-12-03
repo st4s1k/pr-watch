@@ -142,6 +142,27 @@ impl LaneHead {
         Self::with_week(counts, lanes.iter().map(Self::lane_cost).sum(), r)
     }
 
+    pub fn short_workers(r: &serde_json::Value, l: &Lane) -> Option<String> {
+        let own = if l.key == "queue" { "" } else { l.key };
+        let set = crate::read::settings(r)
+            .lanes
+            .get(own)
+            .map_or(1, |s| s.workers);
+        let up = |l: &Lane| l.runner.as_ref().is_ok_and(|r| r.running);
+        let running = u32::from(up(l))
+            + u32::try_from(
+                crate::read::workers(r, l.key, l.title, l.name)
+                    .iter()
+                    .filter(|w| up(w))
+                    .count(),
+            )
+            .unwrap_or(u32::MAX);
+        let by_hand = RowState::paused_by_you(r, l.key).is_some()
+            || l.runner.as_ref().is_ok_and(|r| r.stopped.is_some());
+        (!by_hand && running > 0 && running < set)
+            .then(|| format!("{running} of {set} workers running"))
+    }
+
     pub fn of(l: &Lane, r: &serde_json::Value) -> Head<'static> {
         let (words, tone, busy) = match RowState::paused_by_you(r, l.key) {
             Some(Ok(since)) if since.is_empty() => ("Paused by you".into(), Tone::Warn, false),

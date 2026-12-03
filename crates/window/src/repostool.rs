@@ -405,6 +405,12 @@ impl ReposState {
         self.feed.reread(|| prw.tool_read(ADDRESS.into()));
     }
 
+    pub fn refresh(&mut self, prw: &dyn Prw) {
+        if self.feed.answer.is_some() || self.feed.is_busy() {
+            self.reread(prw);
+        }
+    }
+
     pub fn send(&mut self, key: &str, body: Value, prw: &dyn Prw) {
         self.presses
             .send(key, || prw.tool_post(ADDRESS.into(), body));

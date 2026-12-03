@@ -1,6 +1,45 @@
+use prw_core::door::MoveRow;
+use prw_core::table::{Owner, StateDef, TableDef};
 use serde_json::{json, Value};
 
 use super::Recent;
+
+fn state(id: &'static str, word: &'static str) -> StateDef {
+    StateDef {
+        id,
+        word,
+        owner: Owner::Nobody,
+        limit: None,
+        end: false,
+    }
+}
+
+fn table() -> TableDef {
+    TableDef {
+        name: "pr",
+        states: vec![
+            state("in_review", "In review"),
+            state("check_failing", "Check failing"),
+        ],
+        ..TableDef::default()
+    }
+}
+
+fn moved(from: &str, to: &str) -> MoveRow {
+    MoveRow {
+        id: 1,
+        tbl: "pr".into(),
+        key: "api#7".into(),
+        event: "check_failed".into(),
+        from: from.into(),
+        to: to.into(),
+        by: "check".into(),
+        at: "2026-12-03T14:00:00Z".into(),
+        why: String::new(),
+        version: 2,
+        refused: false,
+    }
+}
 
 fn timeline(count: u64) -> Value {
     let items: Vec<Value> = (1..=count)
@@ -144,4 +183,17 @@ fn a_path_is_cut_the_way_the_page_cuts_it() {
     for (text, cut) in cases {
         assert_eq!(FileNames::of(text), cut, "{text}");
     }
+}
+
+#[test]
+fn a_state_change_names_each_state_in_its_words_not_its_code_name() {
+    let table = table();
+    assert_eq!(
+        Recent::said(&moved("", "in_review"), Some(&table)),
+        "api#7: New → In review (check)"
+    );
+    assert_eq!(
+        Recent::said(&moved("in_review", "check_failing"), Some(&table)),
+        "api#7: In review → Check failing (check)"
+    );
 }

@@ -299,7 +299,6 @@ fn errors_world_parses() {
     let answer = world();
     assert_eq!(answer.summary.open, 2);
     assert_eq!(answer.summary.worst(), Some(Severity::Critical));
-    assert_eq!(answer.path, "/home/user/.pr-watch/pr-watch.db");
     let severities: Vec<Severity> = answer.errors.iter().map(ErrorRow::severity).collect();
     assert_eq!(
         severities,

@@ -605,7 +605,6 @@ fn errors_reads_api_errors() {
     assert_eq!(answer.errors[0].message, "A check failed");
     assert_eq!(answer.errors[0].times, "once · 14:41");
     assert!(!answer.errors[0].resolved);
-    assert_eq!(answer.path, "/state/db");
 }
 
 #[test]

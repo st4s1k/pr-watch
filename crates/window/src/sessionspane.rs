@@ -55,13 +55,6 @@ impl SessionsPane<'_> {
         let t = theme::tokens(ui.ctx());
         if let Some(answer) = &self.state.answer {
             Self::count(ui, answer);
-            if !answer.path.is_empty() {
-                let words = format!(
-                    "From {}, kept as long as the logs, and what runs now",
-                    answer.path
-                );
-                ui.label(RichText::new(words).color(t.muted));
-            }
         }
         if let Some(why) = &self.state.failed {
             let words = format!("Sessions did not answer: {why}");

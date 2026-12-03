@@ -156,7 +156,10 @@ impl<'a> Answer<'a> {
                     Some(self.passes.total(start) / per_point)
                 });
                 let lines = [
-                    UsageWords::share_line(shares[0], shares[1]),
+                    UsageWords::share_line(
+                        shares[0].filter(|_| limits.week.is_none()),
+                        shares[1].filter(|_| limits.window.is_none()),
+                    ),
                     Some(UsageWords::head(&found, now)),
                     found
                         .waiting

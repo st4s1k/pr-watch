@@ -93,7 +93,7 @@ impl QueueRowView<'_> {
                 words.to_string(),
                 theme::regular(theme::SMALL),
                 colour,
-                room,
+                room - reach,
             )
         };
         let mut lines = vec![small(&row.why, row.tone.tone().colour(t))];
@@ -150,15 +150,14 @@ impl QueueRowView<'_> {
             Rect::from_min_size(Pos2::new(x, at), Vec2::new(room, held_height)),
             &mut painted,
         );
-        let strip = Rect::from_min_size(
-            Pos2::new(rect.right() - theme::PAD - presses, top),
-            Vec2::new(presses, theme::ROW),
-        );
-        self.presses(ui, strip, &mut painted);
-        let places = Rect::from_min_size(
-            Pos2::new(rect.right() - theme::PAD - moves, top),
-            Vec2::new(moves, theme::ROW),
-        );
+        let line_one = |wide: f32| {
+            Rect::from_min_size(
+                Pos2::new(rect.right() - theme::PAD - wide, first.y - theme::ROW / 2.0),
+                Vec2::new(wide, theme::ROW),
+            )
+        };
+        self.presses(ui, line_one(presses), &mut painted);
+        let places = line_one(moves);
         self.places(ui, places, &mut painted);
         if opens {
             painted.response = painted.response.on_hover_cursor(CursorIcon::PointingHand);

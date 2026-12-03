@@ -54,9 +54,6 @@ impl ErrorsPane<'_> {
 
     fn head(&self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
-        if let Some(answer) = self.state.answer.as_ref().filter(|a| !a.path.is_empty()) {
-            ui.label(RichText::new(&answer.path).color(t.muted));
-        }
         if let Some(why) = &self.state.failed {
             ui.label(RichText::new(why).color(t.red));
         }

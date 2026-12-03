@@ -21,12 +21,12 @@ enum Word {
     Switch(String, String),
 }
 
-fn words_of<'a>(choices: &'a [Choice], value: &'a str) -> &'a str {
+fn words_of(choices: &[Choice]) -> &str {
     choices
         .iter()
-        .find(|c| c.v == value)
-        .or_else(|| choices.iter().find(|c| c.on))
-        .map_or(value, |c| c.l.as_str())
+        .find(|c| c.on)
+        .or_else(|| choices.iter().find(|c| c.v.is_empty()))
+        .map_or("", |c| c.l.as_str())
 }
 
 fn value_of(choices: &[Choice], words: &str) -> Option<String> {
@@ -231,7 +231,7 @@ impl RulesSection<'_> {
     }
 
     fn levels(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
-        let shown = words_of(choices, "");
+        let shown = words_of(choices);
         toolparts::pick(ui, name, shown, choices).and_then(|words| value_of(choices, &words))
     }
 

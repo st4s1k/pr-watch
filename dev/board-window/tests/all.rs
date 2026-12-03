@@ -24,6 +24,7 @@ mod chain;
 mod chart;
 mod chartfill;
 mod chartlimits;
+mod chartpress;
 mod chatdock;
 mod chatprw;
 mod check;

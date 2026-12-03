@@ -565,3 +565,129 @@ fn the_pointer_resting_on_a_box_says_when_by_whom_and_why_and_a_storys_box_says_
     harness.run_steps(30);
     assert!(has(&harness, "07:00 \u{b7} session"), "when and by whom");
 }
+
+fn crossing_of(
+    a1: [f32; 2],
+    a2: [f32; 2],
+    b1: [f32; 2],
+    b2: [f32; 2],
+) -> Option<(egui::Pos2, bool)> {
+    let (ax, ay) = (a2[0] - a1[0], a2[1] - a1[1]);
+    let (bx, by) = (b2[0] - b1[0], b2[1] - b1[1]);
+    let denom = ax * by - ay * bx;
+    if denom.abs() < 1e-3 {
+        return None;
+    }
+    let (dx, dy) = (b1[0] - a1[0], b1[1] - a1[1]);
+    let t = (dx * by - dy * bx) / denom;
+    let u = (dx * ay - dy * ax) / denom;
+    let eps = 0.01;
+    let interior = (t > eps && t < 1.0 - eps && u > -eps && u < 1.0 + eps)
+        || (u > eps && u < 1.0 - eps && t > -eps && t < 1.0 + eps);
+    if !interior {
+        return None;
+    }
+    let square = (ax * bx + ay * by).abs() < 1e-2;
+    Some((egui::pos2(a1[0] + t * ax, a1[1] + t * ay), square))
+}
+
+#[test]
+fn stages_labels_do_not_overlap_each_other_or_boxes() {
+    use num_traits::ToPrimitive;
+    let ctx = egui::Context::default();
+    prw_window::window::Window::setup(&ctx);
+    let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
+    out.textures_delta.clear();
+    for (name, raw, max_crossings) in [
+        ("pr", STAGES_PR, 5usize),
+        ("story", STAGES_STORY, 0usize),
+        ("ticket", STAGES_TICKET, 0usize),
+    ] {
+        let picture = StagesAnswer::parse(raw).unwrap().picture;
+        let scale = (960.0 / picture.view[2].max(1.0)).min(700.0 / picture.view[3].max(1.0));
+        let size = (prw_ui::theme::MAP_SMALL * scale).max(prw_ui::theme::MAP_MIN_TEXT);
+        let font = prw_ui::theme::regular(size);
+        let labels: Vec<(String, egui::Rect)> = ctx.fonts_mut(|fonts| {
+            picture
+                .arrows
+                .iter()
+                .filter_map(|arrow| {
+                    arrow.label.as_ref().map(|label| {
+                        let mut bounds = egui::Rect::NOTHING;
+                        for (n, line) in label.lines.iter().enumerate() {
+                            let galley = fonts.layout_no_wrap(
+                                line.clone(),
+                                font.clone(),
+                                egui::Color32::WHITE,
+                            );
+                            let w = galley.size().x / scale;
+                            let h = galley.size().y / scale;
+                            if label.rotated {
+                                bounds = bounds.union(egui::Rect::from_min_max(
+                                    egui::pos2(label.x - h * 0.18, label.y - w / 2.0),
+                                    egui::pos2(label.x + h * 0.82, label.y + w / 2.0),
+                                ));
+                            } else {
+                                let y = label.y + 13.0 * n.to_f32().unwrap_or_default();
+                                let left = match label.anchor.as_str() {
+                                    "middle" => label.x - w / 2.0,
+                                    "end" => label.x - w,
+                                    _ => label.x,
+                                };
+                                let top = y - h * 0.82;
+                                bounds = bounds.union(egui::Rect::from_min_max(
+                                    egui::pos2(left, top),
+                                    egui::pos2(left + w, top + h),
+                                ));
+                            }
+                        }
+                        (label.lines.join(" "), bounds)
+                    })
+                })
+                .collect()
+        });
+        for (i, (text_a, rect_a)) in labels.iter().enumerate() {
+            for (text_b, rect_b) in &labels[i + 1..] {
+                assert!(
+                    !rect_a.intersects(*rect_b),
+                    "{name}: label '{text_a}' ({rect_a:?}) overlaps '{text_b}' ({rect_b:?})"
+                );
+            }
+            for one in &picture.boxes {
+                let box_rect =
+                    egui::Rect::from_min_size(egui::pos2(one.x, one.y), egui::vec2(one.w, one.h));
+                assert!(
+                    !rect_a.intersects(box_rect),
+                    "{name}: label '{text_a}' ({rect_a:?}) overlaps box '{}' ({box_rect:?})",
+                    one.title
+                );
+            }
+        }
+        let mut crossings = Vec::new();
+        for (i, arrow_a) in picture.arrows.iter().enumerate() {
+            for arrow_b in &picture.arrows[i + 1..] {
+                for sa in arrow_a.points.windows(2) {
+                    for sb in arrow_b.points.windows(2) {
+                        if let Some((at, square)) = crossing_of(sa[0], sa[1], sb[0], sb[1]) {
+                            crossings.push((at, square));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            crossings.len() <= max_crossings,
+            "{name}: expected at most {max_crossings} crossings, found {}: {crossings:?}",
+            crossings.len()
+        );
+        for (at, square) in &crossings {
+            assert!(*square, "{name}: non-square crossing at {at:?}");
+            for (text, rect) in &labels {
+                assert!(
+                    !rect.expand(6.0).contains(*at),
+                    "{name}: crossing at {at:?} sits under label '{text}' ({rect:?})"
+                );
+            }
+        }
+    }
+}

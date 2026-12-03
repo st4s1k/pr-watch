@@ -9,6 +9,8 @@ pub type Rect = (f64, f64, f64, f64);
 pub const GAP: f64 = 7.0;
 #[cfg(test)]
 pub const CHAR: f64 = 5.7;
+#[cfg(test)]
+pub const LABEL_CHAR: f64 = 6.5;
 const WRAP: usize = 26;
 pub const LINE: f64 = 13.0;
 
@@ -219,7 +221,7 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
 #[cfg(test)]
 pub fn label_box(label: &Label) -> Rect {
     let width = label.lines.iter().map(String::len).max().unwrap_or(0);
-    let width = width.to_f64().unwrap_or_default() * CHAR;
+    let width = width.to_f64().unwrap_or_default() * LABEL_CHAR;
     let (x, y) = label.at;
     if label.rotated {
         return (x - 8.0, y - width / 2.0, x + 8.0, y + width / 2.0);

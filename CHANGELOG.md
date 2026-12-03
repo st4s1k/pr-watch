@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stages arrow labels no longer overlap, and arrows cross less
+
+- **Fixed** Stages draws arrow labels last, so boxes and lines never cover them.
+- **Fixed** Arrow labels in the PR, story and ticket views sit clear of boxes and other labels.
+- **Fixed** The ticket view has no crossing arrows. The PR view keeps at most five square crossings away from labels.
+
 ### The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
 
 - **Fixed** The chat's message box is a darker edge-to-edge section at the bottom with a top line and no border of its own.

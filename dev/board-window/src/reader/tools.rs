@@ -406,10 +406,17 @@ pub fn read(
     }
     let began = r.since.map_or(String::new(), hm);
     let file = queued(kept, tools, &r.item);
+    let tip = if matches!(r.stage, StageName::Build | StageName::Check) {
+        partsrow::tip_of(tools, "tools")
+    } else {
+        String::new()
+    };
     let where_at = partsrow::Where {
         repo: &tools.join(".."),
         plans: &DevHome::of(tools).join("state/plans"),
         lane: "tools",
+        tip: &tip,
+        checks: r.stage == StageName::Check,
     };
     let in_hand = if matches!(r.stage, StageName::Build | StageName::Check) {
         began.as_str()

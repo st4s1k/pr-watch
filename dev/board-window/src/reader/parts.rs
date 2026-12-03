@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartMark {
     Done,
+    Check,
     Hand,
     ToCome,
 }
@@ -21,6 +22,8 @@ pub struct PartLine {
     pub words: String,
     #[serde(default)]
     pub size: String,
+    #[serde(default)]
+    pub at: i64,
 }
 
 const NUMBERS: [&str; 12] = [
@@ -142,8 +145,8 @@ pub(super) fn words_of(s: &str) -> String {
     s[..stop.map_or(s.len(), |(i, _)| i)].trim().to_string()
 }
 
-fn total_of(text: &str) -> Option<u32> {
-    let said = TOTAL.captures_iter(text).find_map(|c| {
+fn total_of(marks: &str) -> Option<u32> {
+    let said = TOTAL.captures_iter(marks).find_map(|c| {
         let said = c[1].to_lowercase();
         said.parse().ok().or_else(|| {
             NUMBERS
@@ -220,7 +223,7 @@ pub fn parts_of(md: &str) -> Option<Parts> {
         .filter_map(|c| c[1].parse::<u32>().ok())
         .fold(listed, u32::max);
     let any_built = BUILT.is_match(&marks) || listed > 0;
-    let total = total_of(&own);
+    let total = total_of(&marks);
     if total.is_none() && !any_built {
         return None;
     }
@@ -280,9 +283,12 @@ pub fn unmet(
 }
 
 pub fn list_line(md: &str) -> String {
-    md.lines()
-        .find(|line| TOTAL.is_match(line))
-        .map_or(String::new(), |line| line.trim().to_string())
+    let marks = marks_text(md);
+    marks
+        .lines()
+        .zip(md.lines())
+        .find(|(mark, _)| TOTAL.is_match(mark))
+        .map_or(String::new(), |(_, line)| line.trim().to_string())
 }
 
 pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
@@ -340,7 +346,8 @@ pub fn running(item: &str, md: &str) -> String {
 }
 
 fn list_of(md: &str) -> Option<String> {
-    let mut lines = md[TOTAL.find(md)?.end()..].lines();
+    let end = TOTAL.find(&marks_text(md))?.end();
+    let mut lines = md[end..].lines();
     let mut list = lines.next().unwrap_or("").to_string();
     if list.trim().trim_matches([':', '.']).is_empty() {
         let next = lines.map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
@@ -460,6 +467,7 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
                 commit: String::new(),
                 words: if said.is_empty() { title } else { said },
                 size: String::new(),
+                at: 0,
             }
         })
         .collect()

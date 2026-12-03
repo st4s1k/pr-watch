@@ -254,6 +254,7 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
             commit: String::new(),
             words: format!("the oak part {n}"),
             size: String::new(),
+            at: 0,
         })
         .collect();
     let parts = PartsRow {

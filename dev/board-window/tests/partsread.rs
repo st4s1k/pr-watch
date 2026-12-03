@@ -1,5 +1,5 @@
 use crate::common;
-use common::{ago, at, commit_at, git, Tools};
+use common::{ago, at, commit_at, commit_by, git, Tools};
 use jiff::tz::TimeZone;
 use prw_dev::reader::parts::{PartLine, PartMark};
 use prw_dev::reader::partsrow::{self, PartsRow, Where};
@@ -18,6 +18,8 @@ fn read_since(t: &Tools, md: &str, title: &str, since: &str) -> PartsRow {
         repo,
         plans: &plans,
         lane: "tools",
+        tip: "",
+        checks: false,
     };
     partsrow::read(
         &mut Kept::default(),
@@ -82,6 +84,7 @@ fn a_done_part_finds_its_commit_by_number() {
                 commit: first[..7].into(),
                 words: "the legs".into(),
                 size: String::new(),
+                at: t1.parse::<jiff::Timestamp>().unwrap().as_second(),
             },
             PartLine {
                 n: 2,
@@ -90,6 +93,7 @@ fn a_done_part_finds_its_commit_by_number() {
                 commit: second[..7].into(),
                 words: "the top".into(),
                 size: String::new(),
+                at: t2.parse::<jiff::Timestamp>().unwrap().as_second(),
             },
             PartLine {
                 n: 3,
@@ -98,6 +102,7 @@ fn a_done_part_finds_its_commit_by_number() {
                 commit: String::new(),
                 words: "the drawer".into(),
                 size: String::new(),
+                at: 0,
             },
         ]
     );
@@ -118,6 +123,9 @@ fn the_plan_goal_names_the_part_in_hand() {
         "# Plan\n\n- **Goal:** sand the elm top.\n",
     );
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
+    let p = read(&t, md, "The oak table: legs and top");
+    assert_eq!(p.list[1].words, "the top");
+    let md = "Built in 2 parts: (1) the legs.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table: legs and top");
     assert_eq!(p.list[1].words, "Goal: sand the elm top.");
 }
@@ -150,6 +158,7 @@ fn an_older_plan_is_not_used() {
         "state/plans/tools-the-birch-bench-seat-and-back.md",
         "Goal: shape the birch back.\n",
     );
+    let md = "Built in 2 parts: (1) the legs.\nPart 1 built 2026-10-27: the legs.\n";
     let p2 = read(&t, md, "The birch bench: seat and back");
     assert_eq!(p2.list[1].words, "Goal: shape the birch back.");
 }
@@ -162,6 +171,8 @@ fn a_failed_git_read_is_a_red_line() {
         repo: Path::new("/nonexistent/repo"),
         plans: &plans,
         lane: "tools",
+        tip: "",
+        checks: false,
     };
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = partsrow::read(
@@ -267,6 +278,8 @@ fn no_build_in_hand_reads_no_goal() {
         repo,
         plans: &plans,
         lane: "tools",
+        tip: "",
+        checks: false,
     };
     let p = partsrow::read(
         &mut Kept::default(),
@@ -305,6 +318,8 @@ fn another_item_s_push_between_two_parts_is_not_counted() {
         repo,
         plans: &plans,
         lane: "tools",
+        tip: "",
+        checks: false,
     };
     let md = "Built in 3 parts: (1) the legs; (2) the top; (3) the drawer.\nPart 1 built 2026-10-27: the legs.\nPart 2 built 2026-10-28: the top.\n";
     let p = partsrow::read(
@@ -423,4 +438,142 @@ fn a_part_on_main_during_the_build_reads_done() {
     );
     assert_eq!(marked(&p, PartMark::Hand), [7, 8, 9, 10, 11, 12, 13]);
     assert_eq!(p.words(false).0, "Parts 7-13 of 13");
+}
+
+const DAY: &str = "2026-11-30";
+const TITLE: &str = "The oak table is sanded";
+const LIST: &str = "Built in 5 parts: 1 legs; 2 top; 3 drawer; 4 doors; 5 a second pass.\n";
+
+fn author(time: &str) -> String {
+    format!("{DAY}T{time}:00+00:00")
+}
+
+fn branch_world(name: &str) -> (Tools, Vec<String>) {
+    let t = Tools::new(name);
+    commit_at(&t, &ago(900), "A base", &[("base.txt", "0")]);
+    on_main(&t);
+    let later = format!("{DAY}T23:00:00+00:00");
+    let shas = [
+        ("02:07", "legs"),
+        ("02:18", "top"),
+        ("02:26", "drawer"),
+        ("10:43", "doors"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (time, what))| {
+        let subject = format!("{TITLE}, part {}: {what}", i + 1);
+        commit_by(&t, &author(time), &later, &subject)
+    })
+    .collect();
+    t.file(
+        "state/plans/tools-the-oak-table-is-sanded.md",
+        "# Plan\n\nGoal: sand every oak part.\n\n## Part 1\n## Part 2\n## Part 3\n## Part 4\n## Part 5\n## Part 6\n",
+    );
+    (t, shas)
+}
+
+fn read_tip(t: &Tools, md: &str, tip: &str, checks: bool) -> PartsRow {
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "tools",
+        tip,
+        checks,
+    };
+    partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "oak-table",
+        md,
+        TITLE,
+        &[],
+        "03:31",
+        at("2026-12-03 14:30"),
+    )
+    .expect("an item in parts")
+}
+
+fn marks(p: &PartsRow) -> Vec<PartMark> {
+    p.list.iter().map(|l| l.mark).collect()
+}
+
+#[test]
+fn a_check_reads_the_branch_parts() {
+    let (t, shas) = branch_world("check-branch");
+    let p = read_tip(&t, LIST, &shas[3], true);
+    assert_eq!(
+        marks(&p),
+        [
+            PartMark::Done,
+            PartMark::Done,
+            PartMark::Done,
+            PartMark::Check,
+            PartMark::Hand
+        ]
+    );
+    for (i, time) in ["02:07", "02:18", "02:26", "10:43"].iter().enumerate() {
+        let iso = author(time);
+        assert_eq!(p.list[i].commit, shas[i][..7], "part {}", i + 1);
+        assert_eq!(p.list[i].when, stamp(&iso));
+        assert_eq!(
+            p.list[i].at,
+            iso.parse::<jiff::Timestamp>().unwrap().as_second()
+        );
+    }
+    let words: Vec<&str> = p.list.iter().map(|l| l.words.as_str()).collect();
+    assert_eq!(words, ["legs", "top", "drawer", "doors", "a second pass"]);
+    assert_eq!((p.part, p.last, p.total), (4, 0, Some(5)));
+    assert_eq!(p.list[4].commit, "");
+}
+
+#[test]
+fn a_running_build_reads_its_branch_parts() {
+    let (t, shas) = branch_world("running-branch");
+    let p = read_tip(&t, LIST, &shas[3], false);
+    assert_eq!(
+        marks(&p),
+        [
+            PartMark::Done,
+            PartMark::Done,
+            PartMark::Done,
+            PartMark::Done,
+            PartMark::Hand
+        ]
+    );
+    assert_eq!((p.part, p.last), (5, 0));
+}
+
+#[test]
+fn the_head_trusts_the_item_list() {
+    let (t, shas) = branch_world("head-list");
+    let p = read_tip(&t, LIST, &shas[3], true);
+    assert_eq!(p.words(false).0, "Part 4 of 5");
+    let md = "Part 1 built 2026-10-27: the legs.\n";
+    let p = read_tip(&t, md, "", false);
+    assert_eq!(p.words(false).0, "Part 2");
+}
+
+#[test]
+fn main_wins_over_the_branch() {
+    let t = Tools::new("main-wins");
+    commit_at(&t, &ago(900), "A base", &[("base.txt", "0")]);
+    let on = commit_at(
+        &t,
+        &ago(800),
+        &format!("{TITLE}, part 1: legs"),
+        &[("a.txt", "1")],
+    );
+    on_main(&t);
+    commit_at(
+        &t,
+        &ago(700),
+        &format!("{TITLE}, part 1: legs again"),
+        &[("b.txt", "2")],
+    );
+    let tip = git(t.path().parent().unwrap(), &ago(0), &["rev-parse", "HEAD"]);
+    let p = read_tip(&t, LIST, &tip, false);
+    assert_eq!(p.list[0].commit, on[..7]);
 }

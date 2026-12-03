@@ -209,3 +209,23 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
     drop(attached);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_tools_workers_build_in_one_shared_twin_and_other_folders_keep_their_own() {
+    let dir = temp("shared");
+    let disk = BuildsDisk::of(&dir.join("home"));
+    let mount = dir.join("home/.pr-watch-dev/prw-builds");
+    for name in ["tools", "tools-2", "tools-11"] {
+        let root = tree(dir.join("work").join(name));
+        assert_eq!(
+            disk.target_for(&root.join("dev/board-window")),
+            Some(mount.join("tools-shared/dev/board-window/target")),
+            "{name}"
+        );
+    }
+    for name in ["app", "toolsy", "tools-x"] {
+        let root = tree(dir.join("work").join(name));
+        assert_eq!(disk.twin(&root), mount.join(name), "{name}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

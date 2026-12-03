@@ -69,12 +69,16 @@ impl ReviewRowView<'_> {
         let left = rect.left() + Self::text_left(self.caret.is_some());
         let right = rect.right() - theme::PAD;
         let (stages, back, title_right) = self.tools(ui, left, right, first);
-        self.title(ui, left, title_right, first);
-        let cut = self.details(ui, left, right, second);
-        let response = if cut {
-            response.on_hover_text(format!("{}\n{}", row.tip(), row.words))
+        let title_cut = self.title(ui, left, title_right, first);
+        let words_cut = self.details(ui, left, right, second);
+        let cut: Vec<&str> = [(title_cut, &row.title), (words_cut, &row.words)]
+            .into_iter()
+            .filter_map(|(cut, text)| cut.then_some(text.as_str()))
+            .collect();
+        let response = if cut.is_empty() {
+            response
         } else {
-            response.on_hover_text(row.tip())
+            response.on_hover_ui(|ui| cut.iter().for_each(|text| _ = ui.label(*text)))
         };
         Painted {
             response,
@@ -111,7 +115,7 @@ impl ReviewRowView<'_> {
         !place.draw(ui) && widgets::link(ui, words, false).on_hover_text(tip).clicked()
     }
 
-    fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
+    fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let mark = match row.checks {
@@ -128,6 +132,7 @@ impl ReviewRowView<'_> {
             right - left - taken,
         );
         let width = galley.size().x;
+        let cut = galley.elided;
         ui.painter()
             .galley(Pos2::new(left, cy - galley.size().y / 2.0), galley, t.text);
         if let Some((icon, colour)) = mark {
@@ -138,6 +143,7 @@ impl ReviewRowView<'_> {
                 colour,
             );
         }
+        cut
     }
 
     fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
@@ -147,6 +153,10 @@ impl ReviewRowView<'_> {
         line.put(&row.repo, theme::regular(theme::BODY), t.muted);
         line.dot();
         line.link(format!("#{} ↗", row.number), &row.url, &row.key);
+        if let Some(size) = row.size() {
+            line.dot();
+            line.put(size, theme::regular(theme::BODY), t.muted);
+        }
         if let Some(by) = row.by() {
             line.dot();
             let tip = (!row.author.is_empty()).then_some(row.author.as_str());

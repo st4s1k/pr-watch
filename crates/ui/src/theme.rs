@@ -315,6 +315,9 @@ impl Palette {
 }
 
 pub const ROW: f32 = 22.0;
+pub const CARD_ROW: f32 = ROW * 2.0;
+pub const CARD_EDGE: f32 = 3.0;
+pub const STORY_GAP: f32 = 14.0;
 pub const HEAD_ROW: f32 = 24.0;
 pub const BAR: f32 = 34.0;
 pub const STATUS: f32 = 24.0;

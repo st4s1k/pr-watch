@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# My PRs: a colour and a word per state, what needs you first, every card folds.
+# My PRs: a colour and a word per state, an edge where it needs you or fails, what needs you first, every card folds.
 
 Amber findings, red behind main
 or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean. These show in the mark and the
@@ -134,3 +134,9 @@ kept row holds open or closed only. Was: A click opens or folds a card until its
 status under 10 s old. Why: the folds looked dead, because each press read the whole state again, 1.7 to 2.9 s. And
 #207 folded itself when its word went green (topic
 my-prs-folds-dead).
+Then (2026-12-03) each PR is a card of two lines, variant B of `my-prs-list-variants`. Line 1 is the PR's number and
+its title, line 2 is muted: the subtask, the repo, the size and the age. The dot, the number and the state stand on
+the card's centre line, and a 14 px gap follows each story. A card that needs you has a 3 px amber edge at its left,
+a failing one a red edge; the rest have none. Was: look A, no coloured edge. Why: the maintainer, 2026-11-24, liked
+C's table most for its structure, but said "let's go with B and see how it goes with link centered"
+(`~/.pr-watch-dev/mockups/my-prs-list-variants/b-two-line-cards.png`). The UX sweep, part 2, built it.

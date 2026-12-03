@@ -574,7 +574,21 @@ impl Card {
         meta
     }
 
-    pub fn meta_tail(&self) -> String {
+    pub fn second_line(&self) -> String {
+        let ticket = self
+            .ticket
+            .as_deref()
+            .filter(|key| !key.is_empty())
+            .unwrap_or("no subtask");
+        let meta = self.meta();
+        if meta.is_empty() {
+            ticket.to_string()
+        } else {
+            format!("{ticket} · {meta}")
+        }
+    }
+
+    fn meta_tail(&self) -> String {
         use std::fmt::Write as _;
         let age = self.age.as_deref().filter(|age| !age.is_empty());
         if self.lines.is_none() && !self.draft && age.is_none() {

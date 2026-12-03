@@ -46,11 +46,7 @@ impl List<'_> {
         let answer = self.answer;
         let mut go = None;
         if !answer.subtasks.is_empty() {
-            Self::heading(
-                ui,
-                &format!("Subtasks \u{b7} {}", answer.subtasks.len()),
-                None,
-            );
+            Self::heading(ui, "Subtasks", None);
             for one in &answer.subtasks {
                 if Self::subtask(ui, one) {
                     go = Some(ListGo::Open(format!("{TICKET}{}", one.key)));

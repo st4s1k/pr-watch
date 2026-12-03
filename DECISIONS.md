@@ -152,7 +152,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A failing check gets a short pass that investigates it and suggests a fix; finding it is code.](decisions/a-failing-check-gets-a-short-pass-that.md)** — 2026-10-08
 - **[Teammates' comments on your PRs show on My PRs and go to your session.](decisions/teammates-comments-on-your-prs-show-on-my-prs-and.md)** — 2026-10-06
 - **[A PR of yours keeps one commit, and your session replies to and resolves review comments by its own rules.](decisions/a-pr-of-yours-keeps-one-commit-and-your-session.md)** — 2026-10-08
-- **[My PRs: a colour and a word per state, what needs you first, every card folds.](decisions/my-prs-a-colour-and-a-word-per-state-what-needs.md)** — 2026-10-08
+- **[My PRs: a colour and a word per state, an edge where it needs you or fails, what needs you first, every card folds.](decisions/my-prs-a-colour-and-a-word-per-state-what-needs.md)** — 2026-10-08
 - **[A My PRs card opens with "Ready" or "Not ready · N left"; its fold lists only the points not green, each with its owner.](decisions/a-my-prs-card-opens-with-ready-or-not-ready-n-left.md)** — 2026-10-19
 - **[A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a conflict.](decisions/a-pr-of-yours-built-on-another-open-pr-is-quiet.md)** — 2026-10-05
 - **[Your PR's card says when its checks fail.](decisions/your-prs-card-says-when-its-checks-fail.md)** — 2026-10-06

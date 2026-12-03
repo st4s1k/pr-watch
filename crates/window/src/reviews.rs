@@ -356,6 +356,10 @@ impl ReviewRow {
         Some(clock::span((now - at).max(0)))
     }
 
+    pub fn size(&self) -> Option<String> {
+        self.lines.map(|lines| format!("{lines} lines"))
+    }
+
     pub fn by(&self) -> Option<&str> {
         [self.author_name.as_str(), self.author.as_str()]
             .into_iter()
@@ -381,13 +385,6 @@ impl ReviewRow {
 
     pub fn opens(&self) -> bool {
         self.card.as_ref().is_some_and(|card| !card.is_empty())
-    }
-
-    pub fn tip(&self) -> String {
-        match self.lines {
-            Some(lines) => format!("{} · {lines} lines", self.title),
-            None => self.title.clone(),
-        }
     }
 }
 

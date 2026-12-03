@@ -9,10 +9,8 @@ use prw_core::store::Connection;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use serde_json::{json, Value};
 
 use crate::card::Card;
-use crate::origin::Origin;
 
 const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
 const WITH_YOURS: [Kind; 5] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review, Kind::Mine];
@@ -173,33 +171,6 @@ impl Members {
             )
         }));
         lines
-    }
-
-    pub fn heads(&self, conn: &Connection, listed: &[Listed]) -> Vec<Value> {
-        self.iter()
-            .map(|one| {
-                let record = &one.record;
-                let running = listed
-                    .iter()
-                    .find(|seen| !record.claude.is_empty() && seen.session == record.claude);
-                let since = record.event_at.max(record.began);
-                let branch = Origin::kept_work(conn, &record.key)["branch"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
-                json!({
-                    "name": record.id,
-                    "role": one.role,
-                    "yours": record.kind == Kind::Mine,
-                    "live": running.is_some(),
-                    "busy": running.is_some_and(|seen| seen.busy),
-                    "updated": running.map_or(since, |seen| seen.updated),
-                    "state": Member::state_word(record),
-                    "since": since,
-                    "branch": branch,
-                })
-            })
-            .collect()
     }
 }
 

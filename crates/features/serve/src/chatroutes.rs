@@ -16,7 +16,6 @@ use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
-use prw_newticket::card::ChatCard;
 use prw_reads::cardtext::CardText;
 use prw_tickets::{CommentSeen, Others};
 use serde_json::{json, Value};
@@ -69,7 +68,6 @@ impl ChatRoutes {
                 let carded = Chat::get(conn, id)
                     .filter(|chat| chat.args["key"].is_string() || chat.args["pr"].is_string());
                 if let Some(chat) = carded {
-                    body["sessions"] = view.sessions(&ChatCard::of(conn, &chat));
                     if let Some(key) = chat.args["key"].as_str() {
                         let asked = chat.args["question"].as_str();
                         if Others::waits(conn, key, asked) {

@@ -310,38 +310,19 @@ fn chat_ticket_row_pictures() {
 }
 
 #[test]
-fn chat_head_pictures() {
+fn chat_empty_pictures() {
     use prw_ui::theme;
     use prw_ui::themes::SPRING;
 
     let Some(folder) = folder() else { return };
-    let now = 1_795_445_160;
-    let sessions = json!([
-        {"name": "PRJ-7-orders-mine", "role": "yours", "yours": true, "live": true, "busy": false,
-            "updated": now - 33 * 60, "state": "idle", "since": now - 3600, "branch": "feature/PRJ-7-retry"},
-        {"name": "PRJ-7-orders-5-fix", "role": "fix#5", "yours": false, "live": true, "busy": true,
-            "updated": now, "state": "working", "since": now - 600, "branch": ""}
-    ]);
     let shots = [
-        (
-            "chat-pr-head",
-            ChatUse::pr("orders#5", Some("PRJ-7")),
-            Some(sessions),
-        ),
-        (
-            "chat-pr-none",
-            ChatUse::pr("orders#5", Some("PRJ-7")),
-            Some(json!([])),
-        ),
-        ("ask-empty", ChatUse::clean(), None),
+        ("chat-pr-none", ChatUse::pr("orders#5", Some("PRJ-7"))),
+        ("ask-empty", ChatUse::clean()),
     ];
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
-        for (name, using, heads) in &shots {
+        for (name, using) in &shots {
             let quiet = told(|body| {
                 body["messages"] = json!([]);
-                if let Some(heads) = heads {
-                    body["sessions"] = heads.clone();
-                }
             });
             let reads = (0..50).map(|_| quiet.clone()).collect();
             let (prw, _) = Watching::new();

@@ -1,4 +1,4 @@
-use super::lanes::{stamp_at, tagged, text};
+use super::lanes::{is_start, stamp_at, tagged, text};
 use super::series::WeekSeries;
 use jiff::Timestamp;
 use std::collections::BTreeSet;
@@ -88,7 +88,7 @@ impl Compare {
         let (mut done, mut open): (Vec<Item>, Option<Item>) = (vec![], None);
         for l in lines {
             let Some(at) = stamp_at(l) else { continue };
-            if l.contains(" start: ") {
+            if is_start(l) {
                 open = Some(Item {
                     from: at,
                     to: at,

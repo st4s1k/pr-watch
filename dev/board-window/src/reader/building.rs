@@ -1,4 +1,4 @@
-use super::lanes::{stamp_at, start_item};
+use super::lanes::{is_start, stamp_at, start_item};
 use super::procs::Proc;
 use super::sessions::{Cost, RunnerSession};
 use jiff::Timestamp;
@@ -31,7 +31,7 @@ pub fn of(
     table: &[Proc],
     now: Timestamp,
 ) -> Option<Building> {
-    let start = lines.iter().rev().find(|l| l.contains(" start: "))?;
+    let start = lines.iter().rev().find(|l| is_start(l))?;
     let s = sessions
         .iter()
         .find(|s| s.lane == lane && matches!(s.label.as_str(), "build" | "plan" | "review"))?;
@@ -61,7 +61,7 @@ pub fn of(
 }
 
 pub fn open_start(lines: &[String]) -> Option<usize> {
-    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
+    let at = lines.iter().rposition(|l| is_start(l))?;
     let ends = |l: &String| {
         [
             "build session:",
@@ -111,7 +111,7 @@ pub fn holds_open(lines: &[String]) -> bool {
 }
 
 pub fn held_item(lines: &[String]) -> Option<(String, Timestamp, String)> {
-    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
+    let at = lines.iter().rposition(|l| is_start(l))?;
     let after = &lines[at + 1..];
     let ends = ["pushed ", "  parked", "stopp", "no progress"];
     let pipelined = lines[at].contains("(while the item before is tested)");

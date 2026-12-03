@@ -1,3 +1,4 @@
+use super::lanes::is_start;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
@@ -31,7 +32,7 @@ impl ShipTimes<'_> {
         let mut began = None;
         for l in self.0 {
             let at = Self::stamp(l);
-            if l.contains(" start: ") && at.is_some() {
+            if is_start(l) && at.is_some() {
                 began = at;
             } else if l.contains("build session: ") && at.is_some() && began.is_some() {
                 if l.contains("build session: READY") {

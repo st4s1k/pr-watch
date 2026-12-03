@@ -4,7 +4,7 @@ use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
-use crate::reader::lanes::{split, start_item, tagged};
+use crate::reader::lanes::{is_start, split, start_item, tagged};
 use crate::reader::log::PastLog;
 use crate::reader::Kept;
 use crate::ship::lane::Lane;
@@ -20,7 +20,7 @@ impl PartBuilt {
         words: &str,
     ) -> Result<String, Error> {
         let no = |why: String| Err(Error::Refused(format!("part-built: {why}")));
-        let Some(start) = lines.iter().rev().find(|l| l.contains(" start: ")) else {
+        let Some(start) = lines.iter().rev().find(|l| is_start(l)) else {
             return no("this lane started no item".into());
         };
         let title = start_item(start).trim().to_string();

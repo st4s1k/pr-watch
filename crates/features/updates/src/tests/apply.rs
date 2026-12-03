@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)]
+
 use prw_core::git::Failed;
 use prw_core::here::Here;
 use prw_core::log;
@@ -74,4 +76,36 @@ fn a_fast_forward_git_refuses_says_not_updated() {
 
     assert_eq!(said["ok"], false);
     assert_eq!(said["message"], "not updated: Not possible to fast-forward");
+}
+
+fn ran(command: &str) -> std::io::Result<std::process::Child> {
+    std::process::Command::new(command).spawn()
+}
+
+#[test]
+fn the_new_app_merges_the_skills_after_the_swap() {
+    let mut world = World::new("new-app-skills");
+    let here = world.app("github.com/acme/pr-watch");
+    let state = world.state_dir.to_string_lossy().into_owned();
+    world
+        .programs
+        .expect_prw()
+        .withf(move |args| args == ["update", "skills", "--state-dir", state.as_str()])
+        .times(1)
+        .returning(|_| ran("true"));
+
+    let said = apply(&world, &here).skills_by_new_app("v1.1.0");
+
+    assert_eq!(said, "skills: merged by v1.1.0");
+}
+
+#[test]
+fn a_new_app_that_cannot_merge_the_skills_says_not_merged() {
+    let mut world = World::new("new-app-skills-fail");
+    let here = world.app("github.com/acme/pr-watch");
+    world.programs.expect_prw().returning(|_| ran("false"));
+
+    let said = apply(&world, &here).skills_by_new_app("v1.1.0");
+
+    assert!(said.starts_with("skills: not merged by v1.1.0"), "{said}");
 }

@@ -235,9 +235,12 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     let done = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(done["ok"], true, "{done}");
     let steps = done["steps"].to_string();
+    assert!(steps.contains("skills: merged by v1.1.0"), "{steps}");
     assert!(
-        steps.contains("1 installed, 1 removed, 0 kept as yours"),
-        "{steps}"
+        up.actions()
+            .contains("1 installed, 1 removed, 0 kept as yours"),
+        "{}",
+        up.actions()
     );
     assert!(state.join("skills/pr-new/SKILL.md").is_file());
     assert!(state.join("skills-base/pr-new/SKILL.md").is_file());

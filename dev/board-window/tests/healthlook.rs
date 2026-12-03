@@ -56,7 +56,7 @@ fn watchdog_and_tools_problems_are_not_saved() {
         ..world()
     };
     HealthLook::run(&mut w);
-    assert!(problems(&w).is_empty());
+    assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn a_cleared_problem_leaves_the_file_and_comes_back_with_a_new_time() {
     w.now += 600;
     w.dev = vec![];
     HealthLook::run(&mut w);
-    assert!(problems(&w).is_empty());
+    assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
     w.now += 600;
     w.dev = vec![problem("left", "x", "maintainer")];
     HealthLook::run(&mut w);
@@ -85,7 +85,7 @@ fn a_look_within_10_min_does_nothing() {
     w.dev = vec![problem("left", "x", "maintainer")];
     w.now += 300;
     HealthLook::run(&mut w);
-    assert!(problems(&w).is_empty());
+    assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
     assert_eq!(w.healthlook()["at"], first);
 }
 
@@ -130,7 +130,7 @@ fn a_failed_read_says_one_line_and_changes_nothing() {
             .count(),
         1
     );
-    assert!(problems(&w).is_empty());
+    assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
 }
 
 #[test]

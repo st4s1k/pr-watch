@@ -248,7 +248,7 @@ fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_s
         ..flow_world(&conflict())
     };
     FlowLook::run(&mut w);
-    assert!(signals(&w).is_empty());
+    assert_eq!(signals(&w), Vec::<Value>::new());
     w.now += 600;
     w.manual = false;
     FlowLook::run(&mut w);
@@ -263,7 +263,7 @@ fn a_quiet_flow_gives_none() {
     assert_eq!(lines(&quiet()), Vec::<String>::new());
     let mut w = flow_world(&quiet());
     FlowLook::run(&mut w);
-    assert!(signals(&w).is_empty());
+    assert_eq!(signals(&w), Vec::<Value>::new());
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn a_signal_is_saved_and_starts_no_session() {
     assert_eq!(signals(&w)[0]["line"], LATE_30);
     w.now += 600;
     FlowLook::run(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::<String>::new());
     let saved = signals(&w);
     assert_eq!(
         (&saved[0]["key"], &saved[0]["kind"], &saved[0]["state"]),
@@ -400,7 +400,7 @@ fn at_most_once_per_10_min() {
     w.moves = Ok(moves(&refused()));
     FlowLook::run(&mut w);
     assert_eq!(w.sinces.len(), 1);
-    assert!(signals(&w).is_empty());
+    assert_eq!(signals(&w), Vec::<Value>::new());
     w.now += 300;
     FlowLook::run(&mut w);
     assert_eq!((w.sinces.len(), signals(&w).len()), (2, 1));
@@ -414,7 +414,7 @@ fn the_macs_sleep_is_no_time_in_a_state() {
         &format!("{} 0\n{NOW} {}\n", NOW - 1800, 28 * 60),
     );
     FlowLook::run(&mut w);
-    assert!(signals(&w).is_empty());
+    assert_eq!(signals(&w), Vec::<Value>::new());
 }
 
 #[test]

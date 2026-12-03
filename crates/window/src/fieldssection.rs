@@ -94,8 +94,7 @@ impl FieldsSection<'_> {
             for part in setting.parts.iter().filter(|part| part.kind.is_tool()) {
                 self.tool_part(ui, setting, part, asks);
             }
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(&setting.help).color(t.muted));
+            Self::help(ui, &setting.help);
             return;
         }
         let lone_switch = matches!(
@@ -119,8 +118,15 @@ impl FieldsSection<'_> {
         for part in &setting.parts {
             self.settings.status(ui, &part.key);
         }
+        Self::help(ui, &setting.help);
+    }
+
+    fn help(ui: &mut Ui, help: &str) {
+        if help.is_empty() {
+            return;
+        }
         ui.add_space(theme::ROW_GAP);
-        ui.label(RichText::new(&setting.help).color(t.muted));
+        ui.label(RichText::new(help).color(theme::tokens(ui.ctx()).muted));
     }
 
     fn table(

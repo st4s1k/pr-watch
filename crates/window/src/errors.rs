@@ -219,7 +219,6 @@ pub enum ErrorsAsk {
     Acknowledge(Acknowledge),
     CheckAgain,
     Reveal(Reveal),
-    Copied,
 }
 
 type Reading = Receiver<Result<ErrorsAnswer, String>>;
@@ -283,7 +282,6 @@ impl ErrorsState {
     pub fn ask(&mut self, prw: &dyn Prw, ask: ErrorsAsk) {
         match ask {
             ErrorsAsk::CheckAgain => self.health.read(prw, true),
-            ErrorsAsk::Copied => {}
             ErrorsAsk::Acknowledge(which) if self.pressing.is_none() => {
                 let answer = prw.acknowledge_errors(which);
                 self.pressing = Some(Pressing {
@@ -306,9 +304,9 @@ impl ErrorsState {
         self.health.next_wait(now)
     }
 
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> Option<String> {
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> Option<Result<String, String>> {
         self.poll_read();
-        let words = self.poll_press(prw);
+        let pressed = self.poll_press(prw);
         if self.health.poll(now) {
             self.read(prw);
         }
@@ -316,7 +314,7 @@ impl ErrorsState {
             self.again = false;
             self.reading = Some(prw.errors());
         }
-        words
+        pressed
     }
 
     fn poll_read(&mut self) {
@@ -339,7 +337,7 @@ impl ErrorsState {
         }
     }
 
-    fn poll_press(&mut self, prw: &dyn Prw) -> Option<String> {
+    fn poll_press(&mut self, prw: &dyn Prw) -> Option<Result<String, String>> {
         let pressing = self.pressing.as_ref()?;
         let result = match pressing.answer.try_recv() {
             Ok(result) => result,
@@ -351,7 +349,6 @@ impl ErrorsState {
         if rereads {
             self.read(prw);
         }
-        let words = result.unwrap_or_else(|why| why);
-        (!words.is_empty()).then_some(words)
+        Some(result)
     }
 }

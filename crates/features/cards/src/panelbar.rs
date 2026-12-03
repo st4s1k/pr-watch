@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use crate::mineentry::{list, text, truthy};
 use crate::status::CHECK_PRESETS;
+use crate::timeline::Timeline;
 
 pub struct PanelBar<'a> {
     answer: &'a Value,
@@ -134,10 +135,19 @@ impl<'a> PanelBar<'a> {
         let steps: Vec<Value> = rows
             .iter()
             .map(|step| {
+                let bars = Timeline(&step["repos"]).bars();
+                let lines: Vec<Value> = list(&step["lines"])
+                    .iter()
+                    .enumerate()
+                    .map(|(at, line)| {
+                        json!({"text": line["text"], "amber": truthy(&line["amber"]),
+                            "bar": bars.get(at).cloned().unwrap_or(Value::Null)})
+                    })
+                    .collect();
                 json!({
                     "key": step["key"], "name": step["name"], "state": step["state"],
                     "seconds": step["seconds"], "summary": step["summary"], "atOnce": step["atOnce"],
-                    "lines": list(&step["lines"]).iter().map(|line| json!({"text": line["text"], "amber": truthy(&line["amber"])})).collect::<Vec<_>>(),
+                    "lines": lines,
                 })
             })
             .collect();

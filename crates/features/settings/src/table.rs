@@ -151,20 +151,32 @@ const EFFORTS: Choices = &[
     ("xhigh", "Extra high"),
     ("max", "Max"),
 ];
+const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Default: Claude Code's own.";
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
 
 macro_rules! model_row {
     ($kind:literal, $name:literal) => {
+        model_row!($kind, $name, "")
+    };
+    ($kind:literal, $name:literal, $help:expr) => {
         Setting {
             name: $name,
             section: "reviews",
             advanced: true,
             group: "",
             jira: false,
-            help: "The model and effort this kind of session starts with. Default: Claude Code's own.",
+            help: $help,
             parts: &[
-                part("Model", concat!("auto_review.models.", $kind, ".model"), Kind::Pick(MODELS)),
-                part("Effort", concat!("auto_review.models.", $kind, ".effort"), Kind::Pick(EFFORTS)),
+                part(
+                    "Model",
+                    concat!("auto_review.models.", $kind, ".model"),
+                    Kind::Pick(MODELS),
+                ),
+                part(
+                    "Effort",
+                    concat!("auto_review.models.", $kind, ".effort"),
+                    Kind::Pick(EFFORTS),
+                ),
             ],
         }
     };
@@ -265,7 +277,7 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Review in the background", "reviews", true, "auto_review.background", "PR Watch starts a Claude Code session by itself for each PR to review, one per worker. Off: only Review now starts one."),
     counted!("Time limit per pass", "reviews", true, "auto_review.session_minutes", "(min)", "A review still running after this long is stopped, and its lock comes off."),
     counted!("Open for questions", "reviews", true, "auto_review.stay_open_minutes", "(min)", "After its pass a review session stays open this long for your questions. 0: it closes at once."),
-    grouped(model_row!("full", "Full review of others' PRs"), "Model per kind of session", false),
+    grouped(model_row!("full", "Full review of others' PRs", MODEL_HELP), "Model per kind of session", false),
     model_row!("recheck", "Recheck of others' PRs"),
     model_row!("mine_first", "Your first private review"),
     model_row!("mine_recheck", "Your private recheck"),

@@ -53,6 +53,7 @@ mod stagelit;
 mod stages;
 mod status;
 mod team;
+mod timeline;
 mod turn;
 pub mod watched;
 

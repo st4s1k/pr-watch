@@ -1,3 +1,4 @@
+use crate::copylink::CopyLink;
 use crate::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
 };
@@ -369,15 +370,9 @@ impl ErrorsPane<'_> {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                 }
             }
-            if Self::named(
-                widgets::link(ui, "Copy details", false),
-                "Copy details",
-                row,
-            )
-            .clicked()
-            {
+            let copy = CopyLink::words(ui, &row.id, "Copy details");
+            if Self::named(CopyLink::show(ui, &row.id, "Copy details"), copy, row).clicked() {
                 ui.ctx().copy_text(row.text.clone());
-                *ask = Some(ErrorsAsk::Copied);
             }
             if !row.acknowledged
                 && Self::named(

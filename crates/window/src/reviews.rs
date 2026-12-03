@@ -1,3 +1,4 @@
+use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
 use crate::myprs::{null_default, Cover, Run};
@@ -219,7 +220,7 @@ pub enum HeldGo {
 impl Held {
     pub fn links(&self, ui: &mut Ui, pending: &Pending, list: Listed) -> Option<HeldGo> {
         let mut go = None;
-        let copy = widgets::link(ui, &self.copy.words, false).on_hover_text(&self.copy.tip);
+        let copy = CopyLink::show(ui, &self.key, &self.copy.words).on_hover_text(&self.copy.tip);
         if copy.clicked() {
             go = Some(HeldGo::Copy(self.prompt.clone()));
         }

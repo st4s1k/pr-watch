@@ -186,9 +186,14 @@ impl MergedState {
         });
     }
 
-    pub fn poll(&mut self, prw: &dyn Prw, shown: bool, repo: Option<&str>) -> Option<String> {
+    pub fn poll(
+        &mut self,
+        prw: &dyn Prw,
+        shown: bool,
+        repo: Option<&str>,
+    ) -> Option<Result<String, String>> {
         self.opened(prw, shown, repo);
-        let mut said = None;
+        let mut answered = None;
         for mut one in std::mem::take(&mut self.pressing) {
             let result = match one.answer.try_recv() {
                 Ok(result) => result,
@@ -201,20 +206,14 @@ impl MergedState {
                 }
             };
             self.finished(&mut one, &result);
-            let words = match result {
-                Ok(words) => words,
-                Err(why) => why,
-            };
-            if !words.is_empty() {
-                said = Some(words);
-            }
+            answered = Some(result);
             self.reading = None;
             self.again = false;
             let repo = self.repo.clone();
             self.read(prw, repo.as_deref());
         }
         self.take_answer(prw);
-        said
+        answered
     }
 
     fn finished(&mut self, one: &mut Pressing, result: &Result<String, String>) {

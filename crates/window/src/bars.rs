@@ -489,13 +489,7 @@ impl Bars<'_> {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::STATUS_GAP;
-                    if !self.app.said.is_empty() {
-                        ui.label(
-                            RichText::new(self.app.said.as_str())
-                                .size(theme::STATUS_TEXT)
-                                .color(t.muted),
-                        );
-                    }
+                    self.failure(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.version(ui);
                         let answer = self.app.state.queue.answer.as_ref();
@@ -511,6 +505,30 @@ impl Bars<'_> {
                     });
                 });
             });
+    }
+
+    fn failure(&mut self, ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        let Some(words) = self.app.said.words() else {
+            if let Some(waiting) = self.app.said.waiting() {
+                ui.label(
+                    RichText::new(waiting)
+                        .size(theme::STATUS_TEXT)
+                        .color(t.muted),
+                );
+            }
+            return;
+        };
+        let words = RichText::new(words).size(theme::STATUS_TEXT).color(t.red);
+        ui.label(words);
+        let close = egui::Button::new(RichText::new("\u{d7}").color(t.red))
+            .frame(false)
+            .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
+        let response = ui.add(close);
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Close the failure"));
+        if response.on_hover_text("Close").clicked() {
+            self.app.said.close();
+        }
     }
 
     fn queue_item(ui: &mut Ui, bar: &QueueBar) -> Response {

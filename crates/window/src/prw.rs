@@ -300,7 +300,7 @@ pub enum ToldError {
     },
 }
 pub trait Prw {
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         std::sync::mpsc::channel().1
     }
 

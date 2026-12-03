@@ -146,7 +146,7 @@ impl Prw for Fake {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 

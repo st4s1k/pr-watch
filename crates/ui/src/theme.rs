@@ -394,6 +394,7 @@ pub const CONTROL_HIGH: f32 = 22.0;
 pub const STEP_BAR_HIGH: f32 = 4.0;
 pub const STEP_BAR_GAP: f32 = 2.0;
 pub const STEP_BAR_CORNER: u8 = 1;
+pub const TIMELINE_WIDTH: f32 = 120.0;
 pub const ASK_WIDTH: f32 = 380.0;
 pub const DIALOG_WIDTH: f32 = 420.0;
 pub const DIALOG_LIST: f32 = 264.0;

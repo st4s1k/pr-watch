@@ -83,6 +83,10 @@ Their source is "The app's look has one page of rules".
   Apple HIG for the window, the keys and a dialog's button order. IntelliJ for the devboard and Settings'
   checkboxes. Material for nothing. A case the page has no rule for takes that area's system, and the mockup
   says so.
+- **The status bar's left words.** A press that works says nothing there: its result shows where it was pressed.
+  A refused press shows its words in red with a ×. They stay until the × or until the same press works. A press
+  that still runs shows its marker at its own control, and "Checking…" at the left until the check answers (DECISIONS "The window never waits"). The UX sweep, part 4,
+  2026-12-03.
 
 ## The devboard
 

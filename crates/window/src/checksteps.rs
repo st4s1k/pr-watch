@@ -1,5 +1,5 @@
-use crate::panel::{PanelCheck, PanelStep};
-use eframe::egui::{Align, Layout, RichText, Ui};
+use crate::panel::{PanelCheck, PanelSpan, PanelStep};
+use eframe::egui::{self, Align, Layout, Rect, RichText, Sense, Ui};
 use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
 
@@ -76,7 +76,28 @@ impl CheckSteps<'_> {
             ui.horizontal(|ui| {
                 ui.add_space(theme::ICON);
                 ui.label(RichText::new(&line.text).color(colour));
+                if let Some(span) = line.bar {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        Self::timeline(ui, span, line.amber);
+                    });
+                }
             });
         }
+    }
+
+    fn timeline(ui: &mut Ui, span: PanelSpan, amber: bool) {
+        let t = theme::tokens(ui.ctx());
+        let size = egui::vec2(theme::TIMELINE_WIDTH, theme::STEP_BAR_HIGH);
+        let (track, _) = ui.allocate_exact_size(size, Sense::hover());
+        let corner = theme::STEP_BAR_CORNER;
+        ui.painter().rect_filled(track, corner, t.raised);
+        let x = |at: f32| track.left() + track.width() * at.clamp(0.0, 1.0);
+        let right = x(span.to);
+        let left = x(span.from)
+            .min(right - theme::STEP_BAR_HIGH)
+            .max(track.left());
+        let bar = Rect::from_x_y_ranges(left..=right, track.y_range());
+        let colour = if amber || span.slow { t.amber } else { t.blue };
+        ui.painter().rect_filled(bar, corner, colour);
     }
 }

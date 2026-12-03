@@ -84,7 +84,7 @@ impl Prw for Panelled {
         receive
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         channel().1
     }
     fn my_prs(&self) -> Reply<MyPrs> {

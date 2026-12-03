@@ -370,12 +370,12 @@ impl Served {
 }
 
 impl Prw for Served {
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         self.on_thread(|state_dir| {
-            match prw_serve::Serve::of(state_dir).press(LoopButton::Run, false) {
-                Ok(said) => said.trim_end().to_string(),
-                Err(failure) => failure.line,
-            }
+            prw_serve::Serve::of(state_dir)
+                .press(LoopButton::Run, false)
+                .map(|said| said.trim_end().to_string())
+                .map_err(|failure| failure.line)
         })
     }
 

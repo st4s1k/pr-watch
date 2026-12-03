@@ -808,7 +808,7 @@
       {
         "advanced": true,
         "group": "Model per kind of session",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "Each kind of session here starts with the model and effort on its row. Default: Claude Code's own.",
         "name": "Full review of others' PRs",
         "parts": [
           {
@@ -880,7 +880,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Recheck of others' PRs",
         "parts": [
           {
@@ -952,7 +952,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Your first private review",
         "parts": [
           {
@@ -1024,7 +1024,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Your private recheck",
         "parts": [
           {
@@ -1096,7 +1096,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Description-only pass",
         "parts": [
           {
@@ -1168,7 +1168,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Conflict pass",
         "parts": [
           {
@@ -1240,7 +1240,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Failing-check pass",
         "parts": [
           {
@@ -1312,7 +1312,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Answering your session",
         "parts": [
           {
@@ -1384,7 +1384,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Planning a ticket",
         "parts": [
           {
@@ -1456,7 +1456,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "help": "",
         "name": "Building a ticket",
         "parts": [
           {

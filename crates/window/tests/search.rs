@@ -426,9 +426,9 @@ impl Prw for Searching {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         self.checks.fetch_add(1, Ordering::SeqCst);
-        answered("Checked".into())
+        answered(Ok("Checked".into()))
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {

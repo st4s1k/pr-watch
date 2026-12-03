@@ -55,6 +55,10 @@ fn the_count_is_your_turn_and_what_needs_your_call() {
     assert_eq!(panel["needsYou"], 1);
     assert_eq!(panel["count"], 3);
     assert_eq!(panel["line"], "1 needs your call · 2 PRs: your turn");
+    assert_eq!(
+        panel["panelLine"], "1 needs your call",
+        "the tile says your turn"
+    );
 }
 
 #[test]
@@ -389,4 +393,15 @@ fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
     let mut down = state(vec![], vec![]);
     down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
     assert_eq!(at(&Panel::of(&down, now())), Value::Null);
+}
+
+#[test]
+fn the_panel_line_leaves_your_turn_to_its_tile() {
+    let panel = Panel::of(&state(vec![pr(1, "me"), pr(2, "me")], vec![]), now());
+    assert_eq!(panel["panelLine"], "", "the tile already says 2 your turn");
+    assert_eq!(panel["line"], "2 PRs: your turn", "the menu has no tiles");
+    assert_eq!(panel["tip"], "PR Watch: 2 PRs: your turn");
+
+    let quiet = Panel::of(&state(vec![pr(1, "author")], vec![]), now());
+    assert_eq!(quiet["panelLine"], "Nothing waits for you");
 }

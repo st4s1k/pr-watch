@@ -303,7 +303,11 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
-  does the same. The status bar says "Checking…", then the answer.
+  does the same. The state in the top bar says **Checking** and its step. The status bar says "Checking…" at its left until the answer. A check that fails says why in red at
+  the left of the status bar. The words stay until their **×**, or until a check works. A press that works says
+  nothing there. A press that fails says why there too, until its **×** or until the same press works.
+  A click on the state shows the check's steps. Under **Read GitHub**, each repo's line has a bar where its read ran,
+  on one time axis. Amber marks a slow or failed read.
 - The search popup finds as you type, in groups: actions, Settings sections, your PRs and your tickets (tickets only while
   Jira is signed in). **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it on
   everything, **Cmd+Shift+F** on PRs and tickets only, and **Cmd+F** on what the pane you used last holds (PRs in My PRs,

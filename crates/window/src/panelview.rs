@@ -143,13 +143,13 @@ impl PanelView {
                         .color(t.muted)
                         .font(theme::regular(theme::BADGE_TEXT)),
                 );
-            } else {
+            } else if !answer.panel_line.is_empty() {
                 let tone = if answer.needs_you > 0 {
                     Tone::Amber
                 } else {
                     Tone::Muted
                 };
-                ui.label(RichText::new(&answer.line).color(tone.colour(t)));
+                ui.label(RichText::new(&answer.panel_line).color(tone.colour(t)));
             }
             if let Some(why) = failed {
                 ui.label(RichText::new(why).color(t.red));
@@ -314,6 +314,7 @@ impl PanelView {
             t.text,
             right_x - title_x - theme::SMALL_GAP,
         );
+        let cut = title.elided;
         let middle = rect.center().y;
         ui.painter().galley(
             egui::pos2(rect.left() + pad, middle - repo.size().y / 2.0),
@@ -330,10 +331,12 @@ impl PanelView {
             right,
             t.muted,
         );
-        let hover = format!("{} #{}: {}", row.repo, row.number, row.title);
-        let response = response
-            .on_hover_text(hover)
-            .on_hover_cursor(CursorIcon::PointingHand);
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
+        let response = if cut {
+            response.on_hover_text(row.title.as_str())
+        } else {
+            response
+        };
         response.clicked().then(|| row.url.clone())
     }
 

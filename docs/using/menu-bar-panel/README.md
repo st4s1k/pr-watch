@@ -35,14 +35,14 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 - **The state**, between two thin lines: "2 min ago" (in Manual too), "Checking", "no check yet",
   "Paused · can't reach GitHub since 12:36" (the menu-bar icon dims, as in Manual; both once the drop has lasted a
   minute, a shorter one shows nothing), "Can't reach …", in full, on a second line when long (the dot stays on the first line). As the panel opens it says "Updating…" until fresh data comes (3 s at most),
-  never an old "data from".
+  never an old "data from". Under it, what needs your call ("2 need your call"); your turn stays in its count.
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some need you). A click
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("starting" while a free
   worker takes it, "next", "2nd") or the state of its private review ("2 findings", "behind main", "test failed" while a check GitHub requires
   fails and nothing more urgent shows). On hover, its card's buttons: **Review now** (on every row no review runs on), **Go
   first** (while every worker of its queue is busy), **Approve**, **Stop**, **End session**, **Copy prompt**, **Rebase now**, and **GitHub ↗**. A click on the row opens the PR
-  on GitHub. Past 5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
+  on GitHub. A cut title shows in full on hover. Past 5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
 - A new release, with **Update**.
 - **Switches**: **Automatic review**, **Notifications**, **Auto-rebase**, **Private review**. A click
   anywhere on the row flips it, except on its **?**, which says what the switch does on and off, and its default

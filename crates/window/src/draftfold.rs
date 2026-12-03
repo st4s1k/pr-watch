@@ -1,12 +1,10 @@
+use crate::copylink::CopyLink;
 use crate::folds::Folds;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::DraftRef;
 use eframe::egui::{self, Pos2, RichText, Role, Sense, Ui, WidgetInfo};
 use prw_ui::theme;
 use prw_ui::widgets;
-use std::time::Duration;
-
-const COPIED_FOR: Duration = Duration::from_secs(2);
 
 pub struct DraftFold<'a> {
     pub draft: &'a DraftRef,
@@ -79,17 +77,8 @@ impl DraftFold<'_> {
     }
 
     fn copy(ui: &mut Ui, text: &str) {
-        let id = ui.make_persistent_id(("draft copied", text));
-        let now = ui.input(|i| i.time);
-        let at: Option<f64> = ui.data(|d| d.get_temp(id));
-        let copied = at.is_some_and(|at| now - at < COPIED_FOR.as_secs_f64());
-        if copied {
-            ui.ctx().request_repaint_after(COPIED_FOR);
-        }
-        let words = if copied { "Copied" } else { "Copy" };
-        if widgets::link(ui, words, false).clicked() {
+        if CopyLink::show(ui, text, "Copy").clicked() {
             ui.ctx().copy_text(text.to_string());
-            ui.data_mut(|d| d.insert_temp(id, now));
         }
     }
 }

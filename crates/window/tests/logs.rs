@@ -500,7 +500,7 @@ fn show_the_file_posts_its_log_once() {
         seen.lock().unwrap().revealed,
         [Reveal::Log(LogName::Events)]
     );
-    assert_eq!(harness.state().said, "Shown in Finder");
+    assert_eq!(harness.state().said.words(), None);
 }
 
 #[test]

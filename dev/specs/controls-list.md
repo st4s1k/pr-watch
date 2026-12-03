@@ -15,6 +15,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Settings gear (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Settings
 - Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance · window: Top bar › Theme
 - Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: Status bar › What's new
+- A refused press's words in red at the left of the status bar, until its × or until the same press works (button) · no request · rust-switch · test: controls · window: Status bar › Close the failure
 - Update available, Install (button) · `POST /api/update` · rust-install · test: updates · window: Top bar › Update now
 - Check for updates (link) · `POST /api/update/check` · rust-install · test: updates · window: Settings › Check for updates
 - What's new, Don't show this after updates (switch) · `POST /api/action whats-new` · rust-settings · test: settings · window: Settings › Show What's new · sends POST /api/settings/set update_show_whats_new

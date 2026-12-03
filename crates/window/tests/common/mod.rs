@@ -196,7 +196,7 @@ impl Prw for Jira {
         receive
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 

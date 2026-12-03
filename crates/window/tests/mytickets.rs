@@ -49,7 +49,15 @@ fn the_world_parses_into_groups_rows_and_subtasks() {
     let rows = &tickets.groups[1].rows;
     let story = &rows[0];
     let subtasks: Vec<&str> = story.subtasks.iter().map(|row| row.key.as_str()).collect();
-    assert_eq!(subtasks, ["API-32", "API-33"]);
+    assert_eq!(subtasks, ["API-32", "API-33", "API-34"]);
+    let prs: Vec<(&str, &str)> = story.subtasks[0]
+        .prs
+        .iter()
+        .map(|pr| (pr.tone.as_str(), pr.text.as_str()))
+        .collect();
+    assert_eq!(prs, [("run", "PR #194"), ("", "PR #197 · merged")]);
+    assert!(story.subtasks[2].opens(), "a subtask with PRs opens");
+    assert!(!story.subtasks[1].opens(), "one with none does not");
 
     let you = story.now.as_ref().expect("the story has an owner line");
     assert_eq!(
@@ -58,8 +66,8 @@ fn the_world_parses_into_groups_rows_and_subtasks() {
     );
     let stage = story.stage.as_ref().expect("the story has a step line");
     assert_eq!(
-        (stage.text.as_str(), stage.reminded.as_str()),
-        ("Plan · yours", "reminded 17:05")
+        (stage.text.as_str(), stage.reminded.as_str(), stage.yours),
+        ("Plan · yours", "reminded 17:05", true)
     );
     assert!(story.subtasks[1].now.is_none(), "a null owner line is none");
     assert!(rows[1].comment.is_some());
@@ -896,4 +904,61 @@ fn the_chats_are_asked_for_the_keys_of_each_answer() {
         "the keys of the second answer"
     );
     assert_eq!(chat_reads(&prw).len(), 2);
+}
+
+const STORY: &str = "Rotate the keys of the upload client";
+const SUBTASK: &str = "Keep the old keys for one release";
+
+fn height(harness: &Harness<'static, App>, title: &str) -> f32 {
+    harness.get_by_label(title).rect().height()
+}
+
+fn story_open(name: &str) -> Harness<'static, App> {
+    let (mut harness, _) = tickets_window(name, vec![]);
+    harness.get_by_label(STORY).click();
+    harness.run_steps(3);
+    harness
+}
+
+#[test]
+fn a_subtask_with_prs_opens_to_a_row_per_pr() {
+    let mut harness = story_open("subtask-prs.json");
+    assert!(harness.query_by_label("PR #194").is_none());
+    harness.get_by_label(SUBTASK).click();
+    harness.run_steps(3);
+    harness.get_by_label("PR #194");
+    harness.get_by_label("PR #197 · merged");
+    harness.get_by_label(SUBTASK).click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("PR #197 · merged").is_none(),
+        "a second click takes them away"
+    );
+}
+
+#[test]
+fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
+    let mut harness = story_open("subtask-pr-line.json");
+    assert_eq!(
+        height(&harness, SUBTASK),
+        theme::ROW * 2.0,
+        "first line, PR line"
+    );
+    harness.get_by_label(SUBTASK).click();
+    harness.run_steps(3);
+    assert_eq!(
+        height(&harness, SUBTASK),
+        theme::ROW,
+        "the PR rows under it say it"
+    );
+}
+
+#[test]
+fn a_yours_stage_joins_the_you_line() {
+    let (harness, _) = tickets_window("yours-stage.json", vec![]);
+    assert_eq!(
+        height(&harness, STORY),
+        theme::ROW * 2.0,
+        "first line, then the You: line with its reminder"
+    );
 }

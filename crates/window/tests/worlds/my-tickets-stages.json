@@ -95,7 +95,7 @@
               "points": "3 pts",
               "priority": "= Medium",
               "ptone": "medium",
-              "now": { "kind": "pr", "tone": "run", "label": "", "text": "PR #195 · on My PRs" },
+              "now": { "kind": "pr", "tone": "run", "label": "", "text": "PR #195" },
               "map": true,
               "side": { "type": "Sub-task", "sprint": "Sprint 24", "points": "3", "assignee": "Sam Ortiz", "parent": { "key": "API-212", "title": "Payouts for voided bets", "url": "https://jira.example/browse/API-212" }, "doc": null, "decisions": [] }
             }

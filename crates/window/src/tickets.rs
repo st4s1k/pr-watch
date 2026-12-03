@@ -89,6 +89,8 @@ pub struct TicketRow {
     #[serde(deserialize_with = "null_default")]
     pub ptone: String,
     pub now: Option<OwnerLine>,
+    #[serde(deserialize_with = "null_default")]
+    pub prs: Vec<OwnerLine>,
     pub stage: Option<Note>,
     pub comment: Option<Note>,
     #[serde(deserialize_with = "null_default")]
@@ -252,6 +254,8 @@ pub struct CardPrs {
 #[serde(default)]
 pub struct OwnerLine {
     #[serde(deserialize_with = "null_default")]
+    pub kind: String,
+    #[serde(deserialize_with = "null_default")]
     pub tone: String,
     #[serde(deserialize_with = "null_default")]
     pub label: String,
@@ -266,6 +270,8 @@ pub struct Note {
     pub text: String,
     #[serde(deserialize_with = "null_default")]
     pub reminded: String,
+    #[serde(deserialize_with = "null_default")]
+    pub yours: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -362,13 +368,32 @@ impl Tickets {
     }
 }
 
+fn first_word(words: &str) -> &str {
+    words.split(' ').next().unwrap_or_default()
+}
+
 impl TicketRow {
     pub fn is_story(&self) -> bool {
         !self.subtasks.is_empty()
     }
 
     pub fn opens(&self) -> bool {
-        self.is_story() || self.work.is_some()
+        self.is_story() || self.work.is_some() || !self.prs.is_empty()
+    }
+
+    pub fn priority_mark(&self) -> &str {
+        first_word(&self.priority)
+    }
+
+    pub fn points_number(&self) -> &str {
+        first_word(&self.points)
+    }
+
+    pub fn points_tip(&self) -> String {
+        match self.points_number() {
+            "1" => "1 story point".into(),
+            number => format!("{number} story points"),
+        }
     }
 
     pub fn has_card(&self) -> bool {
@@ -378,6 +403,7 @@ impl TicketRow {
     pub fn owner(&self) -> Option<Cow<'_, OwnerLine>> {
         match &self.jira {
             Some(line) if line.ask.is_some() || line.stuck => Some(Cow::Owned(OwnerLine {
+                kind: String::new(),
                 tone: "you".into(),
                 label: "You:".into(),
                 text: line.text.clone(),

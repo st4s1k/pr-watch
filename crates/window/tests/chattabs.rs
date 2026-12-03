@@ -123,7 +123,7 @@ fn plus_opens_a_new_tab_with_no_context() {
 }
 
 #[test]
-fn the_placeholder_names_the_session_before_it_starts() {
+fn the_placeholder_is_message_and_never_names_the_session() {
     let mut named: Value = serde_json::from_str(CHAT_WORLD).unwrap();
     named["session"] = json!("SHOP-4664-ticket-chat");
     let (prw, _seen) = Watching::new();
@@ -137,11 +137,13 @@ fn the_placeholder_names_the_session_before_it_starts() {
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-4664"));
     let tab = harness.state().state.chats.current().unwrap();
-    let session = &tab.thread.as_ref().unwrap().session;
-    assert_eq!(ChatBox::hint("", session), "Message SHOP-4664-ticket-chat");
-    assert_eq!(ChatBox::hint("", ""), "Message");
     assert_eq!(
-        ChatBox::hint("Its session starts in the new repo", session),
+        tab.thread.as_ref().unwrap().session,
+        "SHOP-4664-ticket-chat"
+    );
+    assert_eq!(ChatBox::hint(""), "Message");
+    assert_eq!(
+        ChatBox::hint("Its session starts in the new repo"),
         "Its session starts in the new repo"
     );
 }

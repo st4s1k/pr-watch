@@ -2,6 +2,7 @@ use super::lines::Line;
 use super::logs::Logs;
 use super::week::Reading;
 use super::{World, DAY, WEEK};
+use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::io::Read;
@@ -10,12 +11,16 @@ use std::path::Path;
 pub struct ChatRoom;
 
 impl ChatRoom {
+    pub fn room(used: f64, now: i64, reset: i64, tz: &TimeZone) -> (Line, i64, f64) {
+        let line = Line::week(used, now, reset);
+        let until = Line::next_day(Line::day_start(now, reset, tz), reset, tz).min(reset);
+        (line, until, line.climb(until))
+    }
+
     pub fn words(w: &World, now: i64) -> Option<String> {
         let rows = Logs::new(w).since(now - WEEK);
         let (used, reset) = Reading::week_now(w, now, &rows)?;
-        let l = Line::week(used, now, reset);
-        let until = Line::next_day(Line::day_start(now, reset, &w.tz), reset, &w.tz).min(reset);
-        let room = l.climb(until);
+        let (l, until, room) = Self::room(used, now, reset, &w.tz);
         let date = |at: i64| w.said(at, "%Y-%m-%d");
         let when = if date(until) == date(now) {
             w.said(until, "today %H:%M")

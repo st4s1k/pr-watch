@@ -10,8 +10,9 @@ use prw_dev::cmds::usage::workday::Reserve;
 use prw_dev::gatewords::GateWords;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::Usage;
-use prw_dev::Recorder;
+use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 fn read_in(mode: &str) -> Value {
     let mut r = saved();
@@ -296,4 +297,23 @@ fn the_status_line_and_the_devboard_say_the_same_reserve() {
         board.iter().any(|w| w.contains(&reserve.words())),
         "the devboard: {board:?}"
     );
+}
+
+fn pick_workdays(day: bool) -> Vec<String> {
+    let rec = Recorder::new();
+    let mut b = Board::running(read_in("calendar"), Arc::new(rec.clone()));
+    if day {
+        b.picks.insert("chart".into(), "Day".into());
+    }
+    let mut h = common::drawn_from(b, WIDE);
+    choose(&mut h, "builds may use", "all but my work days");
+    common::wait_for(&mut h, &rec, 1);
+    rec.calls()
+}
+
+#[test]
+fn the_day_view_has_the_mode_pick_and_it_sets_the_gate() {
+    let day = pick_workdays(true);
+    assert_eq!(day, [r#"gate-set {"mode":"workdays"}"#]);
+    assert_eq!(day, pick_workdays(false), "the same as in the week view");
 }

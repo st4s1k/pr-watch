@@ -38,11 +38,13 @@ impl UsageCard {
                 let day = b.picks.get("chart").is_some_and(|p| p == "Day");
                 if let Err(why) = &u.series {
                     ui.label(RichText::new(why).color(RED));
+                    ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
                 } else if day {
                     crate::dayview::DayView::day(ui, b, &u);
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         Self::chart_pick(ui, b);
+                        Self::mode_pick(ui, b, &u);
                         legend(ui, &WeekChart::legend(&u));
                     });
                     WeekChart::week(ui, b, &u);
@@ -249,36 +251,37 @@ impl UsageCard {
         ))
     }
 
+    pub fn mode_pick(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let tz = TimeZone::system();
+        let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
+        let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
+        ui.label(RichText::new("Builds may use").color(TEXT2));
+        Controls::pick(
+            ui,
+            b,
+            "builds may use",
+            GateWords::label(u.gate.mode),
+            &labels,
+            &notes,
+            None,
+            |picked| {
+                let key = MODES
+                    .iter()
+                    .find(|m| GateWords::label(**m) == picked)
+                    .map_or(Mode::default(), |m| *m)
+                    .key();
+                cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
+            },
+        );
+    }
+
     fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let tz = TimeZone::system();
         let mode = u.gate.mode;
-        let shown = GateWords::label(mode);
-        let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
-        let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Builds may use").color(TEXT2));
-            Controls::pick(
-                ui,
-                b,
-                "builds may use",
-                shown,
-                &labels,
-                &notes,
-                None,
-                |picked| {
-                    let key = MODES
-                        .iter()
-                        .find(|m| GateWords::label(**m) == picked)
-                        .map_or(Mode::default(), |m| *m)
-                        .key();
-                    cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
-                },
-            );
-            let next = next_build(&b.read);
-            if !next.is_empty() {
-                ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
-            }
-        });
+        let next = next_build(&b.read);
+        if !next.is_empty() {
+            ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
+        }
         for why in ["gate.json", "mode"]
             .iter()
             .filter_map(|key| u.gate.bad.get(*key))

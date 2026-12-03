@@ -314,3 +314,46 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
         "{said}"
     );
 }
+
+fn scoped(dir: &Path) -> Lints {
+    let args: Vec<String> = ["clippy", "-p", "prw-window", "--all-targets"]
+        .map(String::from)
+        .to_vec();
+    Lints::beside(dir, &args)
+}
+
+#[test]
+fn a_scoped_run_does_not_call_a_count_in_a_file_it_did_not_see_stale() {
+    let dir = temp("scoped-quiet");
+    baseline(&dir, json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
+    assert_eq!(scoped(&dir).verdict("", true), Vec::<String>::new());
+}
+
+#[test]
+fn a_scoped_run_fails_on_a_new_warning_and_on_a_seen_file_that_shrank() {
+    let dir = temp("scoped-new");
+    baseline(
+        &dir,
+        json!({"crates/core/src/a.rs": {"clippy::a": 1}, "crates/window/src/b.rs": {"clippy::b": 2}}),
+    );
+    let new = output(&[("clippy::c", "crates/window/src/c.rs", 7)]);
+    assert_eq!(
+        scoped(&dir).verdict(&new, true),
+        ["new warning: clippy::c crates/window/src/c.rs:7"]
+    );
+    let less = output(&[("clippy::b", "crates/window/src/b.rs", 1)]);
+    let bad = scoped(&dir).verdict(&less, true);
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    assert!(
+        bad[0].contains("counts 2 clippy::b in crates/window/src/b.rs, today there are 1"),
+        "{bad:?}"
+    );
+}
+
+#[test]
+fn a_run_of_the_whole_workspace_still_calls_a_count_it_did_not_see_stale() {
+    let dir = temp("whole-stale");
+    baseline(&dir, json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
+    let args: Vec<String> = Lints::ARGS.map(String::from).to_vec();
+    assert_eq!(Lints::beside(&dir, &args).verdict("", true).len(), 1);
+}

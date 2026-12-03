@@ -203,7 +203,7 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
     busy.run_steps(120);
     let ask = *turning.lock().unwrap();
     assert!(
-        (Duration::from_millis(25)..=Duration::from_millis(40)).contains(&ask),
+        (Duration::from_millis(90)..=Duration::from_millis(110)).contains(&ask),
         "{ask:?}"
     );
 }

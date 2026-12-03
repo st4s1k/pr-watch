@@ -18,10 +18,10 @@ fn soonest(add: impl FnMut(&mut Ui) + 'static) -> Duration {
 }
 
 #[test]
-fn a_spinner_in_view_asks_a_frame_every_33_ms() {
+fn a_spinner_in_view_asks_a_frame_every_100_ms() {
     let d = soonest(|ui| Spin::spinner(ui, 14.0, Color32::WHITE));
     assert!(
-        (Duration::from_millis(25)..=Duration::from_millis(40)).contains(&d),
+        (Duration::from_millis(90)..=Duration::from_millis(110)).contains(&d),
         "{d:?}"
     );
 }

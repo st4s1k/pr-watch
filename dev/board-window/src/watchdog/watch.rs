@@ -57,6 +57,7 @@ impl Watch {
             Watch::guarded(w, "systems look", |w| {
                 Daily::systems_due(w);
                 Daily::finder_due(w);
+                Daily::docs_due(w);
             });
             Watch::guarded(w, "groom look", Daily::groom_look);
             Watch::guarded(w, "dig look", Daily::dig_look);

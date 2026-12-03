@@ -288,7 +288,8 @@ fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
         "{paused}"
     );
     for id in [
-        "app", "tests", "tools", "refactor", "groom", "dig", "docsweep", "doctor", "errors",
+        "app", "tests", "tools", "refactor", "groom", "dig", "docsweep", "docsfull", "doctor",
+        "errors",
     ] {
         assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
     }
@@ -318,7 +319,7 @@ fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
     let Told { code, out, .. } = lab.run(&["pause", "nothing"]);
     assert_eq!(code, 2);
     assert!(
-        out.contains("groom, dig, docsweep, doctor, errors"),
+        out.contains("groom, dig, docsweep, docsfull, doctor, errors"),
         "{out}"
     );
 }
@@ -330,12 +331,12 @@ fn a_jobs_resume_under_the_top_pause_pauses_every_other_runner_and_job() {
     let Told { code, out, .. } = lab.run_at(at(18, 30), false, &["resume", "docsweep"]);
     assert_eq!(code, 0);
     assert!(
-        out.starts_with("Docs sweep resumed, its next start goes on"),
+        out.starts_with("Docs sweep, release resumed, its next start goes on"),
         "{out}"
     );
     let paused = lab.holds()["paused"].clone();
     for id in [
-        "app", "bugs", "tests", "tools", "refactor", "groom", "doctor", "errors",
+        "app", "bugs", "tests", "tools", "refactor", "groom", "docsfull", "doctor", "errors",
     ] {
         assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
     }
@@ -704,7 +705,7 @@ fn resume_adds_the_held_seconds_to_the_tools_flight() {
 fn a_wrong_word_count_says_the_usage_and_exits_2() {
     let lab = Lab::new("usage", &[]);
     let Told { code, err, .. } = lab.run(&["pause", "bugs", "extra"]);
-    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|doctor|errors]\n"));
+    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors]\n"));
     assert_eq!(lab.run(&["pause-at"]).code, 2);
     assert_eq!(lab.run(&["status", "x"]).code, 2);
     assert_eq!(lab.run(&["pause", "nope"]).code, 2);

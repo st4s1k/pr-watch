@@ -1,4 +1,3 @@
-use super::docs::Docs;
 use super::freeze::Freeze;
 use super::held::Held;
 use super::macwait::{Hold, MacWait};
@@ -94,9 +93,7 @@ impl ReleaseCut {
     }
 
     pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
-        Freeze::hold(w, look)
-            .or_else(|| Suite::waits(w))
-            .or_else(|| Docs::waits(w, look))
+        Freeze::hold(w, look).or_else(|| Suite::waits(w))
     }
 
     pub fn cut(w: &mut dyn World) {
@@ -142,9 +139,6 @@ impl ReleaseCut {
                     head = w.main_head();
                     continue;
                 }
-            }
-            if let Some(why) = Docs::step(w, &head) {
-                return w.say(&why);
             }
             let cut_ok = if let Some((what, next_note)) = lock {
                 let held = Held::take(w, what, next_note);

@@ -39,7 +39,8 @@ fn there_is_a_row_for_each_job() {
         [
             ("groom", "Groom"),
             ("dig", "Dig"),
-            ("docsweep", "Docs sweep"),
+            ("docsweep", "Docs sweep, release"),
+            ("docsfull", "Docs sweep, full"),
             ("doctor", "Doctors"),
             ("triage", "Errors triage"),
             ("finder", "Refactor finder"),
@@ -53,7 +54,8 @@ fn there_is_a_row_for_each_job() {
     for name in [
         "Groom",
         "Dig",
-        "Docs sweep",
+        "Docs sweep, release",
+        "Docs sweep, full",
         "Doctors",
         "Errors triage",
         "Release cut",
@@ -152,7 +154,7 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
         );
         assert_eq!(
             button.accesskit_node().is_disabled(),
-            !["groom", "dig", "docsweep"].contains(&job.key.as_str()),
+            !["groom", "dig", "docsweep", "docsfull"].contains(&job.key.as_str()),
             "{}: Groom, Dig and Docs sweep start by hand, the others do not",
             job.name
         );
@@ -162,7 +164,7 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     common::settle(&mut h);
     common::settle(&mut h);
     h.get_by_label("Doctors start on trouble, never by hand.");
-    run_now_of(&h, "Docs sweep").click();
+    run_now_of(&h, "Docs sweep, release").click();
     common::settle(&mut h);
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["docsweep start"]);
@@ -357,7 +359,7 @@ fn each_jobs_row_says_its_words() {
     );
     assert_eq!(
         row(&rows, "docsweep").next,
-        "in each release, before the tag",
+        "after each release · blocks nothing",
         "no clock time"
     );
     assert_eq!(

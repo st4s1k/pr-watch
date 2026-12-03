@@ -17,10 +17,11 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-pub const JOBS: [(&str, &str, &str); 6] = [
+pub const JOBS: [(&str, &str, &str); 7] = [
     ("groom", "Groom", "plan"),
     ("dig", "Dig", "plan"),
-    ("docsweep", "Docs sweep", "build"),
+    ("docsweep", "Docs sweep, release", "build"),
+    ("docsfull", "Docs sweep, full", "build"),
     ("doctor", "Doctors", "plan"),
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),

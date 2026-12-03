@@ -142,6 +142,7 @@ impl Press {
                 let key = match word(0) {
                     "groom-check" => "groom",
                     "dig" => "dig",
+                    _ if word(2) == "--full" => "docsfull",
                     _ => "docsweep",
                 };
                 let mut jobs = crate::read::jobs(read);

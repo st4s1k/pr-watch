@@ -3,7 +3,6 @@ pub mod cargo;
 pub mod checked;
 pub mod clash;
 pub mod covered;
-pub mod docs;
 pub mod each;
 pub mod flight;
 pub mod freeze;
@@ -87,10 +86,6 @@ pub trait World {
     fn gate_wait(&mut self) -> Option<i64>;
     fn tag_at(&mut self) -> i64;
     fn seconds(&mut self) -> i64;
-    fn docs_swept_at(&mut self) -> Option<i64>;
-    fn docs_wait_began(&mut self) -> Option<i64>;
-    fn docs_stopped(&mut self) -> Option<String>;
-    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error>;
 }
 
 #[derive(Clone, Debug, PartialEq)]

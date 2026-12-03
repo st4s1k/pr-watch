@@ -619,3 +619,45 @@ fn a_repos_press_reads_my_prs_again() {
     harness.run_steps(6);
     assert_eq!(seen.lock().unwrap().my_prs_reads, before + 1);
 }
+
+fn shown(harness: &Harness<'static, App>, name: &str) -> Option<String> {
+    harness
+        .get_by_role_and_label(Role::ComboBox, name)
+        .accesskit_node()
+        .value()
+}
+
+#[test]
+fn a_rules_set_level_reads_as_its_choice() {
+    let (prw, _) = Watching::new();
+    let harness = repos_window("rules-list.json", prw);
+    assert_eq!(
+        shown(&harness, "How PRs of rule 0 are reviewed").as_deref(),
+        Some("Full review")
+    );
+}
+
+#[test]
+fn a_rules_unset_switch_reads_as_its_default() {
+    let (prw, _) = Watching::new();
+    let harness = repos_window("rules-list.json", prw);
+    assert_eq!(
+        shown(&harness, "approval of rule 0").as_deref(),
+        Some("default (manual)")
+    );
+}
+
+#[test]
+fn a_rules_set_switch_reads_as_its_choice() {
+    let mut body = world();
+    let choices = &mut body["rules"]["groups"][1]["rows"][0]["switches"][0]["choices"];
+    choices[0]["on"] = json!(false);
+    choices[1]["on"] = json!(true);
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![Told { ok: true, body }]);
+    let harness = repos_window("rules-auto.json", prw);
+    assert_eq!(
+        shown(&harness, "approval of rule 0").as_deref(),
+        Some("auto")
+    );
+}

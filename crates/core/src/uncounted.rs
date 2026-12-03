@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::sync::Mutex;
 use std::time::Instant;
 

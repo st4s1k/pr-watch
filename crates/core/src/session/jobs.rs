@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, SystemTime};

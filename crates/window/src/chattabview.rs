@@ -28,7 +28,7 @@ impl ChatTabView<'_> {
         let mut go = None;
         self.dropped(ui);
         Panel::bottom("chat_foot")
-            .frame(Frame::new().fill(t.bg).inner_margin(theme::PANE_TIGHT_PAD))
+            .frame(Frame::new().fill(t.bg))
             .show_separator_line(false)
             .show(ui, |ui| self.foot(ui, &mut go));
         self.thread(ui, &mut go);
@@ -96,30 +96,32 @@ impl ChatTabView<'_> {
     }
 
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
-        if self.state.away && ui.button("\u{2193} new").clicked() {
-            self.state.scroll_down = true;
-        }
-        if self.state.drafts() && self.state.draft.is_shown() {
-            if let Some(draft) = (DraftRow {
-                state: &self.state.draft,
-            })
-            .show(ui)
-            {
-                *go = Some(ChatGo::Draft(draft));
-            }
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+        let has_head = self.state.away || (self.state.drafts() && self.state.draft.is_shown());
+        if has_head {
+            Frame::new()
+                .inner_margin(theme::PANE_TIGHT_PAD)
+                .show(ui, |ui| {
+                    if self.state.away && ui.button("\u{2193} new").clicked() {
+                        self.state.scroll_down = true;
+                    }
+                    if self.state.drafts() && self.state.draft.is_shown() {
+                        if let Some(draft) = (DraftRow {
+                            state: &self.state.draft,
+                        })
+                        .show(ui)
+                        {
+                            *go = Some(ChatGo::Draft(draft));
+                        }
+                    }
+                });
         }
         let off = self.state.record().map_or("", |chat| chat.off());
         let busy = self.state.is_sending();
-        let session = self
-            .state
-            .thread
-            .as_ref()
-            .map_or("", |thread| thread.session.as_str());
         let boxed = ChatBox {
             input: &mut self.state.input,
             off,
             busy,
-            session,
         }
         .show(ui);
         if std::mem::take(&mut self.state.focus) {

@@ -45,6 +45,7 @@ pub enum Icon {
     Detail,
     Logs,
     Sessions,
+    Send,
 }
 
 impl Icon {
@@ -124,6 +125,9 @@ impl Icon {
             Icon::Sessions => svg!(
                 r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2"/><path d="M8 10h3.5"/>"#
             ),
+            Icon::Send => {
+                svg!(r#"<path d="M14 2L7.2 8.8"/><path d="M14 2L9.5 14L7.2 8.8L2 6.5Z"/>"#)
+            }
         }
     }
 

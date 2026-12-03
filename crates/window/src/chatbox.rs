@@ -2,7 +2,8 @@ use crate::chatinput::{AddText, ChatInput, Row, LONG};
 use crate::desk::Desk;
 use crate::sendkey::SendKey;
 use eframe::egui::{
-    vec2, Align, Context, Event, Frame, Id, Image, Layout, Margin, RichText, Sense, TextEdit, Ui,
+    vec2, Align, Context, Event, Frame, Id, Image, Layout, Margin, RichText, ScrollArea, Sense,
+    Stroke, TextEdit, TextStyle, Ui,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -19,7 +20,6 @@ pub struct ChatBox<'a> {
     pub input: &'a mut ChatInput,
     pub off: &'a str,
     pub busy: bool,
-    pub session: &'a str,
 }
 
 impl ChatBox<'_> {
@@ -27,89 +27,119 @@ impl ChatBox<'_> {
         Id::unique("chat_box_field")
     }
 
-    pub fn hint(off: &str, session: &str) -> String {
-        if !off.is_empty() {
-            off.to_string()
-        } else if session.is_empty() {
-            "Message".to_string()
+    pub fn hint(off: &str) -> &str {
+        if off.is_empty() {
+            "Message"
         } else {
-            format!("Message {session}")
+            off
         }
     }
 
     pub fn show(&mut self, ui: &mut Ui) -> Option<BoxGo> {
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::TIGHT_GAP);
-        if self.input.adding.is_some() {
-            self.adding(ui);
-        }
-        let mut go = self.rows(ui);
-        let id = Self::id();
-        let focused = ui.memory(|memory| memory.has_focus(id));
-        if focused {
-            let send = SendKey::take(ui, id);
-            let (pasted, pictures) = ui.input_mut(|input| {
-                let (mut pasted, mut pictures) = (None, Vec::new());
-                input.events.retain(|event| match event {
-                    Event::Paste(words) if words.chars().count() > LONG => {
-                        pasted = Some(words.clone());
-                        false
-                    }
-                    Event::PasteImage(picture) => {
-                        pictures.push(std::sync::Arc::clone(picture));
-                        false
-                    }
-                    _ => true,
-                });
-                (pasted, pictures)
-            });
-            if let Some(words) = pasted {
-                self.input.is_pasted_away(&words);
-            }
-            for picture in pictures {
-                self.input.attach_picture(&picture);
-            }
-            if send && self.input.ready(!self.off.is_empty(), self.busy) {
-                go = Some(BoxGo::Send);
-            }
-        }
-        let hint = Self::hint(self.off, self.session);
-        ui.add(
-            TextEdit::multiline(&mut self.input.text)
-                .id(id)
-                .hint_text(hint)
-                .desired_rows(1)
-                .desired_width(f32::INFINITY)
-                .char_limit(20_000)
-                .interactive(self.off.is_empty()),
-        )
-        .accessible_name("Message");
-        if !self.input.why.is_empty() {
-            ui.label(RichText::new(&self.input.why).color(t.red));
-        }
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-            if self.attach(ui) {
-                go = Some(BoxGo::Pick);
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let ready = self.input.ready(!self.off.is_empty(), self.busy);
-                let sent = ui
-                    .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Send"))
-                    .inner;
-                if sent.on_hover_text("Send (Return)").clicked() {
-                    go = Some(BoxGo::Send);
+        let shown = Frame::new()
+            .fill(t.well)
+            .inner_margin(Margin::same(theme::COMPOSER_PAD))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                if self.input.adding.is_some() {
+                    self.adding(ui);
                 }
+                let mut go = self.rows(ui);
+                let id = Self::id();
+                let focused = ui.memory(|memory| memory.has_focus(id));
+                if focused {
+                    let send = SendKey::take(ui, id);
+                    let (pasted, pictures) = ui.input_mut(|input| {
+                        let (mut pasted, mut pictures) = (None, Vec::new());
+                        input.events.retain(|event| match event {
+                            Event::Paste(words) if words.chars().count() > LONG => {
+                                pasted = Some(words.clone());
+                                false
+                            }
+                            Event::PasteImage(picture) => {
+                                pictures.push(std::sync::Arc::clone(picture));
+                                false
+                            }
+                            _ => true,
+                        });
+                        (pasted, pictures)
+                    });
+                    if let Some(words) = pasted {
+                        self.input.is_pasted_away(&words);
+                    }
+                    for picture in pictures {
+                        self.input.attach_picture(&picture);
+                    }
+                    if send && self.input.ready(!self.off.is_empty(), self.busy) {
+                        go = Some(BoxGo::Send);
+                    }
+                }
+                let hint = Self::hint(self.off);
+                let max_height = ui.text_style_height(&TextStyle::Body) * theme::COMPOSER_MAX_ROWS;
+                ScrollArea::vertical()
+                    .id_salt("chat_box_scroll")
+                    .auto_shrink([false, true])
+                    .max_height(max_height)
+                    .show(ui, |ui| {
+                        ui.add(
+                            TextEdit::multiline(&mut self.input.text)
+                                .id(id)
+                                .hint_text(hint)
+                                .desired_rows(theme::COMPOSER_ROWS)
+                                .desired_width(f32::INFINITY)
+                                .frame(Frame::NONE)
+                                .char_limit(20_000)
+                                .interactive(self.off.is_empty()),
+                        )
+                        .accessible_name("Message");
+                    });
+                if !self.input.why.is_empty() {
+                    ui.label(RichText::new(&self.input.why).color(t.red));
+                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+                    if self.attach(ui) {
+                        go = Some(BoxGo::Pick);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let ready = self.input.ready(!self.off.is_empty(), self.busy);
+                        let sent = widgets::icon_button_ready(
+                            ui,
+                            Icon::Send,
+                            "Send",
+                            "Send (Return)",
+                            theme::COMPOSER_BUTTON,
+                            ready,
+                        );
+                        if sent.clicked() {
+                            go = Some(BoxGo::Send);
+                        }
+                    });
+                });
+                go
             });
-        });
-        go
+        let rect = shown.response.rect;
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top() + theme::KIT_STROKE / 2.0,
+            Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        shown.inner
     }
 
     fn attach(&mut self, ui: &mut Ui) -> bool {
         let on = self.off.is_empty();
         let plus = ui
             .add_enabled_ui(on, |ui| {
-                widgets::icon_button(ui, Icon::Plus, "Attach", self.input.menu)
+                widgets::icon_button_sized(
+                    ui,
+                    Icon::Plus,
+                    "Attach",
+                    "Attach",
+                    theme::COMPOSER_BUTTON,
+                    self.input.menu,
+                )
             })
             .inner;
         if plus.clicked() {

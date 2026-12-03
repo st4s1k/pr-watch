@@ -121,8 +121,19 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
 }
 
 pub fn icon_button_tip(ui: &mut Ui, icon: Icon, name: &str, tip: &str, on: bool) -> Response {
+    icon_button_sized(ui, icon, name, tip, theme::ICON_BUTTON, on)
+}
+
+pub fn icon_button_sized(
+    ui: &mut Ui,
+    icon: Icon,
+    name: &str,
+    tip: &str,
+    size: egui::Vec2,
+    on: bool,
+) -> Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
     if on || hovered {
@@ -130,6 +141,35 @@ pub fn icon_button_tip(ui: &mut Ui, icon: Icon, name: &str, tip: &str, on: bool)
             .rect_filled(rect, theme::corner(), if on { t.raised } else { t.hover });
     }
     let colour = if on { t.text } else { t.muted };
+    icon.paint(
+        ui,
+        Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
+        colour,
+    );
+    response.on_hover_text(tip)
+}
+
+pub fn icon_button_ready(
+    ui: &mut Ui,
+    icon: Icon,
+    name: &str,
+    tip: &str,
+    size: egui::Vec2,
+    ready: bool,
+) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let sense = if ready {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ready, name));
+    let hovered = ready && (response.hovered() || theme::forced_hover(ui.ctx()));
+    if hovered {
+        ui.painter().rect_filled(rect, theme::corner(), t.hover);
+    }
+    let colour = if ready { t.text } else { t.faint };
     icon.paint(
         ui,
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),

@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
+
+- **Fixed** The chat's message box is a darker edge-to-edge section at the bottom with a top line and no border of its own.
+- **Fixed** The box starts three lines tall, grows up to ten lines, and scrolls inside itself.
+- **Fixed** The placeholder says `Message` with no session id, and Send is a paper-plane button beside Attach at the bottom.
+
 ## 2026-12
 
 - [v1.395.0](changelog/v1.395.0.md) · 2026-12-03 · Settings writes back a repo's old Auto review and undoes the switch in Repos; A card's chat no longer lists its sessions; Sessions in two lines, My tickets as a tree; A ticket with a part by hand left says what is yours, also once it is Done; A review pass stays on the head it reviews; UX sweep of Settings and the menu-bar panel; UX sweep of My tickets, My PRs and the reports

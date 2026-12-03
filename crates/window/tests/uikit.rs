@@ -71,7 +71,7 @@ impl Prw for Quiet {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 

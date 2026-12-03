@@ -44,6 +44,7 @@ use crate::recentpane::RecentGo;
 use crate::refusal::Refusal;
 use crate::reviewspane::ReviewsGo;
 use crate::rowactions::Show;
+use crate::said::{Press, Said};
 use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
@@ -84,13 +85,13 @@ pub struct App {
     pub frame: FrameLayout,
     pub tool_drag: ToolDrag,
     pub state: State,
-    pub said: String,
+    pub said: Said,
     focused: Option<Pane>,
     pane_rects: HashMap<Pane, Rect>,
     double_shift: DoubleShift,
     layout: Layout,
     prw: Box<dyn Prw>,
-    checking: Option<Receiver<String>>,
+    checking: Option<Receiver<Result<String, String>>>,
     reading: Option<Receiver<Result<MyPrs, String>>>,
     changes: Option<Receiver<()>>,
     reread: bool,
@@ -119,7 +120,7 @@ impl App {
                 folds,
                 ..State::new()
             },
-            said: String::new(),
+            said: Said::default(),
             focused: None,
             pane_rects: HashMap::new(),
             double_shift: DoubleShift::default(),
@@ -365,7 +366,7 @@ impl App {
         if self.is_checking() {
             return;
         }
-        self.said = "Checking…".into();
+        self.said.wait(Press::Check, "Checking…");
         self.checking = Some(self.prw.check_now());
     }
 
@@ -374,8 +375,8 @@ impl App {
             return;
         };
         match answer.try_recv() {
-            Ok(words) => {
-                self.said = words;
+            Ok(result) => {
+                self.said.answer(Press::Check, result);
                 self.checking = None;
                 self.read_my_prs_fresh();
                 if self.on_screen(Pane::Reviews) {
@@ -384,7 +385,8 @@ impl App {
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
-                self.said = "Check now ended without an answer".into();
+                self.said
+                    .failed(Press::Check, "Check now ended without an answer".into());
                 self.checking = None;
             }
         }
@@ -482,8 +484,8 @@ impl App {
     fn poll_errors(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Errors);
         self.state.errors.opened(&*self.prw, shown);
-        if let Some(words) = self.state.errors.poll(&*self.prw, now) {
-            self.said = words;
+        if let Some(result) = self.state.errors.poll(&*self.prw, now) {
+            self.said.answer(Press::Errors, result);
         }
     }
 
@@ -777,8 +779,8 @@ impl App {
     fn poll_merged(&mut self) {
         let shown = self.merged_shown();
         let repo = self.state.repo_filter.clone();
-        if let Some(words) = self.state.merged.poll(&*self.prw, shown, repo.as_deref()) {
-            self.said = words;
+        if let Some(result) = self.state.merged.poll(&*self.prw, shown, repo.as_deref()) {
+            self.said.answer(Press::Merged, result);
         }
     }
 
@@ -845,10 +847,7 @@ impl App {
                 self.state.reviews.now.forget(&key);
                 self.send_card_action(CardAction::ReviewNow { key, repo, number });
             }
-            Some(ReviewsGo::Copy(prompt)) => {
-                ctx.copy_text(prompt);
-                self.said = "Copied the prompt".into();
-            }
+            Some(ReviewsGo::Copy(prompt)) => ctx.copy_text(prompt),
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
             Some(ReviewsGo::Stages { key }) => {
@@ -883,10 +882,7 @@ impl App {
                 self.focus_pane(Pane::Detail);
             }
             Some(QueueGo::Card(action)) => self.send_card_action(action),
-            Some(QueueGo::Copy(prompt)) => {
-                ctx.copy_text(prompt);
-                self.said = "Copied the prompt".into();
-            }
+            Some(QueueGo::Copy(prompt)) => ctx.copy_text(prompt),
             Some(QueueGo::Ask(ask)) => self.state.asking = Some(ask),
             None => {}
         }
@@ -1039,10 +1035,8 @@ impl App {
     }
 
     fn errors_ask(&mut self, ask: Option<ErrorsAsk>) {
-        match ask {
-            Some(ErrorsAsk::Copied) => self.said = "Copied the details".into(),
-            Some(ask) => self.state.errors.ask(&*self.prw, ask),
-            None => {}
+        if let Some(ask) = ask {
+            self.state.errors.ask(&*self.prw, ask);
         }
     }
 
@@ -1117,12 +1111,11 @@ impl App {
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
             review_now_pressed |= matches!(action, CardAction::ReviewNow { .. });
+            if result.is_ok() {
+                self.said.worked(&Press::Card(action.keys()));
+            }
             match result {
-                Ok(pending::Heard::Words(words)) => {
-                    if !words.is_empty() {
-                        self.said = words;
-                    }
-                }
+                Ok(pending::Heard::Words(_)) => {}
                 Ok(pending::Heard::Busy(question)) => match question.kept.clone() {
                     Some(how) => {
                         if let Some(press) = question.answer(&how, false) {
@@ -1150,7 +1143,9 @@ impl App {
                     | CardAction::HeldMine { .. }
                     | CardAction::Ticket { .. }
                     | CardAction::Mine { .. }
-                    | CardAction::RepoAutoReview { .. } => self.said = why,
+                    | CardAction::RepoAutoReview { .. } => {
+                        self.said.failed(Press::Card(action.keys()), why);
+                    }
                 },
             }
         }
@@ -1419,14 +1414,19 @@ impl App {
             self.state.rebase.ask(&*self.prw, keys);
         }
         if let Some(refused) = self.state.rebase.poll(&mut self.state.asking) {
-            let mut said = Vec::new();
+            let mut said: Vec<String> = Vec::new();
             for (key, why) in refused {
                 self.state.pending.fail(&[(Control::Rebase, key)], &why);
-                if !said.contains(&why) {
+                if !why.is_empty() && !said.contains(&why) {
                     said.push(why);
                 }
             }
-            self.said = said.join("; ");
+            let result = if said.is_empty() {
+                Ok(String::new())
+            } else {
+                Err(said.join("; "))
+            };
+            self.said.answer(Press::Rebase, result);
         }
     }
 
@@ -1466,8 +1466,7 @@ impl App {
                 None
             }
         });
-        if let Some(words) = added {
-            self.said = words;
+        if added.is_some() {
             self.state.settings.tools.repos.reread(&*self.prw);
             self.read_my_prs_fresh();
         }

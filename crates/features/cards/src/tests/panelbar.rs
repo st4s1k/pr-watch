@@ -187,3 +187,24 @@ fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
     assert_eq!(never["check"]["head"], json!(["No check yet", ""]));
     assert_eq!(never["check"]["steps"], json!([]));
 }
+
+#[test]
+fn each_repo_line_of_the_read_step_carries_its_bar_on_the_time_axis() {
+    let mut done = quiet();
+    let mut read = step("github", "Read GitHub", "done", 3.0, "2 repos, 2 PRs");
+    read["lines"] = json!([{"text": "api: 1 PR · 2.0 s", "amber": false}, {"text": "web: 1 PR · 1.0 s", "amber": false}]);
+    read["repos"] = json!([
+        {"name": "api", "start": clock::stamp_ms(1_000), "end": clock::stamp_ms(3_000), "slow": false},
+        {"name": "web", "start": clock::stamp_ms(3_000), "end": clock::stamp_ms(5_000), "slow": true},
+    ]);
+    done["watcher"]["steps"] = round(Some("2026-11-23T11:58:40Z"), vec![read]);
+    let lines = &bar(&done)["check"]["steps"][0]["lines"];
+    assert_eq!(
+        lines[0]["bar"],
+        json!({"from": 0.0, "to": 0.5, "slow": false})
+    );
+    assert_eq!(
+        lines[1]["bar"],
+        json!({"from": 0.5, "to": 1.0, "slow": true})
+    );
+}

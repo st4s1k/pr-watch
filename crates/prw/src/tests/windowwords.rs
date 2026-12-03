@@ -98,7 +98,7 @@ fn check_now_answers_why_it_could_not_when_no_serve_runs() {
         .check_now()
         .recv()
         .unwrap();
-    assert_eq!(said, "prw serve is not running");
+    assert_eq!(said, Err("prw serve is not running".into()));
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -114,7 +114,10 @@ fn an_answer_of_the_door_wakes_the_window() {
     };
     let answer = door.check_now();
     wake_came.recv_timeout(Duration::from_secs(10)).unwrap();
-    assert_eq!(answer.try_recv().unwrap(), "prw serve is not running");
+    assert_eq!(
+        answer.try_recv().unwrap(),
+        Err("prw serve is not running".into())
+    );
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

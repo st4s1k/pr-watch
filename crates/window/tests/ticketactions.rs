@@ -495,7 +495,11 @@ fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
     handles.answer_first_held(Err("This ticket changed: reload".into()));
     harness.run_steps(4);
     assert!(!full_of(&harness), "refused: the switch is back off");
-    assert_eq!(harness.state().said, "This ticket changed: reload");
+    assert_eq!(
+        harness.state().said.words(),
+        Some("This ticket changed: reload"),
+        "a refusal stays in the status bar"
+    );
 }
 
 #[test]

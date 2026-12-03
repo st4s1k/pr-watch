@@ -11,6 +11,20 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### UX sweep of Settings and the menu-bar panel
+- **Changed** Settings › Reviews says once that each kind of session starts with the model and effort on its row.
+  The ten copies under the other rows are gone.
+- **Changed** The menu-bar panel no longer says "3 PRs: your turn" under the state. The **your turn** count says it.
+  The line keeps what needs your call. The menu-bar icon's hover and its right-click menu still say both.
+- **Changed** A row in the menu-bar panel shows a hover only when its title is cut, and then the full title alone.
+- **Changed** The window's status bar shows only a press that failed, in red with a **×**. The words stay until the
+  **×**, or until the same press works. A press that works, such as **Check now** or **Copy details**, says nothing
+  there.
+- **Changed** The status bar says **Checking…** at its left until the check answers. **Copy details**, **Copy prompt** and a
+  draft's **Copy** say **Copied** on the link for 2 seconds.
+- **Added** The check's steps in the window show a bar for each repo under **Read GitHub**, on one time axis. Amber
+  marks a slow or failed read.
+
 ### UX sweep of My tickets, My PRs and the reports
 - **Changed** My tickets says each thing once. A ticket with an open PR names the PR once, and a closed one no
   longer says "Done" under "Closed". A waiting subtask says "Waits for API-5964" once.

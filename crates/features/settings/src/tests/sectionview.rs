@@ -90,6 +90,29 @@ fn the_models_stand_in_the_advanced_fold_of_reviews() {
 }
 
 #[test]
+fn the_model_rows_say_their_help_once() {
+    let all = answer("model-help", &json!({}));
+    let helps: Vec<&str> = all["sections"]["reviews"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| {
+            s["parts"][0]["key"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("auto_review.models.")
+        })
+        .map(|s| s["help"].as_str().unwrap())
+        .collect();
+    assert!(helps.len() > 1, "{helps:?}");
+    assert!(
+        helps[0].contains("Default: Claude Code's own."),
+        "{helps:?}"
+    );
+    assert!(helps[1..].iter().all(|help| help.is_empty()), "{helps:?}");
+}
+
+#[test]
 fn working_hours_are_live_only_while_their_switch_is_on() {
     let off = answer("hours-off", &json!({}));
     let parts = &setting(&off, "checking", "Working hours")["parts"];

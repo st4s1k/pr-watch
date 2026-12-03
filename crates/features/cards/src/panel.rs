@@ -31,14 +31,14 @@ impl<'a> Panel<'a> {
         );
         let paused = truthy(&watcher["paused"]);
         let critical = self.answer["errors"]["worst"] == "critical";
-        let line = self.line(turn, needs);
+        let line = self.line(turn, needs, false);
         let bar = PanelBar::new(self.answer, self.now);
         json!({
             "configured": truthy(&self.answer["configured"]),
             "yourTurn": turn, "needsYou": needs, "count": turn + needs,
             "look": {"badge": off.then_some("off"), "dot": critical, "grey": off || manual || paused},
             "tip": self.tip(&line, manual, critical),
-            "line": line, "state": self.state(),
+            "line": line, "panelLine": self.line(turn, needs, true), "state": self.state(),
             "off": off, "manual": manual, "interval": watcher["interval"],
             "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
             "tiles": self.tiles(),
@@ -66,7 +66,7 @@ impl<'a> Panel<'a> {
             .collect()
     }
 
-    fn line(&self, turn: usize, needs: usize) -> String {
+    fn line(&self, turn: usize, needs: usize, beside_tiles: bool) -> String {
         if !truthy(&self.answer["configured"]) {
             return "Not set up yet".into();
         }
@@ -79,12 +79,14 @@ impl<'a> Panel<'a> {
             n => Some(format!("{n} need your call")),
         };
         let yours = match turn {
+            _ if beside_tiles => None,
             0 => None,
             1 => Some("1 PR: your turn".to_string()),
             n => Some(format!("{n} PRs: your turn")),
         };
         let said: Vec<String> = calls.into_iter().chain(yours).collect();
         match said.is_empty() {
+            true if beside_tiles && turn > 0 => String::new(),
             true => "Nothing waits for you".into(),
             false => said.join(" · "),
         }

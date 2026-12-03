@@ -259,9 +259,14 @@ mod panel {
             let name = format!("{}, {}", tile.name, tile.count);
             panel.harness.get_by_label(&name);
         }
-        panel
-            .harness
-            .get_by_label("2 need your call · 3 PRs: your turn");
+        panel.harness.get_by_label("2 need your call");
+        assert!(
+            panel
+                .harness
+                .query_by_label("2 need your call · 3 PRs: your turn")
+                .is_none(),
+            "the your turn tile says the rest"
+        );
         panel.harness.get_by_label("2 min ago");
     }
 
@@ -277,6 +282,34 @@ mod panel {
         assert_eq!(
             *panel.outside.borrow(),
             [Outside::Url("https://github.com/acme/web/pull/78".into())]
+        );
+    }
+
+    #[test]
+    fn a_row_shows_its_title_on_hover_only_when_cut() {
+        let long = "Fix the empty cart on mobile and keep it fixed ".repeat(4);
+        let long = long.trim_end().to_string();
+        let title = long.clone();
+        let mut panel = shown(move |answer| answer.tiles[0].rows[0].title = title);
+        panel.harness.run();
+        panel
+            .harness
+            .get_by_label(&format!("web #78 {long}, #78"))
+            .hover();
+        panel.harness.run_steps(8);
+        panel.harness.get_by_label(&long);
+        panel
+            .harness
+            .get_by_label("api #212 Void a market, #212")
+            .hover();
+        panel.harness.run_steps(8);
+        assert_eq!(
+            panel
+                .harness
+                .query_all_by_label_contains("Void a market")
+                .count(),
+            1,
+            "the row alone: a title that fits has no tooltip"
         );
     }
 

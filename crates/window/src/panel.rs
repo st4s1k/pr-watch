@@ -180,13 +180,23 @@ pub struct PanelBanner {
     pub button: BannerButton,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct PanelSpan {
+    pub from: f32,
+    pub to: f32,
+    #[serde(deserialize_with = "null_default")]
+    pub slow: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct PanelLine {
     #[serde(deserialize_with = "null_default")]
     pub text: String,
     #[serde(deserialize_with = "null_default")]
     pub amber: bool,
+    pub bar: Option<PanelSpan>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -233,6 +243,8 @@ pub struct PanelAnswer {
     pub tip: String,
     #[serde(deserialize_with = "null_default")]
     pub line: String,
+    #[serde(deserialize_with = "null_default")]
+    pub panel_line: String,
     #[serde(deserialize_with = "null_default")]
     pub state: PanelChip,
     #[serde(deserialize_with = "null_default")]

@@ -33,7 +33,7 @@ The status next to the title says whether the watcher works. Look at it first wh
   12:04** when the dashboard server stopped.
 
 Click the status (it has a small ▾ after it) to see what the check did. While a check runs it says **checking now ·
-step 2 of 4**.
+step 2 of 4**. In the window, the status bar says **Checking…** at its left until the check answers; a check that fails says why there in red, until its **×** or until a check works.
 
 ![The status's panel open under the header: the check's four steps, with what each did](header-check-steps.png)
 

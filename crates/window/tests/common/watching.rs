@@ -647,12 +647,12 @@ impl Prw for Watching {
         Self::answered(Ok(MyPrs::default()))
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         if !self.checking {
             return mpsc::channel().1;
         }
         self.seen.lock().unwrap().checks += 1;
-        Self::answered("Checked".to_string())
+        Self::answered(Ok("Checked".to_string()))
     }
 
     fn review_now(&self, repo: String, number: u32) -> Receiver<Answer<Pressed>> {

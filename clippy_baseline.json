@@ -206,9 +206,6 @@
   "crates/features/cards/src/minewait.rs": {
     "clippy::match_bool": 3
   },
-  "crates/features/cards/src/panel.rs": {
-    "clippy::match_bool": 1
-  },
   "crates/features/cards/src/picture/geometry.rs": {
     "clippy::manual_midpoint": 3
   },
@@ -1046,9 +1043,6 @@
   },
   "crates/window/src/draftstate.rs": {
     "clippy::needless_pass_by_value": 1
-  },
-  "crates/window/src/errors.rs": {
-    "clippy::match_same_arms": 1
   },
   "crates/window/src/expand.rs": {
     "clippy::semicolon_if_nothing_returned": 1

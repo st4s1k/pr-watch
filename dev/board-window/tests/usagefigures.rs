@@ -4,7 +4,7 @@ use prw_dev::whole::Whole;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{day_ms, iso, now, tz, Case, DAY, HOUR};
+use usagecase::{day_ms, iso, now, tz, week_with_builds, Case, DAY, HOUR};
 
 fn ok(c: &Case, at: i64) -> Value {
     let got = c.figures(at);
@@ -314,4 +314,26 @@ fn a_live_fetch_keeps_one_extra_usage_reading() {
         (kept[0]["used"].clone(), kept[0]["limit"].clone()),
         (json!(101.77), json!(50.0))
     );
+}
+
+#[test]
+fn builds_do_not_count_as_own_use() {
+    let clone = "-Users-x-pr-watch";
+    let reset = now() + 7 * DAY / 2;
+    let c = Case::new("figures-reserve");
+    week_with_builds(&c, reset, 60.0);
+    c.write("state", "gate.json", json!({"mode": "workdays"}));
+    let got = ok(&c, now());
+    near(&got["reserve"]["kept"], 36.0);
+    assert_eq!(got["reserve"]["measured"], json!(true));
+    c.log(
+        clone,
+        "b1",
+        &[(now() - 2 * DAY, 20000.0), (now() - HOUR, 20000.0)],
+    );
+    c.reading(72.0, reset, Value::Null);
+    let more = ok(&c, now());
+    near(&more["reserve"]["kept"], 36.0);
+    c.write("state", "gate.json", json!({"mode": "calendar"}));
+    assert!(ok(&c, now())["reserve"].is_null(), "only workdays has one");
 }

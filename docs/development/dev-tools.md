@@ -178,11 +178,21 @@ Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes .
 beautifully", then "yes" to its mockup; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
 the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. There are three choices, one per control
 (DECISIONS, 2026-11-30). They are the whole week (`whole`), all but my work days (`workdays`) and up to the calendar
-(`calendar`). A file with no `points` reads 10. Each keeps its own numbers, so a switch back finds them. An old
-word still reads: `share` as `workdays`; `line`, `budget`, `rate`, `auto` and `auto-daily` as `calendar`.
-- Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured
-  that day: their job work takes 37-46 % of a full week, 7.6 % a work day on average). The work day is learned from the
-  last 28 days; the usual end of day too (the maintainer, 2026-10-27: "drop at my usual end of day").
+(`calendar`). A file with no `points` reads 0. Each keeps its own numbers, so a switch back finds them. An old
+word still reads: `share` as `workdays`; `line`, `budget`, `rate`, `auto` and `auto-daily` as `calendar`. The old
+numbers (`keep`, `budget`, `rate` and the rest) are no longer read. `gate-set` leaves them in the file. That does no
+harm, because the read takes only the keys it lists.
+- Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; since
+  2026-12-02 a measured reserve, after "adjust the limit for the PR Watch and My Sessions (like this one) usage
+  dynamically"). Own sessions are the dev chat and every session that is not a queue build. Their use is the week's
+  use less the builds' use. Their rate is that use over the days gone this week, at least 1. The gate keeps the rate
+  times the days left to the reset. Builds stop at 100 % less it. Own sessions at 10 % a day with 4.7 days left keep
+  47 %, so builds stop at 53 %. A quiet day raises the line and a busy day lowers it. The status line and the
+  devboard say it in the same words: "own sessions 10 % a day, 4.7 days left, 47 % kept". With no own use yet this
+  week, the first day keeps the old step, `keep_day` for each work day left. The usual end of day is learned from the
+  last 28 days (the maintainer, 2026-10-27: "drop at my usual end of day"). `keep_day` is the one number of `workdays`.
+- Every mode draws the week's line on the chart, as the dev chat's room line does. A tag says its room until the next
+  day start. The mode pick sits beside the Week and Day pick, in the week and the day view.
 - The curve numbers are in `board-window/src/curve.rs`.
 
 ## The queue runner
@@ -618,7 +628,7 @@ On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between che
 
 - `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
   I healthy?" itself, eight rules (the sixth: log cleanup ran today or yesterday; the seventh and eighth: room on the builds disk and on the main disk), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
-- `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
+- `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode whole → workdays, keep_day 8 → 9, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
 - `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, BUILDING.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds

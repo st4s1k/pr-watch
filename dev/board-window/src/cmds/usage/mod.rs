@@ -15,7 +15,7 @@ mod runners;
 mod series;
 mod sessions;
 mod week;
-mod workday;
+pub mod workday;
 
 use self::falls::Falls;
 use self::figures::Figures;

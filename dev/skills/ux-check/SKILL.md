@@ -47,6 +47,10 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
    place has no mark ("Steps"). Plain text with no shape or mark ("Map", "On My PRs", "All steps") is a finding. The
    maintainer, 2026-10-23: "is it a tag, or info label, or what", then "let's ditch the verb", "svg chevron: more
    simplistic yet recognizable as some button that gets you somewhere". Details: `references/states-and-words.md`.
+   Then count words. Strike each word a glance does not need: a value its band or heading already says, a fact said
+   twice in two lines, a unit the column makes plain, a word an icon carries (the word goes to the hover). A screen
+   that reads as a wall of text is a finding even when each line is true. The maintainer, 2026-12-03, on My tickets:
+   "it's too dense in text overall, I hoped UX would catch that".
 6. **Laws.** Read `references/laws.md`. Pick the ones that bite on this path and answer their check question.
    For a new flow of several screens, also run the cognitive walkthrough in `references/walkthrough.md`.
 7. **Verdict.** Fill the table below, with the states grid and the word findings under it. It goes into every

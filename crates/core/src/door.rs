@@ -127,7 +127,7 @@ impl Call<'_> {
                 params![self.tbl, self.key, row.to, next, now, self.by, why, job],
             )
             .map_err(broken)?;
-            add_move(&tx, self, &state, row.to, next, now, why, false).map_err(broken)?;
+            add_move(&tx, self, &state, Some(row.to), next, now, why).map_err(broken)?;
             tx.commit().map_err(broken)?;
             tracing::info!(
                 target: log::STATE_MACHINE,
@@ -189,24 +189,33 @@ fn refuse(
             params![call.tbl, call.key, now, call.by, line],
         )?;
     }
-    add_move(tx, call, state, "", version, now, line, true)
+    add_move(tx, call, state, None, version, now, line)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn add_move(
     tx: &Transaction,
     call: &Call,
     from: &str,
-    to: &str,
+    to: Option<&str>,
     version: i64,
     now: i64,
     why: &str,
-    refused: bool,
 ) -> rusqlite::Result<()> {
     tx.execute(
         "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-        params![call.tbl, call.key, call.event, from, to, call.by, now, why, version, refused],
+        params![
+            call.tbl,
+            call.key,
+            call.event,
+            from,
+            to.unwrap_or(""),
+            call.by,
+            now,
+            why,
+            version,
+            to.is_none()
+        ],
     )
     .map(|_| ())
 }

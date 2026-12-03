@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -19,7 +18,7 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub fn find() -> Result<Gh, GithubError> {
+    pub(crate) fn find() -> Result<Gh, GithubError> {
         let program = which::which("gh")
             .ok()
             .or_else(|| {

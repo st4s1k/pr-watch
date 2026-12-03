@@ -1,8 +1,34 @@
 mod host;
-#[allow(clippy::module_inception)]
-mod programs;
 mod signaturefault;
 
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Child;
+use std::time::Duration;
+
+use crate::process::Failed;
+use crate::ProgramsError;
+
 pub use host::*;
-pub use programs::*;
 pub use signaturefault::*;
+
+#[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
+pub trait Programs: Send + Sync {
+    fn find(&self, name: &str) -> Option<PathBuf>;
+    fn version(&self, program: &Path) -> String;
+    fn fix(&self, tool: &str) -> Fix;
+    fn install(&self, tool: &str) -> Result<String, ProgramsError>;
+    fn verify_signature(&self, app: &Path) -> Result<(), SignatureFault>;
+    fn team_of(&self, app: &Path) -> Option<String>;
+    fn run_check(
+        &self,
+        dir: &Path,
+        command: &str,
+        limit: Duration,
+    ) -> Result<(bool, String), Failed>;
+    fn tmux(&self, args: &[String]) -> Result<String, Failed>;
+    fn launchctl_bootout(&self, target: &str) -> Result<(), Failed>;
+    fn gh_login(&self, host: &str) -> io::Result<Child>;
+    fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
+    fn prw(&self, args: &[String]) -> io::Result<Child>;
+}

@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

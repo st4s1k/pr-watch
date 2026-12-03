@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use crate::config::Settings;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};

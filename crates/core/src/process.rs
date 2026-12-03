@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::Path;

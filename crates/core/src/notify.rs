@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::fs::OpenOptions;
 use std::io::Write;
 #[cfg(any(target_os = "macos", test))]

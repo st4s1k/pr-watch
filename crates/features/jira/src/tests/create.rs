@@ -159,3 +159,15 @@ fn a_dry_run_sends_nothing_and_a_related_ticket_is_linked() {
     assert_eq!(sent[1]["path"], "/rest/api/3/issueLink");
     assert_eq!(sent[1]["body"]["outwardIssue"]["key"], "PRJ-6");
 }
+
+#[test]
+fn a_table_indented_under_a_numbered_step_is_a_table_inside_that_step() {
+    let doc = markdown_to_adf("1. Check:\n   | a | b |\n   |---|---|\n   | 1 | 2 |\n2. Next");
+    let list = &doc["content"][0];
+    assert_eq!(list["type"], "orderedList");
+    let step = &list["content"][0]["content"];
+    assert_eq!(step[0]["type"], "paragraph");
+    assert_eq!(step[1]["type"], "table");
+    assert_eq!(step[1]["content"].as_array().map(Vec::len), Some(2));
+    assert_eq!(list["content"][1]["content"][0]["type"], "paragraph");
+}

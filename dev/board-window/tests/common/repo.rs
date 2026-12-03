@@ -67,3 +67,21 @@ pub fn tag_head(t: &Tools, tag: &str) {
     let dir = t.path().parent().unwrap();
     git(dir, &ago(0), &["tag", tag]);
 }
+
+pub fn commit_by(t: &Tools, author: &str, committer: &str, subject: &str) -> String {
+    let dir = t.path().parent().unwrap();
+    git(
+        dir,
+        committer,
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--date",
+            author,
+            "-m",
+            subject,
+        ],
+    );
+    git(dir, committer, &["rev-parse", "HEAD"])
+}

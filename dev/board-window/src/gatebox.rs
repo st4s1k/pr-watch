@@ -351,9 +351,9 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
         ..spec(
             "corner",
             g.corner,
-            1.0,
+            10.0,
             "Corner",
-            "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft.",
+            "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest.",
         )
     };
     match mode {

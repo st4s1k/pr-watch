@@ -28,6 +28,17 @@ impl PlanFit {
         }
     }
 
+    pub fn after_built(&mut self, subjects: &[String]) {
+        let built = subjects
+            .iter()
+            .filter_map(|s| part_said(s))
+            .filter(|(item, ..)| *item == self.head)
+            .map(|(_, n, _)| n)
+            .max()
+            .unwrap_or(0);
+        self.n = self.n.max(built + 1);
+    }
+
     pub fn beside(file: &str) -> String {
         format!("{}.base", file.strip_suffix(".md").unwrap_or(file))
     }
@@ -40,7 +51,7 @@ impl PlanFit {
         Self::line(beside, 2)
     }
 
-    fn line(text: &str, at: usize) -> String {
+    pub fn line(text: &str, at: usize) -> String {
         text.lines().nth(at).unwrap_or("").trim().to_string()
     }
 

@@ -209,8 +209,8 @@ fn one_push_is_one_row_though_the_queue_branch_names_it_three_times() {
     assert_eq!(rows[0].sha, r.a[..7]);
     assert_eq!(
         rows[0].day,
-        r.shown("queue"),
-        "the time of the done mark, not of the release that carried it"
+        r.shown(&r.a),
+        "the time the commit reached main, not of the done mark or the release"
     );
     assert_eq!(rows[0].sonar, "2 fixed");
 }

@@ -2,7 +2,7 @@ use super::logs::{Logs, Row};
 use super::look::Pace;
 use super::pause::Pause;
 use super::week::{Reading, WeekAt};
-use super::workday::Workday;
+use super::workday::Reserve;
 use super::{World, WEEK};
 use crate::reader::gaterule::{Gate, Mode};
 use serde_json::Value;
@@ -152,13 +152,13 @@ impl GateRun {
         let rows = Logs::new(w).since(now - WEEK);
         let (used, reset) = Reading::week_now(w, now, &rows)?;
         if mode == Mode::Workdays {
-            let keep = Workday::kept(g, now, reset, Some(Workday::now(w, now)), &w.tz);
-            return (used + cost + running > 100.0 - keep).then(|| {
+            let r = Reserve::now(w, &rows, used, reset, now, g);
+            return (used + cost + running > 100.0 - r.kept).then(|| {
                 (
                     format!(
-                        "{WAITS}{} % of the week is used; {} % is kept for your own work.{}",
+                        "{WAITS}{} % of the week is used; {}.{}",
                         GateRun::num(Pace::r1(used)),
-                        GateRun::num(keep),
+                        r.words(),
                         GateRun::needs(cost, running)
                     ),
                     None,

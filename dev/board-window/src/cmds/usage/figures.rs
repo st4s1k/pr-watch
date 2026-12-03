@@ -3,8 +3,9 @@ use super::falls::Falls;
 use super::logs::{Logs, Row};
 use super::look::Pace;
 use super::week::{Reading, Source};
+use super::workday::Reserve;
 use super::{World, DAY, HOUR, WEEK};
-use crate::reader::gaterule::Gate;
+use crate::reader::gaterule::{Gate, Mode};
 use crate::Error;
 use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,8 @@ pub struct Figures {
     pub opens: String,
     pub free: bool,
     pub estimated: bool,
+    #[serde(default)]
+    pub reserve: Option<Reserve>,
     #[serde(default)]
     pub read_at: String,
     #[serde(default)]
@@ -124,6 +127,8 @@ impl Figures {
             opens: time(pace.opens),
             free: pace.free,
             estimated: r.source != Source::Live,
+            reserve: (g.mode == Mode::Workdays)
+                .then(|| Reserve::now(w, rows, r.used, r.week_reset, now, &g)),
             read_at: r.read_at.map_or(String::new(), |at| w.said(at, "%a %H:%M")),
             plan: r.plan.as_deref().map_or(String::new(), Figures::shown),
             no_window: r.no_window,

@@ -15,10 +15,6 @@ impl Clock {
         Some(Self::zoned(ms, tz)?.date())
     }
 
-    pub fn weekday(ms: i64, tz: &TimeZone) -> Option<i8> {
-        Some(Self::date_of(ms, tz)?.weekday().to_sunday_zero_offset())
-    }
-
     pub fn at(date: Date, days: i64, secs: i64, tz: &TimeZone) -> Option<i64> {
         let dt = date.checked_add(days.days()).ok()?.at(0, 0, 0, 0);
         let zoned = dt
@@ -173,11 +169,6 @@ impl Clock {
         let rest =
             weekend.unwrap_or(0.0) * Self::weekend_days_left(now, reset, end, tz)?.to_f64()?;
         Some((work + rest).min(most))
-    }
-
-    pub fn workday_names(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Vec<String> {
-        let days = Self::days(now, reset, end, tz, true).unwrap_or_default();
-        days.iter().map(|d| d.strftime("%a").to_string()).collect()
     }
 }
 

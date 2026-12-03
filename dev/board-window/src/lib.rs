@@ -34,7 +34,7 @@ pub mod flightfacts;
 pub mod fonts;
 mod gate;
 mod gatebox;
-mod gatewords;
+pub mod gatewords;
 pub mod githooks;
 pub mod guard;
 pub mod header;

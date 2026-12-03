@@ -1,6 +1,6 @@
 use crate::clock::Clock;
 use crate::cmds::usage::lines::Line;
-use crate::curve::{DAY_END, WEEK_MS};
+use crate::curve::WEEK_MS;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
@@ -10,10 +10,6 @@ pub type At = [f64; 2];
 
 pub fn keep_line(u: &Usage) -> Option<f64> {
     Some(100.0 - u.keep?)
-}
-
-pub fn day_end_of(u: &Usage) -> f64 {
-    u.day_end.unwrap_or(DAY_END)
 }
 
 pub struct Pace {

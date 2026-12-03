@@ -41,6 +41,22 @@ fn daily() -> String {
     })
 }
 
+fn reserved() -> String {
+    figures(Figures {
+        reserve: Some(prw_dev::cmds::usage::workday::Reserve {
+            per_day: 10.0,
+            days_left: 4.7,
+            kept: 47.0,
+            keep_day: 8.0,
+            measured: true,
+        }),
+        week: 62.0,
+        week_resets: "Mon 02 07:00".into(),
+        calendar: Some(55.5),
+        ..Figures::default()
+    })
+}
+
 fn read_at(t: &Tools, now: &str) -> Usage {
     usage::read(
         &mut Kept::default(),
@@ -287,32 +303,19 @@ fn a_refill_file_never_moves_the_pace_line_start() {
 }
 
 #[test]
-fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
+fn the_share_kept_is_the_figures_reserve_in_workdays_only() {
     let t = Tools::new("keep");
     calibrated(&t);
-    t.file("state/.progress-usage", &daily());
+    t.file("state/.progress-usage", &reserved());
     gate(&t, r#"{"mode": "workdays", "keep_day": 8}"#);
-    assert_eq!(read(&t).keep, Some(16.0));
-    assert_eq!(read_at(&t, "2026-10-29 18:30").keep, Some(8.0));
-    t.file(
-        "usage/usage-workday.json",
-        r#"{"day": 13.2, "weekend": 4.0, "end": 20.5}"#,
-    );
-    assert_eq!(
-        read_at(&t, "2026-10-29 18:30").keep,
-        Some(16.0),
-        "the learned end of the day"
-    );
-    assert_eq!(
-        read(&t).day_end,
-        Some(20.5),
-        "the learned end of the day, in any choice"
-    );
-    gate(&t, r#"{"mode": "whole"}"#);
-    assert_eq!(read(&t).keep, None);
-    std::fs::remove_file(t.path().join("usage/usage-calibration.json")).unwrap();
+    assert_eq!(read(&t).keep, Some(47.0));
+    for mode in ["whole", "calendar"] {
+        gate(&t, &format!(r#"{{"mode": "{mode}"}}"#));
+        assert_eq!(read(&t).keep, None, "{mode}");
+    }
+    t.file("state/.progress-usage", &daily());
     gate(&t, r#"{"mode": "workdays"}"#);
-    assert_eq!(read(&t).keep, None);
+    assert_eq!(read(&t).keep, None, "figures with no reserve");
 }
 
 #[test]

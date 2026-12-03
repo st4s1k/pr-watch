@@ -189,3 +189,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | In away mode an item that changes a settled rule waits for the maintainer as a topic | dev/memory/talking-to-the-maintainer.md | In away mode queued an item whose text changed a settled decision, then pulled it back to later |
 | Times come from date, run in a call of its own | dev/board-window/tests/notetime.rs | Wrote guessed clock times in the away notes and a topic file |
 | A topic put off for later leaves topics/ in the same reply as a later/ item. | dev/memory/settle-reminder.md | A topic the maintainer put off stayed waiting in topics/, and the next resume asked about it again. |
+| Every check's nextest runs at 4 test threads by its config | decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md | The Rust checks ran nextest on all 10 cores; the 4-thread cap held only for full runs; load 150 |
+| A cloud tip sets its branch with git branch -f and never moves the main checkout | dev/board-window/src/session/tests/world.rs | The cloud runner checked out a READY cloud branch in the main checkout three times; PR Watch's update check failed |
+| A cloud session draws on the same weekly limit; only the per-lane split misses it | dev/memory/usage.md | The dev chat said cloud usage escapes the week count |

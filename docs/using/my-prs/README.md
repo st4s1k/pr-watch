@@ -133,10 +133,12 @@ never before.
 
 ## A card
 
-- Each PR is a row, as on the other tabs: its number first as a link to GitHub, in one column down the list, then its
-  title and the repo and size; a mark and the state's words at the right, and when it last moved. No chevron, no
-  coloured edge, no box. A click on the row picks it and the Detail pane shows the PR in full; the picked row stays
-  tinted. A row lights up a little under the mouse. A title that is cut shows in full as a hover, and nothing else does.
+- Each PR is a card of two lines. Its number is a link to GitHub, in one column down the list, centred on the card
+  with its mark and its state's words at the right. Line 1 is the title. Line 2 is muted: the subtask's key (or
+  *"no subtask"*), the repo, the size and when it last moved. A card that needs you has an amber edge at its left, a
+  failing one a red edge. A gap of 14 px stands between stories. A click on the card picks it and the Detail pane
+  shows the PR in full, with the card's hint, such as *"On PR 184, answer Roman"*; the picked card stays tinted. A card
+  lights up a little under the mouse. A title that is cut shows in full as a hover, and nothing else does.
 - In a window wider than 1,240 px the page grows, up to 1,600 px, on every tab. Text that wraps (the review's summary,
   a criterion's words, a finding's details, the chat) stops at about 85 characters; one-line rows use the full width.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*

@@ -101,10 +101,7 @@ fn a_row_says_how_long_it_waited_and_who_wrote_it() {
         Some("dependabot"),
         "the login when there is no name"
     );
-    assert_eq!(
-        first.tip(),
-        "Void a market once its bets settle · 142 lines"
-    );
+    assert_eq!(first.size().as_deref(), Some("142 lines"));
     assert_eq!(
         first.label(),
         "Void a market once its bets settle, #212, Lena asked you for a review"
@@ -1122,4 +1119,22 @@ fn a_shown_reviews_pane_draws_again_while_its_read_is_out() {
         Some(prw_window::reviews::REVIEWS_EVERY)
     );
     assert_eq!(reviews.next_wait(0.0, false), None);
+}
+
+#[test]
+fn a_review_row_hover_does_not_repeat_the_row() {
+    let first = reviews_world().band.bands[0].rows[0].clone();
+    let hover = |width: f32| {
+        let (prw, _) = Watching::new();
+        let mut harness = reviews_window("reviews-hover.json", prw);
+        harness.set_size(egui::vec2(width, 700.0));
+        harness.run_steps(4);
+        harness.get_by_label(&first.label()).hover();
+        harness.run_steps(8);
+        let title = harness.query_all_by_label(&first.title).count();
+        let words = harness.query_all_by_label(&first.words).count();
+        (title, words)
+    };
+    assert_eq!(hover(1600.0), (0, 0), "words that fit have no tooltip");
+    assert_eq!(hover(300.0), (1, 1), "the cut title and words show in full");
 }

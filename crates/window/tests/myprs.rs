@@ -4,7 +4,7 @@ use egui_kittest::{
     Harness,
 };
 use prw_ui::inline::{InlineText, Piece as UiPiece};
-use prw_ui::theme::SPRING_NIGHT;
+use prw_ui::theme::{self, SPRING_NIGHT};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
@@ -3178,4 +3178,79 @@ fn the_merge_step_cell_wraps_by_word_without_justified_letter_gaps() {
             }
         }
     }
+}
+
+#[test]
+fn a_cards_hint_shows_in_detail() {
+    let mut card = opened_card();
+    card.tip = Some("On PR 184, answer Roman".into());
+    let harness = detail_of(card, 420.0);
+    harness.get_by_label("On PR 184, answer Roman");
+}
+
+#[test]
+fn a_card_with_no_hint_adds_no_line_to_detail() {
+    let below = |tip: Option<&str>| {
+        let mut card = opened_card();
+        card.tip = tip.map(str::to_string);
+        detail_of(card, 420.0)
+            .get_by_label("11:15 · 2 found")
+            .rect()
+            .min
+            .y
+    };
+    assert_eq!(below(Some("")), below(None));
+    assert!(
+        below(Some("On PR 184, answer Roman")) > below(None),
+        "a hint takes a line"
+    );
+}
+
+#[test]
+fn a_card_with_no_ticket_says_no_subtask() {
+    let card = |ticket: Option<&str>| Card {
+        repo: "accounts".into(),
+        lines: Some(41),
+        age: Some("2 d".into()),
+        ticket: ticket.map(str::to_string),
+        ..Card::default()
+    };
+    assert_eq!(
+        card(None).second_line(),
+        "no subtask · accounts · 41 lines · 2 d"
+    );
+    assert_eq!(
+        card(Some("API-5850")).second_line(),
+        "API-5850 · accounts · 41 lines · 2 d"
+    );
+}
+
+#[test]
+fn each_card_starts_where_the_one_above_ends() {
+    let mut second = opened_card();
+    second.key = "api#222".into();
+    second.number = 222;
+    second.title = "Split the ledger writer".into();
+    let mut state = State::new();
+    let mut data = world_with(opened_card());
+    data.band.count = 2;
+    data.band.cards.push(second);
+    state.my_prs = Some(data);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(900.0, 300.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run_steps(2);
+    let first = harness.get_by_label("Retry upload on timeout").rect();
+    let second = harness.get_by_label("Split the ledger writer").rect();
+    assert_eq!(first.height(), theme::CARD_ROW, "a card has two lines");
+    assert_eq!(
+        second.min.y, first.max.y,
+        "the chat button does not pull the next card up"
+    );
 }

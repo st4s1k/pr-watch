@@ -243,9 +243,9 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - A band folds at its heading. The window keeps it as you left it, with its layout, so it stays so after a restart. A folded band says how many PRs it
   has, and *"· nothing needs you"* where that is true. Quiet and Not reviewed start folded.
 - Each PR is two lines. The first has the mark, the title and the checks mark (a green tick or a red cross). The second, in
-  grey, has the repo, `#N ↗`, who wrote it (the login on hover), how long ago the PR last moved (amber after 3 h) and the
-  state's words in the mark's colour. A Quiet row shows no time, as a PR may sit there for days. Words that do not fit end in
-  "…" and show whole on hover.
+  grey, has the repo, `#N ↗`, the size in lines, who wrote it (the login on hover), how long ago the PR last moved (amber
+  after 3 h) and the state's words in the mark's colour. A Quiet row shows no time, as a PR may sit there for days. A title or
+  words that do not fit end in "…", and only those show whole on hover.
 - The mark says whose move it is. An amber ring is yours. A blue ring is a review that runs. A red diamond is the author's, who
   has something to fix. A hollow ring is nobody's now.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says

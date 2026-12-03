@@ -1,4 +1,6 @@
-use crate::limits::expand;
+use std::path::Path;
+
+use crate::limits::{expand, resolve};
 use crate::search::Search;
 use crate::tools::ToolCall;
 use crate::Error;
@@ -23,7 +25,59 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-pub const CHECKS: [&str; 5] = ["pgrep", "ps", "bash -n", "sed -n", "kubectl kustomize"];
+pub const CHECKS: [&str; 6] = [
+    "pgrep",
+    "ps",
+    "bash -n",
+    "sed -n",
+    "kubectl kustomize",
+    "javap",
+];
+
+const JAVAP_ONLY: &str = "javap runs only with read flags, -cp <jar under ~/.m2>, and class names";
+
+fn javap_flag(arg: &str) -> bool {
+    matches!(
+        arg,
+        "-v" | "-verbose"
+            | "-l"
+            | "-public"
+            | "-protected"
+            | "-package"
+            | "-p"
+            | "-private"
+            | "-c"
+            | "-s"
+            | "-constants"
+            | "-sysinfo"
+    ) || arg
+        .strip_prefix('-')
+        .is_some_and(|flags| !flags.is_empty() && flags.chars().all(|c| "vlpcs".contains(c)))
+}
+
+fn class_name(arg: &str) -> bool {
+    !arg.is_empty()
+        && !arg.starts_with(['-', '@'])
+        && !arg.contains(['/', '\\'])
+        && !arg.contains("..")
+        && arg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._$".contains(c))
+}
+
+fn classpath_ok(value: &str, call: &ToolCall<'_>) -> bool {
+    let m2 = resolve(&expand("~/.m2"), Path::new("/"));
+    !value.is_empty()
+        && value.split(':').all(|entry| {
+            !entry.is_empty()
+                && !entry.split(['/', '\\']).any(|part| part == "..")
+                && (call.limits.may_read(entry, &call.cwd)
+                    || (Path::new(entry)
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))
+                        && resolve(&expand(entry), &call.cwd).starts_with(&m2)))
+        })
+}
 
 const PS_ONLY: &str = "ps runs only with -o <fields>, -O <fields>, -p <pids>, -a, -x, -w";
 
@@ -159,6 +213,40 @@ impl ReadCall<'_> {
         } else {
             Err("kubectl runs only as kubectl kustomize [<dir>] in your folder".into())
         }
+    }
+
+    pub(crate) fn javap(&self) -> Result<(), Error> {
+        if !self.call.limits.may_read(".", &self.call.cwd) {
+            return Err(JAVAP_ONLY.into());
+        }
+        let mut args = self.args.iter();
+        let mut classes = 0usize;
+        while let Some(arg) = args.next() {
+            if let Some(cp) = arg.strip_prefix("--class-path=") {
+                if !classpath_ok(cp, self.call) {
+                    return Err(JAVAP_ONLY.into());
+                }
+                continue;
+            }
+            if matches!(arg.as_str(), "-cp" | "-classpath" | "--class-path") {
+                match args.next() {
+                    Some(cp) if classpath_ok(cp, self.call) => continue,
+                    _ => return Err(JAVAP_ONLY.into()),
+                }
+            }
+            if javap_flag(arg) {
+                continue;
+            }
+            if class_name(arg) {
+                classes += 1;
+                continue;
+            }
+            return Err(JAVAP_ONLY.into());
+        }
+        if classes == 0 {
+            return Err(JAVAP_ONLY.into());
+        }
+        Ok(())
     }
 
     pub(crate) fn sed_files(args: &[String]) -> Option<&[String]> {

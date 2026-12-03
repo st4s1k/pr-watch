@@ -271,7 +271,7 @@ fn dirs_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-fn resolve(path: &Path, cwd: &Path) -> PathBuf {
+pub(crate) fn resolve(path: &Path, cwd: &Path) -> PathBuf {
     let mut clean = PathBuf::new();
     for part in cwd.join(path).components() {
         match part {

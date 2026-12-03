@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sessions can inspect compiled classes in Maven jars with javap
+
+- **Fixed** A session can run `javap` with read flags on a class in your folder or a `.jar` under `~/.m2`.
+- **Fixed** Writes, JVM options (`-J`), path traversal (`..`), and paths outside your folders and `~/.m2` jars stay refused.
+
 ### Stages arrow labels no longer overlap, and arrows cross less
 
 - **Fixed** Stages draws arrow labels last, so boxes and lines never cover them.

@@ -314,12 +314,13 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   Jira is signed in. When Jira is signed out, the window goes back to My PRs. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
   heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new
   list keeps what you pressed. A row has the ticket's key (a link to Jira), its title, status, points and priority, and who
-  it waits for now. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
+  it waits for now. A row in a status fold leaves out the fold's status. The priority most rows share is left out, so
+  only a different one shows. A ticket with an open PR says the PR once. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
   now. The header says when the list was read, and in amber when Jira did not answer. The tickets that wait for you stand
   in a **Waiting for you** band above the first sprint. The view's button shows how many in amber.
   A ticket you started with no PR yet has a caret too. It opens to its five steps (Read, Plan, Build, Test, PR), its plan and
-  **Stop**, which asks first. A started story shows the steps of the subtask being worked above its subtasks. Its **Stop**
-  ends the subtask that runs and drops the ones waiting, so none starts.
+  **Stop**, which asks first. A started story's card holds only its **Stop**: the subtask being worked shows its steps in its own row. The
+  story's **Stop** ends the subtask that runs and drops the ones waiting, so none starts.
   A row's buttons stand at the right of its first line. One is a green box at most: **Start**, **Resume**, **Move** or
   **Write the note**. The rest are blue words, such as **Give back**, **Start in my session** and **Not now**. **Start**
   first asks how far PR Watch goes: **Build it, then I decide**, or **Fully automatic**, where its PRs get Auto-fix and

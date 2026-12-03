@@ -66,3 +66,36 @@ fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
         assert_eq!(leads(from, "by_hand"), None, "{from}");
     }
 }
+
+#[test]
+fn a_waiting_subtask_names_its_sibling_once() {
+    use prw_core::door::Call;
+    use prw_core::statedir::StateDir;
+
+    let path = std::env::temp_dir().join(format!("prw-step-waits-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(&path);
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    Call {
+        tbl: TABLE,
+        key: "S-2",
+        event: "wait",
+        by: "session:S-2-plan",
+        version: None,
+        why: Some("wait"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 1_000_000)
+    .unwrap();
+    let stage = crate::stage::Stage {
+        conn: &conn,
+        key: "S-2",
+    }
+    .of(&dir, Some("S-1"), false)
+    .unwrap();
+    assert_eq!(stage["text"], "Waits for S-1");
+    drop(conn);
+    drop(std::fs::remove_dir_all(path));
+}

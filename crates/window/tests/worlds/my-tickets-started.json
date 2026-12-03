@@ -21,7 +21,7 @@
           "key": "API-191",
           "title": "Void the market state",
           "url": "https://jira.example/browse/API-191",
-          "status": "In Progress",
+          "status": "",
           "tone": "prog",
           "points": "3 pts",
           "priority": "↑ High",
@@ -70,23 +70,12 @@
           "key": "API-180",
           "title": "Void the market",
           "url": "https://jira.example/browse/API-180",
-          "status": "In Progress",
+          "status": "",
           "tone": "prog",
           "points": "8 pts",
-          "priority": "= Medium",
+          "priority": "",
           "ptone": "medium",
           "now": { "kind": "session", "tone": "run", "label": "", "text": "API-182 builds" },
-          "stage": { "state": "build", "word": "Building", "text": "Building · API-182", "reminded": "" },
-          "work": {
-            "key": "API-182",
-            "parts": [
-              { "name": "Read", "state": "done" },
-              { "name": "Plan", "state": "done" },
-              { "name": "Build", "state": "run" },
-              { "name": "Test", "state": "" },
-              { "name": "PR", "state": "" }
-            ]
-          },
           "card": null,
           "stop": true,
           "stopAsk": {
@@ -101,7 +90,7 @@
               "status": "Done",
               "tone": "done",
               "points": "2 pts",
-              "priority": "= Medium",
+              "priority": "",
               "ptone": "medium",
               "now": null
             },
@@ -112,7 +101,7 @@
               "status": "In Progress",
               "tone": "prog",
               "points": "3 pts",
-              "priority": "= Medium",
+              "priority": "",
               "ptone": "medium",
               "now": { "kind": "session", "tone": "run", "label": "", "text": "Its build session is working" },
               "work": {

@@ -192,6 +192,11 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
         drawn["stage"] = stage;
     }
+    said_once(
+        &mut drawn,
+        read::done(row),
+        kept.family.subtasks().is_empty(),
+    );
     if theirs {
         drawn["theirs"] = json!(true);
     }
@@ -210,10 +215,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         conn: kept.conn,
         state_dir: kept.state_dir,
     };
-    if let Some(work) = bar.of(&kept.family) {
-        drawn["work"] = work;
-        drawn["stopAsk"] = WorkBar::stop_ask(&kept.family);
-    }
+    bar_of(&mut drawn, &kept.family, bar.of(&kept.family));
     if drawn["card"]["stop"] == true {
         drawn["stop"] = json!(true);
     }
@@ -222,6 +224,33 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         drawn["onPrs"] = json!(link);
     }
     drawn
+}
+
+fn said_once(drawn: &mut Value, done: bool, alone: bool) {
+    let stage = &drawn["stage"];
+    let word = stage["word"].as_str().unwrap_or("");
+    let plain = !word.is_empty()
+        && stage["text"]
+            .as_str()
+            .is_some_and(|text| text.starts_with(word));
+    let repeats = match stage["state"].as_str() {
+        Some("pr") => alone && drawn["now"]["kind"] == "pr",
+        Some("done") => done,
+        _ => false,
+    };
+    if plain && repeats {
+        drawn["stage"]["text"] = json!("");
+    }
+}
+
+fn bar_of(drawn: &mut Value, family: &Family, work: Option<Value>) {
+    let Some(work) = work else {
+        return;
+    };
+    drawn["stopAsk"] = WorkBar::stop_ask(family);
+    if family.subtasks().is_empty() {
+        drawn["work"] = work;
+    }
 }
 
 fn later(sprint: &Value) -> String {
@@ -416,11 +445,15 @@ fn active_groups(
             .copied()
             .filter(|unit| path::plain(&status(unit)) == path::plain(&name))
             .collect();
+        let mut rows = drawn_all(&same, lines);
+        for row in &mut rows {
+            row["quiet"]["status"] = json!(true);
+        }
         let mut fold = group(
             &format!("status:{id}:{}", path::plain(&name)),
             &name,
             same.len().to_string(),
-            drawn_all(&same, lines),
+            rows,
             true,
         );
         fold["open"] = json!(open);
@@ -573,6 +606,28 @@ fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
     }
 }
 
+fn quiet_priority(lines: &mut HashMap<String, Value>) {
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for line in lines.values() {
+        if let Some(word) = line["priority"].as_str().filter(|word| !word.is_empty()) {
+            *counts.entry(word.to_string()).or_default() += 1;
+        }
+    }
+    let Some(most) = counts
+        .into_iter()
+        .find(|(_, many)| many * 2 > lines.len())
+        .map(|(word, _)| word)
+    else {
+        return;
+    };
+    for line in lines
+        .values_mut()
+        .filter(|line| line["priority"] == most.as_str())
+    {
+        line["quiet"]["priority"] = json!(true);
+    }
+}
+
 fn owner_line(line: &Value) -> Option<Value> {
     let key = line["key"].as_str()?;
     if let Some(say) = line["card"]["say"].as_str() {
@@ -715,6 +770,7 @@ impl Tab {
             })
             .collect();
         lift_owner(&units, &mut lines);
+        quiet_priority(&mut lines);
         for story in &keys {
             if heads.contains(story) {
                 StoryStart::shown(conn, &all, &steps, &needs, story, &mut lines);

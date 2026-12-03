@@ -195,7 +195,11 @@ impl Board {
 
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         if let Some(args) = steps.first() {
-            if let Some(old) = Press::apply(Arc::make_mut(&mut self.read), args) {
+            let read = Arc::make_mut(&mut self.read);
+            if let Some(old) = Press::apply(read, args) {
+                if old["usage"] != read["usage"] {
+                    chart::Chart::fill(read);
+                }
                 self.undo.insert(what.to_string(), old);
             }
             self.holds.note(what, args);
@@ -210,8 +214,8 @@ impl Board {
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut read) => {
-                chart::Chart::fill(&mut read);
                 self.holds.over(&mut read);
+                chart::Chart::fill(&mut read);
                 self.read = Arc::new(read);
                 self.topics = None;
                 self.digs = None;

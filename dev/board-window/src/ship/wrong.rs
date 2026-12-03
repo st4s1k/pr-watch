@@ -77,9 +77,12 @@ impl Wrong {
         }
     }
 
-    pub fn fix_prompt(&self, fix: &str, dev: &str) -> String {
+    pub fn fix_prompt(&self, fix: &str, dev: &str, dropped: Option<&str>) -> String {
+        let dropped = dropped
+            .map(|line| format!(" Tried and dropped: {line}."))
+            .unwrap_or_default();
         format!(
-            "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read BUILDING.md's Rules for building. \
+            "{}{dropped} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read BUILDING.md's Rules for building. \
              The commit is checked out in {fix}: {}. Do not touch {dev}: the next item is being built in it, nor ../pr-watch-work/dev or \
              ../pr-watch-work/bugs (the two runners build there). Never end your reply while something of yours runs. End with \
              exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.",

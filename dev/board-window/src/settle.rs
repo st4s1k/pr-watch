@@ -104,6 +104,16 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
             ));
         }
     }
+    let own_file = DevHome::of(repo.join("dev")).join(format!("topics/{}.md", s.topic));
+    let states = fs::read_to_string(&own_file).map_or(0, |t| {
+        t.lines().filter(|l| l.trim_end() == "## State").count()
+    });
+    if states > 1 {
+        said.push(format!(
+            "{}: {states} \"## State\" headings; rewrite the file whole with one",
+            own_file.display()
+        ));
+    }
     for other in topics::open(&repo.join("dev"))
         .iter()
         .filter(|t| t.name != s.topic && t.state.starts_with("open"))

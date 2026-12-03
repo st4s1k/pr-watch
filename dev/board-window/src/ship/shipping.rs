@@ -129,7 +129,7 @@ impl Shipping {
         item: (&str, &str, Option<&str>),
     ) -> (SessionEnd, bool) {
         let (sha, title, seen) = item;
-        let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev));
+        let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev), None);
         w.fix_tree(sha);
         let end = w.fix_session(&prompt, retry, sha, title, seen);
         let cut = end.cut_off();
@@ -140,6 +140,11 @@ impl Shipping {
             return (end, false);
         }
         w.say("  the fix session did not finish: one more, on Opus, high");
+        let dropped = end
+            .result
+            .starts_with("FAILED fix")
+            .then_some(end.result.as_str());
+        let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev), dropped);
         w.fix_tree(sha);
         (w.fix_session(&prompt, true, sha, title, seen), true)
     }

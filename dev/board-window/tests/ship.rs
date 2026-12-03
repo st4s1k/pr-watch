@@ -442,6 +442,26 @@ fn a_fix_session_with_no_ready_twice_parks() {
 }
 
 #[test]
+fn a_second_fix_prompt_holds_the_first_tries_fail_line() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![
+        ended("FAILED fix · could not", "sonnet"),
+        ended("FAILED fix · again", "opus"),
+    ];
+    Shipping::ship(&mut w, &lane(""), SHA, TITLE);
+    assert!(
+        !w.prompts[0].contains("Tried and dropped"),
+        "{}",
+        w.prompts[0]
+    );
+    assert!(
+        w.prompts[1].contains("Tried and dropped: FAILED fix · could not"),
+        "{}",
+        w.prompts[1]
+    );
+}
+
+#[test]
 fn a_usage_limit_waits_and_never_parks() {
     let mut w = cargo_fails(&[&["fmt"], &["fmt"]]);
     let limited = SessionEnd {

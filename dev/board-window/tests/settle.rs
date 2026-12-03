@@ -724,3 +724,19 @@ fn a_flag_owned_by_the_dock_is_left_to_the_dock() {
     assert_eq!(out.stdout.as_slice(), &b""[..]);
     assert!(repo.flag().exists());
 }
+
+#[test]
+fn a_topic_file_with_two_state_headings_is_refused_naming_the_file() {
+    let repo = Repo::new("twostates");
+    let file = repo.tools().join("topics/a.md");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "# a\n\n## State\n\nx\n\n## State\n\ny\n").unwrap();
+    let said = refusals(&saving("a"), &repo.0);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("topics/a.md") && said[0].contains("## State"),
+        "{said:?}"
+    );
+    fs::write(&file, "# a\n\n## State\n\nx\n").unwrap();
+    assert_eq!(refusals(&saving("a"), &repo.0), Vec::<String>::new());
+}

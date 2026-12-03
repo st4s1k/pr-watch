@@ -1,5 +1,5 @@
 use crate::days::days;
-use crate::gate::week_line_path;
+use crate::gate::{week_line_path, week_room};
 use crate::keepsteps::keep_steps;
 use crate::limits::Limits;
 use crate::read::usage;
@@ -28,6 +28,7 @@ impl Chart {
         let out = path.as_ref().and_then(|z| z.out);
         let zig = path.map_or(Value::Null, |z| json!(z.path));
         read["usage"]["chart"] = json!({ "room": room, "steps": steps, "days": days, "out": out,
-            "zig": zig, "week_line": week_line_path(&u, tz), "limits": Limits::limits(&u, &room, tz) });
+            "zig": zig, "week_line": week_line_path(&u, tz),
+            "week_room": week_room(&u, tz).map(|(y, words)| json!({ "y": y, "words": words })), "limits": Limits::limits(&u, &room, tz) });
     }
 }

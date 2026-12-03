@@ -11,7 +11,7 @@
     "tuple_args": 0
   },
   "board-window": {
-    "allow_lines": 9,
+    "allow_lines": 7,
     "fat_libs": 0,
     "files_without_type": 0,
     "impls_outside_type_file": 0,

@@ -3,7 +3,7 @@ use crate::gatebox::tenth;
 use crate::paths::Paths;
 use crate::read::{list, num, points};
 use crate::reader::usage::Usage;
-use crate::theme::{AMBER, GREEN, RED};
+use crate::theme::{AMBER, BUILDS, GREEN, RED};
 use crate::weekchart::WeekChart;
 use egui_plot::PlotUi;
 use serde_json::Value;
@@ -49,6 +49,16 @@ impl LimitMarks {
                 words: format!("{} %", tenth(num(s, "y"))),
                 colour: RED,
                 y: num(s, "y"),
+            });
+        }
+        if let Some(y) = u.chart["week_room"]["y"].as_f64() {
+            all.push(Tag {
+                words: u.chart["week_room"]["words"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+                colour: BUILDS,
+                y,
             });
         }
         all

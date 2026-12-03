@@ -49,6 +49,7 @@ impl DayView {
             .or(days.len().checked_sub(1));
         let Some(i) = at else {
             ui.label(RichText::new("The day's hours are not read yet.").color(TEXT3));
+            ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
             return;
         };
         let d = &days[i];
@@ -107,6 +108,7 @@ impl DayView {
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
         ui.horizontal(|ui| {
             UsageCard::chart_pick(ui, b);
+            UsageCard::mode_pick(ui, b, u);
             let short = |d: &Value| {
                 WeekChart::day_name(u, d)
                     .chars()

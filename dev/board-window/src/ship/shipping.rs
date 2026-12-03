@@ -3,6 +3,7 @@ use super::checked::Checked;
 use super::covered::Covered;
 use super::each::Each;
 use super::flight::Flight;
+use super::held::Held;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
 use super::park::Park;
@@ -12,7 +13,7 @@ use super::sessionend::SessionEnd;
 use super::shipped::Shipped;
 use super::world::Real;
 use super::wrong::Wrong;
-use super::{short, ShipWorld};
+use super::{short, Replayed, ShipWorld, MAIN};
 use crate::loops::prompts::On;
 use std::collections::HashMap;
 use std::path::Path;
@@ -90,6 +91,36 @@ impl Shipping {
         })
     }
 
+    fn replayed_over_main(w: &mut dyn ShipWorld, sha: &str) -> Option<String> {
+        w.fetch();
+        if w.is_ancestor(MAIN, sha) {
+            return None;
+        }
+        let build = short(sha);
+        let held = Held::take(
+            w,
+            &format!("replay of {build}"),
+            &format!("replays {build}"),
+        );
+        let moved = match held.0.replay(sha) {
+            Replayed::On(moved) => moved,
+            Replayed::WaitsForSource => {
+                held.0
+                    .say("  the replay over main waits for a source: the fix session goes on");
+                return None;
+            }
+            Replayed::Failed => {
+                held.0.say(&format!(
+                    "  {build} did not replay over main: the fix session goes on"
+                ));
+                return None;
+            }
+        };
+        held.0
+            .say(&format!("  {build} replayed over main: {}", short(&moved)));
+        Some(moved)
+    }
+
     fn mended(
         w: &mut dyn ShipWorld,
         lane: &Lane,
@@ -124,6 +155,7 @@ impl Shipping {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
+        let mut replayed = false;
         loop {
             MacWait::hold_while(w, &mut Hold::default());
             let checked = if std::mem::take(&mut skip) {
@@ -131,6 +163,7 @@ impl Shipping {
             } else {
                 Self::checked(w, lane, &sha)
             };
+            let from_check = matches!(checked, Ok(Some(_)));
             let mut joined = None;
             let wrong = match checked {
                 Ok(Some(wrong)) => wrong,
@@ -153,6 +186,12 @@ impl Shipping {
                 }
                 Err(stopped) => return stopped,
             };
+            if from_check && wrong.check == "cargo" && !std::mem::replace(&mut replayed, true) {
+                if let Some(moved) = Self::replayed_over_main(w, &sha) {
+                    sha = moved;
+                    continue;
+                }
+            }
             let tried = fixed.get(wrong.check).copied();
             if tried == Some(true) {
                 if Park::run(w, &sha, &wrong.still, title) {

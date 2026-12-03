@@ -1476,3 +1476,74 @@ fn a_ship_of_a_word_that_is_no_commit_takes_no_lock_and_drops_its_record() {
     assert!(w.holds.is_empty() && w.prompts.is_empty(), "{:?}", w.steps);
     assert_eq!(w.said, ["  /t/plan.md is not a commit: nothing shipped"]);
 }
+
+fn replay_steps(w: &Kit) -> usize {
+    w.steps.iter().filter(|s| s.starts_with("replay ")).count()
+}
+
+#[test]
+fn a_failing_cargo_check_on_a_stale_base_is_replayed_and_checked_again() {
+    let mut w = cargo_fails(&[&["test", "prw-window profile a_test"], &[]]);
+    w.ancestors = vec![false];
+    w.replays = vec!["moved00".into()];
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo moved00"]);
+    let at = |step: &str| {
+        w.steps
+            .iter()
+            .position(|s| s == step)
+            .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
+    };
+    assert!(at("replay abc1234def") < at("cargo moved00"));
+    assert_eq!(replay_steps(&w), 1);
+    assert!(w.prompts.is_empty(), "{:?}", w.prompts);
+    assert!(at("push moved00") > at("cargo moved00"));
+    assert!(
+        said(&w, "  abc1234 replayed over main: moved00") && said(&w, "  moved00 passes cargo"),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_replayed_commit_that_still_fails_gets_its_fix_session() {
+    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
+    w.ancestors = vec![false];
+    w.replays = vec!["moved00".into()];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(replay_steps(&w), 1);
+    assert!(w.steps.iter().any(|s| s == "fix session on moved00"));
+    assert!(w.steps.iter().any(|s| s == "push fixed00"));
+}
+
+#[test]
+fn a_clashing_replay_goes_to_the_fix_session_once() {
+    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
+    w.ancestors = vec![false];
+    w.replays = vec![String::new()];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    assert_eq!(replay_steps(&w), 1);
+    assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
+}
+
+#[test]
+fn a_replay_that_waits_for_a_source_goes_to_the_fix_session() {
+    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
+    w.ancestors = vec![false];
+    w.waits = vec![true];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
+    assert_eq!(
+        w.steps.iter().filter(|s| *s == "hold").count(),
+        w.steps.iter().filter(|s| *s == "let go").count()
+    );
+}

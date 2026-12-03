@@ -157,6 +157,18 @@ pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage
     .fraction(fraction)
 }
 
+pub fn held_by_mac(build: &Stage, next: &str) -> Stage {
+    Stage {
+        state: StageState::Held,
+        value: String::new(),
+        unit: String::new(),
+        detail: format!("{next}, waits for the Mac"),
+        fraction: None,
+        stuck: false,
+        ..build.clone()
+    }
+}
+
 pub fn planning(minutes: u64, seconds: u64, expected: f64, ready: &str, on: &str) -> Stage {
     let building = building(minutes, seconds, expected, ready);
     Stage {

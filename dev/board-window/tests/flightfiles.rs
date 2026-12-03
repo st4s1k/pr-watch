@@ -1,11 +1,12 @@
 use crate::common;
-use common::{commit_files, item_of, tag_head, Lanes, Suite, LOOPS};
+use common::{at, commit_files, item_of, tag_head, Lanes, Suite, LOOPS};
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::sessions::{self, Dirs};
-use prw_dev::reader::shipping::StageState::Running;
+use prw_dev::reader::shipping::StageState::{Held, Running};
 use prw_dev::reader::stages::StageName;
 use prw_dev::reader::Kept;
+use prw_dev::ship::macwait::MacWait;
 use serde_json::json;
 
 const CHANGELOG: &str = "# Changelog\n\n## Unreleased\n\n**Fixed** a thing.\n\n## v1.2.3\n";
@@ -247,5 +248,181 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
         prw_dev::reader::testsjob::live(tools, &w.test, &[job], &said).unwrap(),
         (0, None),
         "no suite runs: none"
+    );
+}
+
+fn secs(stamp: &str) -> f64 {
+    num_traits::ToPrimitive::to_f64(&at(stamp).as_second()).unwrap()
+}
+
+const HELD_LOG: [&str; 4] = [
+    "12:23 start: The accounts item.",
+    "14:02   build session: READY abc1234",
+    "14:06   review session: READY 2 finds",
+    "14:06   holds: accounts-197 waits for the Mac since 14:02",
+];
+
+fn waiting_lane(name: &str) -> Lanes {
+    let mut w = Lanes::new(name, LOOPS);
+    w.now = at("2026-10-30 14:30");
+    w.mac = vec![MacWait {
+        pid: 4242,
+        since: Some(secs("2026-10-30 14:02")),
+        folder: "/w/accounts-197".into(),
+        key: Some("accounts-197".into()),
+    }];
+    w
+}
+
+#[test]
+fn a_held_item_stays_in_flight() {
+    let w = waiting_lane("held-item");
+    let runners = w.runners(&HELD_LOG);
+    let queue = runners.iter().find(|(k, _)| *k == "queue").unwrap();
+    assert_eq!(
+        queue.1.as_ref().unwrap().mac_held,
+        "accounts-197 uses the Mac since 14:02"
+    );
+    let f = item_of(&w.flights(&HELD_LOG), "queue");
+    assert_eq!(f.item, "The accounts item");
+    let build = f
+        .stages
+        .iter()
+        .find(|s| s.name == StageName::Build)
+        .unwrap();
+    assert_eq!(build.state, Held);
+    assert_eq!(build.detail, "fix of 2 review finds, waits for the Mac");
+    assert!(!build.stuck);
+}
+
+const PIPELINED_LOG: [&str; 6] = [
+    "12:23 start: The earlier item.",
+    "12:40   build session: READY abc1234",
+    "13:02 start: The accounts item (while the item before is tested)",
+    "13:28   pushed 8e997be to main",
+    "14:02   build session: READY abc1234",
+    "14:06   review session: READY 2 finds",
+];
+
+#[test]
+fn the_earlier_items_push_does_not_end_a_pipelined_start() {
+    let w = waiting_lane("held-pipelined");
+    let mut log = PIPELINED_LOG.to_vec();
+    log.push("14:06   holds: accounts-197 waits for the Mac since 14:02");
+    let f = item_of(&w.flights(&log), "queue");
+    assert_eq!(f.item, "The accounts item");
+    let build = f
+        .stages
+        .iter()
+        .find(|s| s.name == StageName::Build)
+        .unwrap();
+    assert_eq!(build.state, Held);
+    assert_eq!(build.detail, "fix of 2 review finds, waits for the Mac");
+}
+
+#[test]
+fn a_second_push_ends_a_pipelined_item() {
+    let w = waiting_lane("held-second-push");
+    let mut log = w.log(&PIPELINED_LOG);
+    assert!(prw_dev::reader::building::held_item(&log).is_some());
+    log.push("2026-10-30 14:30   pushed f90082f to main".into());
+    assert!(prw_dev::reader::building::held_item(&log).is_none());
+}
+
+#[test]
+fn the_next_step_follows_the_last_session() {
+    let w = waiting_lane("held-next");
+    for (session, next) in [
+        ("14:06   build session: READY abc1234", "review"),
+        ("14:06   fix session: READY abc1234", "review"),
+        ("14:06   plan session: READY", "build"),
+        ("14:06   review session: READY 0 finds", "next step"),
+    ] {
+        let after_build = [
+            "12:23 start: The accounts item.",
+            "14:02   build session: READY abc1234",
+        ];
+        let before = if session.contains("plan session") {
+            &after_build[..1]
+        } else {
+            &after_build[..]
+        };
+        let mut log = before.to_vec();
+        log.extend([
+            session,
+            "14:07   holds: accounts-197 waits for the Mac since 14:02",
+        ]);
+        let f = item_of(&w.flights(&log), "queue");
+        let build = f
+            .stages
+            .iter()
+            .find(|s| s.name == StageName::Build)
+            .unwrap();
+        assert_eq!(
+            build.detail,
+            format!("{next}, waits for the Mac"),
+            "{session}"
+        );
+    }
+}
+
+#[test]
+fn a_wait_that_ended_leaves_no_hold() {
+    let w = waiting_lane("held-ended");
+    let mut log = HELD_LOG.to_vec();
+    log.extend([
+        "14:20   goes on: no ticket waits",
+        "14:25   pushed abc1234 to main",
+    ]);
+    let runners = w.runners(&log);
+    let queue = runners.iter().find(|(k, _)| *k == "queue").unwrap();
+    assert_eq!(queue.1.as_ref().unwrap().mac_held, "");
+    let flights = w.flights(&log);
+    let held = flights.iter().any(|(_, f)| {
+        matches!(f, Ok(prw_dev::reader::flight::InFlight::Item(f)) if f.stages.iter().any(|s| s.state == Held))
+    });
+    assert!(!held);
+}
+
+#[test]
+fn a_failed_mac_wait_read_reads_as_today() {
+    let mut w = waiting_lane("held-failed");
+    w.mac = vec![];
+    let runners = w.runners(&HELD_LOG);
+    let queue = runners.iter().find(|(k, _)| *k == "queue").unwrap();
+    assert_eq!(queue.1.as_ref().unwrap().mac_held, "");
+    let flights = w.flights(&HELD_LOG);
+    let held = flights.iter().any(|(_, f)| {
+        matches!(f, Ok(prw_dev::reader::flight::InFlight::Item(f)) if f.stages.iter().any(|s| s.state == Held))
+    });
+    assert!(!held);
+    let bad: Result<Vec<MacWait>, String> = Err("prw is not found".into());
+    assert_eq!(
+        prw_dev::reader::moment::mac_unread(&bad).as_deref(),
+        Some("mac-waits: prw is not found: the runners go on as before")
+    );
+    assert_eq!(prw_dev::reader::moment::mac_unread(&Ok(vec![])), None);
+}
+
+#[test]
+fn held_words_name_who_uses_the_mac() {
+    let wait = |key: &str, since: &str| MacWait {
+        pid: 1,
+        since: Some(secs(since)),
+        folder: String::new(),
+        key: Some(key.into()),
+    };
+    let one = [wait("accounts-197", "2026-10-30 14:02")];
+    assert_eq!(
+        MacWait::held_words(&one),
+        "accounts-197 uses the Mac since 14:02"
+    );
+    let two = [
+        wait("a-1", "2026-10-30 14:09"),
+        wait("b-2", "2026-10-30 14:02"),
+    ];
+    assert_eq!(
+        MacWait::held_words(&two),
+        "a-1, b-2 use the Mac since 14:02"
     );
 }

@@ -10,12 +10,15 @@ use super::{
 use crate::cmds::devhome::DevHome;
 use crate::control::worker::{tools_flight, LaneWorker};
 use crate::error::IoAt;
+use crate::ship::macwait::MacWait;
+use crate::ship::prw::Prw;
 use crate::sources::Sources;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub struct Moment {
     pub tools: PathBuf,
@@ -63,6 +66,25 @@ pub fn fill(text: &str, clone: &Path, now: i64) -> String {
         }
     }
     out
+}
+
+fn mac_waits(tools: &Path, apart: &[(&'static str, Vec<String>)]) -> Result<Vec<MacWait>, String> {
+    if !apart.iter().any(|(_, l)| building::holds_open(l)) {
+        return Ok(vec![]);
+    }
+    let asked = Prw::ask(
+        &Prw::path(tools),
+        &["mac-waits", "--json"],
+        Duration::from_secs(10),
+    );
+    asked
+        .and_then(|json| MacWait::list_of(&json))
+        .map_err(|why| why.to_string())
+}
+
+pub fn mac_unread(read: &Result<Vec<MacWait>, String>) -> Option<String> {
+    let why = read.as_ref().err()?;
+    Some(format!("mac-waits: {why}: the runners go on as before"))
 }
 
 impl Moment {
@@ -168,6 +190,7 @@ impl Moment {
                 }
             })
             .collect();
+        let mac = mac_waits(tools, &apart);
         let seen = runner::Inputs {
             table,
             panes,
@@ -175,6 +198,7 @@ impl Moment {
             held: &held,
             gate: used.held.clone(),
             agy: &agy,
+            mac: mac.as_ref().map_or(&[][..], Vec::as_slice),
             now,
         };
         let mut runners = runner::read_when(kept, tools, &apart, &seen, at.log.is_file());
@@ -379,6 +403,7 @@ impl Moment {
         unread.extend(people.unread());
         unread.extend(lines.as_ref().err().map(|why| format!("Log: {why}")));
         unread.extend(runner::unread(&runners));
+        unread.extend(mac_unread(&mac));
         unread.extend(flight::unread(&flights));
         unread.extend(job.as_ref().err().map(|why| format!("Tests job: {why}")));
         unread.extend(errors::unread(&found));

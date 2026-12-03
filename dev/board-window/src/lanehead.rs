@@ -243,6 +243,9 @@ impl LaneHead {
     }
 
     fn state(l: &Lane) -> (String, Tone, bool) {
+        if let Some(r) = l.runner.as_ref().ok().filter(|r| r.held()) {
+            return (format!("Held · {}", r.mac_held), Tone::Plain, false);
+        }
         if let Some(row) = &l.stuck {
             let tone = if row.tone == Stuck::Error {
                 Tone::Bad

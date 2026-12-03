@@ -85,6 +85,7 @@ fn builds(item: &str, ran: u64, spent: f64) -> Runner {
         bugs_wait: 0,
         building: Some(b),
         ship: None,
+        mac_held: String::new(),
     }
 }
 

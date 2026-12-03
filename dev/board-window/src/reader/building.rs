@@ -83,11 +83,15 @@ pub fn open_start(lines: &[String]) -> Option<usize> {
 
 pub fn started(lines: &[String], now: Timestamp) -> Option<Building> {
     let at = open_start(lines)?;
-    let ran = stamp_at(&lines[at]).map_or(0, |t| {
+    Some(since(start_item(&lines[at]), stamp_at(&lines[at]), now))
+}
+
+pub fn since(item: String, start: Option<Timestamp>, now: Timestamp) -> Building {
+    let ran = start.map_or(0, |t| {
         u64::try_from(now.as_second() - t.as_second()).unwrap_or(0) / 60
     });
-    Some(Building {
-        item: start_item(&lines[at]),
+    Building {
+        item,
         minutes: ran,
         seconds: ran * 60,
         ran,
@@ -96,7 +100,47 @@ pub fn started(lines: &[String], now: Timestamp) -> Option<Building> {
         pid: String::new(),
         cost: Err("no session seen".into()),
         note: String::new(),
-    })
+    }
+}
+
+pub fn holds_open(lines: &[String]) -> bool {
+    lines
+        .iter()
+        .rposition(|l| l.contains("  holds: "))
+        .is_some_and(|at| !lines[at + 1..].iter().any(|l| l.contains("goes on: ")))
+}
+
+pub fn held_item(lines: &[String]) -> Option<(String, Timestamp, String)> {
+    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
+    let after = &lines[at + 1..];
+    let ends = ["pushed ", "  parked", "stopp", "no progress"];
+    let pipelined = lines[at].contains("(while the item before is tested)");
+    let closing = after
+        .iter()
+        .filter(|l| ends.iter().any(|w| l.contains(w)))
+        .count();
+    if closing > usize::from(pipelined) {
+        return None;
+    }
+    let item = start_item(&lines[at]);
+    Some((item, stamp_at(&lines[at])?, next_step(after)))
+}
+
+fn next_step(after: &[String]) -> String {
+    let session = after.iter().rfind(|l| l.contains(" session: "));
+    let said = |l: &str, what: &str| l.split_once(what).map(|(_, rest)| rest.to_string());
+    let found = session.and_then(|l| {
+        if let Some(rest) = said(l, "review session: READY ") {
+            let n: u32 = rest.split_whitespace().next()?.parse().ok()?;
+            return (n > 0).then(|| format!("fix of {n} review finds"));
+        }
+        if l.contains("build session:") || l.contains("fix session: READY") {
+            return Some("review".to_string());
+        }
+        l.contains("plan session: READY")
+            .then(|| "build".to_string())
+    });
+    found.unwrap_or_else(|| "next step".into())
 }
 
 pub fn live_note(state: &std::path::Path) -> String {

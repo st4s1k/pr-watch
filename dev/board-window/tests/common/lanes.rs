@@ -10,6 +10,7 @@ use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::runner::{self, Runner};
 use prw_dev::reader::sessions::{Cost, RunnerSession, Sessions};
 use prw_dev::reader::Kept;
+use prw_dev::ship::macwait::MacWait;
 use prw_dev::Error;
 use std::path::PathBuf;
 
@@ -44,6 +45,7 @@ pub struct Lanes {
     pub gate: Option<prw_dev::reader::gateheld::GatePause>,
     pub built: Vec<Built>,
     pub watchdog: Result<bool, String>,
+    pub mac: Vec<MacWait>,
     pub now: Timestamp,
 }
 
@@ -83,6 +85,7 @@ impl Lanes {
             gate: None,
             built: vec![],
             watchdog: Ok(true),
+            mac: vec![],
             now: at("2026-10-30 10:30"),
         }
     }
@@ -112,6 +115,7 @@ impl Lanes {
             held: &self.held,
             gate: self.gate.clone(),
             agy: &[],
+            mac: &self.mac,
             now: self.now,
         };
         runner::read(

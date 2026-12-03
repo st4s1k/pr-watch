@@ -185,6 +185,26 @@ mod saved_lanes {
     }
 
     #[test]
+    fn a_held_lane_says_held() {
+        let mut l = lane(State::Waiting);
+        l.runner.as_mut().unwrap().mac_held = "accounts-197 uses the Mac since 14:02".into();
+        let (said, tone, _) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        assert_eq!(
+            (said.as_str(), tone),
+            ("Held · accounts-197 uses the Mac since 14:02", Tone::Plain)
+        );
+        l.later.rows = vec![later("t")];
+        assert!(!words(&l).starts_with("Idle"));
+    }
+
+    #[test]
+    fn no_item_and_no_hold_is_idle() {
+        let mut l = lane(State::Waiting);
+        l.later.rows = (0..3).map(|n| later(&format!("t{n}"))).collect();
+        assert_eq!(words(&l), "Idle · 3 in Later");
+    }
+
+    #[test]
     fn a_stuck_lane_says_stuck_with_its_stage() {
         let mut l = pushing();
         l.stuck = Some(doctors_row(

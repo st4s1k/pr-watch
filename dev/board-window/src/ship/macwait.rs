@@ -55,16 +55,29 @@ impl MacWait {
         )
     }
 
-    pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
+    fn since_words(waits: &[MacWait]) -> String {
         let oldest = waits.iter().filter_map(|m| m.since).min_by(f64::total_cmp);
-        let since =
-            oldest.and_then(|t| jiff::Timestamp::from_millisecond(Whole::of(t * 1000.0)).ok());
+        oldest
+            .and_then(|t| jiff::Timestamp::from_millisecond(Whole::of(t * 1000.0)).ok())
+            .map(|at| format!(" since {}", Lines::hm(at)))
+            .unwrap_or_default()
+    }
+
+    pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
         format!(
             "{prefix}holds: {}{}",
             Self::who_waits(waits),
-            since
-                .map(|at| format!(" since {}", Lines::hm(at)))
-                .unwrap_or_default()
+            Self::since_words(waits)
+        )
+    }
+
+    pub fn held_words(waits: &[MacWait]) -> String {
+        let names: Vec<&str> = waits.iter().map(MacWait::who).collect();
+        format!(
+            "{} {} the Mac{}",
+            names.join(", "),
+            if waits.len() > 1 { "use" } else { "uses" },
+            Self::since_words(waits)
         )
     }
 

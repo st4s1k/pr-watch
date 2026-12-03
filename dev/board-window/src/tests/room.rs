@@ -12,6 +12,7 @@ fn runner() -> Result<Runner, String> {
         bugs_wait: 0,
         building: None,
         ship: None,
+        mac_held: String::new(),
     })
 }
 

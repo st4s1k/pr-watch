@@ -12,6 +12,7 @@ use super::tools;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::control::worker::{tools_flight, LaneWorker};
+use crate::ship::macwait::MacWait;
 use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
@@ -41,6 +42,8 @@ pub struct Runner {
     pub bugs_wait: u32,
     pub building: Option<Building>,
     pub ship: Option<Ship>,
+    #[serde(default)]
+    pub mac_held: String,
 }
 
 struct Row {
@@ -140,6 +143,7 @@ struct World<'a> {
     trees: Vec<HashSet<String>>,
     sessions: &'a Sessions,
     held: &'a Holds,
+    mac: &'a [MacWait],
     now: Timestamp,
 }
 
@@ -275,6 +279,11 @@ fn one(
         bugs_wait,
         building,
         ship,
+        mac_held: if !w.mac.is_empty() && building::holds_open(lines) {
+            MacWait::held_words(w.mac)
+        } else {
+            String::new()
+        },
     })
 }
 
@@ -298,6 +307,12 @@ fn ship_of(kept: &mut Kept, w: &World, i: usize, lines: &[String]) -> Result<Opt
     )
 }
 
+impl Runner {
+    pub fn held(&self) -> bool {
+        !self.mac_held.is_empty()
+    }
+}
+
 pub struct Inputs<'a> {
     pub table: &'a Result<Vec<Proc>, Error>,
     pub panes: &'a [(String, String)],
@@ -305,6 +320,7 @@ pub struct Inputs<'a> {
     pub held: &'a Holds,
     pub gate: Option<GatePause>,
     pub agy: &'a [String],
+    pub mac: &'a [MacWait],
     pub now: Timestamp,
 }
 
@@ -355,6 +371,7 @@ pub fn read_when(
         trees,
         sessions: with.sessions,
         held: with.held,
+        mac: with.mac,
         now: with.now,
     };
     w.rows

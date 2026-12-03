@@ -1,5 +1,5 @@
 use super::buildcosts::{self, Built};
-use super::building::{Building, Session};
+use super::building::{self, Building, Session};
 use super::fold::Fold;
 use super::hang::{self, Note, Step};
 use super::holds::Holds;
@@ -433,6 +433,18 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     }
     if let Some(b) = &c.runner.building {
         return building(kept, c, &u, b).map(Box::new).map(InFlight::Item);
+    }
+    if let Some((item, start, next)) = building::held_item(c.lines).filter(|_| c.runner.held()) {
+        let b = building::since(item, Some(start), c.now);
+        let mut flight = building(kept, c, &u, &b)?;
+        for stage in flight
+            .stages
+            .iter_mut()
+            .filter(|s| s.name == StageName::Build)
+        {
+            *stage = stages::held_by_mac(stage, &next);
+        }
+        return Ok(InFlight::Item(Box::new(flight)));
     }
     if let Some(s) = ship.filter(|s| released_elsewhere(s)) {
         return shipped_item(kept, c, &u, s);

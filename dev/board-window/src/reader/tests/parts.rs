@@ -111,6 +111,7 @@ fn the_lines_read_done_hand_and_to_come() {
                 commit: String::new(),
                 words: "the oak legs".into(),
                 size: String::new(),
+                at: 0,
             },
             PartLine {
                 n: 2,
@@ -119,6 +120,7 @@ fn the_lines_read_done_hand_and_to_come() {
                 commit: String::new(),
                 words: "the elm".into(),
                 size: String::new(),
+                at: 0,
             },
             PartLine {
                 n: 3,
@@ -127,6 +129,7 @@ fn the_lines_read_done_hand_and_to_come() {
                 commit: String::new(),
                 words: "the ash".into(),
                 size: String::new(),
+                at: 0,
             },
         ]
     );
@@ -147,6 +150,7 @@ fn a_part_with_no_title_has_empty_words() {
                 commit: String::new(),
                 words: "the oak".into(),
                 size: String::new(),
+                at: 0,
             },
             PartLine {
                 n: 2,
@@ -155,6 +159,7 @@ fn a_part_with_no_title_has_empty_words() {
                 commit: String::new(),
                 words: "the elm".into(),
                 size: String::new(),
+                at: 0,
             },
             PartLine {
                 n: 3,
@@ -163,6 +168,7 @@ fn a_part_with_no_title_has_empty_words() {
                 commit: String::new(),
                 words: String::new(),
                 size: String::new(),
+                at: 0,
             },
             PartLine {
                 n: 4,
@@ -171,6 +177,7 @@ fn a_part_with_no_title_has_empty_words() {
                 commit: String::new(),
                 words: String::new(),
                 size: String::new(),
+                at: 0,
             },
         ]
     );
@@ -322,4 +329,16 @@ fn no_list_and_no_mark_gives_no_parts() {
     let md = "Why: a plain item.\n";
     assert_eq!(parts_of(md), None);
     assert_eq!(lines_of(md), []);
+}
+
+#[test]
+fn a_total_in_backticks_is_not_the_total() {
+    let md = "Part 1 reads `Built in 5 parts: 1 legs; 2 top.` as an example.\n\
+        Built in 4 parts: (1) legs; (2) top; (3) drawer; (4) doors.\n";
+    assert_eq!(parts_of(md).unwrap().total, Some(4));
+    assert_eq!(titles_of(md), ["legs", "top", "drawer", "doors"]);
+    assert_eq!(
+        list_line(md),
+        "Built in 4 parts: (1) legs; (2) top; (3) drawer; (4) doors."
+    );
 }

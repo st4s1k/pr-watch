@@ -14,6 +14,7 @@ use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
 use crate::ship::clash::Clash;
 use crate::ship::covered::Covered;
+use crate::ship::lane::tree_of;
 use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
@@ -24,7 +25,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const TREE: &str = "tools";
 const NOTES_TREE: &str = "tools-notes";
 const LAND_LOCK: &str = ".tools-land.lock";
 const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
@@ -61,10 +61,9 @@ impl Real {
     }
 
     fn tree_name(&self) -> String {
-        if self.ship.lane.worker >= 2 {
-            self.ship.lane.dev.clone()
-        } else {
-            TREE.to_string()
+        match self.ship.lane.worker {
+            n if n >= 2 => tree_of(&format!("tools{n}")),
+            _ => tree_of("tools"),
         }
     }
 

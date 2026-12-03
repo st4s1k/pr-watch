@@ -309,6 +309,8 @@ pub(super) fn shipped(
         repo: &repo,
         plans: &DevHome::of(c.with.tools).join("state/plans"),
         lane: c.row.folder,
+        tip: &commit,
+        checks: own.push != StageState::Done,
     };
     let next_builds = c
         .runner

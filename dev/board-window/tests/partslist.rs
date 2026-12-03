@@ -17,6 +17,7 @@ fn line(n: u32, mark: PartMark, when: &str, commit: &str, words: &str) -> PartLi
         commit: commit.into(),
         words: words.into(),
         size: String::new(),
+        at: 0,
     }
 }
 
@@ -412,4 +413,18 @@ fn each_part_shows_the_size_its_plan_gave_it() {
         says(&h, "XL") && says(&h, "M"),
         "the list does not say the sizes"
     );
+}
+
+#[test]
+fn the_branch_parts_draw_done_and_in_their_check() {
+    let mut p = parts(5);
+    p.list[2].mark = PartMark::Check;
+    p.list[2].commit = "b0c1d2e".into();
+    p.list[3].mark = PartMark::Hand;
+    p.part = 3;
+    let mut h = building(Some(p));
+    fold(&mut h, "Part 3 of 5");
+    assert!(says(&h, "in its check") && says(&h, "b0c1d2e"));
+    let frame = card(&h, "TOOLS IN FLIGHT").frame;
+    picture(&mut h, "parts-foldout-check", Some(frame));
 }

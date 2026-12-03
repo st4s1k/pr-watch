@@ -392,6 +392,8 @@ fn lane(
                 repo: &tools.join(".."),
                 plans: &state.join("plans"),
                 lane: ids.0,
+                tip: "",
+                checks: false,
             },
             &item.id,
             md,

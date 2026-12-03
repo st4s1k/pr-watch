@@ -20,6 +20,7 @@ const PAGE: usize = 8;
 fn when(l: &PartLine, since: &str) -> String {
     match l.mark {
         PartMark::Done => l.when.clone(),
+        PartMark::Check => "in its check".to_string(),
         PartMark::Hand if since.is_empty() => "next".to_string(),
         PartMark::Hand => format!("in hand since {since}"),
         PartMark::ToCome => "to come".to_string(),
@@ -96,7 +97,7 @@ impl PartsList<'_> {
                 let hand = p
                     .list
                     .iter()
-                    .find(|l| l.mark == PartMark::Hand)
+                    .find(|l| matches!(l.mark, PartMark::Hand | PartMark::Check))
                     .map_or(p.part, |l| l.n) as usize;
                 let rows = tables::shown(b, &list, PAGE).min(p.list.len()).max(1);
                 let seen = format!("{list} HAND");

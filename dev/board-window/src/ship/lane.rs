@@ -72,3 +72,14 @@ impl Lane {
             .map_or(LANES[0].3, |l| l.3)
     }
 }
+
+pub fn tree_of(key: &str) -> String {
+    let worker = LaneWorker::of_key(key);
+    let state = worker.map_or(key, |w| w.row.1);
+    let n = worker.map_or(1, |w| w.n);
+    if state == "tools" && n < 2 {
+        "tools".to_string()
+    } else {
+        Lane::of(state, &n.to_string(), "", "").dev
+    }
+}

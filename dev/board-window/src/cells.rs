@@ -125,7 +125,7 @@ impl<'a> Cells<'a> {
 
     fn time_ink(&self) -> Color32 {
         match self.row.mark {
-            Some(PartMark::Hand) => ACCENT,
+            Some(PartMark::Hand | PartMark::Check) => ACCENT,
             _ => TEXT3,
         }
     }
@@ -137,7 +137,7 @@ impl<'a> Cells<'a> {
             Some(PartMark::Done) => {
                 drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded))))
             }
-            Some(PartMark::Hand) => crate::spin::Spin::paint(
+            Some(PartMark::Hand | PartMark::Check) => crate::spin::Spin::paint(
                 ui,
                 Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)),
                 Tone::Accent.colour(),

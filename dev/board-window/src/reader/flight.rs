@@ -581,10 +581,13 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
             (plan, build, left, (StageName::Build, expected))
         }
     };
+    let tip = partsrow::tip_of(c.with.tools, c.row.key);
     let at = Where {
         repo: &c.with.tools.join(".."),
         plans: &DevHome::of(c.with.tools).join("state/plans"),
         lane: c.row.folder,
+        tip: &tip,
+        checks: false,
     };
     let row = if id.is_empty() {
         None

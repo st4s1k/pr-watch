@@ -5,6 +5,7 @@ use super::parts::{self, head_of, parts_of, PartLine, PartMark};
 use super::ship::ShipTimes;
 use super::Kept;
 use crate::queue::text::slug_of;
+use crate::ship::lane::tree_of;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -16,6 +17,19 @@ pub struct Where<'a> {
     pub repo: &'a Path,
     pub plans: &'a Path,
     pub lane: &'a str,
+    pub tip: &'a str,
+    pub checks: bool,
+}
+
+pub fn tip_of(tools: &Path, key: &str) -> String {
+    let tree = super::sessions::work_of(tools).join(tree_of(key));
+    donegit::git(
+        &tree,
+        &["rev-parse", "HEAD"],
+        "git rev-parse of the build branch",
+    )
+    .map(|sha| sha.trim().to_string())
+    .unwrap_or_default()
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -107,26 +121,22 @@ impl PartsRow {
     }
 }
 
-fn part_commits(
-    kept: &mut Kept,
-    repo: &Path,
-    title: &str,
-) -> Result<HashMap<u32, (String, String, Timestamp)>, Error> {
+fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Result<Commits, Error> {
     let log = donegit::kept_git(
         kept,
         repo,
         donegit::MAIN,
         &[
             "log",
-            "origin/main",
+            range,
             "-F",
             "--grep=, part ",
-            "--format=%x00%H%x09%cI%x09%s%n%b",
+            "--format=%x00%H%x09%aI%x09%s%n%b",
         ],
         "git log of the item's parts",
     )?;
     let head = head_of(title);
-    let mut out: HashMap<u32, (String, String, Timestamp)> = HashMap::new();
+    let mut out = Commits::new();
     let mut whole: HashSet<u32> = HashSet::new();
     for record in log.split('\0').skip(1) {
         let mut lines = record.lines();
@@ -164,6 +174,20 @@ fn part_commits(
         out.insert(n, (sha.chars().take(7).collect(), when, at));
     }
     Ok(out)
+}
+
+type Commits = HashMap<u32, (String, String, Timestamp)>;
+
+fn both_commits(kept: &mut Kept, at: &Where, title: &str) -> Result<Commits, Error> {
+    let mut commits = part_commits(kept, at.repo, title, "origin/main")?;
+    if at.tip.is_empty() {
+        return Ok(commits);
+    }
+    let range = format!("origin/main..{}", at.tip);
+    for (n, found) in part_commits(kept, at.repo, title, &range)? {
+        commits.entry(n).or_insert(found);
+    }
+    Ok(commits)
 }
 
 fn words(t: &str) -> String {
@@ -225,15 +249,20 @@ pub fn read(
         }
     }
     let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
-    let (unread, after) = match part_commits(kept, at.repo, title) {
+    let (unread, after) = match both_commits(kept, at, title) {
         Ok(commits) => {
             let mut newest: Option<Timestamp> = None;
             let landed = |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
             for line in list.iter_mut().filter(landed) {
                 if let Some((sha, when, time)) = commits.get(&line.n) {
-                    line.mark = PartMark::Done;
+                    line.mark = if at.checks && !at.tip.is_empty() && at.tip.starts_with(sha) {
+                        PartMark::Check
+                    } else {
+                        PartMark::Done
+                    };
                     line.commit = sha.clone();
                     line.when = when.clone();
+                    line.at = time.as_second();
                     newest = Some(newest.map_or(*time, |was| was.max(*time)));
                 }
             }
@@ -277,16 +306,25 @@ pub fn read(
         goal(kept, at.plans, at.lane, title, after)
     };
     if let Some(words) = goal.filter(|_| !old) {
-        if let Some(hand) = list.iter_mut().find(|l| l.mark == PartMark::Hand) {
+        let nameless = list
+            .iter_mut()
+            .find(|l| l.mark == PartMark::Hand)
+            .filter(|l| l.words.is_empty());
+        if let Some(hand) = nameless {
             hand.words = words;
         }
     }
-    let mut hands = list
+    let checking = list.iter().any(|l| l.mark == PartMark::Check);
+    let mut open = list
         .iter()
-        .filter(|l| l.mark == PartMark::Hand)
+        .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::Check))
         .map(|l| l.n);
-    let first = hands.next();
-    let last = hands.next_back().unwrap_or(0);
+    let first = open.next();
+    let last = if checking {
+        0
+    } else {
+        open.next_back().unwrap_or(0)
+    };
     let part = first.unwrap_or_else(|| parts.hand_n());
     Some(PartsRow {
         part,

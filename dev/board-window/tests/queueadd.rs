@@ -465,6 +465,24 @@ fn a_parked_pair_goes_back_through_queuedir() {
     assert_eq!(last(&w), "unparked: Parked feature.");
 }
 
+#[test]
+fn unpark_by_title_alone_works_in_every_lane() {
+    let w = ready("unpark-title");
+    put(
+        &w.q,
+        "parked",
+        "bugs",
+        "parked-bug",
+        "Parked bug.",
+        json!({"kind": "bug", "cut": {"at": "2026-10-24 09:12", "why": "not now"}}),
+        true,
+    );
+    let args = |t: &str| ["bugs", t].map(String::from);
+    assert_eq!(Unpark::main(&w.q.tools, &args("Nothing here.")), 1);
+    assert_eq!(Unpark::main(&w.q.tools, &args("Parked bug.")), 0);
+    assert_eq!(files(&w.q, "bugs"), ["parked-bug.json"]);
+}
+
 const NEW: &str = "**New thing.** *(S · behaviour)* Words.";
 const SAME: [&str; 2] = [
     "tools/other (Other thing.): dev/README.md",

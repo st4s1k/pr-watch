@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use crate::statedir::StateDir;
 use std::path::Path;
 use std::process::Command;

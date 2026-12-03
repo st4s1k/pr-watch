@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};
@@ -95,7 +94,6 @@ pub fn real(secs: f64) -> Duration {
     Duration::from_secs_f64(secs / scale())
 }
 
-#[allow(clippy::disallowed_methods)]
 pub fn begin() -> Instant {
     Instant::now()
 }

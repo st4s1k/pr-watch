@@ -471,13 +471,20 @@ fn the_pane_reads_only_while_it_is_on_screen() {
 }
 
 #[test]
-fn the_errors_link_opens_the_errors_tab() {
+fn errors_have_one_place() {
     let (prw, _) = Watching::new();
-    let mut harness = logs_window("logs-link.json", prw);
-    assert!(!harness.state().on_screen(Pane::Errors));
-    harness.get_by_label("Errors · 2 open").click();
+    let mut harness = logs_window("logs-one-place.json", prw);
+    assert_eq!(
+        harness.query_all_by_label_contains("Errors · ").count(),
+        0,
+        "Logs holds no second way to the Errors panel"
+    );
+    harness.get_by_label("Errors: 2 open").click();
     harness.run_steps(6);
-    assert!(harness.state().on_screen(Pane::Errors));
+    assert!(
+        harness.state().on_screen(Pane::Errors),
+        "the icon bar's Errors opens it"
+    );
 }
 
 #[test]
@@ -712,5 +719,28 @@ fn the_same_words_pasted_over_the_filter_leave_the_list_where_it_is() {
         logs.scroll.is_down(),
         "the same words are no change: {:?}",
         logs.scroll
+    );
+}
+
+#[test]
+fn a_log_row_shows_its_lines_on_hover_only_when_cut() {
+    let row = |full| prw_window::logrow::LogRow {
+        icon: prw_ui::icons::Icon::Check,
+        tone: prw_ui::theme::Tone::Muted,
+        what: std::borrow::Cow::Borrowed("api #212 merged"),
+        when: "14:02 · 3 min ago".into(),
+        full,
+        link: false,
+    };
+    assert_eq!(row("").cut_words(), None, "no time, no hint");
+    assert_eq!(
+        row("api #212 merged").cut_words(),
+        None,
+        "the row's own words are not said again"
+    );
+    assert_eq!(
+        row("api #212 merged by the merge pass").cut_words(),
+        Some("api #212 merged by the merge pass"),
+        "a shortened row shows its full words alone"
     );
 }

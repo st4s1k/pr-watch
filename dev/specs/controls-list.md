@@ -156,7 +156,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Check again (button) · `GET /api/health` · rust-check-loop · test: errors_health · window: Errors › Check again · sends GET /api/health?fresh=1
 
 ### Logs
-- Events and Errors tabs, Show older (read) · `GET /api/logs` · rust-check-loop · test: errors_health · window: Logs › Errors · 2 open · sends GET /api/errors · window: Logs › Show older
+- Events and Errors tabs, Show older (read) · `GET /api/logs` · rust-check-loop · test: errors_health · window: Logs › Show older
 - Show file (button) · `POST /api/action reveal-log` · rust-check-loop · test: errors_health · window: Logs › Show the file
 
 ### Sessions

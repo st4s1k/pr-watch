@@ -120,7 +120,6 @@ pub struct ActivityAnswer {
     pub total: usize,
     pub kinds: BTreeMap<String, usize>,
     pub repos: Vec<String>,
-    pub path: String,
     pub models: Vec<ModelLine>,
 }
 

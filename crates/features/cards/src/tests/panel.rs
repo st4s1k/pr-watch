@@ -177,12 +177,14 @@ fn four_tiles_count_and_list_their_rows() {
         .collect();
     assert_eq!(ids, ["me", "reviewing", "queued", "mine"]);
     assert_eq!(tile(&panel, "me")["count"], 2, "your turn and ready");
-    assert_eq!(tile(&panel, "me")["caption"], "Your turn · 2");
-    assert_eq!(tile(&panel, "reviewing")["caption"], "Reviewing now · 1");
+    assert_eq!(tile(&panel, "me")["caption"], "Your turn");
+    assert_eq!(tile(&panel, "reviewing")["caption"], "Reviewing now");
     assert_eq!(tile(&panel, "queued")["count"], 2);
+    assert_eq!(tile(&panel, "mine")["caption"], "My PRs · private reviews");
     assert_eq!(
-        tile(&panel, "mine")["caption"],
-        "My PRs · 1 · private reviews"
+        tile(&panel, "mine")["count"],
+        1,
+        "the count stays on the tile"
     );
     let rows = tile(&panel, "me")["rows"].as_array().unwrap();
     assert_eq!(rows[0]["number"], 1, "the smallest first");

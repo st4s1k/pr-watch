@@ -23,89 +23,114 @@ impl SessionRowView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let width = ui.available_width();
-        let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
-        let ran = ui.painter().layout_no_wrap(
-            self.row.ran(self.now),
-            theme::regular(theme::SMALL),
-            t.muted,
-        );
-        let name = ui.painter().layout(
-            self.row.name.clone(),
-            theme::semibold(theme::BODY),
-            t.text,
-            room - ran.size().x - theme::SMALL_GAP,
-        );
-        let lines: Vec<_> = self
-            .row
-            .under_name()
-            .map(|line| {
-                ui.painter().layout(
-                    line.to_string(),
-                    theme::regular(theme::SMALL),
-                    t.muted,
-                    room,
-                )
-            })
-            .collect();
-        let lines_height: f32 = lines.iter().map(|galley| galley.size().y).sum();
-        let presses_height = if self.row.presses.is_empty() {
-            0.0
-        } else {
-            theme::ROW
-        };
-        let height =
-            (name.size().y + lines_height + presses_height + 2.0 * theme::ROW_GAP).max(theme::ROW);
         let opens = self.row.opens();
         let sense = if opens {
             Sense::click()
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, theme::CARD_ROW), sense);
         let role = if opens { Role::Button } else { Role::Label };
         response.widget_info(|| WidgetInfo::labeled(role, true, self.row.label()));
         if opens && response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let top = rect.top() + theme::ROW_GAP;
+        let first = rect.top() + theme::ROW / 2.0;
+        let second = first + theme::ROW;
         let left = rect.left() + theme::PAD + theme::ICON_BOX + theme::SMALL_GAP;
-        let dot = Pos2::new(
-            rect.left() + theme::PAD + theme::ICON_BOX / 2.0,
-            top + name.size().y / 2.0,
+        widgets::dot(
+            ui,
+            Pos2::new(rect.left() + theme::PAD + theme::ICON_BOX / 2.0, first),
+            self.row.tone().colour(t),
         );
-        widgets::dot(ui, dot, self.row.tone().colour(t));
-        let ran_at = Pos2::new(rect.right() - theme::PAD - ran.size().x, top);
-        ui.painter().galley(ran_at, ran, t.muted);
-        let mut at = top + name.size().y;
-        ui.painter().galley(Pos2::new(left, top), name, t.text);
-        for line in lines {
-            let next = at + line.size().y;
-            ui.painter().galley(Pos2::new(left, at), line, t.muted);
-            at = next;
+        let ran = ui.painter().layout_no_wrap(
+            self.row.ran(self.now),
+            theme::regular(theme::SMALL),
+            t.muted,
+        );
+        let ran_left = rect.right() - theme::PAD - ran.size().x;
+        ui.painter().galley(
+            Pos2::new(ran_left, first - ran.size().y / 2.0),
+            ran,
+            t.muted,
+        );
+        let strip = Rect::from_min_max(
+            Pos2::new(left, rect.top()),
+            Pos2::new(ran_left - theme::WIDE_GAP, rect.top() + theme::ROW),
+        );
+        let (pressed, presses_left) = self.presses(ui, strip);
+        let mut under = self.row.under_name();
+        let state = under.next().unwrap_or_default();
+        let rest = under.collect::<Vec<_>>().join(" · ");
+        let room = presses_left - theme::WIDE_GAP - left;
+        let name = widgets::truncated(
+            ui,
+            &self.row.name,
+            theme::semibold(theme::BODY),
+            t.text,
+            room,
+        );
+        let name_cut = name.elided;
+        let state_left = left + name.size().x + theme::SMALL_GAP;
+        ui.painter()
+            .galley(Pos2::new(left, first - name.size().y / 2.0), name, t.text);
+        if !name_cut && !state.is_empty() {
+            let state = widgets::truncated(
+                ui,
+                state,
+                theme::regular(theme::SMALL),
+                t.muted,
+                presses_left - theme::WIDE_GAP - state_left,
+            );
+            ui.painter().galley(
+                Pos2::new(state_left, first - state.size().y / 2.0),
+                state,
+                t.muted,
+            );
         }
-        let strip = Rect::from_min_size(Pos2::new(left, at), Vec2::new(room, presses_height));
-        let pressed = self.presses(ui, strip);
+        let line = widgets::truncated(
+            ui,
+            &rest,
+            theme::regular(theme::SMALL),
+            t.muted,
+            rect.right() - theme::PAD - left,
+        );
+        let line_cut = line.elided;
+        ui.painter()
+            .galley(Pos2::new(left, second - line.size().y / 2.0), line, t.muted);
         let response = if opens {
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
             response
         };
+        let cut: Vec<&str> = [
+            (name_cut, self.row.name.as_str()),
+            (line_cut, rest.as_str()),
+        ]
+        .into_iter()
+        .filter_map(|(cut, words)| cut.then_some(words))
+        .collect();
+        let response = if cut.is_empty() {
+            response
+        } else {
+            response.on_hover_text(cut.join("\n"))
+        };
         Painted { response, pressed }
     }
 
-    fn presses(&self, ui: &mut Ui, strip: Rect) -> Option<usize> {
+    fn presses(&self, ui: &mut Ui, strip: Rect) -> (Option<usize>, f32) {
         if self.row.presses.is_empty() {
-            return None;
+            return (None, strip.right());
         }
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(strip)
-                .layout(Layout::left_to_right(Align::Center))
+                .layout(Layout::right_to_left(Align::Center))
                 .id_salt(("session-presses", &self.row.id)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         let mut pressed = None;
-        for (n, press) in self.row.presses.iter().enumerate() {
+        for (n, press) in self.row.presses.iter().enumerate().rev() {
             let place = InPlace::of(self.pending, &self.row.action(press));
             if !place.draw(&mut child) {
                 let response = match press.ask {
@@ -118,6 +143,6 @@ impl SessionRowView<'_> {
             }
             place.reason(&mut child);
         }
-        pressed
+        (pressed, child.min_rect().left())
     }
 }

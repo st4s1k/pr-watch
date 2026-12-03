@@ -53,13 +53,6 @@ impl ActivityPane<'_> {
 
     fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        if let Some(answer) = self.state.answer.as_ref().filter(|a| !a.path.is_empty()) {
-            let words = format!(
-                "From actions.log, settings.log and the review marks in {}",
-                answer.path
-            );
-            ui.label(RichText::new(words).color(t.muted));
-        }
         if let Some(why) = &self.state.failed {
             let words = format!("Activity did not answer: {why}");
             ui.label(RichText::new(words).color(t.amber));

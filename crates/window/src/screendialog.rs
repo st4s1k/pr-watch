@@ -178,9 +178,9 @@ impl ScreenDialog {
         let screen = view.screen.as_ref()?;
         Some(if screen.live {
             let keys = if view.input == Input::On {
-                "Keys are sent."
+                "Keys are sent. "
             } else {
-                "Keys are not sent."
+                ""
             };
             let sized = if view.own_size {
                 " Shown at the session's own size."
@@ -192,7 +192,7 @@ impl ScreenDialog {
                 .as_ref()
                 .map(|why| format!(" A key did not reach the session. {why}"))
                 .unwrap_or_default();
-            format!("{keys} Every {SCREEN_EVERY} s while open.{sized}{unsent}")
+            format!("{keys}Every {SCREEN_EVERY} s while open.{sized}{unsent}")
         } else {
             "The session ended. This is its last screen.".into()
         })

@@ -106,7 +106,6 @@ pub struct SessionsAnswer {
     pub total: usize,
     pub live: usize,
     pub rogue: usize,
-    pub path: String,
 }
 
 impl SessionsAnswer {

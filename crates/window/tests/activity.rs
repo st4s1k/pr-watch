@@ -50,7 +50,6 @@ fn activity_world_parses_rows_kinds_repos_and_models() {
     assert_eq!(answer.count(ActivityKind::Review), 90);
     assert_eq!(answer.all(), 120);
     assert_eq!(answer.repos, ["api", "web"]);
-    assert_eq!(answer.path, "/home/user/.pr-watch");
     let first = &answer.items[0];
     assert_eq!(
         (first.repo.as_deref(), first.number),

@@ -663,7 +663,7 @@ fn settings_keys_conflict_picture() {
         return;
     };
     let mut harness = keys_window("look-settings-keys-conflict.json");
-    harness.get_by_label("Key of Next tab").click();
+    harness.get_by_label("Key of Next view or tool").click();
     harness.run_steps(2);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::K);
     harness.run_steps(3);
@@ -1250,19 +1250,6 @@ fn my_tickets_asks_picture() {
 }
 
 #[test]
-fn ticket_decision_picture() {
-    asks_picture("ticket-decision.png", |harness| {
-        harness
-            .get_all_by_label("Expand ticket")
-            .next()
-            .unwrap()
-            .click();
-        harness.run_steps(4);
-        harness.get_by_label("Add a decision").click();
-    });
-}
-
-#[test]
 fn reviews_stages_picture() {
     reviews_shot(
         "reviews-stages.png",
@@ -1333,4 +1320,11 @@ fn settings_uninstall_picture() {
             harness.get_by_label("Uninstall PR Watch").click();
         },
     );
+}
+
+#[test]
+fn sessions_under_tickets_picture() {
+    tickets_shot(TICKETS_WORLD, "sessions-under-tickets.png", |app| {
+        app.focus_pane(Pane::Sessions);
+    });
 }

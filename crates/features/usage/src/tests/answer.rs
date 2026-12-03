@@ -1,4 +1,5 @@
 use prw_core::claudelink::MockClaudeLink;
+use prw_core::keep;
 use prw_core::plan::Plan;
 use prw_core::store;
 
@@ -17,7 +18,7 @@ fn plan(window: bool, kind: Option<&str>) -> Plan {
     }
 }
 
-fn head_of(name: &str, read: Plan) -> String {
+fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Connection)) -> Vec<String> {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let dir = std::env::temp_dir().join(format!("prw-answer-{name}-{}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();
@@ -26,6 +27,7 @@ fn head_of(name: &str, read: Plan) -> String {
     let state_dir = StateDir::new(&dir);
     Settings::put(&state_dir, &["usage", "read"], json!(true)).unwrap();
     let mut conn = store::open(&state_dir.db()).unwrap();
+    prep(&state_dir, &conn);
     let mut link = MockClaudeLink::new();
     link.expect_plan().returning(move || Ok(read.clone()));
 
@@ -36,7 +38,19 @@ fn head_of(name: &str, read: Plan) -> String {
     drop(conn);
     std::fs::remove_dir_all(&dir).ok();
     assert!(tab["failed"].is_null(), "{tab}");
-    tab["lines"][0].as_str().unwrap().to_string()
+    serde_json::from_value(tab["lines"].clone()).unwrap()
+}
+
+fn head_of(name: &str, read: Plan) -> String {
+    lines_of(name, read, |_, _| {}).remove(0)
+}
+
+fn learned(conn: &Connection) {
+    for span in Span::ALL {
+        keep::Keep::on(conn)
+            .note_put("usage-per-point", span.name(), "2.0")
+            .unwrap();
+    }
 }
 
 #[test]
@@ -57,5 +71,21 @@ fn the_tab_shows_only_the_limits_the_plan_has_with_its_name() {
     assert_eq!(
         head_of("none", plan(true, None)),
         format!("{week} · 5 h window 52 % · read 12:00")
+    );
+}
+
+#[test]
+fn the_share_line_shows_only_without_a_limit() {
+    let share = "of your week on this Mac";
+    let free = lines_of("share-free", plan(true, None), |_, conn| learned(conn));
+    assert!(free.iter().any(|line| line.contains(share)), "{free:?}");
+    let limited = lines_of("share-limited", plan(true, None), |state_dir, conn| {
+        learned(conn);
+        Settings::put(state_dir, &["usage", "week"], json!(20)).unwrap();
+        Settings::put(state_dir, &["usage", "window"], json!(10)).unwrap();
+    });
+    assert!(
+        limited.iter().all(|line| !line.contains("PR Watch:")),
+        "{limited:?}"
     );
 }

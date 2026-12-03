@@ -72,12 +72,6 @@ impl DayView {
             if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
                 marks.push(Swatch::line(WeekChart::extra_name(u), VIOLET));
             }
-            if list(&d["builds"]["line"])
-                .iter()
-                .any(|piece| !DayScale::runs(&points(piece), num(d, "floor"), high).is_empty())
-            {
-                marks.push(Swatch::dashed("Builds' line", BUILDS));
-            }
             if !DayScale::runs(&DayScale::steps(d), num(d, "floor"), high).is_empty() {
                 marks.push(Swatch::dashed("Builds stop", RED));
             }
@@ -239,39 +233,6 @@ impl DayView {
             ))
             .color(TEXT3),
         );
-        if let Some((spent, own)) = Self::builds_against_line(d) {
-            let (words, colour) = if spent <= own {
-                ("stayed under", GREEN)
-            } else {
-                ("went over", AMBER)
-            };
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label(RichText::new("Builds").color(TEXT3));
-                ui.label(RichText::new(words).color(colour));
-                ui.label(
-                    RichText::new(format!("their line: {spent:.1}\u{a0}% of {own:.1}\u{a0}%."))
-                        .color(TEXT3),
-                );
-            });
-        }
-    }
-
-    fn builds_against_line(d: &Value) -> Option<(f64, f64)> {
-        let builds = &d["builds"];
-        let rises = |path: &[[f64; 2]]| {
-            path.windows(2)
-                .map(|w| (w[1][1] - w[0][1]).max(0.0))
-                .sum::<f64>()
-        };
-        let pieces = list(&builds["line"]);
-        let spent = d["who"]["total"]["builds"].as_f64()?;
-        (!pieces.is_empty()).then(|| {
-            (
-                spent,
-                pieces.iter().map(|piece| rises(&points(piece))).sum(),
-            )
-        })
     }
 
     pub fn hover(ui: &mut Ui, d: &Value, h: usize) {
@@ -413,29 +374,6 @@ impl DayView {
                             .color(RED.gamma_multiply(0.8))
                             .width(1.0)
                             .style(LineStyle::Dashed { length: 4.0 }),
-                    );
-                }
-                let builds = &d["builds"];
-                for piece in list(&builds["line"]) {
-                    for run in DayScale::runs(&points(piece), floor, high) {
-                        p.line(
-                            line(run)
-                                .color(BUILDS)
-                                .width(1.5)
-                                .style(LineStyle::Dashed { length: 6.0 }),
-                        );
-                    }
-                }
-                for run in DayScale::runs(&points(&builds["used"]), floor, high) {
-                    p.line(line(run).color(BUILDS).width(1.5));
-                }
-                if let Some(dot) = point(&builds["dot"]) {
-                    p.points(
-                        Points::new("", vec![dot])
-                            .shape(MarkerShape::Circle)
-                            .radius(3.0)
-                            .filled(true)
-                            .color(BUILDS),
                     );
                 }
                 for run in DayScale::runs(&points(&d["zig"]), floor, high) {

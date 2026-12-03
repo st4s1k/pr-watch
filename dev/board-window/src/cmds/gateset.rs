@@ -29,9 +29,6 @@ impl GateSet {
         let was = gate.clone();
         gate.extend(change);
         put_beside(&path, &Value::Object(gate.clone()).to_string())?;
-        if gate.get("mode") != was.get("mode") || gate.get("rate_now") != was.get("rate_now") {
-            let _ = std::fs::remove_file(DevHome::of(tools).join("state/gate-pieces.json"));
-        }
         Self::tell(tools, board, &was, &gate);
         Ok(String::new())
     }

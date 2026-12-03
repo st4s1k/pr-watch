@@ -1,9 +1,7 @@
-use crate::budget::allowed_of;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::pause::PauseLine;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use jiff::tz::TimeZone;
 
 pub struct GateNow {
     pub on: bool,
@@ -11,26 +9,11 @@ pub struct GateNow {
 }
 
 impl GateNow {
-    pub fn of(u: &Usage, l: &Line, tz: &TimeZone) -> GateNow {
+    pub fn of(u: &Usage, l: &Line) -> GateNow {
         let used = u.used().unwrap_or(0.0);
         let mode = u.gate.mode;
         match mode {
-            Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily => {
-                let allowed = allowed_of(u, tz);
-                let stop = if mode == Mode::AutoDaily {
-                    crate::gate::keep_line(u)
-                } else {
-                    None
-                };
-                let over = u.held.is_some()
-                    || allowed.is_some_and(|a| GateNow::builds(u) > a)
-                    || stop.is_some_and(|s| used > s);
-                GateNow {
-                    on: true,
-                    waits: (matches!(mode, Mode::Auto | Mode::AutoDaily) || !l.free) && over,
-                }
-            }
-            Mode::Workdays | Mode::Share => GateNow {
+            Mode::Workdays => GateNow {
                 on: false,
                 waits: crate::gate::keep_line(u).is_some_and(|line| used > line),
             },
@@ -45,10 +28,6 @@ impl GateNow {
             Mode::Whole => GateNow {
                 on: false,
                 waits: false,
-            },
-            Mode::Line => GateNow {
-                on: true,
-                waits: u.held.is_some(),
             },
         }
     }
@@ -80,9 +59,5 @@ impl GateNow {
     fn over_pause(u: &Usage, l: &Line) -> bool {
         let cal = l.calendar.unwrap_or(0.0);
         GateNow::ahead(l) - GateNow::behind(l) - (PauseLine::point(u, cal) - cal) > 0.005
-    }
-
-    pub fn builds(u: &Usage) -> f64 {
-        u.builds().unwrap_or(0.0)
     }
 }

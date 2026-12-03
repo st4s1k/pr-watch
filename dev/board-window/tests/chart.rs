@@ -36,7 +36,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
 #[test]
 fn the_chart_s_numbers_agree_with_the_typescript_model() {
     let cases: Vec<Value> = serde_json::from_str(include_str!("../fixtures/agree.json")).unwrap();
-    assert_eq!(cases.len(), 4);
+    assert_eq!(cases.len(), 3);
     let tz = TimeZone::get("Europe/Chisinau").expect("the zone");
     for case in cases {
         let name = case["name"].as_str().unwrap();
@@ -47,7 +47,6 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
             match k.as_str() {
                 "gate_mode" => usage.gate.mode = Mode::of(text.unwrap()).unwrap(),
                 "gate_keep" => usage.keep = number,
-                "gate_budget" => usage.gate.budget = number.unwrap(),
                 "gate_resume" => usage.gate.resume = switch.unwrap(),
                 "gate_held" => usage.held = switch.unwrap().then(GatePause::default),
                 "gate_points" => usage.gate.points = number.unwrap(),
@@ -69,9 +68,10 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
             .flatten()
             .chain(want["days"].as_array_mut().into_iter().flatten())
         {
-            day.as_object_mut().map(|d| d.remove("who"));
+            day.as_object_mut()
+                .map(|d| (d.remove("who"), d.remove("builds")));
         }
-        for key in ["room", "steps", "plan", "days"] {
+        for key in ["room", "steps", "days"] {
             if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &want[key]) {
                 panic!("{why}");
             }

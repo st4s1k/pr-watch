@@ -3,7 +3,7 @@ use super::runners::Runners;
 use super::{World, DAY, HOUR};
 use crate::clock::Clock;
 use crate::curve::DAY_END;
-use crate::reader::gaterule::{Gate, Mode};
+use crate::reader::gaterule::Gate;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -162,26 +162,8 @@ impl Workday {
         }
     }
 
-    pub fn kept(
-        g: &Gate,
-        mode: Mode,
-        now: i64,
-        reset: i64,
-        work: Option<Workday>,
-        tz: &TimeZone,
-    ) -> f64 {
+    pub fn kept(g: &Gate, now: i64, reset: i64, work: Option<Workday>, tz: &TimeZone) -> f64 {
         let end = work.map_or(DAY_END, |k| k.end);
-        match mode {
-            Mode::Auto => 0.0,
-            Mode::AutoDaily => {
-                let (day, weekend) = work.map_or((g.keep_day, g.keep_day), |k| (k.day, k.weekend));
-                Clock::kept_left(now, reset, end, day, Some(weekend), 100.0 - g.floor, tz)
-                    .unwrap_or(0.0)
-            }
-            Mode::Workdays => {
-                Clock::kept_left(now, reset, end, g.keep_day, None, 100.0, tz).unwrap_or(0.0)
-            }
-            _ => g.keep,
-        }
+        Clock::kept_left(now, reset, end, g.keep_day, None, 100.0, tz).unwrap_or(0.0)
     }
 }

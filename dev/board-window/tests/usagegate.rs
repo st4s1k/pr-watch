@@ -4,7 +4,7 @@ use prw_dev::whole::Whole;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{iso, now, tz, Case, DAY, HOUR};
+use usagecase::{day_ms, iso, now, tz, Case, DAY, HOUR};
 
 fn said(at: i64, pattern: &str) -> String {
     Timestamp::from_millisecond(at)

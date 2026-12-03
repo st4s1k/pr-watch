@@ -37,11 +37,6 @@ fn daily() -> String {
         week_resets: "Mon 02 07:00".into(),
         calendar: Some(55.5),
         pace: "7 points ahead".into(),
-        builds: Some(3.0),
-        from: Some(2.0),
-        allowed: Some(4.0),
-        day: Some(7.5),
-        day_rate: Some(1.5),
         ..Figures::default()
     })
 }
@@ -178,14 +173,17 @@ fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
 #[test]
 fn a_points_string_is_red() {
     let t = Tools::new("badgate");
-    gate(&t, r#"{"mode": "calendar", "points": "x", "keep": null}"#);
+    gate(
+        &t,
+        r#"{"mode": "calendar", "points": "x", "keep_day": null}"#,
+    );
     let u = read(&t);
     assert_eq!(u.gate.points, 0.0, "its default, not the string");
     assert_eq!(
         u.gate.bad["points"],
         r#"state/gate.json: "points" is "x", not a number"#
     );
-    assert!(u.gate.bad.contains_key("keep"));
+    assert!(u.gate.bad.contains_key("keep_day"));
     assert!(
         u.unread()
             .contains(&r#"Usage: state/gate.json: "points" is "x", not a number"#.to_string()),
@@ -306,9 +304,9 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
         "the learned end of the day"
     );
     assert_eq!(
-        (read(&t).day_end, read(&t).auto_day),
-        (Some(20.5), Some(13.2)),
-        "the learned day, in any choice"
+        read(&t).day_end,
+        Some(20.5),
+        "the learned end of the day, in any choice"
     );
     gate(&t, r#"{"mode": "whole"}"#);
     assert_eq!(read(&t).keep, None);

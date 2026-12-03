@@ -14,22 +14,13 @@ use serde_json::Value;
 use std::path::Path;
 
 const WEEK: i64 = 7 * 24 * 3600;
-const SAME_RESET: i64 = 3600;
 const DAY_END: f64 = 18.0;
-pub const KEEP_DAY: f64 = 8.0;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PaceLine {
     pub from: String,
     pub to: String,
     pub now: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Piece {
-    pub at: String,
-    pub y0: f64,
-    pub per_day: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -42,10 +33,7 @@ pub struct Usage {
     pub window_unit: Option<f64>,
     pub pace_line: Option<PaceLine>,
     pub day_end: Option<f64>,
-    pub auto_day: Option<f64>,
-    pub auto_weekend: Option<f64>,
     pub keep: Option<f64>,
-    pub pieces: Vec<Piece>,
     pub series: Result<Option<WeekSeries>, String>,
     pub credit: Result<Option<Credit>, String>,
     pub chart: Value,
@@ -61,10 +49,7 @@ impl Default for Usage {
             window_unit: None,
             pace_line: None,
             day_end: None,
-            auto_day: None,
-            auto_weekend: None,
             keep: None,
-            pieces: vec![],
             series: Ok(None),
             credit: Ok(None),
             chart: Value::Null,
@@ -79,34 +64,6 @@ impl Usage {
 
     pub fn used(&self) -> Option<f64> {
         self.line().map(|l| l.week_used.unwrap_or(l.week))
-    }
-
-    pub fn builds(&self) -> Option<f64> {
-        let line = self.line()?;
-        let day = if self.gate.mode.day_line() {
-            line.from.unwrap_or(0.0)
-        } else {
-            0.0
-        };
-        line.builds.map(|b| b + day)
-    }
-
-    pub fn rate_from(&self) -> Option<f64> {
-        self.line()?.from.filter(|_| self.gate.mode.day_line())
-    }
-
-    pub fn allowed(&self) -> Option<f64> {
-        self.line()?.allowed.filter(|_| self.gate.mode.day_line())
-    }
-
-    pub fn day_rate(&self) -> Option<f64> {
-        self.line()?
-            .day_rate
-            .filter(|_| self.gate.mode == Mode::AutoDaily)
-    }
-
-    pub fn budget(&self) -> Option<f64> {
-        (self.gate.mode == Mode::Budget).then_some(self.gate.budget)
     }
 
     pub fn series(&self) -> Option<&WeekSeries> {
@@ -152,30 +109,6 @@ fn pace_line(cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
         to -= WEEK;
     }
     Some((to - WEEK, to))
-}
-
-fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
-    let Some(file) = kept.json(&DevHome::of(tools).join("state/gate-pieces.json")) else {
-        return vec![];
-    };
-    let (Some(week), Some(list)) = (moment(&file["week_reset"]), file["pieces"].as_array()) else {
-        return vec![];
-    };
-    if (week - line.1).abs() >= SAME_RESET {
-        return vec![];
-    }
-    list.iter()
-        .filter_map(|p| {
-            Some(Piece {
-                at: p["at"]
-                    .as_str()
-                    .filter(|_| moment(&p["at"]).is_some())?
-                    .to_string(),
-                y0: p["y0"].as_f64()?,
-                per_day: p["per_sec"].as_f64()? * 86400.0,
-            })
-        })
-        .collect()
 }
 
 fn unit(cal: &Value, key: &str) -> Option<f64> {
@@ -232,38 +165,19 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         .json(&DevHome::of(tools).join("usage/usage-workday.json"))
         .unwrap_or(Value::Null);
     let day_end = work["end"].as_f64();
-    let daily = gate.mode == Mode::AutoDaily;
-    let auto_day = line
-        .as_ref()
-        .ok()
-        .and_then(|l| l.day)
-        .filter(|_| daily)
-        .or(work["day"].as_f64());
-    let auto_weekend = work["weekend"].as_f64();
     let keep = match gate.mode {
-        Mode::Share => Some(gate.keep),
-        Mode::Workdays | Mode::AutoDaily => {
-            let (day, weekend) = if daily {
-                (
-                    auto_day.unwrap_or(KEEP_DAY),
-                    Some(auto_weekend.unwrap_or(KEEP_DAY)),
-                )
-            } else {
-                (gate.keep_day, None)
-            };
-            pace.and_then(|(_, to)| {
-                Clock::kept_left(
-                    now.timestamp().as_millisecond(),
-                    to * 1000,
-                    day_end.unwrap_or(DAY_END),
-                    day,
-                    weekend,
-                    if daily { 100.0 - gate.floor } else { 100.0 },
-                    tz,
-                )
-            })
-        }
-        _ => None,
+        Mode::Workdays => pace.and_then(|(_, to)| {
+            Clock::kept_left(
+                now.timestamp().as_millisecond(),
+                to * 1000,
+                day_end.unwrap_or(DAY_END),
+                gate.keep_day,
+                None,
+                100.0,
+                tz,
+            )
+        }),
+        Mode::Whole | Mode::Calendar => None,
     };
     let no_window = line.as_ref().is_ok_and(|l| l.no_window);
     Usage {
@@ -277,12 +191,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
             now: written(now.timestamp().as_second(), tz),
         }),
         day_end,
-        auto_day,
-        auto_weekend,
         keep,
-        pieces: pace
-            .filter(|_| daily || gate.from_now())
-            .map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools).map_err(|why| why.to_string()),
         credit: credit::read(
             kept,

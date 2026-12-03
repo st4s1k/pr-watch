@@ -51,7 +51,7 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
         face, "up to the calendar",
         "the gate's dropdown does not name the read's mode"
     );
-    for line in ["Builds' line", "Builds stop"] {
+    for line in ["Week's line", "Builds stop"] {
         assert!(shows(&h, line), "the week chart's legend has no {line}");
     }
     let usage = card(&h, "USAGE").frame;
@@ -482,7 +482,7 @@ fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
 #[test]
 fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_reset() {
     use prw_dev::reader::gaterule::Mode;
-    for mode in [Mode::Share, Mode::Whole, Mode::Workdays] {
+    for mode in [Mode::Whole, Mode::Workdays] {
         let mut r = saved();
         even_week(&mut r, mode);
         let h = drawn_from(Board::new(r), WIDE);
@@ -551,7 +551,7 @@ fn paused_week(
 #[test]
 fn runs_out_says_out_at_100() {
     use prw_dev::reader::gaterule::Mode;
-    for mode in [Mode::Share, Mode::Budget] {
+    for mode in [Mode::Workdays] {
         let mut r = saved();
         paused_week(&mut r, mode, 100.0, 74.7);
         let u = prw_dev::read::usage(&r);
@@ -572,7 +572,7 @@ fn runs_out_says_out_at_100() {
 #[test]
 fn runs_out_finds_an_hour_with_the_builds_paused() {
     use prw_dev::reader::gaterule::Mode;
-    for mode in [Mode::Share, Mode::Budget, Mode::Rate, Mode::Auto] {
+    for mode in [Mode::Workdays] {
         let mut r = saved();
         paused_week(&mut r, mode, 98.9, 81.2);
         let out = r["usage"]["chart"]["out"]

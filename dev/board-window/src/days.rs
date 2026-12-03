@@ -1,4 +1,3 @@
-use crate::budget::{budget_plan, Plan};
 use crate::clock::Clock;
 use crate::curve::{cal_at, HOUR, WEEK_MS};
 use crate::daywho::{allowed_day, day_who};
@@ -64,7 +63,6 @@ struct Week<'a> {
     start: i64,
     zig: Option<Zig>,
     over: bool,
-    plan: Option<Plan>,
     room: &'a Value,
     keep: Option<Vec<crate::keepsteps::Step>>,
     limits: Value,
@@ -73,37 +71,6 @@ struct Week<'a> {
 
 fn lower(by: f64) -> impl Fn(&At) -> At {
     move |p| [p[0], p[1] - by]
-}
-
-fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
-    let Some(plan) = &w.plan else {
-        return Value::Null;
-    };
-    let a = from.max(0.0);
-    if a >= to {
-        return Value::Null;
-    }
-    let all = w.s.builds.clone();
-    let base = if all.is_empty() {
-        0.0
-    } else {
-        Paths(&all).height_at(from)
-    };
-    let used = Paths(&Paths(&all).in_day(from)).up_to(to);
-    let dot = if today {
-        plan.dot
-    } else {
-        used.last().copied().unwrap_or(plan.dot)
-    };
-    let down = lower(base);
-    let line: Vec<Vec<At>> = plan
-        .line
-        .iter()
-        .map(|piece| Paths(piece).cut(a, to))
-        .filter(|piece| !piece.is_empty())
-        .map(|piece| piece.iter().map(&down).collect())
-        .collect();
-    json!({ "line": line, "used": used.iter().map(&down).collect::<Vec<_>>(), "dot": down(&dot) })
 }
 
 fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
@@ -200,7 +167,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         "calendar_up": calendar_up(0.0, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,
         "pause": line_in(w, "pause", a, to, base), "go_on": line_in(w, "go_on", a, to, base),
-        "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to, floor),
+        "who": day_who(w.s, from, to, floor),
         "allowed": [[from, 0.0], [to, allowed_day(base, from, to)]],
     }))
 }
@@ -216,7 +183,7 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         return json!([]);
     };
     let (last, first) = (last[0], first[0]);
-    let zig = week_path(u, room, tz);
+    let zig = week_path(u);
     let over = pts.last().is_some_and(|p| p[1] >= 100.0) || zig.as_ref().is_some_and(|z| z.waits);
     let offered = days_offered(start, last, first, tz);
     let week = Week {
@@ -225,7 +192,6 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         start,
         zig,
         over,
-        plan: budget_plan(u, room, tz),
         room,
         keep: keep_steps(u, tz),
         limits: Limits::limits(u, room, tz),

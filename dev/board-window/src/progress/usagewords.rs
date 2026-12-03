@@ -1,23 +1,20 @@
 use super::gatenow::GateNow;
 use super::lines::{Lines, LINE};
-use crate::budget::allowed_of;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use jiff::tz::TimeZone;
 use std::fmt::Write as _;
 
 pub struct UsageWords<'a> {
     u: &'a Usage,
     l: &'a Line,
-    tz: &'a TimeZone,
 }
 
 impl UsageWords<'_> {
     fn stop(&self) -> Option<String> {
         match self.u.gate.mode {
             Mode::Whole => Some("builds never wait".into()),
-            Mode::Workdays | Mode::Share => Some(format!(
+            Mode::Workdays => Some(format!(
                 "builds stop at {} %",
                 crate::gate::keep_line(self.u).map_or("unknown".to_string(), |k| k.to_string())
             )),
@@ -27,7 +24,7 @@ impl UsageWords<'_> {
 
     fn parts(&self) -> Vec<String> {
         let (u, l) = (self.u, self.l);
-        let g = GateNow::of(u, l, self.tz);
+        let g = GateNow::of(u, l);
         if !g.on {
             return vec![];
         }
@@ -41,33 +38,6 @@ impl UsageWords<'_> {
             Some(format!("builds go on about {}", l.back))
         };
         let ahead = GateNow::ahead(l);
-        if let (true, Some(allowed), Some(from)) = (
-            u.gate.mode.day_line(),
-            allowed_of(u, self.tz),
-            u.rate_from(),
-        ) {
-            let own = (GateNow::builds(u) - from).max(0.0);
-            let head = format!(
-                "builds {} % of their {} % today",
-                Lines::round(own),
-                Lines::round(allowed - from)
-            );
-            return [Some(head), back.filter(|_| g.waits), opens]
-                .into_iter()
-                .flatten()
-                .collect();
-        }
-        if let Some(budget) = u.budget() {
-            let head = format!(
-                "builds {} % of their {} %",
-                Lines::round(GateNow::builds(u)),
-                budget
-            );
-            return [Some(head), back.filter(|_| g.waits), opens]
-                .into_iter()
-                .flatten()
-                .collect();
-        }
         if g.waits {
             return [
                 Some(format!("{} % ahead", Lines::tenth(ahead))),
@@ -98,9 +68,6 @@ impl UsageWords<'_> {
             return "no pause in the week's last 12 h".into();
         }
         let parts = self.parts();
-        if self.u.gate.mode.own_line() {
-            return parts.join(", ");
-        }
         let ahead = if self.u.gate.points != 0.0 {
             format!("{} points ahead", self.u.gate.points)
         } else {
@@ -128,7 +95,7 @@ impl UsageWords<'_> {
         pace.to_string()
     }
 
-    pub fn lines(u: &Usage, tz: &TimeZone) -> Vec<String> {
+    pub fn lines(u: &Usage) -> Vec<String> {
         let l = match &u.line {
             Ok(l) => l,
             Err(why) => return vec![format!("  unknown usage: {why}")],
@@ -150,7 +117,7 @@ impl UsageWords<'_> {
                 .join(" · ")
         );
         let gate = if l.calendar.is_some() {
-            UsageWords { u, l, tz }.words()
+            UsageWords { u, l }.words()
         } else {
             String::new()
         };

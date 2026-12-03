@@ -1,5 +1,4 @@
-use crate::budget::{allowed_at, reaches_at};
-use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
+use crate::gate::{calendar_of, resume_on, used_of};
 use crate::pause::PauseLine;
 use crate::read::{holds, lanes, queue, runner, settings};
 use crate::reader::gaterule::Mode;
@@ -147,29 +146,10 @@ impl Room {
             return Value::Null;
         };
         let opens = u.line().map_or("", |l| l.opens.as_str());
-        let room = |fits: bool, at: Option<f64>, budget: bool| {
-            let mut room = json!({ "running": running, "cost": cost, "minutes": next.minutes, "fits": fits,
-                "at": at, "opens": opens });
-            if budget {
-                room["budget"] = json!(true);
-            }
-            room
+        let room = |fits: bool, at: Option<f64>| {
+            json!({ "running": running, "cost": cost, "minutes": next.minutes, "fits": fits,
+                "at": at, "opens": opens })
         };
-        if own_mode(u) {
-            let free = u.line().is_some_and(|l| l.free);
-            let (Some(allowed), Some(own)) =
-                (allowed_at(u, 0.0, tz).filter(|_| !free), builds_of(u))
-            else {
-                return Value::Null;
-            };
-            let fits = own + running + cost <= allowed && used + running + cost <= 100.0;
-            let at = if fits {
-                None
-            } else {
-                reaches_at(u, own + running + cost, tz)
-            };
-            return room(fits, at, true);
-        }
         let Some(pause) = PauseLine::at(u, 0.0, tz) else {
             return Value::Null;
         };
@@ -185,7 +165,7 @@ impl Room {
         } else {
             PauseLine::room_at(u, used + running + cost, tz)
         };
-        room(fits, at, false)
+        room(fits, at)
     }
 }
 

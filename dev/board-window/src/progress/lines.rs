@@ -56,10 +56,6 @@ impl Lines {
         out
     }
 
-    pub fn round(n: f64) -> f64 {
-        (n + 0.5).floor()
-    }
-
     pub fn tenth(n: f64) -> String {
         if !n.is_finite() {
             return n.to_string();

@@ -1,13 +1,34 @@
-use crate::budget::{budget_plan, climb_rate};
 use crate::curve::{first_x, pause_y, shape_of, HOUR};
-use crate::gate::{own_mode, points_of, resume_of, At};
+use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use jiff::tz::TimeZone;
-use serde_json::Value;
 
 const ON: f64 = 1e-7;
 const STEP: f64 = 0.5;
+const IN_USE: f64 = 0.05;
+
+fn median(ns: &[f64]) -> Option<f64> {
+    let mut sorted = ns.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let mid = sorted.len() / 2;
+    match sorted.len() {
+        0 => None,
+        n if n % 2 == 1 => Some(sorted[mid]),
+        _ => Some((sorted[mid - 1] + sorted[mid]) / 2.0),
+    }
+}
+
+pub(crate) fn climb_rate(points: &[At]) -> Option<f64> {
+    let gaps: Vec<f64> = points.windows(2).map(|w| w[1][0] - w[0][0]).collect();
+    let step = median(&gaps).unwrap_or(0.0);
+    let rates: Vec<f64> = points
+        .windows(2)
+        .filter(|w| w[1][0] - w[0][0] > step / 2.0)
+        .map(|w| (w[1][1] - w[0][1]) / ((w[1][0] - w[0][0]) / HOUR))
+        .filter(|r| *r > IN_USE)
+        .collect();
+    median(&rates)
+}
 
 pub struct Zig {
     pub path: Vec<At>,
@@ -113,15 +134,6 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     Some(zig)
 }
 
-pub fn week_path(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Zig> {
-    if !own_mode(u) {
-        return zigzag(u);
-    }
-    let plan = budget_plan(u, room, tz)?;
-    Some(Zig {
-        path: plan.path,
-        out: plan.out,
-        meets: None,
-        waits: false,
-    })
+pub fn week_path(u: &Usage) -> Option<Zig> {
+    zigzag(u)
 }

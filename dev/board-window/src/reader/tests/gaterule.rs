@@ -32,6 +32,20 @@ fn a_file_with_no_points_reads_0() {
 }
 
 #[test]
-fn the_picker_offers_three_modes() {
-    assert_eq!(MODES.map(Mode::key), ["whole", "workdays", "calendar"]);
+fn the_gate_offers_only_three_modes() {
+    assert_eq!(MODES, [Mode::Whole, Mode::Workdays, Mode::Calendar]);
+    let u = crate::reader::usage::Usage::default();
+    let tz = jiff::tz::TimeZone::UTC;
+    let keys = |mode| -> Vec<&str> {
+        crate::gatebox::specs(mode, &u, &tz)
+            .iter()
+            .map(|s| s.key)
+            .collect()
+    };
+    assert_eq!(keys(Mode::Whole), Vec::<&str>::new());
+    assert_eq!(keys(Mode::Workdays), ["keep_day"]);
+    assert_eq!(
+        keys(Mode::Calendar),
+        ["points", "gap", "pause_start", "corner"]
+    );
 }

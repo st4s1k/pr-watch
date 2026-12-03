@@ -1,9 +1,8 @@
 use crate::clock::Clock;
-use crate::curve::{free_x, pause_y, shape_of, WEEK_MS};
+use crate::curve::{pause_y, shape_of, WEEK_MS};
 use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use crate::whole::Whole;
 use eframe::egui::{Context, Id};
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
@@ -47,14 +46,11 @@ impl Limits {
         let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop));
         let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
         let start = Clock::iso(&s.start, tz);
-        let quiet = matches!(mode, Mode::Calendar | Mode::Budget | Mode::Rate).then_some(s.opens);
-        let free = start
-            .filter(|_| mode == Mode::Auto)
-            .and_then(|st| free_x(&shape_of(&u.gate), st + Whole::of(WEEK_MS), tz));
+        let quiet = (mode == Mode::Calendar).then_some(s.opens);
         let ring = start
             .zip(s.points.last())
             .and_then(|(st, now)| Self::ring(room, st, now[1]));
-        json!({ "pause": line(0.0), "go_on": go_on, "quiet": quiet, "free": free, "ring": ring })
+        json!({ "pause": line(0.0), "go_on": go_on, "quiet": quiet, "ring": ring })
     }
 
     pub fn top(u: &Usage) -> f64 {
@@ -77,16 +73,11 @@ impl Limits {
         }
     }
 
-    pub fn line_of(mode: Mode, key: &str) -> Option<&'static str> {
+    pub fn line_of(key: &str) -> Option<&'static str> {
         Some(match key {
-            "points" | "pause_start" => "pause",
-            "corner" if mode == Mode::Calendar => "pause",
+            "points" | "pause_start" | "corner" => "pause",
             "gap" => "go_on",
-            "keep" | "keep_day" | "floor" => "steps",
-            "budget" | "rate_now" | "rate_start" | "rate" | "start" | "under" | "corner" => {
-                "builds"
-            }
-            "free_day" | "free_hour" => "free",
+            "keep_day" => "steps",
             _ => return None,
         })
     }

@@ -1,7 +1,6 @@
 mod board;
 pub use prw_ui::area;
 pub mod away;
-mod budget;
 pub mod buildsdisk;
 pub mod bundle;
 pub mod cards;

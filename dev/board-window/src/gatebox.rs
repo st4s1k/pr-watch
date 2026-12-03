@@ -1,4 +1,3 @@
-use crate::controls::Controls;
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
 use crate::gatewords::GateWords;
@@ -9,8 +8,7 @@ use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::run::cmd;
 use crate::theme::{
-    regular, Tone, ACCENT, BODY, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT,
-    TEXT2, TEXT3,
+    Tone, ACCENT, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT, TEXT2, TEXT3,
 };
 use crate::whole::Whole;
 use crate::Board;
@@ -19,23 +17,16 @@ use eframe::egui::{
     Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
 };
 use jiff::tz::TimeZone;
-use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 
-pub const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FIELD: f32 = 74.0;
 const ARROWS: f32 = 14.0;
-const FROM: f32 = 52.0;
-const DAY: f32 = 33.0;
 const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unit {
     Pct,
     None,
-    Day,
-    Hour,
-    From,
 }
 
 pub struct Spec {
@@ -50,16 +41,12 @@ pub struct Spec {
     pub note: String,
     pub then: Option<String>,
     pub bad: Option<String>,
-    pub off: bool,
 }
 
 impl Spec {
     pub fn control(&self, ui: &mut Ui, b: &mut Board) {
         match (self.key, self.unit) {
             ("corner", _) => self.corner(ui, b),
-            (_, Unit::Day) => self.days(ui, b),
-            (_, Unit::Hour) => self.hour(ui, b),
-            (_, Unit::From) => self.from(ui, b),
             _ => self.field(ui, b),
         }
     }
@@ -94,99 +81,6 @@ impl Spec {
         self.dragging(ui, b, &res, key, v);
         if res.changed() && !res.dragged() && !res.drag_stopped() {
             write(b, self, v);
-        }
-    }
-
-    fn days(&self, ui: &mut Ui, b: &mut Board) {
-        let was = ui.spacing().item_spacing.x;
-        ui.spacing_mut().item_spacing.x = 0.0;
-        for (i, name) in DAYS.iter().enumerate() {
-            let day = i.to_f64().unwrap_or_default() + 1.0;
-            let (rect, res) = ui.allocate_exact_size(vec2(DAY, CONTROL_HIGH), Sense::click());
-            let lit = self.value == day;
-            res.widget_info(|| {
-                WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label))
-            });
-            let (a, z) = (
-                if i == 0 { CONTROL_CORNER } else { 0 },
-                if i == 6 { CONTROL_CORNER } else { 0 },
-            );
-            let round = CornerRadius {
-                nw: a,
-                sw: a,
-                ne: z,
-                se: z,
-            };
-            let (fill, edge, text) = match (lit, res.hovered()) {
-                (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
-                (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
-                _ => (RAISED, LINE, TEXT2),
-            };
-            ui.painter().rect_filled(rect, round, fill);
-            ui.painter()
-                .rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                name,
-                regular(BODY),
-                text,
-            );
-            if res.clicked() {
-                write(b, self, day);
-            }
-        }
-        ui.spacing_mut().item_spacing.x = was;
-    }
-
-    fn from(&self, ui: &mut Ui, b: &mut Board) {
-        let was = ui.spacing().item_spacing.x;
-        ui.spacing_mut().item_spacing.x = 0.0;
-        for (i, name) in ["Monday", "Now"].iter().enumerate() {
-            let (rect, res) = ui.allocate_exact_size(vec2(FROM, CONTROL_HIGH), Sense::click());
-            let at = i.to_f64().unwrap_or_default();
-            let lit = self.value == at;
-            res.widget_info(|| {
-                WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label))
-            });
-            let (a, z) = (
-                if i == 0 { CONTROL_CORNER } else { 0 },
-                if i == 1 { CONTROL_CORNER } else { 0 },
-            );
-            let round = CornerRadius {
-                nw: a,
-                sw: a,
-                ne: z,
-                se: z,
-            };
-            let (fill, edge, text) = match (lit, res.hovered()) {
-                (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
-                (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
-                _ => (RAISED, LINE, TEXT2),
-            };
-            ui.painter().rect_filled(rect, round, fill);
-            ui.painter()
-                .rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                name,
-                regular(BODY),
-                text,
-            );
-            if res.clicked() {
-                write(b, self, at);
-            }
-        }
-        ui.spacing_mut().item_spacing.x = was;
-    }
-
-    fn hour(&self, ui: &mut Ui, b: &mut Board) {
-        let hours: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
-        let shown = format!("{:02}:00", Whole::of(self.value));
-        if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[])
-        {
-            write(b, self, pick[..2].parse().unwrap_or(self.value));
         }
     }
 
@@ -329,7 +223,6 @@ fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'st
         note: String::new(),
         then: None,
         bad: None,
-        off: false,
     }
 }
 
@@ -344,128 +237,20 @@ pub fn specs(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
 }
 
 fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
-    let g = &u.gate;
-    let corner = Spec {
-        step: 0.1,
-        unit: Unit::None,
-        ..spec(
-            "corner",
-            g.corner,
-            10.0,
-            "Corner",
-            "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest.",
-        )
-    };
     match mode {
         Mode::Workdays => vec![spec(
             "keep_day",
-            g.keep_day,
+            u.gate.keep_day,
             20.0,
             "Kept for each work day left",
             "For each work day left, this share of the week stays yours.",
         )],
-        Mode::Share => vec![Spec {
-            step: 0.5,
-            ..spec(
-                "keep",
-                g.keep,
-                100.0,
-                "Kept for your own work",
-                "This share of the week always stays yours.",
-            )
-        }],
-        Mode::Calendar => calendar(u, tz, corner),
-        Mode::Budget => vec![Spec {
-            note: "of the week, spread evenly".into(),
-            ..spec(
-                "budget",
-                g.budget,
-                100.0,
-                "Budget",
-                "The builds' share of the week, spread evenly over its days.",
-            )
-        }],
-        Mode::Rate => vec![
-            Spec {
-                unit: Unit::From,
-                hi: 1.0,
-                note: if g.from_now() { GateWords::from_now_note(u, tz) } else { String::new() },
-                ..spec(
-                    "rate_now",
-                    g.rate_now,
-                    1.0,
-                    "From",
-                    "Where the line starts: the week's start, or the builds' use now (it starts again when the rate changes).",
-                )
-            },
-            Spec {
-                off: g.from_now(),
-                ..spec(
-                    "rate_start",
-                    g.rate_start,
-                    100.0,
-                    "Start at",
-                    "How much of the week the builds may use at the week's start.",
-                )
-            },
-            spec(
-                "rate",
-                g.rate,
-                100.0,
-                "A day",
-                "How much more of the week the builds may use each day; room not used is still there the next day.",
-            ),
-        ],
-        Mode::Auto => vec![
-            spec(
-                "start",
-                g.start,
-                100.0,
-                "At first, a day",
-                "How much of the week the builds may use each day at first, before the calendar sets the pace.",
-            ),
-            spec(
-                "under",
-                g.under,
-                100.0,
-                "Under the calendar",
-                "How far under the calendar's line the builds are kept.",
-            ),
-            corner,
-            Spec {
-                lo: 1.0,
-                unit: Unit::Day,
-                ..spec(
-                    "free_day",
-                    g.free_day,
-                    7.0,
-                    "Free from",
-                    "Builds are free from this day of the week on.",
-                )
-            },
-            Spec {
-                unit: Unit::Hour,
-                ..spec(
-                    "free_hour",
-                    g.free_hour,
-                    23.0,
-                    "No limit at",
-                    "From this hour on that day the builds have no limit.",
-                )
-            },
-        ],
-        Mode::AutoDaily => vec![spec(
-            "floor",
-            g.floor,
-            100.0,
-            "Builds keep at least",
-            "The builds always keep this share of the week; your own work can never take more than the rest.",
-        )],
-        Mode::Whole | Mode::Line => vec![],
+        Mode::Calendar => calendar(u, tz),
+        Mode::Whole => vec![],
     }
 }
 
-fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
+fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
     let on = cal.map(|cal| {
         tenth(pause_cal(
@@ -511,6 +296,17 @@ fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
             "How many times the calendar's pace the builds may go at first.",
         )
     };
+    let corner = Spec {
+        step: 0.1,
+        unit: Unit::None,
+        ..spec(
+            "corner",
+            u.gate.corner,
+            10.0,
+            "Corner",
+            "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest.",
+        )
+    };
     vec![points, gap, start, corner]
 }
 
@@ -534,7 +330,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
             let row = ui
                 .horizontal(|ui| {
                     fill(ui);
-                    ui.add_enabled_ui(!s.off, |ui| s.control(ui, b));
+                    s.control(ui, b);
                     ui.scope(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         ui.label(RichText::new(&s.note).color(TEXT3));
@@ -549,16 +345,12 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
                 .response
                 .on_hover_text(s.hover);
             if label.hovered() || row.hovered() {
-                pointed = Limits::line_of(u.gate.mode, s.key);
+                pointed = Limits::line_of(s.key);
             }
             ui.end_row();
         }
     });
     Limits::light(ui.ctx(), pointed);
-}
-
-pub fn day_name(n: f64) -> String {
-    DAYS[Whole::count(n).clamp(1, 7) - 1].to_string()
 }
 
 pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {

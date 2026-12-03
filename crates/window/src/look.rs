@@ -20,7 +20,7 @@ use crate::tool::Tool;
 use crate::uikit::UiKit;
 use crate::usagepane::UsagePane;
 use crate::welcome::WelcomePane;
-use eframe::egui::{containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
+use eframe::egui::{self, containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
 use prw_ui::theme;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -47,7 +47,7 @@ impl Look<'_> {
             | Tool::Errors
             | Tool::Recent => Cow::Borrowed(pane.title()),
         };
-        Self::panel_title(ui, &title, |ui| self.title_controls(ui, tool));
+        Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool));
         self.draw(ui, pane);
     }
 
@@ -87,7 +87,12 @@ impl Look<'_> {
         }
     }
 
-    fn panel_title(ui: &mut Ui, title: &str, controls: impl FnOnce(&mut Ui)) {
+    pub fn title_need(ctx: &egui::Context, pane: Pane) -> f32 {
+        ctx.data(|data| data.get_temp(egui::Id::NULL.with(("title_need", pane))))
+            .unwrap_or(0.0)
+    }
+
+    fn panel_title(ui: &mut Ui, pane: Pane, title: &str, controls: impl FnOnce(&mut Ui)) {
         let t = theme::tokens(ui.ctx());
         let bar = Frame::new()
             .fill(t.head)
@@ -106,7 +111,13 @@ impl Look<'_> {
                             );
                         });
                     },
-                    controls,
+                    |ui| {
+                        let width = ui.scope(controls).response.rect.width();
+                        let need = width + 2.0 * f32::from(theme::COVER_PAD_X) + theme::HEAD_ROW;
+                        ui.ctx().data_mut(|data| {
+                            data.insert_temp(egui::Id::NULL.with(("title_need", pane)), need)
+                        });
+                    },
                 );
             });
         let rect = bar.response.rect;

@@ -4,12 +4,9 @@ use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_sessions::listed::Listed;
 use serde_json::{json, Value};
 
 use crate::ask::Ask;
-use crate::card::Card;
-use crate::members::Members;
 use crate::session::ChatSession;
 use crate::spec::Spec;
 use crate::thread::Thread;
@@ -144,10 +141,6 @@ impl<'a> View<'a> {
                 "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
                 "terminal": terminal, "waits": waits, "unread": unread, "session": session, "links": self.links()}),
         )
-    }
-
-    pub fn sessions(&self, card: &Card) -> Value {
-        json!(Members::with_yours(self.conn, card).heads(self.conn, &Listed::yours(&[])))
     }
 
     pub fn ticket_chats(&self, keys: &[&str]) -> Value {

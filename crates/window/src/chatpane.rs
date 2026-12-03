@@ -4,9 +4,11 @@ use crate::chattabview::ChatTabView;
 use crate::draftrow::DraftGo;
 use crate::sessions::Watch;
 use eframe::egui::{Frame, RichText, Ui};
+use prw_ui::icons::Icon;
 use prw_ui::surface::Held;
 use prw_ui::tabs::{TabGo, TabStrip};
 use prw_ui::theme;
+use prw_ui::widgets;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChatGo {
@@ -38,7 +40,7 @@ impl ChatPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
         crate::profile_fn!();
         let marks = self.tabs.marks();
-        let strip = if marks.is_empty() {
+        let strip = if marks.len() < 2 {
             None
         } else {
             Frame::new()
@@ -83,7 +85,18 @@ impl ChatPane<'_> {
     }
 
     pub fn controls(&mut self, ui: &mut Ui) -> Option<ChatGo> {
+        let alone = self.tabs.marks().len() == 1;
+        let title = self.tabs.title();
+        let picked = self.tabs.picked;
         let state = self.tabs.current_mut()?;
-        ChatTabView { state }.controls(ui)
+        let shown = ChatTabView { state }.controls(ui);
+        if !alone {
+            return shown;
+        }
+        let hide = widgets::icon_button(ui, Icon::Cross, &format!("Hide {title}"), false).clicked();
+        let add = widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked();
+        hide.then_some(ChatGo::Hide(picked))
+            .or(add.then_some(ChatGo::Add))
+            .or(shown)
     }
 }

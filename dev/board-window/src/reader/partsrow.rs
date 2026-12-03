@@ -1,6 +1,6 @@
 use super::donegit;
 use super::flight::hm;
-use super::lanes::{stamp_at, text};
+use super::lanes::{is_start, stamp_at, text};
 use super::parts::{self, head_of, parts_of, PartLine, PartMark};
 use super::ship::ShipTimes;
 use super::Kept;
@@ -398,7 +398,7 @@ pub fn ended(row: &mut PartsRow, lines: &[String]) {
     let (Some(last), Some(next)) = (done.last(), row.list.iter().find(|l| !built(l))) else {
         return;
     };
-    let start = lines.iter().rposition(|l| l.contains(" start: "));
+    let start = lines.iter().rposition(|l| is_start(l));
     let why = start.and_then(|i| {
         lines[i + 1..]
             .iter()

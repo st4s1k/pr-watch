@@ -73,3 +73,18 @@ fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_an
     assert_eq!(of("errors"), ["2026-11-04 10:05 triaged 2"]);
     assert!(of("tests").is_empty() && of("bugs").is_empty());
 }
+
+#[test]
+fn a_start_line_has_start_right_after_its_stamp_and_lane_tag() {
+    use super::super::lanes::{is_start, start_item};
+    for line in [
+        "2026-11-26 00:01 start: X",
+        "2026-11-26 01:09 [bugs] start: X",
+        "2026-11-26 01:09 [queue 2] start: X",
+    ] {
+        assert!(is_start(line), "{line}");
+        assert_eq!(start_item(line), "X");
+    }
+    let fold = "2026-11-26 00:33 queue folder: tools: The release does not wait for an item that cannot start: queued → gone (…) by the groom";
+    assert!(!is_start(fold));
+}

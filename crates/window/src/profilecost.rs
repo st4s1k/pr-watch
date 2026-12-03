@@ -1,6 +1,7 @@
 use puffin::{FrameData, Reader, ScopeCollection, ScopeId, Stream};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cost {
@@ -12,7 +13,7 @@ pub struct Cost {
 
 impl Cost {
     pub fn ms(&self) -> f64 {
-        self.self_ns as f64 / 1_000_000.0
+        Duration::from_nanos(self.self_ns.unsigned_abs()).as_secs_f64() * 1_000.0
     }
 
     pub fn of<'a>(

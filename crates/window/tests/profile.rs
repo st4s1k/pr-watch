@@ -251,10 +251,7 @@ fn the_row_builders_of_the_sidebar_and_the_appearance_section_are_scopes() {
     let drawn = [
         (
             "Sidebar::item",
-            scopes_of(
-                |app| app.state.selected = Some("api#221".into()),
-                "scope-sidebar",
-            ),
+            scopes_of(|app| app.focus_pane(Pane::Sidebar), "scope-sidebar"),
         ),
         (
             "AppearanceSection::row",

@@ -20,7 +20,7 @@ pub struct UiKitState {
 impl UiKitState {
     pub fn new() -> Self {
         let catalog = Catalog::toolkit();
-        let selected = catalog.parts().first().map(|part| part.id()).unwrap_or("");
+        let selected = catalog.parts().first().map_or("", |part| part.id());
         UiKitState {
             catalog,
             selected,

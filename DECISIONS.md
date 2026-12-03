@@ -401,7 +401,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The architecture check is never raised.](decisions/the-architecture-check-is-never-raised.md)** — 2026-10-19
 - **[The dev board shows only the development pipeline.](decisions/the-dev-board-shows-only-the-development-pipeline.md)** — 2026-10-05
 - **[PR Watch never depends on the dev board; the board depends on PR Watch (2026-10-06).](decisions/pr-watch-never-depends-on-the-dev-board-the-board.md)** — 2026-10-06
-- **[Each visible item names its docs page and pictures; a docs sweep in each release catches drift.](decisions/each-visible-item-names-its-docs-page-and-pictures.md)** — 2026-10-13
+- **[Each visible item names its docs page and pictures; two docs sweeps catch drift: one after each release, one full read a day.](decisions/each-visible-item-names-its-docs-page-and-pictures.md)** — 2026-10-13
 - **[Automated runs use only headless Chrome; no cloud builds and no workflows unless the maintainer asks.](decisions/automated-runs-use-only-headless-chrome-no-cloud.md)** — 2026-10-07
 - **[On the dev board, "compact" means narrow.](decisions/on-the-dev-board-compact-means-narrow.md)** — 2026-10-16
 - **[My tickets: one click opens one card, the story's, with its subtasks inside (2026-10-22).](decisions/my-tickets-one-click-opens-one-card-the-storys.md)** — 2026-10-22

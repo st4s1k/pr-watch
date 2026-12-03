@@ -25,7 +25,7 @@ const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
-<groom|docsweep|doctor|triage> <model|effort|source> <value> | \
+<groom|docsweep|docsfull|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
 

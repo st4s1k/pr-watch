@@ -160,7 +160,11 @@ pub fn world() -> Made {
         yields: false,
         cargo: vec![],
         steps: BTreeMap::new(),
-        mtimes: BTreeMap::new(),
+        mtimes: [
+            ("/t/state/.docswept".to_string(), NOW * 1000),
+            ("/t/state/.docswept-all".to_string(), NOW * 1000),
+        ]
+        .into(),
         asleep: Some(0),
         claude: None,
         dark: false,

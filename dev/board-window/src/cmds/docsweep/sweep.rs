@@ -1,10 +1,8 @@
 use super::item::DEV_PAGES;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files::age_of;
 use crate::control::Tmux;
 use crate::program::{Program, PROGRAM};
 use crate::queue::Queue;
-use crate::reader::jobclock;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
@@ -13,7 +11,6 @@ use serde_json::Value;
 use std::fs;
 use std::path::Path;
 
-const WEEK: u64 = jobclock::WEEK as u64;
 pub const DOCS_SWEEP: &str = "pr-watch-docs-sweep";
 
 #[derive(Default, Debug, PartialEq)]
@@ -25,9 +22,8 @@ pub struct Releases {
 pub trait SweepWorld {
     fn tools(&self) -> String;
     fn repo(&self) -> String;
-    fn all_ago(&mut self) -> Option<u64>;
-    fn swept(&mut self, all: bool);
-    fn begin(&mut self, upto: &str) -> Releases;
+    fn swept(&mut self, full: bool);
+    fn begin(&mut self, full: bool) -> Releases;
     fn queue(&mut self, finished: bool) -> String;
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
@@ -45,7 +41,7 @@ board's README (dev/ticketboard/ticketboard/README.md)",
     );
     let (from, upto) = (&r.from, &r.upto);
     let which = if all {
-        "This is the weekly sweep: read every page below, whatever shipped. ".to_string()
+        "This is the daily sweep: read every page below, whatever shipped. ".to_string()
     } else {
         format!(
             "What shipped since the last sweep: the changes after {from} up to {upto}, \
@@ -72,18 +68,17 @@ or FAILED docs · <why>."
     )
 }
 
-pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
-    let weekly = w.all_ago().is_none_or(|ago| ago >= WEEK);
-    w.swept(weekly);
-    let r = w.begin(upto);
-    let all = weekly || r.from.is_empty();
+pub fn docs_day(w: &mut dyn SweepWorld, full: bool) -> bool {
+    w.swept(full);
+    let r = w.begin(full);
+    let all = full || r.from.is_empty();
     if !all && r.from == r.upto {
         w.say(&format!("docs sweep: nothing released since {}", r.from));
         w.queue(true);
         return true;
     }
     w.say(&if all {
-        "docs sweep: the weekly read of every page".to_string()
+        "docs sweep: the daily read of every page".to_string()
     } else {
         format!(
             "docs sweep: the pages the releases after {} touched",
@@ -91,7 +86,7 @@ pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
         )
     });
     let task = sweep_prompt(&w.tools(), &w.repo(), all, &r);
-    let result = w.session(&task, "docsweep");
+    let result = w.session(&task, if all { "docsfull" } else { "docsweep" });
     if result == End::WAITS {
         w.stopped("no source has room");
         w.say("docs sweep: not run, no source has room");
@@ -105,13 +100,11 @@ pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
 
 pub struct Real {
     session: SessionWorld,
-    no_source_wait: bool,
 }
 
 pub fn real(q: &Queue) -> Real {
     Real {
         session: SessionWorld::at(&q.tools, &q.branch.repo, Flags::default()),
-        no_source_wait: false,
     }
 }
 
@@ -142,20 +135,18 @@ impl SweepWorld for Real {
         self.q().branch.repo.display().to_string()
     }
 
-    fn all_ago(&mut self) -> Option<u64> {
-        age_of(&self.state(".docswept-all"))
+    fn swept(&mut self, full: bool) {
+        let mark = if full { ".docswept-all" } else { ".docswept" };
+        let _ = fs::write(self.state(mark), "");
     }
 
-    fn swept(&mut self, all: bool) {
-        let _ = fs::write(self.state(".docswept"), "");
-        if all {
-            let _ = fs::write(self.state(".docswept-all"), "");
-        }
-    }
-
-    fn begin(&mut self, upto: &str) -> Releases {
-        let record: Value =
-            serde_json::from_str(&self.record(&["begin", upto])).unwrap_or_default();
+    fn begin(&mut self, full: bool) -> Releases {
+        let words: &[&str] = if full {
+            &["begin", "--full"]
+        } else {
+            &["begin"]
+        };
+        let record: Value = serde_json::from_str(&self.record(words)).unwrap_or_default();
         let word = |key: &str| record[key].as_str().unwrap_or("").to_string();
         Releases {
             from: word("from"),
@@ -182,10 +173,7 @@ impl SweepWorld for Real {
             &self.q().branch.repo,
             task,
             label,
-            Opts {
-                no_source_wait: self.no_source_wait,
-                ..Opts::default()
-            },
+            Opts::default(),
         )
         .result
     }
@@ -199,19 +187,21 @@ impl SweepWorld for Real {
     }
 }
 
-pub fn run(q: &Queue, upto: &str) {
-    let mut r = real(q);
-    r.no_source_wait = !upto.is_empty();
-    docs_day(&mut r, upto);
+pub fn run(q: &Queue, full: bool) {
+    docs_day(&mut real(q), full);
 }
 
-pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str)) -> String {
+pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str), full: bool) -> String {
     if tmux.has(DOCS_SWEEP) {
         return format!("{DOCS_SWEEP} is already running");
     }
     tmux.start(
         DOCS_SWEEP,
-        &format!("{} docsweep run", Program::run_line(tools)),
+        &format!(
+            "{} docsweep run{}",
+            Program::run_line(tools),
+            if full { " --full" } else { "" }
+        ),
     );
     say(&format!("watchdog: started {DOCS_SWEEP}"));
     format!("started {DOCS_SWEEP}")

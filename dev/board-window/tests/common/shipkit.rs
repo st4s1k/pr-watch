@@ -65,10 +65,6 @@ pub struct Kit {
     pub suites: Vec<Suite>,
     pub parked: BTreeMap<String, (String, String)>,
     pub topics: Vec<(String, String)>,
-    pub swept_at: Option<i64>,
-    pub docs_stop: Option<String>,
-    pub docs: Vec<Result<Vec<String>, Error>>,
-    pub docs_wait_at: Option<i64>,
     pub not_commits: Vec<String>,
     pub joined: Option<String>,
     pub dropped_joined: bool,
@@ -145,10 +141,6 @@ pub fn kit() -> Kit {
         suites: vec![],
         parked: BTreeMap::new(),
         topics: vec![],
-        swept_at: Some(i64::MAX),
-        docs_stop: None,
-        docs: vec![],
-        docs_wait_at: None,
         not_commits: vec![],
         joined: None,
         dropped_joined: false,
@@ -438,28 +430,6 @@ impl World for Kit {
     }
     fn seconds(&mut self) -> i64 {
         self.seconds
-    }
-    fn docs_swept_at(&mut self) -> Option<i64> {
-        self.swept_at
-    }
-    fn docs_wait_began(&mut self) -> Option<i64> {
-        self.docs_wait_at
-    }
-    fn docs_stopped(&mut self) -> Option<String> {
-        self.docs_stop.clone()
-    }
-    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error> {
-        self.step(format!("docs sweep at {head}"));
-        self.swept_at = Some(self.seconds);
-        let end = if self.docs.is_empty() {
-            Ok(vec![])
-        } else {
-            self.docs.remove(0)
-        };
-        if end.as_ref().is_ok_and(|ids| !ids.is_empty()) {
-            self.docs_wait_at = Some(self.seconds);
-        }
-        end
     }
 }
 

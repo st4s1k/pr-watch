@@ -122,7 +122,7 @@ impl Chain {
             Source::Antigravity => keep(|s| matches!(s, Step::Agy(_)), Step::Subscription),
             Source::Subscription => vec![],
         };
-        if matches!(label, "docsweep" | "triage")
+        if matches!(label, "docsweep" | "docsfull" | "triage")
             && Agy::is_gemini(&base.model)
             && matches!(pick, Source::Order | Source::Antigravity)
         {

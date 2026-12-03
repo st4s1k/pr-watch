@@ -226,7 +226,7 @@ parks and the queue goes on. A release waits for the full suite.
   and over again"). The loop is `prw-dev run errors`, and one call of the error watch is `prw-dev run errorwatch`. Both are
   in `board-window/src/errors/`. The errors loop and the health loop look at their own program file between two looks.
   After a new build, each asks for its restart, the errors loop only after its triage session ends.
-- Session settings (`specs/session-settings.md`). Each session reads its lane's or job's settings (`groom`, `docsweep`,
+- Session settings (`specs/session-settings.md`). Each session reads its lane's or job's settings (`groom`, `docsweep`, `docsfull`,
   `doctor`, `triage`) from `state/sessions.json` as it starts (`set-setting <job> <model|effort|source> <value>`).
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.
   A lane's Runs on pick (Mac or Cloud, under Source) is the key `runs_on` in its entry (`set-setting <runner> runs_on mac|cloud`): no key reads Mac, `"cloud"` reads Cloud, any other value is a red "is not a place" and the lane runs on the Mac. Jobs have no such key (2026-12-01, the maintainer's "cloud-1 build it by hand now").
@@ -254,7 +254,7 @@ parks and the queue goes on. A release waits for the full suite.
   `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
   line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are still read; `start` moves nothing. An old file goes when that hold is next set or cleared.
-  Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`, `docsweep`, `doctor`, `errors` (the errors triage), `finder`, `release` and `systems`. A job's Pause ends no session. Its next start waits, and a
+  Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`, `docsweep`, `docsfull`, `doctor`, `errors` (the errors triage), `finder`, `release` and `systems`. A job's Pause ends no session. Its next start waits, and a
   running session finishes. The top Pause holds every job. Under the top Pause, a Resume of one runner or job ends
   the top Pause. Every other runner and job is then paused on its own. The tests job (`suite`) keeps its one Pause and stays out of that rule.
 - Login failed (2026-10-22, the maintainer: "yes"; the account lost Claude Code access for 26 min, the health check
@@ -344,30 +344,29 @@ each need and whether it is done, and why the item waits. The session moves item
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session's summary goes to `queue.log`, and the Groom row's Last run shows it. Nothing is sent to a chat.
-The Jobs card, under Runners, has eight rows: Groom, Docs sweep, Doctors, Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause
+The Jobs card, under Runners, has nine rows: Groom, Docs sweep, release, Docs sweep, full, Doctors, Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
 "Paused by you · <time>" in amber and its Next run reads "on Resume". A paused job whose session still runs reads "Running · paused by you · <time>". A paused Groom starts no session, an add-time groom too: the add waits in the wants file and one groom runs for all of them after Resume. Run now still starts a paused Groom or Docs sweep by hand. Next run is the job's own rule in words (`reader/jobclock.rs`), no clock time; the Refactor finder shows a day after its last start, then its rule. Share of use is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
 their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut on its rule, the systems check after each release, the full suite in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort, Source and When, one line a job. When is a label for every job. Groom says "on news", the Docs sweep "in each release", the doctors and the triage "on trouble", the Refactor finder "once a day". A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is a label for every job. Groom says "on news", the release Docs sweep "after each release", the full one "once a day", the doctors and the triage "on trouble", the Refactor finder "once a day". A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.
 
-The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
-images docs etc") runs in each release, after the green suite and before the tag (the maintainer, 2026-11-15: "before
-release, after tests are green"). It has no When line. One short session checks the pages the changes since the last sweep
-touch. The top Pause holds it, and so does its own (`pause docsweep`). The release then goes without it. A sweep that
-fails never stops the release. A sweep with no source that has room does not hold the cut. Its Run now button in the Jobs table runs `docsweep start`; a sweep begun after the newest
-tag counts as the release's own. It changes nothing itself, and each drift becomes one docs item. A drift in an app page
-makes the next cut wait for that item, 3 hours at most from when the item was queued. Only four dev pages are swept. They are this page,
-`specs/devboard.md`, `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane and holds
-nothing. The list is `DEV_PAGES`, in `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`,
-`board-window/src/cmds/docsweep/sweep.rs`). The release's step that starts it is `Docs::step` in
-`board-window/src/ship/docs.rs`. It starts the sweep in the tmux session `pr-watch-docs-sweep` and waits for it, so the
-Jobs row shows it running and Run now does not start a second one.
+The docs sweeps (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
+images docs etc") are two, and they share the tmux session `pr-watch-docs-sweep` and `state/docsweep.json`; one runs at
+a time. The release sweep (`docsweep`) starts after each tag and reads the pages the changes since the last sweep touch.
+The full sweep (`docsfull`) reads every page once a day (the maintainer, 2026-11-28). The watchdog starts both
+(`Daily::docs_due`, `board-window/src/watchdog/daily.rs`). No cut waits for either: a drift in an app page becomes a docs
+item for the next release. Each has its own model, effort, source and Pause, and the top Pause holds both. A sweep with
+no source that has room is not run. Run now in the Jobs table runs `docsweep start` or `docsweep start --full`. Each
+sweep changes nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page,
+`specs/devboard.md`, `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is
+`DEV_PAGES`, in `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run [--full]`,
+`board-window/src/cmds/docsweep/sweep.rs`).
 
 ## The API credit (2026-10-21)
 

@@ -16,10 +16,11 @@ use std::path::Path;
 pub const DAY: i64 = 24 * 3600;
 pub const WEEK: i64 = 7 * DAY;
 
-pub const EVENT: [(&str, &str); 9] = [
+pub const EVENT: [(&str, &str); 10] = [
     ("groom", "after an add · DECISIONS news · weekly"),
     ("dig", "when a topic waits"),
-    ("docsweep", "in each release, before the tag"),
+    ("docsweep", "after each release · blocks nothing"),
+    ("docsfull", "once a day"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),
     (
@@ -230,7 +231,10 @@ impl JobClock {
         Ok(Some(ts.as_second()))
     }
 
-    fn docs_record(kept: &mut Kept, tools: &Path) -> Result<Option<(Option<i64>, usize)>, Error> {
+    fn docs_record(
+        kept: &mut Kept,
+        tools: &Path,
+    ) -> Result<Option<(Option<i64>, usize, bool)>, Error> {
         let Some(text) = kept.read(&DevHome::of(tools).join("state/docsweep.json")) else {
             return Ok(None);
         };
@@ -255,7 +259,7 @@ impl JobClock {
                     .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
             })
             .unwrap_or(0);
-        Ok(Some((at, queued)))
+        Ok(Some((at, queued, v["full"] == true)))
     }
 
     pub fn docs_sweep(
@@ -263,8 +267,13 @@ impl JobClock {
         tools: &Path,
         now: &Zoned,
         panes: &[(String, String)],
+        full: bool,
     ) -> JobClock {
-        let running = panes.iter().any(|(session, _)| session == DOCS_SWEEP);
+        let record = Self::docs_record(kept, tools);
+        let running = panes.iter().any(|(session, _)| session == DOCS_SWEEP)
+            && record
+                .as_ref()
+                .is_ok_and(|r| r.as_ref().is_some_and(|(_, _, f)| *f == full));
         let fail = |why: String| JobClock {
             last: String::new(),
             last_tone: LastTone::Plain,
@@ -273,42 +282,35 @@ impl JobClock {
             running,
             why: Some(why),
         };
-        let swept = match Self::mark_at(
-            &DevHome::of(tools).join("state/.docswept"),
-            "state/.docswept",
-        ) {
+        let mark = if full {
+            "state/.docswept-all"
+        } else {
+            "state/.docswept"
+        };
+        let swept = match Self::mark_at(&DevHome::of(tools).join(mark), mark) {
             Ok(v) => v,
             Err(why) => return fail(why.to_string()),
         };
-        let all = match Self::mark_at(
-            &DevHome::of(tools).join("state/.docswept-all"),
-            "state/.docswept-all",
-        ) {
+        let record = match record {
             Ok(v) => v,
             Err(why) => return fail(why.to_string()),
         };
-        let record = match Self::docs_record(kept, tools) {
-            Ok(v) => v,
-            Err(why) => return fail(why.to_string()),
-        };
-        let json_at = record.and_then(|(at, _)| at);
+        let json_at = record
+            .filter(|(_, _, f)| *f == full)
+            .and_then(|(at, _, _)| at);
         let at = match (swept, json_at) {
             (Some(a), Some(b)) => Some(a.max(b)),
             (a, b) => a.or(b),
         };
         let last = at.map_or("not yet".to_string(), |t| Self::seen(t, now));
         let mut tip = vec![];
-        tip.push(match all {
-            None => "Every page: none yet.".into(),
-            Some(f) => format!("Last full sweep: {}.", Self::seen(f, now)),
-        });
-        if let Some((_, queued)) = record {
+        if let Some((_, queued, _)) = record.filter(|(_, _, f)| *f == full) {
             tip.push(format!("Last sweep queued: {queued}."));
         }
         JobClock {
             last,
             last_tone: LastTone::Plain,
-            next: Self::event("docsweep").to_string(),
+            next: Self::event(if full { "docsfull" } else { "docsweep" }).to_string(),
             tip: tip.join("\n"),
             running,
             why: None,

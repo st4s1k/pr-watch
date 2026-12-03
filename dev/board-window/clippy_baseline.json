@@ -177,9 +177,6 @@
     "clippy::single_match_else": 1,
     "clippy::unwrap_used": 1
   },
-  "src/cmds/sonar.rs": {
-    "clippy::redundant_closure_for_method_calls": 2
-  },
   "src/cmds/sonarcheck.rs": {
     "clippy::expect_used": 2,
     "clippy::redundant_closure_for_method_calls": 1

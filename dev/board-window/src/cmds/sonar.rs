@@ -92,7 +92,9 @@ impl Real {
         if running != "true" {
             return None;
         }
-        at.parse::<jiff::Timestamp>().ok().map(|t| t.as_second())
+        at.parse::<jiff::Timestamp>()
+            .ok()
+            .map(jiff::Timestamp::as_second)
     }
 
     pub fn stop() -> Result<(), Error> {
@@ -134,8 +136,8 @@ impl Up for Real {
             .build();
         let body = client
             .and_then(|c| c.get("http://localhost:9000/api/system/status").send())
-            .and_then(|r| r.error_for_status())
-            .and_then(|r| r.text());
+            .and_then(reqwest::blocking::Response::error_for_status)
+            .and_then(reqwest::blocking::Response::text);
         body.is_ok_and(|b| b.contains("\"UP\""))
     }
     fn running(&self) -> Option<bool> {
@@ -145,7 +147,7 @@ impl Up for Real {
         Self::docker(&["start", "sonarqube"]).is_some()
     }
     fn used(&self) {
-        used_now()
+        used_now();
     }
     fn killed(&self) -> bool {
         Self::docker(&["inspect", "-f", "{{.State.OOMKilled}}", "sonarqube"])

@@ -614,6 +614,11 @@ impl<'a> Run<'a> {
             if !self.finish(false) || !self.park_it("-", &cycle, item, &could_not) {
                 return STOPPING;
             }
+        } else if !EndWords(&end.result).wrong_plan().is_empty() {
+            let why = format!("plan wrong: {}", EndWords(&end.result).wrong_plan());
+            if !self.finish(false) || !self.park_it("-", &why, item, &could_not) {
+                return STOPPING;
+            }
         } else if !EndWords(&end.result).no_flake().is_empty() {
             if !self.finish(false) {
                 return STOPPING;

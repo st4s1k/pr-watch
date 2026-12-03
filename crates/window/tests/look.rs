@@ -1328,3 +1328,44 @@ fn sessions_under_tickets_picture() {
         app.focus_pane(Pane::Sessions);
     });
 }
+
+#[test]
+fn chat_box_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let render_box = |name: &str, text: &str| {
+        let (prw, _) = common::watching::Watching::new();
+        let mut harness =
+            common::watching::window_sized(name, prw, eframe::egui::vec2(720.0, 560.0));
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness
+            .state_mut()
+            .open_chat(prw_window::chatstate::ChatUse::clean());
+        harness.run_steps(10);
+        if !text.is_empty() {
+            harness.get_by_label("Message").click();
+            harness.run_steps(2);
+            harness.event(eframe::egui::Event::Paste(text.into()));
+            harness.run_steps(4);
+        }
+        harness.render().expect("draw chat box")
+    };
+    let empty = render_box("look-chat-box-empty.json", "");
+    let lines = render_box(
+        "look-chat-box-lines.json",
+        "First line of the message\nSecond line\nThird line",
+    );
+    let width = empty.width() + lines.width();
+    let height = empty.height().max(lines.height());
+    let mut both = RgbaImage::new(width, height);
+    for (x, y, px) in empty.enumerate_pixels() {
+        both.put_pixel(x, y, *px);
+    }
+    for (x, y, px) in lines.enumerate_pixels() {
+        both.put_pixel(empty.width() + x, y, *px);
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    both.save(Path::new(&folder).join("chat-box.png")).unwrap();
+}

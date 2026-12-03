@@ -12,6 +12,7 @@ pub struct Palette {
     pub panel: Color32,
     pub raised: Color32,
     pub code_bg: Color32,
+    pub well: Color32,
     pub edge: Color32,
     pub hair: Color32,
     pub raised_edge: Color32,
@@ -52,6 +53,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     panel: Color32::from_rgb(0x23, 0x29, 0x2d),
     raised: Color32::from_rgb(0x2b, 0x32, 0x37),
     code_bg: Color32::from_rgb(0x13, 0x16, 0x19),
+    well: Color32::from_rgb(0x16, 0x1a, 0x1e),
     edge: Color32::from_rgb(0x2c, 0x33, 0x37),
     hair: Color32::from_rgb(0x30, 0x38, 0x3c),
     raised_edge: Color32::from_rgb(0x3a, 0x43, 0x48),
@@ -92,6 +94,7 @@ pub const DEVBOARD: Palette = Palette {
     panel: Color32::from_rgb(0x2f, 0x35, 0x41),
     raised: Color32::from_rgb(0x2f, 0x35, 0x41),
     code_bg: Color32::from_rgb(0x13, 0x15, 0x1b),
+    well: Color32::from_rgb(0x16, 0x19, 0x20),
     edge: Color32::from_rgb(0x40, 0x48, 0x57),
     hair: Color32::from_rgb(0x40, 0x48, 0x57),
     raised_edge: Color32::from_rgb(0x45, 0x4d, 0x5d),
@@ -139,6 +142,7 @@ impl Palette {
             ("panel", self.panel),
             ("raised", self.raised),
             ("code_bg", self.code_bg),
+            ("well", self.well),
             ("edge", self.edge),
             ("hair", self.hair),
             ("raised_edge", self.raised_edge),
@@ -234,6 +238,11 @@ impl Palette {
         } else {
             mix(r.bg, r.text, 14)
         };
+        let well = if dark {
+            mix(r.bg, hex(0x00_00_00), 14)
+        } else {
+            mix(r.bg, r.text, 7)
+        };
         Palette {
             chrome: r.chrome,
             side: r.side,
@@ -243,6 +252,7 @@ impl Palette {
             panel: r.panel,
             raised: r.raised,
             code_bg,
+            well,
             edge: r.line,
             hair: r.line,
             raised_edge: mix(r.line, r.text, 15),
@@ -436,6 +446,10 @@ pub const KIT_ICON_SAMPLE: egui::Vec2 = egui::vec2(24.0, 24.0);
 pub const KIT_CHIP_SIZE: egui::Vec2 = egui::vec2(72.0, 22.0);
 pub const KIT_BADGE_SIZE: egui::Vec2 = egui::vec2(28.0, 18.0);
 pub const ICON_BUTTON: egui::Vec2 = egui::vec2(28.0, 24.0);
+pub const COMPOSER_BUTTON: egui::Vec2 = egui::vec2(32.0, 32.0);
+pub const COMPOSER_PAD: i8 = 14;
+pub const COMPOSER_ROWS: usize = 3;
+pub const COMPOSER_MAX_ROWS: f32 = 10.0;
 pub const KIT_MARK_SIZE: egui::Vec2 = egui::vec2(24.0, 22.0);
 pub const KIT_SPINNER: f32 = 14.0;
 pub const KIT_TABLE_COL: f32 = 110.0;

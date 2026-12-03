@@ -150,10 +150,19 @@ fn each_palette_code_bg_differs_and_reads() {
             scheme.name
         );
         assert_ne!(p.code_bg, p.bg, "{}: code_bg != bg", scheme.name);
+        assert_ne!(p.well, p.bg, "{}: well != bg", scheme.name);
+        assert_ne!(p.well, p.raised, "{}: well != raised", scheme.name);
+        assert_ne!(p.well, p.code_bg, "{}: well != code_bg", scheme.name);
         let got = contrast(p.text, p.code_bg);
         assert!(
             got >= 4.5,
             "{}: text on code_bg is {got:.2}:1 (< 4.5:1)",
+            scheme.name
+        );
+        let well_contrast = contrast(p.text, p.well);
+        assert!(
+            well_contrast >= 4.5,
+            "{}: text on well is {well_contrast:.2}:1 (< 4.5:1)",
             scheme.name
         );
     }

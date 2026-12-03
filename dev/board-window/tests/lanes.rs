@@ -630,8 +630,10 @@ fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_
             && (tag.rect.center().y - title.rect.center().y).abs() < 3.0
     };
     assert!(
-        tags.iter().any(|t| right_of(t, &part)) && tags.iter().any(|t| right_of(t, &full)),
-        "each tag is right of its title"
+        tags.iter()
+            .any(|t| t.rect.top() >= part.rect.bottom() - 1.0)
+            && tags.iter().any(|t| right_of(t, &full)),
+        "the flight's tag sits in its Size row, the Building line's right of its title"
     );
     let bar = |c| {
         fills(&h, c)

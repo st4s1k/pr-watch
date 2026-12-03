@@ -274,7 +274,7 @@ impl<'a> Cells<'a> {
         );
     }
 
-    fn line_breaks(md: &str) -> String {
+    pub(crate) fn line_breaks(md: &str) -> String {
         let mut code = false;
         let mut out = String::with_capacity(md.len());
         for line in md.lines() {

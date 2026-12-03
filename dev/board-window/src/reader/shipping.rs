@@ -120,12 +120,46 @@ fn checking(kept: &mut Kept, repo: &Path, run: &ShipRun) -> Result<Ship, Error> 
     })
 }
 
-fn step_of(rest: &[String], sha: &str) -> String {
+fn moved_to(line: &str, sha: &str) -> Option<String> {
+    let (_, new) = line
+        .split_once(&format!("  {sha} replayed over main: "))
+        .or_else(|| line.split_once("  rebased on main: "))?;
+    new.split_whitespace()
+        .next()
+        .map(|new| new.chars().take(7).collect())
+}
+
+fn followed(lines: &[String], at: usize, sha: &str) -> (String, usize) {
+    let mut now = (sha.to_string(), at);
+    while let Some((i, new)) = lines
+        .iter()
+        .enumerate()
+        .skip(now.1 + 1)
+        .take_while(|(_, l)| !l.contains(" start: "))
+        .find_map(|(i, l)| Some((i, moved_to(l, &now.0)?)))
+    {
+        now = (new, i);
+    }
+    now
+}
+
+pub(crate) fn replayed_at(lines: &[String], commit: &str) -> Option<usize> {
+    lines.iter().rposition(|l| {
+        l.contains(&format!("replayed over main: {commit}"))
+            || l.contains(&format!("rebased on main: {commit}"))
+    })
+}
+
+fn step_line<'a>(rest: &'a [String], sha: &str) -> Option<&'a String> {
     let step = re(&format!(
         "  {} (?:runs|passes|fails|parses|waits)",
         regex::escape(sha)
     ));
-    let Some(line) = rest.iter().rev().find(|l| step.is_match(l)) else {
+    rest.iter().rev().find(|l| step.is_match(l))
+}
+
+fn step_of(rest: &[String], sha: &str) -> String {
+    let Some(line) = step_line(rest, sha) else {
         return String::new();
     };
     if let Some((_, rest)) = line.split_once(" waits, disk full") {
@@ -179,6 +213,8 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
         } else {
             StageState::Done
         }
+    } else if running && has(format!(r"  {sha} runs ")) {
+        StageState::Running
     } else {
         StageState::Waits
     }
@@ -209,12 +245,18 @@ pub fn read(
         .captures(&lines[at])
         .and_then(|c| c.get(1).or(c.get(2)));
     let sha = found.map_or("", |m| m.as_str()).to_string();
-    let rest = &lines[at..];
+    let (sha, from) = followed(lines, at, &sha);
+    let rest = &lines[from..];
+    let checked_line = if from == at {
+        lines[at].trim_end()
+    } else {
+        step_line(rest, &sha).map_or(lines[from].trim_end(), |l| l.trim_end())
+    };
     let has = |re: &Regex| rest.iter().any(|l| re.is_match(l));
     let subject = subject_of(kept, repo, &sha, "git log of the shipped commit")?;
     let check = check_of(rest, &sha, run.is_some());
     let mut ship = Ship {
-        checked: lines[at].trim_end().to_string(),
+        checked: checked_line.to_string(),
         secs: run.map(|r| r.1),
         ..Ship::begun(sha.clone(), title(&subject), check)
     };

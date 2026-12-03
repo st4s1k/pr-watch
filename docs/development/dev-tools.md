@@ -539,6 +539,15 @@ A fold (an item with 2 or more part files) says "Built in <N> parts" in its firs
 after each part (the build prompt says so); that is one line in queue.log. While it builds, In flight shows the title alone as long as more than one part is
 left, then "part 7 of 7: <words>". The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
 
+## What the In flight card and the lane's title say (2026-12-03)
+
+The maintainer, 2026-12-03, from a picture of the In flight card: "cause this is what I see". The card and the title say what is true.
+
+- The Parts table reads the part commits on the build branch as well as on main (`reader/partsrow.rs`). A part on the branch is built, with its own commit and the time it was written. The part whose commit is in its check says "in its check". A part on main wins. The names come from the item's own list; the plan's Goal line names a part only when the item gives it no name. The total is the item's "Built in N parts" line. One in backticks is an example and counts for nothing.
+- A stuck runner shows Stuck on its lane's title with its stage ("Stuck · Push 26 min") and on its In flight step. It reads the same row that Status shows (`reader/stuck.rs`, `of_lane`).
+- A lane the Mac holds shows "Held · <who> uses the Mac since <time>" and keeps its item in flight, with its Build step held. It shows only when the lane's log has an open `holds:` line and `prw mac-waits` names who waits.
+- The card keeps the item's priority, size, kind, build time and text (folded shut) from the Queue row (`flightfacts.rs`). After a rebase the check follows the new commit (`<old> replayed over main: <new>`). A build that ended early says so under the Parts table. It names where it ended, the parts it built and where the next build starts.
+
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner" (tmux `pr-watch-tools-runner`,

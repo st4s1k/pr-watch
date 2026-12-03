@@ -1,6 +1,6 @@
 use super::donegit;
 use super::flight::hm;
-use super::lanes::stamp_at;
+use super::lanes::{stamp_at, text};
 use super::parts::{self, head_of, parts_of, PartLine, PartMark};
 use super::ship::ShipTimes;
 use super::Kept;
@@ -50,6 +50,8 @@ pub struct PartsRow {
     pub queued: bool,
     #[serde(default)]
     pub last: u32,
+    #[serde(default)]
+    pub ended: Vec<String>,
 }
 
 impl PartsRow {
@@ -337,6 +339,7 @@ pub fn read(
         list,
         unread,
         queued: false,
+        ended: vec![],
     })
 }
 
@@ -381,4 +384,51 @@ pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
         .to_zoned(TimeZone::system())
         .strftime("%m-%d %H:%M")
         .to_string();
+}
+
+const ENDS: [&str; 3] = ["  parked", "stopp", "no progress"];
+
+fn ends_build(line: &str, next: u32) -> bool {
+    ENDS.iter().any(|w| line.contains(w)) || line.contains(&format!("  part {next} plans again: "))
+}
+
+pub fn ended(row: &mut PartsRow, lines: &[String]) {
+    let built = |l: &&PartLine| matches!(l.mark, PartMark::Done | PartMark::Check);
+    let done: Vec<&PartLine> = row.list.iter().filter(built).collect();
+    let (Some(last), Some(next)) = (done.last(), row.list.iter().find(|l| !built(l))) else {
+        return;
+    };
+    let start = lines.iter().rposition(|l| l.contains(" start: "));
+    let why = start.and_then(|i| {
+        lines[i + 1..]
+            .iter()
+            .rev()
+            .find(|l| ends_build(l, next.n))
+            .map(|l| text(l).trim())
+    });
+    let mut said = vec![match why {
+        Some(why) => format!("Build ended after part {}: {why}", last.n),
+        None => format!("Build ended after part {}", last.n),
+    }];
+    let began = start
+        .and_then(|i| stamp_at(&lines[i]))
+        .map(jiff::Timestamp::as_second);
+    let mine: Vec<u32> = done
+        .iter()
+        .filter(|l| began.is_some_and(|at| l.at >= at))
+        .map(|l| l.n)
+        .collect();
+    if let (Some(a), Some(b)) = (mine.first(), mine.last()) {
+        let all = row
+            .total
+            .unwrap_or(u32::try_from(row.list.len()).unwrap_or(u32::MAX));
+        let range = if a == b {
+            format!("part {a}")
+        } else {
+            format!("parts {a} to {b}")
+        };
+        said.push(format!("Built {range}, {} of {all}", mine.len()));
+    }
+    said.push(format!("Next build starts at part {}", next.n));
+    row.ended = said;
 }

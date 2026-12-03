@@ -1,5 +1,6 @@
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
+use crate::flightfacts::{Facts, FlightFacts};
 use crate::icons::Icon;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
@@ -133,6 +134,18 @@ impl FlightPart {
                             let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
                             Self::parts_list(ui, b, p, &web, labels);
                         }
+                        let left = parts.as_ref().is_some_and(|p| {
+                            p.list
+                                .iter()
+                                .any(|l| l.mark != crate::reader::parts::PartMark::Done)
+                        });
+                        if let Some(x) = FlightFacts::queue_row(l, item).filter(|_| left) {
+                            grid(ui, &format!("{} last shipped facts", l.key), 2, |ui| {
+                                Self::facts_row(ui, FlightFacts::of(x))
+                            });
+                            FlightFacts::takes(ui, x);
+                            FlightFacts::text(ui, b, l.title, x);
+                        }
                     }
                     (_, Ok(InFlight::Nothing)) => quiet(ui, "Nothing builds or ships now.", TEXT3),
                 }
@@ -202,7 +215,18 @@ impl FlightPart {
         }
     }
 
-    fn size_row(ui: &mut Ui, f: &Flight) {
+    fn facts_row(ui: &mut Ui, facts: Facts) {
+        row(ui, "Size", |ui| {
+            PriorityPill(facts.priority).show(ui);
+            pill(ui, &facts.size, Tone::Plain, false);
+            ui.label(RichText::new(facts.kind).color(TEXT2));
+        });
+    }
+
+    fn size_row(ui: &mut Ui, f: &Flight, x: Option<&QueueRow>) {
+        if let Some(x) = x {
+            return Self::facts_row(ui, FlightFacts::of(x));
+        }
         row(ui, "Size", |ui| {
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
             ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(TEXT2));
@@ -290,9 +314,10 @@ impl FlightPart {
         let web = b.web.clone();
         let web = web.as_str();
         let steps = session.is_some();
+        let x = FlightFacts::queue_row(l, &f.item);
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
-            if priority.goes_first() {
+            if priority.goes_first() && x.is_none() {
                 PriorityPill(priority).show(ui);
             }
         });
@@ -300,16 +325,20 @@ impl FlightPart {
         let id = format!("{key} item facts");
         match &f.parts {
             None => grid_least(ui, &id, 2, labels, |ui| {
-                Self::size_row(ui, f);
+                Self::size_row(ui, f, x);
                 Self::rest_rows(ui, f, unit, web, session);
             }),
             Some(p) => {
-                grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f));
+                grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f, x));
                 Self::parts_list(ui, b, p, web, labels);
                 grid_least(ui, &format!("{id} more"), 2, labels, |ui| {
                     Self::rest_rows(ui, f, unit, web, session)
                 });
             }
+        }
+        if let Some(x) = x {
+            FlightFacts::takes(ui, x);
+            FlightFacts::text(ui, b, l.title, x);
         }
         ui.add(
             egui::ProgressBar::new(Self::progress(&stages))

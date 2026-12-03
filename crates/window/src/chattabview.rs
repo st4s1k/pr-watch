@@ -1,7 +1,6 @@
 use crate::chat::Thread;
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;
-use crate::chathead::ChatHead;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatState, ChatUse};
@@ -156,17 +155,6 @@ impl ChatTabView<'_> {
                 });
             return;
         };
-        if let Some(sessions) = &thread.sessions {
-            Frame::new()
-                .inner_margin(theme::PANE_TEXT_PAD)
-                .show(ui, |ui| {
-                    ChatHead {
-                        sessions,
-                        chat: &thread.chat.id,
-                    }
-                    .show(ui);
-                });
-        }
         let card = self.state.using.as_ref().is_some_and(ChatUse::is_card);
         let divider = self.state.divider();
         let down = std::mem::take(&mut self.state.scroll_down);

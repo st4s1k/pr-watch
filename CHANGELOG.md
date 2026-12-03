@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card's chat no longer lists its sessions
+
+- **Changed** A card's chat no longer shows a head of sessions above its entries. The entries start under the title,
+  and the Sessions pane and Detail still list them.
+- **Changed** With one chat open, its name shows once, in the title, and **×** and **+** sit there beside **Clear**.
+  A side dock is never narrower than its title buttons.
+
 ### Sessions in two lines, My tickets as a tree
 - **Changed** My tickets opens a story to its subtasks, joined by faint tree lines. A subtask with PRs opens to a row
   per PR, open ones first, such as "PR #194" and "PR #197 · merged".

@@ -59,13 +59,14 @@ impl SlotPanels<'_, '_> {
         let sizes = self.frame.sizes;
         let t = theme::tokens(ui.ctx());
         let max_half = PanelSizes::half_limit(ui.available_width());
+        let least = Look::title_need(ui.ctx(), left.pane()).max(theme::SIDE_MIN);
         let wanted = sizes.half_fit(ui.available_width());
         let grip = PanelGrip::wide(ui, "slot_left_bottom", wanted);
         grip.hold(ui);
         let half = Panel::left("slot_left_bottom")
             .resizable(true)
-            .default_size(wanted)
-            .size_range(theme::SIDE_MIN..=max_half)
+            .default_size(wanted.max(least))
+            .size_range(least..=max_half.max(least))
             .frame(Frame::new().fill(t.bg))
             .show(ui, |ui| self.look.tool_slot(ui, left));
         egui::CentralPanel::default()
@@ -99,10 +100,11 @@ impl SlotPanels<'_, '_> {
     fn side(&mut self, ui: &mut Ui, panel: Panel, tool: Tool, wanted: f32, max: f32) -> f32 {
         let t = theme::tokens(ui.ctx());
         let fill = if tool == Tool::Repos { t.side } else { t.bg };
+        let least = Look::title_need(ui.ctx(), tool.pane()).max(theme::SIDE_MIN);
         panel
             .resizable(true)
-            .default_size(wanted)
-            .size_range(theme::SIDE_MIN..=max)
+            .default_size(wanted.max(least))
+            .size_range(least..=max.max(least))
             .frame(Frame::new().fill(fill))
             .show(ui, |ui| self.clip_slot(ui, tool))
             .response

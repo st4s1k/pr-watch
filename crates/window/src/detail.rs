@@ -5,6 +5,7 @@ use crate::fold::Fold;
 use crate::foldbody::FoldBody;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
+use crate::mainview::MainView;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
@@ -12,6 +13,7 @@ use crate::prw::CardAction;
 use crate::rowactions::Show;
 use crate::running::{PrOf, Running};
 use crate::state::State;
+use crate::ticketdetail::TicketDetail;
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
     Ui, UiBuilder, WidgetInfo,
@@ -26,6 +28,7 @@ const ASK: &str = "Ask \u{203a}";
 
 pub struct Detail<'a> {
     pub state: &'a mut State,
+    pub view: MainView,
 }
 
 pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
@@ -49,6 +52,14 @@ pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
 impl Detail<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<CardAction> {
         crate::profile_fn!();
+        if self.view == MainView::MyTickets {
+            TicketDetail {
+                tickets: &mut self.state.tickets,
+                show: &mut self.state.show,
+            }
+            .ui(ui);
+            return None;
+        }
         let t = theme::tokens(ui.ctx());
         let (card, mut outs) = Outs::of(&mut *self.state);
         let Some(card) = card else {

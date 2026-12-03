@@ -95,9 +95,9 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Plan by itself (switch) · `POST /api/action ticket-plan-on` `POST /api/action ticket-plan-off` · rust-settings · test: settings · window: Settings › Plan by itself · sends POST /api/settings/set tickets.auto_plan
 - Build by itself (switch) · `POST /api/action ticket-build-on` `POST /api/action ticket-build-off` · rust-settings · test: settings · window: Settings › Build by itself · sends POST /api/settings/set tickets.auto_build
 - Fully automatic, all tickets (switch) · `POST /api/action ticket-full-on` `POST /api/action ticket-full-off` · rust-settings · test: settings · window: Settings › Fully automatic · sends POST /api/settings/set tickets.auto_full
-- Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls_own · window: My tickets › Expand ticket
+- Comments, in the picked ticket's Detail and its Expand ticket (read) · `GET /api/tickets/comments` · rust-tickets · test: controls_own · window: My tickets › Expand ticket
 - Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions · window: My tickets › Draft · sends GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md
-- Stages of a ticket (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
+- Stages of a ticket, in the picked ticket's Detail (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
 - Open terminal of your session on a ticket (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My tickets › Open terminal · sends GET /api/sessions/screen
 - page only: the sprint folds, the sort, Copy.
 

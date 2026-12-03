@@ -1,4 +1,5 @@
 use crate::ask::Ask;
+use crate::expand::ExpandView;
 use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::neededcard::NeededCard;
@@ -45,6 +46,7 @@ pub struct TicketsState {
     reading: Option<Reading>,
     again: Option<TicketsRead>,
     to_show: Option<String>,
+    pub shown: Option<ExpandView>,
 }
 
 impl TicketsState {
@@ -150,6 +152,25 @@ impl TicketsState {
             self.keep(None);
             self.read_at = None;
             self.jira_asked = false;
+        }
+    }
+
+    pub fn follow_pick(&mut self, prw: &dyn Prw) {
+        let picked = self
+            .answer
+            .as_ref()
+            .zip(self.picked.as_deref())
+            .and_then(|(answer, key)| answer.row(key))
+            .map(|row| row.key.as_str());
+        let Some(key) = picked else {
+            self.shown = None;
+            return;
+        };
+        if self.shown.as_ref().is_none_or(|view| view.key != key) {
+            self.shown = Some(ExpandView::open(prw, key.to_string()));
+        }
+        if let Some(view) = &mut self.shown {
+            view.poll();
         }
     }
 

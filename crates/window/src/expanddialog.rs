@@ -1,16 +1,12 @@
-use crate::expand::{Adf, Block, BlockKind, Comment, Comments, ExpandView, Run};
-use crate::ticketrow::status_ink;
-use crate::tickets::{Decision, Side, TicketRow, Tickets};
+use crate::expand::ExpandView;
+use crate::ticketbody::TicketBody;
+use crate::tickets::{TicketRow, Tickets};
 use eframe::egui::{
-    self, containers::Sides, Context, Frame, Id, Margin, Modal, RichText, ScrollArea, Ui, Vec2,
+    containers::Sides, Context, Frame, Id, Margin, Modal, RichText, ScrollArea, Ui, Vec2,
 };
-use num_traits::ToPrimitive;
-use prw_ui::controls;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Palette};
+use prw_ui::theme;
 use prw_ui::widgets;
-
-const INDENT: f32 = 18.0;
 
 pub struct ExpandDialog;
 
@@ -52,16 +48,9 @@ impl ExpandDialog {
         let mut closed = false;
         Sides::new().shrink_left().truncate().show(
             ui,
+            |ui| TicketBody::key_link(ui, row),
             |ui| {
-                let key = format!("{} \u{2197}", row.key);
-                if row.url.is_empty() {
-                    ui.label(RichText::new(key).color(t.blue));
-                } else {
-                    controls::web_link(ui, &key, &row.url);
-                }
-            },
-            |ui| {
-                closed = widgets::icon_button(ui, Icon::Cross, "Close the ticket", false).clicked()
+                closed = widgets::icon_button(ui, Icon::Cross, "Close the ticket", false).clicked();
             },
         );
         ui.separator();
@@ -75,207 +64,10 @@ impl ExpandDialog {
                         .font(theme::semibold(theme::HEADING))
                         .color(t.text),
                 );
+                TicketBody::status(ui, row);
                 ui.add_space(theme::SECTION_GAP);
-                Self::facts(ui, t, row);
-                if let Some(side) = &row.side {
-                    Self::decisions(ui, t, &side.decisions);
-                    if !side.doc.is_null() {
-                        Self::heading(ui, t, "Description");
-                        Self::blocks(ui, t, &Adf::blocks(&side.doc));
-                    }
-                }
-                Self::comments(ui, t, view);
+                TicketBody { row, view }.show(ui);
             });
         closed
-    }
-
-    fn heading(ui: &mut Ui, t: &Palette, words: &str) {
-        ui.add_space(theme::WIDE_GAP);
-        ui.label(
-            RichText::new(words)
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::TIGHT_GAP);
-    }
-
-    fn facts(ui: &mut Ui, t: &Palette, row: &TicketRow) {
-        let side = row.side.clone().unwrap_or_default();
-        egui::Grid::new("expand-facts")
-            .num_columns(2)
-            .spacing(egui::vec2(theme::WIDE_GAP, theme::ROW_GAP))
-            .show(ui, |ui| {
-                let status = status_ink(&row.tone, t);
-                Self::fact(ui, t, "Status", &row.status, status);
-                Self::fact(ui, t, "Priority", &row.priority, t.text);
-                Self::fact(ui, t, "Assignee", &side.assignee, t.text);
-                Self::fact(ui, t, "Type", &side.kind, t.text);
-                Self::fact(ui, t, "Sprint", &side.sprint, t.text);
-                Self::fact(ui, t, "Points", &side.points, t.text);
-                Self::parent(ui, t, &side);
-            });
-    }
-
-    fn fact(ui: &mut Ui, t: &Palette, name: &str, value: &str, ink: egui::Color32) {
-        if value.is_empty() {
-            return;
-        }
-        ui.label(RichText::new(name).color(t.muted));
-        ui.label(RichText::new(value).color(ink));
-        ui.end_row();
-    }
-
-    fn parent(ui: &mut Ui, t: &Palette, side: &Side) {
-        let Some(parent) = &side.parent else {
-            return;
-        };
-        ui.label(RichText::new("Parent").color(t.muted));
-        ui.horizontal(|ui| {
-            controls::web_link(ui, &format!("{} \u{2197}", parent.key), &parent.url);
-            ui.label(RichText::new(parent.title.as_str()).color(t.text));
-        });
-        ui.end_row();
-    }
-
-    fn decisions(ui: &mut Ui, t: &Palette, list: &[Decision]) {
-        if list.is_empty() {
-            return;
-        }
-        Self::heading(ui, t, &format!("Decisions \u{b7} {}", list.len()));
-        for one in list {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(one.at.get(..10).unwrap_or(&one.at)).color(t.muted));
-                ui.label(RichText::new(one.says.as_str()).color(t.text));
-                if !one.link.is_empty() {
-                    controls::web_link(ui, "link \u{2197}", &one.link);
-                }
-            });
-        }
-    }
-
-    fn comments(ui: &mut Ui, t: &Palette, view: &ExpandView) {
-        let count = match &view.comments {
-            Some(Ok(all)) if all.failure().is_none() => {
-                format!(" \u{b7} {}", all.count_of(&view.key))
-            }
-            _ => String::new(),
-        };
-        Self::heading(ui, t, &format!("Comments{count}"));
-        match &view.comments {
-            None => {
-                ui.label(RichText::new("Reading Jira\u{2026}").color(t.muted));
-            }
-            Some(Err(why)) => {
-                ui.label(RichText::new(format!("Can't read Jira comments: {why}")).color(t.red));
-            }
-            Some(Ok(all)) => Self::thread(ui, t, all, &view.key),
-        }
-    }
-
-    fn thread(ui: &mut Ui, t: &Palette, all: &Comments, key: &str) {
-        if let Some(why) = all.failure() {
-            ui.label(RichText::new(why).color(t.red));
-            return;
-        }
-        let threads = all.threads_of(key);
-        if threads.is_empty() {
-            ui.label(RichText::new("No comments yet.").color(t.muted));
-        }
-        for (first, replies) in threads {
-            Self::comment(ui, t, first);
-            for reply in replies {
-                ui.horizontal(|ui| {
-                    ui.add_space(INDENT);
-                    ui.vertical(|ui| Self::comment(ui, t, reply));
-                });
-            }
-        }
-    }
-
-    fn comment(ui: &mut Ui, t: &Palette, one: &Comment) {
-        ui.add_space(theme::ROW_GAP);
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(one.who.as_str())
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            if one.url.is_empty() {
-                ui.label(RichText::new(one.when()).color(t.muted));
-            } else {
-                controls::web_link(ui, &one.when(), &one.url);
-            }
-        });
-        Self::blocks(ui, t, &Adf::blocks(&one.body));
-    }
-
-    fn blocks(ui: &mut Ui, t: &Palette, blocks: &[Block]) {
-        for block in blocks {
-            match block.kind {
-                BlockKind::Rule => {
-                    ui.separator();
-                }
-                BlockKind::Code => {
-                    Frame::new()
-                        .fill(t.raised)
-                        .corner_radius(theme::corner())
-                        .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-                        .show(ui, |ui| {
-                            let words: String =
-                                block.runs.iter().map(|run| run.text.as_str()).collect();
-                            ui.label(
-                                RichText::new(words)
-                                    .font(egui::FontId::monospace(theme::CODE_SIZE))
-                                    .color(t.text),
-                            );
-                        });
-                }
-                kind => {
-                    let depth = match kind {
-                        BlockKind::Item(depth) => depth,
-                        BlockKind::Quote => 1,
-                        BlockKind::Paragraph
-                        | BlockKind::Heading
-                        | BlockKind::Code
-                        | BlockKind::Rule => 0,
-                    };
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = theme::NO_GAP;
-                        ui.add_space(INDENT * depth.to_f32().unwrap_or_default());
-                        if !block.marker.is_empty() {
-                            ui.label(RichText::new(format!("{} ", block.marker)).color(t.muted));
-                        }
-                        for run in &block.runs {
-                            Self::run(ui, t, run, kind == BlockKind::Heading);
-                        }
-                    });
-                }
-            }
-            ui.add_space(theme::TIGHT_GAP);
-        }
-    }
-
-    fn run(ui: &mut Ui, t: &Palette, run: &Run, heading: bool) {
-        if run.text == "\n" {
-            ui.end_row();
-            return;
-        }
-        if let Some(url) = &run.link {
-            controls::web_link(ui, &run.text, url);
-            return;
-        }
-        let mut words = RichText::new(run.text.as_str()).color(t.text);
-        if run.bold || heading {
-            words = words.font(theme::semibold(theme::BODY));
-        }
-        if run.italic {
-            words = words.italics();
-        }
-        if run.code {
-            words = words
-                .font(egui::FontId::monospace(theme::CODE_SIZE))
-                .background_color(t.raised);
-        }
-        ui.label(words);
     }
 }

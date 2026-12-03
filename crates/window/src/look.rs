@@ -6,6 +6,7 @@ use crate::draftpane::DraftPane;
 use crate::errorspane::ErrorsPane;
 use crate::list::List;
 use crate::logspane::LogsPane;
+use crate::mainview::MainView;
 use crate::pane::Pane;
 use crate::queuepane::QueuePane;
 use crate::recentpane::RecentPane;
@@ -30,6 +31,7 @@ pub struct Look<'a> {
     pub focused: &'a mut Option<Pane>,
     pub pane_rects: &'a mut HashMap<Pane, Rect>,
     pub asked: Asked,
+    pub view: MainView,
 }
 
 impl Look<'_> {
@@ -164,7 +166,12 @@ impl Look<'_> {
                 }
             }
             Pane::Detail => {
-                if let Some(action) = (Detail { state: self.state }).ui(ui) {
+                if let Some(action) = (Detail {
+                    state: self.state,
+                    view: self.view,
+                })
+                .ui(ui)
+                {
                     self.asked.card_action = Some(action);
                 }
             }

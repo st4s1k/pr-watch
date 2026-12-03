@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets shows the ticket you pick in Detail
+- **Added** A click on a ticket row shows that ticket in the Detail pane. Detail shows its key, title, status and priority,
+  then its facts, decisions, description and comments.
+- **Changed** **Stages** and **Chat** sit under the ticket's title in Detail, and **Expand** sits in its top-right corner.
+  A ticket row keeps only its chat icon.
+- **Changed** Headings, lists and tables in a ticket's description and comments draw as headings, lists and tables.
+  This is the same in Detail and in **Expand**, which gives a wide table more room.
+- **Fixed** On My tickets, Detail no longer shows the PR you picked on My PRs. With no ticket picked, it says
+  "Pick a ticket in My tickets".
+
 ### Quitting no longer records a timer error
 
 - **Fixed** On Quit, PR Watch stops its background work and waits for it before it closes, so it no longer records "A Tokio 1.x context was found, but it is being shutdown".

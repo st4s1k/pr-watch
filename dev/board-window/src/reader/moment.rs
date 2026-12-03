@@ -68,7 +68,7 @@ pub fn fill(text: &str, clone: &Path, now: i64) -> String {
     out
 }
 
-fn mac_waits(tools: &Path, apart: &[(&'static str, Vec<String>)]) -> Result<Vec<MacWait>, String> {
+fn mac_waits(tools: &Path, apart: &[(&'static str, Vec<String>)]) -> Result<Vec<MacWait>, Error> {
     if !apart.iter().any(|(_, l)| building::holds_open(l)) {
         return Ok(vec![]);
     }
@@ -77,12 +77,10 @@ fn mac_waits(tools: &Path, apart: &[(&'static str, Vec<String>)]) -> Result<Vec<
         &["mac-waits", "--json"],
         Duration::from_secs(10),
     );
-    asked
-        .and_then(|json| MacWait::list_of(&json))
-        .map_err(|why| why.to_string())
+    asked.and_then(|json| MacWait::list_of(&json))
 }
 
-pub fn mac_unread(read: &Result<Vec<MacWait>, String>) -> Option<String> {
+pub fn mac_unread(read: &Result<Vec<MacWait>, Error>) -> Option<String> {
     let why = read.as_ref().err()?;
     Some(format!("mac-waits: {why}: the runners go on as before"))
 }

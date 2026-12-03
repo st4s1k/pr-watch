@@ -396,7 +396,8 @@ fn a_failed_mac_wait_read_reads_as_today() {
         matches!(f, Ok(prw_dev::reader::flight::InFlight::Item(f)) if f.stages.iter().any(|s| s.state == Held))
     });
     assert!(!held);
-    let bad: Result<Vec<MacWait>, String> = Err("prw is not found".into());
+    let bad: Result<Vec<MacWait>, prw_dev::Error> =
+        Err(prw_dev::Error::Waits("prw is not found".into()));
     assert_eq!(
         prw_dev::reader::moment::mac_unread(&bad).as_deref(),
         Some("mac-waits: prw is not found: the runners go on as before")

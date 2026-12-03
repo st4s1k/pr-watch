@@ -10,6 +10,7 @@ use crate::reader::queue::QueueRow;
 use crate::reader::runner::State;
 use crate::reader::shipping::StageState;
 use crate::reader::stages::StageName;
+use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
 use crate::theme::Tone;
 
@@ -151,9 +152,16 @@ impl LaneHead {
                 None => Self::state(l),
             },
         };
-        let tip = Self::idle_words(l)
-            .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
-            .filter(|full| *full != words);
+        let stuck_tip = l
+            .stuck
+            .as_ref()
+            .filter(|_| words.starts_with("Stuck"))
+            .map(|row| row.what.clone());
+        let tip = stuck_tip.or_else(|| {
+            Self::idle_words(l)
+                .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
+                .filter(|full| *full != words)
+        });
         let facts = Self::with_week(Self::counts(&Self::lane_counts(l)), Self::lane_cost(l), r);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
@@ -218,7 +226,31 @@ impl LaneHead {
         Self::idle(l, true)
     }
 
+    fn stuck_words(l: &Lane) -> String {
+        let stage = Self::item(l).and_then(|f| {
+            f.stages
+                .iter()
+                .find(|s| matches!(s.state, StageState::Running | StageState::Held))
+        });
+        let Some(s) = stage else {
+            return "Stuck".into();
+        };
+        let said: Vec<&str> = [s.name.word(), &s.value, &s.unit]
+            .into_iter()
+            .filter(|w| !w.is_empty())
+            .collect();
+        format!("Stuck · {}", said.join(" "))
+    }
+
     fn state(l: &Lane) -> (String, Tone, bool) {
+        if let Some(row) = &l.stuck {
+            let tone = if row.tone == Stuck::Error {
+                Tone::Bad
+            } else {
+                Tone::Warn
+            };
+            return (Self::stuck_words(l), tone, false);
+        }
         if let Some(words) = Self::item(l).and_then(Self::step) {
             return (words, Tone::Good, true);
         }

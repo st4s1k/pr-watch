@@ -1,10 +1,12 @@
-use super::doctors::MOST;
+use super::doctors::{LANES, MOST};
 use super::donegit::git;
 use super::flight::hm;
 use super::lanes::{calm, stamped};
 use super::procs::{self, Proc};
 use super::runner::{Runner, State};
 use super::runners::own_suite;
+use super::shipping::StageState;
+use super::stages::Stage;
 use super::suitelog;
 use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
@@ -31,6 +33,41 @@ pub struct StuckRow {
     pub what: String,
     #[serde(default)]
     pub since: String,
+    #[serde(default)]
+    pub lane: String,
+}
+
+impl StuckRow {
+    fn on(mut self, lane: &str) -> StuckRow {
+        self.lane = lane.to_string();
+        self
+    }
+
+    pub fn reason(&self) -> String {
+        let said = self.what.split_once(": ").map_or(&*self.what, |(_, r)| r);
+        if self.key.starts_with("doctors:") {
+            format!("{said} · left for you")
+        } else {
+            said.to_string()
+        }
+    }
+}
+
+pub fn of_lane<'a>(rows: &'a [StuckRow], key: &str) -> Option<&'a StuckRow> {
+    rows.iter().find(|r| r.lane == key)
+}
+
+pub fn on_stages(stages: &[Stage], row: Option<&StuckRow>) -> Vec<Stage> {
+    let mut all = stages.to_vec();
+    let Some(row) = row.filter(|_| all.iter().all(|s| !s.stuck)) else {
+        return all;
+    };
+    let running = |s: &&mut Stage| matches!(s.state, StageState::Running | StageState::Held);
+    if let Some(stage) = all.iter_mut().find(running) {
+        stage.stuck = true;
+        stage.detail = row.reason();
+    }
+    all
 }
 
 pub struct Seen<'a> {
@@ -56,6 +93,7 @@ fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
         tone,
         what,
         since: since.to_string(),
+        lane: String::new(),
     }
 }
 
@@ -80,21 +118,24 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             .find(|(k, _)| *k == key)
             .and_then(|(_, r)| r.as_ref().ok())
     };
-    let stopped = |name: &str, key: &str, r: &Runner| {
+    let stopped = |name: &str, key: &str, lane: &str, r: &Runner| {
         let s = r.stopped.as_ref().filter(|s| !calm(s))?;
         let why = if s.why.is_empty() {
             "see the log"
         } else {
             &s.why
         };
-        Some(row(
-            format!("{key}stopped:{}:{}", s.time, s.item),
-            Tone::Error,
-            format!("{name} stopped: {why}"),
-            &s.time,
-        ))
+        Some(
+            row(
+                format!("{key}stopped:{}:{}", s.time, s.item),
+                Tone::Error,
+                format!("{name} stopped: {why}"),
+                &s.time,
+            )
+            .on(lane),
+        )
     };
-    rows.extend(runner("queue").and_then(|r| stopped("runner", "", r)));
+    rows.extend(runner("queue").and_then(|r| stopped("runner", "", "queue", r)));
     for (test, error) in failing(seen.lines).iter().chain(seen.own_failed) {
         let short = test.rsplit('.').next().unwrap_or(test);
         rows.push(row(
@@ -127,17 +168,21 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
         if let Some(red) = stopped(
             name.strip_prefix("the ").unwrap_or(&name),
             &format!("{key}-"),
+            key,
             r,
         ) {
             rows.push(red);
         } else if r.state == State::Off && !seen.stop && waiting > 0 {
             let s = if waiting == 1 { "" } else { "s" };
-            rows.push(row(
-                format!("{key}-off"),
-                Tone::Warning,
-                format!("{waiting} {noun}{s} wait: {name} is not running"),
-                "",
-            ));
+            rows.push(
+                row(
+                    format!("{key}-off"),
+                    Tone::Warning,
+                    format!("{waiting} {noun}{s} wait: {name} is not running"),
+                    "",
+                )
+                .on(key),
+            );
         }
     }
     for l in &seen.dog.full {
@@ -146,12 +191,8 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             "{}: {} of {MOST} doctors used, next free at {}",
             l.name, l.used, l.free
         );
-        rows.push(row(
-            format!("doctors:{}:{}", l.lane, l.free),
-            tone,
-            what,
-            "",
-        ));
+        let board = LANES.iter().find(|x| x.2 == l.lane).map_or("", |x| x.1);
+        rows.push(row(format!("doctors:{}:{}", l.lane, l.free), tone, what, "").on(board));
     }
     let mut seen_keys = std::collections::HashSet::new();
     rows.retain(|r| seen_keys.insert(r.key.clone()));

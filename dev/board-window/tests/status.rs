@@ -25,6 +25,7 @@ fn row(key: &str, tone: Row, what: &str) -> StuckRow {
         tone,
         what: what.into(),
         since: String::new(),
+        lane: String::new(),
     }
 }
 

@@ -158,6 +158,58 @@ mod saved_lanes {
         LaneHead::of(l, &json!({})).pill.unwrap().0
     }
 
+    fn doctors_row(what: &str) -> prw_dev::reader::stuck::StuckRow {
+        prw_dev::reader::stuck::StuckRow {
+            key: "doctors:tools:14:44".into(),
+            tone: prw_dev::reader::stuck::Tone::Warning,
+            what: what.into(),
+            since: String::new(),
+            lane: "tools".into(),
+        }
+    }
+
+    fn pushing() -> Lane {
+        let mut l = lane(State::Building);
+        let mut f = flight(
+            &[
+                (StageName::Build, Done),
+                (StageName::Check, Done),
+                (StageName::Push, Running),
+            ],
+            "",
+        );
+        f.stages[2].value = "26".into();
+        f.stages[2].unit = "min".into();
+        l.flight = Ok(prw_dev::reader::flight::InFlight::Item(Box::new(f)));
+        l
+    }
+
+    #[test]
+    fn a_stuck_lane_says_stuck_with_its_stage() {
+        let mut l = pushing();
+        l.stuck = Some(doctors_row(
+            "Tools: 3 of 3 doctors used, next free at 14:44",
+        ));
+        let head = LaneHead::of(&l, &json!({}));
+        let (said, tone, _) = head.pill.unwrap();
+        assert_eq!((said.as_str(), tone), ("Stuck · Push 26 min", Tone::Warn));
+        assert_eq!(
+            head.pill_tip,
+            "Tools: 3 of 3 doctors used, next free at 14:44"
+        );
+        l.stuck.as_mut().unwrap().tone = prw_dev::reader::stuck::Tone::Error;
+        assert_eq!(LaneHead::of(&l, &json!({})).pill.unwrap().1, Tone::Bad);
+        l.flight = Ok(prw_dev::reader::flight::InFlight::Nothing);
+        assert_eq!(words(&l), "Stuck");
+    }
+
+    #[test]
+    fn no_stuck_row_reads_as_today() {
+        let l = pushing();
+        assert_eq!(words(&l), "Pushing");
+        assert_eq!(words(&lane(State::Waiting)), "Idle");
+    }
+
     #[test]
     fn a_pending_restart_with_nothing_building_shows_restarting() {
         assert_eq!(words(&lane(State::Restarting)), "Restarting");

@@ -13,6 +13,7 @@ use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stagelog::Want;
 use crate::reader::stages::{Stage, StageName};
+use crate::reader::stuck;
 use crate::run::cmd;
 use crate::theme::{
     regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET,
@@ -84,7 +85,7 @@ impl FlightPart {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
-                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.priority) {
+                        if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
                             b.press_stage(l.key, name, f);
                         }
                         if let Some(x) = building
@@ -278,12 +279,14 @@ impl FlightPart {
     fn item(
         ui: &mut Ui,
         b: &mut Board,
-        key: &str,
+        l: &Lane,
         f: &Flight,
         unit: Option<f64>,
         session: Option<RunnerSession>,
         priority: Priority,
     ) -> Option<StageName> {
+        let key = l.key;
+        let stages = stuck::on_stages(&f.stages, l.stuck.as_ref());
         let web = b.web.clone();
         let web = web.as_str();
         let steps = session.is_some();
@@ -309,7 +312,7 @@ impl FlightPart {
             }
         }
         ui.add(
-            egui::ProgressBar::new(Self::progress(&f.stages))
+            egui::ProgressBar::new(Self::progress(&stages))
                 .desired_height(4.0)
                 .fill(if priority.goes_first() { VIOLET } else { GREEN }),
         );
@@ -317,11 +320,11 @@ impl FlightPart {
             quiet(ui, &f.earlier, TEXT3);
         }
         let mut pressed = None;
-        if f.stages.is_empty() {
+        if stages.is_empty() {
             return pressed;
         }
-        ui.columns(f.stages.len(), |c| {
-            for (s, ui) in f.stages.iter().zip(c.iter_mut()) {
+        ui.columns(stages.len(), |c| {
+            for (s, ui) in stages.iter().zip(c.iter_mut()) {
                 let (mark, colour) = Self::mark(s);
                 let opens = Want::of(f, s.name).is_some();
                 let hover = match s.name {

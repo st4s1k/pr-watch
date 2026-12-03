@@ -33,6 +33,7 @@ pub enum ToolAsk {
 pub struct Polled {
     pub fields: bool,
     pub undone: bool,
+    pub repos: bool,
 }
 
 #[derive(Default)]
@@ -108,7 +109,8 @@ impl Tools {
         self.claude.poll(prw);
         polled.fields |= self.statuses.poll(prw);
         self.repos.poll(prw);
-        polled.fields |= std::mem::take(&mut self.repos.changed);
+        polled.repos = std::mem::take(&mut self.repos.changed);
+        polled.fields |= polled.repos;
         self.undo.poll(prw);
         self.uninstall.poll();
         if std::mem::take(&mut self.undo.undone) {
@@ -127,7 +129,7 @@ impl Tools {
                 match result {
                     Ok(_) => {
                         self.repos.drafts.remove("add repo");
-                        self.repos.reread(prw);
+                        self.repos.refresh(prw);
                     }
                     Err(why) => self.add_failed = why,
                 }

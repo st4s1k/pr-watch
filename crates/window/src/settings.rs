@@ -178,6 +178,7 @@ pub enum SettingsAsk {
 #[derive(Default)]
 pub struct SettingsState {
     pub section: Section,
+    pub repos_changed: bool,
     pub accounts: Option<Accounts>,
     pub read_failed: Option<String>,
     pub drafts: BTreeMap<String, String>,
@@ -375,6 +376,7 @@ impl SettingsState {
         if polled.undone {
             reread = true;
         }
+        self.repos_changed |= polled.repos;
 
         if reread {
             self.fields.read(prw);

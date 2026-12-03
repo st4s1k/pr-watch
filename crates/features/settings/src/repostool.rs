@@ -229,23 +229,22 @@ impl<'a> ReposTool<'a> {
             string(request, "key"),
             string(request, "value"),
         );
-        let mut rows = repos::listed(raw);
-        let Some(row) = rows.iter_mut().find(|row| row.repo == repo) else {
+        let Some(at) = Self::entry_of(raw, &repo) else {
             return refused(format!("{repo} is not watched"));
         };
         let Some(detail) = Detail::of(&key) else {
             return refused(format!("{key} is not a detail of a repo"));
         };
-        match detail {
-            Detail::AutoReview => row.review = value == "true",
-            Detail::Name => row.name = value,
-            Detail::Host => row.host = value,
-            Detail::Folder => row.folder = value,
-            Detail::RebaseCheck => row.rebase_check = value,
-        }
         let mut form = raw.clone();
-        form["repos"] = repos::config_repos(&rows, &raw["repos"]);
-        let names: Vec<String> = rows.iter().map(|row| row.repo.clone()).collect();
+        if let Some(entry) = form["repos"][at].as_object_mut() {
+            detail.put(entry, &value);
+        }
+        let names: Vec<String> = raw["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|entry| text(&entry["repo"]))
+            .collect();
         let rekey = |key: &str| {
             let at: usize = key
                 .strip_prefix("repos.")?
@@ -258,14 +257,19 @@ impl<'a> ReposTool<'a> {
         self.save(&form, key == "host", &rekey)
     }
 
+    fn entry_of(raw: &Value, repo: &str) -> Option<usize> {
+        raw["repos"]
+            .as_array()?
+            .iter()
+            .position(|entry| text(&entry["repo"]) == repo)
+    }
+
     fn repo_stop(&self, raw: &Value, request: &Value) -> Done {
         let repo = string(request, "repo");
-        let rows: Vec<repos::Row> = repos::listed(raw)
-            .into_iter()
-            .filter(|row| row.repo != repo)
-            .collect();
         self.saved(raw, |form| {
-            form["repos"] = repos::config_repos(&rows, &raw["repos"]);
+            if let Some(entries) = form["repos"].as_array_mut() {
+                entries.retain(|entry| text(&entry["repo"]) != repo);
+            }
         })
         .map(|_| format!("{repo} is no longer watched."))
     }
@@ -528,6 +532,24 @@ impl Detail {
             "rebase_check" => Detail::RebaseCheck,
             _ => return None,
         })
+    }
+
+    fn put(&self, entry: &mut Map<String, Value>, value: &str) {
+        match self {
+            Detail::AutoReview => entry.insert("auto_review".into(), json!(value == "true")),
+            Detail::Name => entry.insert("name".into(), json!(value)),
+            Detail::Host => entry.insert("host".into(), json!(value)),
+            Detail::Folder => entry.insert("folder".into(), json!(value)),
+            Detail::RebaseCheck => {
+                let mut rebase = entry
+                    .get("auto_rebase")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                rebase.insert("check".into(), json!(value));
+                entry.insert("auto_rebase".into(), Value::Object(rebase))
+            }
+        };
     }
 }
 

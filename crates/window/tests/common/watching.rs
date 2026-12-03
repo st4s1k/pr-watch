@@ -158,6 +158,7 @@ pub struct Seen {
     pub keys: Vec<(String, String)>,
     pub stages: Vec<String>,
     pub reviews: usize,
+    pub my_prs_reads: usize,
     pub queue: usize,
     pub usage: usize,
     pub fields: usize,
@@ -644,6 +645,7 @@ impl Prw for Watching {
     }
 
     fn my_prs(&self) -> Receiver<Answer<MyPrs>> {
+        self.seen.lock().unwrap().my_prs_reads += 1;
         Self::answered(Ok(MyPrs::default()))
     }
 

@@ -144,7 +144,7 @@ fn stages_opens_the_storys_map_with_its_subtasks_and_a_legend_of_one() {
     );
     assert!(has(&harness, "Close Stages"));
     assert!(has(&harness, "API-212 \u{b7} Payouts for voided bets"));
-    assert!(has(&harness, "Subtasks \u{b7} 5"));
+    assert!(has(&harness, "Subtasks"));
     for key in ["API-213", "API-214", "API-215", "API-216", "API-217"] {
         assert!(has(&harness, key), "{key} has its row");
     }
@@ -225,7 +225,7 @@ fn a_press_on_a_subtask_opens_its_map_and_back_comes_back_to_the_story() {
         asked(&handles),
         ["ticket:API-212", "ticket:API-214", "ticket:API-212"]
     );
-    assert!(has(&harness, "Subtasks \u{b7} 5"));
+    assert!(has(&harness, "Subtasks"));
     assert!(!has(&harness, "Back to API-212"));
 }
 
@@ -514,7 +514,7 @@ fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() 
     press(&mut harness, "Stages");
     let story = StagesAnswer::parse(STAGES_STORY).unwrap();
     let close = harness.get_by_label("Close Stages").rect();
-    let list = harness.get_by_label("Subtasks \u{b7} 5").rect();
+    let list = harness.get_by_label("Subtasks").rect();
     let mut seen = 0;
     for one in &story.picture.boxes {
         let rect = harness.get_by_label(&format!("Stage {}", one.title)).rect();

@@ -17,7 +17,7 @@ use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts;
 use prw_ui::spin::Spin;
-use prw_ui::theme::{self, board::Tone as BoardTone, Palette};
+use prw_ui::theme::{self, board::Tone as BoardTone, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -43,12 +43,12 @@ impl Picks<'_> {
             words: false,
             unread: false,
         };
-        let pressed = ui
-            .scope_builder(egui::UiBuilder::new().max_rect(cell), |ui| {
-                button.show(ui).clicked()
-            })
-            .inner;
-        if pressed {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(cell)
+                .id_salt(("chat-cell", about)),
+        );
+        if button.show(&mut child).clicked() {
             *self.show = Some(Show::Chat(using()));
         }
     }
@@ -379,6 +379,7 @@ impl List<'_> {
                 Self::rows(ui, band, &sub.cards, num_w, picks, pending);
             }
         }
+        ui.add_space(theme::STORY_GAP);
         if open != kept {
             folds.keep(&key, open);
         }
@@ -441,8 +442,10 @@ impl List<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let is_selected = picks.selected.as_deref() == Some(card.key.as_str());
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::CARD_ROW),
+            Sense::click(),
+        );
         response.widget_info(|| {
             WidgetInfo::selected(egui::Role::Button, true, is_selected, card.title.as_str())
         });
@@ -455,6 +458,7 @@ impl List<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
+        Self::edge(ui, rect, card);
 
         let cy = rect.center().y;
         let mark_x = rect.left() + theme::PAD + theme::CARET / 2.0;
@@ -505,8 +509,12 @@ impl List<'_> {
             Spin::paint(ui, spin_rect, state_colour);
         }
 
-        let room = (state_x - spin_w - theme::WIDE_GAP - left).max(0.0);
-        let (title_cut, link_hovered) = Self::title_and_meta(ui, card, left, cy, room, num_w);
+        let link_hovered = Self::number(ui, card, left, cy);
+        let text_left = left + num_w + theme::SMALL_GAP;
+        let room = (state_x - spin_w - theme::WIDE_GAP - text_left).max(0.0);
+        let half = theme::ROW / 2.0;
+        let title_cut = Self::title_line(ui, card, text_left, cy - half, room);
+        Self::meta_line(ui, card, text_left, cy + half, room);
         if is_selected {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.selected));
@@ -520,14 +528,16 @@ impl List<'_> {
         }
     }
 
-    fn title_and_meta(
-        ui: &mut Ui,
-        card: &Card,
-        left: f32,
-        cy: f32,
-        room: f32,
-        num_w: f32,
-    ) -> (bool, bool) {
+    fn edge(ui: &Ui, rect: Rect, card: &Card) {
+        let t = theme::tokens(ui.ctx());
+        let tone = card.tone();
+        if matches!(tone, Tone::Amber | Tone::Red) {
+            let edge = Rect::from_min_size(rect.min, egui::vec2(theme::CARD_EDGE, rect.height()));
+            ui.painter().rect_filled(edge, 0.0, tone.colour(t));
+        }
+    }
+
+    fn number(ui: &mut Ui, card: &Card, left: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let num_galley = ui.painter().layout_no_wrap(
             format!("#{} ↗", card.number),
@@ -535,70 +545,40 @@ impl List<'_> {
             t.blue,
         );
         let num_pos = Pos2::new(left, cy - num_galley.size().y / 2.0);
-        let mut link_hovered = false;
         if card.url.is_empty() {
             ui.painter().galley(num_pos, num_galley, t.blue);
-        } else {
-            let num_rect = Rect::from_min_size(num_pos, num_galley.size());
-            let mut child = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(num_rect)
-                    .id_salt(("pr-link", &card.key)),
-            );
-            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            controls::web_link(&mut child, num_galley.text(), &card.url);
-            link_hovered = child.ui_contains_pointer();
+            return false;
         }
-        let title_left = left + num_w + theme::SMALL_GAP;
-        let title_room = (left + room - title_left).max(0.0);
-        let title = widgets::truncated(
-            ui,
-            &card.title,
-            theme::semibold(theme::BODY),
-            t.text,
-            title_room,
+        let num_rect = Rect::from_min_size(num_pos, num_galley.size());
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(num_rect)
+                .id_salt(("pr-link", &card.key)),
         );
-        let title_cut = title.elided;
-        let title_size = title.size();
-        ui.painter().galley(
-            Pos2::new(title_left, cy - title_size.y / 2.0),
-            title,
-            t.text,
-        );
-        let x = title_left + title_size.x + theme::SMALL_GAP;
-        let meta_room = left + room - x - theme::PAD;
-        if meta_room > theme::HEAD_ROW {
-            let meta = Self::meta_job(t, card, meta_room);
-            let galley = ui.painter().layout_job(meta);
-            ui.painter().galley(
-                Pos2::new(x + theme::PAD, cy - galley.size().y / 2.0),
-                galley,
-                t.muted,
-            );
-        }
-        (title_cut, link_hovered)
+        child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        controls::web_link(&mut child, num_galley.text(), &card.url);
+        child.ui_contains_pointer()
     }
 
-    fn meta_job(t: &Palette, card: &Card, width: f32) -> LayoutJob {
-        let mut job = LayoutJob::default();
-        if !card.repo.is_empty() {
-            job.append(
-                &card.repo,
-                0.0,
-                TextFormat::simple(theme::semibold(theme::BODY), t.text),
-            );
-        }
-        let tail = card.meta_tail();
-        if !tail.is_empty() {
-            job.append(
-                &tail,
-                0.0,
-                TextFormat::simple(theme::regular(theme::BODY), t.muted),
-            );
-        }
-        job.wrap.max_width = width;
-        job.wrap.max_rows = 1;
-        job.wrap.break_anywhere = true;
-        job
+    fn title_line(ui: &Ui, card: &Card, left: f32, cy: f32, room: f32) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let title = widgets::truncated(ui, &card.title, theme::semibold(theme::BODY), t.text, room);
+        let cut = title.elided;
+        ui.painter()
+            .galley(Pos2::new(left, cy - title.size().y / 2.0), title, t.text);
+        cut
+    }
+
+    fn meta_line(ui: &Ui, card: &Card, left: f32, cy: f32, room: f32) {
+        let t = theme::tokens(ui.ctx());
+        let words = widgets::truncated(
+            ui,
+            &card.second_line(),
+            theme::regular(theme::BODY),
+            t.muted,
+            room,
+        );
+        ui.painter()
+            .galley(Pos2::new(left, cy - words.size().y / 2.0), words, t.muted);
     }
 }

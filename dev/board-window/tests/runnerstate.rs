@@ -71,6 +71,7 @@ impl Case {
             held: &self.held,
             gate: self.gate.clone(),
             agy: &self.agy,
+            mac: &[],
             now: self.now,
         };
         runner::read(&mut Kept::default(), t.path(), &lanes::split(&log), &with)
@@ -458,6 +459,7 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
         held: &gone.held,
         gate: None,
         agy: &[],
+        mac: &[],
         now: gone.now,
     };
     let all = runner::read(&mut Kept::default(), bare.path(), &lanes::split(&[]), &with);

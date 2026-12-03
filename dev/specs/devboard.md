@@ -24,8 +24,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   with `--json` it prints the names the runner's health check and error watch read (`Progress::json` in `progress/mod.rs`; both take
   them in their own process, `Progress::data`); the usage gate takes the typed read itself (`Progress::read`). The window computes Sessions (yours, the others on this Mac, Clean up), the Log, each runner's
   state, every lane's Queue and In flight (the Tools lane's too), the tests job and a release's suite log, and all of
-  `usage.chart` itself (the gate's room, where builds stop, the builds' line, each day, the week from now (`zig`) and the picked mode's limits: pause, go on, quiet hours, free time, ring (`limits.rs`); `board-window/src/chart.rs`). On the Week chart each limit line has a tag on the Y axis at its height now: the number only, in the line's colour, no box; the legend has a ring row, "Builds go on".
-  In the week's line mode the chart draws one line from the week used now to 100 % at the reset (`week_line`). The legend calls it "Week's line" and has no "Builds stop".
+  `usage.chart` itself (the gate's room, where builds stop, each day, the week from now (`zig`) and the picked mode's limits (`limits.rs`); `board-window/src/chart.rs`). On the Week chart each limit line has a tag on the Y axis at its height now: the number only, in the line's colour, no box; the legend has a ring row, "Builds go on".
+  Every mode draws the week's line (`week_line`). It runs from the week used now to 100 % at the reset, as the dev chat's room line does (`cmds/usage/chatroom.rs`). A tag gives its room until the next day start. The legend calls it "Week's line". In `workdays` the red line is the measured reserve, drawn from now to the week's end with no day steps. Own use is the week's use less the builds' use. Its daily rate times the days left is kept. Builds stop at 100 % less that.
 - **Every button runs a `prw-dev run` command and never edits a file.** The list is below ("The window").
 
 ## Rules
@@ -125,8 +125,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, greyed with "No finished error to clear." while no error is done, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
   menu first; every End is a right-click menu, on runner and other-Claude rows; your own rows have none) `endsession <pid> <session id|runner> …`; Session opens the session's steps under its card, no command (`sessionview.rs`: one row per step, the time when the minute changes, a word, one headline and a chevron for the whole command and result; a running session follows live; a click in its steps selects it (accent border, `Wheel::select`, key SESSION): selected, the wheel scrolls its steps only, also at their top and end; not selected, the wheel goes to the devboard; a click elsewhere or Esc deselects; Close ends it; greyed with its reason on hover while no session of its lane runs: the step's name, or the ps error; Clean up too while nothing is idle); model, effort,
   source and workflows `set-setting …`; API credit and Antigravity `api-credit|antigravity on|off`; "Builds may use"
-  `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a % field: drag, type or its
-  arrows, a drag writes once when let go; the corner's Sharp–Soft slider; a day's toggle; the hour dropdown;
+  `gate-set '{"mode":"…"}'` (whole, workdays or calendar) or one number of the picked choice, `gate-set '{"keep_day":9}'` (a % field: drag, type or its
+  arrows, a drag writes once when let go; the corner's Sharp–Soft slider;
   `cmds/gateset.rs`: the gate's file written whole). The picked choice's numbers are a grid under the
   dropdown: a label left, its control right, a hover text per row; the tests job's Log
   reads the suite log itself (no command), its lines opened under the card. Notifications' Dismiss and Mark all seen are kept in

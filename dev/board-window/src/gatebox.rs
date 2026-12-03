@@ -243,7 +243,7 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
             u.gate.keep_day,
             20.0,
             "Kept for each work day left",
-            "For each work day left, this share of the week stays yours.",
+            "Kept a work day only until this week has own use to measure.",
         )],
         Mode::Calendar => calendar(u, tz),
         Mode::Whole => vec![],

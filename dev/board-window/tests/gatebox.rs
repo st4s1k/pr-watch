@@ -2,11 +2,16 @@ use crate::common;
 use common::saved;
 use common::{card, choose, picture, running, settle, H, WIDE};
 
+use crate::usagecase::{now, Case, DAY};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use jiff::tz::TimeZone;
+use prw_dev::cmds::usage::workday::Reserve;
+use prw_dev::gatewords::GateWords;
 use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::usage::Usage;
 use prw_dev::Recorder;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn read_in(mode: &str) -> Value {
     let mut r = saved();
@@ -14,6 +19,16 @@ fn read_in(mode: &str) -> Value {
         u.gate.mode = Mode::of(mode).expect("a choice of the gate")
     });
     r
+}
+
+fn reserve(kept: f64) -> Reserve {
+    Reserve {
+        per_day: 10.0,
+        days_left: 4.7,
+        kept,
+        keep_day: 8.0,
+        measured: true,
+    }
 }
 
 fn boxes(h: &H) -> Vec<f64> {
@@ -56,7 +71,7 @@ fn each_row_has_its_hover_text() {
         "workdays",
         &[(
             "Kept for each work day left",
-            "For each work day left, this share of the week stays yours.",
+            "Kept a work day only until this week has own use to measure.",
         )],
     )];
     for (mode, rows) in rows {
@@ -116,7 +131,7 @@ const NAMES: [(&str, &str); 3] = [
 
 const NOTES: [&str; 3] = [
     "they never wait",
-    "8 % a work day: stop at 100 % now",
+    "8 % a work day",
     "5 % ahead at most: pause at 81.9 %",
 ];
 
@@ -184,7 +199,7 @@ fn a_press_on_a_rows_note_picks_it() {
 fn the_line_under_the_dropdown_follows_each_pick() {
     let lines: [(&str, &[&str]); 3] = [
         ("whole", &["Builds never wait."]),
-        ("workdays", &["No work day left: builds may use it all."]),
+        ("workdays", &["Reserve: not read."]),
         ("calendar", &["Pause at 81.9 %."]),
     ];
     for (mode, want) in lines {
@@ -210,6 +225,7 @@ fn the_line_under_the_dropdown_follows_each_pick() {
 #[test]
 fn they_wait_now_only_past_the_line() {
     let mut r = read_in("workdays");
+    common::line(&mut r, |l| l.reserve = Some(reserve(10.0)));
     let h = running(r.clone(), &Recorder::new(), WIDE);
     assert!(!says(&h, "They wait now."), "workdays waits at 80 %");
     common::line(&mut r, |l| l.week_used = Some(101.0));
@@ -255,5 +271,29 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
     assert!(
         words.iter().any(|x| x.words.starts_with("Ahead at most")),
         "the row still has its label"
+    );
+}
+
+#[test]
+fn the_status_line_and_the_devboard_say_the_same_reserve() {
+    let c = Case::new("gatebox-reserve");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", json!({"mode": "workdays"}));
+    c.reading(60.0, reset, Value::Null);
+    let (code, words) = c.gate(&[]);
+    assert_eq!(code, 2);
+    let figures = c.figures(now());
+    let reserve: Reserve = serde_json::from_value(figures["Ok"]["reserve"].clone()).unwrap();
+    assert!(words.contains(&reserve.words()), "the status line: {words}");
+    let mut u = Usage::default();
+    u.gate.mode = Mode::Workdays;
+    u.line = Ok(serde_json::from_value(figures["Ok"].clone()).unwrap());
+    let board: Vec<String> = GateWords::now_line(Mode::Workdays, &u, &TimeZone::UTC)
+        .into_iter()
+        .map(|(words, _)| words)
+        .collect();
+    assert!(
+        board.iter().any(|w| w.contains(&reserve.words())),
+        "the devboard: {board:?}"
     );
 }

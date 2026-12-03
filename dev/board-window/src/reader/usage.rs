@@ -4,7 +4,6 @@ use super::gaterule::{Gate, Mode};
 use super::holds::iso;
 use super::series::{self, WeekSeries};
 use super::Kept;
-use crate::clock::Clock;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::figures::Figures as Line;
 use jiff::tz::TimeZone;
@@ -14,7 +13,6 @@ use serde_json::Value;
 use std::path::Path;
 
 const WEEK: i64 = 7 * 24 * 3600;
-const DAY_END: f64 = 18.0;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PaceLine {
@@ -32,7 +30,6 @@ pub struct Usage {
     pub week_unit: Option<f64>,
     pub window_unit: Option<f64>,
     pub pace_line: Option<PaceLine>,
-    pub day_end: Option<f64>,
     pub keep: Option<f64>,
     pub series: Result<Option<WeekSeries>, String>,
     pub credit: Result<Option<Credit>, String>,
@@ -48,7 +45,6 @@ impl Default for Usage {
             week_unit: None,
             window_unit: None,
             pace_line: None,
-            day_end: None,
             keep: None,
             series: Ok(None),
             credit: Ok(None),
@@ -161,24 +157,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         .json(&DevHome::of(tools).join("usage/usage-calibration.json"))
         .unwrap_or(Value::Null);
     let pace = pace_line(&cal, now);
-    let work = kept
-        .json(&DevHome::of(tools).join("usage/usage-workday.json"))
-        .unwrap_or(Value::Null);
-    let day_end = work["end"].as_f64();
-    let keep = match gate.mode {
-        Mode::Workdays => pace.and_then(|(_, to)| {
-            Clock::kept_left(
-                now.timestamp().as_millisecond(),
-                to * 1000,
-                day_end.unwrap_or(DAY_END),
-                gate.keep_day,
-                None,
-                100.0,
-                tz,
-            )
-        }),
-        Mode::Whole | Mode::Calendar => None,
-    };
+    let keep = line
+        .as_ref()
+        .ok()
+        .and_then(|l| l.reserve)
+        .filter(|_| gate.mode == Mode::Workdays)
+        .map(|r| r.kept);
     let no_window = line.as_ref().is_ok_and(|l| l.no_window);
     Usage {
         line,
@@ -190,7 +174,6 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
             to: written(to, tz),
             now: written(now.timestamp().as_second(), tz),
         }),
-        day_end,
         keep,
         series: series::read(kept, tools).map_err(|why| why.to_string()),
         credit: credit::read(

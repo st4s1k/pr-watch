@@ -168,7 +168,7 @@ fn no_week_known_is_no_wait() {
 }
 
 #[test]
-fn work_days_wait_over_100_less_the_keep_for_each_work_day_left() {
+fn workdays_wait_over_100_less_the_measured_reserve() {
     let c = Case::new("gate-workdays");
     let reset = now() + 7 * DAY / 2;
     c.write(
@@ -176,12 +176,34 @@ fn work_days_wait_over_100_less_the_keep_for_each_work_day_left() {
         "gate.json",
         json!({"mode": "workdays", "keep_day": 8}),
     );
-    c.reading(100.0 - 24.0 - 0.5, reset, Value::Null);
+    c.reading(50.5, reset, Value::Null);
     let (code, words) = c.gate(&["--cost", "1"]);
     assert_eq!(code, 2);
-    has(&words, "is used; 24 % is kept for your own work.");
-    c.reading(100.0 - 24.0 - 2.0, reset, Value::Null);
+    has(
+        &words,
+        "50.5 % of the week is used; own sessions 14.4 % a day, 3.5 days left, 50.5 % kept.",
+    );
+    c.reading(49.0, reset, Value::Null);
     assert_eq!(c.gate(&["--cost", "1"]), (0, String::new()));
+}
+
+#[test]
+fn workdays_with_no_own_use_keep_the_monday_step() {
+    let c = Case::new("gate-workdays-quiet");
+    let reset = now() + 7 * DAY / 2;
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "workdays", "keep_day": 8}),
+    );
+    c.reading(0.0, reset, Value::Null);
+    assert_eq!(c.gate(&["--cost", "70"]), (0, String::new()));
+    let (code, words) = c.gate(&["--cost", "80"]);
+    assert_eq!(code, 2);
+    has(
+        &words,
+        "0 % of the week is used; no own use yet this week, 8 % a work day kept.",
+    );
 }
 
 #[test]

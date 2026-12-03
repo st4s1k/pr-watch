@@ -14,7 +14,7 @@ use super::planstep;
 use super::procs;
 use super::runners::{self, Rerun};
 use super::ship::ShipTimes;
-use super::shipping::{Ship, StageState, CHECKED, RELEASE};
+use super::shipping::{replayed_at, Ship, StageState, CHECKED, RELEASE};
 use super::stagelog::Opens;
 use super::stages::{self, Stage, StageName};
 use super::when::When;
@@ -214,6 +214,7 @@ pub(super) fn shipped(
         .lines
         .iter()
         .rposition(|l| CHECKED.is_match(l) && l.contains(&commit))
+        .or_else(|| replayed_at(c.lines, &commit))
         .unwrap_or(c.lines.len().saturating_sub(1));
     let span = buildspan::span(kept, &repo, c.lines, &commit, at, &title);
     let item = span.item.clone().unwrap_or_else(|| title.clone());
@@ -329,6 +330,9 @@ pub(super) fn shipped(
     };
     if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
         partsrow::last_pushed(row, line);
+    }
+    if let Some(row) = row.as_mut() {
+        partsrow::ended(row, c.lines);
     }
     let sized = (
         size.map_or("", Size::word),

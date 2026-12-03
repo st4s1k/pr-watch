@@ -27,6 +27,12 @@ fn when(l: &PartLine, since: &str) -> String {
     }
 }
 
+fn said_ended(ui: &mut Ui, p: &PartsRow) {
+    for line in &p.ended {
+        ui.label(RichText::new(line).color(TEXT3));
+    }
+}
+
 pub struct PartsList<'a> {
     row: &'a PartsRow,
     web: &'a str,
@@ -114,6 +120,7 @@ impl PartsList<'_> {
                     act: &tables::nothing,
                 };
                 table(ui, b, t, self.rows());
+                said_ended(ui, p);
                 if let Some(why) = &p.unread {
                     crate::lane::Lanes::unread_lines(ui, std::slice::from_ref(why));
                 }

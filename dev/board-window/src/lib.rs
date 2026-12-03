@@ -31,6 +31,7 @@ mod dragrow;
 pub mod error;
 pub mod errors;
 mod flight;
+pub mod flightfacts;
 pub mod fonts;
 mod gate;
 mod gatebox;

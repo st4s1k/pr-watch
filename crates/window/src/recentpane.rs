@@ -64,8 +64,7 @@ impl RecentPane<'_> {
             tone: kind.tone(),
             what: Cow::Borrowed(&item.what),
             when,
-            at: &item.at,
-            title: item.full.as_deref().unwrap_or(""),
+            full: item.full.as_deref().unwrap_or(""),
             link: url.is_some() || update,
         }
         .show(ui);

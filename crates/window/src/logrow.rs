@@ -13,12 +13,11 @@ pub struct LogRow<'a> {
     pub tone: Tone,
     pub what: Cow<'a, str>,
     pub when: String,
-    pub at: &'a str,
-    pub title: &'a str,
+    pub full: &'a str,
     pub link: bool,
 }
 
-impl LogRow<'_> {
+impl<'a> LogRow<'a> {
     pub fn ago(secs: i64, now: i64) -> String {
         let age = now - secs;
         if age < JUST_NOW {
@@ -38,6 +37,7 @@ impl LogRow<'_> {
     pub fn show(self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
+        let full = self.cut_words();
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
         let what = ui.painter().layout(
@@ -72,7 +72,10 @@ impl LogRow<'_> {
         ui.painter().galley(Pos2::new(left, top), what, t.text);
         ui.painter()
             .galley(Pos2::new(left, when_top), when, t.muted);
-        let response = Self::hover(response, self.title, self.at);
+        let response = match full {
+            Some(full) => response.on_hover_text(full),
+            None => response,
+        };
         if self.link {
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
@@ -80,20 +83,8 @@ impl LogRow<'_> {
         }
     }
 
-    fn hover(response: Response, title: &str, at: &str) -> Response {
-        let utc = (!at.is_empty()).then(|| format!("{at} (UTC)"));
-        let lines: Vec<&str> = [
-            Some(title).filter(|title| !title.is_empty()),
-            utc.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if lines.is_empty() {
-            response
-        } else {
-            response.on_hover_text(lines.join("\n"))
-        }
+    pub fn cut_words(&self) -> Option<&'a str> {
+        Some(self.full).filter(|full| !full.is_empty() && *full != self.what)
     }
 }
 

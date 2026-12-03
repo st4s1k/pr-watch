@@ -1034,7 +1034,6 @@ impl App {
                 let ask = ErrorsAsk::Reveal(Reveal::Log(name));
                 self.state.errors.ask(&*self.prw, ask);
             }
-            Some(LogsGo::OpenErrors) => self.focus_pane(Pane::Errors),
             None => {}
         }
     }

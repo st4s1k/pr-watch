@@ -9,6 +9,23 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### UX sweep of My tickets, My PRs and the reports
+- **Changed** My tickets says each thing once. A ticket with an open PR names the PR once, and a closed one no
+  longer says "Done" under "Closed". A waiting subtask says "Waits for API-5964" once.
+- **Changed** My tickets shows a priority only where it differs from most rows. A row in a status fold leaves out
+  the fold's status. **Expand** still shows both.
+- **Changed** A started story's card keeps only **Stop**. Its worked subtask shows the steps bar in its own row.
+- **Changed** My PRs draws each PR as a card of two lines. Line 1 is the title. Line 2, muted, names the subtask,
+  repo, size and age. A card that needs you has an amber edge, a failing one a red edge.
+- **Changed** Detail shows the card's hint, such as "On PR 184, answer Roman". On My tickets it now says "Pick a
+  pull request in My PRs".
+- **Changed** Logs no longer has an "Errors · 2 open" link. **Errors** on the icon bar opens that panel.
+- **Changed** A row shows a hover only when its title is cut, and then the full title alone. The hovers with a
+  time, a size or a hint are gone. A PR reviews row shows its size on line 2 and its cut words whole on hover.
+- **Fixed** In My PRs, each row no longer overlaps the next by a pixel.
+
 ## 2026-12
 
 - [v1.394.0](changelog/v1.394.0.md) · 2026-12-02 · A fix session can reword a commit through PR Watch; A review session can view the image files a PR adds; A review session can view the image files a PR adds; A part by hand goes to Local work first; Health says when the checks stopped; A ticket left for your part by hand says what to do; Draw lag ignores a window whose frames come too far apart; A card whose owner session is gone follows the picture after two checks; A 502 from one repo skips that repo; the check reads the others; A 429 on your plan's usage is a wait, not an error; Release notes show formatted, and one cause shows once

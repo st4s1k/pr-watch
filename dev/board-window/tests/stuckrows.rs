@@ -493,3 +493,98 @@ fn an_off_worker_says_its_number() {
         ]
     );
 }
+
+fn full(lane: &str, name: &str) -> Full {
+    Full {
+        lane: lane.into(),
+        name: name.into(),
+        used: 3,
+        free: "14:44".into(),
+        down: false,
+    }
+}
+
+#[test]
+fn a_doctors_row_names_its_lane() {
+    let w = Lanes::new("stuck-doctors-lane", LOOPS);
+    let dog = dog(
+        true,
+        vec![full("refactor", "Refactor"), full("runner", "App")],
+    );
+    let rows = rows_of(&w, &["10:00 start: x"], &[], &dog, false);
+    let lane_of = |name: &str| {
+        rows.iter()
+            .find(|r| r.what.starts_with(name))
+            .map(|r| r.lane.as_str())
+    };
+    assert_eq!(lane_of("Refactor"), Some("refactor"));
+    assert_eq!(lane_of("App"), Some("queue"));
+    assert_eq!(
+        stuck::of_lane(&rows, "refactor").map(|r| r.key.as_str()),
+        Some("doctors:refactor:14:44")
+    );
+}
+
+fn running_push() -> Vec<Stage> {
+    vec![
+        Stage::new(StageName::Check, StageState::Done, "", "", "", 1.0),
+        Stage::new(StageName::Push, StageState::Running, "26", "min", "", 1.0),
+    ]
+}
+
+fn row_saying(what: &str) -> StuckRow {
+    StuckRow {
+        key: "doctors:tools:14:44".into(),
+        tone: Tone::Warning,
+        what: what.into(),
+        since: String::new(),
+        lane: "tools".into(),
+    }
+}
+
+#[test]
+fn one_row_feeds_all_three() {
+    let first = row_saying("Tools: 3 of 3 doctors used, next free at 14:44");
+    let second = row_saying("Tools: 3 of 3 doctors used, next free at 15:10");
+    let rows = [first.clone()];
+    assert_eq!(stuck::of_lane(&rows, "tools"), Some(&first));
+    assert_eq!(stuck::of_lane(&rows, "bugs"), None);
+    let one = stuck::on_stages(&running_push(), Some(&first));
+    let two = stuck::on_stages(&running_push(), Some(&second));
+    assert_eq!(
+        (one[1].stuck, one[1].detail.as_str(), one[1].value.as_str()),
+        (
+            true,
+            "3 of 3 doctors used, next free at 14:44 · left for you",
+            "26"
+        )
+    );
+    assert_eq!(
+        two[1].detail,
+        "3 of 3 doctors used, next free at 15:10 · left for you"
+    );
+    assert!(!one[0].stuck);
+    assert_eq!(stuck::on_stages(&running_push(), None), running_push());
+}
+
+#[test]
+fn a_hang_stuck_stage_gets_no_second_line() {
+    let mut stages = running_push();
+    stages[1].stuck = true;
+    stages[1].detail = "no line for 40 min".into();
+    let got = stuck::on_stages(&stages, Some(&row_saying("Tools: 3 of 3 doctors used")));
+    assert_eq!(got, stages);
+}
+
+#[test]
+fn a_stuck_row_marks_the_running_stage() {
+    let doctors = row_saying("Push: 3 of 3 doctors used, next free at 14:44");
+    let got = stuck::on_stages(&running_push(), Some(&doctors));
+    assert_eq!(
+        (got[1].stuck, got[1].detail.as_str()),
+        (
+            true,
+            "3 of 3 doctors used, next free at 14:44 · left for you"
+        )
+    );
+}

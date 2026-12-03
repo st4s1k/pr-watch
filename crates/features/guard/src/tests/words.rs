@@ -131,7 +131,8 @@ fn the_word_block_lists_exactly_the_kinds_table() {
             rules.contains("Bash(pgrep:*)")
                 && rules.contains("Bash(ps:*)")
                 && rules.contains("Bash(bash -n:*)")
-                && rules.contains("Bash(kubectl kustomize:*)"),
+                && rules.contains("Bash(kubectl kustomize:*)")
+                && rules.contains("Bash(javap:*)"),
             "{kind}"
         );
     }

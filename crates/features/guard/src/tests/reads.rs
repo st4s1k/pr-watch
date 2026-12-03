@@ -176,3 +176,36 @@ fn a_build_session_looks_at_local_docker_images_and_changes_none() {
         assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
     }
 }
+
+#[test]
+fn a_session_reads_a_class_from_a_maven_jar_with_javap() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let run = |command: &str| bash(&s, &review, &folder, command);
+    for command in [
+        "javap -p -v -cp ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar com.example.Foo",
+        "javap -pv -classpath ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar com.example.Foo",
+        "javap -c -s --class-path ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar com.example.Foo com.example.Bar",
+        "javap -l --class-path=target/classes:~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar com.example.Foo",
+        "javap -public -constants -cp target/app.jar com.example.Foo",
+    ] {
+        let out = run(command);
+        assert_eq!(out.code, 0, "{command}: {}", out.err);
+    }
+    for command in [
+        "javap",
+        "javap -p",
+        "javap -cp ~/.m2/settings.xml com.example.Foo",
+        "javap -cp ~/.m2/../.ssh/id_rsa.jar com.example.Foo",
+        "javap -cp /etc/foo.jar com.example.Foo",
+        "javap -J-Xmx1g -cp ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar com.example.Foo",
+        "javap @/tmp/args",
+        "javap -cp",
+        "javap --class-path=",
+        "javap -cp ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar ../Foo",
+        "javap -cp ~/.m2/repository/com/example/lib/1.0.0/lib-1.0.0.jar /tmp/Foo",
+    ] {
+        let out = run(command);
+        assert!(refused(&out), "{command}");
+    }
+}

@@ -11,6 +11,7 @@ use prw_window::app::App;
 use prw_window::detail::Detail;
 use prw_window::folds::Folds;
 use prw_window::list::List;
+use prw_window::mainview::MainView;
 use prw_window::myprs::{
     Card, CardColour, CardFold, CardMark, CardReview, CardStep, Cover, FoldLine, FoldOwner,
     FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, RunState, SoftFold, Watched,
@@ -874,7 +875,11 @@ fn detail_head_keeps_link_and_calls_inside_a_narrow_pane() {
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
-                Detail { state }.ui(ui);
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
             },
             state,
         );
@@ -1846,7 +1851,11 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
-                Detail { state }.ui(ui);
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
             },
             state,
         );
@@ -1985,7 +1994,11 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
-                Detail { state }.ui(ui);
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
             },
             state,
         );
@@ -3020,7 +3033,11 @@ fn detail_of(card: Card, width: f32) -> Harness<'static, State> {
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
-                Detail { state }.ui(ui);
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
             },
             state,
         );

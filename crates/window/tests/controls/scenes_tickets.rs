@@ -5,6 +5,7 @@ use prw_window::pane::Pane;
 
 const STARTED_ROW: Target = Target::row("Void the market state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
+const STAGES_ROW: Target = Target::row("Payouts for voided bets");
 
 pub struct TicketScenes;
 
@@ -51,10 +52,12 @@ impl TicketScenes {
             Scene::of("My tickets › Stages", Pane::Tickets, || {
                 Worlds::tickets(STAGES_TICKETS_WORLD)
             })
+            .after(&[STAGES_ROW])
             .sends("GET /api/stages"),
             Scene::of("My tickets › Expand ticket", Pane::Tickets, || {
                 Worlds::tickets(STAGES_TICKETS_WORLD)
             })
+            .after(&[STAGES_ROW])
             .sends("GET /api/tickets/comments"),
             Scene::of("My tickets › Build it", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/tickets/build"),

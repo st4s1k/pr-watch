@@ -1,0 +1,373 @@
+#![allow(clippy::disallowed_methods)]
+mod common;
+
+use common::fixed::{Fixed, REVIEWS_WORLD, STAGES_TICKETS_WORLD, WORLD};
+use common::*;
+use eframe::egui::{self, Rect};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme::{self, Palette};
+use prw_ui::themes::SPRING;
+use prw_window::adfmark::AdfMark;
+use prw_window::app::App;
+use prw_window::myprs::MyPrs;
+use prw_window::pane::Pane;
+use prw_window::ticketdetail::NONE_PICKED;
+use prw_window::window::Window;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+const STORY: &str = "Payouts for voided bets";
+const PR_TITLE: &str = "Retry upload on timeout";
+
+fn detail(harness: &Harness<'static, App>) -> Rect {
+    harness
+        .state()
+        .pane_rect(Pane::Detail)
+        .expect("Detail is drawn")
+}
+
+fn in_rect(harness: &Harness<'static, App>, words: &str, rect: Rect) -> bool {
+    harness
+        .query_all_by_label(words)
+        .any(|node| rect.contains_rect(node.rect()))
+}
+
+fn pick(harness: &mut Harness<'static, App>, title: &str) {
+    harness
+        .get_by_role_and_label(egui::Role::Button, title)
+        .click();
+    harness.run_steps(4);
+}
+
+fn press(harness: &mut Harness<'static, App>, words: &str) {
+    harness.get_by_label(words).click();
+    harness.run_steps(4);
+}
+
+fn buttons(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
+    harness
+        .query_all_by_role_and_label(egui::Role::Button, words)
+        .map(|node| node.rect())
+        .collect()
+}
+
+fn prs_window(name: &str, pane: Pane) -> Harness<'static, App> {
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ticketdetail-{name}"));
+    let _ = std::fs::remove_file(&layout);
+    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    prs.jira_signed_in = true;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| {
+            App::new(
+                layout,
+                Box::new(Fixed::new(prs, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+            )
+        });
+    harness.run_steps(3);
+    harness.state_mut().focus_pane(pane);
+    harness.state_mut().state.selected = Some("api#221".into());
+    harness.run_steps(8);
+    harness
+}
+
+fn doc(content: &Value) -> Value {
+    json!({"type": "doc", "version": 1, "content": content})
+}
+
+fn text(words: &str) -> Value {
+    json!({"type": "paragraph", "content": [{"type": "text", "text": words}]})
+}
+
+fn cell(words: &str) -> Value {
+    json!({"type": "tableCell", "content": [text(words)]})
+}
+
+fn heading_and_table() -> Value {
+    doc(&json!([
+        {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Refund rules"}]},
+        text("A plain paragraph"),
+        {"type": "table", "content": [
+            {"type": "tableRow", "content": [cell("Cell A1"), cell("Cell B1")]},
+            {"type": "tableRow", "content": [cell("Cell A2"), cell("Cell B2")]}
+        ]}
+    ]))
+}
+
+#[test]
+fn a_row_click_shows_that_ticket_in_detail() {
+    let (mut harness, _, _) = window_answering("td-click.json", vec![Ok(stages_world())]);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, NONE_PICKED, rect));
+    assert!(!in_rect(&harness, STORY, rect));
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, STORY, rect), "its title");
+    assert!(in_rect(&harness, "Description", rect), "its body");
+    assert!(
+        in_rect(&harness, "A refund never exceeds the amount captured", rect),
+        "its description's words"
+    );
+    assert!(!in_rect(&harness, NONE_PICKED, rect));
+}
+
+#[test]
+fn detail_on_my_tickets_never_shows_the_picked_pr() {
+    let harness = prs_window("tickets.json", Pane::Tickets);
+    let rect = detail(&harness);
+    assert!(!in_rect(&harness, PR_TITLE, rect));
+    assert!(in_rect(&harness, NONE_PICKED, rect));
+}
+
+#[test]
+fn no_stages_or_expand_on_a_ticket_or_pr_row() {
+    let (harness, _, _) = window_answering("td-rows.json", vec![Ok(stages_world())]);
+    assert_eq!(buttons(&harness, "Stages"), [], "no ticket row has Stages");
+    assert_eq!(buttons(&harness, "Expand ticket"), []);
+    let harness = prs_window("prs.json", Pane::List);
+    let list = harness
+        .state()
+        .pane_rect(Pane::List)
+        .expect("My PRs is drawn");
+    let stages = buttons(&harness, "Stages");
+    assert!(
+        !stages.is_empty(),
+        "the PR's Stages is in Detail's card bar"
+    );
+    assert!(stages.iter().all(|one| !list.contains_rect(*one)));
+    assert_eq!(buttons(&harness, "Expand ticket"), []);
+}
+
+#[test]
+fn stages_and_expand_in_the_detail_head_open_what_they_opened() {
+    let (mut harness, _, handles) = window_answering("td-head.json", vec![Ok(stages_world())]);
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    for words in ["Stages", "Expand ticket"] {
+        assert!(
+            buttons(&harness, words)
+                .iter()
+                .all(|one| rect.contains_rect(*one)),
+            "{words} is in the Detail head"
+        );
+    }
+    press(&mut harness, "Stages");
+    assert_eq!(*handles.stages.lock().unwrap(), ["ticket:API-212"]);
+    press(&mut harness, "Close Stages");
+    press(&mut harness, "Expand ticket");
+    let expand = harness
+        .state()
+        .state
+        .expand
+        .as_ref()
+        .map(|view| view.key.as_str());
+    assert_eq!(expand, Some("API-212"));
+    assert!(harness
+        .query_all_by_label("Close the ticket")
+        .next()
+        .is_some());
+}
+
+#[test]
+fn a_ticket_with_no_map_has_no_stages_in_its_detail() {
+    let (mut harness, _, _) = window_answering("td-nomap.json", vec![Ok(stages_world())]);
+    pick(&mut harness, "Answer the bank");
+    assert_eq!(buttons(&harness, "Stages"), []);
+    assert_eq!(buttons(&harness, "Expand ticket").len(), 1);
+}
+
+#[test]
+fn a_table_and_a_heading_draw_as_a_table_and_a_heading() {
+    let markdown = AdfMark::markdown(&heading_and_table());
+    assert!(
+        markdown.lines().any(|line| line == "## Refund rules"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.lines().any(|line| line == "| Cell A1 | Cell B1 |"),
+        "{markdown}"
+    );
+    let mut world = stages_world();
+    world
+        .row_mut("API-212")
+        .and_then(|row| row.side.as_mut())
+        .expect("the story has a side")
+        .doc = heading_and_table();
+    let (mut harness, _, _) = window_answering("td-table.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    let at = |words: &str| harness.get_by_label(words).rect();
+    let (a1, b1) = (at("Cell A1"), at("Cell B1"));
+    assert!((a1.center().y - b1.center().y).abs() < 1.0, "one row");
+    assert!(b1.left() > a1.right(), "two cells side by side");
+    assert!(at("Cell A2").top() >= a1.bottom(), "the next row under it");
+    assert!(
+        at("Refund rules").height() > at("A plain paragraph").height(),
+        "a heading is larger than a paragraph"
+    );
+}
+
+#[test]
+fn an_unsafe_link_is_plain_text() {
+    let link = |href: &str| {
+        doc(&json!([{"type": "paragraph", "content": [
+            {"type": "text", "text": "the PR", "marks": [{"type": "link", "attrs": {"href": href}}]}
+        ]}]))
+    };
+    assert_eq!(
+        AdfMark::markdown(&link("https://example.com/pull/7")),
+        "[the PR](https://example.com/pull/7)\n"
+    );
+    assert_eq!(AdfMark::markdown(&link("javascript:alert(1)")), "the PR\n");
+    let card = |url: &str| {
+        doc(&json!([{"type": "paragraph", "content": [
+            {"type": "inlineCard", "attrs": {"url": url}}
+        ]}]))
+    };
+    assert_eq!(
+        AdfMark::markdown(&card("https://jira.example/browse/API-1")),
+        "[https://jira.example/browse/API-1](https://jira.example/browse/API-1)\n"
+    );
+    assert!(!AdfMark::markdown(&card("javascript:alert(1)")).contains("]("));
+}
+
+#[test]
+fn jiras_nodes_read_into_markdown_and_none_is_left_as_raw_adf() {
+    let body = doc(&json!([
+        {"type": "paragraph", "content": [
+            {"type": "mention", "attrs": {"text": "@Sam"}},
+            {"type": "text", "text": " and "},
+            {"type": "emoji", "attrs": {"shortName": ":tada:", "text": "\u{1f389}"}},
+            {"type": "status", "attrs": {"text": "DONE"}}
+        ]},
+        {"type": "orderedList", "content": [{"type": "listItem", "content": [
+            text("first"),
+            {"type": "bulletList", "content": [{"type": "listItem", "content": [text("inner")]}]}
+        ]}]},
+        {"type": "codeBlock", "content": [{"type": "text", "text": "settle(bet)"}]},
+        {"type": "panel", "attrs": {"panelType": "info"}, "content": [text("a note")]},
+        {"type": "expand", "attrs": {"title": "More"}, "content": [text("hidden words")]},
+        {"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "9"}}]},
+        {"type": "rule"},
+        {"type": "taskList", "attrs": {"localId": "t"}, "content": [
+            {"type": "taskItem", "attrs": {"state": "TODO"}, "content": [{"type": "text", "text": "call the bank"}]},
+            {"type": "taskItem", "attrs": {"state": "DONE"}, "content": [
+                {"type": "text", "text": "sign"},
+                {"type": "hardBreak"},
+                {"type": "text", "text": "twice"}
+            ]}
+        ]},
+        {"type": "decisionList", "content": [
+            {"type": "decisionItem", "attrs": {"state": "DECIDED"}, "content": [{"type": "text", "text": "ship it"}]}
+        ]}
+    ]));
+    let markdown = AdfMark::markdown(&body);
+    let lines: Vec<&str> = markdown.lines().collect();
+    for line in [
+        "call the bank",
+        "twice",
+        "ship it",
+        "@Sam and \u{1f389}DONE",
+        "1. first",
+        "    - inner",
+        "```",
+        "settle(bet)",
+        "> a note",
+        "hidden words",
+        "---",
+    ] {
+        assert!(lines.contains(&line), "{line:?} in {markdown}");
+    }
+    assert!(!markdown.contains("adf:"), "{markdown}");
+    assert!(!markdown.contains("attachment:"), "a picture is left out");
+    assert_eq!(AdfMark::markdown(&json!("two\nlines")), "two\nlines");
+    assert_eq!(AdfMark::markdown(&Value::Null), "");
+}
+
+#[test]
+fn every_word_in_a_table_cell_stays_in_its_cell() {
+    let in_cell = |content: Value| json!({"type": "tableCell", "content": [content]});
+    let body = doc(
+        &json!([{"type": "table", "content": [{"type": "tableRow", "content": [
+            in_cell(json!({"type": "bulletList", "content": [
+                {"type": "listItem", "content": [text("one")]},
+                {"type": "listItem", "content": [text("two")]}
+            ]})),
+            in_cell(json!({"type": "heading", "attrs": {"level": 3}, "content": [{"type": "text", "text": "Head"}]})),
+            in_cell(json!({"type": "codeBlock", "content": [{"type": "text", "text": "run()"}]})),
+            in_cell(json!({"type": "panel", "attrs": {"panelType": "info"}, "content": [text("note")]}))
+        ]}]}]),
+    );
+    let markdown = AdfMark::markdown(&body);
+    assert!(
+        markdown
+            .lines()
+            .any(|line| line == "| one two | Head | run() | note |"),
+        "{markdown}"
+    );
+}
+
+fn picture(file: &str, palette: &'static Palette) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let (mut harness, _, _) = window_answering(file, vec![Ok(stages_world())]);
+    pick(&mut harness, STORY);
+    theme::install(&harness.ctx, palette);
+    harness.run_steps(6);
+    let image = harness.render().expect("draw the window");
+    let folder = Path::new(&folder);
+    std::fs::create_dir_all(folder).unwrap();
+    image.save(folder.join(file)).unwrap();
+}
+
+#[test]
+fn ticket_detail_dark_picture() {
+    picture("ticket-detail-dark.png", &theme::SPRING_NIGHT);
+}
+
+#[test]
+fn ticket_detail_light_picture() {
+    picture("ticket-detail-light.png", &SPRING);
+}
+
+#[test]
+fn typed_markdown_characters_draw_as_typed() {
+    let paragraph = |inline: Value| json!({"type": "paragraph", "content": [inline]});
+    let body = doc(&json!([
+        text("a *b* c"),
+        text("# not a heading"),
+        text("1. not a list"),
+        text("[notes](file:///etc/hosts) and <smb://host/x>"),
+        {"type": "table", "content": [{"type": "tableRow", "content": [cell("x _y_ z")]}]},
+        paragraph(json!({"type": "mention", "attrs": {"text": "@*Sam*"}})),
+        paragraph(json!({"type": "status", "attrs": {"text": "[DONE](file:///x)"}})),
+        paragraph(json!({"type": "text", "text": "keep(*it*)", "marks": [{"type": "code"}]})),
+        {"type": "codeBlock", "content": [{"type": "text", "text": "x = *y*"}]},
+        paragraph(json!({"type": "text", "text": "the PR", "marks": [{"type": "link", "attrs": {"href": "https://a.example/p) [z](file:///etc"}}]}))
+    ]));
+    let markdown = AdfMark::markdown(&body);
+    for formatting in ["*b*", "_y_", "*Sam*", "](file:", "<smb:", "# not"] {
+        assert!(
+            !markdown.contains(formatting),
+            "{formatting:?} in {markdown}"
+        );
+    }
+    assert!(
+        !markdown.lines().any(|line| line.starts_with("1.")),
+        "{markdown}"
+    );
+    assert!(markdown.contains("`keep(*it*)`"), "{markdown}");
+    assert!(markdown.lines().any(|line| line == "x = *y*"), "{markdown}");
+    assert!(!AdfMark::markdown(&json!("*a*")).contains("*a*"));
+    let mut world = stages_world();
+    world
+        .row_mut("API-212")
+        .and_then(|row| row.side.as_mut())
+        .expect("the story has a side")
+        .doc = doc(&json!([text("a *b* c")]));
+    let (mut harness, _, _) = window_answering("td-typed.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    let stars = harness.query_all_by_label_contains("*").count();
+    assert!(stars > 0, "the stars are drawn as typed");
+}

@@ -53,14 +53,16 @@ impl TicketChats {
         }
     }
 
+    pub fn unread(&self, key: &str) -> bool {
+        self.of(key)
+            .filter(|chat| chat.unread)
+            .is_some_and(|chat| self.looked.get(key) != Some(&chat.last))
+    }
+
     pub fn mark(&self, actions: &mut [RowAction], key: &str) {
-        let Some(chat) = self.of(key).filter(|chat| chat.unread) else {
-            return;
-        };
-        if self.looked.get(key) == Some(&chat.last) {
-            return;
+        if self.unread(key) {
+            actions.iter_mut().for_each(RowAction::unread);
         }
-        actions.iter_mut().for_each(RowAction::unread);
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, asked: &str) {

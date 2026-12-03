@@ -1,0 +1,222 @@
+use serde_json::{json, Map, Value};
+
+const BLOCKS: [&str; 11] = [
+    "doc",
+    "paragraph",
+    "heading",
+    "codeBlock",
+    "bulletList",
+    "orderedList",
+    "listItem",
+    "blockquote",
+    "rule",
+    "table",
+    "tableRow",
+];
+
+const CELLS: [&str; 2] = ["tableHeader", "tableCell"];
+
+const INLINE_NODES: [&str; 2] = ["text", "hardBreak"];
+
+const MEDIA: [&str; 4] = ["mediaSingle", "mediaGroup", "media", "mediaInline"];
+
+const SAFE: [&str; 3] = ["http://", "https://", "mailto:"];
+
+const INLINE: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '~', '&'];
+
+const LINE_START: [char; 3] = ['-', '+', '='];
+
+const HREF: [char; 6] = [' ', '(', ')', '<', '>', '\\'];
+
+pub struct AdfMark;
+
+impl AdfMark {
+    pub fn markdown(doc: &Value) -> String {
+        match doc {
+            Value::String(words) => Self::escaped(words),
+            Value::Object(_) => jc_adf::to_markdown(&json!({
+                "type": "doc",
+                "content": Self::nodes(doc),
+            })),
+            _ => String::new(),
+        }
+    }
+
+    fn nodes(parent: &Value) -> Vec<Value> {
+        parent["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(Self::node)
+            .collect()
+    }
+
+    fn node(node: &Value) -> Vec<Value> {
+        let kind = node["type"].as_str().unwrap_or("");
+        let attr = |name: &str| node["attrs"][name].as_str().map(str::to_string);
+        match kind {
+            "text" => vec![Self::text(node)],
+            "panel" => vec![Self::with_content(node, "blockquote")],
+            "mention" => Self::words(attr("text")),
+            "emoji" => Self::words(attr("text").or_else(|| attr("shortName"))),
+            "inlineCard" => Self::card(attr("url")),
+            "hardBreak" | "codeBlock" => vec![node.clone()],
+            _ if MEDIA.contains(&kind) => Vec::new(),
+            _ if CELLS.contains(&kind) => vec![Self::cell(node, kind)],
+            _ if BLOCKS.contains(&kind) => vec![Self::with_content(node, kind)],
+            _ if node["content"].is_array() => Self::paragraphs(&Self::nodes(node)),
+            _ => Self::words(attr("text")),
+        }
+    }
+
+    fn with_content(node: &Value, kind: &str) -> Value {
+        let mut kept = node.as_object().cloned().unwrap_or_default();
+        kept.insert("type".into(), kind.into());
+        if node["content"].is_array() {
+            kept.insert("content".into(), Self::nodes(node).into());
+        }
+        Value::Object(kept)
+    }
+
+    fn cell(node: &Value, kind: &str) -> Value {
+        let mut kept = Self::with_content(node, kind);
+        let blocks: Vec<Value> = kept["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(Self::flat)
+            .collect();
+        kept["content"] = blocks.into();
+        kept
+    }
+
+    fn flat(block: &Value) -> Vec<Value> {
+        let content = block["content"].as_array().cloned().unwrap_or_default();
+        if block["type"] == "codeBlock" {
+            let words: String = content
+                .iter()
+                .filter_map(|node| node["text"].as_str())
+                .collect();
+            return Self::paragraphs(&Self::words(Some(words)));
+        }
+        if content.iter().any(Self::inline) {
+            return Self::paragraphs(&content);
+        }
+        content.iter().flat_map(Self::flat).collect()
+    }
+
+    fn paragraphs(nodes: &[Value]) -> Vec<Value> {
+        nodes
+            .chunk_by(|one, next| Self::inline(one) && Self::inline(next))
+            .flat_map(|run| {
+                if Self::inline(&run[0]) {
+                    vec![json!({"type": "paragraph", "content": run})]
+                } else {
+                    run.to_vec()
+                }
+            })
+            .collect()
+    }
+
+    fn inline(node: &Value) -> bool {
+        INLINE_NODES.contains(&node["type"].as_str().unwrap_or(""))
+    }
+
+    fn text(node: &Value) -> Value {
+        let marks: Vec<Value> = node["marks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|mark| mark["type"] != "link" || Self::safe(&mark["attrs"]["href"]))
+            .map(Self::link)
+            .collect();
+        let words = node["text"].as_str().unwrap_or("");
+        let code = marks.iter().any(|mark| mark["type"] == "code");
+        let mut kept = Map::new();
+        kept.insert("type".into(), "text".into());
+        kept.insert(
+            "text".into(),
+            if code {
+                words.into()
+            } else {
+                Self::escaped(words).into()
+            },
+        );
+        kept.insert("marks".into(), marks.into());
+        Value::Object(kept)
+    }
+
+    fn words(text: Option<String>) -> Vec<Value> {
+        text.filter(|words| !words.is_empty())
+            .map(|words| json!({"type": "text", "text": Self::escaped(&words)}))
+            .into_iter()
+            .collect()
+    }
+
+    fn card(url: Option<String>) -> Vec<Value> {
+        let Some(url) = url.filter(|url| !url.is_empty()) else {
+            return Vec::new();
+        };
+        if !Self::safe(&Value::String(url.clone())) {
+            return Self::words(Some(url));
+        }
+        vec![json!({
+            "type": "text",
+            "text": Self::escaped(&url),
+            "marks": [{"type": "link", "attrs": {"href": Self::href(&url)}}],
+        })]
+    }
+
+    fn safe(href: &Value) -> bool {
+        let lower = href.as_str().unwrap_or("").to_ascii_lowercase();
+        SAFE.iter().any(|start| lower.starts_with(start))
+    }
+
+    fn link(mark: &Value) -> Value {
+        let mut kept = mark.clone();
+        if let Some(href) = mark["attrs"]["href"].as_str() {
+            kept["attrs"]["href"] = Self::href(href).into();
+        }
+        kept
+    }
+
+    fn href(url: &str) -> String {
+        url.chars()
+            .map(|letter| {
+                if HREF.contains(&letter) {
+                    format!("%{:02X}", letter as u32)
+                } else {
+                    letter.to_string()
+                }
+            })
+            .collect()
+    }
+
+    fn escaped(words: &str) -> String {
+        words
+            .split('\n')
+            .map(Self::escaped_line)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn escaped_line(line: &str) -> String {
+        let body = line.trim_start_matches(' ');
+        let start = line.len() - body.len();
+        let digits = body.chars().take_while(char::is_ascii_digit).count();
+        let marker = match body[digits..].chars().next() {
+            Some(letter) if digits == 0 && LINE_START.contains(&letter) => Some(start),
+            Some('.' | ')') if digits > 0 => Some(start + digits),
+            _ => None,
+        };
+        line.char_indices()
+            .map(|(at, letter)| {
+                if INLINE.contains(&letter) || marker == Some(at) {
+                    format!("&#{};", letter as u32)
+                } else {
+                    letter.to_string()
+                }
+            })
+            .collect()
+    }
+}

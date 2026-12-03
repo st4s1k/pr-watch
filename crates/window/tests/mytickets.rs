@@ -153,7 +153,7 @@ fn the_pane_reads_the_kept_list_then_jira_once() {
         [TicketsRead::Kept, TicketsRead::Opened],
         "the kept list, then Jira once after the first answer, and no other"
     );
-    harness.get_by_label("Rotate the keys of the upload client");
+    harness.get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client");
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn a_failed_read_keeps_the_last_rows_and_says_why() {
     );
     assert_eq!(reads_of(&reads).len(), 2, "the kept list, then Jira");
     harness.get_by_label_contains("prw serve answered HTTP 500");
-    harness.get_by_label("Rotate the keys of the upload client");
+    harness.get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client");
 }
 
 #[test]
@@ -229,14 +229,14 @@ fn a_story_click_shows_its_subtasks() {
         .query_by_label("Keep the old keys for one release")
         .is_none());
     harness
-        .get_by_label("Rotate the keys of the upload client")
+        .get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client")
         .click();
     harness.run_steps(3);
-    harness.get_by_label("Keep the old keys for one release");
+    harness.get_by_role_and_label(egui::Role::Button, "Keep the old keys for one release");
     harness.get_by_label("Drop the old keys");
 
     harness
-        .get_by_label("Rotate the keys of the upload client")
+        .get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client")
         .click();
     harness.run_steps(3);
     assert!(
@@ -464,7 +464,7 @@ fn a_pick_the_answer_lacks_is_shown_when_a_later_answer_lists_it() {
         .state
         .folds
         .open(&Folds::ticket("API-31"), false));
-    harness.get_by_label("Drop the old keys");
+    harness.get_by_role_and_label(egui::Role::Button, "Drop the old keys");
 }
 
 #[test]
@@ -558,14 +558,18 @@ fn a_started_ticket_opens_to_its_steps_plan_and_stop() {
         harness.query_by_label(BUILD_STEPS).is_none(),
         "closed: no bar"
     );
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);
     harness.get_by_label("A event with ce_type a-b.v1 adds it");
     harness.get_by_label("A voided order is flagged");
     harness.get_by_role_and_label(egui::Role::Link, "Stop");
 
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert!(
         harness.query_by_label(BUILD_STEPS).is_none(),
@@ -579,7 +583,9 @@ fn a_started_ticket_opens_to_its_steps_plan_and_stop() {
 #[test]
 fn stop_asks_first_and_sends_once() {
     let (mut harness, reads, actions) = started_window("started-stop.json");
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness
         .get_by_role_and_label(egui::Role::Link, "Stop")
@@ -628,7 +634,9 @@ fn stop_says_stopping_after_its_yes_until_the_answer() {
     let (mut harness, _, handles) =
         window_answering("started-stopping.json", vec![Ok(started_world())]);
     *handles.answer.lock().unwrap() = None;
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness
         .get_by_role_and_label(egui::Role::Link, "Stop")
@@ -674,7 +682,9 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
         Ok(stopped_world()),
     ];
     let (mut harness, _, actions) = window_with("started-stopped.json", answers);
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);
     harness
@@ -719,12 +729,12 @@ fn a_started_story_shows_no_bar_and_its_worked_subtask_shows_its_own() {
         "the story's card carries no bar of its subtask"
     );
     harness
-        .get_by_label("Show the void flag on the page")
+        .get_by_role_and_label(egui::Role::Button, "Show the void flag on the page")
         .click();
     harness.run_steps(3);
     let bar = harness.get_by_label(BUILD_STEPS).rect();
     let row = harness
-        .get_by_label("Show the void flag on the page")
+        .get_by_role_and_label(egui::Role::Button, "Show the void flag on the page")
         .rect();
     assert!(bar.min.y >= row.max.y, "the bar stands under its own row");
 }
@@ -773,7 +783,7 @@ fn the_step_line_hides_while_the_row_is_open() {
     let (mut harness, _, _) = started_window("started-step-line.json");
     let high = |harness: &Harness<'static, App>| {
         harness
-            .get_by_label("Void the market state")
+            .get_by_role_and_label(egui::Role::Button, "Void the market state")
             .rect()
             .height()
     };
@@ -783,14 +793,18 @@ fn the_step_line_hides_while_the_row_is_open() {
         theme::ROW * 3.0,
         "first line, owner line, step line"
     );
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert_eq!(
         high(&harness),
         theme::ROW * 2.0,
         "the bar under the row says the step: its line goes"
     );
-    harness.get_by_label("Void the market state").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Void the market state")
+        .click();
     harness.run_steps(3);
     assert_eq!(
         high(&harness),
@@ -838,7 +852,7 @@ fn a_status_fold_press_stays_when_a_new_answer_lands() {
 fn a_story_opened_stays_open_when_a_new_answer_lands() {
     let (mut harness, _) = tickets_window("story-stays.json", vec![]);
     harness
-        .get_by_label("Rotate the keys of the upload client")
+        .get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client")
         .click();
     harness.run_steps(3);
     harness.get_by_label("Drop the old keys");
@@ -910,12 +924,17 @@ const STORY: &str = "Rotate the keys of the upload client";
 const SUBTASK: &str = "Keep the old keys for one release";
 
 fn height(harness: &Harness<'static, App>, title: &str) -> f32 {
-    harness.get_by_label(title).rect().height()
+    harness
+        .get_by_role_and_label(egui::Role::Button, title)
+        .rect()
+        .height()
 }
 
 fn story_open(name: &str) -> Harness<'static, App> {
     let (mut harness, _) = tickets_window(name, vec![]);
-    harness.get_by_label(STORY).click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, STORY)
+        .click();
     harness.run_steps(3);
     harness
 }
@@ -924,11 +943,15 @@ fn story_open(name: &str) -> Harness<'static, App> {
 fn a_subtask_with_prs_opens_to_a_row_per_pr() {
     let mut harness = story_open("subtask-prs.json");
     assert!(harness.query_by_label("PR #194").is_none());
-    harness.get_by_label(SUBTASK).click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, SUBTASK)
+        .click();
     harness.run_steps(3);
     harness.get_by_label("PR #194");
     harness.get_by_label("PR #197 · merged");
-    harness.get_by_label(SUBTASK).click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, SUBTASK)
+        .click();
     harness.run_steps(3);
     assert!(
         harness.query_by_label("PR #197 · merged").is_none(),
@@ -944,7 +967,9 @@ fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
         theme::ROW * 2.0,
         "first line, PR line"
     );
-    harness.get_by_label(SUBTASK).click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, SUBTASK)
+        .click();
     harness.run_steps(3);
     assert_eq!(
         height(&harness, SUBTASK),

@@ -474,6 +474,7 @@ impl App {
 
     fn poll_tickets(&mut self, now: f64) {
         let landed = self.state.tickets.poll(&*self.prw, now);
+        self.state.tickets.follow_pick(&*self.prw);
         if landed && !self.state.tickets.is_reading() {
             self.state.pending.listed(Listed::Tickets);
         }
@@ -1325,6 +1326,7 @@ impl App {
             focused: &mut self.focused,
             pane_rects: &mut self.pane_rects,
             asked: Asked::default(),
+            view: self.frame.view,
         };
         let seen = SlotPanels {
             frame: &self.frame,

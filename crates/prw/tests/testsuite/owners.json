@@ -147,7 +147,7 @@
       "wildcard_own_enum": 4
     },
     "errors": {
-      "contains_as_str": 2
+      "contains_as_str": 1
     },
     "fix": {
       "contains_as_str": 8,

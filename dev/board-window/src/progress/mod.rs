@@ -137,10 +137,7 @@ impl Progress {
             Lines::released(&self.more.released, &self.look.said(&self.at.zoned)),
             Lines::section("Running now", RunningNow::lines(&self.board, &self.more)),
             Lines::section("Needs your answer", needs),
-            Lines::section(
-                "Usage",
-                UsageWords::lines(&usage, self.at.zoned.time_zone()),
-            ),
+            Lines::section("Usage", UsageWords::lines(&usage)),
         ])
     }
 

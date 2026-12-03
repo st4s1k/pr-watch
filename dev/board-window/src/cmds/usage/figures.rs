@@ -4,7 +4,7 @@ use super::logs::{Logs, Row};
 use super::look::Pace;
 use super::week::{Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
-use crate::reader::gaterule::{Gate, Mode};
+use crate::reader::gaterule::Gate;
 use crate::Error;
 use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
@@ -24,17 +24,10 @@ pub struct Figures {
     pub opens: String,
     pub free: bool,
     pub estimated: bool,
-    pub builds: Option<f64>,
-    pub from: Option<f64>,
-    pub allowed: Option<f64>,
-    pub day: Option<f64>,
-    pub day_rate: Option<f64>,
     #[serde(default)]
     pub read_at: String,
     #[serde(default)]
     pub left_a_day: Option<f64>,
-    #[serde(default)]
-    pub no_limit: bool,
     #[serde(default)]
     pub plan: String,
     #[serde(default)]
@@ -131,13 +124,7 @@ impl Figures {
             opens: time(pace.opens),
             free: pace.free,
             estimated: r.source != Source::Live,
-            builds: pace.builds,
-            from: pace.from,
-            allowed: pace.allowed,
-            day: pace.day,
-            day_rate: pace.day_rate,
             read_at: r.read_at.map_or(String::new(), |at| w.said(at, "%a %H:%M")),
-            no_limit: pace.no_limit,
             plan: r.plan.as_deref().map_or(String::new(), Figures::shown),
             no_window: r.no_window,
             extra_used: extra.as_ref().map(|e| e.used),
@@ -171,30 +158,7 @@ impl Figures {
         }
     }
 
-    fn builds_part(&self, g: &Gate) -> String {
-        let Some(builds) = self.builds else {
-            return String::new();
-        };
-        let (allowed, from) = (
-            self.allowed.unwrap_or_default(),
-            self.from.unwrap_or_default(),
-        );
-        match g.mode {
-            Mode::Rate if g.from_now() => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % a day from now)", g.rate),
-            Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % at the start, {} % a day)", g.rate_start, g.rate),
-            Mode::AutoDaily => format!(
-                ", builds {builds:.1} % of their {allowed:.1} % today (from {from:.1} %, {:.1} % a day), you about {:.1} % a work day",
-                self.day_rate.unwrap_or_default(),
-                self.day.unwrap_or_default()
-            ),
-            Mode::Auto if self.no_limit => format!(", builds {builds:.1} % of their {allowed:.1} % (they have no limit until {})", self.reset()),
-            Mode::Auto => format!(", builds {builds:.1} % of their {allowed:.1} % ({:.1} % under the calendar)", self.calendar.unwrap_or_default() - allowed),
-            Mode::Budget => format!(", builds {builds:.1} % of their {} %", g.budget),
-            _ => String::new(),
-        }
-    }
-
-    pub fn second(&self, g: &Gate) -> String {
+    pub fn second(&self) -> String {
         let plan = if self.plan.is_empty() {
             String::new()
         } else {
@@ -214,7 +178,6 @@ impl Figures {
             self.calendar.unwrap_or_default(),
             self.pace
         );
-        s += &self.builds_part(g);
         if !self.back.is_empty() {
             let _ = write!(s, ", on pace again about {}", self.back);
         }

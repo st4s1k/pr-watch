@@ -5,7 +5,6 @@ use crate::limits::Limits;
 use crate::parts::record;
 use crate::paths::Paths;
 use crate::read::{list, num, point, points};
-use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::theme::{
     regular, semibold, AMBER, BUILDS, GREEN, PRWATCH, RED, SESSIONS, SMALL, TEXT, TEXT2, TEXT3,
@@ -25,24 +24,14 @@ pub struct WeekChart;
 
 impl WeekChart {
     pub fn legend(u: &Usage) -> Vec<Swatch> {
-        let weeks_line = u.gate.mode == Mode::Line;
         let mut all = vec![
             Swatch::line("Week used", UsageCard::tone(u).colour()),
             Swatch::line("Builds", BUILDS),
             Swatch::line("PR Watch", PRWATCH),
             Swatch::line("Calendar", TEXT3),
-            Swatch::dashed(
-                if weeks_line {
-                    "Week's line"
-                } else {
-                    "Builds' line"
-                },
-                BUILDS,
-            ),
+            Swatch::dashed("Week's line", BUILDS),
         ];
-        if !weeks_line {
-            all.push(Swatch::dashed("Builds stop", RED));
-        }
+        all.push(Swatch::dashed("Builds stop", RED));
         all.push(Swatch::dashed("The week allows", TEXT2));
         for (key, name, colour) in [("pause", "Pause", AMBER), ("go_on", "Go on", GREEN)] {
             if !Self::chart(u)["limits"][key].is_null() {
@@ -116,16 +105,11 @@ impl WeekChart {
 
     pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let chart = Self::chart(u);
-        let plan = &chart["plan"];
         let limits = &chart["limits"];
         let lit = ui
             .ctx()
             .data(|d| d.get_temp::<f64>(Self::lit_id()))
             .and_then(|x| Self::day_at(u, x).cloned());
-        let plan_lines = list(&plan["line"])
-            .iter()
-            .map(|piece| points(piece).into_iter().filter(|q| q[0] >= 0.0).collect())
-            .collect();
         let extra = Self::series(u, "extra");
         let extra_label = (!extra.is_empty()).then(|| {
             Self::cap(u).map_or_else(|| WeekAxis::when(100.0), |c| format!("{} cap", money(c)))
@@ -139,10 +123,10 @@ impl WeekChart {
                 .as_ref()
                 .map(|d| [num(d, "from").max(0.0), num(d, "to").min(100.0)]),
             staircase: Self::staircase(u),
-            plan_lines,
+            plan_lines: vec![],
             week_line: points(&chart["week_line"]),
             quiet_from: limits["quiet"].as_f64(),
-            free_at: limits["free"].as_f64(),
+            free_at: None,
             pause_line: points(&limits["pause"]),
             go_on_line: points(&limits["go_on"]),
             ring: point(&limits["ring"]),
@@ -153,7 +137,7 @@ impl WeekChart {
             builds: Self::series(u, "builds"),
             used: Self::series(u, "points"),
             ahead: points(&chart["zig"]),
-            wait_dot: point(&plan["dot"]),
+            wait_dot: None,
             run_out: Self::runs_out(u).map(|x| RunOut {
                 x,
                 label: WeekAxis::when(x),

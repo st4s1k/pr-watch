@@ -5,7 +5,6 @@ use super::runners::Runners;
 use super::series::Series;
 use super::sessions::Biggest;
 use super::{World, HOUR, WEEK};
-use crate::reader::gaterule::Gate;
 use std::collections::BTreeMap;
 
 const M: f64 = 1e6;
@@ -36,7 +35,6 @@ impl Report {
 
     pub fn text(w: &World, now: i64) -> String {
         let rows = Logs::new(w).since(now - WEEK);
-        let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
         let total = |since: i64| Row::sum(&rows, |r| r.at >= since) / M;
         let mut out = vec![format!(
             "last 5 h {:.1} M · today {:.1} M · 7 days {:.1} M units",
@@ -46,7 +44,7 @@ impl Report {
         )];
         let figures = Figures::of(w, now, &rows);
         out.push(match &figures {
-            Ok((f, _, _)) => f.second(&g),
+            Ok((f, _, _)) => f.second(),
             Err(why) => format!("  ({why})"),
         });
         out.push(format!("per day: {}", Report::per_day(w, &rows)));

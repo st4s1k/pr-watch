@@ -156,9 +156,8 @@ fn mode_read(mode: Mode, past: bool) -> serde_json::Value {
     let mut u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
     let g = &mut u.gate;
     (g.mode, g.points, g.gap, g.pause_start, g.corner) = (mode, 10.0, 2.0, 2.0, 1.0);
-    (g.keep, g.keep_day, g.budget, g.rate, g.start) = (10.0, 8.0, 40.0, 5.0, 5.0);
-    (g.under, g.free_day, g.free_hour) = (10.0, 5.0, 17.0);
-    u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0);
+    g.keep_day = 8.0;
+    u.keep = (mode == Mode::Workdays).then_some(10.0);
     read["usage"] = serde_json::json!(u);
     if past {
         let series = &mut read["usage"]["series"]["Ok"];

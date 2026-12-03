@@ -17,9 +17,8 @@ fn read(mode: Mode) -> (Value, Usage) {
     let mut u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
     let g = &mut u.gate;
     (g.mode, g.points, g.gap, g.pause_start, g.corner) = (mode, 10.0, 2.0, 2.0, 1.0);
-    (g.keep, g.keep_day, g.budget, g.rate, g.start) = (10.0, 8.0, 40.0, 5.0, 5.0);
-    (g.under, g.free_day, g.free_hour) = (10.0, 5.0, 17.0);
-    u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0);
+    g.keep_day = 8.0;
+    u.keep = (mode == Mode::Workdays).then_some(10.0);
     read["usage"] = json!(u);
     Chart::fill_in(&mut read, &tz());
     let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
@@ -39,31 +38,16 @@ fn each_mode_has_only_its_own_limits() {
             (calendar, calendar),
             "{name}: pause and go on"
         );
-        let quiet = matches!(mode, Mode::Calendar | Mode::Budget | Mode::Rate);
-        assert_eq!(has(&l["quiet"]), quiet, "{name}: quiet");
-        assert_eq!(has(&l["free"]), mode == Mode::Auto, "{name}: free");
-        let steps = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily);
+        assert_eq!(has(&l["quiet"]), calendar, "{name}: quiet");
+        let steps = mode == Mode::Workdays;
         assert_eq!(!chart["steps"].is_null(), steps, "{name}: steps");
-        let plan = matches!(
-            mode,
-            Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily
-        );
-        assert_eq!(
-            !list(&chart["plan"]["line"]).is_empty(),
-            plan,
-            "{name}: the builds' line"
-        );
-        assert_eq!(
-            !chart["week_line"].is_null(),
-            mode == Mode::Line,
-            "{name}: the week's line"
-        );
+        assert!(!chart["week_line"].is_null(), "{name}: the week's line");
     }
 }
 
 #[test]
 fn the_weeks_line_runs_from_the_week_used_to_100_at_the_reset() {
-    let (read, u) = read(Mode::Line);
+    let (read, u) = read(Mode::Calendar);
     let line = points(&read["usage"]["chart"]["week_line"]);
     let used = u.used().expect("a week read");
     assert_eq!(line.len(), 2);
@@ -76,24 +60,18 @@ fn the_weeks_line_runs_from_the_week_used_to_100_at_the_reset() {
 }
 
 #[test]
-fn the_legend_names_the_weeks_line_and_drops_builds_stop() {
-    let names = |mode| {
-        WeekChart::legend(&read(mode).1)
+fn the_legend_names_the_weeks_line_in_every_mode() {
+    for mode in MODES {
+        let names: Vec<_> = WeekChart::legend(&read(mode).1)
             .into_iter()
             .map(|s| s.name)
-            .collect::<Vec<_>>()
-    };
-    let (line, rate) = (names(Mode::Line), names(Mode::Rate));
-    assert!(
-        line.contains(&"Week's line".to_string())
-            && !line.contains(&"Builds' line".to_string())
-            && !line.contains(&"Builds stop".to_string()),
-        "{line:?}"
-    );
-    assert!(
-        rate.contains(&"Builds' line".to_string()) && rate.contains(&"Builds stop".to_string()),
-        "{rate:?}"
-    );
+            .collect();
+        assert!(
+            names.contains(&"Week's line".to_string())
+                && !names.contains(&"Builds' line".to_string()),
+            "{mode:?}: {names:?}"
+        );
+    }
 }
 
 #[test]
@@ -169,7 +147,7 @@ fn the_day_has_the_week_s_pause_line_cut_to_it() {
 #[test]
 fn the_top_is_the_monthly_cap_until_the_spend_passes_it() {
     let top = |high: f64| {
-        let (_, mut u) = read(Mode::Line);
+        let (_, mut u) = read(Mode::Calendar);
         let mut s = u.series().cloned().unwrap_or_default();
         s.points = vec![[0.0, 50.0]];
         (s.extra, s.extra_cap) = (vec![[10.0, 100.0], [20.0, high]], Some(50.0));
@@ -183,7 +161,7 @@ fn the_top_is_the_monthly_cap_until_the_spend_passes_it() {
 
 #[test]
 fn the_day_draws_the_extra_line_cut_to_it() {
-    let (read0, mut u) = read(Mode::Line);
+    let (read0, mut u) = read(Mode::Calendar);
     let days = |r: &Value| list(&r["usage"]["chart"]["days"]).to_vec();
     let today = days(&read0)
         .into_iter()

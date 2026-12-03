@@ -3,7 +3,7 @@ use crate::gatebox::tenth;
 use crate::paths::Paths;
 use crate::read::{list, num, points};
 use crate::reader::usage::Usage;
-use crate::theme::{AMBER, BUILDS, GREEN, RED};
+use crate::theme::{AMBER, GREEN, RED};
 use crate::weekchart::WeekChart;
 use egui_plot::PlotUi;
 use serde_json::Value;
@@ -49,19 +49,6 @@ impl LimitMarks {
                 words: format!("{} %", tenth(num(s, "y"))),
                 colour: RED,
                 y: num(s, "y"),
-            });
-        }
-        let piece = list(&u.chart["plan"]["line"]).iter().map(points).find(|q| {
-            q.first()
-                .zip(q.last())
-                .is_some_and(|(a, b)| a[0] <= now && now <= b[0])
-        });
-        if let Some(q) = piece {
-            let y = Paths(&q).height_at(now);
-            all.push(Tag {
-                words: format!("{} %", tenth(y)),
-                colour: BUILDS,
-                y,
             });
         }
         all

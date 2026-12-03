@@ -48,6 +48,7 @@ struct Timeline;
 impl Timeline {
     fn of(
         conn: &Connection,
+        reg: &Registry,
         cards: &[Card],
         watched: &[prw_core::settings::Repo],
     ) -> Result<Vec<Value>, Failure> {
@@ -58,9 +59,8 @@ impl Timeline {
             .filter(|row| !row.refused)
             .take(80)
             .map(|row| {
-                let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
                 let repo = PrKey::repo_of(&row.key).unwrap_or(&row.key);
-                let mut line = json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": repo});
+                let mut line = json!({"at": row.at, "kind": "event", "text": Recent::said(row, reg.table(&row.tbl)), "repo": repo});
                 if row.tbl == prw_pr::engine::PR {
                     let kind = Recent::kind_of(&row.event, &row.from);
                     line["kind"] = json!(kind);
@@ -287,7 +287,7 @@ pub fn status(
         "configured": state_dir.config().is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
         "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
-        "timeline": Timeline::of(conn, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
+        "timeline": Timeline::of(conn, reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
         "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
     }))

@@ -1,3 +1,5 @@
+use prw_core::door::MoveRow;
+use prw_core::table::TableDef;
 use serde_json::{json, Value};
 
 use crate::filenames::FileNames;
@@ -21,6 +23,20 @@ impl Recent {
             "fixed" => "recovered",
             _ => "other",
         }
+    }
+
+    pub fn said(row: &MoveRow, table: Option<&TableDef>) -> String {
+        let word = |id: &str| {
+            table
+                .and_then(|table| table.state(id))
+                .map_or_else(|| id.to_string(), |state| state.word.to_string())
+        };
+        let from = if row.from.is_empty() {
+            "New".to_string()
+        } else {
+            word(&row.from)
+        };
+        format!("{}: {from} → {} ({})", row.key, word(&row.to), row.by)
     }
 
     pub fn page(timeline: &Value, repo: Option<&str>, page: usize) -> Value {

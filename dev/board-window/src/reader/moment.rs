@@ -321,6 +321,13 @@ impl Moment {
         read.insert("holds".into(), json!(held));
         read.insert("settings".into(), json!(set));
         read.insert("watchdog".into(), json!(dog));
+        let health = kept
+            .read(&state.join(crate::watchdog::healthlook::FILE))
+            .map(|text| {
+                crate::watchdog::healthlook::HealthLook::problems_of(&text)
+                    .map_err(|why| why.to_string())
+            });
+        read.insert("health".into(), json!(health));
         read.insert("sessions".into(), json!(people));
         read.insert("log".into(), json!(lines));
         let unit = used.window_unit;

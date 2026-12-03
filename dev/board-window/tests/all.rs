@@ -173,7 +173,6 @@ mod stuckrows;
 mod systemsday;
 mod systemsrun;
 mod targetsweep;
-mod tell;
 mod testsjob;
 mod testsjobreal;
 mod testsloop;

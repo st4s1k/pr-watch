@@ -24,6 +24,7 @@ use crate::reader::usage::Usage;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
 use crate::runners::{APP_BUGS, APP_FEATURES};
+use crate::watchdog::healthlook::Found;
 use crate::Error;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -101,6 +102,13 @@ pub fn tests_job(r: &Value) -> Result<TestsJob, Error> {
 
 pub fn errors(r: &Value) -> Result<Errors, Error> {
     made(&r["errors"], "errors")
+}
+
+pub fn health(r: &Value) -> Result<Option<Vec<Found>>, Error> {
+    match &r["health"] {
+        Value::Null => Ok(None),
+        v => made(v, "health").map(Some),
+    }
 }
 
 pub fn released(r: &Value) -> Released {

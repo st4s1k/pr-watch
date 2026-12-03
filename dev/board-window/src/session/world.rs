@@ -194,10 +194,6 @@ impl Real {
         )
     }
 
-    fn tell(&self, text: &str) {
-        let _ = self.ship.tell_dev(text);
-    }
-
     pub fn fill(&self, text: &str) -> String {
         self.ship.filled(text)
     }
@@ -586,10 +582,9 @@ impl World for Real {
         let Some(log) = AgyLog::signed_in(&AgyLog::dir(&Self::home()), conversation, since) else {
             return false;
         };
-        let _ = Switches::antigravity(self.tools(), &["off".to_string()]);
+        Switches::off_for_sign_in(&self.state(), Timestamp::now());
         let said = "Antigravity ran on the Google sign-in, so it is off now";
         self.say(&format!("  {said} (agy log {log})"));
-        self.tell(&format!("{said}. Its log is {log}."));
         true
     }
 
@@ -610,7 +605,7 @@ impl World for Real {
     }
 
     fn agy_refused(&mut self, words: &str, until: i64) {
-        let first = KeyRest::rest(
+        KeyRest::rest(
             &self.state(),
             until,
             Agy::refusal_why(words),
@@ -618,9 +613,6 @@ impl World for Real {
         );
         let back = Self::back_at(until);
         self.say(&format!("  Antigravity refused: {words} · back {back}"));
-        if first {
-            self.tell(&format!("Antigravity refused: back to it {back}"));
-        }
     }
 
     fn week_full(&mut self) -> bool {
@@ -672,7 +664,6 @@ impl World for Real {
             Self::back_at(Timestamp::now().as_second() + 3600)
         );
         files::say(self.tools(), &format!("{}{line}", self.ship.lane.tag));
-        self.tell(line);
     }
 
     fn commit_of(&mut self, sha: &str) -> String {
@@ -720,8 +711,10 @@ impl World for Real {
     }
 
     fn cloud_blocked(&mut self, why: &str) {
-        files::say(self.tools(), &format!("{}{why}", self.ship.lane.tag));
-        self.tell(why);
+        files::say(
+            self.tools(),
+            &format!("{}  cloud blocked: {why}", self.ship.lane.tag),
+        );
     }
 
     fn ram_used(&mut self) -> Option<u64> {

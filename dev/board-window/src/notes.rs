@@ -290,6 +290,14 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
             },
         ),
     ];
+    if c.flow > 0 {
+        let words = if c.flow == 1 {
+            "flow signal"
+        } else {
+            "flow signals"
+        };
+        all.insert(0, fact(c.flow, words, Tone::Accent));
+    }
     if !e.bad.is_empty() {
         all.push(fact(e.bad.len(), "not read", Tone::Bad));
     }

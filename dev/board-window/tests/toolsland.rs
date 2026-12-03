@@ -44,9 +44,6 @@ struct Kit {
     mains: Vec<bool>,
     pushes: Vec<bool>,
     landed: bool,
-    clone_row: Option<(String, u64, bool)>,
-    told: Vec<String>,
-    tell_works: bool,
     takes: Vec<Taken>,
     page_test_files: Vec<String>,
     changed: Vec<String>,
@@ -85,9 +82,6 @@ fn kit() -> Kit {
         mains: vec![],
         pushes: vec![],
         landed: false,
-        clone_row: None,
-        told: vec![],
-        tell_works: true,
         takes: vec![],
         page_test_files: vec![],
         changed: vec!["devboard/x.ts".into()],
@@ -334,26 +328,6 @@ impl LandWorld for Kit {
         });
         take
     }
-    fn clone_waits(&mut self, why: &str, behind: u64) -> (String, bool) {
-        let told = self
-            .clone_row
-            .as_ref()
-            .is_some_and(|row| row.0 == why && row.2);
-        self.clone_row = Some((why.into(), behind, told));
-        ("14:23".into(), told)
-    }
-    fn clone_told(&mut self) {
-        if let Some(row) = self.clone_row.as_mut() {
-            row.2 = true;
-        }
-    }
-    fn clone_free(&mut self) {
-        self.clone_row = None;
-    }
-    fn tell_dev(&mut self, line: &str) -> bool {
-        self.told.push(line.into());
-        self.tell_works
-    }
     fn rebase_on_main(&mut self) -> Option<Vec<String>> {
         self.step("rebase".into());
         if self.clash.is_none() {
@@ -474,39 +448,6 @@ fn clone_waits_then_goes_live() {
         w.flights.last().unwrap(),
         "done --if live --note the board reloads by itself"
     );
-
-    let mut c = kit();
-    c.takes = vec![
-        waits("the clone is not on main", 7),
-        waits("the clone is not on main", 8),
-        waits("your edits to dev/README.md in the clone", 9),
-        Taken::default(),
-    ];
-    ToolsLand::settle_live(&mut c);
-    assert_eq!(
-        c.clone_row,
-        Some(("the clone is not on main".into(), 7, true))
-    );
-    assert_eq!(
-        c.told,
-        ["Clone waits: the clone is not on main · 7 behind · since 14:23"]
-    );
-    ToolsLand::settle_live(&mut c);
-    assert_eq!(c.told.len(), 1);
-    ToolsLand::settle_live(&mut c);
-    assert_eq!(
-        c.told.last().unwrap(),
-        "Clone waits: your edits to dev/README.md in the clone · 9 behind · since 14:23"
-    );
-    ToolsLand::settle_live(&mut c);
-    assert_eq!(c.clone_row, None);
-
-    let mut deaf = kit();
-    deaf.tell_works = false;
-    deaf.takes = vec![waits("x", 1), waits("x", 1)];
-    ToolsLand::settle_live(&mut deaf);
-    ToolsLand::settle_live(&mut deaf);
-    assert_eq!(deaf.told.len(), 2);
 }
 
 #[test]

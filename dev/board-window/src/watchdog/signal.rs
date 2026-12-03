@@ -19,8 +19,6 @@ pub struct Signal {
     pub line: String,
     #[serde(default)]
     pub first: String,
-    #[serde(default)]
-    pub said: bool,
 }
 
 impl Signal {
@@ -34,7 +32,6 @@ impl Signal {
             since: m.stamp(),
             line,
             first: String::new(),
-            said: false,
         }
     }
 
@@ -144,7 +141,6 @@ impl Signal {
             let was = old.iter().find(|o| o.id == s.id);
             Signal {
                 first: was.map_or(at.to_string(), |o| o.first.clone()),
-                said: was.is_some_and(|o| o.said),
                 ..s
             }
         };

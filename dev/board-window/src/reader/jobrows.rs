@@ -1,7 +1,7 @@
 use super::doctors::{LANES, MOST};
 use super::holds::{iso, At, Holds};
-use super::jobclock::JobClock;
 use super::jobclock::DAY;
+use super::jobclock::{JobClock, LastTone};
 use super::sessions::RunnerSession;
 use super::settings::{JOBS, TIMERS};
 use super::watchdog::Watchdog;
@@ -24,6 +24,8 @@ pub struct Job {
     pub state: String,
     pub running: bool,
     pub last: String,
+    #[serde(default)]
+    pub last_tone: LastTone,
     pub next: String,
     pub tip: String,
     #[serde(default)]
@@ -93,6 +95,7 @@ fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {
         },
         running,
         last: c.last,
+        last_tone: c.last_tone,
         next: c.next,
         tip: c.tip,
         why: c.why,
@@ -107,6 +110,7 @@ fn idle(key: &str, name: &str, next: &str, tip: String) -> Job {
         state: "Idle".into(),
         running: false,
         last: "not yet".into(),
+        last_tone: LastTone::Plain,
         next: next.into(),
         tip,
         why: None,

@@ -338,3 +338,45 @@ fn the_read_row_shows_the_last_reads_time() {
         "no time on the Read row"
     );
 }
+
+#[test]
+fn health_row_reads_the_saved_problems() {
+    use prw_dev::status::health_check;
+    let now = jiff::Zoned::now();
+    let found = |source: &str, what: &str, fault: bool| json!({"key": what, "source": source, "what": what, "since": "2026-12-03T14:00:00.000Z", "fault": fault});
+    let row = |health: Value| health_check(&json!({"health": health}), &now);
+
+    let none = health_check(&json!({}), &now);
+    assert_eq!((none.state.as_str(), none.things), ("Not looked yet", 0));
+
+    let clear = row(json!({"Ok": []}));
+    assert_eq!(
+        (clear.state.as_str(), clear.things, clear.tone),
+        ("No problems", 0, Tone::Good)
+    );
+
+    let one = row(json!({"Ok": [found("Dev", "disk is 91 % full", false)]}));
+    assert_eq!(
+        (one.state.as_str(), one.tone, one.things),
+        ("1 problem", Tone::Warn, 1)
+    );
+    assert_eq!(one.more, " \u{b7} clears by itself");
+    assert!(
+        one.lines[0].starts_with("Dev disk is 91 % full \u{b7} since "),
+        "{:?}",
+        one.lines
+    );
+
+    let fault = row(json!({"Ok": [found("App", "Sessions: red", true), found("Dev", "x", false)]}));
+    assert_eq!(
+        (fault.state.as_str(), fault.tone),
+        ("2 problems", Tone::Bad)
+    );
+    assert_eq!(fault.more, " \u{b7} 1 is a fault");
+
+    let unread = row(json!({"Err": "healthlook.json: broken"}));
+    assert_eq!(
+        (unread.state.as_str(), unread.tone),
+        ("Not read", Tone::Bad)
+    );
+}

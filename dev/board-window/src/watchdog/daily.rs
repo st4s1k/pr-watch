@@ -1,7 +1,6 @@
 use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::groomcheck::SWEEP;
-use crate::devchat::NAME as DEV;
 use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::holds::pause_id;
@@ -9,7 +8,6 @@ use crate::reader::jobclock::DAY;
 use crate::ship::release::ReleaseCut;
 use crate::ship::world::KIND;
 use crate::ship::World as Ship;
-use regex::Regex;
 use std::path::Path;
 
 const CUT_TRIED: &str = ".watchdog-cut";
@@ -160,14 +158,6 @@ impl Daily {
             return;
         }
         let said = w.groom_tick();
-        let moved = Regex::new(r"^groom (moved|started|could not): ").expect("a fixed pattern");
-        let moves: Vec<&str> = said.lines().filter(|line| moved.is_match(line)).collect();
-        if let Some(why) = Some(moves.join("\n"))
-            .filter(|told| !told.is_empty())
-            .and_then(|told| w.tell(&told))
-        {
-            w.say(&format!("watchdog: groom: {DEV} not reached ({why})"));
-        }
         let due = said.lines().find_map(|line| {
             line.strip_prefix("sweep due: ")
                 .filter(|kind| matches!(*kind, "daily" | "weekly" | "refill"))

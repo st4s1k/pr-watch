@@ -21,7 +21,6 @@ pub mod reset;
 mod settings;
 pub mod settingsline;
 mod sourcefile;
-pub mod tell;
 mod texts;
 pub mod waits;
 pub mod world;

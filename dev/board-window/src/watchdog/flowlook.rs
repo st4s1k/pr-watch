@@ -4,7 +4,6 @@ use super::sleep::SLEEP_FILE;
 use super::table::Table;
 use super::WatchWorld;
 use crate::cmds::files::pretty;
-use crate::devchat::NAME as DEV;
 use crate::reader::hang::notes;
 use crate::Error;
 use jiff::tz::TimeZone;
@@ -21,7 +20,7 @@ pub struct FlowLook {
 }
 
 impl FlowLook {
-    fn of(text: &str) -> FlowLook {
+    pub(crate) fn of(text: &str) -> FlowLook {
         let got: Value = serde_json::from_str(text).unwrap_or(Value::Null);
         let signals = got["signals"]
             .as_array()
@@ -87,22 +86,11 @@ impl FlowLook {
             &notes(&w.read(SLEEP_FILE)),
             w.manual_checks(),
         );
-        let mut signals = Signal::merged(
+        let signals = Signal::merged(
             &saved.signals,
             open,
             &now.strftime("%Y-%m-%dT%H:%M:%S.000Z").to_string(),
         );
-        let unsaid: Vec<&str> = signals
-            .iter()
-            .filter(|s| !s.said)
-            .map(|s| s.line.as_str())
-            .collect();
-        if !unsaid.is_empty() {
-            match w.tell(&unsaid.join("\n")) {
-                None => signals.iter_mut().for_each(|s| s.said = true),
-                Some(why) => w.say(&format!("watchdog: flow: {DEV} not reached ({why})")),
-            }
-        }
         FlowLook {
             at,
             failed: String::new(),

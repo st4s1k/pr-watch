@@ -22,7 +22,7 @@ fn kept() -> String {
 }
 
 fn misfit(fit: &PlanFit, plan: &str, beside: &str, said: Option<Vec<&str>>) -> String {
-    let said: Option<Vec<String>> = said.map(|s| s.iter().map(|s| s.to_string()).collect());
+    let said: Option<Vec<String>> = said.map(|s| s.iter().map(ToString::to_string).collect());
     fit.misfit(plan, beside, &mut |sha, paths| {
         assert_eq!(sha, "abcdef123");
         assert_eq!(paths, ["dev/x/all.rs", "dev/x/two.rs"]);
@@ -96,4 +96,23 @@ fn the_files_checked_are_the_shared_notes_and_the_parts_not_yet_built() {
             vec!["dev/x/all.rs"]
         ]
     );
+}
+
+#[test]
+fn parts_built_but_not_shipped_set_the_part_to_build_next() {
+    let mut fit = part(1);
+    let said: Vec<String> = [
+        "Parts, part 2: b",
+        "Parts, part 1: a",
+        "Other, part 5: z",
+        "x",
+    ]
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    fit.after_built(&said);
+    assert_eq!(fit.n, 3);
+    let mut none = part(2);
+    none.after_built(&[]);
+    assert_eq!(none.n, 2);
 }

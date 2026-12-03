@@ -61,16 +61,38 @@ impl PlanBuild {
     }
 
     pub fn plan_once(b: &mut dyn Plans, wrong: &str) -> Result<String, End> {
-        let fit = PlanFit::of(&b.pick());
+        let fit = Self::fit_of(b);
         Self::plan(b, &fit, wrong, &mut Ask::default())
+    }
+
+    fn fit_of(b: &mut dyn Plans) -> PlanFit {
+        let mut fit = PlanFit::of(&b.pick());
+        let beside = PlanFit::beside(&b.plan_file());
+        let kept = b.read(&beside);
+        let base = b.base();
+        let sha = PlanFit::line(&kept, 0);
+        let subjects = if sha.is_empty() {
+            None
+        } else {
+            b.touched(&sha, &base, &[])
+        };
+        fit.after_built(subjects.as_deref().unwrap_or(&[]));
+        fit
+    }
+
+    fn restore(b: &mut dyn Plans, file: &str, saved: &str) {
+        if !saved.is_empty() {
+            b.write(file, saved);
+        }
     }
 
     fn plan(b: &mut dyn Plans, fit: &PlanFit, wrong: &str, ask: &mut Ask) -> Result<String, End> {
         b.stage("planning");
         let file = b.plan_file();
         let beside = PlanFit::beside(&file);
+        let saved = b.read(&file);
         let old = if fit.n > 1 {
-            b.read(&file).trim().to_string()
+            saved.trim().to_string()
         } else {
             String::new()
         };
@@ -104,12 +126,14 @@ impl PlanBuild {
         let name = Self::name_of(&made.answer);
         ask.plans.push(name.clone());
         if made.stopped || made.cut_off() {
+            Self::restore(b, &file, &saved);
             return Err(End {
                 result: String::new(),
                 ..made
             });
         }
         if EndWords(&made.result).already_built() {
+            Self::restore(b, &file, &saved);
             return Err(made);
         }
         let plan = if made.result.starts_with("READY") {
@@ -117,7 +141,9 @@ impl PlanBuild {
         } else {
             String::new()
         };
-        if !plan.is_empty() {
+        if plan.is_empty() {
+            Self::restore(b, &file, &saved);
+        } else {
             let base = b.base();
             b.write(&beside, &PlanFit::kept(&base, &fit.list, &name));
         }
@@ -171,7 +197,7 @@ impl PlanBuild {
 
     pub fn run(b: &mut dyn Build) -> Option<End> {
         let size = b.size();
-        let fit = PlanFit::of(&b.pick());
+        let fit = Self::fit_of(b);
         let mut ask = Ask::default();
         let mut wrong = String::new();
         let mut first = true;

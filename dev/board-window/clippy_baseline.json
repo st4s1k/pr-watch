@@ -416,9 +416,6 @@
   "src/loops/planfit.rs": {
     "clippy::expect_used": 2
   },
-  "src/loops/tests/planfit.rs": {
-    "clippy::redundant_closure_for_method_calls": 1
-  },
   "src/loops/tests/prompts.rs": {
     "clippy::items_after_statements": 1
   },

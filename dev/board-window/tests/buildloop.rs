@@ -2959,3 +2959,21 @@ fn a_plan_that_ends_with_no_plan_and_no_cut_goes_on_without_one() {
         w.steps
     );
 }
+
+#[test]
+fn a_cut_plan_session_gives_the_old_plan_file_back() {
+    let mut plan = ended("", "opus");
+    plan.offline = true;
+    let mut w = planned_parts(vec![plan]);
+    w.files.insert(PLAN_FILE.into(), "OLD".into());
+    run(&mut w);
+    assert_eq!(
+        w.writes.last().unwrap(),
+        &(PLAN_FILE.to_string(), "OLD".to_string())
+    );
+    assert!(
+        !w.writes.iter().any(|(p, _)| p.ends_with("x-parts.base")),
+        "{:?}",
+        w.writes
+    );
+}

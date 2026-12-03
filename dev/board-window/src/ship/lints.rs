@@ -16,6 +16,7 @@ pub const HELP: &str = "clippy on each folder that holds a Cargo.toml: it fails 
 
 pub struct Lints {
     folder: PathBuf,
+    scoped: bool,
 }
 
 impl Lints {
@@ -26,6 +27,7 @@ impl Lints {
     pub fn of(folder: &Path) -> Lints {
         Lints {
             folder: folder.to_path_buf(),
+            scoped: false,
         }
     }
 
@@ -35,7 +37,10 @@ impl Lints {
             .skip_while(|word| *word != "--manifest-path")
             .nth(1);
         let folder = manifest.and_then(|manifest| Path::new(manifest).parent());
-        Lints::of(&folder.map_or_else(|| root.to_path_buf(), |folder| root.join(folder)))
+        Lints {
+            scoped: args.iter().any(|word| word == "-p" || word == "--package"),
+            ..Lints::of(&folder.map_or_else(|| root.to_path_buf(), |folder| root.join(folder)))
+        }
     }
 
     pub fn command_line() -> String {
@@ -81,7 +86,10 @@ impl Lints {
             .iter()
             .filter(|w| today.count(&w.file, &w.lint) > kept.count(&w.file, &w.lint))
             .map(|w| format!("new warning: {} {}:{}", w.lint, w.file, w.line));
-        let above = kept.rows().filter_map(|(file, lint, count)| {
+        let above = kept
+            .rows()
+            .filter(|(file, _, _)| !self.scoped || found.iter().any(|w| w.file == *file))
+            .filter_map(|(file, lint, count)| {
             let have = today.count(file, lint);
             (count > have).then(|| {
                 format!(

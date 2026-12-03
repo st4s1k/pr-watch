@@ -20,12 +20,10 @@ pub enum LogsGo {
     Pick(LogName),
     Older,
     ShowFile(LogName),
-    OpenErrors,
 }
 
 pub struct LogsPane<'a> {
     pub state: &'a mut LogsState,
-    pub errors_open: usize,
 }
 
 impl LogsPane<'_> {
@@ -71,16 +69,6 @@ impl LogsPane<'_> {
                 LogName::Events => self.event_filters(ui, chevron, &barred),
                 LogName::Errors => self.error_filters(ui, chevron, &barred),
             };
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let words = match self.errors_open {
-                    0 => "Errors · none open".to_string(),
-                    open => format!("Errors · {open} open"),
-                };
-                let hover = "The Errors panel: each error once, how often and when, Acknowledge, and the health check";
-                if widgets::link(ui, &words, false).on_hover_text(hover).clicked() {
-                    *go = Some(LogsGo::OpenErrors);
-                }
-            });
         });
         changed
     }
@@ -276,12 +264,7 @@ impl LogsPane<'_> {
             tone,
             what,
             when,
-            at: &line.at,
-            title: if url.is_some() {
-                "Open the PR on GitHub"
-            } else {
-                ""
-            },
+            full: "",
             link: url.is_some(),
         }
         .show(ui);
@@ -305,8 +288,7 @@ impl LogsPane<'_> {
             tone,
             what: Cow::Borrowed(&line.message),
             when: line.when(now, more),
-            at: &line.at,
-            title: "",
+            full: "",
             link: false,
         }
         .show(ui);

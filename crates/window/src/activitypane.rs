@@ -181,8 +181,7 @@ impl ActivityPane<'_> {
             tone: kind.map_or(Tone::Plain, ActivityKind::tone),
             what: Cow::Borrowed(&row.text),
             when,
-            at: &row.at,
-            title: &row.detail,
+            full: &row.detail,
             link: go.is_some(),
         }
         .show(ui);

@@ -167,10 +167,8 @@ impl Look<'_> {
                 }
             }
             Pane::Logs => {
-                let errors_open = self.state.errors.open();
                 if let Some(go) = (LogsPane {
                     state: &mut self.state.logs,
-                    errors_open,
                 })
                 .ui(ui)
                 {

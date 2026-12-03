@@ -18,7 +18,7 @@ or `#logs/errors` opens it at that tab. Every tab shows the newest on top, and i
   [Activity](../activity/README.md).
 - **Errors**: every error as it happened, newest first: the icon by severity, the message, under it the time, the
   severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** sheet keeps one row
-  per error with its count and Acknowledge: **Errors · 2 open**, at the right of the tabs, opens it.
+  per error with its count and Acknowledge: **Errors** on the icon bar opens it.
 
 Events and Errors:
 
@@ -43,4 +43,4 @@ In a terminal: `prw events --follow`, `prw logs open events|actions`.
 - **Repo** and a filter field (a PR number, a person, a word) filter Events. **Severity** and **Source** filter Errors. Each log keeps its own rows, so a switch back finds them where they were.
 - New lines come on top. While you have scrolled down, the view holds still, and **3 new** over the list takes you up. **Show older** loads the lines before the last 1000.
 - The foot names the file and counts its lines. **Show the file** shows it in Finder, on the Mac itself.
-- **Errors · 2 open** opens the **Errors** panel. Activity has a panel of its own, see [Activity](../activity/README.md).
+- The **Errors** panel opens from the icon bar only. Activity has a panel of its own, see [Activity](../activity/README.md).

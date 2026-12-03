@@ -1,7 +1,7 @@
 ---
 name: ux-check
 description: UX method for a PR Watch screen design before you propose or defend it.
-when_to_use: 'Before drawing a mockup, changing a screen spec, "where should X go", "is A or B better", comparing variants, a questioned layout. Jakob''s law, Fitts, heuristics, usability, use cases.'
+when_to_use: 'Before drawing a mockup, changing a screen spec, "where should X go", "is A or B better", comparing variants, a questioned layout. Jakob''s law, Fitts, heuristics, usability, use cases. Also a visual review: polish, padding, contrast, "does it look right", a screen in every theme.'
 metadata:
   skill-docs-version: "10"
 ---
@@ -51,9 +51,22 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
    twice in two lines, a unit the column makes plain, a word an icon carries (the word goes to the hover). A screen
    that reads as a wall of text is a finding even when each line is true. The maintainer, 2026-12-03, on My tickets:
    "it's too dense in text overall, I hoped UX would catch that".
-6. **Laws.** Read `references/laws.md`. Pick the ones that bite on this path and answer their check question.
+6. **Look.** Judge the picture before the words. Open it at 1x in a light and a dark theme of each family (the
+   component sheets, or render them). Each of these is a finding:
+   - Parts: in a 3-second glance, can you name the parts? A head that is not taller, bolder or shaded against its
+     rows is a finding. So is a label and its value in one weight and colour.
+   - Contrast: text under 4.5:1, or a control's edge (an off toggle, a field, a button) under 3:1, in any theme.
+   - One job per colour: a button, a link and a status in one colour cannot be told apart.
+   - Spacing: rows use the theme's padding; the gap between groups is at least twice the gap inside one. A
+     clipped row or line is a finding.
+   - Alignment: columns line up row to row, and the left edge does not zigzag.
+   - Relevance: a button on every row that the top tasks do not use goes to hover, a menu or Detail.
+   - Same part, same look: one component with another height, corner or fill on another screen.
+   The maintainer, 2026-12-03, on Settings › Repos & rules in light: "just a blob of text for me, everything blends
+   in nothing discernable", then "this what ux skill was supposed to pick up on".
+7. **Laws.** Read `references/laws.md`. Pick the ones that bite on this path and answer their check question.
    For a new flow of several screens, also run the cognitive walkthrough in `references/walkthrough.md`.
-7. **Verdict.** Fill the table below, with the states grid and the word findings under it. It goes into every
+8. **Verdict.** Fill the table below, with the states grid, the word findings and the look findings under it. It goes into every
    proposal, above the mockup.
 
 ## The verdict table
@@ -115,5 +128,7 @@ When a law and a house rule disagree, the house rule wins and the table says so.
 - **Laws as decoration.** A law with no check answered and no number is noise. Cut it.
 - **A 24 px target is the floor, not the goal.** WCAG 2.5.8 allows smaller with spacing; inline text links are exempt.
   Frequent controls aim higher (44 px is the AAA level).
+- **Judging from code or one theme.** A verdict with no picture in a light and a dark theme is not done. The
+  Darcula and light screenshots of 2026-12-03 showed ten defects that no table had.
 - **Only the maintainer as the user.** Run the first-look persona too: a colleague who has never seen the page
   ("crowded" came from one, 2026-10-22).

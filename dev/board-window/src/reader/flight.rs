@@ -5,7 +5,7 @@ use super::hang::{self, Note, Step};
 use super::holds::Holds;
 use super::itemcosts::{self, Costs};
 use super::items::{self, dots_off, Kind, Priority, Size};
-use super::lanes::{stamp_at, start_item};
+use super::lanes::{is_start, stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
@@ -247,8 +247,7 @@ impl Ctx<'_> {
         name: StageName,
         expected: f64,
     ) -> Option<(StageName, f64, f64)> {
-        let since = stamp_at(self.lines.iter().rfind(|l| l.contains(" start: "))?)
-            .filter(|_| !self.held)?;
+        let since = stamp_at(self.lines.iter().rfind(|l| is_start(l))?).filter(|_| !self.held)?;
         let life = hang::newest(
             hang::last_at(self.lines),
             self.steps()
@@ -373,14 +372,14 @@ fn went_on(c: &Ctx, s: &Ship) -> bool {
     let changed = format!("  {} not pushed: {ITEM_CHANGED}", s.commit);
     s.secs.is_none()
         && s.cut.is_none()
-        && after.iter().any(|l| l.contains(" start: "))
+        && after.iter().any(|l| is_start(l))
         && (s.push == StageState::Done || after.iter().any(|l| l.contains(&changed)))
 }
 
 fn tries_since_push(lines: &[String], item: &str) -> usize {
     let (mut tries, mut mine) = (0, false);
     for line in lines {
-        if line.contains(" start: ") {
+        if is_start(line) {
             mine = items::same_title(&start_item(line), item);
             tries += usize::from(mine);
         } else if mine && ShipTimes::pushed_sha(line).is_some() {
@@ -571,7 +570,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     let began = c
         .lines
         .iter()
-        .rfind(|l| l.contains(" start: "))
+        .rfind(|l| is_start(l))
         .and_then(|l| stamp_at(l))
         .unwrap_or_else(|| hang::since(c.now, b.seconds));
     let now = c.now.to_zoned(TimeZone::system());

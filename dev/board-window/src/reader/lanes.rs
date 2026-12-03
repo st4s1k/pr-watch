@@ -49,6 +49,18 @@ pub(crate) fn stamp_at(line: &str) -> Option<Timestamp> {
     Some(at.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
+pub(crate) fn is_start(line: &str) -> bool {
+    if !stamped(line) {
+        return false;
+    }
+    let words = text(line);
+    let words = match words.strip_prefix('[').and_then(|r| r.split_once("] ")) {
+        Some((tag, rest)) if !tag.contains(']') => rest,
+        _ => words,
+    };
+    words.starts_with("start: ")
+}
+
 pub fn start_item(line: &str) -> String {
     let item = line.split_once("start: ").map_or("", |(_, rest)| rest);
     item.split(" (while").next().unwrap_or("").to_string()
@@ -182,7 +194,7 @@ pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     let at = lines
         .iter()
         .rposition(|l| stamped(l) && STOP.is_match(&after16(l)))?;
-    let start = lines[..at].iter().rposition(|l| l.contains(" start: "));
+    let start = lines[..at].iter().rposition(|l| is_start(l));
     let item = start.map_or(String::new(), |i| start_item(&lines[i]));
     let from = start.map_or(0, |i| i + 1);
     let stop = lines[from..=at]

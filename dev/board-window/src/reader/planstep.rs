@@ -1,6 +1,6 @@
 use super::buildcosts;
 use super::items::same_title;
-use super::lanes::stamp_at;
+use super::lanes::{is_start, stamp_at};
 use super::models;
 use super::sessions::RunnerSession;
 use super::Kept;
@@ -117,7 +117,7 @@ pub fn seen(
     lane: &str,
     item: &str,
 ) -> Option<Plan> {
-    let start = lines.iter().rposition(|l| l.contains(" start: "));
+    let start = lines.iter().rposition(|l| is_start(l));
     if lines[start.unwrap_or(0)..]
         .iter()
         .any(|l| l.contains(REUSES))

@@ -1,4 +1,5 @@
 use super::items::dots_off;
+use super::lanes::is_start;
 use super::parts;
 use super::shipping::{Ship, StageState};
 use regex::Regex;
@@ -38,10 +39,7 @@ impl Fold<'_> {
         if parts.len() < 2 {
             return None;
         }
-        let from = lines
-            .iter()
-            .rposition(|l| l.contains(" start: "))
-            .map_or(0, |i| i + 1);
+        let from = lines.iter().rposition(|l| is_start(l)).map_or(0, |i| i + 1);
         let built = lines[from..]
             .iter()
             .filter_map(|l| BUILT.captures(l)?[1].parse::<usize>().ok())

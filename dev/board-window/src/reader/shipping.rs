@@ -1,5 +1,5 @@
 use super::donegit::{commit_git, kept_git, subject_of, MAIN};
-use super::lanes::stamp_at;
+use super::lanes::{is_start, stamp_at};
 use super::runners::Releasing;
 use super::ship::ShipTimes;
 use super::Kept;
@@ -135,7 +135,7 @@ fn followed(lines: &[String], at: usize, sha: &str) -> (String, usize) {
         .iter()
         .enumerate()
         .skip(now.1 + 1)
-        .take_while(|(_, l)| !l.contains(" start: "))
+        .take_while(|(_, l)| !is_start(l))
         .find_map(|(i, l)| Some((i, moved_to(l, &now.0)?)))
     {
         now = (new, i);

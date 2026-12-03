@@ -1,5 +1,5 @@
 use super::donegit::subject_of;
-use super::lanes::{stamp_at, start_item};
+use super::lanes::{is_start, stamp_at, start_item};
 use super::Kept;
 use jiff::Timestamp;
 use std::path::Path;
@@ -25,7 +25,7 @@ pub fn span(
     title: &str,
 ) -> Span {
     let ready = own_ready(kept, repo, lines, sha, at, title);
-    let began = ready.and_then(|r| last_index(lines, r, |l| l.contains(" start: ")));
+    let began = ready.and_then(|r| last_index(lines, r, |l| is_start(l)));
     Span {
         item: began.map(|i| start_item(&lines[i])),
         from: began.and_then(|i| stamp_at(&lines[i])),

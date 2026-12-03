@@ -32,7 +32,7 @@ impl Unpark {
             )
         };
         let file = args.get(2).map(String::as_str);
-        if lane == "tools" {
+        if lane == "tools" || file.is_none() {
             return back(title);
         }
         let root = format!("{}/", DevHome::of(tools).join("queue").display());

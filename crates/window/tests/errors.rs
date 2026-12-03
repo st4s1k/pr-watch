@@ -197,7 +197,7 @@ impl Prw for Recorder {
         mpsc::channel().1
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 
@@ -592,8 +592,8 @@ fn a_press_runs_alone_until_prw_answers() {
         "the second waits out the first: one at a time"
     );
     assert_eq!(
-        state.poll(&recorder, 1.0).as_deref(),
-        Some("Acknowledged 1 error")
+        state.poll(&recorder, 1.0),
+        Some(Ok("Acknowledged 1 error".into()))
     );
     state.ask(&recorder, ErrorsAsk::Reveal(Reveal::Logs));
     assert_eq!(log.lock().unwrap().revealed, [Reveal::Logs]);
@@ -665,7 +665,11 @@ fn acknowledge_posts_once_then_reads_again() {
         reads + 1,
         "the list is read again once"
     );
-    assert_eq!(harness.state().said, "Acknowledged 1 error");
+    assert_eq!(
+        harness.state().said.words(),
+        None,
+        "a press that works says nothing"
+    );
 }
 
 #[test]
@@ -727,7 +731,7 @@ fn logs_folder_and_support_bundle_post_their_word_once() {
         log.lock().unwrap().revealed,
         [Reveal::Logs, Reveal::SupportBundle]
     );
-    assert_eq!(harness.state().said, "Shown in Finder");
+    assert_eq!(harness.state().said.words(), None);
 }
 
 #[test]
@@ -787,7 +791,7 @@ fn the_buttons_wait_while_a_press_runs() {
 
     log.lock().unwrap().release();
     harness.run_steps(4);
-    assert_eq!(harness.state().said, "Shown in Finder");
+    assert_eq!(harness.state().said.words(), None);
     for label in PRESSES {
         assert!(!off(&harness, label), "{label} can be pressed again");
     }
@@ -819,5 +823,24 @@ fn copy_details_copies_the_row_text() {
         copied,
         ["loop critical GitHub rejected the token\nHTTP 401"]
     );
-    assert_eq!(harness.state().said, "Copied the details");
+    assert_eq!(harness.state().said.words(), None, "a copy says nothing");
+}
+
+#[test]
+fn copy_details_says_copied_in_its_own_place() {
+    let (mut harness, _) = errors_window("copied.json");
+    scrolled_click(&mut harness, "Copy details: GitHub rejected the token");
+    harness.step();
+    harness.step();
+    assert!(
+        harness
+            .query_by_label("Copied: GitHub rejected the token")
+            .is_some(),
+        "the link says Copied where it was pressed"
+    );
+    assert_eq!(
+        harness.state().said.words(),
+        None,
+        "the status bar stays quiet"
+    );
 }

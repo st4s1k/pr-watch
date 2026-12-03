@@ -577,7 +577,7 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
-    fn check_now(&self) -> Receiver<String> {
+    fn check_now(&self) -> Receiver<Result<String, String>> {
         self.log("POST /api/action run");
         mpsc::channel().1
     }

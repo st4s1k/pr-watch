@@ -163,10 +163,10 @@ impl Prw for Counting {
         receive
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         let asked = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
-        send.send(format!("Check {asked} done")).unwrap();
+        send.send(Ok(format!("Check {asked} done"))).unwrap();
         receive
     }
 
@@ -448,15 +448,14 @@ fn check_now_and_cmd_r_ask_prw_once_each() {
     settle(&mut harness);
     assert_eq!(asked.load(Ordering::SeqCst), 1, "the button asks once");
     assert_eq!(
-        harness.state().said,
-        "Check 1 done",
-        "the status bar says the answer"
+        harness.state().said.words(),
+        None,
+        "a check that works says nothing in the status bar"
     );
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::R);
     settle(&mut harness);
     assert_eq!(asked.load(Ordering::SeqCst), 2, "the key asks once");
-    assert_eq!(harness.state().said, "Check 2 done");
 }
 
 #[test]
@@ -469,7 +468,7 @@ fn a_press_while_a_check_runs_asks_nothing() {
         1,
         "the second press waits for the first answer"
     );
-    assert_eq!(app.said, "Checking…");
+    assert!(app.is_checking(), "the first press still runs");
 }
 
 #[test]

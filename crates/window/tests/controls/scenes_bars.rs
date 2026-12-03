@@ -70,6 +70,9 @@ impl BarScenes {
                 Self::over(|_| {})
             })
             .shows("Version v1.261.16"),
+            Scene::of("Status bar › Close the failure", Pane::List, Worlds::prs)
+                .after(&[Target::label("Check now")])
+                .hides("Close the failure"),
             Scene::of("Top bar › OK", Pane::List, || {
                 Self::over(Self::pause_note)
             })

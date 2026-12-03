@@ -199,10 +199,10 @@ impl Prw for FakePrw {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         let n = self.checks.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
-        send.send(format!("Check {n} done")).unwrap();
+        send.send(Ok(format!("Check {n} done"))).unwrap();
         receive
     }
 
@@ -425,22 +425,22 @@ enum Scripted<T> {
 struct PendingHandle {
     checks: Arc<AtomicUsize>,
     reads: Arc<AtomicUsize>,
-    pending_checks: Queue<mpsc::Sender<String>>,
+    pending_checks: Queue<mpsc::Sender<Result<String, String>>>,
     pending_reads: Queue<mpsc::Sender<ReadReply>>,
 }
 
 struct PendingPrw {
     checks: Arc<AtomicUsize>,
     reads: Arc<AtomicUsize>,
-    check_plan: Queue<Scripted<String>>,
+    check_plan: Queue<Scripted<Result<String, String>>>,
     read_plan: Queue<Scripted<ReadReply>>,
-    pending_checks: Queue<mpsc::Sender<String>>,
+    pending_checks: Queue<mpsc::Sender<Result<String, String>>>,
     pending_reads: Queue<mpsc::Sender<ReadReply>>,
 }
 
 impl PendingPrw {
     fn new(
-        check_plan: Vec<Scripted<String>>,
+        check_plan: Vec<Scripted<Result<String, String>>>,
         read_plan: Vec<Scripted<ReadReply>>,
     ) -> (Self, PendingHandle) {
         let checks = Arc::new(AtomicUsize::new(0));
@@ -523,7 +523,7 @@ impl Prw for PendingPrw {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         self.checks.fetch_add(1, Ordering::SeqCst);
         let (send, receive) = mpsc::channel();
         match self.check_plan.lock().unwrap().pop_front() {
@@ -786,7 +786,7 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
     );
 
     let check_tx = handle.pending_checks.lock().unwrap().pop_front().unwrap();
-    check_tx.send("Check 1 done".into()).unwrap();
+    check_tx.send(Ok("Check 1 done".into())).unwrap();
     harness.step();
 
     let stale_read_tx = handle.pending_reads.lock().unwrap().pop_front().unwrap();
@@ -1271,7 +1271,7 @@ impl Prw for SilentPrw {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         self.inner.check_now()
     }
 
@@ -1655,9 +1655,9 @@ impl Prw for FailingActionPrw {
         std::sync::mpsc::channel().1
     }
 
-    fn check_now(&self) -> mpsc::Receiver<String> {
+    fn check_now(&self) -> mpsc::Receiver<Result<String, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send("err".into());
+        let _ = send.send(Err("err".into()));
         receive
     }
 

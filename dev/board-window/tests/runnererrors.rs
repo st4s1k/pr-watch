@@ -179,7 +179,7 @@ fn a_cloud_build_blocked_line_gives_one_record_the_newest() {
         "2026-10-26 11:31 [tools] other",
     ]
     .iter()
-    .map(|l| l.to_string())
+    .map(ToString::to_string)
     .collect();
     let blocked = cloud_blocked(&log, now().timestamp());
     assert_eq!(blocked.len(), 3);

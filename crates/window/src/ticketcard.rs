@@ -100,7 +100,7 @@ impl TicketCardView<'_> {
                     questions.show(ui, card, folds, asks)
                 });
                 if let Some(work) = &self.row.work {
-                    self.steps(ui, work);
+                    Self::steps(ui, work);
                 }
                 self.plan(ui);
                 let auto = self.flow(ui);
@@ -112,15 +112,12 @@ impl TicketCardView<'_> {
         pressed
     }
 
-    fn steps(&self, ui: &mut Ui, work: &Work) {
+    fn steps(ui: &mut Ui, work: &Work) {
         let t = theme::tokens(ui.ctx());
         let segs: Vec<Seg> = work.parts.iter().map(seg_of).collect();
         step_bar(ui, BAR, &segs);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-            if work.key != self.row.key {
-                ui.label(RichText::new(&work.key).color(t.muted));
-            }
             for part in &work.parts {
                 ui.label(name_of(part, t));
             }

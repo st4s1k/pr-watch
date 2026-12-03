@@ -3563,10 +3563,7 @@ mod tickets_flow {
         step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
         assert_eq!(kept(&w, "PRJ-3")["state"], "waits");
-        assert_eq!(
-            row(&w, "PRJ-3")["stage"]["text"],
-            "Waits for a subtask · waits for PRJ-2"
-        );
+        assert_eq!(row(&w, "PRJ-3")["stage"]["text"], "Waits for PRJ-2");
     }
 
     #[test]
@@ -9016,7 +9013,7 @@ mod tickets_story_start {
     }
 
     #[test]
-    fn a_started_story_and_its_subtask_carry_the_work_bar_and_stop() {
+    fn a_started_story_keeps_stop_and_only_its_subtask_carries_the_work_bar() {
         let (w, _jira) = world();
         let server = serve(&w, "work-bar");
         start_the_story(&server);
@@ -9034,7 +9031,11 @@ mod tickets_story_start {
         assert_eq!(first["stop"], true);
         assert_eq!(first["stopAsk"]["title"], "Stop the session on PRJ-12?");
         let story = row(&w, "PRJ-11");
-        assert_eq!(story["work"]["key"], "PRJ-12", "the subtask worked");
+        assert_eq!(
+            story["work"],
+            Value::Null,
+            "the worked subtask's own row carries the bar"
+        );
         assert_eq!(story["stop"], true);
         assert_eq!(
             story["stopAsk"]["title"], "Stop the work on PRJ-11?",

@@ -95,28 +95,33 @@ impl RowView<'_> {
                 self.look.open,
             );
         }
-        let pressed = self.first_line(ui, rect, left, first);
+        let (pressed, cut) = self.first_line(ui, rect, left, first);
         let mut cy = first;
         for line in under {
             cy += theme::ROW;
             line.paint(ui, rect, left, cy, &row.key);
         }
+        let response = if cut {
+            response.on_hover_text(row.title.as_str())
+        } else {
+            response
+        };
         Painted { response, pressed }
     }
 
-    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Option<usize> {
+    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> (Option<usize>, bool) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
         let mut right = rect.right() - theme::PAD;
         let status = ink(&STATUS, &row.tone, t).unwrap_or(t.muted);
         let priority = ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted);
-        for (words, colour) in [
-            (&row.priority, priority),
-            (&row.points, t.muted),
-            (&row.status, status),
+        for (words, colour, quiet) in [
+            (&row.priority, priority, row.quiet.priority),
+            (&row.points, t.muted, false),
+            (&row.status, status, row.quiet.status),
         ] {
-            if words.is_empty() {
+            if quiet || words.is_empty() {
                 continue;
             }
             let colour = if calm { t.muted } else { colour };
@@ -155,9 +160,10 @@ impl RowView<'_> {
         let x = left + size.x + theme::SMALL_GAP;
         let (font, colour) = self.title_look(t);
         let title = widgets::truncated(ui, &row.title, font, colour, (right - x).max(0.0));
+        let cut = title.elided;
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, colour);
-        pressed
+        (pressed, cut)
     }
 
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {

@@ -54,7 +54,7 @@ impl Detail<'_> {
         let Some(card) = card else {
             ui.add_space(theme::WIDE_GAP);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Pick a pull request in the list").color(t.muted))
+                ui.label(RichText::new("Pick a pull request in My PRs").color(t.muted))
             });
             return None;
         };

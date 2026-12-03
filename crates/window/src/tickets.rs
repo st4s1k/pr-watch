@@ -85,6 +85,8 @@ pub struct TicketRow {
     #[serde(deserialize_with = "null_default")]
     pub priority: String,
     #[serde(deserialize_with = "null_default")]
+    pub quiet: Quiet,
+    #[serde(deserialize_with = "null_default")]
     pub ptone: String,
     pub now: Option<OwnerLine>,
     pub stage: Option<Note>,
@@ -108,6 +110,15 @@ pub struct TicketRow {
     pub side: Option<Side>,
     #[serde(deserialize_with = "null_default")]
     pub subtasks: Vec<TicketRow>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Quiet {
+    #[serde(deserialize_with = "null_default")]
+    pub status: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub priority: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -193,8 +204,6 @@ pub struct MoveAsk {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Work {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
     #[serde(deserialize_with = "null_default")]
     pub parts: Vec<WorkPart>,
 }
@@ -363,7 +372,7 @@ impl TicketRow {
     }
 
     pub fn has_card(&self) -> bool {
-        self.work.is_some() || self.card.is_some()
+        self.work.is_some() || self.card.is_some() || (self.stop && self.stop_ask.is_some())
     }
 
     pub fn owner(&self) -> Option<Cow<'_, OwnerLine>> {

@@ -16,3 +16,7 @@ green like in jira, also priority colors maybe", then "ok" to mockup C (mockups/
 Was: My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.
 Then (2026-10-22) a row's status is muted in its second line, "<status> in Jira". The dot and the kind's colour stay
 on the subtask lines of an opened card. The priority keeps its arrow and colour.
+Then (2026-12-03) a priority shows only where it differs: the one most rows share is left out. A row in a status fold
+leaves out its status, the fold's name says it; its colour stays, and a subtask keeps its status. Expand still
+shows both. Why: the maintainer saw "= Medium" on every row and "In Progress" under a fold of that name on
+2026-11-23, and the UX sweep removes repeated words.

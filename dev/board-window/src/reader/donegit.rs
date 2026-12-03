@@ -135,7 +135,7 @@ pub fn live_on_main(
         "git log of main",
     )?;
     let mut live = vec![];
-    let mut release = None;
+    let mut release = false;
     for line in log.lines() {
         let mut part = line.split('\t');
         let (sha, time, refs) = (
@@ -148,9 +148,9 @@ pub fn live_on_main(
             r.strip_prefix("tag: v")
                 .is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit()))
         }) {
-            release = iso(time);
+            release = true;
         }
-        if let (Some(at), false) = (release, sha.is_empty()) {
+        if let (Some(at), true, false) = (iso(time), release, sha.is_empty()) {
             live.push(Live {
                 sha: sha.to_string(),
                 subject: subject.to_string(),

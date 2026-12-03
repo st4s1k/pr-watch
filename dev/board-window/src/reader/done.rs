@@ -170,7 +170,7 @@ fn shown(c: &Commit, main: Option<&OnMain>) -> Option<(jiff::Timestamp, String)>
         return Some((c.at, c.sha.clone()));
     };
     let found = main.find(c)?;
-    Some((c.at.max(found.at), found.sha.chars().take(7).collect()))
+    Some((found.at, found.sha.chars().take(7).collect()))
 }
 
 fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {

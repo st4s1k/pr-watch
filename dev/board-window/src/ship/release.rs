@@ -93,7 +93,7 @@ impl ReleaseCut {
     }
 
     pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
-        Freeze::hold(w, look).or_else(|| Suite::waits(w))
+        Freeze::hold(w, look).or_else(|| Suite::waits(w, look))
     }
 
     pub fn cut(w: &mut dyn World) {
@@ -124,7 +124,7 @@ impl ReleaseCut {
                 let held = if waits {
                     Self::waits(w, false)
                 } else {
-                    Suite::waits(w)
+                    Suite::waits(w, false)
                 };
                 if let Some(why) = held {
                     return w.say(&why);

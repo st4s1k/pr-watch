@@ -829,6 +829,20 @@ impl World for Real {
         Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
     }
 
+    fn queued_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {
+        let item = self
+            .q
+            .pairs
+            .in_dir(folder)
+            .into_iter()
+            .find(|item| item.id == id)?;
+        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
+    }
+
+    fn test_passes(&mut self, sha: &str, tests: &[String]) -> bool {
+        testsjob::world::Real::at(&self.q.tools).test_passes(sha, tests)
+    }
+
     fn write_topic(&mut self, name: &str, text: &str) -> bool {
         let file = DevHome::of(&self.q.tools)
             .join("topics")

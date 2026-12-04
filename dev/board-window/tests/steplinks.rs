@@ -75,6 +75,7 @@ fn ship() -> Ship {
         step: "cargo".into(),
         secs: Some(46 * 60),
         cut: None,
+        wait: String::new(),
     }
 }
 

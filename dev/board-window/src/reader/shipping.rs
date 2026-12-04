@@ -45,6 +45,8 @@ pub struct Ship {
     pub secs: Option<u64>,
     #[serde(default)]
     pub cut: Option<Releasing>,
+    #[serde(default)]
+    pub wait: String,
 }
 
 impl Ship {
@@ -73,6 +75,7 @@ impl Ship {
             step: String::new(),
             secs: None,
             cut: None,
+            wait: String::new(),
         }
     }
 }
@@ -220,6 +223,39 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
     }
 }
 
+fn release_wait(rest: &[String], sha: &str) -> String {
+    let Some(line) = rest.iter().rev().find(|l| l.contains("  release waits")) else {
+        return String::new();
+    };
+    if let Some((_, tail)) = line.split_once("  release waits for ") {
+        if let Some(n) = tail.split_whitespace().next() {
+            if tail.contains("tests-lane item") {
+                let plural = if n == "1" { "" } else { "s" };
+                return format!(
+                    "release suite red on {sha} · waits for {n} tests item{plural} · the tests runner moves it"
+                );
+            }
+        }
+    }
+    if let Some((_, tail)) = line.split_once(" is red: ") {
+        return format!(
+            "release suite red on {sha} · {} · the tests runner moves it",
+            tail.trim()
+        );
+    }
+    if line.contains("parked:") {
+        return format!("release suite red on {sha} · parked · the maintainer decides");
+    }
+    let tail = line
+        .split_once("  release waits")
+        .map_or("", |(_, t)| t.trim().trim_start_matches(':').trim());
+    if tail.is_empty() {
+        format!("release suite red on {sha}")
+    } else {
+        format!("release suite red on {sha} · {tail}")
+    }
+}
+
 pub fn read(
     kept: &mut Kept,
     repo: &Path,
@@ -255,9 +291,15 @@ pub fn read(
     let has = |re: &Regex| rest.iter().any(|l| re.is_match(l));
     let subject = subject_of(kept, repo, &sha, "git log of the shipped commit")?;
     let check = check_of(rest, &sha, run.is_some());
+    let wait = if check == StageState::Failed {
+        release_wait(rest, &sha)
+    } else {
+        String::new()
+    };
     let mut ship = Ship {
         checked: checked_line.to_string(),
         secs: run.map(|r| r.1),
+        wait,
         ..Ship::begun(sha.clone(), title(&subject), check)
     };
     if check == StageState::Running {
@@ -266,9 +308,19 @@ pub fn read(
     let pushed = rest
         .iter()
         .find_map(|l| ShipTimes::pushed_sha(l))
+        .or_else(|| {
+            lines[..from]
+                .iter()
+                .rev()
+                .take_while(|l| !is_start(l))
+                .find_map(|l| ShipTimes::pushed_sha(l))
+        })
         .map(String::from);
     if pushed.is_some() {
-        (ship.push, ship.check) = (StageState::Done, StageState::Done);
+        ship.push = StageState::Done;
+        if ship.wait.is_empty() {
+            ship.check = StageState::Done;
+        }
     } else if has(&PUSH_AGAIN) {
         ship.push = StageState::Running;
     } else if has(&PUSH_FAILED) {
@@ -277,7 +329,9 @@ pub fn read(
     if pushed.is_some() {
         match rest.iter().find_map(|l| RELEASED.captures(l)) {
             Some(c) => {
-                if let Some(failed) = c.get(2) {
+                if let Some(version) = c.get(1) {
+                    (ship.release, ship.version) = (StageState::Done, version.as_str().to_string());
+                } else if let Some(failed) = c.get(2) {
                     (ship.release, ship.version) =
                         (StageState::Failed, failed.as_str().to_string());
                 }
@@ -314,3 +368,7 @@ pub fn read(
     ship.parked = has(&PARKED);
     Ok(Some(ship))
 }
+
+#[cfg(test)]
+#[path = "tests/shipping.rs"]
+mod tests;

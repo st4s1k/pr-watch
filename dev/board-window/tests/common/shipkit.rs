@@ -64,6 +64,8 @@ pub struct Kit {
     pub tag_at: i64,
     pub suites: Vec<Suite>,
     pub parked: BTreeMap<String, (String, String)>,
+    pub queued_items: BTreeMap<String, (String, String)>,
+    pub passing_tests: Vec<String>,
     pub topics: Vec<(String, String)>,
     pub not_commits: Vec<String>,
     pub joined: Option<String>,
@@ -140,6 +142,8 @@ pub fn kit() -> Kit {
         tag_at: 0,
         suites: vec![],
         parked: BTreeMap::new(),
+        queued_items: BTreeMap::new(),
+        passing_tests: vec![],
         topics: vec![],
         not_commits: vec![],
         joined: None,
@@ -414,6 +418,12 @@ impl World for Kit {
     }
     fn parked_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
         self.parked.get(id).cloned()
+    }
+    fn queued_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
+        self.queued_items.get(id).cloned()
+    }
+    fn test_passes(&mut self, _sha: &str, tests: &[String]) -> bool {
+        !tests.is_empty() && tests.iter().all(|t| self.passing_tests.contains(t))
     }
     fn write_topic(&mut self, name: &str, text: &str) -> bool {
         let new = !self.topics.iter().any(|(n, _)| n == name);

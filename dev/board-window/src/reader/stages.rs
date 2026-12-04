@@ -319,16 +319,20 @@ pub fn check(s: &Ship, since: &str, at: &str, fixing: bool) -> Result<Stage, Err
             ),
         }),
         StageState::Failed => {
-            let why = match NOT_PARSED.captures(&s.checked) {
-                Some(m) => {
-                    let files: Vec<&str> = m[1]
-                        .split_whitespace()
-                        .map(|f| f.rsplit('/').next().unwrap_or(f))
-                        .collect();
-                    format!("does not parse: {}", files.join(" "))
+            let why = if s.wait.is_empty() {
+                match NOT_PARSED.captures(&s.checked) {
+                    Some(m) => {
+                        let files: Vec<&str> = m[1]
+                            .split_whitespace()
+                            .map(|f| f.rsplit('/').next().unwrap_or(f))
+                            .collect();
+                        format!("does not parse: {}", files.join(" "))
+                    }
+                    None if s.checked.contains("fails test_docs") => "fails test_docs".to_string(),
+                    None => "failed".to_string(),
                 }
-                None if s.checked.contains("fails test_docs") => "fails test_docs".to_string(),
-                None => "failed".to_string(),
+            } else {
+                s.wait.clone()
             };
             let fix = if fixing {
                 " · a fix session works on it"

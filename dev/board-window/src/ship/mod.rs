@@ -82,6 +82,12 @@ pub trait World {
     fn mark_high(&mut self, folder: &str, ids: &[String]);
     fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) -> Vec<String>;
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)>;
+    fn queued_text(&mut self, _folder: &str, _id: &str) -> Option<(String, String)> {
+        None
+    }
+    fn test_passes(&mut self, _sha: &str, _tests: &[String]) -> bool {
+        false
+    }
     fn write_topic(&mut self, name: &str, text: &str) -> bool;
     fn gate_wait(&mut self) -> Option<i64>;
     fn tag_at(&mut self) -> i64;

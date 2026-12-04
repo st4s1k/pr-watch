@@ -434,6 +434,47 @@ fn listed(w: &Kit, folder: &str) -> Option<Vec<String>> {
 }
 
 #[test]
+fn a_frozen_tests_item_whose_test_passes_on_main_closes_and_runs_the_suite() {
+    let mut w = kit();
+    w.lists("tests", Some(&["first", "second"]), Some(&["second"]));
+    w.queued_items.insert(
+        "second".into(),
+        (
+            "prw-window::profile::all fails on main 9c477b1.".into(),
+            "Alone: cargo nextest run -E 'package(=prw-window) & (test(=profile::all))'".into(),
+        ),
+    );
+    w.passing_tests.push("prw-window::profile::all".into());
+    ReleaseCut::cut(&mut w);
+    assert!(w
+        .steps
+        .iter()
+        .any(|s| s == "done tests prw-window::profile::all fails on main 9c477b1. main0"));
+    assert!(w.steps.iter().any(|s| s == "suite at main0"));
+    assert_eq!(listed(&w, "tests"), Some(Vec::<String>::new()));
+    assert!(told(&w).contains(&"  released v1.3.0"));
+}
+
+#[test]
+fn a_frozen_tests_item_whose_test_still_fails_holds_the_release() {
+    let mut w = kit();
+    w.lists("tests", Some(&["first", "second"]), Some(&["second"]));
+    w.queued_items.insert(
+        "second".into(),
+        (
+            "prw-window::profile::all fails on main 9c477b1.".into(),
+            "Alone: cargo nextest run -E 'package(=prw-window) & (test(=profile::all))'".into(),
+        ),
+    );
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(
+        told(&w),
+        ["  release waits for 1 tests-lane item of the red suite"]
+    );
+}
+
+#[test]
 fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
     let mut w = kit();
     w.lists("bugs", Some(&["a", "b"]), Some(&["a", "c"]));

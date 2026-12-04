@@ -63,6 +63,17 @@ impl Real {
         Real::on(Ship::at(tools, ""))
     }
 
+    pub fn test_passes(&mut self, sha: &str, tests: &[String]) -> bool {
+        let what = format!("recheck on {}", short(sha));
+        let _slot = self.ship.take_slot(
+            &Cargo::slots_in(&self.cargo)[0],
+            &what,
+            &format!("runs {what}"),
+            None,
+        );
+        TestsJob::test_passes(self, sha, tests)
+    }
+
     pub fn release_suite(&mut self, sha: &str) -> Suite {
         let what = format!("release suite of {}", short(sha));
         let _slot = self.ship.take_slot(

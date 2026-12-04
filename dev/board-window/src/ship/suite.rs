@@ -31,7 +31,7 @@ impl Suite {
         }
     }
 
-    pub fn waits(w: &mut dyn World) -> Option<String> {
+    pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
         let listed = w.freeze(LANE).unwrap_or_default();
         if listed.is_empty() {
             return None;
@@ -49,13 +49,47 @@ impl Suite {
         if let Some(line) = parked.into_iter().next() {
             return Some(line);
         }
-        let left = listed.iter().filter(|id| queued.contains(*id)).count();
+        let still: Vec<String> = listed
+            .iter()
+            .filter(|id| queued.contains(*id))
+            .cloned()
+            .collect();
+        let left = if look || still.is_empty() {
+            still.len()
+        } else {
+            Self::recheck_frozen(w, &still)
+        };
         (left > 0).then(|| {
             format!(
                 "  release waits for {left} tests-lane item{} of the red suite",
                 Self::plural(left)
             )
         })
+    }
+
+    fn recheck_frozen(w: &mut dyn World, still: &[String]) -> usize {
+        let head = w.main_head();
+        let sha = short(&head);
+        let mut remaining = vec![];
+        for id in still {
+            let cured = w.queued_text(LANE, id).and_then(|(title, text)| {
+                let tests = BatchItem::names_of(&text);
+                (!tests.is_empty() && !BatchItem::flaky(&text) && w.test_passes(&head, &tests))
+                    .then_some(title)
+            });
+            if let Some(title) = cured {
+                w.queue_done(LANE, &title, &head);
+                w.say(&format!(
+                    "  frozen tests-lane item passes on {sha}: done ({title})"
+                ));
+            } else {
+                remaining.push(id.clone());
+            }
+        }
+        if remaining.len() < still.len() {
+            w.keep_freeze(LANE, &remaining);
+        }
+        remaining.len()
     }
 
     pub fn run(w: &mut dyn World, head: &str) -> Outcome {

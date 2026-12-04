@@ -129,6 +129,14 @@ impl Step {
         Step::Pr,
     ];
 
+    pub const HAND_PR: [Step; 5] = [
+        Step::Plan,
+        Step::PlanReady,
+        Step::Build,
+        Step::Test,
+        Step::NotYours,
+    ];
+
     pub const AFTER_PR: [Step; 6] = [
         Step::Pr,
         Step::Finishing,
@@ -186,7 +194,14 @@ impl State for Step {
     fn links(self) -> &'static [Link<Step>] {
         match self {
             Step::Read => const { &[link(StepEvent::Plan, Step::Plan, SESSION)] },
-            Step::Plan => const { &[link(StepEvent::Written, Step::PlanReady, SESSION)] },
+            Step::Plan => {
+                const {
+                    &[
+                        link(StepEvent::Written, Step::PlanReady, SESSION),
+                        link(StepEvent::PrOpened, Step::Pr, CHECK),
+                    ]
+                }
+            }
             Step::Waits => {
                 const {
                     &[
@@ -200,15 +215,23 @@ impl State for Step {
                     &[
                         link(StepEvent::Changes, Step::Plan, SESSION),
                         link(StepEvent::BuildIt, Step::Build, BUILDERS),
+                        link(StepEvent::PrOpened, Step::Pr, CHECK),
                     ]
                 }
             }
-            Step::Build => const { &[link(StepEvent::Test, Step::Test, SESSION)] },
+            Step::Build => {
+                const {
+                    &[
+                        link(StepEvent::Test, Step::Test, SESSION),
+                        link(StepEvent::PrOpened, Step::Pr, CHECK),
+                    ]
+                }
+            }
             Step::Test => {
                 const {
                     &[
                         link(StepEvent::Fix, Step::Build, SESSION),
-                        link(StepEvent::PrOpened, Step::Pr, SESSION),
+                        link(StepEvent::PrOpened, Step::Pr, CHECK_OR_SESSION),
                     ]
                 }
             }

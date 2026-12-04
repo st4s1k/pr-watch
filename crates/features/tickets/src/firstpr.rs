@@ -219,6 +219,11 @@ impl FirstPr<'_> {
         let ticket = paths::ticket_of(key);
         let part = ticket != key;
         let step = Ticket::of(conn, ticket).kept_state().map(String::from);
+        if !part && step.as_deref() == Some("pr") {
+            if let Some(pr) = Self::open_one(conn, ticket, "") {
+                return Ok(format!("{key}: {pr} is open, no second PR"));
+            }
+        }
         let Some(here) = Work::of(conn, key).filter(|here| !here.repo.is_empty()) else {
             return Err(Error::Refused(format!(
                 "{key} has no repo and no folder yet: nothing to open a PR from"

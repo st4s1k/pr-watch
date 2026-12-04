@@ -56,3 +56,7 @@ required-features = ["dev"]
 [[test]]
 name = "profile"
 required-features = ["dev"]
+
+[[test]]
+name = "windowhosts"
+required-features = ["dev"]

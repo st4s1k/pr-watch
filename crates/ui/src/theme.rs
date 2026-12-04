@@ -433,9 +433,10 @@ pub const SEARCH_TOP: f32 = 72.0;
 pub const PANEL_WIDTH: f32 = 300.0;
 pub const PANEL_GAP: f32 = 6.0;
 pub const PANEL_EDGE: f32 = 8.0;
-pub const SETTINGS_WINDOW: egui::Vec2 = egui::vec2(960.0, 680.0);
-pub const WELCOME_WINDOW: egui::Vec2 = egui::vec2(640.0, 520.0);
-pub const USAGE_WINDOW: egui::Vec2 = egui::vec2(860.0, 740.0);
+pub const MODAL_EDGE: f32 = 24.0;
+pub const SETTINGS_MODAL: egui::Vec2 = egui::vec2(960.0, 680.0);
+pub const WELCOME_MODAL: egui::Vec2 = egui::vec2(640.0, 520.0);
+pub const USAGE_MODAL: egui::Vec2 = egui::vec2(860.0, 740.0);
 pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
 pub const STANDALONE_MIN: egui::Vec2 = egui::vec2(480.0, 360.0);
 

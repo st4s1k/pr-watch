@@ -1150,21 +1150,27 @@ fn a_choice_in_the_mac_menu_bar_is_done_and_opens_the_window_it_names() {
 #[test]
 fn a_choice_in_the_mac_menu_bar_shows_the_hidden_window_first() {
     let mut run = running("menu-bar-hidden", WORLD, FakeLogin::new().0);
-    run.harness
-        .input_mut()
-        .viewports
-        .entry(ViewportId::ROOT)
-        .or_default()
-        .events
-        .push(egui::ViewportEvent::Close);
-    run.step();
-    assert!(run.harness.state().is_hidden());
-    run.commands.clear();
+    for (action, pane) in [
+        (MenuAction::Settings, Pane::Settings),
+        (MenuAction::Welcome, Pane::Welcome),
+        (MenuAction::Show(Pane::Usage), Pane::Usage),
+    ] {
+        run.harness
+            .input_mut()
+            .viewports
+            .entry(ViewportId::ROOT)
+            .or_default()
+            .events
+            .push(egui::ViewportEvent::Close);
+        run.step();
+        assert!(run.harness.state().is_hidden());
+        run.commands.clear();
 
-    run.choose_in_menu_bar(MenuAction::Settings);
-    assert!(run.commands.contains(&ViewportCommand::Visible(true)));
-    assert!(!run.harness.state().is_hidden());
-    assert!(run.harness.state().on_screen(Pane::Settings));
+        run.choose_in_menu_bar(action);
+        assert!(run.commands.contains(&ViewportCommand::Visible(true)));
+        assert!(!run.harness.state().is_hidden());
+        assert!(run.harness.state().on_screen(pane));
+    }
 }
 
 #[test]

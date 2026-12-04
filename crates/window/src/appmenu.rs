@@ -17,9 +17,17 @@ impl AppMenu {
             .map(|pane| MenuBarItem {
                 action: MenuAction::Show(pane),
                 name: pane.title(),
-                enabled: pane.standalone().is_some() || !main_shown || !frame.on_screen(pane),
+                enabled: Self::pane_enabled(frame, pane, main_shown),
             })
             .collect();
         Self { view_panes }
+    }
+
+    fn pane_enabled(frame: &FrameLayout, pane: Pane, main_shown: bool) -> bool {
+        #[cfg(feature = "dev")]
+        if pane.standalone().is_some() {
+            return true;
+        }
+        pane.modal_size().is_some() || !main_shown || !frame.on_screen(pane)
     }
 }

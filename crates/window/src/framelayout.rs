@@ -3,6 +3,7 @@ use crate::pane::Pane;
 use crate::panelsizes::PanelSizes;
 use crate::slot::Slot;
 use crate::slotstate::SlotState;
+#[cfg(feature = "dev")]
 use crate::standalone::Standalone;
 use crate::tool::Tool;
 use serde::{Deserialize, Serialize};
@@ -17,8 +18,11 @@ pub struct FrameLayout {
     pub right_top: SlotState,
     pub left_bottom: SlotState,
     pub right_bottom: SlotState,
+    #[cfg(feature = "dev")]
     #[serde(skip)]
     pub windows: Vec<Standalone>,
+    #[serde(skip)]
+    pub modal: Option<Pane>,
     #[serde(skip)]
     pub draft_open: bool,
 }
@@ -32,7 +36,9 @@ impl Default for FrameLayout {
             right_top: SlotState::default(),
             left_bottom: SlotState::default(),
             right_bottom: SlotState::default(),
+            #[cfg(feature = "dev")]
             windows: Vec::new(),
+            modal: None,
             draft_open: false,
         };
         frame.normalize();
@@ -146,17 +152,29 @@ impl FrameLayout {
     pub fn focus_pane(&mut self, pane: Pane) {
         if let Some(view) = pane.main_view() {
             self.set_view(view);
+            self.modal = None;
         } else if let Some(tool) = pane.tool() {
             self.open_tool(tool);
-        } else if let Some(window) = pane.standalone() {
-            self.windows.retain(|open| *open != window);
-            self.windows.push(window);
+            self.modal = None;
+        } else if pane.modal_size().is_some() {
+            self.modal = Some(pane);
         } else if pane == Pane::Draft {
             self.draft_open = true;
+            self.modal = None;
+        } else {
+            #[cfg(feature = "dev")]
+            if let Some(window) = pane.standalone() {
+                self.windows.retain(|open| *open != window);
+                self.windows.push(window);
+            }
         }
     }
 
     pub fn close_pane(&mut self, pane: Pane) {
+        if self.modal == Some(pane) {
+            self.modal = None;
+        }
+        #[cfg(feature = "dev")]
         if let Some(window) = pane.standalone() {
             self.windows.retain(|open| *open != window);
         }
@@ -181,9 +199,13 @@ impl FrameLayout {
             Slot::ALL
                 .into_iter()
                 .any(|slot| self.slot(slot).open == Some(tool))
-        } else if let Some(window) = pane.standalone() {
-            self.windows.contains(&window)
+        } else if pane.modal_size().is_some() {
+            self.modal == Some(pane)
         } else {
+            #[cfg(feature = "dev")]
+            if let Some(window) = pane.standalone() {
+                return self.windows.contains(&window);
+            }
             self.middle_pane() == pane
         }
     }

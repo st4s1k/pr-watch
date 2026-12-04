@@ -1,4 +1,4 @@
-use super::{split, watched};
+use super::{room_note, split, watched};
 
 #[test]
 fn watched_keys_every_worker_by_its_mark() {
@@ -87,4 +87,23 @@ fn a_start_line_has_start_right_after_its_stamp_and_lane_tag() {
     }
     let fold = "2026-11-26 00:33 queue folder: tools: The release does not wait for an item that cannot start: queued → gone (…) by the groom";
     assert!(!is_start(fold));
+}
+
+#[test]
+fn a_room_note_as_the_last_line_names_the_wait() {
+    let note = "Build waits for room: the builds used -0.1 % today. Room about 02:08.";
+    let log = ["2026-12-02 01:40 [queue] x".to_string(), note.to_string()];
+    assert_eq!(room_note(&log).unwrap().until, "02:08");
+    let none = ["Build waits for room: the week is full.".to_string()];
+    assert_eq!(room_note(&none).unwrap().until, "");
+}
+
+#[test]
+fn a_line_after_the_room_note_ends_the_wait() {
+    let log = [
+        "Build waits for room: Room about 02:08.".to_string(),
+        "2026-12-02 02:09 [queue] start: X.".to_string(),
+    ];
+    assert!(room_note(&log).is_none());
+    assert!(room_note(&[]).is_none());
 }

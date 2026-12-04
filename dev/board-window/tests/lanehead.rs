@@ -304,7 +304,7 @@ mod saved_lanes {
             until: "07:26".into(),
             next_look: String::new(),
         });
-        assert_eq!(words(&l), "Waits for room · 07:26");
+        assert_eq!(words(&l), "Waits for room until 07:26");
     }
 
     #[test]
@@ -344,7 +344,7 @@ mod saved_lanes {
             until: "02:12".into(),
             next_look: String::new(),
         });
-        assert_eq!(words(&l), "Waits for room · 02:12");
+        assert_eq!(words(&l), "Waits for room until 02:12");
         l.runner.as_mut().unwrap().paused = None;
         assert_eq!(words(&l), "Idle");
     }

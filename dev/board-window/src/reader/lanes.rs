@@ -1,4 +1,5 @@
 use super::doctors::{LANES, RUNNERS};
+use super::gateheld::GatePause;
 use super::jobs::job_lines;
 use super::Kept;
 use crate::control::worker::{LaneWorker, BUILD_LANES};
@@ -271,6 +272,19 @@ pub fn lock_wait(lines: &[String]) -> bool {
         .rev()
         .find(|l| !NOT_A_LANE.is_match(l))
         .is_some_and(|l| hold_wait(l))
+}
+
+pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {
+    static ROOM: LazyLock<Regex> = LazyLock::new(|| re(r"Room about ((?:\w+ )?\d\d:\d\d)"));
+    let last = lines.iter().rev().find(|l| !l.trim().is_empty())?;
+    let note = last.split_once(crate::cmds::usage::gate::WAITS)?.1;
+    let until = ROOM
+        .captures(note)
+        .map_or(String::new(), |c| c[1].to_string());
+    Some(GatePause {
+        until,
+        next_look: String::new(),
+    })
 }
 
 pub(crate) fn hold_wait(line: &str) -> bool {

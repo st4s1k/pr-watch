@@ -252,7 +252,7 @@ fn every_card_is_drawn_in_reading_order() {
         );
     }
     assert!(
-        h.query_all_by_label("Waits for room · 17:35").count() > 0,
+        h.query_all_by_label("Waits for room until 17:35").count() > 0,
         "no callout for the gate's hold"
     );
     assert!(h.query_by_label("Status").is_some(), "no Status button");

@@ -43,6 +43,8 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         held_at: None,
         born: None,
         waited_at: None,
+        net_down: false,
+        net_at: None,
     }
 }
 
@@ -599,6 +601,8 @@ fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
         asleep: vec![],
         yields: false,
         held_at: None,
+        net_down: false,
+        net_at: None,
         first_seen: HashMap::new(),
     }
 }
@@ -946,4 +950,17 @@ fn a_ship_that_waits_for_the_builds_disk_compact_is_not_stuck_and_one_quiet_past
     };
     assert_eq!(stage("runner", &look(&after(1), "runner")), None);
     assert_eq!(stage("runner", &look(&after(190), "runner")), Some("Check"));
+}
+
+#[test]
+fn a_lane_paused_for_the_network_is_not_stuck_and_its_clock_restarts_when_it_ends() {
+    let hung = case(&ships(), ship(240));
+    let mut k = look(&hung, "runner");
+    let lane = Lane::of("runner").unwrap();
+    assert!(k.stuck_in(&lane).is_some());
+    k.net_down = true;
+    assert_eq!(k.stuck_in(&lane), None);
+    k.net_down = false;
+    k.net_at = Some(mins_ago(1));
+    assert_eq!(k.stuck_in(&lane), None);
 }

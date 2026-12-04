@@ -9,6 +9,8 @@ use std::fmt::Write as _;
 
 const HELD_FILE: &str = ".watchdog-held";
 const PIDS_FILE: &str = ".watchdog-pids";
+const NET_FILE: &str = ".watchdog-net";
+const FRESH: i64 = 300;
 
 pub struct Seen {
     pub log: Vec<String>,
@@ -23,6 +25,8 @@ pub struct Seen {
     pub asleep: Vec<Note>,
     pub yields: bool,
     pub held_at: Option<Timestamp>,
+    pub net_down: bool,
+    pub net_at: Option<Timestamp>,
     pub first_seen: HashMap<String, i64>,
 }
 
@@ -68,6 +72,7 @@ impl Seen {
                 }
             )
         };
+        let (net_down, net_at) = Seen::net(w, seconds);
         let pids: Vec<String> = table.iter().map(|p| p.pid.clone()).collect();
         Seen {
             own: Lane::lines_by_key(&log),
@@ -81,9 +86,33 @@ impl Seen {
             asleep: Sleep::note(w),
             yields: w.yields(),
             held_at,
+            net_down,
+            net_at,
             table,
             pid,
         }
+    }
+
+    fn net(w: &mut dyn WatchWorld, now: i64) -> (bool, Option<Timestamp>) {
+        let health: serde_json::Value =
+            serde_json::from_str(&w.read("health.json")).unwrap_or_default();
+        let fresh = health["at"]
+            .as_str()
+            .and_then(crate::reader::holds::iso)
+            .is_some_and(|at| now - at.as_second() < FRESH);
+        let down = fresh
+            && health["failing"].as_array().is_some_and(|f| !f.is_empty())
+            && health["green"] != true;
+        if down {
+            w.write(NET_FILE, &format!("{now}\n"));
+        }
+        let at = w
+            .read(NET_FILE)
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .and_then(|at| Timestamp::from_second(at).ok());
+        (down, at)
     }
 
     pub fn first_seen(w: &mut dyn WatchWorld, pids: &[String]) -> HashMap<String, i64> {

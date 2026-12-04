@@ -107,7 +107,8 @@ fn main() -> eframe::Result {
             board.tools = Some(tools.clone());
             board.keep_seen(&tools);
             board.keep_built(&tools, restart::BUILT);
-            board.restart.tried = second.is_some();
+            board.restart.tried = second
+                .and_then(|_| prw_dev::stamp::Stamp::newest(&tools.join("board-window"), "main"));
             board.web = prw_dev::Links::web(tools.parent().unwrap_or(&tools));
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
             board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(

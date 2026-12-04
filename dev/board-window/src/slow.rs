@@ -231,6 +231,7 @@ fn start_watching(
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
             crate::reader::landed::keep(&mut kept, &fetch_in);
             let window_newer = (calls.newer)(&fetch_in);
+            newer.set_main(crate::stamp::Stamp::newest(&fetch_in, "main").as_deref());
             newer.set(window_newer);
             if fetch_wake.send(()).is_err() {
                 return;

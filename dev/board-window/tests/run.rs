@@ -742,7 +742,7 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
 
 fn offered(rec: &Recorder) -> common::H {
     let mut h = running(read(), rec, WIDE);
-    h.state_mut().restart.tried = true;
+    h.state_mut().restart.tried = Some("x".into());
     h.state_mut().restart.failed = true;
     h.state().restart.newer.set(true);
     settle(&mut h);

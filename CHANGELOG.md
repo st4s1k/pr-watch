@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### `prw pr-staged` refuses a base branch that is gone or whose PR merged
+- **Fixed** `prw pr-staged` pushed a branch and then failed to open the PR when the plan's base was gone from origin or its PR had merged. It now refuses first, before any commit or push. It says to change the plan's `Base:` line to `main`.
+- **Fixed** A deleted base branch looked present because `git fetch` kept its old ref. The fetch now prunes, here and when a build folder moves onto its base.
+
+### `prw pr-staged` refuses a base branch that is gone or whose PR merged
+- **Fixed** `prw pr-staged` pushed a branch and then failed to open the PR when the plan's base was gone from origin or its PR had merged. It now refuses first, before any commit or push. It says to change the plan's `Base:` line to `main`.
+- **Fixed** A deleted base branch looked present because `git fetch` kept its old ref. The fetch now prunes, here and when a build folder moves onto its base.
+
 ## 2026-12
 
 - [v1.396.0](changelog/v1.396.0.md) · 2026-12-05 · `prw jira` refuses Jira wiki markup in a Markdown file; `prw jira` refuses Jira wiki markup in a Markdown file; Settings, Welcome and Usage open as a modal; Repos & rules shows each rule group as a table; My tickets shows the ticket you pick in Detail; Quitting no longer records a timer error; A solved conflict goes on whatever editor your shell names; Sessions can inspect compiled classes in Maven jars with javap; Stages arrow labels no longer overlap, and arrows cross less; The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id

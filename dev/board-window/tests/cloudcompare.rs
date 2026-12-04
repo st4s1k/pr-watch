@@ -1,5 +1,4 @@
 use prw_dev::reader::cloudcompare::Compare;
-use prw_dev::reader::series::WeekSeries;
 
 const TAG: &str = "[testfix] ";
 
@@ -24,24 +23,16 @@ fn item(from: u32, took: u32, cloud: bool, ram: Option<f64>) -> Vec<String> {
         ));
     }
     let used = if cloud {
-        "usage not counted (cloud)".to_string()
+        "about 0.6 M units · Cloud · opus · max · workflows off".to_string()
     } else {
-        "0.60 M units (30 replies)".to_string()
+        "0.60 M units (30 replies) · opus · max · workflows off".to_string()
     };
     lines.push(format!(
-        "{} {TAG}  build session: READY abc1234 {title} · {used} · opus · max · workflows off{ram}",
+        "{} {TAG}  build session: READY abc1234 {title} · {used}{ram}",
         at(from + took - 2)
     ));
     lines.push(format!("{} {TAG}  pushed abc1234 to main", at(from + took)));
     lines
-}
-
-fn week() -> WeekSeries {
-    WeekSeries {
-        points: vec![[0.0, 0.0], [7.0, 336.0]],
-        start: "2026-12-01T00:00:00+00:00".into(),
-        ..WeekSeries::default()
-    }
 }
 
 fn five_and_five(local_ram: Option<f64>) -> Vec<String> {
@@ -73,16 +64,16 @@ fn five_and_five(local_ram: Option<f64>) -> Vec<String> {
 
 #[test]
 fn five_and_five_give_the_line() {
-    let line = Compare::line(&five_and_five(Some(22.5)), TAG, Some(&week())).unwrap();
+    let line = Compare::line(&five_and_five(Some(22.5)), TAG).unwrap();
     assert_eq!(
         line,
-        "  cloud vs Mac, last 5 each: 18 min vs 31 min an item · usage: Mac 0.6 M units an item, cloud not counted (the week went 3 % in its spans, 2 other lanes ran) · Mac RAM peak 14.0 GB vs 22.5 GB"
+        "  cloud vs Mac, last 5 each: 18 min vs 31 min an item · usage: Mac 0.6 M units an item, cloud about 0.6 M units an item · Mac RAM peak 14.0 GB vs 22.5 GB"
     );
 }
 
 #[test]
 fn no_ram_peaks_say_no_reading() {
-    let line = Compare::line(&five_and_five(None), TAG, Some(&week())).unwrap();
+    let line = Compare::line(&five_and_five(None), TAG).unwrap();
     assert!(
         line.ends_with("Mac RAM peak 14.0 GB vs no reading"),
         "{line}"
@@ -93,21 +84,44 @@ fn no_ram_peaks_say_no_reading() {
 fn it_speaks_after_the_fifth_cloud_item_and_again_after_each_five_more() {
     let mut log = five_and_five(Some(22.5));
     let few: Vec<String> = log.iter().take(31).cloned().collect();
-    assert_eq!(
-        Compare::line(&few, TAG, None),
-        None,
-        "under five cloud items"
+    assert_eq!(Compare::line(&few, TAG), None, "under five cloud items");
+    let line = Compare::line(&log, TAG).unwrap();
+    assert!(
+        !line.contains("the week went") && !line.contains("other lanes ran"),
+        "{line}"
     );
-    let line = Compare::line(&log, TAG, None).unwrap();
-    assert!(line.contains("the week % is not known"), "{line}");
     log.push(format!("{} {TAG}{line}", at(800)));
-    assert_eq!(
-        Compare::line(&log, TAG, None),
-        None,
-        "said once for these five"
-    );
+    assert_eq!(Compare::line(&log, TAG), None, "said once for these five");
     for n in 0..5 {
         log.extend(item(900 + n * 100, 20, true, Some(15.0)));
     }
-    assert!(Compare::line(&log, TAG, None).is_some(), "five more");
+    assert!(Compare::line(&log, TAG).is_some(), "five more");
+}
+
+fn mac(units: f64, ran: &str) -> String {
+    format!("2026-12-01 09:00 [tools]   build session: READY abc1234 T · {units:.2} M units (3 replies) · {ran}")
+}
+
+#[test]
+fn only_the_last_five_mac_items_of_the_same_model_and_effort_count() {
+    let ran = "opus · max · workflows off";
+    let mut log = vec![mac(9.0, ran), mac(1.0, "sonnet · low · workflows off")];
+    log.extend((0..5).map(|_| mac(0.4, ran)));
+    assert_eq!(Compare::estimate(&log, ran), Some(0.4));
+    assert_eq!(
+        Compare::about(Compare::estimate(&log, ran)),
+        "about 0.4 M units"
+    );
+}
+
+#[test]
+fn no_mac_item_of_that_model_and_effort_says_so() {
+    let log = vec![mac(1.0, "sonnet · low · workflows off")];
+    let got = Compare::about(Compare::estimate(&log, "opus · max · workflows off"));
+    assert_eq!(got, "no Mac item to compare");
+}
+
+#[test]
+fn a_finished_cloud_item_is_found_by_its_cloud_words() {
+    assert!(Compare::line(&five_and_five(None), TAG).is_some());
 }

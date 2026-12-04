@@ -34,6 +34,7 @@ mod sessions;
 mod settingspress;
 mod slices;
 mod stream;
+mod tasks;
 mod terminal;
 mod tickets;
 mod toolspress;

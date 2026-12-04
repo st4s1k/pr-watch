@@ -24,7 +24,10 @@ use crate::error::{Read, Start};
 use crate::once::Once;
 use crate::phone::Phone;
 use crate::routes::Routes;
+use crate::tasks::Tasks;
 use crate::terminal::Terminals;
+
+const STOP: Duration = Duration::from_secs(5);
 
 pub struct Shared {
     pub token: String,
@@ -90,24 +93,25 @@ impl App {
             lan: false,
             stop: quit_heard.clone(),
         };
-        tokio::spawn(watcher.run(quit_heard.clone()));
-        tokio::spawn(crate::stream::Events::watch_db(
+        let mut tasks = Tasks::new(shared.quit.clone());
+        tasks.spawn(watcher.run(quit_heard.clone()));
+        tasks.spawn(crate::stream::Events::watch_db(
             Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tokio::spawn(crate::sessions::SessionRoutes::tick(
+        tasks.spawn(crate::sessions::SessionRoutes::tick(
             Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tokio::spawn(crate::updatepress::UpdatePress::follow(
+        tasks.spawn(crate::updatepress::UpdatePress::follow(
             Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tokio::spawn(crate::appwatch::follow(
+        tasks.spawn(crate::appwatch::follow(
             Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tokio::spawn(crate::phone::follow(
+        tasks.spawn(crate::phone::follow(
             Arc::clone(&shared),
             Routes::router,
             quit_heard.clone(),
@@ -129,6 +133,7 @@ impl App {
             done = serving => done.map_err(|why| usage(format!("serve: {why}")))?,
             _ = Self::interrupted() => { let _ = quit_again.send(true); }
         }
+        tasks.stop(STOP).await;
         log::action("serve: stopped");
         Ok(())
     }

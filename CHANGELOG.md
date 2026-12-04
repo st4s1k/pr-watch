@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Quitting no longer records a timer error
+
+- **Fixed** On Quit, PR Watch stops its background work and waits for it before it closes, so it no longer records "A Tokio 1.x context was found, but it is being shutdown".
+
 ### A solved conflict goes on whatever editor your shell names
 
 - **Fixed** PR Watch finishes a rebase after a solved conflict even when your shell sets `GIT_EDITOR`, so a replayed resolution is pushed instead of failing with "there was a problem with the editor".

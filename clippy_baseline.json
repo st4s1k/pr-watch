@@ -726,9 +726,6 @@
   "crates/features/tickets/src/moves.rs": {
     "clippy::if_not_else": 1
   },
-  "crates/features/tickets/src/onbase.rs": {
-    "clippy::if_not_else": 1
-  },
   "crates/features/tickets/src/prs.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },

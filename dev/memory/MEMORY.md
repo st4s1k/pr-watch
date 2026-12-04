@@ -4,7 +4,7 @@
 - [Queuing](queuing.md) — thin items, the lane plans; mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
 - [Machine and tools](machine-and-tools.md) — delegate with the Agent tool, model my pick (Fable too), worker tabs gone; gvmux terminal; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
 - [Git and GitHub](git-and-github.md) — origin is the private st4s1k copy since 2026-11-17, Claude may push; the company copy was deleted 2026-11-18; delete only on the word; GH_HOST for job repos; company repo settings out of reach
-- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable
+- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable; the maintainer's asks start at once
 - [Fable role](fable-role.md) — Fable plans, orchestrates, decides; never implements or researches
 - [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal, killing a lane's ship, a release cut
 - [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule

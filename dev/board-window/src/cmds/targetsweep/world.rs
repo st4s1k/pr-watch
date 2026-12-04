@@ -1,4 +1,4 @@
-use crate::buildsdisk::BuildsDisk;
+use crate::buildsdisk::{BuildsDisk, CompactReport};
 use crate::diskfull::DiskFull;
 use crate::error::IoAt;
 use crate::reader::procs::{self, Proc};
@@ -17,7 +17,9 @@ pub trait World {
     fn builds_waste_gb(&self) -> f64;
     fn builds_image_gb(&self) -> f64;
     fn builds_want(&self) -> PathBuf;
-    fn compact_builds(&self) -> Result<(), Error>;
+    fn builds_used_gb(&self) -> f64;
+    fn compact_builds(&self) -> Result<CompactReport, Error>;
+    fn recreate_builds(&self) -> Result<CompactReport, Error>;
 }
 
 pub struct Real {
@@ -53,8 +55,16 @@ impl World for Real {
         self.disk.want()
     }
 
-    fn compact_builds(&self) -> Result<(), Error> {
+    fn builds_used_gb(&self) -> f64 {
+        DiskFull::used_gb(self.disk.mount())
+    }
+
+    fn compact_builds(&self) -> Result<CompactReport, Error> {
         self.disk.compact_again()
+    }
+
+    fn recreate_builds(&self) -> Result<CompactReport, Error> {
+        self.disk.recreate()
     }
 
     fn procs(&self) -> Result<Vec<Proc>, Error> {

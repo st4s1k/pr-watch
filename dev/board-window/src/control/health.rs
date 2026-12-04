@@ -37,6 +37,8 @@ pub struct Facts {
     pub builds_mounted: bool,
     pub builds_waste_gb: f64,
     pub builds_compacted: Option<u64>,
+    pub builds_compact_failed: Option<String>,
+    pub builds_compact_runs: u32,
     pub free_gb: f64,
     pub parked: Vec<(String, String)>,
     pub clone_behind: bool,
@@ -502,22 +504,32 @@ impl Facts {
                 String::new(),
             )];
         }
-        let lately = self.builds_compacted.is_some_and(|age| age <= DAY);
-        if self.builds_waste_gb <= WASTE_GB || lately {
-            return vec![];
+        let mut out = vec![];
+        if let Some(err) = &self.builds_compact_failed {
+            out.push(Problem::new(
+                "builds",
+                format!("builds disk not compacted: {err}"),
+                "tools",
+                String::new(),
+            ));
         }
-        let last = self
-            .builds_compacted
-            .map_or("never".to_string(), |age| format!("{} h ago", age / 3600));
-        vec![Problem::new(
-            "builds",
-            format!(
-                "builds disk image wastes {:.0} GB, last compacted {last}",
-                self.builds_waste_gb
-            ),
-            "tools",
-            String::new(),
-        )]
+        let lately =
+            self.builds_compact_runs == 0 && self.builds_compacted.is_some_and(|age| age <= DAY);
+        if self.builds_waste_gb > WASTE_GB && !lately {
+            let last = self
+                .builds_compacted
+                .map_or("never".to_string(), |age| format!("{} h ago", age / 3600));
+            out.push(Problem::new(
+                "builds",
+                format!(
+                    "builds disk image wastes {:.0} GB, last compacted {last}",
+                    self.builds_waste_gb
+                ),
+                "tools",
+                String::new(),
+            ));
+        }
+        out
     }
 
     pub fn disk_room(&self) -> Vec<Problem> {
@@ -643,6 +655,16 @@ impl Facts {
             builds_mounted: builds.mounted(),
             builds_waste_gb: builds.waste_gb(),
             builds_compacted: BuildsDisk::age_of(&w.state(COMPACTED_MARK)),
+            builds_compact_failed: {
+                let text = w.read(crate::cmds::targetsweep::COMPACT_FAILED);
+                let trimmed = text.trim();
+                (!trimmed.is_empty()).then(|| trimmed.to_string())
+            },
+            builds_compact_runs: w
+                .read(crate::cmds::targetsweep::COMPACT_STUCK)
+                .trim()
+                .parse()
+                .unwrap_or(0),
             free_gb: DiskFull::main_free_gb(),
             parked: Self::parked_items(w),
             clone_behind: Self::clone_behind(w),

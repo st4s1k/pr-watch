@@ -29,6 +29,22 @@ static SAY: OnceLock<Say> = OnceLock::new();
 pub struct BuildsDisk {
     image: PathBuf,
     mount: PathBuf,
+    hdiutil: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CompactReport {
+    pub before_gb: f64,
+    pub after_gb: f64,
+    pub forced_detach: bool,
+    pub compact_err: Option<String>,
+    pub rebuilt: bool,
+}
+
+impl CompactReport {
+    pub fn given_back_gb(&self) -> f64 {
+        (self.before_gb - self.after_gb).max(0.0)
+    }
 }
 
 impl BuildsDisk {
@@ -37,7 +53,14 @@ impl BuildsDisk {
         BuildsDisk {
             image: dev.join(format!("{NAME}.sparseimage")),
             mount: dev.join(NAME),
+            hdiutil: PathBuf::from(HDIUTIL),
         }
+    }
+
+    #[must_use]
+    pub fn with_hdiutil(mut self, path: impl Into<PathBuf>) -> Self {
+        self.hdiutil = path.into();
+        self
     }
 
     pub fn here() -> BuildsDisk {
@@ -142,8 +165,8 @@ impl BuildsDisk {
         }
     }
 
-    fn hdiutil(args: &[&OsStr]) -> Result<(), Error> {
-        let out = Command::new(HDIUTIL)
+    fn hdiutil(&self, args: &[&OsStr]) -> Result<(), Error> {
+        let out = Command::new(&self.hdiutil)
             .args(args)
             .stdin(Stdio::null())
             .output()
@@ -152,39 +175,81 @@ impl BuildsDisk {
             return Ok(());
         }
         let said = String::from_utf8_lossy(&out.stderr);
+        let lines: Vec<&str> = said.lines().filter(|l| !l.trim().is_empty()).collect();
+        let tail = lines[lines.len().saturating_sub(2)..].join("; ");
         Err(Error::Failed(format!(
             "hdiutil {}: {}",
             args[0].to_string_lossy(),
-            said.lines().last().unwrap_or("failed")
+            if tail.is_empty() { "failed" } else { &tail }
         )))
     }
 
-    pub fn attach(&self) -> Result<(), Error> {
+    pub fn attach(&self) -> Result<CompactReport, Error> {
+        let mut report = CompactReport {
+            before_gb: self.image_gb(),
+            after_gb: self.image_gb(),
+            ..CompactReport::default()
+        };
         if self.mounted() {
-            return Ok(());
+            return Ok(report);
         }
         if !self.image.is_file() {
             return Err(Error::Refused(format!("no {}", self.image.display())));
         }
         fs::create_dir_all(&self.mount).at(self.mount.display().to_string())?;
-        let _ = Self::hdiutil(&["compact".as_ref(), self.image.as_os_str()]);
-        Self::hdiutil(&[
+        report.compact_err = self
+            .hdiutil(&["compact".as_ref(), self.image.as_os_str()])
+            .err()
+            .map(|e| e.to_string());
+        report.after_gb = self.image_gb();
+        self.hdiutil(&[
             "attach".as_ref(),
             "-nobrowse".as_ref(),
             "-noautoopen".as_ref(),
             "-mountpoint".as_ref(),
             self.mount.as_os_str(),
             self.image.as_os_str(),
-        ])
+        ])?;
+        Ok(report)
     }
 
-    fn detach(&self) -> Result<(), Error> {
-        Self::hdiutil(&["detach".as_ref(), self.mount.as_os_str()])
+    fn detach(&self) -> Result<bool, Error> {
+        let plain = ["detach".as_ref(), self.mount.as_os_str()];
+        match self.hdiutil(&plain) {
+            Ok(()) => Ok(false),
+            Err(e) if e.to_string().contains("Resource busy") => self
+                .hdiutil(&["detach".as_ref(), "-force".as_ref(), self.mount.as_os_str()])
+                .map(|()| true),
+            Err(e) => Err(e),
+        }
     }
 
-    pub fn compact_again(&self) -> Result<(), Error> {
-        self.detach()?;
-        self.attach()
+    pub fn compact_again(&self) -> Result<CompactReport, Error> {
+        let forced_detach = self.detach()?;
+        let mut report = self.attach()?;
+        report.forced_detach = forced_detach;
+        match report.compact_err.take() {
+            Some(err) => Err(Error::Failed(if forced_detach {
+                format!("{err}, forced detach")
+            } else {
+                err
+            })),
+            None => Ok(report),
+        }
+    }
+
+    pub fn recreate(&self) -> Result<CompactReport, Error> {
+        let before_gb = self.image_gb();
+        let forced_detach = self.detach()?;
+        fs::remove_file(&self.image).at(self.image.display().to_string())?;
+        self.make()?;
+        Ok(CompactReport {
+            before_gb,
+            after_gb: self.image_gb(),
+            forced_detach,
+            compact_err: None,
+            rebuilt: true,
+        })
     }
 
     pub fn make(&self) -> Result<Vec<String>, Error> {
@@ -195,7 +260,7 @@ impl BuildsDisk {
                 "create", "-type", "SPARSE", "-fs", "APFS", "-size", SIZE, "-volname", NAME,
             ]
             .map(OsStr::new);
-            Self::hdiutil(&[made.as_slice(), &[self.image.as_os_str()]].concat())?;
+            self.hdiutil(&[made.as_slice(), &[self.image.as_os_str()]].concat())?;
             did.push(format!("made {}", self.image.display()));
         }
         if !self.mounted() {

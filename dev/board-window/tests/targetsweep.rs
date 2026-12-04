@@ -1,4 +1,4 @@
-use prw_dev::buildsdisk::{BuildsDisk, COMPACTED_MARK};
+use prw_dev::buildsdisk::{BuildsDisk, CompactReport, COMPACTED_MARK};
 use prw_dev::cmds::targetsweep::{TargetSweep, World};
 use prw_dev::reader::procs::Proc;
 use prw_dev::reader::stuck::{self, Tone};
@@ -46,6 +46,11 @@ struct Fake {
     used: f64,
     want: PathBuf,
     refused: bool,
+    stuck: bool,
+    forced: bool,
+    recreate_err: Option<&'static str>,
+    rebuilt: std::cell::Cell<u32>,
+    want_at_recreate: std::cell::Cell<bool>,
 }
 
 impl World for Fake {
@@ -55,13 +60,40 @@ impl World for Fake {
     fn builds_mounted(&self) -> bool {
         self.builds.is_dir()
     }
-    fn compact_builds(&self) -> Result<(), Error> {
+    fn compact_builds(&self) -> Result<CompactReport, Error> {
         self.compacted.set(self.compacted.get() + 1);
         if self.refused {
             return Err(Error::Failed("hdiutil detach: busy".into()));
         }
+        let before_gb = self.image.get();
+        if !self.stuck {
+            self.image.set(self.used + 1.0);
+        }
+        Ok(CompactReport {
+            before_gb,
+            after_gb: self.image.get(),
+            forced_detach: self.forced,
+            ..CompactReport::default()
+        })
+    }
+    fn recreate_builds(&self) -> Result<CompactReport, Error> {
+        self.want_at_recreate.set(self.want.exists());
+        self.rebuilt.set(self.rebuilt.get() + 1);
+        if let Some(why) = self.recreate_err {
+            return Err(Error::Failed(why.into()));
+        }
+        let before_gb = self.image.get();
         self.image.set(self.used + 1.0);
-        Ok(())
+        Ok(CompactReport {
+            before_gb,
+            after_gb: self.image.get(),
+            forced_detach: self.forced,
+            rebuilt: true,
+            ..CompactReport::default()
+        })
+    }
+    fn builds_used_gb(&self) -> f64 {
+        self.used
     }
     fn builds_waste_gb(&self) -> f64 {
         if !self.builds_mounted() {
@@ -101,6 +133,11 @@ fn idle(hours: u64) -> Fake {
         used: 0.0,
         want: PathBuf::from("/var/empty/no-want"),
         refused: false,
+        stuck: false,
+        forced: false,
+        recreate_err: None,
+        rebuilt: std::cell::Cell::default(),
+        want_at_recreate: std::cell::Cell::default(),
     }
 }
 
@@ -771,5 +808,187 @@ fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
     );
     TargetSweep::net_kept(&tools, || Ok(String::new()));
     assert_eq!(stuck::net_failed(&state), None);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn zero_gain_compact_logs_gave_back_without_compacted_or_mark() {
+    let dir = temp("zero-gain");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        stuck: true,
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let lines = log(&tools);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("compact gave back 0 of 142 GB waste")),
+        "{lines:?}"
+    );
+    assert!(lines.iter().all(|l| !l.contains("compacted")), "{lines:?}");
+    assert!(!tools.join("state").join(COMPACTED_MARK).exists());
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1, "no second try within the hour");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compact_error_logs_not_compacted_and_shows_in_errors() {
+    let dir = temp("compact-error");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        refused: true,
+        ..wasting(&dir, 200.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("not compacted: hdiutil detach: busy")),
+        "{:?}",
+        log(&tools)
+    );
+    let row = stuck::compact_failed(&tools.join("state")).unwrap();
+    assert!(row.what.contains("busy"), "{}", row.what);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn two_no_gain_compacts_rebuild_a_fresh_image() {
+    let dir = temp("rebuild");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        stuck: true,
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.rebuilt.get(), 0);
+    let later = Fake {
+        now: w.now + Duration::from_secs(2 * HOUR),
+        stuck: true,
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&later, &tools, &[dir.join("work")]);
+    assert_eq!(later.rebuilt.get(), 1);
+    assert!(
+        later.want_at_recreate.get(),
+        "want stays held during recreate_builds"
+    );
+    assert!(!later.want.exists());
+    assert!(tools.join("state").join(COMPACTED_MARK).exists());
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("compacted by a fresh image, 141 GB given back")),
+        "{:?}",
+        log(&tools)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn failed_recreate_logs_even_when_skip_said_recently() {
+    let dir = temp("recreate-fail");
+    let tools = dir.join("clone/dev");
+    put(&tools.join("state/builds-compact.stuck"), "1");
+    put(&tools.join("state/builds-skip-said.at"), "");
+    let w = Fake {
+        stuck: true,
+        recreate_err: Some("hdiutil create: no space"),
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    let lines = log(&tools);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("not compacted: fresh image failed: hdiutil create: no space")),
+        "{lines:?}"
+    );
+    assert!(stuck::compact_failed(&tools.join("state")).is_some());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn forced_detach_is_logged_on_compact_and_recreate() {
+    let dir = temp("forced-log");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        forced: true,
+        ..wasting(&dir, 200.0, 15.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("compacted, ") && l.contains(", forced detach")),
+        "{:?}",
+        log(&tools)
+    );
+
+    let dir2 = temp("forced-recreate");
+    let tools2 = dir2.join("clone/dev");
+    put(&tools2.join("state/builds-compact.stuck"), "1");
+    let w2 = Fake {
+        stuck: true,
+        forced: true,
+        ..wasting(&dir2, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
+    assert!(
+        log(&tools2)
+            .iter()
+            .any(|l| l.contains("compacted by a fresh image,") && l.contains(", forced detach")),
+        "{:?}",
+        log(&tools2)
+    );
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir2);
+}
+
+#[test]
+fn no_gain_and_compact_error_leave_compacted_mark_untouched() {
+    let dir = temp("keep-mark");
+    let tools = dir.join("clone/dev");
+    put(&tools.join("state").join(COMPACTED_MARK), "");
+    let w = Fake {
+        stuck: true,
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(tools.join("state").join(COMPACTED_MARK).exists());
+
+    let w2 = Fake {
+        now: w.now + Duration::from_secs(2 * HOUR),
+        refused: true,
+        ..wasting(&dir, 149.0, 200.0)
+    };
+    TargetSweep::net_at(&w2, &tools, &[dir.join("work")]);
+    assert!(tools.join("state").join(COMPACTED_MARK).exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn attach_compact_error_writes_compact_failed_and_logs_not_compacted() {
+    let dir = temp("attach-err");
+    let tools = dir.join("clone/dev");
+    put(&tools.join("state").join(COMPACTED_MARK), "");
+    let report = CompactReport {
+        compact_err: Some("hdiutil compact: broken".into()),
+        ..CompactReport::default()
+    };
+    TargetSweep::note_attach(&tools, &report);
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("builds disk: not compacted: hdiutil compact: broken")),
+        "{:?}",
+        log(&tools)
+    );
+    assert!(tools.join("state").join(COMPACTED_MARK).exists());
+    let row = stuck::compact_failed(&tools.join("state")).unwrap();
+    assert!(row.what.contains("broken"), "{}", row.what);
     let _ = fs::remove_dir_all(&dir);
 }

@@ -46,3 +46,18 @@ for any company. A ticket the sort cannot place shows "Not sorted", and one pres
 ticket. Why: one project's sprint has 46 of 100 tickets of readiness work with no code, and PR Watch is not used only
 in that project. The maintainer, 01:55: "PR watch is a universal tool, so it should have some generic categories for
 types of tickets", "it will not be used only in this project", then "yes" (topic egui-ships).
+
+Then (2026-12-04, ticket-steps): no sort and no kinds. Every ticket gets one plan, a list of steps, each marked Agent or
+You. Agent steps end in a PR, as today. A ticket with no Agent steps left is your own task, and the row says
+"Yours · N steps left". Detail shows the steps: Agent steps with their state, You steps with a tick box. A press on a
+step's owner word hands it over. The owner words show only when a ticket mixes both. The plan's own work is not a step,
+and the PR link sits in the Detail head. When every You step is ticked, Done moves the ticket to its next status on the
+board. The plan reads the ticket's text first. It opens code only when a step needs it, so a ticket with nothing to
+code costs a short plan. It works the same for any board, code host and model, and the model call goes through the
+app's model setting. Why: on 2026-12-04 the maintainer turned down the four-kinds mockup. The maintainer said "too many actions clicks steps add
+friction and confusion, there should be good reason to have something", "it should not be tailored to this project,
+company or my taste only", "any board, any git host", "any AI model", "necessary abstractions not overly abstract".
+Then came "lgtm" to ~/.pr-watch-dev/mockups/ticket-steps/ticket-steps-dark.png. It came with three fixes. Owner words show only on a mixed
+ticket, the plan is no step, and one PR link sits in the head.
+Was: the 2026-11-26 Thens. A sort before any session into four kinds (Code, Check, Write, Decide), a word map per
+project, "Not sorted" and a pick.

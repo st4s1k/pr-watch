@@ -1,10 +1,8 @@
 mod lints;
 mod ticketboard;
-mod window;
+pub mod window;
 
 use crate::cmds::devhome::DevHome;
-use lints::LintTests;
-use ticketboard::TicketboardTests;
 use window::WindowTests;
 
 use super::devsetup::Setup;
@@ -281,13 +279,7 @@ impl Check {
             "readers" => Self::readers(tools),
             "window" => {
                 let _slot = Self::slot();
-                let (passed, said) = WindowTests::run(tools, tmp);
-                if !passed {
-                    return (false, said);
-                }
-                let (passed, board) = TicketboardTests::run(tools, tmp);
-                let (linted, lints) = LintTests::run(tools, tmp);
-                (passed && linted, said + &board + &lints)
+                WindowTests::run(tools, tmp)
             }
             _ => Strings::here().check(&tools.join(".."), false),
         }

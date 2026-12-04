@@ -1,3 +1,5 @@
+use super::lints::LintTests;
+use super::ticketboard::TicketboardTests;
 use super::Check;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
@@ -8,6 +10,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+pub type Step<'a> = Box<dyn FnMut() -> (bool, String) + 'a>;
 
 pub struct WindowTests;
 
@@ -60,6 +64,59 @@ impl WindowTests {
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
+        let root = tools.join("../Cargo.toml");
+        let guard = |more: &[&str]| {
+            let mut cmd = Command::new(&cargo);
+            cmd.args(["nextest", "run", "--manifest-path"])
+                .arg(&root)
+                .args(more);
+            cmd
+        };
+        let mut steps: Vec<Step> = vec![
+            Box::new(|| LintTests::run(tools, tmp)),
+            Box::new(|| {
+                let mut rules = guard(&["-p", "prw-ui", "--test", "rules"]);
+                Self::when_shape_changed(tools, || Check::command(&mut rules, tmp))
+            }),
+            Box::new(|| {
+                let mut shape = guard(&["-p", "prw", "--test", "testsuite", "-E", GUARD_TESTS]);
+                Self::when_shape_changed(tools, || Check::command(&mut shape, tmp))
+            }),
+            Box::new(|| {
+                let mut doc = Command::new(&cargo);
+                doc.args(["test", "--doc", "--manifest-path"])
+                    .arg(&manifest);
+                Check::command(&mut doc, tmp)
+            }),
+            Box::new(|| Self::nextest(tools, tmp)),
+            Box::new(|| TicketboardTests::run(tools, tmp)),
+        ];
+        Self::in_order(&mut steps)
+    }
+
+    pub fn in_order(steps: &mut [Step]) -> (bool, String) {
+        let mut said = String::new();
+        for step in steps {
+            let (passed, output) = step();
+            said += &output;
+            if !passed {
+                return (false, said);
+            }
+        }
+        (true, said)
+    }
+
+    fn when_shape_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {
+        if Self::shape_changed(tools) {
+            run()
+        } else {
+            (true, String::new())
+        }
+    }
+
+    fn nextest(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
+        let cargo = Program::cargo_of_env();
+        let manifest = tools.join("board-window/Cargo.toml");
         let nextest = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);
             cmd.args(["nextest", "run", "--manifest-path"])
@@ -68,53 +125,29 @@ impl WindowTests {
             cmd
         };
         let (passed, mut said) = Check::command(&mut nextest(&[]), tmp);
-        if !passed {
-            let tests: Vec<String> = Cargo::failed_tests(&said)
-                .iter()
-                .map(|test| test.replacen(' ', "::", 1))
-                .collect();
-            if tests.is_empty() {
-                return (false, said);
-            }
-            let filter = tests
-                .iter()
-                .map(|test| Cargo::nextest_filter(test))
-                .collect::<Vec<_>>()
-                .join(" | ");
-            let _ = writeln!(said, "rerunning {} failed test(s) alone", tests.len());
-            let (alone, again) =
-                Check::command(&mut nextest(&["--no-fail-fast", "-E", &filter]), tmp);
-            said += &again;
-            if !alone {
-                return (false, said);
-            }
-            Self::name_flaky(tools, &tests);
-            said += "flaky, passed alone: named in flaky.log\n";
+        if passed {
+            return (true, said);
         }
-        let mut doc = Command::new(&cargo);
-        doc.args(["test", "--doc", "--manifest-path"])
-            .arg(&manifest);
-        let (passed, docs) = Check::command(&mut doc, tmp);
-        said += &docs;
-        if !passed || !Self::shape_changed(tools) {
-            return (passed, said);
-        }
-        let mut shape = Command::new(&cargo);
-        shape
-            .args(["nextest", "run", "--manifest-path"])
-            .arg(tools.join("../Cargo.toml"));
-        shape.args(["-p", "prw", "--test", "testsuite", "-E", GUARD_TESTS]);
-        let (passed, shaped) = Check::command(&mut shape, tmp);
-        said += &shaped;
-        if !passed {
+        let tests: Vec<String> = Cargo::failed_tests(&said)
+            .iter()
+            .map(|test| test.replacen(' ', "::", 1))
+            .collect();
+        if tests.is_empty() {
             return (false, said);
         }
-        let mut rules = Command::new(&cargo);
-        rules
-            .args(["nextest", "run", "--manifest-path"])
-            .arg(tools.join("../Cargo.toml"));
-        rules.args(["-p", "prw-ui", "--test", "rules"]);
-        let (passed, ruled) = Check::command(&mut rules, tmp);
-        (passed, said + &ruled)
+        let filter = tests
+            .iter()
+            .map(|test| Cargo::nextest_filter(test))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        let _ = writeln!(said, "rerunning {} failed test(s) alone", tests.len());
+        let (alone, again) = Check::command(&mut nextest(&["--no-fail-fast", "-E", &filter]), tmp);
+        said += &again;
+        if !alone {
+            return (false, said);
+        }
+        Self::name_flaky(tools, &tests);
+        said += "flaky, passed alone: named in flaky.log\n";
+        (true, said)
     }
 }

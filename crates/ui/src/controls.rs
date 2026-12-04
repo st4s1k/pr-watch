@@ -106,6 +106,7 @@ fn flat(style: &mut egui::Style, hovered: bool) {
 struct Dropdown<'a, S> {
     name: &'a str,
     shown: &'a str,
+    face: Option<&'a str>,
     options: &'a [S],
     notes: &'a [String],
     hover: Option<&'a str>,
@@ -124,6 +125,7 @@ pub fn pick_response<S: AsRef<str>>(
         Dropdown {
             name,
             shown,
+            face: None,
             options,
             notes: &[],
             hover: None,
@@ -131,6 +133,30 @@ pub fn pick_response<S: AsRef<str>>(
         },
         chevron,
     )
+}
+
+pub fn pick_face<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    face: &str,
+    options: &[S],
+    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
+) -> Option<String> {
+    dropdown_core(
+        ui,
+        Dropdown {
+            name,
+            shown,
+            face: Some(face),
+            options,
+            notes: &[],
+            hover: None,
+            barred: &Barred::default(),
+        },
+        chevron,
+    )
+    .0
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -149,6 +175,7 @@ pub fn dropdown_with<S: AsRef<str>>(
         Dropdown {
             name,
             shown,
+            face: None,
             options,
             notes,
             hover,
@@ -167,18 +194,20 @@ fn dropdown_core<S: AsRef<str>>(
     let Dropdown {
         name,
         shown,
+        face,
         options,
         notes,
         hover,
         barred,
     } = drop;
+    let face_text = face.unwrap_or(shown);
     let t = theme::tokens(ui.ctx());
     let mut picked = None;
     let min = ui
         .ctx()
         .data(|d| d.get_temp::<f32>(min_id()))
         .unwrap_or(0.0);
-    let words = egui::util::hash(shown);
+    let words = egui::util::hash(face_text);
     let known = ui
         .ctx()
         .data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
@@ -189,7 +218,7 @@ fn dropdown_core<S: AsRef<str>>(
     flat(ui.style_mut(), hovered);
     let res = egui::ComboBox::from_id_salt(name)
         .selected_text(
-            RichText::new(shown).color(ui.visuals().override_text_color.unwrap_or(t.text)),
+            RichText::new(face_text).color(ui.visuals().override_text_color.unwrap_or(t.text)),
         )
         .icon(|ui, rect, _, open| chevron(ui, rect, open))
         .width(width)

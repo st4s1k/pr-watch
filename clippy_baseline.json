@@ -1036,9 +1036,6 @@
   "crates/window/src/reviewcard.rs": {
     "clippy::match_bool": 2
   },
-  "crates/window/src/rulesection.rs": {
-    "clippy::unused_self": 1
-  },
   "crates/window/src/running.rs": {
     "clippy::needless_pass_by_value": 1,
     "clippy::semicolon_if_nothing_returned": 1

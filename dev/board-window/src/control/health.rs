@@ -6,6 +6,7 @@ use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::told::Told;
 use crate::diskfull::{DiskFull, LOW_GB};
+use crate::queue::Queue;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
@@ -37,6 +38,8 @@ pub struct Facts {
     pub builds_waste_gb: f64,
     pub builds_compacted: Option<u64>,
     pub free_gb: f64,
+    pub parked: Vec<(String, String)>,
+    pub clone_behind: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -46,6 +49,9 @@ pub struct Problem {
     pub since: String,
     pub owner: String,
     pub line: String,
+    #[serde(skip)]
+    pub at: Option<Timestamp>,
+    pub clears: bool,
 }
 
 impl Problem {
@@ -64,7 +70,14 @@ impl Problem {
             since,
             owner: owner.into(),
             line,
+            at: None,
+            clears: false,
         }
+    }
+
+    fn began(mut self, at: Timestamp) -> Problem {
+        self.at = Some(at);
+        self
     }
 }
 
@@ -141,11 +154,16 @@ impl Shown {
 }
 
 static LEFT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
+    fixed(
         r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$|the clone takes it later: (?:your edits|the clone has commits))",
     )
-    .expect("a fixed pattern")
 });
+static PARKED: LazyLock<Regex> =
+    LazyLock::new(|| fixed(r"^queue folder: (\S+): (.*): \S+ → parked \("));
+
+fn fixed(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("a fixed pattern")
+}
 
 pub(crate) fn watchdog_dead(
     now: &Zoned,
@@ -281,27 +299,91 @@ impl Facts {
                     at.map_or(String::new(), |t| self.hm(t)),
                 ))
             })
+            .chain(self.workers_short())
             .collect()
+    }
+
+    fn workers_short(&self) -> Vec<Problem> {
+        LANES
+            .iter()
+            .take(5)
+            .filter(|l| BUILD_LANES.contains(&l.0))
+            .filter_map(|l| {
+                let set = LaneWorker::workers_of(&self.sessions, l.0);
+                let tmuxes: Vec<String> = (1..=set).map(|n| LaneWorker::tmux(l.4, n)).collect();
+                let down: Vec<&String> = tmuxes.iter().filter(|t| !self.up.contains(*t)).collect();
+                let paused =
+                    self.holds.paused.contains_key(ALL) || self.holds.paused.contains_key(l.0);
+                if set < 2 || down.is_empty() || down.len() == tmuxes.len() || paused {
+                    return None;
+                }
+                let held = |t: &String| self.holds.held(false, LoopSessions::key_of(t));
+                if down.iter().any(|t| {
+                    let h = held(t);
+                    h.held == "stopped" && h.by_you
+                }) {
+                    return None;
+                }
+                if !down.iter().all(|t| self.restarts.contains(*t)) {
+                    return None;
+                }
+                let mut p = Problem::new(
+                    "workers",
+                    format!(
+                        "{}: {} of {set} workers running",
+                        l.5,
+                        tmuxes.len() - down.len()
+                    ),
+                    "watchdog",
+                    String::new(),
+                );
+                p.clears = true;
+                Some(p)
+            })
+            .collect()
+    }
+
+    fn still_true(&self, said: &str) -> bool {
+        if let Some(m) = PARKED.captures(said) {
+            let title = crate::queue::text::no_dots(&m[2]);
+            return self
+                .parked
+                .iter()
+                .any(|(lane, t)| lane == &m[1] && crate::queue::text::no_dots(t) == title);
+        }
+        !said.contains("the clone takes it later") || self.clone_behind
     }
 
     pub fn left_for_you(&self) -> Vec<Problem> {
         let from = self
             .last_look
             .unwrap_or_else(|| self.now.timestamp() - jiff::SignedDuration::from_mins(120));
-        self.lines
-            .iter()
-            .filter_map(|line| {
-                let at = stamp_at(line).filter(|at| *at > from)?;
-                LEFT.is_match(said(line)).then(|| {
-                    Problem::new(
-                        "left",
-                        said(line).chars().take(120).collect(),
-                        "maintainer",
-                        self.hm(at),
-                    )
-                })
-            })
-            .collect()
+        let mut out: Vec<(String, Problem)> = vec![];
+        for line in &self.lines {
+            let Some(at) = stamp_at(line) else { continue };
+            let said = said(line);
+            let key = match PARKED.captures(said) {
+                Some(m) => format!("parked {} {}", &m[1], crate::queue::text::no_dots(&m[2])),
+                None if said.contains("the clone takes it later") => "clone".to_string(),
+                None => said.to_string(),
+            };
+            let state = key != said;
+            if !((state || at > from) && LEFT.is_match(said) && self.still_true(said)) {
+                continue;
+            }
+            let p = Problem::new(
+                "left",
+                said.chars().take(120).collect(),
+                "maintainer",
+                self.hm(at),
+            )
+            .began(at);
+            match out.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 = p,
+                None => out.push((key, p)),
+            }
+        }
+        out.into_iter().map(|(_, p)| p).collect()
     }
 
     pub fn board_agrees(&self) -> Vec<Problem> {
@@ -497,6 +579,27 @@ impl Facts {
         })
     }
 
+    fn parked_items(w: &World) -> Vec<(String, String)> {
+        let queue = Queue::at(w.tools);
+        ["app", "bugs", "refactor", "tests", "tools"]
+            .iter()
+            .flat_map(|id| {
+                queue
+                    .items_in("parked", id)
+                    .into_iter()
+                    .map(move |f| (id.to_string(), f.title))
+            })
+            .collect()
+    }
+
+    fn clone_behind(w: &World) -> bool {
+        let queue = Queue::at(w.tools);
+        !queue
+            .branch
+            .git_repo(&["merge-base", "--is-ancestor", "origin/main", "HEAD"])
+            .ok()
+    }
+
     pub(crate) fn read(w: &World) -> Facts {
         let board = crate::progress::Progress::data(w.tools);
         let sessions = w.read("sessions.json");
@@ -541,6 +644,8 @@ impl Facts {
             builds_waste_gb: builds.waste_gb(),
             builds_compacted: BuildsDisk::age_of(&w.state(COMPACTED_MARK)),
             free_gb: DiskFull::main_free_gb(),
+            parked: Self::parked_items(w),
+            clone_behind: Self::clone_behind(w),
         }
     }
 

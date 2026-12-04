@@ -1,6 +1,7 @@
 use super::doctors::{LANES, MOST};
 use super::donegit::git;
 use super::flight::hm;
+use super::holds::Holds;
 use super::lanes::{calm, stamped};
 use super::procs::{self, Proc};
 use super::runner::{Runner, State};
@@ -77,6 +78,7 @@ pub struct Seen<'a> {
     pub own_failed: &'a [(String, String)],
     pub dog: &'a Watchdog,
     pub stop: bool,
+    pub held: &'a Holds,
 }
 
 const WAITING: [(&str, &str, &str); 3] = [
@@ -135,7 +137,9 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             .on(lane),
         )
     };
-    rows.extend(runner("queue").and_then(|r| stopped("runner", "", "queue", r)));
+    if seen.held.by_you("queue").is_none() {
+        rows.extend(runner("queue").and_then(|r| stopped("runner", "", "queue", r)));
+    }
     for (test, error) in failing(seen.lines).iter().chain(seen.own_failed) {
         let short = test.rsplit('.').next().unwrap_or(test);
         rows.push(row(
@@ -160,6 +164,10 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
         .chain(workers);
     for (key, name, lane, noun) in lanes {
         let Some(r) = runner(key) else { continue };
+        let base = LaneWorker::of_key(key).map_or(key, |w| w.row.1);
+        if seen.held.by_you(base).is_some() {
+            continue;
+        }
         let waiting = seen
             .queued
             .iter()

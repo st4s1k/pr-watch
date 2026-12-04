@@ -126,7 +126,7 @@ counts as said. The dev session triages (README.md, the flow watch).
 this process; only owners maintainer and dev session) and `prw health --json` (the checks that are not green; exit 1 is a read).
 A problem's key holds no time (`dev: <rule>: <what>`, `app: <id>: <level>`). `state/healthlook.json` is `{at, failed, told}`.
 Each new key is told once, one line, in one message to `pr-watch-dev`; one that clears leaves `told` and is told again when it
-comes back. A read that fails is one queue.log line, "watchdog: health: <why>", said again only when it changes. A chat not reached is one line on each look that has something to tell.
+comes back. One row for each key: a new key keeps the time of its log line, else the time of the first look. A parked or clone problem holds only while the item is parked or the clone lacks main. A lane with some of its workers down is one row, "Tools: 1 of 3 workers running", only while the watchdog restarts them (amber); a worker down with no restart has its own lane row. A read that fails is one queue.log line, "watchdog: health: <why>", said again only when it changes. A chat not reached is one line on each look that has something to tell.
 
 ## The three systems' run
 

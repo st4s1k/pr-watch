@@ -380,7 +380,7 @@ impl RulesSection<'_> {
                     &cols,
                     tint,
                     |strip| {
-                        self.rule_cells(strip, lists, row, &mut edits);
+                        self.row(strip, lists, row, &mut edits);
                     },
                 );
             }
@@ -418,13 +418,14 @@ impl RulesSection<'_> {
         );
     }
 
-    fn rule_cells<'a>(
+    fn row<'a>(
         &mut self,
         r: &mut Strip<'_, '_>,
         lists: &RuleLists,
         row: &'a RuleRow,
         edits: &mut RowEdits<'a>,
     ) {
+        crate::profile_fn!();
         let names = &row.names;
         r.cell(|ui| {
             if let Some(picked) = Self::repo_cell(ui, lists, &row.repo, &names.repo) {

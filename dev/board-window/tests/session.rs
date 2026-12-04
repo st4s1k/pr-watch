@@ -629,7 +629,16 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     };
     let listed = AgyCatalog::fallback("a test");
     let ends = |model: &str, step: &str| {
-        Agy::args("Do it.", "", step, &s(model, "low"), &listed, &GEMINI_API)[8..].join(" ")
+        Agy::args(
+            "Do it.",
+            "",
+            step,
+            &s(model, "low"),
+            &listed,
+            &GEMINI_API,
+            "",
+        )[8..]
+            .join(" ")
     };
     assert_eq!(
         ends("gemini-3.8-flash", "gemini-3.8-flash"),
@@ -645,7 +654,8 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
             "gemini-4-hydrogen",
             &s("sonnet", "low"),
             &bare,
-            &GEMINI_API
+            &GEMINI_API,
+            "",
         )[8..]
             .join(" "),
         "--model gemini-4-hydrogen",
@@ -676,10 +686,18 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
         "medium",
     ];
     assert_eq!(
-        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_API),
+        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_API, ""),
         words(&first)
     );
-    let on = Agy::args("Go on.", "c-1", "gemini-4-neon", &s, &listed, &GEMINI_API);
+    let on = Agy::args(
+        "Go on.",
+        "c-1",
+        "gemini-4-neon",
+        &s,
+        &listed,
+        &GEMINI_API,
+        "",
+    );
     assert_eq!(
         on,
         [
@@ -711,7 +729,7 @@ fn only_the_gemini_api_step_gets_settings_and_the_sign_in_steps_carry_none() {
         "medium",
     ];
     assert_eq!(
-        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_SUB),
+        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_SUB, ""),
         words(&first)
     );
     for step in [
@@ -719,7 +737,7 @@ fn only_the_gemini_api_step_gets_settings_and_the_sign_in_steps_carry_none() {
         Step::Agy(Pool::Claude, Way::Api),
     ] {
         assert!(
-            !Agy::args("Do it.", "", "claude-sonnet-5-5", &s, &listed, &step)
+            !Agy::args("Do it.", "", "claude-sonnet-5-5", &s, &listed, &step, "")
                 .contains(&"--settings".to_string())
         );
     }
@@ -734,7 +752,7 @@ fn an_orchestrator_cell_passes_its_model_planner_and_executor_and_no_effort() {
             effort: effort.into(),
             flows: String::new(),
         };
-        Agy::args("Do it.", "", model, &s, &listed, step)
+        Agy::args("Do it.", "", model, &s, &listed, step, "")
     };
     let neon = at("gemini-pro-orchestrator-neon", "high", &GEMINI_SUB);
     assert_eq!(
@@ -1557,7 +1575,16 @@ fn a_refusal_names_its_wait() {
     };
     let listed = AgyCatalog::fallback("a test");
     let ends = |model: &str, effort: &str, step: &str| {
-        Agy::args("Do it.", "", step, &s(model, effort), &listed, &GEMINI_API)[9..].join(" ")
+        Agy::args(
+            "Do it.",
+            "",
+            step,
+            &s(model, effort),
+            &listed,
+            &GEMINI_API,
+            "",
+        )[9..]
+            .join(" ")
     };
     for (effort, level) in [
         ("low", "low"),
@@ -2910,4 +2937,30 @@ fn a_session_that_waited_for_room_says_one_resume_line_and_the_watchdog_reads_bo
     let mut free = world(&[answered(READY)]);
     run(&mut free, "Do it.", "build");
     assert_eq!(said(&free, hang::room_again), 0, "{:?}", free.said);
+}
+
+#[test]
+fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
+    let mut w = Fake {
+        agy: true,
+        order: Some(sessionkit::neon_order()),
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(w.guard_dirs.len(), 1);
+    let dir = &w.guard_dirs[0];
+    assert_eq!(after(&w.calls[0], "--add-dir"), Some(dir.as_str()));
+    assert_eq!(w.guard_dropped, [dir.clone()]);
+    let hooks_json = Texts::agy_guard_hooks("/x/dev");
+    let parsed: Value = serde_json::from_str(&hooks_json).unwrap();
+    assert_eq!(parsed["prw"]["PreToolUse"][0]["matcher"], "*");
+    assert_eq!(
+        parsed["prw"]["PreToolUse"][0]["hooks"][0]["type"],
+        "command"
+    );
+    assert_eq!(
+        parsed["prw"]["PreToolUse"][0]["hooks"][0]["command"],
+        "'/x/dev/board-window/target/release/prw-dev' run screenguard"
+    );
 }

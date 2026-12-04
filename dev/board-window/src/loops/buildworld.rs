@@ -518,6 +518,37 @@ impl BuildWorld for Real {
             .count()
     }
 
+    fn commit_here(&mut self, sha: &str) -> bool {
+        let repo = self.ship.q.branch.repo.clone();
+        self.git(&repo, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
+            .ok()
+    }
+
+    fn on_origin(&mut self, sha: &str) -> bool {
+        let repo = self.ship.q.branch.repo.clone();
+        !self
+            .git(&repo, &["branch", "-r", "--contains", sha])
+            .stdout
+            .lines()
+            .all(|line| !line.trim().starts_with("origin/"))
+    }
+
+    fn local_branches(&mut self, sha: &str) -> Vec<String> {
+        let repo = self.ship.q.branch.repo.clone();
+        let args = ["branch", "--contains", sha, "--format=%(refname:short)"];
+        self.git(&repo, &args)
+            .stdout
+            .lines()
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+            .collect()
+    }
+
+    fn push_branch(&mut self, branch: &str) -> bool {
+        let repo = self.ship.q.branch.repo.clone();
+        self.git(&repo, &["push", "origin", branch]).ok()
+    }
+
     fn cloud_prompt(&mut self) -> String {
         LaneStart(&self.ship).cloud_prompt()
     }

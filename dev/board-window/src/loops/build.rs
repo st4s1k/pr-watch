@@ -74,6 +74,22 @@ pub trait BuildWorld: PassWorld {
         let _ = prefix;
         0
     }
+    fn commit_here(&mut self, sha: &str) -> bool {
+        let _ = sha;
+        false
+    }
+    fn on_origin(&mut self, sha: &str) -> bool {
+        let _ = sha;
+        true
+    }
+    fn local_branches(&mut self, sha: &str) -> Vec<String> {
+        let _ = sha;
+        vec![]
+    }
+    fn push_branch(&mut self, branch: &str) -> bool {
+        let _ = branch;
+        true
+    }
     fn cloud_prompt(&mut self) -> String {
         String::new()
     }

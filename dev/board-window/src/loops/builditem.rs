@@ -145,6 +145,13 @@ impl Build for OneItem<'_> {
         if self.w.runs_on() != RunsWhere::Cloud {
             return None;
         }
+        if let Some(sha) = self.unreachable_commit(plan) {
+            let line = format!(
+                "  the plan names {sha}, which is not on origin, so this build runs on the Mac"
+            );
+            self.w.say(&line);
+            return None;
+        }
         let prefix = format!("cloud/{}/{}", self.w.lane(), slug_of(&self.pick.title));
         let branch = format!("{prefix}-{}", self.w.cloud_tries(&prefix) + 1);
         let own = self.w.cloud_prompt();
@@ -153,6 +160,36 @@ impl Build for OneItem<'_> {
             branch,
             wait_minutes: self.w.cloud_wait(),
         })
+    }
+}
+
+impl OneItem<'_> {
+    fn unreachable_commit(&mut self, plan: &str) -> Option<String> {
+        for sha in Self::commit_words(plan) {
+            if !self.w.commit_here(&sha) || self.w.on_origin(&sha) {
+                continue;
+            }
+            let pushed = self
+                .w
+                .local_branches(&sha)
+                .into_iter()
+                .filter(|branch| branch != "main")
+                .any(|branch| self.w.push_branch(&branch));
+            if !pushed {
+                return Some(sha);
+            }
+        }
+        None
+    }
+
+    fn commit_words(plan: &str) -> Vec<String> {
+        let mut words: Vec<String> = plan
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| (7..=40).contains(&w.len()) && w.chars().all(|c| c.is_ascii_hexdigit()))
+            .map(str::to_string)
+            .collect();
+        words.dedup();
+        words
     }
 }
 

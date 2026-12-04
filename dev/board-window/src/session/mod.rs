@@ -34,7 +34,7 @@ use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::cloudcompare::Compare;
 use crate::reader::settings::Source;
 use crate::reader::settings::JOBS;
-use crate::reader::sources::{EqualRow, Orders, Pool, Step};
+use crate::reader::sources::{Orders, Pool, Step};
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
@@ -98,8 +98,9 @@ pub trait World {
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
         Orders::default_excluded()
     }
-    fn equal(&mut self) -> Vec<EqualRow> {
-        Orders::default_equal()
+    fn settings_of(&mut self, step: &Step, stage: &str, size: &str) -> Option<Settings> {
+        let _ = (step, stage, size);
+        None
     }
     fn pick(&mut self, stage: &str) -> Source;
     fn masters(&mut self) -> Masters;
@@ -167,6 +168,7 @@ impl Session {
         } else {
             Self::stage_of(label)
         };
+        let own_settings = opts.settings.is_some();
         let s = match (opts.retry, opts.settings.take()) {
             (true, _) => Settings::retry(),
             (false, Some(own)) => own,
@@ -227,18 +229,21 @@ impl Session {
         let mut on_agy;
         let mut in_cloud;
         let mut out_till = 0;
-        let (order, pick, masters, excluded, equal) = (
-            w.order(stage),
-            w.pick(stage),
-            w.masters(),
-            w.excluded(),
-            w.equal(),
-        );
+        let (order, pick, masters, excluded) =
+            (w.order(stage), w.pick(stage), w.masters(), w.excluded());
+        let cells: Vec<(Step, Settings)> = if own_settings || opts.retry {
+            vec![]
+        } else {
+            order
+                .iter()
+                .filter_map(|step| Some((*step, w.settings_of(step, stage, &opts.size)?)))
+                .collect()
+        };
         let mut src = ChainSources {
             order: &order,
             cat: &listed,
             excluded: &excluded,
-            equal: &equal,
+            cells: &cells,
             company: w.company(task),
             keys: Keys::ALL,
         };

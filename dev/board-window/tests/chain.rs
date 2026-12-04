@@ -1,6 +1,6 @@
 use prw_dev::reader::agy::{self, AgyCatalog, Keys};
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::{EqualRow, EqualSide, Orders, Pool, Step, Way};
+use prw_dev::reader::sources::{Orders, Pool, Step, Way};
 use prw_dev::session::chain::{Chain, ChainSources};
 use prw_dev::session::company::Company;
 use prw_dev::session::masters::Masters;
@@ -39,12 +39,11 @@ fn chain_with(
     excluded: &BTreeMap<String, Vec<String>>,
     keys: Keys,
 ) -> Vec<Step> {
-    let equal = Orders::default_equal();
     let src = ChainSources {
         order,
         cat,
         excluded,
-        equal: &equal,
+        cells: &[],
         company: false,
         keys,
     };
@@ -72,12 +71,11 @@ fn skipped_of(
     cat: &AgyCatalog,
     excluded: &BTreeMap<String, Vec<String>>,
 ) -> Vec<Step> {
-    let equal = Orders::default_equal();
     let src = ChainSources {
         order,
         cat,
         excluded,
-        equal: &equal,
+        cells: &[],
         company: false,
         keys: Keys::ALL,
     };
@@ -654,59 +652,69 @@ fn a_step_rests_by_its_own_sources_file_and_an_old_file_holds_no_step_back() {
 }
 
 #[test]
-fn equal_levels_map_fallback_model_and_effort() {
-    let equal = Orders::default_equal();
+fn a_step_takes_the_cell_of_its_own_source() {
     let cat = AgyCatalog::fallback("test");
     let excluded = BTreeMap::new();
-    let s = |model: &str, effort: &str| row_at(model, effort);
-    let mapped = |step: &Step, model: &str, effort: &str, stage: &str| {
-        let chain_src = ChainSources {
-            order: &[],
-            cat: &cat,
-            excluded: &excluded,
-            equal: &equal,
-            company: false,
-            keys: Keys::ALL,
-        };
-        let got = Chain::step_level(step, &s(model, effort), stage, &chain_src);
-        (got.model, got.effort)
-    };
-    assert_eq!(
-        mapped(&GSUB, "sonnet", "high", "build"),
-        (NEON.into(), "low".into())
-    );
-    assert_eq!(
-        mapped(&GAPI, "opus", "xhigh", "build"),
-        (NEON.into(), "high".into())
-    );
-    assert_eq!(
-        mapped(&GSUB, "fable", "high", "build"),
-        (NEON.into(), "xhigh".into())
-    );
-    assert_eq!(
-        mapped(&GSUB, "claude-sonnet-5-5", "high", "build"),
-        (NEON.into(), "low".into())
-    );
-    assert_eq!(
-        mapped(&GSUB, "claude-opus-5-5", "xhigh", "build"),
-        (NEON.into(), "high".into())
-    );
-    let full_id_row = [EqualRow {
-        from: EqualSide::new("claude-sonnet-5-5", "high"),
-        to: EqualSide::new(NEON, "low"),
-    }];
-    let custom = ChainSources {
+    let cells = [
+        (CSUB, row_at("claude-opus-5-5", "high")),
+        (GSUB, row_at(NEON, "medium")),
+        (SUB, row_at("sonnet", "low")),
+        (CAPI, row_at("sonnet", "low")),
+    ];
+    let src = ChainSources {
         order: &[],
         cat: &cat,
         excluded: &excluded,
-        equal: &full_id_row,
+        cells: &cells,
         company: false,
         keys: Keys::ALL,
     };
+    let base = Settings {
+        model: "opus".into(),
+        effort: "max".into(),
+        flows: "on".into(),
+    };
+    let at = |step: Step| {
+        let got = Chain::step_level(&step, &base, "build", &src);
+        (got.model, got.effort, got.flows)
+    };
+    let expect = |model: &str, effort: &str| (model.to_string(), effort.to_string(), "on".into());
+    assert_eq!(at(CSUB), expect("claude-opus-5-5", "high"));
+    assert_eq!(at(GSUB), expect(NEON, "medium"));
+    assert_eq!(at(SUB), expect("sonnet", "low"));
     assert_eq!(
-        Chain::step_level(&GSUB, &row_at("sonnet", "high"), "build", &custom).effort,
-        "low"
+        at(CAPI),
+        expect("claude-sonnet-5-5", "low"),
+        "an alias in a Claude agy cell is the listed id"
     );
+    assert_eq!(
+        at(API),
+        expect("opus", "max"),
+        "a step with no cell takes the base"
+    );
+    assert_eq!(
+        at(GAPI),
+        expect(NEON, "max"),
+        "a Claude base and no cell: Neon at the base effort"
+    );
+}
+
+#[test]
+fn a_gemini_base_gives_the_stage_claude_model_to_the_claude_steps() {
+    let cat = AgyCatalog::fallback("test");
+    let excluded = BTreeMap::new();
+    let src = ChainSources {
+        order: &[],
+        cat: &cat,
+        excluded: &excluded,
+        cells: &[],
+        company: false,
+        keys: Keys::ALL,
+    };
+    let mapped = |step: &Step, model: &str, effort: &str, stage: &str| {
+        let got = Chain::step_level(step, &row_at(model, effort), stage, &src);
+        (got.model, got.effort)
+    };
     for step in [API, SUB] {
         assert_eq!(
             mapped(&step, "sonnet", "high", "build"),
@@ -714,7 +722,7 @@ fn equal_levels_map_fallback_model_and_effort() {
         );
         assert_eq!(
             mapped(&step, NEON, "high", "triage"),
-            ("opus".into(), "xhigh".into())
+            ("opus".into(), "high".into())
         );
         assert_eq!(
             mapped(&step, NEON, "low", "docsweep"),
@@ -722,34 +730,26 @@ fn equal_levels_map_fallback_model_and_effort() {
         );
     }
     assert_eq!(
-        mapped(&SUB, FLASH, "high", "triage"),
-        ("opus".into(), "high".into())
-    );
-    assert_eq!(
-        mapped(&CSUB, "sonnet", "high", "build"),
-        ("claude-sonnet-5-5".into(), "high".into()),
-        "the Claude step takes the listed id of the row's model"
-    );
-    assert_eq!(
-        mapped(&CAPI, "opus", "max", "plan"),
-        ("claude-opus-5-5".into(), "max".into())
-    );
-    assert_eq!(
         mapped(&CSUB, FLASH, "low", "triage"),
         ("claude-opus-5-5".into(), "low".into()),
         "a Gemini row's Claude step is the stage's Claude model"
     );
+    assert_eq!(
+        mapped(&GSUB, FLASH, "low", "triage"),
+        (FLASH.into(), "low".into()),
+        "a Gemini row keeps its own model on a Gemini step"
+    );
 }
 
 #[test]
-fn equal_mapped_claude_never_fable_and_exclusions_check_mapped_model() {
+fn a_gemini_base_never_maps_to_fable_and_exclusions_check_the_mapped_model() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let plan = ChainSources {
         order: &o.plan,
         cat: &cat,
         excluded: &o.excluded,
-        equal: &o.equal,
+        cells: &[],
         company: false,
         keys: Keys::ALL,
     };
@@ -771,7 +771,7 @@ fn equal_mapped_claude_never_fable_and_exclusions_check_mapped_model() {
             order: &o.plan,
             cat: &cat,
             excluded: &sub_ex,
-            equal: &o.equal,
+            cells: &[],
             company: false,
             keys: Keys::ALL,
         };
@@ -792,7 +792,7 @@ fn equal_mapped_claude_never_fable_and_exclusions_check_mapped_model() {
         order: &o.plan,
         cat: &cat,
         excluded: &sonnet_ex,
-        equal: &o.equal,
+        cells: &[],
         company: false,
         keys: Keys::ALL,
     };
@@ -817,7 +817,7 @@ fn no_key_or_a_company_prompt_drops_the_steps_that_need_them() {
                 order,
                 cat: &cat,
                 excluded: &o.excluded,
-                equal: &o.equal,
+                cells: &[],
                 company,
                 keys,
             };
@@ -903,7 +903,7 @@ fn a_prompt_with_a_company_ticket_gives_a_build_chain_with_no_antigravity_step_a
             order: &o.build,
             cat: &cat,
             excluded: &o.excluded,
-            equal: &o.equal,
+            cells: &[],
             company: company.names(prompt),
             keys: Keys::ALL,
         };

@@ -9,7 +9,7 @@ use super::parts::{self, Parts};
 use super::partsrow::{self, PartsRow, Where};
 use super::priorityneeds::{self, Lift, Lifter};
 use super::runner::Runner;
-use super::settings::{self, BySize, LaneSet, Settings};
+use super::settings::{self, BySizes, LaneSet, Settings};
 use super::shipping::StageState;
 use super::stages::StageName;
 use super::tools::Record;
@@ -153,7 +153,7 @@ pub struct Prices<'a> {
     pub settings: Option<&'a Settings>,
 }
 
-fn lane_set(settings: Option<&Settings>, id: &str) -> (LaneSet, BySize) {
+fn lane_set(settings: Option<&Settings>, id: &str) -> (LaneSet, BySizes) {
     let set = settings.and_then(|s| {
         let (key, _) = settings::LANES.iter().find(|(_, own)| *own == id)?;
         Some((s.lanes.get(*key)?.clone(), s.by_size.clone()))

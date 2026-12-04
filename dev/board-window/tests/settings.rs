@@ -24,6 +24,10 @@ fn read_in(t: &Tools) -> Settings {
     )
 }
 
+fn sub(s: &Settings) -> settings::BySize {
+    s.by_size.table("subscription")
+}
+
 fn put(t: &Tools, sessions: serde_json::Value) {
     t.file("state/sessions.json", &sessions.to_string());
 }
@@ -95,10 +99,10 @@ fn a_bad_model_and_effort_are_red() {
     assert!(model.contains("tools build model \"bad model\""), "{model}");
     let effort = tools.build.effort.clone().unwrap_err();
     assert!(effort.contains("tools build effort \"x\""), "{effort}");
-    let size = s.by_size.plan["M"].effort.clone().unwrap_err();
+    let size = sub(&s).plan["M"].effort.clone().unwrap_err();
     assert!(size.contains("\"x\""), "{size}");
-    assert_eq!(s.by_size.plan["S"].effort, Ok("medium".to_string()));
-    assert_eq!(s.by_size.build["M"].effort, Ok("medium".to_string()));
+    assert_eq!(sub(&s).plan["S"].effort, Ok("medium".to_string()));
+    assert_eq!(sub(&s).build["M"].effort, Ok("medium".to_string()));
 }
 
 #[test]
@@ -121,9 +125,9 @@ fn a_missing_value_is_the_runners_default() {
             (false, Ok(Source::Order))
         );
     }
-    assert_eq!((s.by_size.plan.len(), s.by_size.build.len()), (4, 4));
-    assert_eq!(s.by_size.plan["XL"].model, Ok("fable".to_string()));
-    assert_eq!(s.by_size.build["XL"].effort, Ok("high".to_string()));
+    assert_eq!((sub(&s).plan.len(), sub(&s).build.len()), (4, 4));
+    assert_eq!(sub(&s).plan["XL"].model, Ok("fable".to_string()));
+    assert_eq!(sub(&s).build["XL"].effort, Ok("high".to_string()));
     assert_eq!(
         (s.api_credit, s.antigravity_on, s.used_up.clone()),
         (false, false, Ok(None))
@@ -264,8 +268,152 @@ fn an_old_flat_by_size_is_the_plan_row() {
     let t = Tools::new("set-flat");
     put(&t, json!({"bySize": {"XL": "low"}}));
     let s = read_in(&t);
-    assert_eq!(s.by_size.plan["XL"].effort, Ok("low".to_string()));
-    assert_eq!(s.by_size.build["XL"].effort, Ok("high".to_string()));
+    assert_eq!(sub(&s).plan["XL"].effort, Ok("low".to_string()));
+    assert_eq!(sub(&s).build["XL"].effort, Ok("high".to_string()));
+}
+
+fn cells(s: &Settings, word: &str, stage: &str) -> Vec<(String, String, String)> {
+    s.by_size
+        .table(word)
+        .row(stage)
+        .iter()
+        .map(|(size, cell)| {
+            (
+                size.clone(),
+                cell.model.clone().unwrap(),
+                cell.effort.clone().unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn rows(list: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
+    let mut rows: Vec<_> = list
+        .iter()
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        .collect();
+    rows.sort();
+    rows
+}
+
+fn sorted(mut cells: Vec<(String, String, String)>) -> Vec<(String, String, String)> {
+    cells.sort();
+    cells
+}
+
+#[test]
+fn the_gemini_subscription_table_starts_from_neon_and_the_orchestrator_for_l_builds_only() {
+    let t = Tools::new("set-gemini-seed");
+    let s = read_in(&t);
+    let word = GEMINI_SUB.word();
+    assert_eq!(
+        sorted(cells(&s, word, "plan")),
+        rows(&[
+            ("S", "gemini-4-neon", "low"),
+            ("M", "gemini-4-neon", "medium"),
+            ("L", "gemini-4-neon", "high"),
+            ("XL", "gemini-4-neon", "xhigh"),
+        ])
+    );
+    assert_eq!(
+        sorted(cells(&s, word, "build")),
+        rows(&[
+            ("S", "gemini-4-hydrogen", "high"),
+            ("M", "gemini-4-neon", "medium"),
+            ("L", "gemini-pro-orchestrator-neon", "high"),
+            ("XL", "gemini-4-neon", "high"),
+        ])
+    );
+    assert_eq!(
+        sorted(cells(&s, word, "review")),
+        rows(&[
+            ("M", "gemini-4-neon", "medium"),
+            ("L", "gemini-4-neon", "high"),
+            ("XL", "gemini-4-neon", "xhigh"),
+        ])
+    );
+    let orchestrators: Vec<String> = ["plan", "build", "review"]
+        .iter()
+        .flat_map(|stage| cells(&s, word, stage))
+        .filter(|(.., model, _)| model.contains("orchestrator"))
+        .map(|(size, ..)| size)
+        .collect();
+    assert_eq!(orchestrators, ["L"]);
+}
+
+#[test]
+fn the_gemini_api_table_is_the_claude_table_through_the_equal_levels() {
+    let t = Tools::new("set-gemini-api-seed");
+    let s = read_in(&t);
+    let word = GEMINI_API.word();
+    assert_eq!(
+        sorted(cells(&s, word, "plan")),
+        rows(&[
+            ("S", "gemini-4-neon", "low"),
+            ("M", "gemini-4-neon", "medium"),
+            ("L", "gemini-4-neon", "medium"),
+            ("XL", "gemini-4-neon", "xhigh"),
+        ])
+    );
+    assert_eq!(
+        sorted(cells(&s, word, "build")),
+        rows(&[
+            ("S", "gemini-4-neon", "low"),
+            ("M", "gemini-4-neon", "low"),
+            ("L", "gemini-4-neon", "low"),
+            ("XL", "gemini-4-neon", "medium"),
+        ])
+    );
+    for step in [Step::Subscription, Step::Api, CLAUDE_SUB, CLAUDE_API] {
+        assert_eq!(
+            sorted(cells(&s, step.word(), "build")),
+            rows(&[
+                ("S", "sonnet", "low"),
+                ("M", "sonnet", "medium"),
+                ("L", "sonnet", "high"),
+                ("XL", "opus", "high"),
+            ]),
+            "{}",
+            step.word()
+        );
+    }
+}
+
+#[test]
+fn a_saved_cell_changes_only_the_table_of_its_source() {
+    let t = Tools::new("set-per-source");
+    put(
+        &t,
+        json!({"bySize": {
+            "antigravity-gemini-subscription": {"build": {"L": {"model": "gemini-4-neon", "effort": "xhigh"}}},
+            "antigravity-claude-subscription": {"plan": {"S": {"model": "opus", "effort": "low"}}},
+            "api": {"review": {"M": {"model": "sonnet", "effort": "high"}}}
+        }}),
+    );
+    let s = read_in(&t);
+    let build = cells(&s, GEMINI_SUB.word(), "build");
+    assert!(build.contains(&("L".into(), "gemini-4-neon".into(), "xhigh".into())));
+    assert!(build.contains(&("S".into(), "gemini-4-hydrogen".into(), "high".into())));
+    assert!(cells(&s, CLAUDE_SUB.word(), "plan").contains(&(
+        "S".into(),
+        "opus".into(),
+        "low".into()
+    )));
+    assert!(cells(&s, "subscription", "plan").contains(&(
+        "S".into(),
+        "sonnet".into(),
+        "medium".into()
+    )));
+    assert!(cells(&s, GEMINI_API.word(), "plan").contains(&(
+        "S".into(),
+        "gemini-4-neon".into(),
+        "low".into()
+    )));
+    let bad = s.by_size.table("api").review["M"].model.clone();
+    assert!(bad
+        .unwrap_err()
+        .contains("by size api review M model \"sonnet\""));
+    assert_eq!(s.unread().len(), 1);
 }
 
 #[test]
@@ -488,27 +636,27 @@ fn the_foot_line_shows_at_600_not_at_700() {
 fn a_saved_sonnet_review_reads_as_unknown() {
     let t = Tools::new("set-review");
     let s = read_in(&t);
-    assert_eq!(s.by_size.review["M"].model, Ok("opus".to_string()));
+    assert_eq!(sub(&s).review["M"].model, Ok("opus".to_string()));
     assert_eq!(
         (
-            s.by_size.review["L"].model.clone(),
-            s.by_size.review["XL"].effort.clone()
+            sub(&s).review["L"].model.clone(),
+            sub(&s).review["XL"].effort.clone()
         ),
         (Ok("opus".to_string()), Ok("high".to_string()))
     );
-    assert!(!s.by_size.review.contains_key("S"));
+    assert!(!sub(&s).review.contains_key("S"));
     put(
         &t,
         json!({"bySize": {"review": {"M": {"model": "claude-sonnet-5-5", "effort": "high"}, "L": {"model": "Haiku"}, "XL": {"effort": "huge"}}}}),
     );
     let s = read_in(&t);
-    assert!(s.by_size.review["M"]
+    assert!(sub(&s).review["M"]
         .model
         .clone()
         .unwrap_err()
-        .contains("by size review M model \"claude-sonnet-5-5\""));
-    assert!(s.by_size.review["L"].model.is_err() && s.by_size.review["XL"].effort.is_err());
-    assert_eq!(s.by_size.review["M"].effort, Ok("high".to_string()));
+        .contains("by size subscription review M model \"claude-sonnet-5-5\""));
+    assert!(sub(&s).review["L"].model.is_err() && sub(&s).review["XL"].effort.is_err());
+    assert_eq!(sub(&s).review["M"].effort, Ok("high".to_string()));
     assert_eq!(s.unread().len(), 3);
 }
 
@@ -624,7 +772,8 @@ fn an_old_by_size_without_models_takes_the_default_models() {
     );
     let s = read_in(&t);
     let cell = |stage: &str, size: &str| {
-        let got = &s.by_size.row(stage)[size];
+        let table = s.by_size.table("subscription");
+        let got = &table.row(stage)[size];
         (got.model.clone().unwrap(), got.effort.clone().unwrap())
     };
     assert_eq!(cell("plan", "S"), ("sonnet".into(), "low".into()));

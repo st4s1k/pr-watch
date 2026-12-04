@@ -554,7 +554,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
-        format!("gemini-4-neon high key=gem-made-up api=none {settings}\n")
+        format!("gemini-4-neon low key=gem-made-up api=none {settings}\n")
     );
     assert!(
         h.out("agy-prompt").starts_with("# Who does what")
@@ -786,7 +786,7 @@ fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_unt
     let (h, ..) = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
     assert_eq!(
         h.out("agy"),
-        "gemini-4-neon high key=none api=none settings=none\n"
+        "gemini-4-neon medium key=none api=none settings=none\n"
     );
     let asked = h.out("agy-args");
     assert!(

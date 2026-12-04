@@ -1,10 +1,13 @@
 use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
+use crate::reader::agy;
 use crate::reader::settings::{
-    by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, BySize, LaneSet,
+    by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, sizes_json, LaneSet,
     RunsWhere, Source, Stage, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
 };
+use crate::reader::sources::Step;
+use crate::session::chain::Chain;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -27,7 +30,8 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
 <groom|docsweep|docsfull|doctor|triage> <model|effort|source> <value> | \
 keep-logs-days <7 to 365> | \
-by-size <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
+by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> \
+<plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
 pub struct SetSetting;
 
@@ -173,29 +177,17 @@ impl SetSetting {
         })
     }
 
-    fn by_size_json(rows: &BySize) -> Value {
-        let row = |stage: &str| -> Map<String, Value> {
-            by_size_defaults(stage)
-                .iter()
-                .map(|(size, ..)| {
-                    let (model, effort) = rows.cell(stage, size);
-                    (
-                        (*size).to_string(),
-                        json!({"model": model, "effort": effort}),
-                    )
-                })
-                .collect()
-        };
-        json!({"plan": row("plan"), "build": row("build"), "review": row("review")})
-    }
-
     fn by_size_part(
         tools: &Path,
+        word: &str,
         stage: &str,
         size: &str,
         part: &str,
         value: &str,
     ) -> Result<Option<(String, String, String)>, Error> {
+        let Some(step) = Step::ALL.into_iter().find(|step| step.word() == word) else {
+            return Err(Self::wrong());
+        };
         if !["plan", "build", "review"].contains(&stage)
             || !by_size_defaults(stage).iter().any(|(s, ..)| *s == size)
             || !["model", "effort"].contains(&part)
@@ -204,7 +196,7 @@ impl SetSetting {
         }
         if stage == "review" && part == "model" && !review_model(value) {
             return Err(Error::Refused(format!(
-                "by size review {size} model \"{value}\": a review never runs on Sonnet or Haiku"
+                "by size {word} review {size} model \"{value}\": a review never runs on Sonnet or Haiku"
             )));
         }
         if (part == "model" && !cell_model(stage, value))
@@ -212,15 +204,33 @@ impl SetSetting {
         {
             return Err(Self::wrong());
         }
+        if part == "model" && matches!(step, Step::Agy(..)) {
+            let state = DevHome::of(tools).join("state");
+            let cat = agy::cached(
+                std::fs::read_to_string(state.join(agy::FILE))
+                    .ok()
+                    .as_deref(),
+            );
+            if !Chain::offers(&step, value, &cat) {
+                return Err(Error::Refused(format!(
+                    "by size {word} {stage} {size} model \"{value}\": {} does not list this model",
+                    step.label()
+                )));
+            }
+        }
         Self::edit(tools, |all| {
-            let mut now = Self::by_size_json(&by_size(all));
-            let was = now[stage][size][part]
+            let mut now = sizes_json(&by_size(all));
+            let was = now[word][stage][size][part]
                 .as_str()
                 .unwrap_or_default()
                 .to_string();
-            now[stage][size][part] = json!(value);
+            now[word][stage][size][part] = json!(value);
             all.insert("bySize".into(), now);
-            Some((format!("by size {stage} {size} {part}"), was, value.into()))
+            Some((
+                format!("by size {word} {stage} {size} {part}"),
+                was,
+                value.into(),
+            ))
         })
     }
 
@@ -335,6 +345,7 @@ impl SetSetting {
                 at(2).unwrap_or(""),
                 at(3).unwrap_or(""),
                 at(4).unwrap_or(""),
+                at(5).unwrap_or(""),
             )?,
             job if JOBS.iter().any(|(k, ..)| *k == job) => {
                 Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?

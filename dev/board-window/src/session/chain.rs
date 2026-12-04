@@ -5,7 +5,7 @@ use super::Settings;
 use crate::cmds::switches::Switches;
 use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::settings::{Source, JOBS};
-use crate::reader::sources::{EqualRow, EqualSide, Orders, Pool, Step, Way, NEON};
+use crate::reader::sources::{Orders, Pool, Step, Way, NEON};
 use jiff::Timestamp;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -14,7 +14,7 @@ pub struct ChainSources<'a> {
     pub order: &'a [Step],
     pub cat: &'a AgyCatalog,
     pub excluded: &'a BTreeMap<String, Vec<String>>,
-    pub equal: &'a [EqualRow],
+    pub cells: &'a [(Step, Settings)],
     pub company: bool,
     pub keys: Keys,
 }
@@ -41,65 +41,36 @@ impl Chain {
             .map_or_else(|| base.to_string(), |m| m.value.clone())
     }
 
+    fn cell<'a>(step: Step, base: &'a Settings, src: &'a ChainSources) -> &'a Settings {
+        src.cells
+            .iter()
+            .find_map(|(own, cell)| (*own == step).then_some(cell))
+            .unwrap_or(base)
+    }
+
     pub fn step_level(step: &Step, base: &Settings, stage: &str, src: &ChainSources) -> Settings {
-        let base_key = Self::canonical_model(&base.model);
-        let find = |want: &dyn Fn(&str) -> bool| -> Option<&EqualSide> {
-            src.equal.iter().find_map(|row| {
-                [(&row.from, &row.to), (&row.to, &row.from)]
-                    .into_iter()
-                    .find_map(|(a, b)| {
-                        (Self::canonical_model(&a.model) == base_key
-                            && a.effort == base.effort
-                            && want(&b.model))
-                        .then_some(b)
-                    })
-            })
+        let cell = Self::cell(*step, base, src);
+        let with_flows = |model: String| Settings {
+            model,
+            effort: cell.effort.clone(),
+            flows: base.flows.clone(),
         };
         match step {
             Step::Agy(Pool::Claude, _) => {
-                let from = if Agy::is_gemini(&base.model) {
+                let from = if Agy::is_gemini(&cell.model) {
                     Self::claude_model(stage)
                 } else {
-                    &base.model
+                    &cell.model
                 };
-                Settings {
-                    model: Self::agy_claude(from, src.cat),
-                    effort: base.effort.clone(),
-                    flows: base.flows.clone(),
-                }
+                with_flows(Self::agy_claude(from, src.cat))
             }
-            Step::Agy(Pool::Gemini, _) => {
-                let target = if Agy::is_gemini(&base.model) {
-                    base.model.as_str()
-                } else {
-                    NEON
-                };
-                let target_key = Self::canonical_model(target);
-                let effort = if base_key == target_key {
-                    base.effort.clone()
-                } else {
-                    find(&|m| Self::canonical_model(m) == target_key)
-                        .map_or_else(|| base.effort.clone(), |side| side.effort.clone())
-                };
-                Settings {
-                    model: target.to_string(),
-                    effort,
-                    flows: base.flows.clone(),
-                }
-            }
-            _ => {
-                if !Agy::is_gemini(&base.model) {
-                    return base.clone();
-                }
-                let own = Self::claude_model(stage);
-                let effort = find(&|m| Self::canonical_model(m) == own)
-                    .map_or_else(|| base.effort.clone(), |side| side.effort.clone());
-                Settings {
-                    model: own.to_string(),
-                    effort,
-                    flows: base.flows.clone(),
-                }
-            }
+            Step::Agy(Pool::Gemini, _) => with_flows(if Agy::is_gemini(&cell.model) {
+                cell.model.clone()
+            } else {
+                NEON.to_string()
+            }),
+            _ if Agy::is_gemini(&cell.model) => with_flows(Self::claude_model(stage).to_string()),
+            _ => with_flows(cell.model.clone()),
         }
     }
 
@@ -122,15 +93,22 @@ impl Chain {
         }
     }
 
-    fn listed(step: Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
+    pub fn offers(step: &Step, model: &str, cat: &AgyCatalog) -> bool {
         match step {
             Step::Agy(pool, way) => {
-                let model = Self::step_level(&step, base, label, src).model;
-                let on_a_key = way == Way::Api && Agy::orchestrator(&model).is_some();
-                Pool::of_model(&model) == Some(pool) && src.cat.lists(&model) && !on_a_key
+                let on_a_key = *way == Way::Api && Agy::orchestrator(model).is_some();
+                Pool::of_model(model) == Some(*pool) && cat.lists(model) && !on_a_key
             }
             _ => true,
         }
+    }
+
+    fn listed(step: Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
+        Self::offers(
+            &step,
+            &Self::step_level(&step, base, label, src).model,
+            src.cat,
+        )
     }
 
     fn candidates(

@@ -223,7 +223,8 @@ impl Board {
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
-                    self.picks.retain(|k, _| k == "chart");
+                    self.picks
+                        .retain(|k, _| k == "chart" || k == crate::settings::BY_SIZE_SOURCE);
                 }
             }
             Err(_) => self.read_failed = true,

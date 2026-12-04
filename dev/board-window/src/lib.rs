@@ -99,7 +99,6 @@ pub mod which;
 pub mod whole;
 pub mod window;
 pub use error::Error;
-mod equals;
 pub mod loops;
 mod orders;
 mod sessionrow;

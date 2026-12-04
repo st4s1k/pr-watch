@@ -946,6 +946,7 @@ fn a_build_goes_neon_then_claude_code() {
 
     let mut neon_answers = Fake {
         agy: true,
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
         ..world(&[Run {
             answer: READY,
             tokens: 5,
@@ -962,6 +963,7 @@ fn a_build_goes_neon_then_claude_code() {
 
     let mut agy = Fake {
         agy: true,
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
         ..world(&[Run {
             answer: READY,
             sid: "conv-1\n",
@@ -1140,13 +1142,14 @@ fn two_ends_with_no_result_rest_the_key() {
 }
 
 #[test]
-fn fable_high_runs_on_neon_xhigh() {
+fn a_gemini_cell_on_xhigh_runs_neon_on_xhigh() {
     let xhigh = prw_dev::reader::agy::cached(Some(
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
     ));
     let mut fable = Fake {
         agy: true,
         settings: "fable high off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon xhigh off")],
         catalog: Some(xhigh),
         ..world(&[Run {
             answer: READY,
@@ -2004,6 +2007,40 @@ fn a_claude_subscription_step_starts_agy_on_the_claude_model_of_the_row_with_no_
 }
 
 #[test]
+fn each_antigravity_step_runs_the_cell_of_its_own_source_at_its_own_effort() {
+    let claude_sub = Step::Agy(Pool::Claude, Way::Subscription);
+    let cells = vec![
+        (claude_sub, "opus high off"),
+        (GEMINI_SUB, "gemini-4-neon low off"),
+        (Step::Subscription, "sonnet medium off"),
+    ];
+    let mut claude = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![claude_sub, GEMINI_SUB, Step::Subscription]),
+        settings: "sonnet medium off",
+        cells: cells.clone(),
+        agy: true,
+        excluded: Some(std::collections::BTreeMap::new()),
+        ..world(&[answered(READY)])
+    };
+    run(&mut claude, "Do it.", "build");
+    assert_eq!(after(&claude.calls[0], "--model"), Some("claude-opus-5-5"));
+    assert_eq!(after(&claude.calls[0], "--effort"), Some("high"));
+    let mut gemini = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, claude_sub, Step::Subscription]),
+        settings: "sonnet medium off",
+        cells,
+        agy: true,
+        excluded: Some(std::collections::BTreeMap::new()),
+        ..world(&[answered(READY)])
+    };
+    run(&mut gemini, "Do it.", "build");
+    assert_eq!(after(&gemini.calls[0], "--model"), Some("gemini-4-neon"));
+    assert_eq!(after(&gemini.calls[0], "--effort"), Some("low"));
+}
+
+#[test]
 fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
     let mut refused = Fake {
         pick: Some(Source::Order),
@@ -2013,7 +2050,7 @@ fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
             Step::Subscription,
         ]),
         agy: true,
-        excluded: Some(Default::default()),
+        excluded: Some(std::collections::BTreeMap::new()),
         ..world(&[failed(QUOTA, ""), answered(READY)])
     };
     run(&mut refused, "Do it.", "build");
@@ -2146,10 +2183,11 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
 }
 
 #[test]
-fn equal_levels_and_listed_agy_efforts_reach_agy() {
+fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
     let mut sonnet = Fake {
         agy: true,
         settings: "sonnet high off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon low off")],
         ..world(&[Run {
             answer: READY,
             tokens: 4,
@@ -2175,6 +2213,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     let mut opus = Fake {
         agy: true,
         settings: "opus xhigh off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
         ..world(&[Run {
             answer: READY,
             tokens: 4,
@@ -2219,6 +2258,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     let mut listed = Fake {
         agy: true,
         settings: "fable high off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon xhigh off")],
         catalog: Some(with_xhigh),
         ..world(&[Run {
             answer: READY,
@@ -2249,6 +2289,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     let mut capped = Fake {
         agy: true,
         settings: "fable high off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon xhigh off")],
         catalog: Some(without_xhigh),
         ..world(&[Run {
             answer: READY,
@@ -2279,7 +2320,7 @@ fn a_gemini_base_never_falls_to_fable() {
 }
 
 #[test]
-fn equal_mapped_claude_model_respects_exclusions() {
+fn a_claude_step_on_a_gemini_base_runs_the_stage_model_and_exclusions_check_it() {
     for excluded_name in ["opus", "claude-opus-5-5"] {
         let sub_ex = std::collections::BTreeMap::from([(
             "subscription".to_string(),
@@ -2329,7 +2370,7 @@ fn equal_mapped_claude_model_respects_exclusions() {
             after(&kept.calls[1], "--model"),
             after(&kept.calls[1], "--effort")
         ),
-        (Some("opus"), Some("xhigh"))
+        (Some("opus"), Some("high"))
     );
     assert!(
         kept.said.iter().all(|l| !l.contains("is excluded")),

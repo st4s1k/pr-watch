@@ -5,8 +5,9 @@ use super::models;
 use super::planstep;
 use super::queue::QueueRow;
 use super::sessions::Cost;
-use super::settings::{BySize, LaneSet};
+use super::settings::{BySizes, LaneSet};
 use super::ship::ShipTimes;
+use super::sources::Step;
 use super::transcripts::{logs_of, read_on, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -489,14 +490,16 @@ pub fn price(
     usual: Option<f64>,
     unit: Option<f64>,
     building: Option<&Building>,
-    set: (&LaneSet, &BySize),
+    set: (&LaneSet, &BySizes),
 ) {
     for row in rows.iter_mut() {
         let (size, kind) = (
             row.size.map_or("", Size::word),
             row.kind.as_ref().map_or("", Kind::word),
         );
-        let by = set.0.resolved(set.1, "build", size);
+        let by = set
+            .0
+            .resolved(set.1, Step::Subscription.word(), "build", size);
         row.cost = itemcosts::estimate(items, built, size, kind, (&by.0, &by.1));
         row.window_pct = row
             .cost

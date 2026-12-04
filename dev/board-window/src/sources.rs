@@ -15,6 +15,11 @@ use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
+type Base = (
+    crate::session::Settings,
+    Vec<(Step, crate::session::Settings)>,
+);
+
 pub struct Sources;
 
 impl Sources {
@@ -75,9 +80,9 @@ impl Sources {
         notes
     }
 
-    fn stage_settings(s: &Settings, key: &str, stage: &str) -> crate::session::Settings {
+    fn stage_settings(s: &Settings, key: &str, stage: &str) -> Base {
         if JOBS.iter().any(|(k, ..)| *k == key) {
-            return match s.jobs.get(key) {
+            let row = match s.jobs.get(key) {
                 Some(j) => crate::session::Settings {
                     model: j.model.as_deref().unwrap_or("").to_string(),
                     effort: j.effort.as_deref().unwrap_or("").to_string(),
@@ -85,25 +90,22 @@ impl Sources {
                 },
                 None => crate::session::Settings::default(),
             };
+            return (row, vec![]);
         }
         let Some(lane) = s.lanes.get(key) else {
-            return crate::session::Settings::default();
+            return (crate::session::Settings::default(), vec![]);
         };
-        let cell = if stage == "plan" {
-            &lane.plan
-        } else {
-            &lane.build
-        };
-        crate::session::Settings {
-            model: cell.model.as_deref().unwrap_or("").to_string(),
-            effort: cell.effort.as_deref().unwrap_or("").to_string(),
-            flows: String::new(),
-        }
+        let cells = lane.cells(&s.by_size, stage, "M");
+        let row = cells
+            .iter()
+            .find_map(|(step, cell)| (*step == Step::Subscription).then(|| cell.clone()))
+            .unwrap_or_default();
+        (row, cells)
     }
 
     pub fn off_subscription(s: &Settings, settings_key: &str) -> bool {
-        let on = |orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str| {
-            Self::runs_on(s, orders, pick, row, label) != Source::Subscription
+        let on = |orders: &[Step], pick: Source, base: &Base, label: &str| {
+            Self::runs_on(s, orders, pick, base, label) != Source::Subscription
         };
         let Some(pick) = Self::picked(s, settings_key) else {
             return false;
@@ -142,13 +144,7 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
-    fn runs_on(
-        s: &Settings,
-        orders: &[Step],
-        pick: Source,
-        row: &crate::session::Settings,
-        label: &str,
-    ) -> Source {
+    fn runs_on(s: &Settings, orders: &[Step], pick: Source, base: &Base, label: &str) -> Source {
         let masters = Masters {
             api: s.api_credit,
             agy: s.antigravity_on,
@@ -157,11 +153,11 @@ impl Sources {
             order: orders,
             cat: &s.agy,
             excluded: &s.orders.excluded,
-            equal: &s.orders.equal,
+            cells: &base.1,
             company: false,
             keys: s.agy.keys,
         };
-        let steps = Chain::of(&src, pick, masters, row, label);
+        let steps = Chain::of(&src, pick, masters, &base.0, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
             Step::Agy(..) => s.antigravity_on && Self::step_back(s, *step, "").is_none(),

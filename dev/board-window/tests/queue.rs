@@ -11,7 +11,7 @@ use prw_dev::reader::items::{Kind, Listed, Priority, Size};
 use prw_dev::reader::queue::{self, Prices, QueueRow};
 use prw_dev::reader::runner::{Runner, State};
 use prw_dev::reader::sessions::Cost;
-use prw_dev::reader::settings::{BySize, LaneSet};
+use prw_dev::reader::settings::{BySizes, LaneSet};
 use prw_dev::reader::{tools, Kept, Moment};
 use prw_dev::Error;
 use prw_dev::{Board, Recorder};
@@ -1154,7 +1154,7 @@ fn builds_of_another_model_are_priced_by_the_ratio() {
 #[test]
 fn a_changed_lane_model_reprices_the_row() {
     let all = [by_model(2.0, "sonnet", "high")];
-    let sizes = BySize::default();
+    let sizes = BySizes::default();
     let mut set = LaneSet::default();
     let mut rows = [QueueRow {
         size: Some(Size::S),

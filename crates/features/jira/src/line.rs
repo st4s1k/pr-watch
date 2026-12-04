@@ -1,4 +1,3 @@
-use std::fs;
 use std::ops::Range;
 
 use prw_core::jira::adf;
@@ -9,6 +8,7 @@ use serde_json::{json, Value};
 use crate::mention::Mentions;
 use crate::row::squeezed;
 use crate::status::Status;
+use crate::wiki::Wiki;
 use crate::{JiraTracker, Tracker, Word};
 
 const EMPTY: &str = "Nothing.";
@@ -115,9 +115,7 @@ impl<'a> Line<'a> {
     ) -> Reply {
         let remove = word.args().has("--remove");
         let text = match (file, remove) {
-            (Some(file), false) => {
-                Some(fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?)
-            }
+            (Some(file), false) => Some(Wiki::read(file)?),
             (None, true) => None,
             _ => {
                 return Err(usage(

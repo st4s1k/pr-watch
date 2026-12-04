@@ -1,5 +1,3 @@
-use std::fs;
-
 use prw_core::jira::adf;
 use prw_core::store::{self, Connection};
 use prw_core::wire::{usage, Reply};
@@ -7,6 +5,7 @@ use serde_json::Value;
 
 use crate::mention::Mentions;
 use crate::status::Status;
+use crate::wiki::Wiki;
 use crate::{JiraTracker, Tracker, Word};
 
 pub(crate) const HEADING: &str = "For QA";
@@ -64,7 +63,7 @@ impl Qa<'_> {
     }
 
     pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
-        let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
+        let text = Wiki::read(file)?;
         let jira = word.open()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         Qa {

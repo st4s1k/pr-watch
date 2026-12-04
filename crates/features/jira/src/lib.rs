@@ -22,6 +22,7 @@ mod states;
 mod status;
 mod tracker;
 mod transition;
+mod wiki;
 mod word;
 mod worklog;
 mod xml;

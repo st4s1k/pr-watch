@@ -1,11 +1,11 @@
 use std::fmt::Write as _;
-use std::fs;
 
 use prw_core::jira::{adf, Fail};
 use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
+use crate::wiki::Wiki;
 use crate::{failure, Word};
 
 pub(crate) struct Create<'a> {
@@ -240,7 +240,7 @@ impl Create<'_> {
             Self::needed(args, "--type")?,
             Self::needed(args, "--like")?,
         );
-        let body = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
+        let body = Wiki::read(file)?;
         let title = body
             .strip_prefix("# ")
             .and_then(|rest| rest.split_once('\n'))

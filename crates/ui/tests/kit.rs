@@ -20,6 +20,7 @@ fn set_up(ctx: &Context) {
 
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
+    ("area.rs::between", "area-under"),
     ("chatbutton.rs::show", "chat-button"),
     ("codeblock.rs::show", "code-block"),
     ("draftrow.rs::show", "widget-draft-row"),
@@ -278,10 +279,8 @@ fn a_part_with_no_states_cannot_be_listed() {
     assert!(catalog.parts().is_empty());
 }
 
-fn render_part_state(part_id: &'static str, state: PartState) -> Vec<u8> {
+fn render_part_with(part_id: &'static str, state: PartState, fixture: Fixture) -> Vec<u8> {
     let catalog = Catalog::toolkit();
-    let part = catalog.by_id(part_id).expect("part exists");
-    let fixture = Fixture::from_settings(&part.settings());
     let mut harness = Harness::builder()
         .with_size(vec2(460.0, 260.0))
         .with_context_setup(set_up)
@@ -306,6 +305,26 @@ fn render_part_state(part_id: &'static str, state: PartState) -> Vec<u8> {
         .render()
         .unwrap_or_else(|e| panic!("render {part_id} ({state:?}): {e}"))
         .into_raw()
+}
+
+fn render_part_state(part_id: &'static str, state: PartState) -> Vec<u8> {
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id(part_id).expect("part exists");
+    render_part_with(part_id, state, Fixture::from_settings(&part.settings()))
+}
+
+#[test]
+fn area_under_between_setting_switches_fill_mode() {
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id("area-under").expect("area-under exists");
+    let under_pixels = render_part_state("area-under", PartState::Normal);
+    let mut between_fixture = Fixture::from_settings(&part.settings());
+    between_fixture.set_bool("between", true);
+    let between_pixels = render_part_with("area-under", PartState::Normal, between_fixture);
+    assert_ne!(
+        under_pixels, between_pixels,
+        "toggling `between` on area-under must switch from Area::under to Area::between"
+    );
 }
 
 #[test]

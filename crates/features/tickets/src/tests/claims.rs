@@ -185,3 +185,103 @@ mod own_task {
         assert_ne!(button(&plain), serde_json::Value::Null);
     }
 }
+
+mod siblings {
+    use super::*;
+    use prw_core::door::Call;
+    use prw_core::state::table_of;
+    use serde_json::json;
+
+    fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
+        for event in events {
+            Call {
+                tbl: crate::flow::TABLE,
+                key,
+                event,
+                by: if *event == "build_it" {
+                    "you"
+                } else {
+                    "session:S-build"
+                },
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(conn, reg, 1_000_000)
+            .unwrap();
+        }
+    }
+
+    fn row(key: &str, parent: Option<&str>) -> serde_json::Value {
+        json!({"key": key, "mine": true, "components": [], "parent": {"key": parent}})
+    }
+
+    fn world() -> (std::path::PathBuf, StateDir, Connection, Registry) {
+        let path = std::env::temp_dir().join(format!("prw-claims-sib-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<crate::step::Step>());
+        Read::keep(
+            &mut conn,
+            &json!({"rows": [row("API-8143", None), row("API-8168", Some("API-8143")), row("API-8170", Some("API-8143"))]}),
+        );
+        go(
+            &mut conn,
+            &reg,
+            "API-8168",
+            &["plan", "written", "build_it"],
+        );
+        go(
+            &mut conn,
+            &reg,
+            "API-8170",
+            &["plan", "written", "build_it", "test"],
+        );
+        (path.clone(), StateDir::new(path), conn, reg)
+    }
+
+    #[test]
+    fn a_claim_on_one_subtask_leaves_its_sibling_at_its_step() {
+        let (path, state_dir, mut conn, reg) = world();
+        Claims::claim(
+            &state_dir,
+            &reg,
+            &mut conn,
+            "API-8168",
+            Holder::Terminal,
+            1_000_000,
+        )
+        .unwrap();
+        assert_eq!(Ticket::of(&conn, "API-8170").kept_state(), Some("test"));
+        assert!(Claims::held(&conn, "API-8170").is_none());
+        assert_eq!(
+            Ticket::of(&conn, "API-8168").kept_state(),
+            Some("not_yours")
+        );
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_claim_on_the_story_moves_its_own_subtasks() {
+        let (path, state_dir, mut conn, reg) = world();
+        Claims::claim(
+            &state_dir,
+            &reg,
+            &mut conn,
+            "API-8143",
+            Holder::Terminal,
+            1_000_000,
+        )
+        .unwrap();
+        for key in ["API-8168", "API-8170"] {
+            assert_eq!(
+                Ticket::of(&conn, key).kept_state(),
+                Some("not_yours"),
+                "{key}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(path);
+    }
+}

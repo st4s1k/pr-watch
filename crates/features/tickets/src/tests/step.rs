@@ -147,3 +147,17 @@ fn only_a_plain_yours_stage_says_yours() {
     drop(conn);
     drop(std::fs::remove_dir_all(path));
 }
+
+#[test]
+fn the_check_may_send_pr_opened_from_hand_pr_steps() {
+    let may = |step: Step, who: Who| {
+        step.links().iter().any(|link| {
+            link.event == StepEvent::PrOpened && link.to == Step::Pr && who.is_among(link.by)
+        })
+    };
+    for step in Step::HAND_PR {
+        assert!(may(step, Who::Check), "{step:?}");
+    }
+    assert!(may(Step::Test, Who::Session("S-test")));
+    assert!(!may(Step::Build, Who::Session("S-build")));
+}

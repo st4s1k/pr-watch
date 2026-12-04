@@ -283,6 +283,14 @@ impl Parts {
         lines
     }
 
+    pub(crate) fn has(conn: &Connection, ticket: &str) -> bool {
+        keep::Keep::on(conn)
+            .notes(NOTE)
+            .unwrap_or_default()
+            .iter()
+            .any(|(unit, _)| unit != ticket && paths::ticket_of(unit) == ticket)
+    }
+
     pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
         let mut lines = Self::end_parts(state_dir, conn);
         lines.extend(Self::begin_parts(state_dir, conn, data));

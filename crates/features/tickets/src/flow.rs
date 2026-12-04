@@ -4,13 +4,16 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use serde_json::Value;
+use std::collections::HashSet;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::localwork::{LocalWork, Sessions};
+use crate::notmine::NotMine;
 use crate::order::Needs;
+use crate::parts::Parts;
 use crate::plan::Plan;
-use crate::prs::Pr;
+use crate::prs::{self, Pr};
 use crate::read;
 use crate::reopen::Reopen;
 use crate::step::{Step, DELIVERED_FACTS};
@@ -30,55 +33,73 @@ pub struct Facts<'a> {
     pub fixing: bool,
     pub finishes: bool,
     pub hand: bool,
+    pub strayed: bool,
+    pub parts: bool,
 }
 
 impl Facts<'_> {
-    pub fn event(&self, step: Step) -> Option<(StepEvent, &str)> {
+    pub fn event(&self, step: Step) -> Option<(StepEvent, String)> {
         if step == Step::Done {
             return self
                 .reopened
                 .as_deref()
                 .filter(|_| self.mine)
-                .map(|why| (StepEvent::Reopened, why));
+                .map(|why| (StepEvent::Reopened, why.to_string()));
         }
         let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
         if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
-            return Some((StepEvent::AllMerged, "Jira says Done"));
+            return Some((StepEvent::AllMerged, "Jira says Done".into()));
         }
         if Step::AFTER_PR.contains(&step)
             && !matches!(step, Step::MovingJira | Step::YourCall)
             && ended
         {
             if self.done {
-                return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
+                return Some((
+                    StepEvent::AllMerged,
+                    "Jira says Done and no PR is open".into(),
+                ));
             }
             let merged = self.prs.iter().any(|pr| pr.merged);
             match (step, merged) {
-                (Step::Pr, true) => return Some((StepEvent::Merged, "its last PR merged")),
-                (Step::Pr, false) => return Some((StepEvent::PrClosed, "its last PR closed")),
+                (Step::Pr, true) => return Some((StepEvent::Merged, "its last PR merged".into())),
+                (Step::Pr, false) => {
+                    return Some((StepEvent::PrClosed, "its last PR closed".into()))
+                }
                 _ => {}
             }
         }
         if step == Step::Finishing && !self.finishes {
             return Some(if self.hand {
-                (StepEvent::ByHand, "a part by hand is left")
+                (StepEvent::ByHand, "a part by hand is left".into())
             } else {
                 (
                     StepEvent::Delivered,
-                    "Finish in Jira is off: nothing is owed",
+                    "Finish in Jira is off: nothing is owed".into(),
                 )
             });
         }
-        if !self.mine && Step::WORKING.contains(&step) {
-            return Some((StepEvent::Reassigned, "it is not yours in Jira any more"));
+        if self.mine && !self.claimed && !self.parts && Step::HAND_PR.contains(&step) {
+            if let Some(pr) = prs::open(self.prs) {
+                return Some((
+                    StepEvent::PrOpened,
+                    format!("a PR of yours is open: #{}", pr.number),
+                ));
+            }
+        }
+        if !self.mine && self.strayed && Step::WORKING.contains(&step) {
+            return Some((
+                StepEvent::Reassigned,
+                "it is not yours in Jira any more".into(),
+            ));
         }
         if step == Step::NotYours && self.mine && !self.claimed && self.on_it.is_none() {
-            return Some((StepEvent::BackOnIt, "it is yours in Jira again"));
+            return Some((StepEvent::BackOnIt, "it is yours in Jira again".into()));
         }
         if step == Step::Waits && self.blocker.is_none() && !self.claimed {
             return Some(match &self.on_it {
-                Some(line) => (StepEvent::OnIt, line.as_str()),
-                None => (StepEvent::SiblingDone, "its sibling is done or over"),
+                Some(line) => (StepEvent::OnIt, line.clone()),
+                None => (StepEvent::SiblingDone, "its sibling is done or over".into()),
             });
         }
         None
@@ -109,6 +130,11 @@ impl Flow<'_> {
             now,
         } = *self;
         let steps = Ticket::with_steps(conn, rows);
+        let strayed = if siblings {
+            HashSet::new()
+        } else {
+            NotMine::read(conn, rows, &steps)
+        };
         let needs = Needs::of(conn, rows);
         let prs = Pr::by_ticket(conn);
         let finishes = Ticket::finishes(state_dir);
@@ -129,6 +155,8 @@ impl Flow<'_> {
                 fixing: false,
                 finishes,
                 hand: Plan::of(state_dir, key).hand.is_some(),
+                strayed: strayed.contains(key),
+                parts: Parts::has(conn, key),
             };
             let Some(step) = ticket.step() else {
                 continue;
@@ -153,7 +181,7 @@ impl Flow<'_> {
             else {
                 continue;
             };
-            match ticket.advance((conn, reg), (event, why), BY, now) {
+            match ticket.advance((conn, reg), (event, &why), BY, now) {
                 Ok(Moved::Moved { from, to, .. }) => {
                     let line = format!("{key}: {from} → {to}: {why}");
                     log::action(&line);

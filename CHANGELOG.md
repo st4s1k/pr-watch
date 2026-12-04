@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings, Welcome and Usage open as a modal
+
+- **Changed** Settings, Welcome and Usage now open as a centred modal over a faded main window instead of separate windows.
+- **Changed** Press Esc, click the faded background, or press `Cmd+W` to close the modal. Dialogs opened from Settings close first.
+
 ### Repos & rules shows each rule group as a table
 - **Changed** Rules in **Settings > Repos & rules** now show in four tables, for **Repo + author**, **Authors**, **Each repo**, and **Everyone**. Built-in repo switches sit under **Each repo**, grouped by their review setting.
 - **Changed** Hovering a "wins over" note highlights each rule it beats. Rules that add nothing show an amber "changes nothing" note.

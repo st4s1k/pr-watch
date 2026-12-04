@@ -5,9 +5,10 @@ use prw_window::accounts::{
 };
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::fields::Fields;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::{CardAction, Prw, Told};
 use prw_window::settings::SIGN_IN_EVERY;
 use prw_window::window::Window;
 use std::collections::VecDeque;
@@ -75,7 +76,7 @@ impl Fake {
             access_reply: Mutex::new(Ok(Access {
                 ok: true,
                 message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
-                fields: Default::default(),
+                fields: std::collections::BTreeMap::new(),
                 lines: Vec::new(),
             })),
             jira_tests: Arc::new(Mutex::new(Vec::new())),
@@ -136,7 +137,26 @@ impl Prw for Fake {
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
-        std::sync::mpsc::channel().1
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(std::collections::BTreeMap::new()));
+        receive
+    }
+
+    fn tool_read(&self, path: String) -> Receiver<Told> {
+        let (send, receive) = mpsc::channel();
+        if path == "/api/settings/repos" {
+            let body = serde_json::from_str(include_str!("worlds/settings-repos.json")).unwrap();
+            let _ = send.send(Told { ok: true, body });
+        }
+        receive
+    }
+
+    fn fields(&self) -> Receiver<Result<Fields, String>> {
+        let (send, receive) = mpsc::channel();
+        let fields = Fields::parse(include_str!("worlds/settings-fields.json"))
+            .expect("valid settings fields world fixture");
+        let _ = send.send(Ok(fields));
+        receive
     }
 
     fn keep_keys(
@@ -941,4 +961,85 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         "My tickets hides again when Site is cleared"
     );
     assert!(!h.state().on_screen(Pane::Tickets));
+}
+
+#[test]
+fn the_sidebar_switches_sections_inside_the_modal() {
+    let prw = Fake::new(world());
+    let mut h = harness("modal-sidebar.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    assert!(h.state().on_screen(Pane::Settings));
+    assert_eq!(
+        h.output()
+            .viewport_output
+            .keys()
+            .copied()
+            .collect::<Vec<_>>(),
+        [egui::ViewportId::ROOT]
+    );
+
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+    h.get_by_label("Your Jira site, API token, and team for My tickets.");
+    assert!(h.state().on_screen(Pane::Settings));
+}
+
+#[test]
+fn add_repo_opens_over_settings_and_esc_closes_only_it() {
+    let prw = Fake::new(world());
+    let mut h = harness("modal-add-repo.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Repos & rules")
+        .click();
+    h.run_steps(3);
+    h.get_by_label("Add repo…").click();
+    h.run_steps(4);
+    assert!(h.state().state.add_repo.is_some());
+    assert!(h.state().on_screen(Pane::Settings));
+
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().state.add_repo.is_none());
+    assert!(h.state().on_screen(Pane::Settings));
+
+    h.get_by_label("Add repo…").click();
+    h.run_steps(4);
+    assert!(h.state().state.add_repo.is_some());
+    assert!(h.state().on_screen(Pane::Settings));
+
+    let backdrop = egui::pos2(5.0, 5.0);
+    h.hover_at(backdrop);
+    h.step();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: backdrop,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run_steps(3);
+    assert!(h.state().state.add_repo.is_none());
+    assert!(h.state().on_screen(Pane::Settings));
+}
+
+#[test]
+fn esc_while_keys_records_stops_recording_and_keeps_the_modal() {
+    let prw = Fake::new(world());
+    let mut h = harness("modal-keys-esc.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Keys").click();
+    h.run_steps(4);
+    h.get_by_label("Key of Next view or tool").click();
+    h.run_steps(2);
+    assert!(h.state().state.settings.keys.is_recording());
+
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(!h.state().state.settings.keys.is_recording());
+    assert!(h.state().on_screen(Pane::Settings));
 }

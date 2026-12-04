@@ -199,6 +199,7 @@ fn view_menu_opens_ui_kit_and_shows_all_four_blocks() {
         harness.state().on_screen(Pane::UiKit),
         "Show UI kit opens the pane"
     );
+    harness.get_by_role_and_label(eframe::egui::Role::Window, "UI kit");
     assert!(harness.query_by_label("What it is").is_some());
     assert!(harness.query_by_label("Made of").is_some());
     assert!(harness.query_by_label("Used in").is_some());

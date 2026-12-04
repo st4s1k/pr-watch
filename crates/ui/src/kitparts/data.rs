@@ -514,15 +514,18 @@ impl Part for AreaUnderPart {
     }
 
     fn note(&self) -> &'static str {
-        "Translucent filled area drawn under a chart series inside an egui_plot canvas."
+        "Translucent filled area drawn under a chart series or between two lines inside an egui_plot canvas."
     }
 
     fn settings(&self) -> Vec<Setting> {
-        vec![Setting::number(
-            "peak",
-            70.0,
-            "Peak height of the sample series.",
-        )]
+        vec![
+            Setting::number("peak", 70.0, "Peak height of the sample series."),
+            Setting::bool(
+                "between",
+                false,
+                "Fills between two series instead of down to zero.",
+            ),
+        ]
     }
 
     fn states(&self) -> PartStates {
@@ -538,6 +541,7 @@ impl Part for AreaUnderPart {
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
         let t = theme::tokens(ui.ctx());
         let peak = f64::from(fixture.number("peak").clamp(10.0, 100.0));
+        let between = fixture.bool("between");
         let colour = if state == PartState::Error {
             t.red
         } else {
@@ -555,7 +559,12 @@ impl Part for AreaUnderPart {
             .allow_scroll(false)
             .show(ui, |p| {
                 let pts = [[0.0, 10.0], [50.0, peak], [100.0, peak * 0.8]];
-                Area::under(p, &pts, 0.0, colour, 0.25);
+                if between {
+                    let low = [[0.0, 4.0], [50.0, peak * 0.4], [100.0, peak * 0.3]];
+                    Area::between(p, &low, &pts, colour, 0.25);
+                } else {
+                    Area::under(p, &pts, 0.0, colour, 0.25);
+                }
             });
     }
 }

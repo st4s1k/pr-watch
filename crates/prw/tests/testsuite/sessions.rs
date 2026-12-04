@@ -1501,7 +1501,7 @@ pub(crate) mod session_page {
         run.out
     }
 
-    pub(crate) fn picture(w: &World, key: &str, facts: Value) {
+    pub(crate) fn picture(w: &World, key: &str, facts: &Value) {
         let mut one = json!({"key": key, "head": "h1", "base": "main", "title": "Fix the name", "author": "ann",
         "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}]});
         for (name, value) in facts.as_object().unwrap() {
@@ -1521,7 +1521,7 @@ pub(crate) mod session_page {
         picture(
             &w,
             "orders#12",
-            json!({"mine": true, "draft": true, "reviews": []}),
+            &json!({"mine": true, "draft": true, "reviews": []}),
         );
 
         let said = hook(&w, "SessionStart", "s1", &mine, &["--watched-only"]);
@@ -1546,7 +1546,7 @@ pub(crate) mod session_page {
         picture(
             &w,
             "orders#13",
-            json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1}),
+            &json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1}),
         );
         let found = w.s.prw(&[
             "state",
@@ -1576,7 +1576,7 @@ pub(crate) mod session_page {
         picture(
             &w,
             "orders#13",
-            json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1, "head": "h2"}),
+            &json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1, "head": "h2"}),
         );
         assert!(
             hook(&w, "UserPromptSubmit", "s1", &mine, &[]).contains("f1"),
@@ -2244,7 +2244,7 @@ mod session_tool_words {
         assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
     }
 
-    fn shown(w: &World, tool: &str, input: Value) -> String {
+    fn shown(w: &World, tool: &str, input: &Value) -> String {
         let hook = json!({"tool_name": tool, "tool_input": input}).to_string();
         let run = w.event("a", the_id(), "tool", &hook);
         assert_eq!(run.code, 0, "{tool} {hook}: {}", run.err);
@@ -2329,7 +2329,7 @@ mod session_tool_words {
             ("WebFetch", json!({"url": "https://example.com/a"}), ""),
         ];
         for (tool, input, words) in cases {
-            assert_eq!(shown(&w, tool, input.clone()), words, "{tool} {input}");
+            assert_eq!(shown(&w, tool, &input.clone()), words, "{tool} {input}");
         }
     }
 
@@ -2340,7 +2340,7 @@ mod session_tool_words {
         let long = "x".repeat(160);
         let said = json!({"last_assistant_message": long}).to_string();
         assert_eq!(w.event("a", the_id(), "stop", &said).code, 0);
-        shown(&w, "Bash", json!({"command": "ls", "description": long}));
+        shown(&w, "Bash", &json!({"command": "ls", "description": long}));
         w.run(
             &[],
             &json!({"pictures": [{"key": "orders#121", "mine": true, "head": "h1", "base": "main",
@@ -2358,7 +2358,7 @@ mod session_tool_words {
                 "{field}: {text}"
             );
         }
-        shown(&w, "Edit", json!({"file_path": JAVA}));
+        shown(&w, "Edit", &json!({"file_path": JAVA}));
         let state = server.api("GET", "/api/status", &json!({})).json();
         assert_eq!(
             state["myPrs"][0]["live"][0]["now"],
@@ -2910,14 +2910,14 @@ mod word_checks_first {
         const BODY: &str = "body takes the markdown in one quoted argument, or one file";
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, "chatwords", T0);
-        let own = open_started(&server, "Chat", json!({"key": "PRJ-2131"}));
+        let own = open_started(&server, "Chat", &json!({"key": "PRJ-2131"}));
         assert!(
             wait(|| w
                 .session(session_id(Kind::Chat, "PRJ-2131", "", ""))
                 .is_some()),
             "the chat's session"
         );
-        let new = open_started(&server, "Chat", json!({"about": "retry"}));
+        let new = open_started(&server, "Chat", &json!({"about": "retry"}));
         let (mine, drafts, other) = (
             session_id(Kind::Chat, "PRJ-2131", "", ""),
             session_id(Kind::Chat, &new, "", ""),

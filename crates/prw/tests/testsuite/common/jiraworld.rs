@@ -69,11 +69,11 @@ pub fn start(routes: &[(String, String)]) -> FakeJira {
     FakeJira::start(&list)
 }
 
-pub fn sandbox(jira: &FakeJira, moves: Value) -> Sandbox {
+pub fn sandbox(jira: &FakeJira, moves: &Value) -> Sandbox {
     sandbox_full(jira, moves, false)
 }
 
-pub fn sandbox_full(jira: &FakeJira, moves: Value, full: bool) -> Sandbox {
+pub fn sandbox_full(jira: &FakeJira, moves: &Value, full: bool) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.config(
         &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],

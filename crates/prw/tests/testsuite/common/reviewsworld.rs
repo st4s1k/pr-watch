@@ -18,10 +18,10 @@ pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo":
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 
 pub fn github(w: &World) {
-    github_with(w, json!({"additions": 12, "deletions": 0}));
+    github_with(w, &json!({"additions": 12, "deletions": 0}));
 }
 
-pub fn github_with(w: &World, pr_201: Value) {
+pub fn github_with(w: &World, pr_201: &Value) {
     let pr = |number: u32, by: &str, lines: u32| {
         (
             number,
@@ -29,7 +29,7 @@ pub fn github_with(w: &World, pr_201: Value) {
                 number,
                 by,
                 "Fix a thing",
-                json!({"additions": lines, "deletions": 0}),
+                &json!({"additions": lines, "deletions": 0}),
             ),
         )
     };
@@ -44,7 +44,7 @@ pub fn github_with(w: &World, pr_201: Value) {
                 205,
                 "eve",
                 "Fix a thing",
-                json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
+                &json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
                     {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h205"}}]}}),
             ),
         ),
@@ -53,12 +53,12 @@ pub fn github_with(w: &World, pr_201: Value) {
         answer(
             &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
             &[],
-            "201\n202\n203\n204\n205\n".into(),
+            "201\n202\n203\n204\n205\n",
         ),
         answer(
             &["api", "graphql"],
             &["name=orders"],
-            world_for(&prs).to_string(),
+            &world_for(&prs).to_string(),
         ),
     ];
     answers.extend(pass_201());
@@ -78,16 +78,12 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
     let open = json!({"state": "open", "head": format!("h{number}"), "author": author, "base": "main", "default_branch": "main"})
         .to_string();
     vec![
-        answer(&["api", &pr], &[], open),
-        answer(
-            &["api", &reviews],
-            &["event=REQUEST_CHANGES"],
-            "9001\n".into(),
-        ),
-        answer(&["api", &reviews], &["event=COMMENT"], "9002\n".into()),
-        answer(&["api", &dismissed], &[], "{}".into()),
-        answer(&["api", &dismissals], &[], "{}".into()),
-        answer(&["api", &issue_comments], &[], "7001\n".into()),
+        answer(&["api", &pr], &[], &open),
+        answer(&["api", &reviews], &["event=REQUEST_CHANGES"], "9001\n"),
+        answer(&["api", &reviews], &["event=COMMENT"], "9002\n"),
+        answer(&["api", &dismissed], &[], "{}"),
+        answer(&["api", &dismissals], &[], "{}"),
+        answer(&["api", &issue_comments], &[], "7001\n"),
     ]
 }
 
@@ -175,18 +171,18 @@ pub fn map_now(server: &Server, repo: &str, number: u64) -> Value {
     map_of(server, repo, number)["now"].clone()
 }
 
-pub fn reviewed_pr(w: &World, extra: Value) {
+pub fn reviewed_pr(w: &World, extra: &Value) {
     let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
         {"id": "r1", "state": "COMMENTED", "body": "Looks fine, one thing to watch.", "submittedAt": "2026-11-02T09:00:00Z",
          "createdAt": "2026-11-02T09:00:00Z", "author": {"login": "me"}, "commit": {"oid": "h205"}}]}});
     for (name, value) in extra.as_object().expect("extra") {
         fields[name] = value.clone();
     }
-    let prs = [(205, node(205, "eve", "Fix a thing", fields))];
+    let prs = [(205, node(205, "eve", "Fix a thing", &fields))];
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "205\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "205\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),
     );

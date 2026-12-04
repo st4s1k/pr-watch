@@ -38,12 +38,12 @@ mod act_hide_notes {
         answer(
             &["api", "graphql"],
             &["minimizeComment"],
-            json!({"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}})
+            &json!({"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}})
                 .to_string(),
         )
     }
 
-    fn check_with(comments: Vec<Value>, merged: bool) -> Sandbox {
+    fn check_with(comments: &[Value], merged: bool) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let (number, mut pr) = mine(167, ("h167", BRANCH, "main"), "clean");
@@ -58,7 +58,7 @@ mod act_hide_notes {
     #[test]
     fn of_three_rebase_notes_the_newest_stays_shown_and_two_are_hidden() {
         let s = check_with(
-            vec![rebase("IC_1", 1), rebase("IC_2", 2), rebase("IC_3", 3)],
+            &[rebase("IC_1", 1), rebase("IC_2", 2), rebase("IC_3", 3)],
             false,
         );
         assert_eq!(hidden(&s), ["IC_1", "IC_2"]);
@@ -68,7 +68,7 @@ mod act_hide_notes {
     fn each_kind_keeps_its_own_newest_and_only_your_marked_notes_count() {
         let mark = |kind: &str| format!("<!-- pr-watch:{kind} -->\nstep 2 of 6");
         let s = check_with(
-            vec![
+            &[
                 comment("IC_1", "me", 1, &mark("progress"), false),
                 comment("IC_2", "me", 2, &mark("lock"), false),
                 comment("IC_3", "me", 3, &mark("progress"), false),
@@ -98,7 +98,7 @@ mod act_hide_notes {
     #[test]
     fn an_old_rebase_note_with_no_marker_is_known_by_the_start_of_its_words() {
         let s = check_with(
-            vec![
+            &[
                 comment(
                     "IC_1",
                     "me",
@@ -125,14 +125,14 @@ mod act_hide_notes {
     fn a_note_already_hidden_is_not_asked_again() {
         let mut old = rebase("IC_1", 1);
         old["isMinimized"] = json!(true);
-        let s = check_with(vec![old, rebase("IC_2", 2), rebase("IC_3", 3)], false);
+        let s = check_with(&[old, rebase("IC_2", 2), rebase("IC_3", 3)], false);
         assert_eq!(hidden(&s), ["IC_2"]);
     }
 
     #[test]
     fn a_merged_pr_hides_every_marked_note_and_leaves_the_others() {
         let s = check_with(
-            vec![
+            &[
                 rebase("IC_1", 1),
                 rebase("IC_2", 2),
                 comment("IC_3", "me", 3, "Fixed in the next push.", false),
@@ -151,7 +151,7 @@ mod act_hide_notes {
             168,
             "ann",
             "ORD-6 Add the other thing",
-            json!({"comments": {"nodes": [rebase("IC_1", 1), rebase("IC_2", 2)]}}),
+            &json!({"comments": {"nodes": [rebase("IC_1", 1), rebase("IC_2", 2)]}}),
         );
         open_prs_with(&s, &[(168, pr)], vec![fold()]);
         let run = s.prw(&["check", "--once"]);
@@ -171,11 +171,11 @@ mod act_hide_notes {
         rebase("IC_1", 1), rebase("IC_2", 2), comment("IC_3", "me", 3, "Fixed in the next push.", false)]}}}}});
         let more = vec![
             fold(),
-            answer(&["pr", "merge"], &[], String::new()),
+            answer(&["pr", "merge"], &[], ""),
             answer(
                 &["api", "graphql"],
                 &["comments(last: 100) { nodes { id createdAt body"],
-                comments.to_string(),
+                &comments.to_string(),
             ),
         ];
         open_prs_with(&s, &[(number, pr)], more);
@@ -211,7 +211,7 @@ mod act_post_reply {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
             ]})
             .to_string(),
         );
@@ -229,7 +229,7 @@ mod act_post_reply {
         s.config(CONFIG);
         world(&s);
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         reply(&s, "t-1", "Fixed: renamed it.");
         reply(&s, "t-2", "Left as it is, the test needs it.");
         stage(&s, "fix.txt", "the fix\n");
@@ -270,7 +270,7 @@ mod act_post_reply {
         s.config(CONFIG);
         world(&s);
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         reply(&s, "t-1", "Fixed: renamed it.");
         stage(&s, "fix.txt", "the fix\n");
         remote.teammate_pushes(&s);
@@ -287,7 +287,7 @@ mod act_post_reply {
         s.config(CONFIG);
         world(&s);
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         let folder = stage(&s, "fix.txt", "the fix\n");
         let word = s.prw(&[
             "settled",
@@ -401,7 +401,7 @@ mod held_session_told {
     fn held(status: &str) -> (World, Remote, PathBuf) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -436,7 +436,7 @@ mod held_session_told {
             assert!(first[0].contains(&want), "{want}: {}", first[0]);
         }
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         check(&w, T9);
         check(&w, T9);
         let all = sent(&w);
@@ -700,7 +700,7 @@ mod held_session_told {
     fn an_ack_of_a_comment_with_ids_stops_the_clock_and_the_card_reads_it_answered() {
         let (w, remote, _) = held("idle");
         let threads = json!({"nodes": [thread_with_comment("t-1", 101, "why?"), thread_with_comment("t-2", 102, "and this?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         check(&w, T0);
         for id in ["t-1", "t-2"] {
             let ack = at(&w, T9, &["ack", "orders", "167", id]);
@@ -849,7 +849,7 @@ mod held_session_told {
         let (w, remote, file) = held("waiting");
         check(&w, T0);
         std::fs::remove_file(file).unwrap();
-        github(&w, &remote, json!({"mergeable": "UNKNOWN"}));
+        github(&w, &remote, &json!({"mergeable": "UNKNOWN"}));
         check(&w, T80);
         check(&w, T80);
         assert!(
@@ -1064,12 +1064,12 @@ mod open_shows_draft {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
             ]})
             .to_string(),
         );
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
 
         let before = open(&s);
         assert!(before.contains("t-1 comment by"), "{before}");
@@ -1145,7 +1145,7 @@ mod post_not_changed {
         let w = World::new(config);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, threads(None));
+        github(&w, &remote, &threads(None));
         check(&w, T0);
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
         let said = prw(
@@ -1172,7 +1172,7 @@ mod post_not_changed {
         let (w, remote) = written(CONFIG);
         check(&w, T9);
         assert_eq!(posts(&w), 1, "{:?}", w.s.gh_calls());
-        github(&w, &remote, threads(Some("me")));
+        github(&w, &remote, &threads(Some("me")));
         let idle = prw(
             &w,
             T9,
@@ -1201,7 +1201,7 @@ mod post_not_changed {
     #[test]
     fn a_thread_that_has_a_reply_of_yours_on_github_gets_nothing() {
         let (w, remote) = written(CONFIG);
-        github(&w, &remote, threads(Some("me")));
+        github(&w, &remote, &threads(Some("me")));
         check(&w, T9);
         assert_eq!(posts(&w), 0, "{:?}", w.s.gh_calls());
     }
@@ -1236,7 +1236,7 @@ mod post_not_changed {
         let w = World::new(CONFIG);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, threads(None));
+        github(&w, &remote, &threads(None));
         check(&w, T0);
         let said = prw(
             &w,
@@ -1303,18 +1303,18 @@ mod reply_answered {
                 answer(
                     &["api", "graphql"],
                     &["node(id: $thread)", "thread=t-1"],
-                    json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
+                    &json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
                         {"createdAt": "2020-01-01T00:00:00Z", "author": {"login": "ann"}},
                         {"createdAt": "2030-01-01T00:00:00Z", "author": {"login": "me"}}]}}}})
                     .to_string(),
                 ),
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
             ]})
             .to_string(),
         );
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         for (thread, text) in [("t-1", "Fixed: renamed it."), ("t-2", "Fixed: moved it.")] {
             let run = s.prw(&["reply", "orders", "167", thread, text]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1361,12 +1361,12 @@ mod reply_drop {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
             ]})
             .to_string(),
         );
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         for (thread, text) in [("t-1", "Fixed: renamed it."), ("t-2", "Fixed: moved it.")] {
             let run = s.prw(&["reply", "orders", "167", thread, text]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1423,7 +1423,7 @@ mod reply_in_old_thread {
         "url": format!("https://github.com/acme/orders/pull/167#c{id}"), "createdAt": at})
     }
 
-    fn thread(says: Vec<Value>) -> Value {
+    fn thread(says: &[Value]) -> Value {
         json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
         "comments": {"nodes": [says[0].clone()]}, "last": {"nodes": says}})
     }
@@ -1466,7 +1466,7 @@ mod reply_in_old_thread {
     fn answered_world() -> (World, crate::common::gitworld::Remote) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -1478,11 +1478,11 @@ mod reply_in_old_thread {
         (w, remote)
     }
 
-    fn with_thread(w: &World, remote: &crate::common::gitworld::Remote, says: Vec<Value>) {
+    fn with_thread(w: &World, remote: &crate::common::gitworld::Remote, says: &[Value]) {
         github(
             w,
             remote,
-            json!({"reviewThreads": {"nodes": [thread(says)]}}),
+            &json!({"reviewThreads": {"nodes": [thread(says)]}}),
         );
     }
 
@@ -1490,7 +1490,7 @@ mod reply_in_old_thread {
     fn a_reply_in_an_answered_thread_is_shown_told_once_and_waits_for_a_read() {
         let (w, remote) = answered_world();
         let first = say(101, "cy", "Nit: Boolean", "2026-11-02T09:00:00Z");
-        with_thread(&w, &remote, vec![first.clone()]);
+        with_thread(&w, &remote, std::slice::from_ref(&first));
         then_check(&w, T10);
         let word = prw(
             &w,
@@ -1500,7 +1500,7 @@ mod reply_in_old_thread {
         assert_eq!(word.code, 0, "{}", word.err);
         let mine = say(102, "me", "Kept as it is.", "2026-11-02T10:00:00Z");
         let reply = say(103, "cy", "Could you link the rule?", REPLY_AT);
-        with_thread(&w, &remote, vec![first, mine, reply]);
+        with_thread(&w, &remote, &[first, mine, reply]);
         then_check(&w, LATER);
         assert!(
             wait(|| told(&w, "Could you link the rule?") > 0),
@@ -1546,7 +1546,7 @@ mod reply_in_old_thread {
                 say(101, "cy", "Nit: Boolean", "2026-11-02T09:00:00Z"),
                 say(103, "cy", "Could you link the rule?", REPLY_AT),
             ];
-            with_thread(&w, &remote, says);
+            with_thread(&w, &remote, &says);
             then_check(&w, T10);
             let run = prw(
                 &w,
@@ -1595,7 +1595,7 @@ mod teammates_closed {
         let fields = json!({"comments": {"nodes": []}, "reviews": {"nodes": [review]}});
         open_prs(
             &w.s,
-            &[(167, node(167, "me", "ORD-5 Add the thing", fields))],
+            &[(167, node(167, "me", "ORD-5 Add the thing", &fields))],
         );
         check(&w);
         w
@@ -1739,12 +1739,12 @@ mod teammates_comments {
         "author": {"login": by, "__typename": "User"}, "commit": {"oid": "h167"}})
     }
 
-    fn mine(comments: Vec<Value>, reviews: Vec<Value>) -> Value {
+    fn mine(comments: &[Value], reviews: &[Value]) -> Value {
         node(
             167,
             "me",
             "ORD-5 Add the thing",
-            json!({"comments": {"nodes": comments}, "reviews": {"nodes": reviews}}),
+            &json!({"comments": {"nodes": comments}, "reviews": {"nodes": reviews}}),
         )
     }
 
@@ -1793,7 +1793,7 @@ mod teammates_comments {
             ),
             review("R_2", "ann", "APPROVED", "LGTM"),
         ];
-        open_prs(&w.s, &[(167, mine(says, reviews))]);
+        open_prs(&w.s, &[(167, mine(&says, &reviews))]);
         check(&w);
         let server = Server::start(&w.s, &[]);
         let from = card(&server)["fromReviewers"].clone();
@@ -1824,10 +1824,7 @@ mod teammates_comments {
         let note = "Looks good overall, though the name could be shorter if you like.";
         open_prs(
             &w.s,
-            &[(
-                167,
-                mine(vec![], vec![review("R_9", "ann", "APPROVED", note)]),
-            )],
+            &[(167, mine(&[], &[review("R_9", "ann", "APPROVED", note)]))],
         );
         check(&w);
         let server = Server::start(&w.s, &[]);
@@ -1870,16 +1867,16 @@ mod teammates_post {
         "createdAt": at, "body": body, "author": {"login": by, "__typename": "User"}})
     }
 
-    fn world(s: &Sandbox, line: Vec<Value>, conversation: Vec<Value>) {
+    fn world(s: &Sandbox, line: &[Value], conversation: &[Value]) {
         s.world(
             &json!({"answers": [
-                answer(&["api", "graphql"], &["node(id: $thread)"], json!({"data": {"node": {
+                answer(&["api", "graphql"], &["node(id: $thread)"], &json!({"data": {"node": {
                     "__typename": "PullRequestReviewThread", "isResolved": false,
                     "comments": {"nodes": line}}}}).to_string()),
-                answer(&["api", "graphql"], &["again:"], json!({"data": {"repository": {"again": crate::common::ghworld::whole_node(
+                answer(&["api", "graphql"], &["again:"], &json!({"data": {"repository": {"again": crate::common::ghworld::whole_node(
                     json!({"comments": {"nodes": conversation}}))}}}).to_string()),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
-                answer(&["api", ISSUE], &[], "{}".into()),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                answer(&["api", ISSUE], &[], "{}"),
             ]})
             .to_string(),
         );
@@ -1898,10 +1895,10 @@ mod teammates_post {
             .collect()
     }
 
-    fn pushed(s: &Sandbox, thread: &str, extra: Value) {
+    fn pushed(s: &Sandbox, thread: &str, extra: &Value) {
         s.config(CONFIG);
         let remote = remote(s);
-        send(s, vec![picture(&remote.head, extra)]);
+        send(s, &[picture(&remote.head, extra)]);
         let run = s.prw(&["reply", "orders", "167", thread, "Renamed it."]);
         assert_eq!(run.code, 0, "{}", run.err);
         stage(s, "fix.txt", "the fix\n");
@@ -1914,13 +1911,13 @@ mod teammates_post {
         let s = Sandbox::new(PRW);
         world(
             &s,
-            vec![
+            &[
                 said("ann", OLD, "why?"),
                 said("ann", NEWER, "and also this?"),
             ],
-            vec![],
+            &[],
         );
-        pushed(&s, "t-1", json!({}));
+        pushed(&s, "t-1", &json!({}));
         assert!(
             calls(&s, "node(id: $thread)").len() == 1,
             "the thread is read again first"
@@ -1937,10 +1934,10 @@ mod teammates_post {
         let s = Sandbox::new(PRW);
         world(
             &s,
-            vec![said("ann", OLD, "why?"), said("me", NEWER, "Because.")],
-            vec![],
+            &[said("ann", OLD, "why?"), said("me", NEWER, "Because.")],
+            &[],
         );
-        pushed(&s, "t-1", json!({}));
+        pushed(&s, "t-1", &json!({}));
         assert!(
             calls(&s, "addPullRequestReviewThreadReply").is_empty(),
             "{:?}",
@@ -1951,19 +1948,19 @@ mod teammates_post {
     #[test]
     fn a_line_thread_with_nothing_new_gets_its_reply_once() {
         let s = Sandbox::new(PRW);
-        world(&s, vec![said("ann", OLD, "why?")], vec![]);
-        pushed(&s, "t-1", json!({}));
+        world(&s, &[said("ann", OLD, "why?")], &[]);
+        pushed(&s, "t-1", &json!({}));
         assert_eq!(calls(&s, "addPullRequestReviewThreadReply").len(), 1);
     }
 
     #[test]
     fn a_reply_in_the_conversation_names_its_comment_and_goes_once() {
         let s = Sandbox::new(PRW);
-        world(&s, vec![], vec![said("lena", OLD, "Rename the flag.")]);
+        world(&s, &[], &[said("lena", OLD, "Rename the flag.")]);
         pushed(
             &s,
             "IC_1",
-            json!({"threads": [conversation_thread()], "teammate_comments": 1}),
+            &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
         );
         let posted = calls(&s, ISSUE);
         assert_eq!(posted.len(), 1, "{:?}", s.gh_calls());
@@ -1988,15 +1985,11 @@ mod teammates_post {
             said("me", NEWER, "> Rename the flag.\n\nSure."),
         ] {
             let s = Sandbox::new(PRW);
-            world(
-                &s,
-                vec![],
-                vec![said("lena", OLD, "Rename the flag."), there],
-            );
+            world(&s, &[], &[said("lena", OLD, "Rename the flag."), there]);
             pushed(
                 &s,
                 "IC_1",
-                json!({"threads": [conversation_thread()], "teammate_comments": 1}),
+                &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
             );
             assert!(calls(&s, ISSUE).is_empty(), "{:?}", s.gh_calls());
         }
@@ -2019,11 +2012,11 @@ mod waiting_reply_ends {
     const THREADS: [&str; 3] = ["t-1", "t-2", "t-3"];
     const POST: &str = "addPullRequestReviewThreadReply";
 
-    fn read(thread: &str, node: Value) -> Value {
+    fn read(thread: &str, node: &Value) -> Value {
         answer(
             &["api", "graphql"],
             &["node(id: $thread)", &format!("thread={thread}")],
-            json!({"data": {"node": node}}).to_string(),
+            &json!({"data": {"node": node}}).to_string(),
         )
     }
 
@@ -2032,26 +2025,26 @@ mod waiting_reply_ends {
         {"createdAt": OLD, "author": {"login": "ann"}}]}})
     }
 
-    fn world(s: &Sandbox, first: Value, post_first: Option<Value>) {
+    fn world(s: &Sandbox, first: &Value, post_first: Option<Value>) {
         let mut answers = vec![
             read("t-1", first),
-            read("t-2", quiet()),
-            read("t-3", quiet()),
+            read("t-2", &quiet()),
+            read("t-3", &quiet()),
         ];
         answers.extend(post_first);
-        answers.push(answer(&["api", "graphql"], &[POST], "{}".into()));
+        answers.push(answer(&["api", "graphql"], &[POST], "{}"));
         s.world(&json!({ "answers": answers }).to_string());
     }
 
     fn three_threads(head: &str) -> Value {
         let say = |id: &str| json!({"id": id, "by": "ann", "name": "Ann", "path": "b.txt", "line": 1, "body": "why?"});
-        picture(head, json!({"threads": THREADS.map(say)}))
+        picture(head, &json!({"threads": THREADS.map(say)}))
     }
 
     fn pushed(s: &Sandbox) {
         s.config(CONFIG);
         let remote = remote(s);
-        send(s, vec![three_threads(&remote.head)]);
+        send(s, &[three_threads(&remote.head)]);
         for thread in THREADS {
             let run = s.prw(&[
                 "reply",
@@ -2103,7 +2096,7 @@ mod waiting_reply_ends {
     #[test]
     fn a_gone_thread_is_dropped_and_the_replies_after_it_go_up_in_the_same_check() {
         let s = Sandbox::new(PRW);
-        world(&s, Value::Null, None);
+        world(&s, &Value::Null, None);
         pushed(&s);
         the_other_two_went_up(&s);
         assert_eq!(rows(&s, "t-1"), 0);
@@ -2119,7 +2112,7 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         world(
             &s,
-            json!({"isResolved": true, "comments": {"nodes": []}}),
+            &json!({"isResolved": true, "comments": {"nodes": []}}),
             None,
         );
         pushed(&s);
@@ -2137,7 +2130,7 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let newer = json!({"isResolved": false, "comments": {"nodes": [
         {"createdAt": NEWER, "author": {"login": "ann"}}]}});
-        world(&s, newer, None);
+        world(&s, &newer, None);
         pushed(&s);
         the_other_two_went_up(&s);
         assert_eq!(rows(&s, "t-1"), 1, "it waits for a new word");
@@ -2153,7 +2146,7 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let down = json!({"args": ["api", "graphql"], "has": [POST, "thread=t-1"], "stdout": "",
         "stderr": "error connecting to api.github.com", "code": 1});
-        world(&s, quiet(), Some(down));
+        world(&s, &quiet(), Some(down));
         pushed(&s);
         let calls: Vec<String> = s.gh_calls().iter().map(|call| call.join(" ")).collect();
         assert!(
@@ -2167,7 +2160,7 @@ mod waiting_reply_ends {
         s.config(CONFIG);
         let remote = remote(s);
         s.world(&json!({"answers": []}).to_string());
-        send(s, vec![three_threads(&remote.head)]);
+        send(s, &[three_threads(&remote.head)]);
         common::gitworld::keep_auto_push(s, false);
         let run = s.prw(&["reply", "orders", "167", "t-1", "Done."]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -2198,7 +2191,7 @@ mod waiting_reply_ends {
     fn a_merged_pr_has_no_unposted_reply_staged_row_or_push_note_after_its_end_move() {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
-        send(&s, vec![picture(&head, json!({"merged": true}))]);
+        send(&s, &[picture(&head, &json!({"merged": true}))]);
         assert_eq!(rows(&s, "t-1"), 0);
         assert_eq!(count(&s, "SELECT count(*) FROM staged"), 0);
         assert_eq!(
@@ -2214,7 +2207,7 @@ mod waiting_reply_ends {
     fn a_pr_that_ended_before_is_cleared_at_the_next_check() {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
-        send(&s, vec![picture(&head, json!({"merged": true}))]);
+        send(&s, &[picture(&head, &json!({"merged": true}))]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 1)", []).unwrap();
         db.execute(
@@ -2232,7 +2225,7 @@ mod waiting_reply_ends {
     fn prune_leaves_no_reply_or_staged_row_of_a_forgotten_key() {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
-        send(&s, vec![picture(&head, json!({"merged": true}))]);
+        send(&s, &[picture(&head, &json!({"merged": true}))]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 2)", []).unwrap();
         db.execute(
@@ -2271,9 +2264,9 @@ mod waiting_reply_ends {
         s.config(CONFIG);
         let remote = remote(s);
         let no = json!({"args": ["api"], "has": [NOTE_POST], "stdout": "", "stderr": "HTTP 502", "code": 1});
-        let yes = answer(&["api"], &[NOTE_POST], "{}".into());
+        let yes = answer(&["api"], &[NOTE_POST], "{}");
         s.world(&json!({"answers": [if take_it { yes } else { no }]}).to_string());
-        send(s, vec![picture(&remote.head, json!({}))]);
+        send(s, &[picture(&remote.head, &json!({}))]);
         stage(s, "fix.txt", "the fix\n");
         let note = s.home().join("note.md");
         std::fs::write(&note, "1. Fixed it.\n").unwrap();
@@ -2302,7 +2295,7 @@ mod waiting_reply_ends {
             1
         );
 
-        let yes = answer(&["api"], &[NOTE_POST], "{}".into());
+        let yes = answer(&["api"], &[NOTE_POST], "{}");
         let mut world = common::ghworld::before_a_push(&[167]);
         world.insert(0, yes);
         let mine = common::ghworld::mine(167, (&head, common::gitworld::BRANCH, "main"), "clean");
@@ -2341,10 +2334,10 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let mine = json!({"isResolved": false, "comments": {"nodes": [
         {"createdAt": OLD, "author": {"login": "ann"}}, {"createdAt": NEWER, "author": {"login": "me"}}]}});
-        world(&s, mine, None);
+        world(&s, &mine, None);
         s.config(CONFIG);
         let remote = remote(&s);
-        send(&s, vec![three_threads(&remote.head)]);
+        send(&s, &[three_threads(&remote.head)]);
         let run = s.prw(&["reply", "orders", "167", "t-1", "Done in t-1."]);
         assert_eq!(run.code, 0, "{}", run.err);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
@@ -2387,7 +2380,7 @@ mod waiting_word {
         let mut answers = vec![answer(
             &["api", "graphql"],
             &["addPullRequestReviewThreadReply"],
-            "{}".into(),
+            "{}",
         )];
         if reads {
             answers.insert(0, thread_quiet());
@@ -2399,7 +2392,7 @@ mod waiting_word {
         s.config(CONFIG);
         world(s, reads);
         let remote = remote(s);
-        send(s, vec![picture(&remote.head, json!({}))]);
+        send(s, &[picture(&remote.head, &json!({}))]);
     }
 
     fn waiting(s: &Sandbox) -> String {
@@ -2526,7 +2519,7 @@ mod waiting_word {
         let mut slow = answer(
             &["api", "graphql"],
             &["addPullRequestReviewThreadReply"],
-            "{}".into(),
+            "{}",
         );
         slow["sleep_ms"] = json!(3000);
         s.world(&json!({ "answers": [thread_quiet(), slow] }).to_string());

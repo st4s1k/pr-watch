@@ -20,18 +20,18 @@ pub fn review_id() -> &'static str {
 }
 
 pub fn github(w: &World, head: &str, title: &str) {
-    github_with(w, head, title, json!({}));
+    github_with(w, head, title, &json!({}));
 }
 
-pub fn github_with(w: &World, head: &str, title: &str, more: Value) {
+pub fn github_with(w: &World, head: &str, title: &str, more: &Value) {
     let mut fields = json!({"headRefOid": head, "headRefName": BRANCH});
     for (name, value) in more.as_object().expect("more") {
         fields[name] = value.clone();
     }
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", title, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", title, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -90,7 +90,7 @@ pub fn begin(w: &World, now: &str) -> (String, String) {
     (start.out, file)
 }
 
-pub fn finish(w: &World, file: &str, head: &str, more: Value) -> Run {
+pub fn finish(w: &World, file: &str, head: &str, more: &Value) -> Run {
     let mut text = json!({"head": head, "summary": "done", "findings": []});
     for (name, value) in more.as_object().expect("more") {
         text[name] = value.clone();
@@ -104,7 +104,7 @@ pub fn session_ends(w: &World) {
     assert!(wait(|| w.sessions().is_empty()), "the host ended");
 }
 
-pub fn finding(title: &str, extra: Value) -> Value {
+pub fn finding(title: &str, extra: &Value) -> Value {
     let mut one = json!({"file": "b.txt", "line": 1, "title": title, "problem": "The name lies.",
         "fix": "let total = 1;", "severity": "critical"});
     for (name, value) in extra.as_object().expect("extra") {

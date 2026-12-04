@@ -220,7 +220,7 @@ pub fn remote(s: &Sandbox) -> Remote {
     }
 }
 
-pub fn picture(head: &str, extra: Value) -> Value {
+pub fn picture(head: &str, extra: &Value) -> Value {
     let mut picture = json!({
         "key": "orders#167", "mine": true, "head": head, "base": "main", "branch": BRANCH, "title": TITLE,
         "findings": 1, "reviews": [{"by": "me", "state": "COMMENTED", "head": head, "mine": true}],
@@ -236,7 +236,7 @@ pub fn picture(head: &str, extra: Value) -> Value {
     picture
 }
 
-pub fn send(s: &Sandbox, pictures: Vec<Value>) -> Value {
+pub fn send(s: &Sandbox, pictures: &[Value]) -> Value {
     let body = json!({"pictures": pictures}).to_string();
     let run = s.prw_with(&[], &body, &["state", "pictures", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);

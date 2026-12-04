@@ -18,14 +18,14 @@ pub fn world(w: &World) {
         202,
         "ann",
         "Fix a thing",
-        json!({"additions": 12, "deletions": 0}),
+        &json!({"additions": 12, "deletions": 0}),
     );
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n".into()),
-            answer(&["api", "repos/acme/orders"], &[], "{\"n\": \"acme/orders\"}".into()),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(202, pr)]).to_string()),
+            answer(&["api", "user"], &[], "me\n"),
+            answer(&["api", "repos/acme/orders"], &[], "{\"n\": \"acme/orders\"}"),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(202, pr)]).to_string()),
         ]})
         .to_string(),
     );

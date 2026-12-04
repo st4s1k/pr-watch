@@ -30,7 +30,7 @@ mod chats {
     fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_thread_stays() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
-        let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
+        let id = open_started(&server, "Chat", &json!({"about": "a retry flag"}));
         let session = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(session).is_some()), "its own session");
 
@@ -39,7 +39,7 @@ mod chats {
         assert!(first.contains(&id), "{first}");
         assert!(first.contains("ticket-draft"), "{first}");
 
-        let again = open(&server, "Chat", json!({"about": "a retry flag"}));
+        let again = open(&server, "Chat", &json!({"about": "a retry flag"}));
         assert_eq!(again, id);
         let sessions = w.sessions();
         let chats = sessions.iter().filter(|one| one["kind"] == "chat");
@@ -94,7 +94,7 @@ mod chats {
     fn a_message_that_starts_a_session_is_in_its_first_prompt_and_typed_never() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let send = |text: &str| post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
         assert_eq!(send("move this ticket")["ok"], true);
         let first = common::ticketworld::prompt(&w, "tm", 0);
@@ -124,7 +124,7 @@ mod chats {
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert!(w.session(session).is_none(), "opening starts nothing");
@@ -164,7 +164,7 @@ mod chats {
             let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
             assert_eq!(sent["ok"], true, "{sent}");
         };
-        let first = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let first = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         send(&first, "alpha words");
         let old = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert!(w.session(old).is_some());
@@ -174,7 +174,7 @@ mod chats {
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(w.state_of(old), "ended");
 
-        let second = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let second = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         assert_ne!(second, first, "an ended chat is not found again");
         send(&second, "beta words");
         let launches = w.launches("own", 2);
@@ -218,7 +218,7 @@ mod chats {
     fn a_message_sent_to_an_ended_chat_resumes_its_claude_conversation() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "ended-resume", T0);
-        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let sent = post(
             &server,
             "/api/chat/send",
@@ -265,7 +265,7 @@ mod chats {
             ("FAKE_DOCKER_HOLD", hold.to_str().unwrap()),
         ];
         let server = serve_with(&w, "held-end", T0, &env);
-        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
 
         let closed = post(&server, "/api/chat/close", &json!({"id": id}));
@@ -314,12 +314,12 @@ mod chats {
         });
         w.s.world(
         &json!({"answers": [
-            answer(&["pr", "view", "169"], &[], pr_view()),
-            answer(&["pr", "diff", "169"], &[], diff),
+            answer(&["pr", "view", "169"], &[], &pr_view()),
+            answer(&["pr", "diff", "169"], &[], &diff),
             answer(&["api", "repos/acme/orders/pulls/169/comments"], &[],
-                json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
+                &json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
             answer(&["pr", "list"], &["acme/orders"],
-                json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
+                &json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
         ]})
         .to_string(),
     );
@@ -444,8 +444,8 @@ mod chats {
             json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]);
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "view", "169"], &[], pr_view()),
-                answer(&["api", "repos/acme/orders/pulls/169/comments"], &[], comments.to_string()),
+                answer(&["pr", "view", "169"], &[], &pr_view()),
+                answer(&["api", "repos/acme/orders/pulls/169/comments"], &[], &comments.to_string()),
             ]})
             .to_string(),
         );
@@ -463,7 +463,7 @@ mod chats {
         .into_iter()
         .enumerate()
         {
-            let id = open(&server, "Chat", args);
+            let id = open(&server, "Chat", &args);
             let sent = post(
                 &server,
                 "/api/chat/send",
@@ -518,7 +518,7 @@ mod chats {
             .to_string(),
         );
         w.s.world(
-            &json!({"answers": [answer(&["api"], &["user/repos"], "acme/orders\ttrue\n".into())]})
+            &json!({"answers": [answer(&["api"], &["user/repos"], "acme/orders\ttrue\n")]})
                 .to_string(),
         );
         w
@@ -601,7 +601,7 @@ mod chats {
         assert_eq!(started["ok"], true, "{started}");
         let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let plan_name = story_id;
-        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
         assert!(
             wait(|| w.session(mine).is_some()),
@@ -733,7 +733,7 @@ mod chats {
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
-        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's own session");
         let asked = say(
@@ -767,7 +767,7 @@ mod chats {
         let server = serve_at(&w, "any", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's session");
 
@@ -862,7 +862,7 @@ mod chat_ask_back {
         let server = serve_at(&w, tag, T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2131"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = open_started(&server, "Chat", json!({"key": "PRJ-2131"}));
+        let id = open_started(&server, "Chat", &json!({"key": "PRJ-2131"}));
         let mine = session_id(Kind::Chat, "PRJ-2131", "orders", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's session");
         let told = say(
@@ -945,7 +945,7 @@ mod chat_widgets {
     fn a_widgets_action_reaches_the_session_as_one_line_and_a_second_press_sends_nothing() {
         let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
         let server = serve_at(&w, "widget", T0);
-        let id = open_started(&server, "Chat", json!({"about": "a draft"}));
+        let id = open_started(&server, "Chat", &json!({"about": "a draft"}));
         let mine = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(mine).is_some()), "its own session");
 
@@ -1004,7 +1004,7 @@ mod chat_widgets {
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         check(&w, T0);
         let server = serve_at(&w, "comment", T0);
-        let id = open_started(&server, "Chat", json!({"about": "a comment"}));
+        let id = open_started(&server, "Chat", &json!({"about": "a comment"}));
         let mine = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(mine).is_some()), "its own session");
         let file = w.s.home().join("comment.md");
@@ -1066,7 +1066,7 @@ mod chat_widgets {
     fn a_typed_open_a_ticket_leads_the_session_to_the_draft_words() {
         let (w, _jira) = setup(&[ticket("PRJ-2141", "Add the void flag to orders")]);
         let server = serve_at(&w, "open", T0);
-        let id = open_started(&server, "Chat", json!({}));
+        let id = open_started(&server, "Chat", &json!({}));
         let mine = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(mine).is_some()), "its own session");
         let first = common::ticketworld::prompt(&w, "open", 0);
@@ -1141,7 +1141,7 @@ mod chat_questions {
         let id = open(
             &server,
             "Chat",
-            json!({"key": "PRJ-2121", "question": "q1"}),
+            &json!({"key": "PRJ-2121", "question": "q1"}),
         );
         let sent = post(
             &server,
@@ -1176,16 +1176,16 @@ mod chat_questions {
     fn a_questions_chat_and_its_tickets_chat_each_hold_a_session_of_their_own() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let card = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let card = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let first = open_started(
             &server,
             "Chat",
-            json!({"key": "PRJ-2121", "question": "q1"}),
+            &json!({"key": "PRJ-2121", "question": "q1"}),
         );
         let second = open_started(
             &server,
             "Chat",
-            json!({"key": "PRJ-2121", "question": "q2"}),
+            &json!({"key": "PRJ-2121", "question": "q2"}),
         );
 
         let sessions: Vec<String> = [&card, &first, &second]

@@ -67,7 +67,7 @@ mod cards_calls {
 
     #[test]
     fn all_agreed_is_the_top_line_once_every_finding_is_fixed_and_staged() {
-        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        let w = told_on(|w| mine_github_with(w, &[thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "agree");
         finding_to(&w, "f1", "fixed");
         let card = my_card(&w, B);
@@ -106,7 +106,7 @@ mod cards_calls {
 
     #[test]
     fn a_staged_fix_with_auto_push_on_says_pr_watch_pushes_it() {
-        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        let w = told_on(|w| mine_github_with(w, &[thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "agree");
         finding_to(&w, "f1", "fixed");
         finding_to(&w, "f1", "stage");
@@ -124,7 +124,7 @@ mod cards_calls {
 
     #[test]
     fn a_staged_fix_with_the_global_auto_push_off_says_ready_to_push() {
-        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        let w = told_on(|w| mine_github_with(w, &[thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "agree");
         finding_to(&w, "f1", "fixed");
         finding_to(&w, "f1", "stage");
@@ -191,7 +191,7 @@ mod cards_calls {
 
     #[test]
     fn a_your_call_card_lists_the_open_handed_change_and_marking_it_done_moves_the_card() {
-        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        let w = told_on(|w| mine_github_with(w, &[thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "mark_done");
         assert_eq!(
             at(&w, B, &["change", "orders", "167", "use the new name"]).code,
@@ -303,11 +303,11 @@ mod cards_ci_dot {
         "startedAt": "2026-11-02T08:30:00Z", "isRequired": required})
     }
 
-    fn pr(number: u32, contexts: Value) -> (u32, Value) {
+    fn pr(number: u32, contexts: &Value) -> (u32, Value) {
         let rollup = json!({"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": contexts}}}}]});
         (
             number,
-            node(number, "me", "T", json!({ "commits": rollup })),
+            node(number, "me", "T", &json!({ "commits": rollup })),
         )
     }
 
@@ -319,12 +319,12 @@ mod cards_ci_dot {
         open_prs(
             &s,
             &[
-                pr(401, json!([])),
-                pr(402, json!([stale])),
-                pr(403, json!([run("test", "COMPLETED", "SUCCESS", true)])),
-                pr(404, json!([run("test", "COMPLETED", "FAILURE", true)])),
-                pr(405, json!([run("test", "IN_PROGRESS", "", true)])),
-                pr(406, json!([run("lint", "COMPLETED", "SUCCESS", false)])),
+                pr(401, &json!([])),
+                pr(402, &json!([stale])),
+                pr(403, &json!([run("test", "COMPLETED", "SUCCESS", true)])),
+                pr(404, &json!([run("test", "COMPLETED", "FAILURE", true)])),
+                pr(405, &json!([run("test", "IN_PROGRESS", "", true)])),
+                pr(406, &json!([run("lint", "COMPLETED", "SUCCESS", false)])),
             ],
         );
         let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
@@ -361,7 +361,10 @@ mod cards_ci_dot {
         let test = run("test", "COMPLETED", "SUCCESS", true);
         open_prs(
             &s,
-            &[pr(409, json!([test.clone(), scan])), pr(410, json!([test]))],
+            &[
+                pr(409, &json!([test.clone(), scan])),
+                pr(410, &json!([test])),
+            ],
         );
         let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(checked.code, 0, "{}", checked.err);
@@ -395,8 +398,8 @@ mod cards_ci_dot {
         open_prs(
             &s,
             &[
-                pr(407, json!([red_stale_main("Stale main")])),
-                pr(408, json!([red_stale_main("STALE main"), test])),
+                pr(407, &json!([red_stale_main("Stale main")])),
+                pr(408, &json!([red_stale_main("STALE main"), test])),
             ],
         );
         let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
@@ -447,10 +450,10 @@ mod cards_comment_words {
     }
 
     fn card(bodies: &[&str]) -> Value {
-        card_with(bodies, json!({}))
+        card_with(bodies, &json!({}))
     }
 
-    fn card_with(bodies: &[&str], extra: Value) -> Value {
+    fn card_with(bodies: &[&str], extra: &Value) -> Value {
         let w = World::new(CONFIG);
         let threads: Vec<Value> = bodies
             .iter()
@@ -461,7 +464,7 @@ mod cards_comment_words {
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        open_prs(&w.s, &[(167, node(167, "me", TITLE, fields))]);
+        open_prs(&w.s, &[(167, node(167, "me", TITLE, &fields))]);
         let run = w.run(&[], "", &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let server = Server::start(&w.s, &[]);
@@ -537,7 +540,7 @@ mod cards_comment_words {
         {"nodes": [failing("build"), failing("lint")]}}}}]});
         let shown = card_with(
             &[],
-            json!({"reviews": {"nodes": [mine]}, "commits": rollup}),
+            &json!({"reviews": {"nodes": [mine]}, "commits": rollup}),
         );
         assert_eq!(line(&shown), ("not".to_string(), 3));
     }
@@ -545,10 +548,10 @@ mod cards_comment_words {
     #[test]
     fn only_a_teammates_approval_left_says_review_and_nothing_left_says_ready() {
         let mine = review("me", "COMMENTED");
-        let shown = card_with(&[], json!({"reviews": {"nodes": [mine.clone()]}}));
+        let shown = card_with(&[], &json!({"reviews": {"nodes": [mine.clone()]}}));
         assert_eq!(line(&shown), ("review".to_string(), 1), "{shown:#}");
         let approved = review("lena", "APPROVED");
-        let shown = card_with(&[], json!({"reviews": {"nodes": [mine, approved]}}));
+        let shown = card_with(&[], &json!({"reviews": {"nodes": [mine, approved]}}));
         assert_eq!(line(&shown), ("ready".to_string(), 0), "{shown:#}");
     }
 }
@@ -572,7 +575,7 @@ mod cards_mine_state {
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
         "auto_review": {"on": false}}"#,
     );
-        open_prs(&s, &[(401, node(401, "me", "Mine", json!({})))]);
+        open_prs(&s, &[(401, node(401, "me", "Mine", &json!({})))]);
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
@@ -613,7 +616,7 @@ mod cards_pills {
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
     "auto_review": {"on": false}}"#;
 
-    fn rollup(contexts: Value) -> Value {
+    fn rollup(contexts: &Value) -> Value {
         json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": contexts}}}}]})
     }
 
@@ -655,7 +658,7 @@ mod cards_pills {
                     301,
                     "me",
                     "Red",
-                    json!({"commits": rollup(json!([red])), "reviews": reviews}),
+                    &json!({"commits": rollup(&json!([red])), "reviews": reviews}),
                 ),
             ),
             (
@@ -664,7 +667,7 @@ mod cards_pills {
                     302,
                     "me",
                     "Green",
-                    json!({"commits": rollup(json!([green]))}),
+                    &json!({"commits": rollup(&json!([green]))}),
                 ),
             ),
             (
@@ -673,7 +676,7 @@ mod cards_pills {
                     303,
                     "me",
                     "None",
-                    json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": null}}]}}),
+                    &json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": null}}]}}),
                 ),
             ),
         ]);
@@ -701,7 +704,7 @@ mod cards_pills {
         .map(|name| json!({"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "SUCCESS",
             "startedAt": "2026-11-02T08:30:00Z", "isRequired": false}))
         .collect();
-        rollup(json!(contexts))
+        rollup(&json!(contexts))
     }
 
     #[test]
@@ -714,7 +717,7 @@ mod cards_pills {
                     &format!("repos/acme/orders/compare/mainsha1234...{head}?per_page=1"),
                 ],
                 &[],
-                json!({"behind": behind, "base": "abcdef1234"}).to_string(),
+                &json!({"behind": behind, "base": "abcdef1234"}).to_string(),
             )
         };
         let s = Sandbox::new(PRW);
@@ -728,7 +731,7 @@ mod cards_pills {
                         301,
                         "me",
                         "No key here",
-                        json!({"body": "Relates to ORD-77, see there", "mergeStateStatus": "BEHIND"}),
+                        &json!({"body": "Relates to ORD-77, see there", "mergeStateStatus": "BEHIND"}),
                     ),
                 ),
                 (
@@ -737,7 +740,7 @@ mod cards_pills {
                         302,
                         "me",
                         "Blocked",
-                        json!({"mergeStateStatus": "BLOCKED", "commits": ran(&["build"])}),
+                        &json!({"mergeStateStatus": "BLOCKED", "commits": ran(&["build"])}),
                     ),
                 ),
                 (
@@ -746,7 +749,7 @@ mod cards_pills {
                         303,
                         "ann",
                         "Other",
-                        json!({"commits": ran(&["build", "e2e", "Stale main"])}),
+                        &json!({"commits": ran(&["build", "e2e", "Stale main"])}),
                     ),
                 ),
             ],
@@ -754,7 +757,7 @@ mod cards_pills {
                 answer(
                     &["api", "repos/acme/orders/branches/main"],
                     &[],
-                    json!({"sha": "mainsha1234"}).to_string(),
+                    &json!({"sha": "mainsha1234"}).to_string(),
                 ),
                 compare("h301", 3),
                 compare("h302", 0),
@@ -822,13 +825,18 @@ mod cards_ready {
         open_prs(
             &s,
             &[
-                (401, node(401, "me", "Draft", json!({"isDraft": true}))),
+                (401, node(401, "me", "Draft", &json!({"isDraft": true}))),
                 (
                     402,
-                    node(402, "me", "On top", json!({"baseRefName": "feature/x-401"})),
+                    node(
+                        402,
+                        "me",
+                        "On top",
+                        &json!({"baseRefName": "feature/x-401"}),
+                    ),
                 ),
-                (403, node(403, "me", "Marked", json!({}))),
-                (404, node(404, "me", "Free", json!({}))),
+                (403, node(403, "me", "Marked", &json!({}))),
+                (404, node(404, "me", "Free", &json!({}))),
             ],
         );
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
@@ -877,7 +885,7 @@ mod cards_ready {
                     403,
                     "me",
                     "API-12 Marked",
-                    json!({"headRefName": "feature/API-12-marked"}),
+                    &json!({"headRefName": "feature/API-12-marked"}),
                 ),
             )],
         );
@@ -911,7 +919,7 @@ mod cards_ready {
         use common::gitworld::{kept, remote};
         let w = common::World::new(FIX_CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         let job = kept(&w.s, "orders#167")["job"]
             .as_str()
@@ -1015,9 +1023,9 @@ mod cards_ready {
             &[
                 (
                     401,
-                    node(401, "me", "Under", json!({"commits": green_stale_main()})),
+                    node(401, "me", "Under", &json!({"commits": green_stale_main()})),
                 ),
-                (402, node(402, "me", "ORD-5 On top", on_top)),
+                (402, node(402, "me", "ORD-5 On top", &on_top)),
             ],
         );
         for words in [&["check", "--once"][..], &["review-mine", "orders", "402"]] {
@@ -1098,7 +1106,7 @@ mod cards_recency {
         let view = answer(
             &["pr", "view", "167"],
             &[],
-            json!({"state": "OPEN", "author": {"login": "me"}}).to_string(),
+            &json!({"state": "OPEN", "author": {"login": "me"}}).to_string(),
         );
         open_prs_with(&s, &[(number, node)], vec![view]);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
@@ -1128,15 +1136,15 @@ mod cards_rounds {
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
     fn github(w: &World) {
-        let prs = [(301, node(301, "ann", "Fix a thing", json!({})))];
+        let prs = [(301, node(301, "ann", "Fix a thing", &json!({})))];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
         ]})
         .to_string(),
     );
@@ -1589,7 +1597,7 @@ mod my_prs_band {
         clock::parse(NOW).unwrap()
     }
 
-    fn pr(number: u64, active: &str, more: Value) -> Value {
+    fn pr(number: u64, active: &str, more: &Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": number, "title": format!("PR {number}"), "lines": 40,
         "url": format!("https://github.example/acme/orders/pull/{number}"), "activeAt": active});
         for (key, value) in more.as_object().unwrap() {
@@ -1598,7 +1606,7 @@ mod my_prs_band {
         pr
     }
 
-    fn reviewed(findings: Value) -> Value {
+    fn reviewed(findings: &Value) -> Value {
         let missing = if findings.as_array().is_some_and(|found| !found.is_empty()) {
             json!([{"point": 1, "kind": "findings", "owner": "you"}])
         } else {
@@ -1621,8 +1629,8 @@ mod my_prs_band {
 
     #[test]
     fn every_card_carries_its_steps_with_no_open_field() {
-        let open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
-        let clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        let open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([{"id": "f1"}])));
+        let clean = pr(2, "2026-11-02T08:00:00Z", &reviewed(&json!([])));
         let drawn = band(&status(json!([open, clean]), json!({})));
         let cards = drawn["cards"].as_array().unwrap();
         let names = |card: &Value| -> Vec<String> {
@@ -1644,14 +1652,14 @@ mod my_prs_band {
     #[test]
     fn the_band_puts_calls_first_then_rank_then_newest() {
         let call = json!({"calls": [{"key": "call:f2"}]});
-        let open = reviewed(json!([{"id": "f1"}]));
+        let open = reviewed(&json!([{"id": "f1"}]));
         let prs = json!([
-            pr(1, "2026-11-02T09:00:00Z", reviewed(json!([]))),
-            pr(2, "2026-11-02T08:00:00Z", open.clone()),
-            pr(3, "2026-11-02T07:00:00Z", call.clone()),
-            pr(4, "2026-11-02T09:30:00Z", call),
-            pr(5, "2026-11-02T09:50:00Z", open),
-            pr(6, "2026-11-02T09:55:00Z", json!({"queued": {"place": 1}})),
+            pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([]))),
+            pr(2, "2026-11-02T08:00:00Z", &open.clone()),
+            pr(3, "2026-11-02T07:00:00Z", &call.clone()),
+            pr(4, "2026-11-02T09:30:00Z", &call),
+            pr(5, "2026-11-02T09:50:00Z", &open),
+            pr(6, "2026-11-02T09:55:00Z", &json!({"queued": {"place": 1}})),
         ]);
         let drawn = band(&status(prs.clone(), json!({})));
         assert_eq!(
@@ -1676,31 +1684,31 @@ mod my_prs_band {
     #[test]
     fn a_row_says_its_mark_its_fact_and_its_age() {
         let ready = |state: &str, kind: &str| json!({"line": {"state": state, "left": 2, "checks": true, "items": [{"kind": kind}]}, "missing": []});
-        let mut clean = reviewed(json!([]));
+        let mut clean = reviewed(&json!([]));
         clean["ready"] = ready("not", "approval");
         clean["head"] = json!("abc1234def");
         let mark = json!({"who": "Lena", "what": "an answer", "link": "https://chat.example/1", "linkName": "Slack"});
-        let mut yours = reviewed(json!([{"id": "f1"}]));
+        let mut yours = reviewed(&json!([{"id": "f1"}]));
         yours["wait"] = json!({"mark": {"who": "you", "yours": true, "what": "ask QA"}});
         let prs = json!([
-            pr(1, "2026-11-02T06:59:00Z", clean),
+            pr(1, "2026-11-02T06:59:00Z", &clean),
             pr(
                 2,
                 "2026-11-02T09:58:00Z",
-                json!({"queued": {"place": 1, "pushes": true, "quietUntil": "2026-11-02T10:07:00Z"}})
+                &json!({"queued": {"place": 1, "pushes": true, "quietUntil": "2026-11-02T10:07:00Z"}})
             ),
-            pr(3, "2026-11-02T09:00:00Z", json!({"wait": {"mark": mark}})),
+            pr(3, "2026-11-02T09:00:00Z", &json!({"wait": {"mark": mark}})),
             pr(
                 4,
                 "2026-11-02T09:00:00Z",
-                json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"},
+                &json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"},
             "ready": ready("not", "reviewing"), "draft": true})
             ),
-            pr(5, "2026-11-02T09:00:00Z", yours),
+            pr(5, "2026-11-02T09:00:00Z", &yours),
             pr(
                 6,
                 "",
-                json!({"behindMain": {"branch": "main"}, "stale": true})
+                &json!({"behindMain": {"branch": "main"}, "stale": true})
             ),
         ]);
         let answer = status(prs, json!({}));
@@ -1835,7 +1843,7 @@ mod my_prs_band {
         );
 
         let limit = status(
-            json!([pr(1, "2026-11-02T06:59:00Z", json!({}))]),
+            json!([pr(1, "2026-11-02T06:59:00Z", &json!({}))]),
             json!({"limits": {"ageOld": 86400}}),
         );
         assert_eq!(
@@ -1863,7 +1871,7 @@ mod my_prs_band {
 
     #[test]
     fn a_repo_added_from_the_window_is_in_the_my_prs_answer_at_once() {
-        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let s = watching(&[(401, node(401, "me", "Mine", &json!({})))]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let before = server.api("GET", "/api/my-prs", &Value::Null).json();
         let added = server.api("POST", "/api/repos/add", &json!({"repo": "acme/ledger"}));
@@ -1885,7 +1893,7 @@ mod my_prs_band {
 
     #[test]
     fn the_window_reads_my_prs_from_serve() {
-        let s = watching(&[(401, node(401, "me", "ORD-5 Mine", json!({})))]);
+        let s = watching(&[(401, node(401, "me", "ORD-5 Mine", &json!({})))]);
         let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");
         std::fs::create_dir_all(&plan_dir).unwrap();
         std::fs::write(
@@ -1928,7 +1936,7 @@ mod my_prs_band {
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
             "auto_review": {"on": false}}"#,
         );
-        let draft_node = node(402, "me", "ORD-6 Draft work", json!({"isDraft": true}));
+        let draft_node = node(402, "me", "ORD-6 Draft work", &json!({"isDraft": true}));
         open_prs(&s, &[(402, draft_node)]);
         check(&s);
         s.world(
@@ -1987,9 +1995,11 @@ mod my_prs_band {
             "auto_review": {"on": false}}"#,
         );
         let remote = common::gitworld::remote(&p);
-        let pic =
-            common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
-        common::gitworld::send(&p, vec![pic]);
+        let pic = common::gitworld::picture(
+            &remote.head,
+            &json!({"threads": [], "teammate_comments": 0}),
+        );
+        common::gitworld::send(&p, &[pic]);
         common::gitworld::keep_auto_push(&p, false);
         let _folder = common::gitworld::stage(&p, "fix.txt", "pushed from card\n");
         let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
@@ -2023,17 +2033,17 @@ mod my_prs_band {
 
     #[test]
     fn the_window_my_prs_keeps_row_fact_for_ready_and_shut_cards() {
-        let mut needs_fix = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        let mut needs_fix = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([{"id": "f1"}])));
         needs_fix["ready"] = json!({
             "missing": [{"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you"}],
             "line": {"state": "not", "left": 1, "checks": false, "items": [{"point": 1, "kind": "findings"}]}
         });
-        let mut ready = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        let mut ready = pr(2, "2026-11-02T08:00:00Z", &reviewed(&json!([])));
         ready["ready"] = json!({
             "missing": [],
             "line": {"state": "ready", "left": 0, "checks": false, "items": []}
         });
-        let mut shut = pr(3, "2026-11-02T07:00:00Z", reviewed(json!([])));
+        let mut shut = pr(3, "2026-11-02T07:00:00Z", &reviewed(&json!([])));
         shut["wait"] = json!({
             "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
         });
@@ -2058,8 +2068,8 @@ mod my_prs_band {
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
             "auto_review": {"on": false}}"#,
         );
-        let pic = common::gitworld::picture("h167", json!({"private_head": "h167"}));
-        common::gitworld::send(&s, vec![pic]);
+        let pic = common::gitworld::picture("h167", &json!({"private_head": "h167"}));
+        common::gitworld::send(&s, &[pic]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
@@ -2095,8 +2105,8 @@ mod my_prs_band {
     #[test]
     fn reviews_answers_the_bands() {
         let s = watching(&[
-            (401, node(401, "me", "Mine", json!({}))),
-            (301, node(301, "lena", "Void a market", json!({}))),
+            (401, node(401, "me", "Mine", &json!({}))),
+            (301, node(301, "lena", "Void a market", &json!({}))),
         ]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/reviews", &Value::Null);
@@ -2145,7 +2155,7 @@ mod my_prs_band {
 
     #[test]
     fn queue_answers_the_two_queues() {
-        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
+        let s = watching(&[(301, node(301, "lena", "Void a market", &json!({})))]);
         let queued = s.prw_with(&[("PRW_NOW", T0)], "", &["review-now", "orders", "301"]);
         assert_eq!(queued.code, 0, "{}", queued.err);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
@@ -2183,7 +2193,7 @@ mod my_prs_band {
 
     #[test]
     fn panel_answers_the_icon_and_its_tiles() {
-        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
+        let s = watching(&[(301, node(301, "lena", "Void a market", &json!({})))]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/panel", &Value::Null);
         server.stop();
@@ -2218,9 +2228,11 @@ mod my_prs_band {
             })
             .to_string(),
         );
-        let pic =
-            common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
-        common::gitworld::send(&p, vec![pic]);
+        let pic = common::gitworld::picture(
+            &remote.head,
+            &json!({"threads": [], "teammate_comments": 0}),
+        );
+        common::gitworld::send(&p, &[pic]);
         common::gitworld::keep_auto_push(&p, false);
         let _folder = common::gitworld::stage(&p, "fix.txt", "held fix\n");
         let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
@@ -2254,7 +2266,7 @@ mod my_prs_band {
             {"point": 1, "kind": "local", "say": "Fixes not pushed · you", "owner": "you", "act": "Push", "again": press},
             {"point": 4, "kind": "draft", "say": "It is a draft · you", "owner": "you", "act": "Mark it ready on GitHub"}]);
         let line = json!({"state": "not", "left": 2, "checks": false, "items": items});
-        let mut card = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        let mut card = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
         card["ready"] = json!({"missing": items, "line": line});
         let drawn = band(&status(json!([card]), json!({})));
         let local = fold_row(&drawn["cards"][0], "local");
@@ -2280,7 +2292,7 @@ mod my_prs_band {
                 r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
                 "auto_review": {"on": false}}"#,
             );
-            let draft_node = node(number, "me", "ORD-9 Ended draft", json!({"isDraft": true}));
+            let draft_node = node(number, "me", "ORD-9 Ended draft", &json!({"isDraft": true}));
             open_prs(&s, &[(number, draft_node)]);
             check(&s);
             let num_str = number.to_string();
@@ -2327,7 +2339,7 @@ mod my_prs_band {
         let point = json!({"point": 7, "kind": "sessioncall", "say": "The check session could not fix test",
             "owner": "you", "words": why});
         let line = json!({"state": "not", "left": 1, "checks": false, "items": [point.clone()]});
-        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        let mut open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
         open["calls"] = json!([{"key": "call:sessioncall"}]);
         open["ready"] = json!({"missing": [point], "line": line});
         let drawn = band(&status(json!([open]), json!({})));
@@ -2361,7 +2373,7 @@ mod my_prs_band {
         let none = common::ghworld::answer(
             &["api", "graphql"],
             &["refPrefix"],
-            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+            &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
         );
         let optional_check = json!({
             "totalCount": 1,
@@ -2383,12 +2395,12 @@ mod my_prs_band {
                         167,
                         "me",
                         "PRJ-2 Do the thing",
-                        json!({"commits": optional_check}),
+                        &json!({"commits": optional_check}),
                     ),
                 ),
-                (168, node(168, "me", "PRJ-3 Do the thing", json!({}))),
-                (169, node(169, "me", "PRJ-4 Do the thing", json!({}))),
-                (301, node(301, "lena", "Void a market", json!({}))),
+                (168, node(168, "me", "PRJ-3 Do the thing", &json!({}))),
+                (169, node(169, "me", "PRJ-4 Do the thing", &json!({}))),
+                (301, node(301, "lena", "Void a market", &json!({}))),
             ],
             vec![none],
         );

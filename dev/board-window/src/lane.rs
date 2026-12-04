@@ -10,7 +10,7 @@ use crate::lanehead::LaneHead;
 use crate::later::LaterPart;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
-use crate::read::{item_costs, lanes, usage, workers, Lane};
+use crate::read::{item_costs, item_history, lanes, usage, workers, Lane};
 use crate::reader::flight::InFlight;
 use crate::run::Then;
 use crate::sessionview::View;
@@ -58,7 +58,7 @@ impl Lanes {
                 .column(Column::Half),
             |_, _| {},
             |ui, b| {
-                CostTable::show(ui, b, &item_costs(&r));
+                CostTable::show(ui, b, &item_costs(&r), &item_history(&r));
                 ui.add_space(LANE_GAP);
                 for (i, l) in lanes(&r).iter().enumerate() {
                     if i > 0 {

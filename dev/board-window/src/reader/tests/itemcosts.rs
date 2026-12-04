@@ -219,7 +219,7 @@ fn the_table_leaves_out_an_item_shipped_15_days_ago_and_a_size_with_none_shows_d
         ("new".into(), shipped("M", "bug", 16, Some(20.0), 1.5)),
         ("old".into(), shipped("M", "bug", 1, Some(90.0), 9.0)),
     ]);
-    let rows = table(&rec, at("2026-12-16T09:00:00Z"));
+    let rows = table(&rec, at("2026-12-16T09:00:00Z"), None);
     assert_eq!(rows.len(), 4);
     let m = rows.iter().find(|r| r.size == "M").unwrap();
     assert_eq!(
@@ -287,9 +287,9 @@ fn two_writers_at_once_lose_no_row() {
 #[test]
 fn with_no_shipped_item_on_record_the_table_has_no_rows() {
     let now = at("2026-12-16T09:00:00Z");
-    assert_eq!(table(&Costs::new(), now), vec![]);
+    assert_eq!(table(&Costs::new(), now, None), vec![]);
     let started = with(vec![("a".into(), ItemCost::default())]);
-    assert_eq!(table(&started, now), vec![]);
+    assert_eq!(table(&started, now, None), vec![]);
 }
 
 #[test]
@@ -298,7 +298,116 @@ fn one_shipped_item_on_record_brings_the_table_even_when_older_than_two_weeks() 
         "old".into(),
         shipped("M", "bug", 1, Some(90.0), 9.0),
     )]);
-    let rows = table(&rec, at("2026-12-31T09:00:00Z"));
+    let rows = table(&rec, at("2026-12-31T09:00:00Z"), None);
     assert_eq!(rows.len(), 4);
     assert!(rows.iter().all(|r| r.items == 0));
+}
+
+fn units(size: &str, day: u32, est: Option<f64>, real: Option<f64>) -> ItemCost {
+    ItemCost {
+        size: size.into(),
+        shipped: format!("2026-12-{day:02}T10:00:00Z"),
+        estimate_units: est,
+        real_units: real,
+        ..ItemCost::default()
+    }
+}
+
+#[test]
+fn history_keeps_the_last_30_shipped_oldest_first_and_leaves_out_unshipped() {
+    let mut rows: Vec<(String, ItemCost)> = (1..=32)
+        .map(|d| (format!("i{d:02}"), units("S", d, Some(1.0), Some(1.0))))
+        .collect();
+    rows.push(("started".into(), ItemCost::default()));
+    let h = history(&with(rows), Some(10.0));
+    assert_eq!(h.rows.len(), 30);
+    assert_eq!(h.rows[0].id, "i03");
+    assert_eq!(h.rows[29].id, "i32");
+}
+
+#[test]
+fn error_is_real_minus_estimate_over_estimate_in_units() {
+    assert_eq!(
+        error_pct(Some(0.10), Some(0.15)).map(f64::round),
+        Some(50.0)
+    );
+    assert_eq!(error_pct(Some(0.2), Some(0.1)), Some(-50.0));
+    let rec = with(vec![
+        ("a".into(), units("S", 1, Some(0.1), Some(0.15))),
+        ("b".into(), units("S", 2, Some(0.2), Some(0.1))),
+        ("c".into(), units("S", 3, Some(1.0), Some(1.1))),
+    ]);
+    let h = history(&rec, Some(1.0));
+    assert_eq!(h.median.map(f64::round), Some(10.0));
+    assert_eq!(h.last10, h.median);
+}
+
+#[test]
+fn a_row_not_measured_has_an_estimate_no_real_no_error_and_moves_no_median() {
+    let rec = with(vec![
+        ("a".into(), units("S", 1, Some(1.0), Some(-0.0))),
+        ("b".into(), units("S", 2, Some(1.0), None)),
+        ("c".into(), units("S", 3, Some(1.0), Some(2.0))),
+    ]);
+    let h = history(&rec, Some(10.0));
+    assert_eq!(
+        (h.rows[0].estimate, h.rows[0].real, h.rows[0].error),
+        (Some(0.1), None, None)
+    );
+    assert_eq!(h.rows[1].real, None);
+    assert_eq!(h.median, Some(100.0));
+}
+
+#[test]
+fn a_missing_estimate_has_no_error() {
+    assert_eq!(error_pct(None, Some(1.0)), None);
+    assert_eq!(error_pct(Some(0.0), Some(1.0)), None);
+}
+
+#[test]
+fn with_no_shipped_item_history_is_empty() {
+    let rec = with(vec![("a".into(), ItemCost::default())]);
+    assert_eq!(history(&rec, Some(1.0)), History::default());
+}
+
+#[test]
+fn a_ship_with_no_session_id_leaves_real_none() {
+    let mut rec = with(vec![(
+        "a".into(),
+        ItemCost {
+            sessions: vec!["x".into()],
+            ..ItemCost::default()
+        },
+    )]);
+    ship(
+        &mut rec,
+        "a",
+        at("2026-12-02T10:00:00Z"),
+        Some(1.0),
+        &|_| String::new(),
+        &|_| Some(1.0),
+    );
+    assert_eq!(rec["a"].real_units, None);
+}
+
+#[test]
+fn the_table_shows_a_small_item_with_two_decimals() {
+    let rec = with(vec![("a".into(), units("S", 16, Some(0.12), Some(0.12)))]);
+    let rows = table(&rec, at("2026-12-16T09:00:00Z"), Some(1.0));
+    let s = rows.iter().find(|r| r.size == "S").unwrap();
+    assert_eq!((s.estimate.as_str(), s.real.as_str()), ("0.12 %", "0.12 %"));
+}
+
+#[test]
+fn a_missing_estimate_shows_dash_and_stays_out_of_the_median() {
+    let rec = with(vec![
+        ("a".into(), units("S", 16, None, Some(0.5))),
+        ("b".into(), units("S", 16, Some(0.0), Some(0.5))),
+    ]);
+    let rows = table(&rec, at("2026-12-16T09:00:00Z"), Some(1.0));
+    let s = rows.iter().find(|r| r.size == "S").unwrap();
+    assert_eq!(
+        (s.items, s.estimate.as_str(), s.real.as_str()),
+        (2, "–", "0.5 %")
+    );
 }

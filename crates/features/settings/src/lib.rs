@@ -20,6 +20,7 @@ pub mod preset;
 pub mod presetform;
 pub mod presets;
 pub mod prswitches;
+pub mod refcommits;
 mod refdocs;
 pub mod refs;
 pub mod refsread;
@@ -39,3 +40,7 @@ pub mod workinghours;
 
 pub use check::{asked, validate};
 pub use error::Error;
+
+#[cfg(test)]
+#[path = "tests/refworld.rs"]
+mod refworld;

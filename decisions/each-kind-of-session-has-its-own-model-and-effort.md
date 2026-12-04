@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# Each kind of session has its own model and effort; Claude Code's own by default, for every kind.
+# Each kind of session has its own model and effort; the CLI's own by default, for every kind.
 
 Settings ›
 Reviews › Model per review has a row per kind. The kinds are full review of others' PRs, their recheck, your first
@@ -46,3 +46,8 @@ the building row differs, else the word sent to the running plan session under i
 The model list is Claude Code's /model list (2026-10-15, the maintainer, showing /model beside Settings: "why are not
 these models used in dropdowns ... as in /model command", then "queue both"). It is Default (recommended), Opus,
 Fable, Sonnet, Haiku, so a row can name any model Claude Code offers.
+Then (2026-12-04): the models and efforts a row offers come from the CLI that runs PR Watch's sessions (the entry "PR
+Watch knows only the tools it runs on"). On Claude Code they are its /model list, as before. On Antigravity they are
+agy's list (Gemini 4 Neon, Carbon, Hydrogen, and Claude on agy), and Default is agy's own model. Was: Each kind of
+session has its own model and effort; Claude Code's own by default, for every kind. Why: on 2026-12-04 the maintainer
+picked Antigravity's CLI as a second CLI for PR Watch's sessions, to try the Gemini subscription's new models.

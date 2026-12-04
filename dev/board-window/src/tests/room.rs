@@ -1,4 +1,5 @@
 use super::*;
+use crate::loops::gate::GateAsk;
 use crate::reader::gateheld::GatePause;
 use crate::reader::runner::{Runner, State};
 use crate::reader::settings::{Settings, Source};
@@ -132,4 +133,24 @@ fn a_claim_for_a_part_counts_until_that_part_builds() {
         30.0,
         "part 13 builds: its claim is spent"
     );
+}
+
+#[test]
+fn a_building_rows_claim_costs_its_parts_left_over_the_total() {
+    let now: Timestamp = "2026-10-13T02:00:00Z".parse().unwrap();
+    for left in 1..=3u32 {
+        let mut read = waiting_world("", false);
+        read["usage"] = json!({"week_unit": 10.0});
+        read["queues"]["queue"]["rows"][0]["building"] = json!(true);
+        read["queues"]["queue"]["rows"][0]["spent"] = json!(0.0);
+        read["queues"]["queue"]["rows"][0]["parts"] = json!({"part": 10 - left, "total": 10, "pushes": 0, "last_push": null, "queued": false});
+        let without = Room::running(&read, Some("bugs"), &json!({}), now);
+        let (_, claim) = GateAsk::room(&read, "queue", &json!({}), now);
+        let claims = json!({"queue": claim.unwrap()});
+        let with = Room::running(&read, Some("bugs"), &claims, now);
+        assert!(
+            (with - without - f64::from(left) * 3.0).abs() < 1e-9,
+            "{left} parts left"
+        );
+    }
 }

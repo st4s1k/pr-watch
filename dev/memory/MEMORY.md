@@ -30,3 +30,4 @@
 - [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains
 - [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep things moving, build blockers here with an agent
 - [Outside advice](outside-advice.md) — shared posts and videos are ideas to check against our facts, not rules; decide myself
+- [Claude plan ends](claude-plan-ends.md) — Google plan is a trial of agy since 2026-12-04; Claude period ends 2026-12-22; build for both CLIs, no switch

@@ -474,7 +474,11 @@ fn on_the_key(h: &Home) {
     order_of(h, &["antigravity-gemini-api", "subscription"]);
 }
 
-fn refused_on_antigravity(name: &str, key: bool, more: &[(&str, &str)]) -> (Home, PathBuf, Output) {
+fn refused_on_antigravity(
+    name: &str,
+    steps: &[&str],
+    more: &[(&str, &str)],
+) -> (Home, PathBuf, Output) {
     let h = home(name);
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
@@ -482,19 +486,6 @@ fn refused_on_antigravity(name: &str, key: bool, more: &[(&str, &str)]) -> (Home
         r#"{"":{"build":{"model":"opus","effort":"max"},"source":"antigravity"}}"#,
     )
     .unwrap();
-    let steps: &[&str] = if key {
-        &[
-            "antigravity-gemini-api",
-            "antigravity-gemini-subscription",
-            "subscription",
-        ]
-    } else {
-        &[
-            "antigravity-gemini-subscription",
-            "antigravity-claude-subscription",
-            "subscription",
-        ]
-    };
     order_of(&h, steps);
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
@@ -523,16 +514,18 @@ fn refused_on_antigravity(name: &str, key: bool, more: &[(&str, &str)]) -> (Home
     (h, end, ran)
 }
 
-fn key_rests_for(h: &Home) -> i64 {
-    let until: i64 = text(
-        &h.tools
-            .join("state/antigravity-key-until")
-            .display()
-            .to_string(),
-    )
-    .trim()
-    .parse()
-    .unwrap();
+const ON_THE_KEY: [&str; 2] = ["antigravity-gemini-api", "subscription"];
+const ON_THE_SIGN_IN: [&str; 2] = ["antigravity-gemini-subscription", "subscription"];
+
+fn rest_file(h: &Home, source: &str, ending: &str) -> String {
+    h.tools
+        .join(format!("state/antigravity-{source}-{ending}"))
+        .display()
+        .to_string()
+}
+
+fn rests_for(h: &Home, source: &str) -> i64 {
+    let until: i64 = text(&rest_file(h, source, "until")).trim().parse().unwrap();
     until - jiff::Timestamp::now().as_second()
 }
 
@@ -543,17 +536,9 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
         ("agy-rate", "agy-refused-rate-stderr.txt", "rate limit\n"),
     ] {
         let fixture = format!("{}/fixtures/{fixture}", env!("CARGO_MANIFEST_DIR"));
-        let (h, ..) = refused_on_antigravity(name, true, &[("REFUSAL", &fixture)]);
-        assert!((key_rests_for(&h) - 3600).abs() < 120, "{name}");
-        assert_eq!(
-            text(
-                &h.tools
-                    .join("state/antigravity-key-why")
-                    .display()
-                    .to_string()
-            ),
-            why
-        );
+        let (h, ..) = refused_on_antigravity(name, &ON_THE_KEY, &[("REFUSAL", &fixture)]);
+        assert!((rests_for(&h, "gemini-api") - 3600).abs() < 120, "{name}");
+        assert_eq!(text(&rest_file(&h, "gemini-api", "why")), why);
         assert!(
             h.log()
                 .contains("it goes on at once as a Claude Code session"),
@@ -565,7 +550,7 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
 
 #[test]
 fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
-    let (h, end, ran) = refused_on_antigravity("agy", true, &[]);
+    let (h, end, ran) = refused_on_antigravity("agy", &ON_THE_KEY, &[]);
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
@@ -580,36 +565,27 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
     assert_eq!(ended["result"], "READY - build");
-    assert!((key_rests_for(&h) - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
-    assert_eq!(
-        text(
-            &h.tools
-                .join("state/antigravity-key-why")
-                .display()
-                .to_string()
-        ),
-        "rate limit\n"
-    );
-    let until: i64 = text(
-        &h.tools
-            .join("state/antigravity-key-until")
-            .display()
-            .to_string(),
-    )
-    .trim()
-    .parse()
-    .unwrap();
+    assert!((rests_for(&h, "gemini-api") - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+    assert_eq!(text(&rest_file(&h, "gemini-api", "why")), "rate limit\n");
+    let until: i64 = text(&rest_file(&h, "gemini-api", "until"))
+        .trim()
+        .parse()
+        .unwrap();
     for gone in [
         "antigravity-until",
         "antigravity-gemini-until",
         "antigravity-argon-until",
-        "antigravity-key-misses",
+        "antigravity-key-until",
+        "antigravity-gemini-api-misses",
+        "antigravity-claude-subscription-until",
+        "antigravity-gemini-subscription-until",
+        "antigravity-claude-api-until",
     ] {
         assert!(!h.tools.join("state").join(gone).exists(), "{gone}");
     }
     let log = h.log();
     for said in [
-        "  Antigravity refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
+        "  Antigravity Gemini API refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
         "  build session: Antigravity stopped partway: it goes on at once as a Claude Code session\n",
         "  build session: READY - build \u{b7} ",
     ] {
@@ -792,7 +768,7 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_on_the_key_and_says_so() {
         "the reason is saved for the Sources card"
     );
     assert_eq!(h.out("tell"), "", "nothing is sent to a chat");
-    assert!(!h.tools.join("state/antigravity-key-until").exists());
+    assert!(!h.tools.join("state/antigravity-gemini-api-until").exists());
     assert!(!h.out("args").is_empty(), "Claude Code took the task");
 }
 
@@ -807,7 +783,7 @@ fn a_run_on_the_google_sign_in_leaves_antigravity_on_when_the_sign_in_is_the_way
 
 #[test]
 fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_until_it_names() {
-    let (h, ..) = refused_on_antigravity("agy-signin", false, &[]);
+    let (h, ..) = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
     assert_eq!(
         h.out("agy"),
         "gemini-4-neon high key=none api=none settings=none\n"
@@ -822,7 +798,45 @@ fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_unt
         "the key is never read: {}",
         h.out("security")
     );
-    assert!((key_rests_for(&h) - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+    assert!((rests_for(&h, "gemini-subscription") - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+    for other in [
+        "gemini-api-until",
+        "claude-subscription-until",
+        "claude-api-until",
+    ] {
+        assert!(
+            !h.tools.join(format!("state/antigravity-{other}")).exists(),
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn a_refusal_on_the_gemini_subscription_rests_its_own_file_and_the_claude_subscription_step_still_runs(
+) {
+    let steps = [
+        "antigravity-gemini-subscription",
+        "antigravity-claude-subscription",
+        "subscription",
+    ];
+    let (h, ..) = refused_on_antigravity("agy-two-sources", &steps, &[]);
+    let ran = h.out("agy");
+    let calls: Vec<&str> = ran.lines().collect();
+    assert_eq!(calls.len(), 2, "{ran}");
+    assert!(calls[0].starts_with("gemini-"), "{ran}");
+    assert!(calls[1].starts_with("claude-"), "{ran}");
+    assert!(rests_for(&h, "gemini-subscription") > 0);
+    assert!(rests_for(&h, "claude-subscription") > 0);
+    assert!(
+        !h.tools.join("state/antigravity-gemini-api-until").exists(),
+        "the Gemini API source was not in the order and did not rest"
+    );
+    assert!(
+        h.log()
+            .contains("  Antigravity Gemini subscription refused: "),
+        "{}",
+        h.log()
+    );
 }
 
 #[test]

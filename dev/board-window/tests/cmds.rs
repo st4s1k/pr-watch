@@ -343,7 +343,10 @@ fn a_used_up_credit_rests_an_hour_and_a_paid_session_ends_it() {
 #[test]
 fn antigravity_on_keeps_the_waits() {
     let t = tools("agy");
-    let waits = ["antigravity-key-until", "antigravity-key-misses"];
+    let waits = [
+        "antigravity-gemini-api-until",
+        "antigravity-gemini-api-misses",
+    ];
     for w in waits {
         fs::write(t.join("state").join(w), "9\n").unwrap();
     }

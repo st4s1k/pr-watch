@@ -237,7 +237,7 @@ impl Chain {
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
             Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),
-            Step::Agy(..) => KeyRest::ready(state, now),
+            Step::Agy(..) => KeyRest::ready(state, *step, now),
             Step::Subscription => true,
         }
     }

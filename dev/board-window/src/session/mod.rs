@@ -120,8 +120,8 @@ pub trait World {
     fn agy_catalog(&mut self) -> AgyCatalog {
         AgyCatalog::fallback("no list was read")
     }
-    fn agy_refused(&mut self, words: &str, until: i64);
-    fn agy_until(&mut self) -> Option<i64>;
+    fn agy_refused(&mut self, step: &Step, words: &str, until: i64);
+    fn agy_until(&mut self, steps: &[Step]) -> Option<i64>;
     fn no_room(&mut self) -> bool;
     fn week_full(&mut self) -> bool {
         false
@@ -131,8 +131,8 @@ pub trait World {
         false
     }
     fn waits_for_room(&mut self, label: &str, back: Option<i64>, full: bool);
-    fn agy_missed(&mut self) -> u32;
-    fn agy_ok(&mut self);
+    fn agy_missed(&mut self, step: &Step) -> u32;
+    fn agy_ok(&mut self, step: &Step);
     fn credit_used_up(&mut self, next: &str);
     fn commit_of(&mut self, sha: &str) -> String;
     fn cloud_start(&mut self, task: &str) -> CloudStart {
@@ -455,7 +455,7 @@ impl Session {
             result = Self::sure_of(w, &Self::result_of(&text), label);
             if !result.is_empty() {
                 if on_agy {
-                    w.agy_ok();
+                    w.agy_ok(&step);
                 }
                 break;
             }
@@ -541,12 +541,12 @@ impl Session {
             if !on_agy {
                 break;
             }
-            if !signed_in && (Agy::refused(&err) || w.agy_missed() >= 2) {
+            if !signed_in && (Agy::refused(&err) || w.agy_missed(&step) >= 2) {
                 let line = Some(Agy::refusal_line(&err))
                     .filter(|line| !line.is_empty())
                     .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
                 out_till = Agy::refusal_until(&line, w.now());
-                w.agy_refused(&line, out_till);
+                w.agy_refused(&step, &line, out_till);
             }
             tried[at] = true;
             let Some(next_at) = Self::next_ready(w, &steps, &tried, walk) else {
@@ -808,11 +808,7 @@ impl Session {
     }
 
     fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {
-        if steps.iter().any(|step| matches!(step, Step::Agy(..))) {
-            w.agy_until()
-        } else {
-            None
-        }
+        w.agy_until(steps)
     }
 
     fn goes(step: Step) -> String {

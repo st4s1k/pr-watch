@@ -11,7 +11,8 @@ use prw_dev::reader::errors::Status;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::holds::How;
 use prw_dev::reader::releases::Made;
-use prw_dev::reader::settings::Source;
+use prw_dev::reader::settings::{Rest, Source};
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::systems::RedSystem;
 use prw_dev::reader::usage::Usage;
 use prw_dev::Recorder;
@@ -413,7 +414,15 @@ fn on_antigravity(on: bool, until: i64) -> Value {
     set(&mut r, |s| {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
         s.antigravity_on = on;
-        s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
+        for step in Step::AGY {
+            s.rests.insert(
+                step.word().into(),
+                Rest {
+                    until: Ok(Some(until).filter(|u| *u != 0)),
+                    why: String::new(),
+                },
+            );
+        }
     });
     r
 }
@@ -433,7 +442,14 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let (ahead, _, until) = when_in(3600);
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Refused, back {until}"));
+    for name in [
+        "Claude subscription",
+        "Gemini subscription",
+        "Claude API",
+        "Gemini API",
+    ] {
+        h.get_by_label(&format!("{name} refused, back {until}"));
+    }
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Subscription")
@@ -452,10 +468,18 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
         "the Tools row is {after} high, the one before it {before}"
     );
     let mut r = on_antigravity(true, ahead);
-    set(&mut r, |s| s.antigravity_why = "rate limit".into());
+    set(&mut r, |s| {
+        s.rests
+            .get_mut(Step::Agy(Pool::Claude, Way::Subscription).word())
+            .unwrap()
+            .why = "rate limit".into();
+    });
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Refused, rate limit, back {until}"));
+    h.get_by_label(&format!(
+        "Claude subscription refused, rate limit, back {until}"
+    ));
+    h.get_by_label(&format!("Gemini API refused, back {until}"));
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
@@ -490,7 +514,7 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Refused, back {date}"));
+    h.get_by_label(&format!("Claude subscription refused, back {date}"));
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))

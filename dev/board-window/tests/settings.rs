@@ -3,10 +3,16 @@ use common::saved;
 use common::{drawn_from, fold, keychain, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
 use prw_dev::reader::agy::Keys;
-use prw_dev::reader::settings::{self, RunsWhere, Settings, Source};
+use prw_dev::reader::settings::{self, Rest, RunsWhere, Settings, Source};
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::json;
+
+const CLAUDE_SUB: Step = Step::Agy(Pool::Claude, Way::Subscription);
+const GEMINI_SUB: Step = Step::Agy(Pool::Gemini, Way::Subscription);
+const CLAUDE_API: Step = Step::Agy(Pool::Claude, Way::Api);
+const GEMINI_API: Step = Step::Agy(Pool::Gemini, Way::Api);
 
 fn read_in(t: &Tools) -> Settings {
     let home = t.path().join("home");
@@ -119,14 +125,12 @@ fn a_missing_value_is_the_runners_default() {
     assert_eq!(s.by_size.plan["XL"].model, Ok("fable".to_string()));
     assert_eq!(s.by_size.build["XL"].effort, Ok("high".to_string()));
     assert_eq!(
-        (
-            s.api_credit,
-            s.antigravity_on,
-            s.antigravity_until,
-            s.used_up
-        ),
-        (false, false, Ok(None), Ok(None))
+        (s.api_credit, s.antigravity_on, s.used_up.clone()),
+        (false, false, Ok(None))
     );
+    for step in Step::AGY {
+        assert_eq!(s.rest_of(step), Rest::default(), "{}", step.word());
+    }
 }
 
 #[test]
@@ -307,12 +311,30 @@ fn the_switches_until_and_used_up_read() {
     let t = Tools::new("set-switches");
     t.file("state/antigravity.on", "");
     t.file("state/api-key.on", "");
-    t.file("state/antigravity-until", "1793386606\n");
-    assert_eq!(read_in(&t).antigravity_until, Ok(None));
-    t.file("state/antigravity-key-until", "1793386606\n");
-    assert_eq!(read_in(&t).antigravity_why, "");
-    t.file("state/antigravity-key-why", "billing\n");
-    assert_eq!(read_in(&t).antigravity_why, "billing");
+    for old in [
+        "antigravity-until",
+        "antigravity-key-until",
+        "antigravity-gemini-until",
+    ] {
+        t.file(&format!("state/{old}"), "1793386606\n");
+    }
+    for step in Step::AGY {
+        assert_eq!(read_in(&t).rest_of(step), Rest::default(), "an old file");
+    }
+    t.file("state/antigravity-gemini-api-until", "1793386606\n");
+    t.file("state/antigravity-gemini-api-why", "billing\n");
+    let s = read_in(&t);
+    assert_eq!(
+        s.rest_of(GEMINI_API),
+        Rest {
+            until: Ok(Some(1793386606)),
+            why: "billing".into()
+        },
+        "the Gemini API source reads its own files"
+    );
+    for step in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API] {
+        assert_eq!(s.rest_of(step), Rest::default(), "{}", step.word());
+    }
     assert_eq!(
         read_in(&t).agy.keys,
         Keys::default(),
@@ -334,15 +356,22 @@ fn the_switches_until_and_used_up_read() {
     );
     let s = read_in(&t);
     assert_eq!(
-        (s.api_credit, s.antigravity_on, s.antigravity_until),
+        (s.api_credit, s.antigravity_on, s.rest_of(GEMINI_API).until),
         (true, true, Ok(Some(1793386606)))
     );
     assert_eq!(s.used_up, Ok(Some(1792920208)));
-    t.file("state/antigravity-key-until", "0\n");
-    assert_eq!(read_in(&t).antigravity_until, Ok(None));
-    t.file("state/antigravity-key-until", "x\n");
+    t.file("state/antigravity-gemini-api-until", "0\n");
+    assert_eq!(read_in(&t).rest_of(GEMINI_API).until, Ok(None));
+    t.file("state/antigravity-gemini-api-until", "x\n");
     let s = read_in(&t);
-    assert!(s.antigravity_until.unwrap_err().contains("\"x\""));
+    assert!(s.rest_of(GEMINI_API).until.unwrap_err().contains("\"x\""));
+    for step in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API] {
+        assert_eq!(
+            s.rest_of(step).until,
+            Ok(None),
+            "an unreadable file is the error of its own source only"
+        );
+    }
     t.file("state/api-credit.json", r#"{"used_up_at": "tuesday"}"#);
     assert!(read_in(&t).used_up.unwrap_err().contains("\"tuesday\""));
 }

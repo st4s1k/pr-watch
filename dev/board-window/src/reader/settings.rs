@@ -77,7 +77,7 @@ const GEMINI_SUBSCRIPTION_PLAN: [(&str, &str, &str); 4] = [
     ("XL", NEON, "xhigh"),
 ];
 const GEMINI_SUBSCRIPTION_BUILD: [(&str, &str, &str); 4] = [
-    ("S", "gemini-4-hydrogen", "high"),
+    ("S", NEON, "low"),
     ("M", NEON, "medium"),
     ("L", "gemini-pro-orchestrator-neon", "high"),
     ("XL", NEON, "high"),

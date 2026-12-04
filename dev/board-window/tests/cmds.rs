@@ -361,7 +361,7 @@ fn set_setting_by_size_changes_only_the_table_of_its_source() {
     );
     assert_eq!(
         file["bySize"][gemini]["build"]["S"],
-        cell("gemini-4-hydrogen", "high")
+        cell("gemini-4-neon", "low")
     );
     assert!(log(&t).contains(
         "setting: by size antigravity-gemini-subscription build L effort: high → xhigh, by you, on the board"

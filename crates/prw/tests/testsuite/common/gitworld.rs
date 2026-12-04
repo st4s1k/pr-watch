@@ -68,6 +68,15 @@ impl Remote {
         )
     }
 
+    pub fn deletes(&self, s: &Sandbox, branch: &str) {
+        git(s, &self.dir, &["branch", "-q", "-D", branch]);
+    }
+
+    pub fn has_branch(&self, s: &Sandbox, branch: &str) -> bool {
+        let refs = format!("refs/heads/{branch}");
+        !git(s, &self.dir, &["for-each-ref", &refs]).is_empty()
+    }
+
     pub fn commits_over(&self, s: &Sandbox, base: &str, branch: &str) -> usize {
         let range = format!("refs/heads/{base}..refs/heads/{branch}");
         git(s, &self.dir, &["rev-list", "--count", &range])

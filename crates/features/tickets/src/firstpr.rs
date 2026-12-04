@@ -69,22 +69,39 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
+    fn default_branch(git: &GitCli, folder: &Path) -> String {
+        git.run(
+            folder,
+            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+        )
+        .map(|head| head.trim_start_matches("origin/").to_string())
+        .unwrap_or_else(|_| "main".into())
+    }
+
     fn commit(
+        watched: &settings::Repo,
         git: &GitCli,
         folder: &Path,
         branch: &str,
         base: &str,
         message: &Path,
     ) -> Result<(), FirstPrError> {
-        git.run(folder, &["fetch", "--quiet", "origin"])?;
+        git.run(folder, &["fetch", "--quiet", "--prune", "origin"])?;
         let target = format!("origin/{base}");
         let to = git
             .run(folder, &["rev-parse", "--verify", "--quiet", &target])
             .map_err(|_| {
                 FirstPrError::Refused(format!(
-                "the base {base} is not on origin: name a branch there in the plan's `Base:` line"
-            ))
+                    "the base {base} is not on origin. Change the plan's `Base:` line to main and say the word again."
+                ))
             })?;
+        if base != Self::default_branch(git, folder)
+            && Github::find()?.base_merged(watched, base)?
+        {
+            return Err(FirstPrError::Refused(format!(
+                "the base {base} has a merged PR. Change the plan's `Base:` line to main and say the word again."
+            )));
+        }
         let staged = git.run(folder, &["diff", "--cached", "--quiet"]).is_err();
         let ahead = git
             .run(folder, &["rev-list", "--count", &format!("{target}..HEAD")])
@@ -162,21 +179,15 @@ impl FirstPr<'_> {
     }
 
     fn pushed(
+        watched: &settings::Repo,
         folder: &Path,
         named: Option<String>,
         branch: &str,
         message: &Path,
     ) -> Result<(GitCli, String), FirstPrError> {
         let git = GitCli::find()?;
-        let base = named.unwrap_or_else(|| {
-            git.run(
-                folder,
-                &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-            )
-            .map(|head| head.trim_start_matches("origin/").to_string())
-            .unwrap_or_else(|_| "main".into())
-        });
-        Self::commit(&git, folder, branch, &base, message)?;
+        let base = named.unwrap_or_else(|| Self::default_branch(&git, folder));
+        Self::commit(watched, &git, folder, branch, &base, message)?;
         git.run(
             folder,
             &[
@@ -257,8 +268,13 @@ impl FirstPr<'_> {
             )));
         }
         let branch = here.branch_or(ticket);
-        let (git, base) =
-            Self::pushed(&folder, Self::base_named(state_dir, key), branch, &message)?;
+        let (git, base) = Self::pushed(
+            &watched,
+            &folder,
+            Self::base_named(state_dir, key),
+            branch,
+            &message,
+        )?;
         let address = Self::create(
             &watched,
             branch,

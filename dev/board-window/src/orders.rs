@@ -18,7 +18,7 @@ use egui_extras::Column;
 use num_traits::ToPrimitive;
 use std::ops::Range;
 
-const SOURCES: [&str; 3] = ["API credit", "Antigravity", "Subscription"];
+const SOURCES: [&str; 3] = ["Claude API credit", "Antigravity", "Claude subscription"];
 const WORDS: [&str; 3] = ["api", "antigravity", "subscription"];
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
@@ -181,14 +181,14 @@ impl OrdersTable {
                 Step::Api => Self::skip_line(
                     s,
                     owner,
-                    "API credit",
+                    "Claude API credit",
                     "api",
                     &claude_id("api", &mapped.model),
                 ),
                 Step::Subscription => Self::skip_line(
                     s,
                     owner,
-                    "Subscription",
+                    "Claude subscription",
                     "subscription",
                     &claude_id("subscription", &mapped.model),
                 ),

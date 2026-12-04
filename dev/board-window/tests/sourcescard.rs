@@ -25,7 +25,7 @@ fn add_remove_and_move_presses_run_set_order() {
     let mut h = open(saved(), &rec);
     choose(&mut h, "Plan add step", "Antigravity Claude API");
     wait_for(&mut h, &rec, 1);
-    choose(&mut h, "Build step 2 source", "Subscription");
+    choose(&mut h, "Build step 2 source", "Claude subscription");
     wait_for(&mut h, &rec, 2);
     let frame = card(&h, "SOURCES").frame;
     let press = |h: &mut H, step: &str, name: &str| {
@@ -56,12 +56,31 @@ fn add_remove_and_move_presses_run_set_order() {
 }
 
 #[test]
+fn the_plan_list_names_the_two_claude_code_sources_with_claude() {
+    let h = open(saved(), &Recorder::new());
+    let shown: Vec<String> = (1..=6)
+        .filter_map(|i| h.get_by_label(&format!("Plan step {i} source")).value())
+        .collect();
+    assert!(
+        shown.contains(&"Claude subscription".to_string()),
+        "{shown:?}"
+    );
+    assert!(
+        shown.contains(&"Claude API credit".to_string()),
+        "{shown:?}"
+    );
+    assert!(!shown
+        .iter()
+        .any(|s| s == "Subscription" || s == "API credit"));
+}
+
+#[test]
 fn the_order_tables_hold_the_six_sources_with_no_model_column() {
     let labels = [
         "Antigravity Claude subscription",
         "Antigravity Gemini subscription",
-        "Subscription",
-        "API credit",
+        "Claude subscription",
+        "Claude API credit",
         "Antigravity Claude API",
         "Antigravity Gemini API",
     ];
@@ -191,7 +210,7 @@ fn skip_lines_cover_order_rows() {
     assert!(
         in_card
             .iter()
-            .any(|w| w.starts_with("App features build: API credit ")
+            .any(|w| w.starts_with("App features build: Claude API credit ")
                 && w.ends_with(" is skipped, it is excluded")),
         "missing Order runner API skip line: {in_card:?}"
     );
@@ -230,7 +249,7 @@ fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
     assert!(
         in_card
             .iter()
-            .any(|w| w.starts_with("Doctors: Subscription ")
+            .any(|w| w.starts_with("Doctors: Claude subscription ")
                 && !w.contains("claude-opus-5-5")
                 && w.ends_with(" is skipped, it is excluded")),
         "missing Subscription skip line for job with full Claude id: {in_card:?}"
@@ -238,7 +257,7 @@ fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
     assert!(
         in_card
             .iter()
-            .any(|w| w.starts_with("Docs sweep, release: API credit ")
+            .any(|w| w.starts_with("Docs sweep, release: Claude API credit ")
                 && !w.contains("claude-sonnet-5-5")
                 && w.ends_with(" is skipped, it is excluded")),
         "missing API skip line for job with full Claude id: {in_card:?}"
@@ -268,11 +287,11 @@ fn skip_lines_use_the_stage_claude_model_for_a_job_held_to_a_gemini_model() {
         .map(|x| x.words.as_str())
         .collect();
     assert!(
-        in_card.iter().any(|w| w.starts_with("Docs sweep, release: API credit Sonnet") && w.ends_with(" is skipped, it is excluded")),
+        in_card.iter().any(|w| w.starts_with("Docs sweep, release: Claude API credit Sonnet") && w.ends_with(" is skipped, it is excluded")),
         "missing API credit Sonnet skip line for Neon high docsweep (a build falls to its own Sonnet): {in_card:?}"
     );
     assert!(
-        in_card.iter().all(|w| !w.starts_with("Docs sweep, release: Subscription ")),
+        in_card.iter().all(|w| !w.starts_with("Docs sweep, release: Claude subscription ")),
         "opus Subscription exclusion must not flag Neon high docsweep (it falls to Sonnet): {in_card:?}"
     );
 }

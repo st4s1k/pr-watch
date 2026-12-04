@@ -674,7 +674,7 @@ fn settings_show_the_read_s_source() {
     );
     h.get_by_label("source tools").click();
     settle(&mut h);
-    h.query_all(By::new().label("Subscription"))
+    h.query_all(By::new().label("Claude subscription"))
         .find(|n| n.accesskit_node().role() != Role::Label)
         .expect("Subscription in the Source dropdown")
         .click();
@@ -683,14 +683,14 @@ fn settings_show_the_read_s_source() {
         h.state()
             .presses
             .iter()
-            .any(|p| p == "source tools: Subscription"),
+            .any(|p| p == "source tools: Claude subscription"),
         "the pick was not recorded: {:?}",
         h.state().presses
     );
     assert_eq!(
         sources(&h)[3],
-        "Subscription",
-        "the tools runner's Source does not show Subscription"
+        "Claude subscription",
+        "the tools runner's Source does not show Claude subscription"
     );
     let settings = card(&h, "SETTINGS").frame;
     h.set_size(egui::vec2(WIDE, settings.max.y + 32.0));

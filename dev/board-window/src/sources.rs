@@ -25,8 +25,8 @@ pub struct Sources;
 impl Sources {
     pub const ALL: [(Source, &str, &str); 4] = [
         (Source::Order, "order", "Order"),
-        (Source::Subscription, "subscription", "Subscription"),
-        (Source::Api, "api", "API credit"),
+        (Source::Subscription, "subscription", "Claude subscription"),
+        (Source::Api, "api", "Claude API credit"),
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
@@ -285,8 +285,8 @@ impl Sources {
 
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
         grid(ui, "credit and antigravity", 3, |ui| {
-            ui.label(RichText::new("API credit").color(TEXT2));
-            Controls::flip(ui, b, "API credit", s.api_credit, |on| {
+            ui.label(RichText::new("Claude API credit").color(TEXT2));
+            Controls::flip(ui, b, "Claude API credit", s.api_credit, |on| {
                 Self::on_off("api-credit", on)
             });
             ui.horizontal(|ui| {

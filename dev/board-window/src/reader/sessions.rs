@@ -1,5 +1,7 @@
 use super::claudes::Claudes;
+use super::cloudcompare::Compare;
 use super::laststep;
+use super::log::PastLog;
 use super::models::{self, ModelRow};
 use super::procs::{self, Proc};
 use super::transcripts;
@@ -113,7 +115,7 @@ pub enum Cost {
     Units(f64),
     Tokens(u64),
     NoReply,
-    NotCounted,
+    Estimate(Option<f64>),
 }
 
 impl Cost {
@@ -126,7 +128,7 @@ impl Cost {
                 t.to_f64().unwrap_or_default() / 1000.0
             ),
             Cost::NoReply => "no reply yet".to_string(),
-            Cost::NotCounted => "usage not counted (cloud)".to_string(),
+            Cost::Estimate(u) => Compare::about(*u),
         }
     }
 }
@@ -253,7 +255,12 @@ pub fn read_in(
         .join("state")
         .join(".progress-board-costs.json"));
     let mut runner = runner_sessions(kept, dirs, table, panes, models);
-    runner.extend(cloud_sessions(dirs, models, now));
+    runner.extend(cloud_sessions(
+        dirs,
+        models,
+        now,
+        &PastLog::of_state(&DevHome::of(&dirs.tools).join("state")),
+    ));
     let runner_pids: HashSet<&str> = table
         .iter()
         .filter(|p| is_session(&p.command))
@@ -341,7 +348,12 @@ fn runner_sessions(
         .collect()
 }
 
-fn cloud_sessions(dirs: &Dirs, models: &[ModelRow], now: Timestamp) -> Vec<RunnerSession> {
+fn cloud_sessions(
+    dirs: &Dirs,
+    models: &[ModelRow],
+    now: Timestamp,
+    log: &[String],
+) -> Vec<RunnerSession> {
     let folder = DevHome::of(&dirs.tools).join("sessions");
     let mut names: Vec<String> = fs::read_dir(&folder)
         .into_iter()
@@ -360,6 +372,11 @@ fn cloud_sessions(dirs: &Dirs, models: &[ModelRow], now: Timestamp) -> Vec<Runne
             let how = said(&answer, ".how");
             let lane = how.lines().nth(1).unwrap_or("");
             let live = beside(&answer, ".live");
+            let ran = how
+                .lines()
+                .next()
+                .and_then(|l| l.split_once(" · "))
+                .map_or("", |(_, r)| r);
             Some(RunnerSession {
                 label: label.into(),
                 pid: "cloud".into(),
@@ -369,7 +386,7 @@ fn cloud_sessions(dirs: &Dirs, models: &[ModelRow], now: Timestamp) -> Vec<Runne
                 } else {
                     lane.into()
                 },
-                cost: Ok(Cost::NotCounted),
+                cost: Ok(Cost::Estimate(Compare::estimate(log, ran))),
                 runs_on: runs_on(&answer, models).map_err(|why| why.to_string()),
                 step: String::new(),
                 step_words: String::new(),

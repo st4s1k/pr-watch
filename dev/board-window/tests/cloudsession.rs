@@ -60,7 +60,7 @@ fn a_cloud_lane_on_the_subscription_step_starts_a_cloud_session_and_no_claude() 
         &w,
         &format!("build session: cloud {LINK} on {BRANCH}")
     ));
-    assert!(said(&w, "usage not counted (cloud)"), "{:?}", w.said);
+    assert!(said(&w, "no Mac item to compare"), "{:?}", w.said);
     let source: Value = serde_json::from_str(&w.files[&format!("{}.source", end.answer)]).unwrap();
     assert_eq!(
         (source["source"].as_str(), source["link"].as_str()),

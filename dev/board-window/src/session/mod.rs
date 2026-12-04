@@ -31,6 +31,7 @@ pub use settings::Settings;
 pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 
 use crate::reader::agy::AgyCatalog;
+use crate::reader::cloudcompare::Compare;
 use crate::reader::settings::Source;
 use crate::reader::settings::JOBS;
 use crate::reader::sources::{EqualRow, Orders, Step};
@@ -76,6 +77,9 @@ pub trait World {
     fn probe(&mut self) -> bool;
     fn mac_holds(&mut self, h: &mut Hold) -> bool;
     fn say(&mut self, line: &str);
+    fn log(&mut self) -> Vec<String> {
+        Vec::new()
+    }
     fn sleep(&mut self, seconds: u64);
     fn charter(&mut self) -> String;
     fn lane(&mut self) -> String;
@@ -579,13 +583,16 @@ impl Session {
                     .unwrap_or(0),
             )
         } else if in_cloud {
-            "usage not counted (cloud)".to_string()
+            Compare::about(Compare::estimate(
+                &w.log(),
+                &ran_of(&step_s.model, &step_s.effort),
+            ))
         } else {
             w.usage(&sids)
         };
         let shown = match &step {
             Step::Agy(_) => ran_of(&agy_model, &step_s.effort),
-            _ if in_cloud => "Cloud · default model".to_string(),
+            _ if in_cloud => format!("Cloud · {}", ran_of(&step_s.model, &step_s.effort)),
             _ => ran_of(&step_s.model, &step_s.effort),
         };
         let said = if result.is_empty() {

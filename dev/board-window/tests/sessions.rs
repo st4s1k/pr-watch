@@ -954,7 +954,7 @@ fn a_cloud_session_reads_cloud_default_model_with_its_link_and_needs_no_process(
         (row.label.as_str(), row.lane.as_str(), row.minutes),
         ("build", "testfix", 10)
     );
-    assert_eq!(row.cost, Ok(Cost::NotCounted));
+    assert_eq!(row.cost, Ok(Cost::Estimate(None)));
     let on = row.runs_on.as_ref().unwrap();
     assert_eq!((on.on, on.link.as_deref()), (On::Cloud, Some(link)));
     assert_eq!(on.words(at(NOW), &zone()), "Cloud · default model");
@@ -973,13 +973,13 @@ fn a_cloud_session_reads_cloud_default_model_with_its_link_and_needs_no_process(
 fn the_row_and_in_flight_of_a_cloud_build_say_cloud_default_model_with_the_link() {
     let mut r = saved();
     r["sessions"]["runner"][0]["runs_on"] = json!({"Ok": {"on": "Cloud", "model": "", "effort": "", "out_till": null, "link": "https://claude.ai/code/session_01AB"}});
-    r["sessions"]["runner"][0]["cost"] = json!({"Ok": "NotCounted"});
+    r["sessions"]["runner"][0]["cost"] = json!({"Ok": {"Estimate": 0.6}});
     let mut h = drawn_from(Board::new(r), WIDE);
     fold(&mut h, "Sessions");
     fold(&mut h, "Tools");
     h.get_by_label("Runs on");
     h.get_by_label("Cloud · default model");
-    h.get_by_label_contains("Cloud · default model · usage not counted (cloud)");
+    h.get_by_label_contains("Cloud · default model · about 0.6 M units");
     h.get_by_label("Cloud session");
 }
 

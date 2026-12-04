@@ -32,6 +32,7 @@ use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::itemcosts;
+use crate::reader::log::PastLog;
 use crate::reader::settings::{job, LaneSet, Source, JOBS};
 use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::when::When;
@@ -375,6 +376,10 @@ impl World for Real {
 
     fn say(&mut self, line: &str) {
         Shipping::say(&mut self.ship, line);
+    }
+
+    fn log(&mut self) -> Vec<String> {
+        PastLog::of_state(&self.ship.state(""))
     }
 
     fn sleep(&mut self, seconds: u64) {

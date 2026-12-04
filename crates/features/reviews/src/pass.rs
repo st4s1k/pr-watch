@@ -17,7 +17,6 @@ use prw_pr::request::PullRequest;
 use crate::act::Act;
 use crate::claim::Claim;
 use crate::closes::Close;
-use crate::oldguard::OldGuard;
 use crate::plan::PlanLimit;
 use crate::reread::Reread;
 use crate::runs::{Ended, How, Runs};
@@ -367,7 +366,7 @@ impl ReviewPass<'_> {
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
-    registry.add_step(Place::Cards, OldGuard::sweep);
+    registry.add_step(Place::Cards, Act::sweep_old_guard);
     registry.add_step(Place::Cards, Reread::run);
     registry.add_step(Place::Reviews, Act::run);
 }

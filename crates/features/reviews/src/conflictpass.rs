@@ -10,6 +10,7 @@ use prw_pr::engine::Ctx;
 use std::fmt::Write as _;
 
 use crate::short::Kind;
+use crate::shortpost::ShortPost;
 
 const FILE: &str = "conflicts.md";
 const FILES: &str = "conflict-files";
@@ -155,20 +156,20 @@ impl<'a> ConflictPass<'a> {
 
     pub fn end(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        post: &ShortPost,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
         none: bool,
     ) -> Result<String, Failure> {
-        let said = Self::post(ctx, state_dir, repo, pr, session, none)?;
-        Kind::finish(ctx, state_dir, &pr.to_string(), session)?;
+        let said = Self::post(ctx, post, repo, pr, session, none)?;
+        post.finish(ctx, &pr.to_string(), session)?;
         Ok(said)
     }
 
     fn post(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        post: &ShortPost,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
@@ -182,7 +183,7 @@ impl<'a> ConflictPass<'a> {
         let Some(files) = keep::Keep::on(ctx.conn).note_get(FILES, &key)? else {
             return Ok("no conflict with main any more: nothing posted\n".into());
         };
-        let file = Kind::file_of(state_dir, session, FILE);
+        let file = Kind::file_of(post.state_dir, session, FILE);
         let text = std::fs::read_to_string(&file)
             .map_err(|_| refused(format!("no file {}: write it first", file.display())))?;
         let text = text.trim();
@@ -207,7 +208,7 @@ impl<'a> ConflictPass<'a> {
         let body = format!(
         "{MARKER}\n**Conflicts with main**: suggestions to resolve them; the author decides.\n\n{text}"
     );
-        let said = Self::kind().replace(ctx, state_dir, repo, pr, &body)?;
+        let said = post.replace(Self::kind(), ctx, repo, pr, &body)?;
         keep::Keep::on(ctx.conn).note_del(FILES, &key)?;
         Ok(said)
     }

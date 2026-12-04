@@ -3,6 +3,7 @@ use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::claim::Claim;
@@ -33,6 +34,8 @@ impl FixWords<'_> {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
+        let host = SessionHost::new(state_dir);
+        let pass_close = prw_reviews::Close::of(state_dir, &host, &HostPrograms);
         let said = said?;
         if let Fix::Ack { pr, .. } | Fix::Settled { pr, .. } | Fix::Claim(pr) = &said {
             taken::Taken(pr).refuse_yours(&ctx)?;
@@ -69,14 +72,29 @@ impl FixWords<'_> {
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => {
                 let github = Github::find().map_err(|e| refused(e.to_string()))?;
-                SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
-                    .threads(&self.app.watched(pr.repo())?, &pr)
+                SessionWords::new(
+                    state_dir,
+                    &github,
+                    &github,
+                    &github,
+                    None,
+                    &HostPrograms,
+                    &pass_close,
+                )
+                .threads(&self.app.watched(pr.repo())?, &pr)
             }
             Fix::Resolve { repo, thread } => {
                 let github = Github::find().map_err(|e| refused(e.to_string()))?;
-                let said =
-                    SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
-                        .resolve(&self.app.watched(repo)?, thread)?;
+                let said = SessionWords::new(
+                    state_dir,
+                    &github,
+                    &github,
+                    &github,
+                    None,
+                    &HostPrograms,
+                    &pass_close,
+                )
+                .resolve(&self.app.watched(repo)?, thread)?;
                 Picture::thread_resolved(&mut ctx, thread)?;
                 Ok(said)
             }

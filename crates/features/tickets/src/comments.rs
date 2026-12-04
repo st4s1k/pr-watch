@@ -1,5 +1,4 @@
-use prw_core::jira::Jira;
-use prw_core::statedir::StateDir;
+use prw_core::jirarest::JiraRest;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -9,8 +8,8 @@ use crate::read::Read;
 const CANT: &str = "Can't read Jira comments";
 
 pub struct Comments<'a> {
-    pub state_dir: &'a StateDir,
     pub key: &'a str,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl Comments<'_> {
@@ -44,21 +43,18 @@ impl Comments<'_> {
                 json!({"ok": false, "message": "That is not a Jira key."}),
             );
         }
-        let jira = match Jira::open(self.state_dir) {
-            Ok(jira) => jira,
-            Err(_) => {
-                return (
-                    200,
-                    json!({"ok": false, "message": format!("{CANT}: no Jira login")}),
-                )
-            }
+        let Some(jira) = self.jira else {
+            return (
+                200,
+                json!({"ok": false, "message": format!("{CANT}: no Jira login")}),
+            );
         };
         let mut rows: Vec<Value> = Vec::new();
         for one in self.keys_of(&Read::kept(conn)) {
-            match prw_jira::Issue::of(&jira, &one).comments() {
+            match prw_jira::Issue::of(jira, &one).comments() {
                 Ok(found) => {
                     for comment in found {
-                        rows.push(Self::row(jira.site(), &one, &comment));
+                        rows.push(Self::row(&jira.site(), &one, &comment));
                     }
                 }
                 Err(fail) => {

@@ -1,4 +1,5 @@
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
 
@@ -30,7 +31,7 @@ pub struct Ids {
 }
 
 impl Ids {
-    fn of(jira: &Jira) -> Ids {
+    fn of(jira: &dyn JiraRest) -> Ids {
         let listed = jira.get("/rest/api/3/field").unwrap_or(Value::Null);
         let named = |wanted: &[&str]| -> Vec<String> {
             listed
@@ -47,7 +48,7 @@ impl Ids {
         }
     }
 
-    fn issues(&self, jira: &Jira, jql: &str) -> Result<Vec<Value>, Fail> {
+    fn issues(&self, jira: &dyn JiraRest, jql: &str) -> Result<Vec<Value>, Fail> {
         let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
         fields.extend(self.sprint.clone());
         fields.extend(self.points.clone());
@@ -71,7 +72,7 @@ impl Ids {
         Ok(found)
     }
 
-    pub(crate) fn sprint_field(jira: &Jira) -> Option<String> {
+    pub(crate) fn sprint_field(jira: &dyn JiraRest) -> Option<String> {
         Self::of(jira).sprint
     }
 }
@@ -162,7 +163,12 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
 pub struct Read;
 
 impl Read {
-    pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &Testing) -> Result<Value, Fail> {
+    pub fn fetch(
+        jira: &dyn JiraRest,
+        kept: &Value,
+        now: i64,
+        testing: &Testing,
+    ) -> Result<Value, Fail> {
         let me = jira.get("/rest/api/3/myself")?;
         let me_id = me["accountId"].as_str().unwrap_or("");
         let ids = Ids::of(jira);
@@ -171,7 +177,7 @@ impl Read {
             .issues(jira, &testing.jql())?
             .iter()
             .map(|issue| {
-                let mut one = row(site, issue, &ids, me_id);
+                let mut one = row(&site, issue, &ids, me_id);
                 let tested = testing.iter().any(|name| one["status"] == name.as_str());
                 one["mine"] = json!(one["mine"] == true || tested);
                 one
@@ -189,7 +195,7 @@ impl Read {
                 chunk.join(", ")
             );
             for issue in ids.issues(jira, &jql)? {
-                let one = row(site, &issue, &ids, me_id);
+                let one = row(&site, &issue, &ids, me_id);
                 if !mine.iter().any(|have| have["key"] == one["key"]) {
                     family.push(one);
                 }

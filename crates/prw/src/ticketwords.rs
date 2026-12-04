@@ -3,6 +3,8 @@ use prw_core::caller::Caller;
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::computer::Computer;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::log::{self, Logs};
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
@@ -66,9 +68,13 @@ impl TicketWords<'_> {
             return Err(Failure { code: 3, line });
         }
         let still_here = |conn: &store::Connection, key: &str| {
-            prw_tickets::Left { state_dir }
-                .stop(conn, key)
-                .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+            let jira = Jira::open(state_dir).ok();
+            prw_tickets::Left {
+                state_dir,
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .stop(conn, key)
+            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let line = match said {
             Ticket::Claim(key) => {
@@ -179,7 +185,9 @@ impl TicketWords<'_> {
             }
             Ticket::Reopen(key) => {
                 Self::own_chat(&conn, &me, Word::TicketReopen, key)?;
-                prw_tickets::Moves { state_dir }.reopen(key)
+                let jira = Jira::open(state_dir);
+                prw_tickets::Moves { state_dir }
+                    .reopen(jira.as_ref().map(|jira| jira as &dyn JiraRest), key)
             }
             Ticket::Start(key) => {
                 Self::own_chat(&conn, &me, Word::TicketStart, key)?;
@@ -199,8 +207,14 @@ impl TicketWords<'_> {
             reg: self.app.registry(),
             now: clock::now(),
         };
+        let jira = Jira::open(self.app.state_dir());
         let line = press
-            .run(&mut conn, button, &Value::Null)
+            .run(
+                &mut conn,
+                jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                button,
+                &Value::Null,
+            )
             .map_err(refused)?;
         let pressed = Caller::of(&conn).pressed(&self.args.words());
         Logs::new(self.app.state_dir()).line(log::ACTIONS, &pressed);

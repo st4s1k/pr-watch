@@ -704,9 +704,6 @@
   "crates/features/tickets/src/back.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "crates/features/tickets/src/comments.rs": {
-    "clippy::manual_let_else": 1
-  },
   "crates/features/tickets/src/dialog.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -722,9 +719,6 @@
   },
   "crates/features/tickets/src/instructions.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "crates/features/tickets/src/moves.rs": {
-    "clippy::if_not_else": 1
   },
   "crates/features/tickets/src/prs.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2

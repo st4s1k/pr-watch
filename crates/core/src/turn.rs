@@ -16,7 +16,7 @@ pub struct Turn<'a> {
     pub limit: Duration,
 }
 
-pub fn ask(turn: &Turn) -> Result<String, TurnError> {
+pub(crate) fn ask(turn: &Turn) -> Result<String, TurnError> {
     let claude = programs::find("claude").ok_or(TurnError::NoClaudeCode)?;
     let tools = TOOLS.join(",");
     let mut command = Command::new(claude);

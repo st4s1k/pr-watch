@@ -5,7 +5,8 @@ use crate::claudelink::ClaudeLink;
 use crate::plan::{self, Plan};
 use crate::process::{self, Failed};
 use crate::session::env;
-use crate::PlanError;
+use crate::turn::{self, Turn};
+use crate::{PlanError, TurnError};
 
 pub const MESSAGE_LIMIT: u64 = 120;
 const TOOLS: &str = "SendMessage,ToolSearch";
@@ -35,5 +36,9 @@ impl ClaudeLink for ClaudeCli {
 
     fn plan(&self) -> Result<Plan, PlanError> {
         plan::read()
+    }
+
+    fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError> {
+        turn::ask(turn)
     }
 }

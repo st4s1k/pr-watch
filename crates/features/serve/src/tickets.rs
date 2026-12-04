@@ -6,6 +6,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::{TicketButton, TicketWord};
 use prw_core::clock;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::power::Power;
 use serde_json::{json, Value};
 
@@ -127,15 +129,17 @@ impl TicketRoutes {
 
     fn tab(shared: &Shared, read: Option<bool>) -> Value {
         if let Some(at_once) = read {
+            let jira = Jira::open(&shared.state_dir);
+            let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
             shared.with_db(|conn| {
                 let check = prw_tickets::Check {
                     state_dir: &shared.state_dir,
                     now: clock::now(),
                 };
                 if at_once {
-                    check.read_now(conn);
+                    check.read_now(conn, jira);
                 } else {
-                    check.opened(conn);
+                    check.opened(conn, jira);
                 }
             });
         }
@@ -150,9 +154,12 @@ impl TicketRoutes {
     }
 
     fn moves(shared: &Shared, fresh: bool) -> Value {
+        let jira = Jira::open(&shared.state_dir).ok();
+        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
         shared.with_db(|conn| {
             prw_tickets::Statuses {
                 state_dir: &shared.state_dir,
+                jira,
             }
             .shown(conn, fresh)
         })
@@ -182,11 +189,14 @@ impl TicketRoutes {
         let key = ask.get("key").cloned().unwrap_or_default();
         app.0
             .work(move |shared| match shared.reader() {
-                Ok(conn) => prw_tickets::Comments {
-                    state_dir: &shared.state_dir,
-                    key: &key,
+                Ok(conn) => {
+                    let jira = Jira::open(&shared.state_dir).ok();
+                    prw_tickets::Comments {
+                        key: &key,
+                        jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                    }
+                    .listed(&conn)
                 }
-                .listed(&conn),
                 Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
             })
             .await
@@ -197,13 +207,15 @@ impl TicketRoutes {
             .work(move |shared| {
                 let button = TicketButton::parse(word, &request);
                 let key = button.key();
+                let jira = Jira::open(&shared.state_dir);
+                let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
                 let outcome = shared.with_db(|conn| {
                     prw_tickets::Press {
                         state_dir: &shared.state_dir,
                         reg: &shared.registry,
                         now: clock::now(),
                     }
-                    .run(conn, button, &request["version"])
+                    .run(conn, jira, button, &request["version"])
                 });
                 let mut said = json!({"ok": outcome.is_ok(), "answer": Self::tab(shared, None)});
                 let line = outcome

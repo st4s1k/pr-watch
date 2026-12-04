@@ -1,4 +1,4 @@
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{claimed, clock, keep};
@@ -18,7 +18,12 @@ pub(crate) struct MergedLines<'a> {
 }
 
 impl MergedLines<'_> {
-    pub(crate) fn follow(&self, conn: &Connection, jira: &Jira, read: &Value) -> Vec<String> {
+    pub(crate) fn follow(
+        &self,
+        conn: &Connection,
+        jira: &dyn JiraRest,
+        read: &Value,
+    ) -> Vec<String> {
         let theirs = points::foreign(read);
         let all = Pr::by_ticket_as(conn, false);
         let mut lines = Vec::new();
@@ -60,7 +65,7 @@ impl MergedLines<'_> {
     fn take(
         &self,
         conn: &Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         key: &str,
         story: &str,
         open: &[&str],
@@ -83,3 +88,7 @@ impl MergedLines<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mergedlines.rs"]
+mod tests;

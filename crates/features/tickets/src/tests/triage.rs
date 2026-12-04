@@ -1,0 +1,193 @@
+use std::fs;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use mockall::predicate::eq;
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::jira::Fail;
+use prw_core::jirarest::MockJiraRest;
+use prw_core::keep;
+use prw_core::statedir::StateDir;
+use prw_core::store::{self, Connection};
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+use serde_json::{json, Value};
+
+use super::Triage;
+
+static RUN: AtomicU32 = AtomicU32::new(0);
+const NOW: i64 = 1_762_074_000;
+
+fn world(name: &str) -> (StateDir, Connection) {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-triage-{}-{}-{name}",
+        std::process::id(),
+        RUN.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(dir);
+    let conn = store::open(&state_dir.db()).unwrap();
+    (state_dir, conn)
+}
+
+fn story() -> Value {
+    json!({
+        "key": "PRJ-1",
+        "title": "Add the void flag to orders",
+        "status": "To Do",
+        "category": "new",
+        "subtask": false,
+        "mine": true,
+        "assignee": "Me",
+        "descriptionDoc": null,
+    })
+}
+
+fn sub(key: &str, assignee: &str) -> Value {
+    json!({
+        "key": key,
+        "title": "A part",
+        "status": "To Do",
+        "category": "new",
+        "subtask": true,
+        "mine": false,
+        "assignee": assignee,
+        "parent": {"key": "PRJ-1", "title": "Add the void flag to orders"},
+        "descriptionDoc": null,
+    })
+}
+
+fn data(family: &[Value]) -> Value {
+    json!({"meId": "me-id", "rows": [story()], "family": family})
+}
+
+#[test]
+fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned_with_one_put() {
+    let (state_dir, mut conn) = world("once");
+    let rules = state_dir.join("instructions");
+    fs::create_dir_all(&rules).unwrap();
+    fs::write(
+        rules.join("list.json"),
+        r#"{"items": [{"id": 1, "where": "", "kind": "text", "value": "team"}]}"#,
+    )
+    .unwrap();
+    fs::write(rules.join("team.md"), "Pipeline subtasks are devops'\n").unwrap();
+
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", ""), sub("PRJ-13", "Ana")]);
+    let mut claude = MockClaudeLink::new();
+    claude
+        .expect_turn()
+        .times(1)
+        .withf(|turn| {
+            turn.prompt.contains("Pipeline subtasks are devops'")
+                && turn.prompt.matches("- PRJ-13:").count() == 1
+        })
+        .returning(|_| {
+            Ok(
+                r#"Sorted: {"PRJ-11": {"for": "you", "who": "", "after": []},
+                "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11", "PRJ-99"]}}"#
+                    .into(),
+            )
+        });
+
+    let mut jira = MockJiraRest::new();
+    jira.expect_get()
+        .returning(|_| Ok(json!({"fields": {"assignee": null}})));
+    jira.expect_put()
+        .with(
+            eq("/rest/api/3/issue/PRJ-11/assignee"),
+            eq(json!({"accountId": "me-id"})),
+        )
+        .times(1)
+        .returning(|_, _| Ok(Value::Null));
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    assert_eq!(Triage::words(&conn, &read)["PRJ-12"], "For devops");
+    assert_eq!(Triage::after(&conn)["PRJ-12"], vec!["PRJ-11".to_string()]);
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW + 60);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_is_not_sorted() {
+    let (state_dir, mut conn) = world("taken");
+    let read = data(&[sub("PRJ-11", "")]);
+
+    let mut claude = MockClaudeLink::new();
+    claude
+        .expect_turn()
+        .times(1)
+        .returning(|_| Ok(r#"{"PRJ-11": {"for": "you"}}"#.into()));
+    let mut jira = MockJiraRest::new();
+    jira.expect_get()
+        .returning(|_| Ok(json!({"fields": {"assignee": {"accountId": "ana-id"}}})));
+    jira.expect_put().times(0);
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    let _ = fs::remove_dir_all(&state_dir);
+
+    let (state_dir, mut conn) = world("with-pr");
+    let picture = Picture {
+        mine: true,
+        ticket: "PRJ-1".into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#40",
+            NOW,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+    let mut no_claude = MockClaudeLink::new();
+    no_claude.expect_turn().times(0);
+    let mut no_jira = MockJiraRest::new();
+    no_jira.expect_put().times(0);
+
+    Triage::follow(&state_dir, &mut conn, &no_jira, &no_claude, &read, NOW);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tried_again() {
+    let (state_dir, mut conn) = world("unsure");
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
+
+    let mut claude = MockClaudeLink::new();
+    claude
+        .expect_turn()
+        .times(1)
+        .returning(|_| Ok(r#"{"PRJ-11": {"for": "you"}, "PRJ-12": {"for": "maybe"}}"#.into()));
+    let mut jira = MockJiraRest::new();
+    jira.expect_get()
+        .returning(|_| Ok(json!({"fields": {"assignee": null}})));
+    jira.expect_put()
+        .with(
+            eq("/rest/api/3/issue/PRJ-11/assignee"),
+            eq(json!({"accountId": "me-id"})),
+        )
+        .times(2)
+        .returning(|_, _| {
+            Err(Fail::Failed {
+                status: Some(500),
+                line: "server error".into(),
+            })
+        });
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    assert_eq!(
+        Triage::words(&conn, &read)["PRJ-12"],
+        "Unsure if yours: assign it in Jira if it is"
+    );
+    let errors = prw_errors::Record::list(&conn, false).unwrap();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(
+        errors[0].message,
+        "My tickets' sorting of a story's subtasks failed"
+    );
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW + 60);
+    let _ = fs::remove_dir_all(&state_dir);
+}

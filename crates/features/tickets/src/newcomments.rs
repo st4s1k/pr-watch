@@ -1,6 +1,7 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use prw_core::door::KeyState;
-use prw_core::jira::{adf, Jira};
+use prw_core::jira::adf;
+use prw_core::jirarest::JiraRest;
 use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -8,7 +9,7 @@ use prw_jira::OwnComments;
 use serde_json::{json, Value};
 
 pub struct NewComments<'a> {
-    pub jira: &'a Jira,
+    pub jira: &'a dyn JiraRest,
     pub data: &'a Value,
     pub now: i64,
 }

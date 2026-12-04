@@ -3,11 +3,13 @@ use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use prw_core::jira::{adf, Jira};
+use prw_core::claudelink::ClaudeLink;
+use prw_core::jira::adf;
+use prw_core::jirarest::JiraRest;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::turn::{self, Turn};
+use prw_core::turn::Turn;
 use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
@@ -187,6 +189,7 @@ impl Triage {
     fn sort(
         state_dir: &StateDir,
         conn: &mut Connection,
+        claude: &dyn ClaudeLink,
         story: &Story,
         due: &[&Value],
         now: i64,
@@ -194,7 +197,7 @@ impl Triage {
         let rules = Instructions { state_dir }.for_triage()?;
         let text = prompt(story, due, &rules);
         let (model, effort) = Settings::of(state_dir).model_of("planning");
-        let reply = turn::ask(&Turn {
+        let reply = claude.turn(&Turn {
             name: "PR Watch · sorting subtasks",
             prompt: &text,
             folder: state_dir,
@@ -228,7 +231,7 @@ impl Triage {
 
     fn assign(
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         data: &Value,
         now: i64,
     ) -> (Vec<String>, Option<String>) {
@@ -265,7 +268,8 @@ impl Triage {
     pub fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
+        claude: &dyn ClaudeLink,
         data: &Value,
         now: i64,
     ) -> Vec<String> {
@@ -284,7 +288,7 @@ impl Triage {
             })
         };
         if let Some((story, left)) = next {
-            match Self::sort(state_dir, conn, &story, &left, now) {
+            match Self::sort(state_dir, conn, claude, &story, &left, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }
@@ -335,3 +339,7 @@ impl Triage {
         shown
     }
 }
+
+#[cfg(test)]
+#[path = "tests/triage.rs"]
+mod tests;

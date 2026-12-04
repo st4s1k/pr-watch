@@ -11,9 +11,10 @@ fn each_press_calls_its_own_owner() {
         reg: &reg,
         now: 1,
     };
+    let missing = Fail::NoLogin("none".into());
     let mut said = |button| {
         press
-            .run(&mut conn, button, &Value::Null)
+            .run(&mut conn, Err(&missing), button, &Value::Null)
             .map_err(|why| why.to_string())
     };
     let key = "PRJ-1";

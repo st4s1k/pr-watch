@@ -81,6 +81,11 @@ struct Kit {
     cloud: bool,
     tries: usize,
     compare: String,
+    here: Vec<String>,
+    off_origin: bool,
+    branches: Vec<String>,
+    push_fails: bool,
+    pushed: Vec<String>,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -546,6 +551,19 @@ impl BuildWorld for Kit {
     }
     fn cloud_tries(&mut self, _: &str) -> usize {
         self.tries
+    }
+    fn commit_here(&mut self, sha: &str) -> bool {
+        self.here.iter().any(|h| h == sha)
+    }
+    fn on_origin(&mut self, _: &str) -> bool {
+        !self.off_origin
+    }
+    fn local_branches(&mut self, _: &str) -> Vec<String> {
+        self.branches.clone()
+    }
+    fn push_branch(&mut self, branch: &str) -> bool {
+        self.pushed.push(branch.into());
+        !self.push_fails
     }
     fn cloud_prompt(&mut self) -> String {
         "CLOUD PROMPT".into()
@@ -3007,4 +3025,65 @@ fn a_build_loop_started_on_the_restart_hold_waits_once_then_goes_on() {
     );
     assert!(w.slept >= 60);
     assert_ne!(w.tasks.len(), 0);
+}
+
+fn cloud_plan_kit(plan: &str) -> Kit {
+    let sessions = vec![
+        ended("READY /t/plan.md", "opus"),
+        ready("sha1", "Item."),
+        ended("READY 0 finds", "opus"),
+    ];
+    let mut w = kit("testfix", &[], sessions);
+    (w.raw_work, w.stop_after, w.cloud) = (Some(vec![medium()]), 3, true);
+    w.plan = plan.into();
+    w.here = vec!["4d3f7fd1b".into()];
+    w.off_origin = true;
+    w
+}
+
+fn cloud_asked(w: &Kit) -> bool {
+    w.asks.iter().any(|(_, ask)| ask.cloud.is_some())
+}
+
+#[test]
+fn a_commit_only_on_the_mac_is_pushed_by_its_branch_and_the_cloud_build_starts() {
+    let mut w = cloud_plan_kit("cherry-pick 4d3f7fd1b");
+    w.branches = vec!["main".into(), "bug-x".into()];
+    run(&mut w);
+    assert_eq!(w.pushed, ["bug-x"]);
+    assert!(cloud_asked(&w));
+}
+
+#[test]
+fn a_commit_no_branch_can_push_sends_the_build_to_the_mac_with_one_line() {
+    for (branches, fails) in [
+        (vec![], false),
+        (vec!["main".to_string()], false),
+        (vec!["bug-x".to_string()], true),
+    ] {
+        let mut w = cloud_plan_kit("cherry-pick 4d3f7fd1b");
+        (w.branches, w.push_fails) = (branches, fails);
+        run(&mut w);
+        assert!(!w.pushed.iter().any(|b| b == "main"));
+        assert!(!cloud_asked(&w));
+        assert!(
+            w.says(
+                "  the plan names 4d3f7fd1b, which is not on origin, so this build runs on the Mac"
+            ),
+            "{:?}",
+            w.said
+        );
+    }
+}
+
+#[test]
+fn commits_on_origin_and_words_that_are_no_commit_here_push_nothing() {
+    let mut on = cloud_plan_kit("cherry-pick 4d3f7fd1b");
+    on.off_origin = false;
+    run(&mut on);
+    let mut none = cloud_plan_kit("see deadbeef0 and nothing else");
+    none.branches = vec!["bug-x".into()];
+    run(&mut none);
+    assert!(on.pushed.is_empty() && none.pushed.is_empty());
+    assert!(cloud_asked(&on) && cloud_asked(&none));
 }

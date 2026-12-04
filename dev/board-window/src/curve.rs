@@ -1,4 +1,5 @@
 use crate::reader::gaterule::Gate;
+use crate::reader::usage::Usage;
 
 pub const WEEK_MS: f64 = 168.0 * 3600.0 * 1000.0;
 pub const HOUR: f64 = 100.0 / 168.0;
@@ -10,6 +11,7 @@ pub struct Shape {
     pub pause_start: f64,
     pub corner: f64,
     pub points: f64,
+    pub follow: Option<[f64; 2]>,
 }
 
 pub fn shape_of(g: &Gate) -> Shape {
@@ -17,6 +19,14 @@ pub fn shape_of(g: &Gate) -> Shape {
         pause_start: g.pause_start,
         corner: g.corner,
         points: g.points,
+        follow: None,
+    }
+}
+
+pub fn shape_in(u: &Usage) -> Shape {
+    Shape {
+        follow: u.follow,
+        ..shape_of(&u.gate)
     }
 }
 
@@ -36,7 +46,18 @@ pub fn cal_at(from: f64, x: f64) -> f64 {
     (x - from) / (100.0 - from) * 100.0
 }
 
+pub fn line_y(from: [f64; 2], cal: f64) -> f64 {
+    let [x0, y0] = from;
+    if x0 >= 100.0 {
+        return y0;
+    }
+    (y0 + (100.0 - y0).max(0.0) * (cal - x0) / (100.0 - x0)).min(100.0)
+}
+
 pub fn pause_cal(sh: &Shape, cal: f64, drop: f64) -> f64 {
+    if let Some(anchor) = sh.follow {
+        return (line_y(anchor, cal) - drop).max(0.0);
+    }
     (softmin(sh.pause_start * cal, cal + sh.points, sh.corner) - drop).max(0.0)
 }
 

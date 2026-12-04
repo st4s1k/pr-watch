@@ -388,3 +388,54 @@ fn a_form_it_does_not_know_is_a_usage_line() {
         .1
         .starts_with("usage: prw-dev run usage"));
 }
+
+fn follow_case(name: &str, follow: bool) -> (Case, i64) {
+    let c = Case::new(name);
+    let reset = now() + 7 * DAY / 2;
+    c.write(
+        "state",
+        "gate.json",
+        json!({"points": 20, "follow_line": follow}),
+    );
+    (c, reset)
+}
+
+#[test]
+fn following_the_line_stops_where_the_points_rule_lets_it_go() {
+    let (c, reset) = follow_case("gate-follow-on", true);
+    c.reading(5.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]), (0, String::new()), "under the line");
+    c.reading(30.0, reset, Value::Null);
+    let (code, words) = c.gate(&[]);
+    assert_eq!(code, 2);
+    has(&words, "Build waits for room: 30.0 % of the week is used");
+    let (c, reset) = follow_case("gate-follow-off", false);
+    c.reading(30.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]), (0, String::new()), "points allow 70 %");
+}
+
+#[test]
+fn only_calendar_reads_follow_line_and_the_last_12_hours_never_wait() {
+    for mode in ["whole", "workdays"] {
+        let answers: Vec<(i32, String)> = [true, false]
+            .into_iter()
+            .map(|follow| {
+                let c = Case::new(&format!("gate-follow-{mode}-{follow}"));
+                let reset = now() + 7 * DAY / 2;
+                c.write(
+                    "state",
+                    "gate.json",
+                    json!({"mode": mode, "points": 20, "follow_line": follow}),
+                );
+                c.reading(30.0, reset, Value::Null);
+                c.gate(&[])
+            })
+            .collect();
+        assert_eq!(answers[0], answers[1], "{mode}");
+    }
+    let c = Case::new("gate-follow-last-hours");
+    let reset = now() + 6 * HOUR;
+    c.write("state", "gate.json", json!({"follow_line": true}));
+    c.reading(90.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]), (0, String::new()));
+}

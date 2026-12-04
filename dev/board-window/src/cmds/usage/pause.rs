@@ -1,7 +1,8 @@
 use super::falls::Falls;
-use super::lines::Track;
+use super::lines::{Line, Track};
 use super::logs::Row;
 use super::series::Series;
+use super::week::WeekAt;
 use super::{World, HOUR, WEEK};
 use crate::curve::{pause_cal, shape_of, Shape};
 use crate::loops::gatewait::GateWait;
@@ -28,11 +29,49 @@ impl Pause {
         (points - g.gap.max(0.0)).max(0.0)
     }
 
-    fn shape(g: &Gate, points: f64) -> Shape {
+    fn shape(g: &Gate, points: f64, follow: Option<[f64; 2]>) -> Shape {
         Shape {
             points,
+            follow,
             ..shape_of(g)
         }
+    }
+
+    fn drop_of(g: &Gate, points: f64) -> f64 {
+        if g.follow_line {
+            return if g.resume { g.gap.max(0.0) } else { 0.0 };
+        }
+        points - Pause::resume_points(g, points)
+    }
+
+    fn walk(w: &World, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Vec<(i64, f64)> {
+        let all: Vec<&Row> = rows.iter().collect();
+        Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now))
+    }
+
+    fn anchor_at(w: &World, walk: &[(i64, f64)], week_reset: i64, at: i64) -> [f64; 2] {
+        let day = Line::day_start(at, week_reset, &w.tz);
+        let y0 = walk
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= day)
+            .or(walk.first())
+            .map_or(0.0, |p| p.1);
+        [Track::calendar(week_reset - WEEK, week_reset, day), y0]
+    }
+
+    pub fn anchor(
+        w: &World,
+        g: &Gate,
+        rows: &[Row],
+        used: f64,
+        week_reset: i64,
+        now: i64,
+    ) -> Option<[f64; 2]> {
+        g.follow_line.then(|| {
+            let walk = Pause::walk(w, rows, used, week_reset, now);
+            Pause::anchor_at(w, &walk, week_reset, now)
+        })
     }
 
     fn waited(
@@ -49,13 +88,14 @@ impl Pause {
             (week_reset - start).to_f64()?,
             week_reset - Pause::FREE_HOURS * HOUR,
         );
-        let (sh, drop) = (
-            Pause::shape(g, points),
-            points - Pause::resume_points(g, points),
-        );
-        let all: Vec<&Row> = rows.iter().collect();
+        let drop = Pause::drop_of(g, points);
+        let walk = Pause::walk(w, rows, used, week_reset, now);
         let mut since = None;
-        for (at, y) in Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now)) {
+        for &(at, y) in &walk {
+            let follow = g
+                .follow_line
+                .then(|| Pause::anchor_at(w, &walk, week_reset, at));
+            let sh = Pause::shape(g, points, follow);
             let cal = (at - start).to_f64()? / span * 100.0;
             if at >= opens {
                 since = None;
@@ -98,7 +138,7 @@ impl Pause {
         (
             points,
             if since.is_some() {
-                points - Pause::resume_points(g, points)
+                Pause::drop_of(g, points)
             } else {
                 0.0
             },
@@ -107,12 +147,15 @@ impl Pause {
 
     pub fn of(
         g: &Gate,
-        used: f64,
-        week_reset: i64,
-        now: i64,
+        WeekAt {
+            used,
+            reset: week_reset,
+            now,
+        }: WeekAt,
         points: f64,
         drop: f64,
         need: f64,
+        follow: Option<[f64; 2]>,
     ) -> Pause {
         let start = week_reset - WEEK;
         let span = week_reset - start;
@@ -120,7 +163,7 @@ impl Pause {
             (now - start).to_f64().unwrap_or_default() / span.to_f64().unwrap_or_default() * 100.0;
         let (opens, sh) = (
             week_reset - Pause::FREE_HOURS * HOUR,
-            Pause::shape(g, points),
+            Pause::shape(g, points, follow),
         );
         let over = used + need > pause_cal(&sh, cal, drop);
         let back = if over {

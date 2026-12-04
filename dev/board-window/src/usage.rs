@@ -273,6 +273,12 @@ impl UsageCard {
                 cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
             },
         );
+        if u.gate.mode == Mode::Calendar {
+            ui.label(RichText::new("Follow the week's line").color(TEXT2));
+            Controls::flip(ui, b, "Follow the week's line", u.gate.follow_line, |on| {
+                cmd(&["gate-set", &format!("{{\"follow_line\":{on}}}")])
+            });
+        }
     }
 
     fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {

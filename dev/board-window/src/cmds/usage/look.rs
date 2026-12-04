@@ -31,8 +31,9 @@ impl Pace {
         }
     }
 
-    fn fields(g: &Gate, WeekAt { used, reset, now }: WeekAt, points: f64, drop: f64) -> Pace {
-        let gt = Pause::of(g, used, reset, now, points, drop, 0.0);
+    fn fields(g: &Gate, at: WeekAt, (points, drop): (f64, f64), follow: Option<[f64; 2]>) -> Pace {
+        let used = at.used;
+        let gt = Pause::of(g, at, points, drop, 0.0, follow);
         Pace {
             calendar: Pace::r1(gt.calendar),
             pace: Pace::side(used, gt.calendar),
@@ -51,9 +52,10 @@ impl Pace {
         match g.mode {
             Mode::Calendar => {
                 let (p, drop) = Pause::watch(w, g, rows, used, week_reset, now, g.points);
-                Pace::fields(g, at, p, drop)
+                let follow = Pause::anchor(w, g, rows, used, week_reset, now);
+                Pace::fields(g, at, (p, drop), follow)
             }
-            Mode::Whole | Mode::Workdays => Pace::fields(&Gate::default(), at, 0.0, 0.0),
+            Mode::Whole | Mode::Workdays => Pace::fields(&Gate::default(), at, (0.0, 0.0), None),
         }
     }
 }

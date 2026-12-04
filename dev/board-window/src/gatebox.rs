@@ -1,9 +1,10 @@
-use crate::curve::{pause_cal, shape_of};
-use crate::gate::{calendar_of, points_of, resume_of};
+use crate::curve::{pause_cal, shape_in};
+use crate::gate::{calendar_of, points_of};
 use crate::gatewords::GateWords;
 use crate::icons::Icon;
 use crate::limits::Limits;
 use crate::parts::fill;
+use crate::pause::PauseLine;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::run::cmd;
@@ -252,13 +253,7 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
 
 fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
-    let on = cal.map(|cal| {
-        tenth(pause_cal(
-            &shape_of(&u.gate),
-            cal,
-            points_of(u) - resume_of(u),
-        ))
-    });
+    let on = cal.map(|cal| tenth(pause_cal(&shape_in(u), cal, PauseLine::gap_of(u))));
     let points = Spec {
         note: GateWords::paused(u, tz).trim_start_matches(": ").into(),
         ..spec(
@@ -279,7 +274,11 @@ fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
         ..spec(
             "gap",
             u.gate.gap,
-            points.value,
+            if u.gate.follow_line {
+                50.0
+            } else {
+                points.value
+            },
             "Lower to go on",
             "How far under the pause point the builds must fall before they go on.",
         )
@@ -307,6 +306,9 @@ fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
             "How the curve turns where it meets the calendar: 0 is sharp, 10 is softest.",
         )
     };
+    if u.gate.follow_line {
+        return vec![gap];
+    }
     vec![points, gap, start, corner]
 }
 

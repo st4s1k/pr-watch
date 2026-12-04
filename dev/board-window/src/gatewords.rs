@@ -54,6 +54,9 @@ impl GateWords {
                 Some(r) => format!("{}{}", r.words(), stop(r.kept)),
                 None => format!("{} a work day", Self::pct(u.gate.keep_day)),
             },
+            Mode::Calendar if u.gate.follow_line => {
+                format!("follow the week's line{}", Self::paused(u, tz))
+            }
             Mode::Calendar => format!(
                 "{} ahead at most{}",
                 Self::pct(points_of(u)),

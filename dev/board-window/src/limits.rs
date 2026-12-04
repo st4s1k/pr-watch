@@ -1,5 +1,5 @@
 use crate::clock::Clock;
-use crate::curve::{pause_y, shape_of, WEEK_MS};
+use crate::curve::{pause_y, shape_in, WEEK_MS};
 use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -17,7 +17,7 @@ pub struct Limits;
 
 impl Limits {
     fn curve(u: &Usage, from: f64, to: f64, drop: f64) -> Vec<At> {
-        let sh = shape_of(&u.gate);
+        let sh = shape_in(u);
         let mut path = vec![];
         let mut x = from;
         while x <= to {
@@ -42,7 +42,7 @@ impl Limits {
             return json!({});
         };
         let mode = u.gate.mode;
-        let calendar = mode == Mode::Calendar && points_of(u) > 0.0;
+        let calendar = mode == Mode::Calendar && points_of(u) > 0.0 && !u.gate.follow_line;
         let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop));
         let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
         let start = Clock::iso(&s.start, tz);

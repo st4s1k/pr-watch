@@ -20,6 +20,7 @@ impl Tips {
         ("Pause here", "", "The runner stops before this item; the items above it still build."),
         ("Unpause", "", "The runner no longer stops before this item."),
         ("Queue it", "", "Back into its lane's queue, as newly queued."),
+        ("Follow the week's line", "", "On: builds stop at the line the week chart draws dashed, and go on at an even pace to the reset."),
         ("API credit", "", "On: the runners whose Source is API credit use the API key. It goes off by itself when the credit is used up."),
         ("Run now", "groom", "Starts the model sweep of the queues now, in its own tmux session: the due one, else a weekly one over every live item. It uses Claude."),
         ("Running", "groom", "A sweep runs now (tmux pr-watch-groom-sweep). Another cannot start until it ends."),

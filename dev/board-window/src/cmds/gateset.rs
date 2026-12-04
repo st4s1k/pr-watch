@@ -24,6 +24,9 @@ impl GateSet {
                 )));
             }
         }
+        if change.get("follow_line").is_some_and(|v| !v.is_boolean()) {
+            return Err(Error::Refused("follow_line is true or false".into()));
+        }
         let path = DevHome::of(tools).join("state/gate.json");
         let mut gate = object(&path);
         let was = gate.clone();

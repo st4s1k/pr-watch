@@ -76,14 +76,16 @@ impl GateRun {
         w: &World,
         g: &Gate,
         rows: &[Row],
-        WeekAt { used, reset, now }: WeekAt,
+        at: WeekAt,
         points: f64,
         need: (f64, f64),
         over: &Path,
     ) -> Option<(String, Option<i64>)> {
+        let WeekAt { used, reset, now } = at;
         let (_, drop) = Pause::watch(w, g, rows, used, reset, now, points);
         let (cost, running) = if g.resume { (0.0, 0.0) } else { need };
-        let gt = Pause::of(g, used, reset, now, points, drop, cost + running);
+        let follow = Pause::anchor(w, g, rows, used, reset, now);
+        let gt = Pause::of(g, at, points, drop, cost + running, follow);
         if !gt.waits {
             return None;
         }

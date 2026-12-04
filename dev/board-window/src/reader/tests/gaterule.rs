@@ -49,3 +49,15 @@ fn the_gate_offers_only_three_modes() {
         ["points", "gap", "pause_start", "corner"]
     );
 }
+
+#[test]
+fn follow_line_reads_false_by_default_and_true_when_saved() {
+    assert!(!Gate::read(Some(&json!({"mode": "calendar"}))).follow_line);
+    assert!(Gate::read(Some(&json!({"follow_line": true}))).follow_line);
+    let bad = Gate::read(Some(&json!({"follow_line": "yes"})));
+    assert!(!bad.follow_line && bad.bad.contains_key("follow_line"));
+    let mut gate = Gate::default();
+    assert_eq!(gate.set("follow_line", &json!("yes")), None);
+    assert_eq!(gate.set("follow_line", &json!(true)), Some(()));
+    assert_eq!(gate.get("follow_line"), Some(json!(true)));
+}

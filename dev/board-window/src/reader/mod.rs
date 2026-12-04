@@ -20,6 +20,7 @@ pub mod credit;
 pub mod errors;
 pub mod flight;
 pub mod fold;
+pub mod followline;
 pub mod gateheld;
 pub mod gaterule;
 pub mod handorder;

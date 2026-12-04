@@ -1,6 +1,6 @@
 use super::agy::{self, AgyCatalog};
 use super::models::{self, ModelRow};
-use super::sources::Orders;
+use super::sources::{Orders, Step};
 use super::{record, Kept};
 use crate::cmds::files::object;
 use crate::session::pool::KeyRest;
@@ -234,9 +234,8 @@ pub struct Settings {
     pub antigravity_on: bool,
     #[serde(default = "on")]
     pub auto_update: bool,
-    pub antigravity_until: Result<Option<i64>, String>,
     #[serde(default)]
-    pub antigravity_why: String,
+    pub rests: BTreeMap<String, Rest>,
     pub used_up: Result<Option<i64>, String>,
     pub antigravity_off_at: Result<Option<i64>, String>,
     pub models: Vec<ModelRow>,
@@ -264,8 +263,7 @@ impl Default for Settings {
             api_credit: false,
             antigravity_on: false,
             auto_update: true,
-            antigravity_until: Ok(None),
-            antigravity_why: String::new(),
+            rests: BTreeMap::new(),
             used_up: Ok(None),
             antigravity_off_at: Ok(None),
             models: vec![],
@@ -548,9 +546,47 @@ fn sessions_json(
     }
 }
 
-fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
-    kept.read(&state.join(KeyRest::FILE))
-        .map_or(Ok(None), |text| KeyRest::of_text(&text))
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Rest {
+    pub until: Result<Option<i64>, String>,
+    pub why: String,
+}
+
+impl Default for Rest {
+    fn default() -> Rest {
+        Rest {
+            until: Ok(None),
+            why: String::new(),
+        }
+    }
+}
+
+impl Rest {
+    pub fn ahead(&self, now: i64) -> Option<i64> {
+        self.until
+            .clone()
+            .ok()
+            .flatten()
+            .filter(|until| *until > now)
+    }
+}
+
+fn rests(kept: &mut Kept, state: &Path) -> BTreeMap<String, Rest> {
+    let rest_of = |kept: &mut Kept, step: Step| {
+        let file = KeyRest::until_file(step);
+        let until = kept
+            .read(&state.join(&file))
+            .map_or(Ok(None), |text| KeyRest::of_text(&text, &file))
+            .map_err(|why| why.to_string());
+        let why = kept
+            .read(&state.join(KeyRest::why_file(step)))
+            .map_or_else(String::new, |text| text.trim().to_string());
+        Rest { until, why }
+    };
+    Step::AGY
+        .iter()
+        .map(|step| (step.word().to_string(), rest_of(kept, *step)))
+        .collect()
 }
 
 fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
@@ -601,10 +637,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
             .json(&state.join("sessions.json"))
             .and_then(|j| j.get("autoUpdate")?.as_bool())
             .unwrap_or(true),
-        antigravity_until: until(kept, state).map_err(|why| why.to_string()),
-        antigravity_why: kept
-            .read(&state.join(KeyRest::WHY))
-            .map_or_else(String::new, |text| text.trim().to_string()),
+        rests: rests(kept, state),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
         antigravity_off_at: off_at(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),
@@ -615,6 +648,10 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
 }
 
 impl Settings {
+    pub fn rest_of(&self, step: Step) -> Rest {
+        self.rests.get(step.word()).cloned().unwrap_or_default()
+    }
+
     pub fn unread(&self) -> Vec<String> {
         let mut bad: Vec<&String> = vec![];
         for l in self.lanes.values() {
@@ -648,7 +685,11 @@ impl Settings {
                     .filter_map(|k| k.as_ref().err()),
             );
         }
-        bad.extend(self.antigravity_until.as_ref().err());
+        bad.extend(
+            self.rests
+                .values()
+                .filter_map(|rest| rest.until.as_ref().err()),
+        );
         bad.extend(self.used_up.as_ref().err());
         bad.extend(self.antigravity_off_at.as_ref().err());
         bad.extend(self.orders_unread.as_ref());

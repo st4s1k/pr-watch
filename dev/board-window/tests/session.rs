@@ -2004,7 +2004,7 @@ fn a_claude_subscription_step_starts_agy_on_the_claude_model_of_the_row_with_no_
 }
 
 #[test]
-fn a_refusal_rests_the_antigravity_steps() {
+fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
     let mut refused = Fake {
         pick: Some(Source::Order),
         order: Some(vec![
@@ -2017,9 +2017,36 @@ fn a_refusal_rests_the_antigravity_steps() {
         ..world(&[failed(QUOTA, ""), answered(READY)])
     };
     run(&mut refused, "Do it.", "build");
-    assert_eq!(bins(&refused), ["agy", "claude"]);
+    assert_eq!(bins(&refused), ["agy", "agy"]);
     assert_eq!(after(&refused.calls[0], "--model"), Some("claude-opus-5-5"));
+    assert!(after(&refused.calls[1], "--model").is_some_and(|m| m.starts_with("gemini")));
     assert_eq!(refused.refusals.len(), 1);
+    assert_eq!(
+        refused.rested,
+        [Step::Agy(Pool::Claude, Way::Subscription)],
+        "only the Claude subscription source rests"
+    );
+
+    let mut other = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![
+            GEMINI_SUB,
+            Step::Agy(Pool::Claude, Way::Subscription),
+            Step::Subscription,
+        ]),
+        agy: true,
+        excluded: Some(std::collections::BTreeMap::new()),
+        ..world(&[failed(QUOTA, ""), answered(READY)])
+    };
+    run(&mut other, "Do it.", "build");
+    assert_eq!(bins(&other), ["agy", "agy"]);
+    assert!(after(&other.calls[0], "--model").is_some_and(|m| m.starts_with("gemini")));
+    assert_eq!(after(&other.calls[1], "--model"), Some("claude-opus-5-5"));
+    assert_eq!(
+        other.rested,
+        [GEMINI_SUB],
+        "a Gemini subscription refusal does not rest the Claude one"
+    );
 }
 
 #[test]

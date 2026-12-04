@@ -25,21 +25,40 @@ impl Sources {
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
-    pub fn back(s: &Settings, at: &str) -> Option<String> {
+    fn short(step: Step) -> &'static str {
+        step.label().trim_start_matches("Antigravity ")
+    }
+
+    fn step_back(s: &Settings, step: Step, at: &str) -> Option<String> {
         When::back(
-            s.antigravity_until.clone().ok()??,
+            s.rest_of(step).until.ok()??,
             Timestamp::now(),
             &TimeZone::system(),
             at,
         )
     }
 
-    pub fn key_note(s: &Settings) -> Option<String> {
-        let when = Self::back(s, "")?;
-        Some(match s.antigravity_why.as_str() {
-            "" => format!("Refused, back {when}"),
-            why => format!("Refused, {why}, back {when}"),
-        })
+    pub fn back(s: &Settings, at: &str) -> Option<String> {
+        let now = Timestamp::now().as_second();
+        let first = Step::AGY
+            .iter()
+            .filter_map(|step| s.rest_of(*step).ahead(now))
+            .min()?;
+        When::back(first, Timestamp::now(), &TimeZone::system(), at)
+    }
+
+    pub fn rest_notes(s: &Settings) -> Vec<String> {
+        Step::AGY
+            .iter()
+            .filter_map(|step| {
+                let when = Self::step_back(s, *step, "")?;
+                let name = Self::short(*step);
+                Some(match s.rest_of(*step).why.as_str() {
+                    "" => format!("{name} refused, back {when}"),
+                    why => format!("{name} refused, {why}, back {when}"),
+                })
+            })
+            .collect()
     }
 
     pub fn no_key_notes(s: &Settings) -> Vec<String> {
@@ -48,10 +67,7 @@ impl Sources {
         }
         let mut notes: Vec<String> = vec![];
         for step in s.orders.plan.iter().chain(&s.orders.build) {
-            let note = format!(
-                "{}, no key in the keychain",
-                step.label().trim_start_matches("Antigravity ")
-            );
+            let note = format!("{}, no key in the keychain", Self::short(*step));
             if s.agy.keys.shown_missing(step) && !notes.contains(&note) {
                 notes.push(note);
             }
@@ -148,7 +164,7 @@ impl Sources {
         let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
-            Step::Agy(..) => s.antigravity_on && Self::back(s, "").is_none(),
+            Step::Agy(..) => s.antigravity_on && Self::step_back(s, *step, "").is_none(),
             Step::Subscription => true,
         }) {
             Some(Step::Api) => Source::Api,
@@ -299,13 +315,21 @@ impl Sources {
             });
             ui.horizontal(|ui| {
                 fill(ui);
-                if let Err(why) = &s.antigravity_until {
-                    Self::red_note(ui, why);
+                let unread: Vec<String> = Step::AGY
+                    .iter()
+                    .filter_map(|step| s.rest_of(*step).until.err())
+                    .collect();
+                if !unread.is_empty() {
+                    ui.vertical(|ui| {
+                        for why in &unread {
+                            Self::red_note(ui, why);
+                        }
+                    });
                     return;
                 }
                 let notes = Self::no_key_notes(s)
                     .into_iter()
-                    .chain(Self::key_note(s))
+                    .chain(Self::rest_notes(s))
                     .collect::<Vec<_>>();
                 if !notes.is_empty() {
                     ui.vertical(|ui| {

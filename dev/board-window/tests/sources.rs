@@ -316,6 +316,39 @@ fn the_first_start_writes_the_defaults_and_moves_old_picks_to_order() {
 }
 
 #[test]
+fn the_first_start_deletes_the_state_files_nothing_reads_any_more() {
+    let t = Tools::new("src-stale");
+    let state = t.path().join("state");
+    let stale = [
+        "antigravity-key",
+        "antigravity-key-until",
+        "antigravity-key-why",
+        "antigravity-key-misses",
+        "antigravity-until",
+        "antigravity-argon-until",
+        "antigravity-flash-until",
+        "antigravity-gemini-until",
+        "antigravity-gemini-misses",
+        "antigravity-gemini-said",
+    ];
+    let kept = [
+        "antigravity.on",
+        "antigravity-gemini-api-until",
+        "antigravity-claude-subscription-why",
+    ];
+    for name in stale.iter().chain(&kept) {
+        t.file(&format!("state/{name}"), "1\n");
+    }
+    first_start(&state);
+    for name in stale {
+        assert!(!state.join(name).exists(), "{name}");
+    }
+    for name in kept {
+        assert!(state.join(name).exists(), "{name}");
+    }
+}
+
+#[test]
 fn a_new_level_takes_a_pair_no_row_names() {
     let mut o = Orders::defaults();
     assert_eq!(o.free_level(), EqualSide::new("opus", "low"));

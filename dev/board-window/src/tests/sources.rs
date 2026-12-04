@@ -1,16 +1,33 @@
 use super::*;
 use crate::reader::agy::{self, Keys};
+use crate::reader::settings::Rest;
 use crate::reader::sources::{Pool, Way};
 
 const GEMINI: Step = Step::Agy(Pool::Gemini, Way::Subscription);
+
+fn rest(s: &mut Settings, step: Step, until: i64, why: &str) {
+    s.rests.insert(
+        step.word().into(),
+        Rest {
+            until: Ok(Some(until).filter(|u| *u != 0)),
+            why: why.into(),
+        },
+    );
+}
+
+fn rest_all(s: &mut Settings, until: i64) {
+    for step in Step::AGY {
+        rest(s, step, until, "");
+    }
+}
 
 fn read(on: bool, until: i64) -> Settings {
     let mut s = Settings {
         antigravity_on: on,
         api_credit: true,
-        antigravity_until: Ok(Some(until).filter(|u| *u != 0)),
         ..Settings::default()
     };
+    rest_all(&mut s, until);
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
     s
 }
@@ -99,7 +116,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
         Sources::off_subscription(&s, "bugs"),
         "the credit rests an hour"
     );
-    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
+    rest_all(&mut s, Timestamp::now().as_second() + 3600);
     assert!(
         !Sources::off_subscription(&s, "bugs"),
         "both rest: the subscription"
@@ -113,8 +130,53 @@ fn a_resting_antigravity_puts_the_lane_on_the_subscription() {
         ..Settings::default()
     };
     assert!(Sources::off_subscription(&s, "bugs"));
-    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
+    rest_all(&mut s, Timestamp::now().as_second() + 3600);
     assert!(!Sources::off_subscription(&s, "bugs"));
+}
+
+#[test]
+fn a_step_is_judged_by_its_own_sources_rest() {
+    let ahead = Timestamp::now().as_second() + 3600;
+    let mut s = Settings {
+        antigravity_on: true,
+        agy: agy::AgyCatalog::fallback("test"),
+        ..Settings::default()
+    };
+    let lane = s.lanes.get_mut("bugs").unwrap();
+    lane.plan.model = Ok("opus".into());
+    lane.build.model = Ok("opus".into());
+    with_orders(
+        &mut s,
+        &[
+            Step::Agy(Pool::Claude, Way::Subscription),
+            Step::Subscription,
+        ],
+    );
+    rest(&mut s, Step::Agy(Pool::Gemini, Way::Api), ahead, "billing");
+    rest(&mut s, GEMINI, ahead, "");
+    assert!(
+        Sources::off_subscription(&s, "bugs"),
+        "the Gemini rests do not stop the Claude subscription step"
+    );
+    rest(
+        &mut s,
+        Step::Agy(Pool::Claude, Way::Subscription),
+        ahead,
+        "",
+    );
+    assert!(
+        !Sources::off_subscription(&s, "bugs"),
+        "its own rest stops it"
+    );
+    with_orders(
+        &mut s,
+        &[GEMINI, Step::Agy(Pool::Claude, Way::Subscription)],
+    );
+    rest(&mut s, GEMINI, 0, "");
+    assert!(
+        Sources::off_subscription(&s, "bugs"),
+        "the Gemini step runs again, the Claude one still rests"
+    );
 }
 
 #[test]
@@ -167,20 +229,47 @@ fn on_agy_respects_excluded_api_and_antigravity_models() {
 }
 
 #[test]
-fn the_antigravity_row_says_that_it_rests_and_why() {
+fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     let ahead = Timestamp::now().as_second() + 3600;
-    let mut s = read(true, ahead);
-    let when = Sources::back(&s, "").unwrap();
-    s.antigravity_why = "billing".into();
-    assert_eq!(
-        Sources::key_note(&s),
-        Some(format!("Refused, billing, back {when}"))
+    let mut s = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    assert!(Sources::rest_notes(&s).is_empty(), "no source rests");
+    rest(
+        &mut s,
+        Step::Agy(Pool::Claude, Way::Subscription),
+        ahead,
+        "billing",
     );
-    s.antigravity_why = String::new();
-    assert_eq!(Sources::key_note(&s), Some(format!("Refused, back {when}")));
+    let when = Sources::back(&s, "").unwrap();
     assert_eq!(
-        Sources::key_note(&read(true, ahead - 7200)),
-        None,
+        Sources::rest_notes(&s),
+        [format!("Claude subscription refused, billing, back {when}")]
+    );
+    rest(
+        &mut s,
+        Step::Agy(Pool::Gemini, Way::Api),
+        ahead + 60,
+        "rate limit",
+    );
+    let later = When::back(ahead + 60, Timestamp::now(), &TimeZone::system(), "").unwrap();
+    assert_eq!(
+        Sources::rest_notes(&s),
+        [
+            format!("Claude subscription refused, billing, back {when}"),
+            format!("Gemini API refused, rate limit, back {later}")
+        ],
+        "one line each, the others have none"
+    );
+    rest(&mut s, Step::Agy(Pool::Gemini, Way::Api), ahead + 60, "");
+    assert_eq!(
+        Sources::rest_notes(&s)[1],
+        format!("Gemini API refused, back {later}"),
+        "back stands alone when no reason is known"
+    );
+    assert!(
+        Sources::rest_notes(&read(true, ahead - 7200)).is_empty(),
         "a time gone"
     );
 }

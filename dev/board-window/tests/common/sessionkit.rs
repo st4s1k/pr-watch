@@ -73,6 +73,7 @@ pub struct Fake {
     pub begun: Vec<String>,
     pub asked: Vec<(String, String)>,
     pub refusals: Vec<(String, i64)>,
+    pub rested: Vec<Step>,
     pub oks: u32,
     pub stopped: &'static str,
     pub red: VecDeque<Option<&'static str>>,
@@ -127,6 +128,7 @@ pub fn world(runs: &[Run]) -> Fake {
         begun: vec![],
         asked: vec![],
         refusals: vec![],
+        rested: vec![],
         oks: 0,
         stopped: "",
         red: VecDeque::new(),
@@ -163,8 +165,8 @@ pub fn neon_order() -> Vec<Step> {
 }
 
 impl Fake {
-    fn rests(&self) -> bool {
-        self.slept.len() < self.refill && (self.resting || !self.refusals.is_empty())
+    fn rests(&self, step: Step) -> bool {
+        self.slept.len() < self.refill && (self.resting || self.rested.contains(&step))
     }
 }
 
@@ -318,18 +320,22 @@ impl World for Fake {
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
-            Step::Agy(..) => self.agy && !self.rests(),
+            Step::Agy(..) => self.agy && !self.rests(*step),
             Step::Subscription => true,
         }
     }
     fn agy_note(&mut self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_refused(&mut self, words: &str, until: i64) {
+    fn agy_refused(&mut self, step: &Step, words: &str, until: i64) {
         self.refusals.push((words.to_string(), until));
+        self.rested.push(*step);
     }
-    fn agy_until(&mut self) -> Option<i64> {
-        self.rests().then_some(1793000000)
+    fn agy_until(&mut self, steps: &[Step]) -> Option<i64> {
+        steps
+            .iter()
+            .any(|step| matches!(step, Step::Agy(..)) && self.rests(*step))
+            .then_some(1793000000)
     }
     fn week_full(&mut self) -> bool {
         self.slept.len() < self.week_full_looks
@@ -353,11 +359,11 @@ impl World for Fake {
     fn agy_signed_in(&mut self, _: &str) -> bool {
         self.signed_in.pop_front().unwrap_or(false)
     }
-    fn agy_missed(&mut self) -> u32 {
+    fn agy_missed(&mut self, _: &Step) -> u32 {
         self.misses += 1;
         self.misses
     }
-    fn agy_ok(&mut self) {
+    fn agy_ok(&mut self, _: &Step) {
         self.oks += 1;
     }
     fn credit_used_up(&mut self, _: &str) {

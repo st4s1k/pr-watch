@@ -1152,8 +1152,10 @@ fn rerun_passes_alone_is_flaky() {
     );
 
     let mut window = Runs::of("window", &[1, 0], "nothing it names");
-    assert!(window.go(&["window"]));
-    assert_eq!(window.flakes, ["window"]);
+    assert!(!window.go(&["window"]));
+    assert_eq!(window.runs, ["window"]);
+    assert_eq!(window.flakes, Vec::<String>::new());
+    assert!(!Path::new(&format!("{}.rerun", window.log.display())).exists());
 }
 
 #[test]
@@ -1218,4 +1220,30 @@ fn a_stopped_fix_session_of_an_item_still_queued_parks_it_with_its_branch() {
         "{:?}",
         w.steps
     );
+}
+
+#[test]
+fn window_steps_stop_at_the_first_failure() {
+    use prw_dev::cmds::check::window::{Step, WindowTests};
+    use std::cell::RefCell;
+    let called = RefCell::new(Vec::<&str>::new());
+    let step = |name: &'static str, ok: bool| -> Step {
+        let called = &called;
+        Box::new(move || {
+            called.borrow_mut().push(name);
+            (ok, format!("{name}\n"))
+        })
+    };
+    let (passed, said) = WindowTests::in_order(&mut [step("clippy", false), step("rules", true)]);
+    assert!(!passed);
+    assert_eq!(said, "clippy\n");
+    assert_eq!(*called.borrow(), ["clippy"]);
+    called.borrow_mut().clear();
+    let (passed, _) = WindowTests::in_order(&mut [
+        step("clippy", true),
+        step("rules", true),
+        step("nextest", true),
+    ]);
+    assert!(passed);
+    assert_eq!(*called.borrow(), ["clippy", "rules", "nextest"]);
 }

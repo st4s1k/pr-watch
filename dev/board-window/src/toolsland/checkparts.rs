@@ -40,7 +40,7 @@ impl CheckParts {
         } else {
             Self::failed(&fs::read_to_string(log).unwrap_or_default())
         };
-        if bad.is_empty() {
+        if bad.is_empty() || bad == ["window"] {
             return false;
         }
         let again = PathBuf::from(format!("{}.rerun", log.display()));

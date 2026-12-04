@@ -265,7 +265,10 @@ fn a_credit_file_with_a_bad_session_says_why() {
         },
         false,
     );
-    assert_eq!((rows[0].name.as_str(), rows[0].colour), ("API credit", RED));
+    assert_eq!(
+        (rows[0].name.as_str(), rows[0].colour),
+        ("Claude API credit", RED)
+    );
 }
 
 #[test]
@@ -339,7 +342,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
             .build_ui(move |ui| UsageCard::sources(ui, &shown));
         h.run_ok();
         assert_eq!(h.query_by_label("Extra usage").is_some(), rows);
-        assert_eq!(h.query_by_label("API credit").is_some(), rows);
+        assert_eq!(h.query_by_label("Claude API credit").is_some(), rows);
         assert_eq!(h.query_by_label("Antigravity").is_some(), rows);
         if let Ok(folder) = std::env::var("BOARD_PICTURES") {
             h.render()

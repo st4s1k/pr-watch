@@ -134,8 +134,8 @@ impl Step {
         match self {
             Step::Agy(Pool::Claude, Way::Subscription) => "Antigravity Claude subscription",
             Step::Agy(Pool::Gemini, Way::Subscription) => "Antigravity Gemini subscription",
-            Step::Subscription => "Subscription",
-            Step::Api => "API credit",
+            Step::Subscription => "Claude subscription",
+            Step::Api => "Claude API credit",
             Step::Agy(Pool::Claude, Way::Api) => "Antigravity Claude API",
             Step::Agy(Pool::Gemini, Way::Api) => "Antigravity Gemini API",
         }

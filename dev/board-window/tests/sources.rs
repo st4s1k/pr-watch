@@ -64,8 +64,8 @@ fn the_six_steps_name_their_labels_and_one_source() {
         [
             "Antigravity Claude subscription",
             "Antigravity Gemini subscription",
-            "Subscription",
-            "API credit",
+            "Claude subscription",
+            "Claude API credit",
             "Antigravity Claude API",
             "Antigravity Gemini API"
         ]

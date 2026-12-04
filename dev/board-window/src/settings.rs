@@ -429,7 +429,7 @@ fn by_size_hover(s: &Settings, stage: &str) -> String {
         format!("{size} {} {effort}", model(s, &alias))
     });
     format!(
-        "By size, Subscription: {}. Set it under the table.",
+        "By size, Claude subscription: {}. Set it under the table.",
         said.join(", ")
     )
 }

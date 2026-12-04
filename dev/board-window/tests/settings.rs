@@ -214,7 +214,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     }
     common::choose(&mut h, "groom model", "Sonnet 5.5");
     common::choose(&mut h, "groom effort", "low");
-    common::choose(&mut h, "source groom", "Subscription");
+    common::choose(&mut h, "source groom", "Claude subscription");
     common::wait_for(&mut h, &rec, 3);
     assert_eq!(
         rec.calls(),

@@ -8,5 +8,5 @@ fn the_owner_is_looked_for_first_then_any() {
     assert!(Tips::tip("Mark all seen", "notifications").starts_with("Hides these"));
     assert_eq!(Tips::tip("Pause", "tools"), "");
     assert_eq!(Tips::switch_tip("workflows tools"), "workflows tools");
-    assert!(Tips::switch_tip("API credit").starts_with("On: "));
+    assert!(Tips::switch_tip("Claude API credit").starts_with("On: "));
 }

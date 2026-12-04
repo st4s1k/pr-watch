@@ -193,6 +193,12 @@ harm, because the read takes only the keys it lists.
   last 28 days (the maintainer, 2026-10-27: "drop at my usual end of day"). `keep_day` is the one number of `workdays`.
 - Every mode draws the week's line on the chart, as the dev chat's room line does. A tag says its room until the next
   day start. The mode pick sits beside the Week and Day pick, in the week and the day view.
+- Follow the week's line (the maintainer, 2026-12-04: "I just want a toggle"): `"follow_line"` in `state/gate.json`, a
+  true or false, off by default. A toggle beside the pick, shown only in `calendar`. On, builds stop when the week
+  used reaches the week's line. That line is drawn once a day at the day start, from the week used then to 100 % at the
+  reset. `points`, `pause_start` and `corner` are not read, and their rows hide. "Lower to go on" still works. The red
+  "Builds stop" line lies on the dashed "Week's line". `whole` and `workdays` ignore the key, and the last 12 hours
+  before the reset never wait.
 - The curve numbers are in `board-window/src/curve.rs`.
 
 ## The queue runner

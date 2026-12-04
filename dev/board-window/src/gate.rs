@@ -46,8 +46,21 @@ fn week_room_of(u: &Usage, tz: &TimeZone) -> Option<(Pace, Line, i64, f64)> {
     Some((pace, line, until, room))
 }
 
+pub fn follow_line(used: f64, day: i64, reset: i64) -> Line {
+    Line::week(used, day, reset)
+}
+
+fn followed(u: &Usage, tz: &TimeZone) -> Option<(Pace, Line, i64, f64)> {
+    let [x0, y0] = u.follow?;
+    let pace = pace_ms(u, tz)?;
+    let day = (pace.to.to_f64()? - WEEK_MS + x0 / 100.0 * WEEK_MS).to_i64()?;
+    let l = follow_line(y0, day, pace.to);
+    let until = Line::next_day(day, pace.to, tz).min(pace.to);
+    Some((pace, l, until, l.climb(until)))
+}
+
 pub fn week_line_path(u: &Usage, tz: &TimeZone) -> Option<Vec<At>> {
-    let (pace, l, until, _) = week_room_of(u, tz)?;
+    let (pace, l, until, _) = followed(u, tz).or_else(|| week_room_of(u, tz))?;
     let end = l.end?;
     [l.at0, until, end]
         .iter()

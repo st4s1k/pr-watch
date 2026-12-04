@@ -317,3 +317,27 @@ fn the_day_view_has_the_mode_pick_and_it_sets_the_gate() {
     assert_eq!(day, [r#"gate-set {"mode":"workdays"}"#]);
     assert_eq!(day, pick_workdays(false), "the same as in the week view");
 }
+
+fn follow_toggles(h: &H) -> usize {
+    h.query_all(By::new().label("Follow the week's line").role(Role::Switch))
+        .count()
+}
+
+#[test]
+fn the_follow_toggle_shows_in_calendar_only_and_hides_three_rows() {
+    for (mode, shows) in [("whole", 0), ("workdays", 0), ("calendar", 1)] {
+        let h = running(read_in(mode), &Recorder::new(), WIDE);
+        assert_eq!(follow_toggles(&h), shows, "{mode}");
+    }
+    let mut r = read_in("calendar");
+    common::usage(&mut r, |u| u.gate.follow_line = true);
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    assert_eq!(boxes(&h), [3.0], "only Lower to go on is left");
+    h.query_all(By::new().label("Follow the week's line").role(Role::Switch))
+        .next()
+        .unwrap()
+        .click();
+    common::wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"follow_line":false}"#]);
+}

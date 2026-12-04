@@ -250,3 +250,24 @@ fn the_day_draws_the_extra_line_cut_to_it() {
         .expect("today");
     assert!(points(&day["extra"]).is_empty(), "no extra in the week");
 }
+
+#[test]
+fn following_the_line_draws_the_stop_line_on_the_dashed_one() {
+    let (mut read, mut u) = read(Mode::Calendar);
+    u.gate.follow_line = true;
+    u.follow = Some([20.0, 10.0]);
+    read["usage"] = json!(u);
+    Chart::fill_in(&mut read, &tz());
+    let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
+    let line = points(&read["usage"]["chart"]["week_line"]);
+    assert!(
+        (line[0][0] - 20.0).abs() < 0.01 && (line[0][1] - 10.0).abs() < 1e-6,
+        "{line:?}"
+    );
+    assert_eq!(WeekChart::staircase(&u), line);
+    assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
+    let names: Vec<_> = WeekChart::legend(&u).into_iter().map(|s| s.name).collect();
+    for name in ["Builds stop", "Week's line"] {
+        assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{names:?}");
+    }
+}

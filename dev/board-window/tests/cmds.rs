@@ -1459,3 +1459,22 @@ fn gate_set_refuses_an_old_mode_word() {
         r#"{"mode":"whole"}"#
     );
 }
+
+#[test]
+fn gate_set_writes_follow_line_as_a_bool_and_refuses_other_words() {
+    let t = tools("gate-follow");
+    fs::write(
+        t.join("state/gate.json"),
+        r#"{"mode":"calendar","points":4}"#,
+    )
+    .unwrap();
+    press(&t, &["gate-set", r#"{"follow_line":true}"#]).unwrap();
+    assert_eq!(
+        json_of(&t.join("state/gate.json")),
+        json!({"mode": "calendar", "points": 4, "follow_line": true})
+    );
+    assert!(log(&t).contains("follow_line unset → true"), "{}", log(&t));
+    assert_eq!(log(&t).lines().count(), 1);
+    let why = press(&t, &["gate-set", r#"{"follow_line":"yes"}"#]).unwrap_err();
+    assert!(why.starts_with("follow_line is true or false"), "{why}");
+}

@@ -21,6 +21,8 @@ fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
         fixing: false,
         finishes: true,
         hand: false,
+        strayed: false,
+        parts: false,
     }
 }
 
@@ -86,7 +88,10 @@ fn a_done_ticket_reopened_in_jira_goes_back_to_plan() {
     reopened.reopened = Some("Jira says Reopened: back to Plan".into());
     assert_eq!(
         reopened.event(Step::Done),
-        Some((StepEvent::Reopened, "Jira says Reopened: back to Plan"))
+        Some((
+            StepEvent::Reopened,
+            "Jira says Reopened: back to Plan".into()
+        ))
     );
     reopened.mine = false;
     assert_eq!(reopened.event(Step::Done), None, "not yours: it stays done");
@@ -109,7 +114,7 @@ fn a_waiting_subtask_with_someone_on_it_is_not_yours() {
     waiting.on_it = Some("ABC-1: on it by hand: orders #138".into());
     assert_eq!(
         waiting.event(Step::Waits),
-        Some((StepEvent::OnIt, "ABC-1: on it by hand: orders #138"))
+        Some((StepEvent::OnIt, "ABC-1: on it by hand: orders #138".into()))
     );
     assert_eq!(waiting.event(Step::NotYours), None, "and stays there");
 }
@@ -126,6 +131,7 @@ fn a_claim_holds_a_ticket_and_its_waiting_subtasks_where_they_are() {
 fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
     let mut theirs = facts(&[], false);
     theirs.mine = false;
+    theirs.strayed = true;
     assert_eq!(theirs.event(Step::Build).unwrap().0, StepEvent::Reassigned);
     assert_eq!(theirs.event(Step::Done), None);
     assert_eq!(
@@ -154,4 +160,158 @@ fn finishing_with_finish_in_jira_off_goes_to_local_work_when_a_part_is_by_hand()
         None,
         "it waits there for its session"
     );
+}
+
+#[test]
+fn one_not_yours_read_moves_nothing_and_two_move_to_not_yours() {
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    for step in [Step::Build, Step::Test] {
+        assert_eq!(theirs.event(step), None, "{step:?}");
+    }
+    theirs.strayed = true;
+    for step in [Step::Build, Step::Test] {
+        assert_eq!(theirs.event(step).unwrap().0, StepEvent::Reassigned);
+    }
+}
+
+#[test]
+fn back_from_not_yours_with_an_open_pr_of_yours_goes_to_pr() {
+    let mut open = pr(false, false);
+    open.number = "287".into();
+    assert_eq!(
+        facts(std::slice::from_ref(&open), false).event(Step::NotYours),
+        Some((StepEvent::PrOpened, "a PR of yours is open: #287".into()))
+    );
+    assert_eq!(
+        facts(&[], false).event(Step::NotYours).unwrap().0,
+        StepEvent::BackOnIt
+    );
+    for ended in [pr(true, true), pr(false, true)] {
+        assert_eq!(
+            facts(&[ended], false).event(Step::NotYours).unwrap().0,
+            StepEvent::BackOnIt
+        );
+    }
+}
+
+#[test]
+fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
+    let open = [pr(false, false)];
+    for step in [Step::Plan, Step::PlanReady, Step::Build, Step::Test] {
+        assert_eq!(
+            facts(&open, false).event(step).unwrap().0,
+            StepEvent::PrOpened,
+            "{step:?}"
+        );
+        let mut claimed = facts(&open, false);
+        claimed.claimed = true;
+        assert_eq!(claimed.event(step), None, "{step:?} claimed");
+        let mut parts = facts(&open, false);
+        parts.parts = true;
+        assert_eq!(parts.event(step), None, "{step:?} parts");
+    }
+    for step in [Step::Read, Step::Waits] {
+        let event = facts(&open, false).event(step).map(|(event, _)| event);
+        assert_ne!(event, Some(StepEvent::PrOpened), "{step:?}");
+    }
+}
+
+mod reads {
+    use super::*;
+    use prw_core::door::Call;
+    use prw_core::state::table_of;
+    use prw_core::store::Connection;
+    use serde_json::json;
+
+    fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
+        for event in events {
+            Call {
+                tbl: TABLE,
+                key,
+                event,
+                by: if *event == "build_it" {
+                    "you"
+                } else {
+                    "session:S-build"
+                },
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(conn, reg, 1_000_000)
+            .unwrap();
+        }
+    }
+
+    fn row(key: &str, mine: bool) -> Value {
+        json!({"key": key, "title": "t", "mine": mine, "components": [], "status": "In Progress"})
+    }
+
+    #[test]
+    fn the_check_over_the_reads_of_2026_12_04() {
+        let path = std::env::temp_dir().join(format!("prw-flow-reads-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(path.clone());
+        std::fs::write(
+            state_dir.config(),
+            json!({"me": "me", "repos": [{"repo": "acme/ops", "name": "ops"}]}).to_string(),
+        )
+        .unwrap();
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        go(
+            &mut conn,
+            &reg,
+            "API-6205",
+            &["plan", "written", "build_it", "test"],
+        );
+        go(&mut conn, &reg, "API-6206", &["plan"]);
+        let flow = Flow {
+            state_dir: &state_dir,
+            reg: &reg,
+            now: 1_000_000,
+        };
+        let step =
+            |conn: &Connection, key: &str| Ticket::of(conn, key).kept_state().map(String::from);
+        let read = |conn: &mut Connection, mine: bool| {
+            let rows = [row("API-6205", mine)];
+            let refs: Vec<&Value> = rows.iter().collect();
+            flow.pass(conn, &refs, false)
+        };
+        for mine in [true, false, true] {
+            assert_eq!(read(&mut conn, mine), Vec::<String>::new());
+            assert_eq!(step(&conn, "API-6205").as_deref(), Some("test"));
+        }
+        assert_eq!(read(&mut conn, false), Vec::<String>::new());
+        let lines = read(&mut conn, false);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(step(&conn, "API-6205").as_deref(), Some("not_yours"));
+
+        let picture = prw_pr::picture::Picture {
+            mine: true,
+            ticket: "API-6206".into(),
+            ..prw_pr::picture::Picture::default()
+        };
+        prw_core::keep::Keep::on(&conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                "ops#287",
+                1_000_000,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        let rows = [row("API-6206", true)];
+        let refs: Vec<&Value> = rows.iter().collect();
+        let lines = flow.pass(&mut conn, &refs, false);
+        assert_eq!(step(&conn, "API-6206").as_deref(), Some("pr"), "{lines:?}");
+        assert!(
+            lines[0].ends_with("a PR of yours is open: #287"),
+            "{lines:?}"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
 }

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+
+
+### One odd Jira read no longer moves a ticket to Not yours
+- **Fixed** One Jira read that showed a working ticket as not yours moved it to Not yours and stopped its session. It now moves only when two reads in a row show it. A real reassignment moves one check later.
+- **Fixed** A PR you opened by hand, with the ticket's key in its branch or title, left the ticket at Plan. The check now moves the ticket to PR open from Plan, Plan ready, Build, Test and Not yours. A ticket back from Not yours with your open PR starts no plan.
+- **Changed** Jira now moves to Pending when the check finds your PR open on a ticket, even if no PR Watch session opened it. A PR you opened by hand is yours, so Jira follows it.
+
 ### A ticket folder that moves onto its base keeps its own commits
 - **Fixed** A ticket folder with commits of its own lost them when PR Watch moved it onto `origin/main`, though it said "Your changes are kept". The commits are now rebased onto the base and the folder stays on its branch. When a commit does not fit, the folder stays and the session hears why.
 

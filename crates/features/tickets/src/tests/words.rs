@@ -71,3 +71,94 @@ fn blocks_none_stays_as_it_was() {
     );
     assert_eq!(listed[0]["kind"], "built");
 }
+
+#[test]
+fn step_pr_at_pr_after_the_checks_move_is_no_error() {
+    let dir = std::env::temp_dir().join(format!("prw-words-pr-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_core::statedir::StateDir::new(dir.clone());
+    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<crate::step::Step>());
+    for event in ["plan", "written", "build_it", "test", "pr_opened"] {
+        prw_core::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "API-6205",
+            event,
+            by: if event == "build_it" {
+                "you"
+            } else {
+                "session:S-build"
+            },
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let words = Words {
+        session: "",
+        key: "API-6205",
+    };
+    assert_eq!(
+        words
+            .step(&reg, &state_dir, &mut conn, "pr", 1_000_000)
+            .unwrap(),
+        "API-6205: step pr"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
+    let dir = std::env::temp_dir().join(format!("prw-words-staged-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_core::statedir::StateDir::new(dir.clone());
+    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<crate::step::Step>());
+    for event in ["plan", "written", "build_it", "test", "pr_opened"] {
+        prw_core::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "API-6205",
+            event,
+            by: if event == "build_it" {
+                "you"
+            } else {
+                "session:S-build"
+            },
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let picture = prw_pr::picture::Picture {
+        mine: true,
+        ticket: "API-6205".into(),
+        ..prw_pr::picture::Picture::default()
+    };
+    prw_core::keep::Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "ops#287",
+            1_000_000,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+    let said = crate::firstpr::FirstPr {
+        title: "",
+        message_file: "",
+        body_file: "",
+    }
+    .open(&state_dir, &reg, &mut conn, "API-6205", "", 1_000_000)
+    .unwrap();
+    assert_eq!(said, "API-6205: ops#287 is open, no second PR");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

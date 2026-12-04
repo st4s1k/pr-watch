@@ -2514,8 +2514,6 @@ mod tickets_finish {
         let w = world(&jira);
         check(&w, T0);
         walk(&w, &TO_TEST);
-        github(&w, &[(167, "PRJ-2", "open")]);
-        check(&w, "2026-11-02T09:01:00Z");
         let session = ("s", "word");
         for why in ["not yours", "done"] {
             let refused = say(&w, session, &["step", "PRJ-2", "pr"]);
@@ -2523,6 +2521,8 @@ mod tickets_finish {
             assert!(refused.err.contains("Stop"), "{why}: {}", refused.err);
             assert_eq!(kept(&w, "PRJ-2")["state"], "test", "{why}: nothing moved");
         }
+        github(&w, &[(167, "PRJ-2", "open")]);
+        check(&w, "2026-11-02T09:01:00Z");
         assert_eq!(say(&w, session, &["step", "PRJ-2", "pr"]).code, 0);
         assert_eq!(kept(&w, "PRJ-2")["state"], "pr");
     }
@@ -3858,7 +3858,7 @@ mod tickets_flow {
 
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "PRJ-2", "open")]);
+        github(&w, &[(167, "PRJ-9", "open")]);
         walk(&w, "PRJ-2", &["plan", "written", "build_it"]);
         let folder = w.folder("plan").display().to_string();
         w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
@@ -3883,7 +3883,7 @@ mod tickets_flow {
     {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "PRJ-2", "open")]);
+        github(&w, &[(167, "PRJ-9", "open")]);
         walk(&w, "PRJ-2", &["plan", "written"]);
         check(&w, "2026-11-02T09:01:00Z");
         let shown = row(&w, "PRJ-2");
@@ -3913,7 +3913,7 @@ mod tickets_flow {
     fn a_state_that_waits_for_you_reminds_once_after_its_hours() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "PRJ-2", "open")]);
+        github(&w, &[(167, "PRJ-9", "open")]);
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         let run = |now: &str| {
@@ -4501,7 +4501,7 @@ mod tickets_jira {
     }
 
     #[test]
-    fn an_open_pr_moves_a_ticket_to_pending_only_once_a_session_reported_it() {
+    fn an_open_pr_of_yours_moves_a_ticket_to_pending_once_the_check_moved_it_to_pr() {
         let mine = [issue(
             "PRJ-2",
             "Add the thing",
@@ -4534,21 +4534,12 @@ mod tickets_jira {
         session_planned(&s);
         pr(&s, false);
         check(&s);
-        assert!(
-            jira.writes().is_empty(),
-            "an open PR with no session of PR Watch moves nothing: {:?}",
-            jira.writes()
-        );
-        session_opened_pr(&s);
-        check(&s);
-        assert_eq!(
-            sent(&jira),
-            [(
-                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
-                "21".to_string()
-            )],
-            "the session's PR is one transition"
-        );
+        assert_eq!(step_of(&s), "pr", "the check follows a PR of yours");
+        let one = [(
+            "/rest/api/3/issue/PRJ-2/transitions".to_string(),
+            "21".to_string(),
+        )];
+        assert_eq!(sent(&jira), one, "the PR is one transition");
     }
 
     #[test]
@@ -7104,7 +7095,7 @@ mod tickets_on_it {
         );
         assert_eq!(plans(&w, "sib"), 0, "no plan session");
         check_with(&w, LATER, "sib");
-        assert_eq!(kept(&w, "PRJ-3")["state"], "not_yours", "it stays");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "pr", "its PR of yours is open");
         assert_eq!(plans(&w, "sib"), 0);
     }
 
@@ -7401,6 +7392,15 @@ mod tickets_on_it {
         w.run(&[], "", &["state", "move", "step", key, event, "--by", by])
     }
 
+    fn held_by_the_board(w: &World) {
+        let run = w.run(
+            &[("PR_WATCH_BY", "the board")],
+            "",
+            &["claim-ticket", "PRJ-2121"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
     fn claimed_ticket(w: &World, tag: &str) {
         let server = serve(w, tag);
         assert_eq!(
@@ -7418,6 +7418,7 @@ mod tickets_on_it {
         assert_eq!(step_move(&w, "PRJ-2121", "back_on_it", "you").code, 0);
         assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
         assert_eq!(step_move(&w, "PRJ-2121", "claimed", "you").code, 0);
+        held_by_the_board(&w);
         github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
         for (event, by) in [("back_on_it", "you"), ("back_on_it", "check")] {
@@ -7484,6 +7485,7 @@ mod tickets_on_it {
     fn a_move_that_fails_a_rule_and_a_move_with_no_row_both_park_and_the_lines_tell_them_apart() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         claimed_ticket(&w, "door3");
+        held_by_the_board(&w);
         github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
         let ruled = step_move(&w, "PRJ-2121", "back_on_it", "you");

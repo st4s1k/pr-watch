@@ -78,6 +78,8 @@ fn world() -> Facts {
         builds_waste_gb: 0.0,
         builds_compacted: None,
         free_gb: 100.0,
+        parked: vec![],
+        clone_behind: false,
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -304,6 +306,7 @@ fn left_for_the_maintainer_after_the_last_look() {
     );
     let with = |log: Vec<String>| Facts {
         lines: log,
+        parked: vec![("tools".into(), "Some item".into())],
         ..world()
     };
     assert_eq!(
@@ -319,8 +322,8 @@ fn left_for_the_maintainer_after_the_last_look() {
     };
     assert_eq!(
         lines(Facts::left_for_you, &seen),
-        none(),
-        "before the last look"
+        [format!("queue folder: tools: Some item: queued → parked (plan wrong) by the runner since {} · maintainer", hm(10))],
+        "the log line goes after the last look, the parked item stays"
     );
     assert_eq!(
         lines(
@@ -362,6 +365,7 @@ fn the_clone_waiting_is_left_for_you() {
             5,
             "  the clone takes it later: your edits to dev/x.rs in the clone",
         )],
+        clone_behind: true,
         ..world()
     }
     .left_for_you();
@@ -373,6 +377,7 @@ fn a_refactor_park_that_waits_for_the_maintainer_is_left_for_you() {
     let parked = at(10, "queue folder: refactor: Errors: x: queued → parked (waits for the maintainer: a or b?) by the runner");
     let found = Facts {
         lines: vec![parked],
+        parked: vec![("refactor".into(), "Errors: x".into())],
         ..world()
     }
     .left_for_you();
@@ -573,4 +578,121 @@ fn a_main_disk_under_20_gb_free_is_one_line() {
         lines(Facts::disk_room, &low),
         ["main disk has 3 GB free, under 20 GB · dev session"]
     );
+}
+
+#[test]
+fn a_parked_line_for_an_item_no_longer_parked_is_not_found() {
+    let line = at(
+        10,
+        "queue folder: tools: Some item: queued → parked (plan wrong) by the runner",
+    );
+    let mut f = Facts {
+        lines: vec![line],
+        parked: vec![("tools".into(), "Some item.".into())],
+        ..world()
+    };
+    assert_eq!(f.left_for_you().len(), 1);
+    f.parked = vec![];
+    assert_eq!(f.left_for_you().len(), 0);
+}
+
+#[test]
+fn a_clone_line_goes_when_the_clone_has_main() {
+    let line = at(
+        5,
+        "  the clone takes it later: your edits to dev/x.rs in the clone",
+    );
+    let mut f = Facts {
+        lines: vec![line],
+        clone_behind: true,
+        ..world()
+    };
+    assert_eq!(f.left_for_you().len(), 1);
+    f.clone_behind = false;
+    assert_eq!(f.left_for_you().len(), 0);
+}
+
+fn tools_workers(down: &[&str]) -> Facts {
+    let mut f = Facts {
+        sessions: r#"{"tools":{"workers":3}}"#.into(),
+        ..world()
+    };
+    f.up.insert(format!("{TOOLS}-2"));
+    f.up.insert(format!("{TOOLS}-3"));
+    for n in down {
+        f.up.remove(&format!("{TOOLS}-{n}"));
+    }
+    f
+}
+
+#[test]
+fn a_worker_held_by_a_restart_reads_amber() {
+    let mut f = tools_workers(&["2", "3"]);
+    f.restarts.insert(format!("{TOOLS}-2"));
+    f.restarts.insert(format!("{TOOLS}-3"));
+    let found: Vec<Problem> = f
+        .lanes_run()
+        .into_iter()
+        .filter(|p| p.rule == "workers")
+        .collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].what, "Tools: 1 of 3 workers running");
+    assert!(found[0].clears);
+}
+
+#[test]
+fn the_same_worker_with_no_hold_gives_only_its_lane_row() {
+    let f = tools_workers(&["2", "3"]);
+    assert!(f.lanes_run().iter().all(|p| p.rule != "workers"));
+}
+
+#[test]
+fn a_parked_line_older_than_the_last_look_still_holds_while_parked() {
+    let line = at(
+        90,
+        "queue folder: tools: Some item: queued → parked (plan wrong) by the runner",
+    );
+    let f = Facts {
+        lines: vec![line],
+        parked: vec![("tools".into(), "Some item.".into())],
+        ..world()
+    };
+    assert_eq!(f.left_for_you().len(), 1);
+}
+
+#[test]
+fn two_park_lines_for_one_item_give_one_row() {
+    let park = |m, why: &str| {
+        at(
+            m,
+            &format!("queue folder: tools: Some item: queued → parked ({why}) by the runner"),
+        )
+    };
+    let f = Facts {
+        lines: vec![
+            park(10, "the fix session says"),
+            park(20, "the check failed"),
+        ],
+        parked: vec![("tools".into(), "Some item.".into())],
+        ..world()
+    };
+    let rows = f.left_for_you();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].what.contains("the check failed"));
+}
+
+#[test]
+fn two_clone_lines_give_one_row() {
+    let f = Facts {
+        lines: vec![
+            at(
+                5,
+                "  the clone takes it later: your edits to dev/x.rs in the clone",
+            ),
+            at(9, "  the clone takes it later: the clone has commits"),
+        ],
+        clone_behind: true,
+        ..world()
+    };
+    assert_eq!(f.left_for_you().len(), 1);
 }

@@ -16,7 +16,10 @@ pub struct Found {
     pub source: String,
     pub what: String,
     pub since: String,
-    pub fault: bool,
+    #[serde(default)]
+    pub clears: bool,
+    #[serde(default)]
+    pub who: String,
 }
 
 pub struct HealthLook {
@@ -59,27 +62,52 @@ impl HealthLook {
         line.chars().take(CUT).collect()
     }
 
-    fn found(key: String, source: &str, what: String, fault: bool) -> Found {
+    fn stamp(at: Timestamp) -> String {
+        at.strftime("%Y-%m-%dT%H:%M:%S.000Z").to_string()
+    }
+
+    fn found(key: String, source: &str, what: String, clears: bool, who: &str) -> Found {
         Found {
             key,
             source: source.to_string(),
             what: HealthLook::cut(what),
             since: String::new(),
-            fault,
+            clears,
+            who: if clears { String::new() } else { who.into() },
+        }
+    }
+
+    fn who_of(owner: &str) -> &'static str {
+        match owner {
+            "maintainer" => "you",
+            "dev session" => "the dev chat",
+            "tools" => "tools",
+            _ => "the watchdog",
         }
     }
 
     fn dev_lines(problems: &[Problem]) -> Vec<Found> {
-        let waits = |p: &&Problem| p.owner == "maintainer" || p.owner == "dev session";
+        let waits = |p: &&Problem| p.clears || p.owner == "maintainer" || p.owner == "dev session";
+        let mut seen = std::collections::HashSet::new();
         problems
             .iter()
             .filter(waits)
-            .map(|p| {
+            .filter_map(|p| {
                 let key = match p.rule.as_str() {
                     "disk" => "dev: disk".to_string(),
                     rule => format!("dev: {rule}: {}", p.what),
                 };
-                HealthLook::found(key, "Dev", p.what.clone(), true)
+                seen.insert(key.clone()).then(|| {
+                    let mut f = HealthLook::found(
+                        key,
+                        "Dev",
+                        p.what.clone(),
+                        p.clears,
+                        HealthLook::who_of(&p.owner),
+                    );
+                    f.since = p.at.map(HealthLook::stamp).unwrap_or_default();
+                    f
+                })
             })
             .collect()
     }
@@ -98,7 +126,8 @@ impl HealthLook {
                     format!("app: {}: {}", text(c, "id"), text(c, "level")),
                     "App",
                     format!("{}: {}", text(c, "name"), text(c, "text")),
-                    c["level"].as_str() == Some("red"),
+                    c["level"].as_str() != Some("red"),
+                    "the dev chat",
                 )
             })
             .collect())
@@ -110,10 +139,7 @@ impl HealthLook {
         if at - saved.at < EVERY {
             return;
         }
-        let stamp = Timestamp::from_second(at)
-            .unwrap_or_default()
-            .strftime("%Y-%m-%dT%H:%M:%S.000Z")
-            .to_string();
+        let stamp = HealthLook::stamp(Timestamp::from_second(at).unwrap_or_default());
         let mut problems = HealthLook::dev_lines(&w.dev_problems());
         let mut failed = String::new();
         match w.app_health().and_then(|json| HealthLook::app_lines(&json)) {
@@ -126,12 +152,16 @@ impl HealthLook {
                 problems.extend(saved.problems.iter().filter(|p| p.source == "App").cloned());
             }
         }
-        for p in problems.iter_mut().filter(|p| p.since.is_empty()) {
-            p.since = saved
+        for p in &mut problems {
+            let kept = saved
                 .problems
                 .iter()
                 .find(|old| old.key == p.key)
-                .map_or(stamp.clone(), |old| old.since.clone());
+                .map(|old| old.since.clone())
+                .filter(|s| !s.is_empty());
+            p.since = kept
+                .or_else(|| Some(p.since.clone()).filter(|s| !s.is_empty()))
+                .unwrap_or_else(|| stamp.clone());
         }
         HealthLook {
             at,

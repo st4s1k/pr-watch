@@ -104,6 +104,38 @@ impl Holds {
             .collect()
     }
 
+    pub fn by_you(&self, key: &str) -> Option<&At> {
+        self.lanes.get(key).or_else(|| {
+            self.pause
+                .as_ref()
+                .filter(|p| p.by == By::You)
+                .map(|p| &p.since)
+        })
+    }
+
+    pub fn paused_line(&self) -> Option<String> {
+        let rows: [(&str, &[&str]); 5] = [
+            ("Bugs", &["bugs"]),
+            ("Refactor", &["refactor"]),
+            ("App", &["queue"]),
+            ("Tests", &["testfix"]),
+            ("Tools", &["tools"]),
+        ];
+        let held: Vec<(&str, &At)> = rows
+            .iter()
+            .filter_map(|(name, keys)| Some((*name, keys.iter().find_map(|k| self.by_you(k))?)))
+            .collect();
+        match held.as_slice() {
+            [] => None,
+            [(name, Ok(since))] => Some(format!("{name} paused by you since {since}")),
+            [(name, _)] => Some(format!("{name} paused by you")),
+            many => {
+                let names: Vec<&str> = many.iter().map(|(n, _)| *n).collect();
+                Some(format!("{} paused by you", names.join(", ")))
+            }
+        }
+    }
+
     pub fn job_paused(&self, key: &str) -> Option<&At> {
         let own = if key == "tests" {
             self.lanes.get(key)

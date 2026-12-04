@@ -139,7 +139,7 @@ impl Branch {
         self.run(&self.root, args, "")
     }
 
-    fn git_repo(&self, args: &[&str]) -> Ran {
+    pub(crate) fn git_repo(&self, args: &[&str]) -> Ran {
         self.run(&self.repo, args, "")
     }
 

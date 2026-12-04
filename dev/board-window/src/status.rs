@@ -7,6 +7,7 @@ use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when::When;
 use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
+use crate::watchdog::healthlook::Found;
 use crate::widths::Widths;
 use crate::Board;
 use crate::Error;
@@ -16,6 +17,7 @@ use eframe::egui::{
 };
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
+use std::fmt::Write as _;
 
 const ICON: f32 = 16.0;
 
@@ -32,6 +34,7 @@ pub struct Check {
     pub more: String,
     pub lines: Vec<String>,
     pub things: usize,
+    pub note: String,
     pub help: &'static str,
 }
 
@@ -61,6 +64,7 @@ fn reading() -> Vec<Check> {
         more: String::new(),
         lines: vec![],
         things: 0,
+        note: String::new(),
         help,
     };
     vec![
@@ -76,10 +80,11 @@ fn stuck_check(r: &Value) -> Check {
     let mut check = Check {
         name: "Stuck",
         tone: Tone::Good,
-        state: "Nothing stuck".into(),
+        state: "None".into(),
         more: String::new(),
         lines: vec![],
         things: 0,
+        note: String::new(),
         help: "",
     };
     match stuck(r) {
@@ -99,6 +104,7 @@ fn stuck_check(r: &Value) -> Check {
         }
         Ok(_) => {}
     }
+    check.note = holds(r).paused_line().unwrap_or_default();
     check
 }
 
@@ -140,6 +146,7 @@ fn watchdog_check(r: &Value) -> Check {
         more,
         lines: vec![],
         things: usize::from(alarm),
+        note: String::new(),
         help: WATCHDOG,
     }
 }
@@ -160,6 +167,7 @@ fn read_check(b: &Board) -> Check {
             .unwrap_or_default(),
         things: problems.len(),
         lines: problems,
+        note: String::new(),
         help: "",
     }
 }
@@ -167,6 +175,37 @@ fn read_check(b: &Board) -> Check {
 fn since(iso: &str, now: &Zoned) -> Option<String> {
     let at = Timestamp::from_millisecond(Clock::iso(iso, now.time_zone())?).ok()?;
     Some(When::said(at, now))
+}
+
+fn health_more(red: &[&Found], all: usize) -> String {
+    if red.is_empty() {
+        let words = if all == 1 {
+            "clears by itself"
+        } else {
+            "clear by themselves"
+        };
+        return format!(" \u{b7} {words}");
+    }
+    let mut who: Vec<&str> = vec![];
+    for f in red.iter().filter(|f| !f.who.is_empty()) {
+        if !who.contains(&f.who.as_str()) {
+            who.push(&f.who);
+        }
+    }
+    let verb = if red.len() == 1 { "needs" } else { "need" };
+    format!(" \u{b7} {} {verb} {}", red.len(), who.join(" or "))
+}
+
+fn health_line(f: &Found, now: &Zoned) -> String {
+    let lead = if f.source == "App" { "App " } else { "" };
+    let mut line = match since(&f.since, now) {
+        Some(t) => format!("{lead}{} \u{b7} since {t}", f.what),
+        None => format!("{lead}{}", f.what),
+    };
+    if !f.clears && !f.who.is_empty() {
+        let _ = write!(line, " \u{b7} {}", f.who);
+    }
+    line
 }
 
 pub fn health_check(r: &Value, now: &Zoned) -> Check {
@@ -177,6 +216,7 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
         more: String::new(),
         lines: vec![],
         things: 0,
+        note: String::new(),
         help: HEALTH,
     };
     match health(r) {
@@ -186,23 +226,16 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
             (check.tone, check.state) = (Tone::Good, "No problems".into());
         }
         Ok(Some(found)) => {
-            let faults = found.iter().filter(|f| f.fault).count();
-            check.tone = if faults > 0 { Tone::Bad } else { Tone::Warn };
-            check.state = plural(found.len(), "problem", "problems");
-            check.more = match (faults, found.len()) {
-                (0, 1) => " \u{b7} clears by itself".to_string(),
-                (0, _) => " \u{b7} clear by themselves".to_string(),
-                (1, _) => " \u{b7} 1 is a fault".to_string(),
-                (k, _) => format!(" \u{b7} {k} are faults"),
+            let red: Vec<&Found> = found.iter().filter(|f| !f.clears).collect();
+            check.tone = if red.is_empty() {
+                Tone::Warn
+            } else {
+                Tone::Bad
             };
+            check.state = plural(found.len(), "problem", "problems");
+            check.more = health_more(&red, found.len());
             check.things = found.len();
-            check.lines = found
-                .iter()
-                .map(|f| match since(&f.since, now) {
-                    Some(t) => format!("{} {} \u{b7} since {t}", f.source, f.what),
-                    None => format!("{} {}", f.source, f.what),
-                })
-                .collect();
+            check.lines = found.iter().map(|f| health_line(f, now)).collect();
         }
     }
     check
@@ -216,6 +249,7 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
         more: String::new(),
         lines: vec![],
         things: 0,
+        note: String::new(),
         help: BUILDS,
     };
     match lock {
@@ -361,6 +395,9 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
                 job.append(&c.more, 0.0, part(regular(BODY), TEXT2));
             }
             ui.horizontal(|ui| ui.add(Label::new(job).wrap()));
+            if !c.note.is_empty() {
+                ui.add(Label::new(RichText::new(&c.note).color(TEXT2)).wrap());
+            }
             for line in &c.lines {
                 ui.add(Label::new(RichText::new(line).color(TEXT)).wrap());
             }

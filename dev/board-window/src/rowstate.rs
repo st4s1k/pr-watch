@@ -21,12 +21,7 @@ impl RowState {
     }
 
     fn paused_in(held: &Holds, lane: &str) -> Option<At> {
-        held.lanes.get(lane).cloned().or_else(|| {
-            held.pause
-                .clone()
-                .filter(|p| p.by == By::You)
-                .map(|p| p.since)
-        })
+        held.by_you(lane).cloned()
     }
 
     pub fn all_paused(r: &Value) -> bool {

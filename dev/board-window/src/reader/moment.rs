@@ -366,6 +366,7 @@ impl Moment {
             own_failed: &failed,
             dog: &dog,
             stop: held.stop.is_some(),
+            held: &held,
         });
         rows.extend(stuck::net_failed(&state));
         let lock = originlock::read(kept, &state, now.as_second());

@@ -343,7 +343,7 @@ fn the_read_row_shows_the_last_reads_time() {
 fn health_row_reads_the_saved_problems() {
     use prw_dev::status::health_check;
     let now = jiff::Zoned::now();
-    let found = |source: &str, what: &str, fault: bool| json!({"key": what, "source": source, "what": what, "since": "2026-12-03T14:00:00.000Z", "fault": fault});
+    let found = |source: &str, what: &str, clears: bool, who: &str| json!({"key": what, "source": source, "what": what, "since": "2026-12-03T14:00:00.000Z", "clears": clears, "who": who});
     let row = |health: Value| health_check(&json!({"health": health}), &now);
 
     let none = health_check(&json!({}), &now);
@@ -355,28 +355,90 @@ fn health_row_reads_the_saved_problems() {
         ("No problems", 0, Tone::Good)
     );
 
-    let one = row(json!({"Ok": [found("Dev", "disk is 91 % full", false)]}));
+    let one = row(json!({"Ok": [found("Dev", "disk is 91 % full", true, "")]}));
     assert_eq!(
         (one.state.as_str(), one.tone, one.things),
         ("1 problem", Tone::Warn, 1)
     );
     assert_eq!(one.more, " \u{b7} clears by itself");
     assert!(
-        one.lines[0].starts_with("Dev disk is 91 % full \u{b7} since "),
+        one.lines[0].starts_with("disk is 91 % full \u{b7} since "),
         "{:?}",
         one.lines
     );
 
-    let fault = row(json!({"Ok": [found("App", "Sessions: red", true), found("Dev", "x", false)]}));
+    let fault = row(
+        json!({"Ok": [found("App", "Sessions: red", false, "the dev chat"), found("Dev", "x", true, "")]}),
+    );
     assert_eq!(
         (fault.state.as_str(), fault.tone),
         ("2 problems", Tone::Bad)
     );
-    assert_eq!(fault.more, " \u{b7} 1 is a fault");
+    assert_eq!(fault.more, " \u{b7} 1 needs the dev chat");
+    assert_eq!(
+        fault.lines[0],
+        format!(
+            "App Sessions: red \u{b7} since {}",
+            fault.lines[0]
+                .split("since ")
+                .nth(1)
+                .unwrap()
+                .split(" \u{b7} ")
+                .next()
+                .unwrap()
+        ) + " \u{b7} the dev chat"
+    );
 
     let unread = row(json!({"Err": "healthlook.json: broken"}));
     assert_eq!(
         (unread.state.as_str(), unread.tone),
         ("Not read", Tone::Bad)
     );
+}
+
+fn stuck_row_of(r: Value) -> prw_dev::status::Check {
+    prw_dev::status::checks(&Board::new(r))
+        .into_iter()
+        .find(|c| c.name == "Stuck")
+        .unwrap()
+}
+
+#[test]
+fn a_red_health_row_names_who_moves_next() {
+    use prw_dev::status::health_check;
+    let now = jiff::Zoned::now();
+    let found = |what: &str, clears: bool, who: &str| json!({"key": what, "source": "Dev", "what": what, "since": "", "clears": clears, "who": who});
+    let row = health_check(
+        &json!({"health": {"Ok": [found("a", false, "you"), found("b", true, "")]}}),
+        &now,
+    );
+    assert_eq!(row.state, "2 problems");
+    assert_eq!(row.more, " \u{b7} 1 needs you");
+}
+
+#[test]
+fn stuck_is_none_with_one_muted_line_for_hand_pauses() {
+    let ok = json!({"Ok": "23:43"});
+    let r = json!({"holds": {"lanes": {"queue": ok, "bugs": ok, "refactor": ok, "testfix": ok}, "here": {}}});
+    let c = stuck_row_of(r);
+    assert_eq!((c.state.as_str(), c.things), ("None", 0));
+    assert_eq!(c.note, "Bugs, Refactor, App, Tests paused by you");
+}
+
+#[test]
+fn one_paused_lane_gives_its_time() {
+    let r = json!({"holds": {"lanes": {"bugs": {"Ok": "23:43"}}, "here": {}}});
+    assert_eq!(stuck_row_of(r).note, "Bugs paused by you since 23:43");
+}
+
+#[test]
+fn a_network_pause_is_not_in_the_line() {
+    let r = json!({"holds": {"pause": {"by": "Network", "since": {"Ok": "23:43"}, "waiting_for": []}, "lanes": {}, "here": {}}});
+    assert_eq!(stuck_row_of(r).note, "");
+}
+
+#[test]
+fn a_suite_pause_is_not_a_tests_lane_pause() {
+    let r = json!({"holds": {"lanes": {"suite": {"Ok": "23:43"}, "bugs": {"Ok": "23:43"}}, "here": {}}});
+    assert_eq!(stuck_row_of(r).note, "Bugs paused by you since 23:43");
 }

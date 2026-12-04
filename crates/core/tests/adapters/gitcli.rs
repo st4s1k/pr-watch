@@ -553,3 +553,20 @@ fn the_diff_of_one_path_between_two_commits_holds_only_that_path() {
     assert!(diff.ends_with('\n'), "{diff:?}");
     assert!(git.path_diff(&work, &old, "nothing", "a.txt").is_err());
 }
+
+#[test]
+fn a_solved_rebase_continues_whatever_editor_the_shell_names() {
+    let repos = Repos::new();
+    std::env::set_var("GIT_EDITOR", "false");
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    let main = repos.commit(&work, "a.txt", "main's line\n");
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", &base]);
+    repos.commit(&work, "a.txt", "the PR's line\n");
+    assert!(git.rebase_onto(&work, &main, None).is_err());
+    std::fs::write(work.join("a.txt"), "both\n").expect("the solved file");
+    repos.run(&work, &["add", "a.txt"]);
+    git.rebase_continue(&work).expect("the rebase goes on");
+    assert_eq!(repos.run(&work, &["show", "HEAD:a.txt"]), "both");
+    assert_eq!(repos.run(&work, &["rev-parse", "HEAD~1"]), main);
+}

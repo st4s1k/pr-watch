@@ -18,7 +18,7 @@ const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
 const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
-const NO_EDITOR: &str = "core.editor=true";
+const NO_EDITOR: (&str, &str) = ("GIT_EDITOR", "true");
 
 fn fetch_args(refs: &[String]) -> Vec<&str> {
     ["fetch", "--quiet", "origin"]
@@ -520,8 +520,6 @@ impl Git for GitCli {
             "rerere.enabled=true",
             "-c",
             "rerere.autoupdate=true",
-            "-c",
-            NO_EDITOR,
             "rebase",
             "--quiet",
         ];
@@ -529,11 +527,12 @@ impl Git for GitCli {
             Some(since) => args.extend(["--onto", upstream, since]),
             None => args.push(upstream),
         }
-        self.done(dir, &args)
+        self.run_env(dir, &args, &[NO_EDITOR]).map(drop)
     }
 
     fn rebase_continue(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["-c", NO_EDITOR, "rebase", "--continue"])
+        self.run_env(dir, &["rebase", "--continue"], &[NO_EDITOR])
+            .map(drop)
     }
 
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {

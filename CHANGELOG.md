@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A solved conflict goes on whatever editor your shell names
+
+- **Fixed** PR Watch finishes a rebase after a solved conflict even when your shell sets `GIT_EDITOR`, so a replayed resolution is pushed instead of failing with "there was a problem with the editor".
+
 ### Sessions can inspect compiled classes in Maven jars with javap
 
 - **Fixed** A session can run `javap` with read flags on a class in your folder or a `.jar` under `~/.m2`.

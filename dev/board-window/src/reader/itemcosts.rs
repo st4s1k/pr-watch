@@ -117,7 +117,7 @@ pub fn estimate(
         .filter(|r| !r.shipped.is_empty() && measured(r.real_units).is_some())
         .collect();
     done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
-    (0..3)
+    let est = (0..3)
         .find_map(|level| {
             buildcosts::middle(
                 done.iter()
@@ -127,11 +127,31 @@ pub fn estimate(
             )
         })
         .map(|m| buildcosts::round(m, 2))
-        .or_else(|| buildcosts::expected(built, size, kind, by))
+        .or_else(|| buildcosts::expected(built, size, kind, by));
+    let Some(floor) = size_floor(&done, size) else {
+        return est;
+    };
+    Some(est.map_or(floor, |e| e.max(floor)))
 }
 
 const SHOWN: usize = 30;
 const RECENT: usize = 10;
+const MIN_SHIPPED: usize = 5;
+
+fn size_floor(done: &[&ItemCost], size: &str) -> Option<f64> {
+    if size.is_empty() {
+        return None;
+    }
+    let of_size: Vec<f64> = done
+        .iter()
+        .filter(|r| buildcosts::like((&r.size, &r.kind), size, "", 1))
+        .filter_map(|r| r.real_units)
+        .collect();
+    if of_size.len() >= MIN_SHIPPED {
+        return None;
+    }
+    buildcosts::middle(of_size).map(|m| buildcosts::round(m, 2))
+}
 
 fn measured(x: Option<f64>) -> Option<f64> {
     x.filter(|u| *u > 0.0)

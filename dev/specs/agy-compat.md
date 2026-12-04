@@ -67,8 +67,8 @@ The rule is the memory note "Reuse tested designs". Name the tested design first
 | MCP | Tools a session can call | Yes | Yes: `agy mcp add`, `mcp_config.json` in `~/.gemini/config/`, or a plugin (help) | The ticketboard's tool comes from a mod, not from a real MCP server |
 | ACP (Agent Client Protocol) | One client drives a session over stdio. It carries prompts, tool calls and approvals. | No flag in 2.1.336. Only a third-party adapter. | `agy acp` (help). The devboard reads agy's model list through it. | See 2.3 |
 | Custom agents | An agent file with a role, tools and skills | `.claude/agents/<name>.md`, `--agents` | `.agents/agents/<name>.md`, `~/.gemini/config/agents/`, or a plugin; `agy --agent <name>` (docs, help) | No shared spec. The keys differ. |
-| Plugins | One folder that carries skills, hooks, agents and MCP servers | `--plugin-dir`, `.claude-plugin/plugin.json` | `agy plugin install <folder>`, `agy plugin validate` (help). `agy plugin import claude` (help, not run). | No shared spec. No per-session plugin flag on agy. |
-| Hooks | A command the CLI runs at an event | settings JSON, per session through `--settings` | `.agents/hooks.json`, `~/.gemini/config/` or a plugin (tested). Not through `--settings`. | No shared spec. Events and payloads differ. |
+| Plugins | One folder that carries skills, hooks, agents and MCP servers | `--plugin-dir`, `.claude-plugin/plugin.json` | `agy plugin install <folder>`, `agy plugin validate` (help). `agy plugin import claude` (help, not run). | No shared spec. No per-session plugin flag on agy. A folder passed with `--add-dir` does that job (tested). |
+| Hooks | A command the CLI runs at an event | settings JSON, per session through `--settings` | `.agents/hooks.json` in a workspace folder, `~/.gemini/config/hooks.json` or a plugin (tested). Not through `--settings`. | No shared spec. Events and payloads differ. |
 | Settings and permissions | What a session may do without asking | `--settings`, `--permission-mode` | `--settings` (`permissions`, `statusLine`, `title`, `orchestrator`), `--mode`, `--dangerously-skip-permissions` (tested, help) | No shared spec. Rule words differ. |
 
 ### 2.2 The picks
@@ -80,7 +80,9 @@ The rule is the memory note "Reuse tested designs". Name the tested design first
 | Tools for a session | My pick is MCP only where a session needs a tool no shell command gives. Everything else stays a `prw` or `prw-dev` command. | A shell command works the same on both CLIs. The guard already reads commands. | The ticketboard's one tool needs a real MCP server, or becomes a command. |
 | Session protocol | My pick is no ACP for sessions. Keep tmux and the CLI's own screen. | See 2.3. | Two adapter rows to keep right, one per CLI. |
 | Hooks, settings, permissions, agents, plugins | My pick is one adapter table in code, one row per CLI. | No shared spec exists. The app item already says "each CLI is a row of one table". | Every new Claude Code or agy version can break one row. Each row needs its own test with a real payload. |
-| `agy plugin import claude` | My pick is not to use it. A `prw` command writes agy's plugin from our own source. | It is not tested. We must control what goes in. The hooks must act only for our sessions. | We write and keep a small generator. |
+| Skills, hooks and rules for one session | My pick is one folder per session, with `.agents/` inside, passed with `--add-dir`. | The dev chat tested it on 2026-12-04. agy read the folder's skill and ran its hooks. It writes nothing into the user's repo and nothing into `~/.gemini/config/`. It is agy's form of `--plugin-dir` plus hooks in `--settings`. | The folder is a workspace folder, so the agent can read and write there. The guard must refuse writes to it. Each session leaves a folder to clean up. |
+| An agy plugin for the app | My pick is no plugin. | A plugin is on for every agy session on the Mac, the maintainer's own too (plugins.md). The session folder is on for one session. | A session started by hand in agy gets none of the app's skills. That is the same as Claude Code today. |
+| `agy plugin import claude` | My pick is not to use it. | It is not tested. It copies whole Claude Code plugins from `~/.claude/plugins/` (plugins.md). We must control what goes in. | The maintainer's own Claude Code plugins stay unknown to agy until they import them by hand. |
 
 ### 2.3 ACP: should it be the one session protocol?
 
@@ -114,8 +116,9 @@ on `prw-core` and the app never depends on dev code. Code outside the table neve
 | Model and effort | `--model`, `--effort` | `--model`, `--effort` (help). An Orchestrator model takes planner and executor through `--settings` (tested). |
 | Extra system text | `--append-system-prompt-file <file>` | SessionStart hook output `injectSteps` (tested) |
 | Extra folders | `--add-dir` | `--add-dir` (help) |
-| Skills for this session only | `--plugin-dir <folder>` | None per session. An installed plugin, plus `--agent <kind>` to pick the kind's agent file (docs, help). See section 4. |
-| Hooks for this session only | `--settings` with `hooks` | None per session. One installed hook set that acts only when the app's session variable is set. Hooks get the process's environment (tested). |
+| Skills for this session only | `--plugin-dir <folder>` | `--add-dir <session folder>` with `.agents/skills/<name>/SKILL.md` inside (tested). See section 4. |
+| Hooks for this session only | `--settings` with `hooks` | The same folder's `.agents/hooks.json`. SessionStart and Stop fired (tested). Hooks also get the process's environment (tested). |
+| Rules for this session only | The appended system text | The same folder's `.agents/AGENTS.md` or `.agents/rules/*.md` (rules-web.md, not run), or the SessionStart text (tested). |
 | The prompt event | `UserPromptSubmit` | `PreInvocation` |
 | The turn's end | `Stop` | `Stop` with `fullyIdle` |
 | Waits for approval, or idle | `Notification` (`permission_prompt`, `idle_prompt`) | None. See question 5. |
@@ -131,3 +134,109 @@ on `prw-core` and the app never depends on dev code. Code outside the table neve
 | Plan usage | The app's plan usage reader | `agy usage --json` (help, not run). `/usage` in the screen (tested). Two meters: Claude models and Gemini models. |
 | Update | `claude update`, and the app restarts sessions | `agy update` (help). Whether a running session needs a restart is unknown. |
 | Signed in? | The app's login check | A refusal text from a run (the devboard's `Agy` reads it). No documented check command. |
+
+### 2.5 More agy facts, with the page each one comes from
+
+The pages are Google's docs at `antigravity.google/docs/`, read on 2026-12-04. "help" is `agy --help` on 1.5.24.
+A fact is not run unless the last column says tested.
+
+| Fact | Page | Tested |
+|---|---|---|
+| A folder passed with `--add-dir` is a workspace folder. agy reads that folder's `.agents/skills/` and `.agents/hooks.json`. | discovery | tested by the dev chat, 2026-12-04, one `agy -p` run |
+| Personal customizations live in `~/.gemini/config/`. The layout is `skills/<name>/SKILL.md`, `agents/<name>.md`, `plugins/<folder>/`, `hooks.json`, `mcp_config.json` and `rules/*.md`. | discovery | no |
+| A repo's customizations live in `.agents/` with the same layout. agy reads every level from the start folder up to the repo root. It never reads below the start folder. | discovery | hooks tested |
+| The scan is one level deep. A manifest `skills.json`, `agents.json`, `rules.json` or `plugins.json` names folders elsewhere. Each entry has `path`, `include_only` and `exclude`. No wildcards. `~` is not expanded. | discovery | no |
+| agy also reads skills from `~/.gemini/antigravity-cli/skills/` and `~/.gemini/skills/`. They win over every other place. | discovery | no |
+| A skill's keys are `name` (the folder name when left out) and `description` (required). Every skill is also a `/<name>` command. | skills | no |
+| One read of a skill file returns 800 lines or 45 KiB at most. A preloaded body is cut at 24 KB. | skills | no |
+| All skills, agents and MCP tools share 20,000 tokens for names and descriptions. The largest are dropped first. Rules have 20,000 tokens of their own. | skills, rules | no |
+| AGENTS.md and GEMINI.md take no frontmatter and are always on. A file in `.agents/rules/` needs a `trigger` key (`always_on`, `glob`, `model_decision`, `manual`), or agy drops the file without a word. | rules | no |
+| Personal rules files are `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md` and `~/.gemini/config/rules/*.md`. | rules | no |
+| A plugin is a folder with `plugin.json` (or `.antigravity-plugin/plugin.json`), `skills/`, `agents/`, `rules/`, `hooks.json` and `mcp_config.json`. An installed plugin is on for every session. | plugins, build-plugins | no |
+| `agy plugin install <folder>`, `agy plugin validate <folder> --strict`, `agy plugin import claude` | plugins, help | no |
+| A plugin's skill is named `<plugin>:<skill>`. | discovery | no |
+| An agent file's keys are `name`, `description`, `tools`, `mainAgent`, `subagent`, `model` (`inherit`, `flash_lite`, `flash`, `pro`), `commandExecutionPolicy`, `skills`, `mcpServers`, `inheritMcp` and `inheritCustomizations`. The text below the keys is the system prompt. | subagents, build-plugins | no |
+| Agent files live in `.agents/agents/<name>.md`, `~/.gemini/config/agents/` or a plugin. `agy --agent <name>` starts a session as that agent. `agy agents` lists them. | subagents, help | no |
+| A wrong tool name in an agent file's `tools` can hang the agent. Google lists this as a known fault. | subagents | no |
+| A hook command must exit 0 and print JSON. Any other exit code is logged and ignored, so the tool runs. | build-plugins | no |
+| A hook's timeout is 30 seconds unless `timeout` says otherwise. | hooks | no |
+| PreToolUse gets `toolCall.name` and `toolCall.args`. Its answers are `allow`, `auto_approve`, `deny`, `ask`, `force_ask` and `deny_unless_prior_grant`. `overwrite` changes the arguments. | hooks | deny tested |
+| The tools are `read_file`, `write_file`, `edit_file`, `search_web`, `run_command`, `manage_task`, `schedule`, `call_mcp_tool`, `list_resources`, `read_resource`, `invoke_subagent`, `define_subagent`, `send_message`, `manage_subagents`, `ask_question` and `generate_image`. | hooks | the first five seen in a payload |
+| Every hook gets `conversationId`, `workspacePaths`, `transcriptPath`, `artifactDirectoryPath`, `modelName`, `lastUserInput`, `hookEventName` and `cwd`. | hooks | tested |
+| Stop gets `terminationReason`, `fullyIdle` and `continuationActive`. The answer `{"decision":"continue"}` keeps the agent going. | hooks | payload tested |
+| Hooks in `~/.gemini/antigravity-cli/settings.json` are not loaded. | hooks | no |
+| The flags are `--agent`, `--mode` (`accept-edits`, `auto`, `plan`), `-i` (a first prompt, then the screen stays), `--json-schema`, `--print-timeout` and `--sandbox`. | reference, help | no |
+| `agy usage --json` prints the account's quota. `agy conversations list` lists saved conversations. | help | no |
+| The setting `notifications: true` rings the terminal bell when agy needs an approval or an answer, or ends a turn. | reference | no |
+| The setting `queuedMessages` holds a typed message until the turn ends (`queue`, the default). | reference | no |
+| agy has its own Remote Control: `/remote-control`, `--remote-control` and `agy remote-control start`. A browser page drives the session through Google's servers. | remote-control | no |
+| Sidecars are for the Antigravity App only. Out of scope. | sidecars | - |
+
+## 3. The blast radius
+
+One table per area. Columns: the path, what assumes Claude Code, the agy way, the size, and the owner.
+
+Sizes are S (under an hour of a session), M (one session), L (an item built in parts), XL (several items).
+
+Owners:
+
+| Word | Meaning |
+|---|---|
+| app item | `item-pr-watchs-sessions-run-on` in the app lane, urgent, queued 2026-12-04 |
+| six sources | The devboard item in flight, brief `~/.pr-watch-dev/topics/agy-four-sources.brief.md` |
+| new | No item yet. Section 5 names the part that needs one. |
+| none | Stays Claude Code only. The table says why. |
+
+Areas 3.1, 3.2, 3.3 and 3.5 follow in the next commits.
+
+### 3.4 The ticketboard (`dev/ticketboard`, `plugins/ticket-settle`)
+
+The ticketboard is a Claude Code mod. A mod is TypeScript that runs inside Claude Code's own screen. agy has no mods.
+
+| Path | What assumes Claude Code | The agy way | Size | Owner |
+|---|---|---|---|---|
+| `dev/ticketboard/CLAUDE.md` | The folder's rules, 47 lines. agy does not read this file. | An AGENTS.md beside the file with the same rules, and a CLAUDE.md that imports the AGENTS.md. | S | new (R1) |
+| `dev/ticketboard/ticketboard/hooks/hooks.json`, `register.tsx` and about 36 `.ts` and `.tsx` files | `"modules"` loads a mod. The code calls `$.ui`, `$.command`, `$.tool`, `$.session`, `$.store`, `$.clock` and `$.prompt`. It draws a pane and a status line. | None. agy has no pane, no band and no code inside its screen. | XL to replace | none |
+| `dev/ticketboard/ticketboard/.claude-plugin/plugin.json`, `dev/ticketboard/.claude-plugin/marketplace.json` | A Claude Code plugin and its marketplace `ticket-tools` | None needed while the board stays a mod. | - | none |
+| `hooks/register.tsx:251`, `hooks/tool.ts` | The tool `mcp__ticketboard__open`, made with `$.tool.register`. The ticket-workflow skill calls the tool. | The skill's text must treat the tool as optional. A real MCP server could give the same tool to both CLIs, but the pane behind the tool is still missing. | S for the skill text | new (K2) |
+| `hooks/register.tsx:257` | The command `/ticketboard` | None. | - | none |
+| `hooks/rename.ts:57`, `hooks/start.ts:39` | The mod runs `/rename` to name the session `<title number>-<repo>`. | agy has `/rename` (reference), but nothing can run it for the user. The app names its own tmux windows. A hand session keeps agy's own name. | - | none |
+| `hooks/start.ts:51` | The mod runs `/ticket-workflow start <key>`. | On agy the person types `/prw-ticket-workflow` or names the skill (skills). | - | none |
+| `hooks/talk.ts` | `$.session.send` and `$.session.receive`, and Claude Code's SendMessage between sessions | No known way between two agy sessions. `send_message` works inside one agent tree (subagents). | unknown | none |
+| `crates/ticketboard/src/real.rs:320` (`sessions_dir`), `src/sessions.rs`, `src/peers.rs` | The reader finds live sessions in `~/.claude/sessions/<pid>.json`, or under `CLAUDE_CONFIG_DIR`. | `agy conversations list` (help) or the `brain/` folders. The shape is unknown. Only needed if the board ever lists agy sessions. | M | none now |
+| `crates/ticketboard/src/names.rs:11` | The name rule `<id>-<repo>` | CLI-neutral. Nothing to do. | - | - |
+| `ticketboard/check.sh`, `tsconfig.json`, `tests/*.test.ts` | `claude plugin test`, `claude plugin validate`, the types from `claude-code/testing` | None. The mod's checks stay Claude Code checks. | - | none |
+| `hooks/paint.ts:2` | Colours copied from Claude Code's theme tables | None. | - | none |
+| `plugins/ticket-settle/hooks/register.ts` | A mod. The tool `mcp__ticket-settle__clear` clears the chat and sends the resume text with `$.prompt.submit`. It also adds `/settle`. | None. No agy tool clears its own chat. On agy the settle steps end with "ask the person to type `/clear`". | S for the skill text | new (K2) |
+| `plugins/ticket-settle/README.md:16` | Install by a link in `~/.claude/skills/` and an allow rule in `~/.claude/settings.json` | None. | - | none |
+| `dev/board-window/src/cmds/devsetup/` (`TicketBoard::ensure`) | `prw-dev run setup ticketboard` links `~/.claude/skills/ticketboard` and sets the marketplace. | Nothing to add while the board stays a mod. | - | none |
+| `dev/devboard/.claude-plugin/plugin.json` | A plugin that only holds the dev tools' version | None needed. | - | none |
+| The memory note "Session names" and `dev/ticketboard/CLAUDE.md:47` | Sessions are found with ListAgents. | None on agy. | - | none |
+
+What this means on agy:
+
+- The ticket work still runs, because the steps are in the skill `prw-ticket-workflow`.
+- The pane, the status line, the auto name and the clear-and-resume are gone.
+- The app's My tickets page shows the same progress for both CLIs. It is the board for an agy session.
+
+My pick is to leave the ticketboard on Claude Code only, because a mod has no agy form. The app's My tickets covers the need.
+The downside of my pick is that a ticket session opened by hand in agy has no board beside the chat.
+
+### 3.6 Memory (`dev/memory`)
+
+| Path | What assumes Claude Code | The agy way | Size | Owner |
+|---|---|---|---|---|
+| `dev/memory/` (33 files, 142 KB) | Claude Code's own memory folder. Claude Code loads `MEMORY.md` at every start and writes notes there by itself. | agy reads the folder only because the root AGENTS.md tells it to (line 26, and the import on the last line). | - | done |
+| `dev/board-window/src/cmds/devsetup/folders.rs:257` (`Folders::memory`) | `prw-dev run setup memory` links `~/.claude/projects/<clone path>/memory` to `dev/memory`. | Nothing to link. agy has no project memory folder that a file can point at. | - | none |
+| Root `AGENTS.md:94` | `@[MEMORY.md](dev/memory/MEMORY.md)` is Claude Code's import form. | Unknown whether agy expands it. Line 26 already tells agy to read the file, so the index still loads by a read. | S to test | new (R1) |
+| `dev/memory/MEMORY.md` (5 KB, 32 lines) | One line per note | Fits agy's rules budget of 20,000 tokens (rules). | - | - |
+| `dev/memory/checks.md` (43 KB) | One big note | Just under agy's 45 KiB per read (skills). The file must not grow, or agy reads it in two parts. | S | new (R1) |
+| Seven notes: `usage.md`, `settle-reminder.md`, `fable-role.md`, `flag-max-effort.md`, `live-after-setup.md`, `machine-and-tools.md`, `dev-chat-role.md` | They name the Agent tool, SendMessage, ListAgents, `/settle`, `/handover`, `/effort`, mods and Claude's model names. | Root AGENTS.md line 27 already says to follow the intent. A small table "Claude Code word, agy word" in AGENTS.md makes that exact (section 4.4). | S | new (R1) |
+| Three notes in part: `checks.md`, `queuing.md`, `session-names.md` | Some rows name Claude-only tools. | The same table. | - | new (R1) |
+| Note frontmatter (`name`, `description`, `metadata` with `type`) | Claude Code's memory format | agy reads the notes as plain files. The keys do no harm. | - | - |
+| `~/.claude/CLAUDE.md` (the maintainer's own, not in the repo) | How to talk to the maintainer, the other-repo rule, the privacy rules | agy's personal rules file is `~/.gemini/AGENTS.md` (rules). It is the maintainer's file. No tool here writes it. | S, by the maintainer | question 9 |
+| `~/.gemini/antigravity-cli/knowledge/` and agy's `/learn` | agy's own memory. `/learn` proposes a rule or a skill from a correction (reference). | Not used. A lesson learned in agy goes into `dev/memory/` as a note, as AGENTS.md line 29 says. | - | - |
+| `crates/features/guard/src/limits.rs:168` (`memory_folder`, `is_own_memory`) | The app's guard lets a session write Claude Code's memory folder of the repo (under `CLAUDE_CONFIG_DIR` or `~/.claude`). | An agy session of the app has no such folder. The rule is skipped on the agy row. | S | app item |
+
+My pick is that `dev/memory` stays the one memory for both CLIs, in git, because both can read plain files and one copy cannot drift.
+The downside of my pick is that agy never loads a note by itself. It reads what AGENTS.md lists, and that costs a read at each start.
